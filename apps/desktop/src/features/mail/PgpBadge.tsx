@@ -20,12 +20,14 @@ export function PgpBadge({ message }: { message: Message }) {
     queryFn: () => backend().pgpVerify(message.id),
     staleTime: 5 * 60_000,
   });
-  // Only messages that actually carried an inline signature get a badge.
-  // A completed query alone must not make unsigned mail show "not signed".
-  if (!message.pgpSigned) return null;
+  // Trust the verifier, not a cached Message.pgpSigned flag: after a DB
+  // migration or a re-sync the frontend can hold an older Message whose flag
+  // was never set. pgpVerify reads the raw message itself, so it is authoritative.
+  // Show nothing while loading or for unsigned mail, so ordinary mail never
+  // flashes a badge.
+  if (isLoading || !data || data.status === "notSigned") return null;
 
   const look = (() => {
-    if (isLoading || !data) return { cls: "bg-surface text-muted", icon: ICONS.info, label: "pgp.checking" };
     if (isError) return { cls: "bg-warning-tint text-warning-ink", icon: ICONS.warning, label: "pgp.error" };
     switch (data.status) {
       case "verified":
