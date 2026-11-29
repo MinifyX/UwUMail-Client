@@ -26,7 +26,7 @@ logged() { adb logcat -d 2>/dev/null | grep -E "$1" > /dev/null; }
 logged_count() { adb logcat -d 2>/dev/null | grep -Ec "$1"; }
 started() {
   [ -n "$(adb shell pidof "$package" | tr -d '\r')" ] &&
-    logged "UUMail : engine running" &&
+    logged "UUMail[[:space:]]*: engine running" &&
     adb shell dumpsys activity services "$package" | grep "MailWatchService" > /dev/null
 }
 fail() {
@@ -38,7 +38,7 @@ fail() {
 dump_log() {
   for _ in 1 2 3; do
     adb wait-for-device
-    adb logcat -d > "$out/logcat.txt" && grep -q "UUMail :" "$out/logcat.txt" && return
+    adb logcat -d > "$out/logcat.txt" && grep -Eq "UUMail[[:space:]]*:" "$out/logcat.txt" && return
     sleep 3
   done
 }
@@ -79,9 +79,9 @@ sleep 4
 # The link a browser opens after signing in with Microsoft or Google reaches the engine. Nothing is
 # waiting for it here, so the engine must ignore it (and never log the link itself).
 adb shell "am start -W -a android.intent.action.VIEW -d 'app.uumail://oauth?code=smoke&state=smoke'"
-wait_until 20 logged "UUMail : sign-in link ignored"
+wait_until 20 logged "UUMail[[:space:]]*: sign-in link ignored"
 dump_log
-grep -q "UUMail : sign-in link ignored" "$out/logcat.txt" || fail "The sign-in link didn't reach the engine"
+grep -Eq "UUMail[[:space:]]*: sign-in link ignored" "$out/logcat.txt" || fail "The sign-in link didn't reach the engine"
 if grep -q "code=smoke" "$out/logcat.txt"; then fail "The sign-in link ended up in the log"; fi
 
 # Window gone while the service keeps the process (like swiping UUMail away
@@ -99,10 +99,10 @@ fi
 sleep 5
 before=$(adb shell pidof "$package" | tr -d '\r')
 [ -n "$before" ] || fail "The mail service didn't keep UUMail running without a window"
-engines=$(logged_count "UUMail : engine running")
+engines=$(logged_count "UUMail[[:space:]]*: engine running")
 adb shell am start -W -n "$package/.MainActivity"
 # The fresh process starts its engine again (or, if it reused the old one, there is nothing to wait for).
-wait_until 30 test "$(logged_count "UUMail : engine running")" -gt "$engines" || true
+wait_until 30 test "$(logged_count "UUMail[[:space:]]*: engine running")" -gt "$engines" || true
 shot 3-relaunch
 after=$(adb shell pidof "$package" | tr -d '\r')
 [ -n "$after" ] || fail "UUMail isn't running after the relaunch"
@@ -111,19 +111,19 @@ after=$(adb shell pidof "$package" | tr -d '\r')
 # An update check (20 s after each start, again 30 s after a failure) proves HTTPS certificate checks
 # work. The emulator's network sometimes comes up late, so one success is enough: waited for, so a
 # late network gets its retry.
-wait_until 90 logged "UUMail : update check: (nothing new|.* is ready)" || true
+wait_until 90 logged "UUMail[[:space:]]*: update check: (nothing new|.* is ready)" || true
 dump_log
-grep -q "UUMail : update check" "$out/logcat.txt" || fail "The update check didn't run"
-if ! grep -Eq "UUMail : update check: (nothing new|.* is ready)" "$out/logcat.txt"; then
-  grep "UUMail : update check failed" "$out/logcat.txt"
+grep -Eq "UUMail[[:space:]]*: update check" "$out/logcat.txt" || fail "The update check didn't run"
+if ! grep -Eq "UUMail[[:space:]]*: update check: (nothing new|.* is ready)" "$out/logcat.txt"; then
+  grep -E "UUMail[[:space:]]*: update check failed" "$out/logcat.txt"
   fail "HTTPS failed on Android"
 fi
 
 dump_log
-grep -q "UUMail : engine running" "$out/logcat.txt" || fail "The mail engine didn't start (see uumail-log.txt)"
-if grep -q "UUMail : start failed" "$out/logcat.txt"; then fail "The native start reported an error"; fi
+grep -Eq "UUMail[[:space:]]*: engine running" "$out/logcat.txt" || fail "The mail engine didn't start (see uumail-log.txt)"
+if grep -Eq "UUMail[[:space:]]*: start failed" "$out/logcat.txt"; then fail "The native start reported an error"; fi
 relauncher=$(grep -m1 -o "Start proc [0-9]*:$package:relaunch" "$out/logcat.txt" | sed 's/Start proc \([0-9]*\):.*/\1/')
-if [ -n "$relauncher" ] && grep -Eq " $relauncher +$relauncher I UUMail : native start" "$out/logcat.txt"; then
+if [ -n "$relauncher" ] && grep -Eq " $relauncher +$relauncher I UUMail[[:space:]]*: native start" "$out/logcat.txt"; then
   fail "The relaunch helper started a second mail engine"
 fi
 if grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|panicked at|SIGABRT|Abort message" "$out/logcat.txt" | grep -v "com.android.systemui" > "$out/crashes.txt"; then
