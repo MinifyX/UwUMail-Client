@@ -2,7 +2,7 @@ import { isAndroid, isIos } from "@/lib/device";
 import { isTauri } from "./backend";
 import type { Address, OutgoingAttachment, ThreadPage, ThreadQuery } from "./types";
 
-/** Something UwUMail was opened for on Android. */
+/** Something UUMail was opened for on Android. */
 export type LaunchAction =
   | {
       kind: "compose";
@@ -27,9 +27,9 @@ export interface PushStatus {
   accounts: { active: number; waiting: number; other: number } | null;
   /** Accounts the distributor or the mail server refused. */
   failed: number;
-  /** UwUMail is still registering. */
+  /** UUMail is still registering. */
   working: boolean;
-  /** UwUMail still keeps its own lasting connection (and its notification). */
+  /** UUMail still keeps its own lasting connection (and its notification). */
   watchNeeded: boolean;
 }
 
@@ -58,7 +58,7 @@ export const mobile = {
   /**
    * Language and tone for notifications shown while no window is open. With the app lock on,
    * notifications leave out what the mail says and Recents shows no preview. Android only:
-   * on iOS nothing of UwUMail runs without the app.
+   * on iOS nothing of UUMail runs without the app.
    */
   setPrefs: (language: string, tone: string, appLock: boolean) =>
     call<void>("set_mobile_prefs", { language, tone, appLock }),

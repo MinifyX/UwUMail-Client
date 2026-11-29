@@ -17,7 +17,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
-    console.error("UwUMail hit an error while drawing its window", error, info.componentStack);
+    console.error("UUMail hit an error while drawing its window", error, info.componentStack);
   }
 
   render() {
@@ -28,7 +28,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
         <div className="flex max-w-md flex-col gap-3 rounded-3xl border border-line bg-surface p-6 shadow-lg">
           <h1 className="text-[17px] font-bold">{text("crash.title", "Da ist etwas schiefgegangen")}</h1>
           <p className="text-[14px] text-muted">
-            {text("crash.body", "Ein Teil von UwUMail ist beim Anzeigen abgestürzt. Neu laden bringt dich zurück.")}
+            {text("crash.body", "Ein Teil von UUMail ist beim Anzeigen abgestürzt. Neu laden bringt dich zurück.")}
           </p>
           <pre className="max-h-32 overflow-auto rounded-xl bg-canvas px-3 py-2 text-[12px] whitespace-pre-wrap text-faint">
             {error.message}

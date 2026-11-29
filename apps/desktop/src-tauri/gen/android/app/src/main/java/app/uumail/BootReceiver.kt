@@ -1,0 +1,18 @@
+package app.uumail
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+
+/** Reconnects for new mail after a reboot or an update, without opening a window. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                MailWatchService.start(context)
+                // Tells the distributor about UUMail's accounts again and renews their subscriptions.
+                Push.refresh(context)
+            }
+        }
+    }
+}

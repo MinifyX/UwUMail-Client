@@ -8,7 +8,7 @@ import { fromLocalInput, sendLaterPresets, sendLaterProblem, toLocalInput } from
 
 interface SendLaterDialogProps {
   open: boolean;
-  /** Where the mail waits (the UwUMail server or this device) and how far ahead it may go. */
+  /** Where the mail waits (the UUMail server or this device) and how far ahead it may go. */
   info: SendLaterInfo;
   /** A time to start from, e.g. a scheduled mail's own when it gets a new one. */
   initial?: Date;
@@ -20,7 +20,7 @@ interface SendLaterDialogProps {
 
 /**
  * Picks when a mail goes: a quick choice, or any date and time within what the mailbox can hold.
- * For mailboxes without a UwUMail server it says that UwUMail has to run at that time.
+ * For mailboxes without a UUMail server it says that UUMail has to run at that time.
  */
 export function SendLaterDialog({ open, onClose, ...rest }: SendLaterDialogProps) {
   const { t } = useT();

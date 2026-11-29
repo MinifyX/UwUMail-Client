@@ -122,7 +122,7 @@ export type BackendErrorCode =
   | "imap_disabled"
   /** This mailbox may not submit mail over SMTP. */
   | "smtp_disabled"
-  /** A company tenant lets only an administrator allow UwUMail. */
+  /** A company tenant lets only an administrator allow UUMail. */
   | "admin_consent_required"
   /** This build carries no client id for the provider. */
   | "oauth_not_configured"
@@ -228,30 +228,30 @@ export interface Backend {
   /** Stores a signature from the settings sync as it came, whether or not its address is set up here. */
   putSyncedSignature(signature: Signature): Promise<Signature>;
   /**
-   * Signatures per domain of every account whose UwUMail server has them
-   * (`urn:uwumail:jmap:signatures`, lib/domainSignatures); unreachable ones are left out.
+   * Signatures per domain of every account whose UUMail server has them
+   * (`@@URN_UUMAIL@@jmap:signatures`, lib/domainSignatures); unreachable ones are left out.
    */
   domainSignatures(): Promise<AccountDomainSignatures[]>;
   /** Sets or removes an account's signatures on its server, all or none; returns them after the change. */
   saveDomainSignatures(accountId: string, change: DomainSignatureChange): Promise<AccountDomainSignatures>;
-  /** Accounts whose UwUMail server keeps settings for its apps; unreachable ones are left out. */
+  /** Accounts whose UUMail server keeps settings for its apps; unreachable ones are left out. */
   settingsSyncAccounts(): Promise<string[]>;
   /** The settings an account's server keeps for all devices, see lib/settingsSync. */
   loadUserSettings(accountId: string): Promise<{ state: string; values: Record<string, unknown> }>;
   /** Sets keys (`null` removes); with `ifInState` only if nothing was written since. */
   saveUserSettings(accountId: string, patch: Record<string, unknown>, ifInState?: string): Promise<SaveOutcome>;
-  /** Accounts whose UwUMail server runs mail rules (JMAP with Sieve scripts); unreachable ones are left out. */
+  /** Accounts whose UUMail server runs mail rules (JMAP with Sieve scripts); unreachable ones are left out. */
   ruleAccounts(): Promise<string[]>;
   /** Whether the mailbox's server runs mail rules (see ruleAccounts); without an id, whether any does. */
   mailRulesAvailable(accountId?: string): Promise<boolean>;
-  /** The Sieve script "UwUMail" and whether the server runs it; the first rules account when `accountId` is left out. */
+  /** The Sieve script "UUMail" and whether the server runs it; the first rules account when `accountId` is left out. */
   mailRules(accountId?: string): Promise<{ script: string | null; active: boolean; otherActive?: string | null }>;
-  /** Uploads the script as "UwUMail" and makes it the active one. */
+  /** Uploads the script as "UUMail" and makes it the active one. */
   saveMailRules(script: string, accountId?: string): Promise<void>;
   /** What the server finds wrong with the script (error text), or null when it can run it. */
   validateMailRules(script: string, accountId?: string): Promise<string | null>;
   discoverSettings(email: string): Promise<DiscoveredSettings>;
-  /** The page an administrator opens to allow UwUMail for a whole company. */
+  /** The page an administrator opens to allow UUMail for a whole company. */
   microsoftAdminConsentUrl(email: string): Promise<string>;
   addAccount(account: NewAccount): Promise<Account>;
   /** Removes a mailbox; a Microsoft account's shared mailboxes go with it unless `keepShared`. */
@@ -268,10 +268,10 @@ export interface Backend {
   renameAccount(accountId: string, name: string): Promise<void>;
   /** What this computer is called (for naming its app password); null on phones and in the browser. */
   deviceName(): Promise<string | null>;
-  /** Whether a password mailbox's server signs in with UwUMail. */
-  uwumailLoginAvailable(accountId: string): Promise<boolean>;
-  /** Signs in again with UwUMail in the browser: a new app password named `name` replaces the password. */
-  uwumailSignInAgain(accountId: string, name: string): Promise<Account>;
+  /** Whether a password mailbox's server signs in with UUMail. */
+  uumailLoginAvailable(accountId: string): Promise<boolean>;
+  /** Signs in again with UUMail in the browser: a new app password named `name` replaces the password. */
+  uumailSignInAgain(accountId: string, name: string): Promise<Account>;
   syncNow(accountId?: string): Promise<void>;
 
   /** Whether any account has calendars (see calendarAccounts); without one the calendar stays hidden. */
@@ -286,7 +286,7 @@ export interface Backend {
   updateCalendar(id: string, patch: { name?: string; color?: string | null; isVisible?: boolean }): Promise<void>;
   /** Removes its events too; for a calendar someone else shared, only this mailbox leaves it. */
   deleteCalendar(id: string): Promise<void>;
-  /** The people of a mailbox's UwUMail server a calendar can be shared with, not the mailbox itself. */
+  /** The people of a mailbox's UUMail server a calendar can be shared with, not the mailbox itself. */
   calendarPeople(accountId: string): Promise<Person[]>;
   /** Shares a calendar (one with `mayShare`) with a person at a level; null stops sharing with them. */
   shareCalendar(calendarId: string, personId: string, level: ShareLevel | null): Promise<void>;
@@ -367,13 +367,13 @@ export interface Backend {
   companyLogo(email: string): Promise<Blob | null>;
 
   /**
-   * Per mailbox on a UwUMail server, whether it makes masked addresses and keeps a profile
+   * Per mailbox on a UUMail server, whether it makes masked addresses and keeps a profile
    * picture; other mailboxes and servers that can't be reached right now are left out.
    */
   serverAccountFeatures(): Promise<ServerAccountFeatures[]>;
   /**
-   * The parcels of every mailbox, hidden ones or the others, last changed first. UwUMail servers
-   * keep their own; for other mailboxes UwUMail finds them in new mail and keeps them here.
+   * The parcels of every mailbox, hidden ones or the others, last changed first. UUMail servers
+   * keep their own; for other mailboxes UUMail finds them in new mail and keeps them here.
    */
   /** Per mailbox whether it has parcels; unreachable servers and shares are left out. */
   shipmentAccounts(): Promise<ShipmentAccount[]>;
@@ -441,7 +441,7 @@ export interface Backend {
   folderHeaderIds(folderId: string): Promise<[string, string][]>;
   /** Spam goes into the junk folder; not spam back to the inbox. */
   markSpam(messageIds: string[], spam: boolean): Promise<MovedMessage[]>;
-  /** The app's own blocked senders, then what each account keeps on its UwUMail server. New mail from them goes to junk. */
+  /** The app's own blocked senders, then what each account keeps on its UUMail server. New mail from them goes to junk. */
   blockedSenders(): Promise<BlockedSender[]>;
   /**
    * One click or a mail where possible; otherwise the page to open. A refused one click comes back
@@ -460,7 +460,7 @@ export interface Backend {
   pgpFetchKey(fingerprint: string): Promise<string>;
   /** Inbox mail from an address, e.g. a newsletter's earlier issues. */
   inboxMessagesFrom(email: string): Promise<string[]>;
-  /** Blocks on the account's UwUMail server where there is one, otherwise in this app. */
+  /** Blocks on the account's UUMail server where there is one, otherwise in this app. */
   blockSender(entry: string, accountId?: string): Promise<BlockedSender>;
   unblockSender(sender: BlockedSender): Promise<void>;
   send(message: OutgoingMessage): Promise<void>;
@@ -468,9 +468,9 @@ export interface Backend {
   queueSend(message: OutgoingMessage, delaySeconds: number): Promise<QueuedSend>;
   /** Takes a queued mail back and returns it for the composer. */
   cancelSend(sendId: string): Promise<OutgoingMessage>;
-  /** Where this mailbox's mail sent later waits (its UwUMail server or this device) and how far ahead it may go. */
+  /** Where this mailbox's mail sent later waits (its UUMail server or this device) and how far ahead it may go. */
   sendLaterInfo(accountId: string): Promise<SendLaterInfo>;
-  /** Sends at `sendAt` (ISO 8601): held by the UwUMail server, or in this device's outbox for every other mailbox. */
+  /** Sends at `sendAt` (ISO 8601): held by the UUMail server, or in this device's outbox for every other mailbox. */
   sendLater(message: OutgoingMessage, sendAt: string): Promise<ScheduledReceipt>;
   /** Mail waiting for its time, soonest first. */
   scheduledSends(): Promise<ScheduledSend[]>;
@@ -505,7 +505,7 @@ export interface Backend {
   messageHeaders(messageId: string): Promise<string>;
 
   /**
-   * The picture for an address, looked up per address: with a UwUMail server a person's photo
+   * The picture for an address, looked up per address: with a UUMail server a person's photo
    * first, then a company's brand logo or website icon. Null when there is none.
    */
   getSenderPicture(email: string, lookup?: SenderPictureLookup): Promise<SenderPicture | null>;
@@ -514,13 +514,13 @@ export interface Backend {
   fetchMailImage(url: string): Promise<Blob | null>;
   /**
    * Where a mail's remote pictures load from, so their senders never see this device: the app
-   * fetches them, through the account's UwUMail server or the privacy proxy. Null where there is
+   * fetches them, through the account's UUMail server or the privacy proxy. Null where there is
    * no app to do that (the demo); the pictures then load directly.
    */
   imageProxy(accountId: string): ImageProxy | null;
   /**
    * Finds out the sizes of a mail's remote pictures before they load, so each waits in its place
-   * (see remotePictures.ts): the account's UwUMail server tells them, for other mailboxes the app
+   * (see remotePictures.ts): the account's UUMail server tells them, for other mailboxes the app
    * reads them from the pictures it fetches, and keeps those for the reader. Null where there is
    * nothing to ask; the pictures then load as they come.
    */
@@ -528,7 +528,7 @@ export interface Backend {
   /** The proxy remote pictures, sender pictures and one-click unsubscribes take; empty for none. */
   setPrivacyProxy(proxy: string): Promise<void>;
   /**
-   * The text in a mail's pictures, e.g. for dates on a poster: a UwUMail account's server reads
+   * The text in a mail's pictures, e.g. for dates on a poster: a UUMail account's server reads
    * them (`Email/imageText`), other mailboxes the system's OCR (macOS, iOS, Windows, Android;
    * `unavailable` on Linux). Remote pictures are only read when `remote` is true, which the reader
    * passes only once they may load.
@@ -536,13 +536,13 @@ export interface Backend {
   imageText(messageId: string, remote: boolean): Promise<ImageTextResult>;
   /**
    * The sign-in codes and links still valid that the servers found in recent mail
-   * (`urn:uwumail:jmap:verification`), newest first, across accounts. Empty for mailboxes
+   * (`@@URN_UUMAIL@@jmap:verification`), newest first, across accounts. Empty for mailboxes
    * whose server doesn't find them; the app never looks for codes itself.
    */
   verificationCodes(): Promise<VerificationCode[]>;
   /**
-   * Per feature whether the AI assistant can do it now for this mailbox: its UwUMail server's
-   * (`urn:uwumail:jmap:assist`) or the providers set up on this device. Null without an assistant,
+   * Per feature whether the AI assistant can do it now for this mailbox: its UUMail server's
+   * (`@@URN_UUMAIL@@jmap:assist`) or the providers set up on this device. Null without an assistant,
    * and everything about it stays hidden.
    */
   assistFeatures(accountId: string): Promise<AssistFeatures | null>;
@@ -552,7 +552,7 @@ export interface Backend {
    */
   extractEvents(messageId: string, includeImages: boolean): Promise<AssistEventsResult>;
   /**
-   * Where the assistant's settings live: one scope per UwUMail account whose server has the
+   * Where the assistant's settings live: one scope per UUMail account whose server has the
    * assistant, and `"device"` (the providers set up on this device) for every other mailbox, when
    * there is one. Empty without mailboxes.
    */
@@ -572,7 +572,7 @@ export interface Backend {
   /**
    * What a call to the assistant would take, for the tooltip on its button. `args` are what the
    * call itself gets (the app's ids); `accountId` the draft's or the mail's mailbox. Null when the
-   * mailbox's UwUMail server is too old to say. `currency` (ISO 4217, EUR when left out) is what the
+   * mailbox's UUMail server is too old to say. `currency` (ISO 4217, EUR when left out) is what the
    * cost is given in.
    */
   assistEstimate(
@@ -629,7 +629,7 @@ export interface Backend {
   /** A second opinion on a mail, with what is known about it and its sender. */
   assistSpamCheck(messageId: string, language?: string): Promise<AssistSpamCheck>;
   /**
-   * Where `feature` would send mail for a scope (`"device"` or a UwUMail account id) and whether the
+   * Where `feature` would send mail for a scope (`"device"` or a UUMail account id) and whether the
    * person agreed already; null while it stays on this device. For asking before something that
    * sends by itself is switched on.
    */
@@ -653,7 +653,7 @@ export interface Backend {
   /** Main domain of a company address (`news.shop.example` → `shop.example`); null for mail providers. */
   companyDomain(email: string): Promise<string | null>;
 
-  /** Whether closing the window keeps UwUMail running in the tray. */
+  /** Whether closing the window keeps UUMail running in the tray. */
   setRunInBackground(enabled: boolean): Promise<void>;
   /**
    * How new-mail notifications read: sender and subject, or only that new mail came (`newMail`
@@ -681,19 +681,19 @@ export interface Backend {
     delivered?: string;
     readyForPickup?: string;
   }): Promise<void>;
-  /** The mailto: link UwUMail was opened with, handed out once. */
+  /** The mailto: link UUMail was opened with, handed out once. */
   takeMailto(): Promise<MailtoDraft | null>;
 
   setUpdateChannel(channel: "stable" | "beta"): Promise<void>;
-  /** Whether UwUMail looks for new versions by itself. */
+  /** Whether UUMail looks for new versions by itself. */
   setUpdateChecks(enabled: boolean): Promise<void>;
   /** A downloaded update waiting for a restart. */
   updateStatus(): Promise<UpdateInfo | null>;
-  /** Looks for a new version and downloads it; null when UwUMail is up to date. */
+  /** Looks for a new version and downloads it; null when UUMail is up to date. */
   checkForUpdates(): Promise<UpdateInfo | null>;
   /** Restarts into the waiting update. */
   installUpdate(): Promise<void>;
-  /** Where this copy came from: "store" gets new versions from its store, never from UwUMail. */
+  /** Where this copy came from: "store" gets new versions from its store, never from UUMail. */
   distribution(): Promise<Distribution>;
   /** macOS: default mail app and opening at login; null elsewhere. */
   macIntegration(): Promise<MacIntegration | null>;
@@ -706,9 +706,9 @@ export interface Backend {
 export type Distribution = "store" | "direct";
 
 export interface MacIntegration {
-  /** UwUMail opens mailto: links. */
+  /** UUMail opens mailto: links. */
   defaultMail: boolean;
-  /** Opening at login, where UwUMail manages it itself (the App Store build); null otherwise. */
+  /** Opening at login, where UUMail manages it itself (the App Store build); null otherwise. */
   loginItem: "on" | "off" | "approval" | null;
 }
 

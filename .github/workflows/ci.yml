@@ -43,8 +43,8 @@ jobs:
       - run: pnpm test
       # The release scripts' own tests (scripts/*.test.mjs).
       - run: node --test "scripts/*.test.mjs"
-      - run: pnpm --filter @uwumail/desktop exec vite build
-      - run: pnpm --filter @uwumail/setup exec vite build
+      - run: pnpm --filter @uumail/desktop exec vite build
+      - run: pnpm --filter @uumail/setup exec vite build
 
   engine:
     name: Mail engine
@@ -84,13 +84,13 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # The App Store build without the updater (docs/app-store.md), which only the Mac otherwise builds.
-      - run: cargo clippy -p uwumail-desktop --no-default-features --features store --locked -- -D warnings
+      - run: cargo clippy -p uumail-desktop --no-default-features --features store --locked -- -D warnings
       - name: JMAP test server (Stalwart)
         run: bash dev/stalwart.sh
       - run: cargo test --workspace --locked
         env:
-          UWUMAIL_TEST_MAILSERVER: 127.0.0.1
-          UWUMAIL_TEST_JMAP: http://127.0.0.1:8080
+          UUMAIL_TEST_MAILSERVER: 127.0.0.1
+          UUMAIL_TEST_JMAP: http://127.0.0.1:8080
 
   audit:
     name: Dependency audit

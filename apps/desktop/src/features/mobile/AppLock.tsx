@@ -21,7 +21,7 @@ export function BehindLock({ children }: { children: ReactNode }) {
 }
 
 /**
- * Settings → Security → App lock. Covers UwUMail when it opens and after it
+ * Settings → Security → App lock. Covers UUMail when it opens and after it
  * was in the background for the chosen time, until the phone confirms it's you.
  */
 export function AppLock() {

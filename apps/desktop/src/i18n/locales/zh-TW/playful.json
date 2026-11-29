@@ -92,9 +92,9 @@
     "offline": "沒有網路連線 (・_・;) 正在顯示我為您儲存的內容"
   },
   "onboarding": {
-    "welcomeTitle": "嗨！我是 Nyu (◕‿◕✿)",
-    "welcomeBody": "我是 UwUMail 的郵件貓咪。只要三個小步驟，我們就能出發囉！",
-    "welcomeBodyPhone": "我是 UwUMail 的郵件貓咪。只要兩個小步驟，我們就能出發囉！",
+    "welcomeTitle": "嗨！我是 Nyu ()",
+    "welcomeBody": "我是 UUMail 的郵件貓咪。只要三個小步驟，我們就能出發囉！",
+    "welcomeBodyPhone": "我是 UUMail 的郵件貓咪。只要兩個小步驟，我們就能出發囉！",
     "start": "出發吧！",
     "layoutTitle": "您喜歡哪種版面？",
     "toneTitle": "我該用什麼語氣跟您說話？",
@@ -115,7 +115,7 @@
     "protocolJmapHint": "您的伺服器使用 JMAP：速度更快、更輕量，新郵件會即時飛進來 ✧",
     "errorImapDisabled": "Microsoft 不讓我登入 (´･_･`) 此信箱已關閉 IMAP，只有管理員可以開啟：Set-CASMailbox -Identity ADDRESS -ImapEnabled $true",
     "errorSmtpDisabled": "我不被允許從這裡寄信 (｡•́︿•̀｡) 管理員可以用以下指令開啟：Set-CASMailbox -Identity ADDRESS -SmtpClientAuthenticationDisabled $false",
-    "uwumailWaiting": "正在瀏覽器中等候您… (◕‿◕✿)"
+    "uumailWaiting": "正在瀏覽器中等候您… ()"
   },
   "settings": {
     "motionDesc": "要讓 Nyu 眨眼、跳躍和飛來飛去嗎？選擇「系統」時，我會跟隨您的作業系統設定。",
@@ -146,10 +146,10 @@
     "linkDomainsInactive": "目前我會直接放行所有連結。",
     "forgetLinkDomain": "移除 {{domain}}",
     "syncAccount": "同步設定",
-    "syncAccountDesc": "語言、圖片、連結和簽名會隨您的 UwUMail 帳戶同步，套用到每個裝置的應用程式和網頁版信箱 ✧ 版面、密度、滑動操作、應用程式鎖定和更新設定則只保留在此裝置。在開啟連結前或使用圖片阻擋器時關閉詢問，僅適用於您操作的那台裝置，寧可小心一點喔！",
+    "syncAccountDesc": "語言、圖片、連結和簽名會隨您的 UUMail 帳戶同步，套用到每個裝置的應用程式和網頁版信箱 ✧ 版面、密度、滑動操作、應用程式鎖定和更新設定則只保留在此裝置。在開啟連結前或使用圖片阻擋器時關閉詢問，僅適用於您操作的那台裝置，寧可小心一點喔！",
     "syncAuto": "自動",
     "syncOff": "關閉",
-    "syncNone": "嗯，您的帳戶中沒有任何一個使用會記住設定的 UwUMail 伺服器 (・・ )? 所以所有設定都只保留在此裝置。",
+    "syncNone": "嗯，您的帳戶中沒有任何一個使用會記住設定的 UUMail 伺服器 (・・ )? 所以所有設定都只保留在此裝置。",
     "syncSyncing": "正在與 {{email}} 同步…",
     "syncDone": "已與 {{email}} 同步完成 ✧ {{when}}",
     "syncOffline": "{{email}} 目前沒有回應。我會保留您的變更，待它恢復後再傳送 (｡•̀ᴗ-)✧",
@@ -157,7 +157,7 @@
     "syncRefused": "伺服器不接受 {{count}} 項設定，這些設定會保留在此裝置上。",
     "signatureLocalOnly": "僅限此裝置",
     "signatureLocalOnlyDesc": "此簽名只保留在此裝置上：內容過大無法同步（最多 256 KB），或包含只能在此裝置上運作的圖片。",
-    "fontDesc": "Nyu 最喜歡 UwU Sans，但由您決定。適用於整個應用程式及郵件，且僅限此裝置。",
+    "fontDesc": "Nyu 最喜歡 UUMail Sans，但由您決定。適用於整個應用程式及郵件，且僅限此裝置。",
     "pgp": "PGP 公鑰"
   },
   "attachment": {
@@ -291,7 +291,7 @@
   },
   "crash": {
     "title": "哎呀，Nyu 把東西打翻了",
-    "body": "UwUMail 在繪製時出了點問題。重新載入一次即可恢復 ✧",
+    "body": "UUMail 在繪製時出了點問題。重新載入一次即可恢復 ✧",
     "reload": "重新載入"
   },
   "folders": {

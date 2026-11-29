@@ -3,7 +3,7 @@
  * the server says they changed, and sends changes made here, batched, once they settle.
  * Changes that can't be sent yet (offline, server away) wait in a queue that survives a restart.
  *
- * The same file lives in UwUMail-Webmail and in the UwUMail app. Keep both identical; what
+ * The same file lives in UUMail-Webmail and in the UUMail app. Keep both identical; what
  * differs (where settings live, how the server is reached) comes in through `SyncLocal`,
  * `SyncTransport` and `SyncStorage`.
  */

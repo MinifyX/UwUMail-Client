@@ -10,7 +10,7 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 /** The demo mailbox's own domain, and one only for masked addresses. */
-const OPTIONS: MaskedOptions = { domains: ["mask.example", "uwumail.example"], defaultDomain: "mask.example" };
+const OPTIONS: MaskedOptions = { domains: ["mask.example", "uumail.example"], defaultDomain: "mask.example" };
 
 const WORDS = ["maple", "otter", "cloud", "pebble", "mochi", "fern", "comet", "tulip", "badger", "lantern"];
 
@@ -48,7 +48,7 @@ function sampleAddresses(lang: Lang, now: number): MaskedAddress[] {
     }),
     item({
       id: "x4",
-      email: "mochi.tulip90@uwumail.example",
+      email: "mochi.tulip90@uumail.example",
       forDomain: "https://forum.example.net",
       description: de ? "Katzenforum" : "Cat forum",
       createdAt: at(21 * DAY),
@@ -75,7 +75,7 @@ function sampleAddresses(lang: Lang, now: number): MaskedAddress[] {
     }),
     item({
       id: "x1",
-      email: "fern.otter804@uwumail.example",
+      email: "fern.otter804@uumail.example",
       forDomain: "https://library.example.org",
       description: de ? "Stadtbücherei" : "City library",
       createdAt: at(240 * DAY),

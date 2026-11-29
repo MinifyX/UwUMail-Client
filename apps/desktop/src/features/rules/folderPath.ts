@@ -1,6 +1,6 @@
 import type { Folder } from "@/backend/types";
 
-/** "Projects/UwUMail/Bugs" from the folders' own (translated) names, the way the sidebar shows them. */
+/** "Projects/UUMail/Bugs" from the folders' own (translated) names, the way the sidebar shows them. */
 export function folderDisplayPath(folder: Folder, folders: Folder[], label: (folder: Folder) => string): string {
   const byId = new Map(folders.map((f) => [f.id, f]));
   const parts: string[] = [];

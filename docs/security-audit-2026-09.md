@@ -1,8 +1,8 @@
-# Security audit — UwUMail client, September 2026
+# Security audit — UUMail client, September 2026
 
-A second full security pass over the UwUMail client (desktop and Android), after the first audit in
-[security-audit.md](security-audit.md). Scope: the mail engine (`crates/uwumail-core`), the desktop
-shell and UI (`apps/desktop`), the Android host and JNI bridge (`crates/uwumail-android`,
+A second full security pass over the UUMail client (desktop and Android), after the first audit in
+[security-audit.md](security-audit.md). Scope: the mail engine (`crates/uumail-core`), the desktop
+shell and UI (`apps/desktop`), the Android host and JNI bridge (`crates/uumail-android`,
 `apps/desktop/src-tauri/gen/android`), the Windows installer, updater and uninstaller
 (`apps/setup`, `updates.rs`), the addon SDK (`packages/addon-sdk`, `addons/`), and the build and
 release pipeline (`.github/workflows/*`, `scripts/*`). The state reviewed is `main` including the
@@ -51,7 +51,7 @@ and **the release supply chain**. Malware already running as the same user is ou
 | Severity | Medium — CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:N (needs a foothold in a build dependency) |
 | Component | `.github/workflows/release.yml` (`windows` job), `scripts/build-setup.mjs` |
 | Attacker & preconditions | The supply chain: a malicious or compromised Cargo/npm build dependency that runs during the release build |
-| Impact | The build dependency can read `TAURI_SIGNING_PRIVATE_KEY` (and its password) from the environment. Whoever holds that key can sign a malicious update that every installed UwUMail accepts and installs. |
+| Impact | The build dependency can read `TAURI_SIGNING_PRIVATE_KEY` (and its password) from the environment. Whoever holds that key can sign a malicious update that every installed UUMail accepts and installs. |
 | Evidence | Code review, local. The `windows` job sets `TAURI_SIGNING_PRIVATE_KEY`/`_PASSWORD` as environment of the whole `pnpm build:setup` step. `build-setup.mjs` builds the app (`tauri build`, line 25) and the setup (line 30) — running every dependency's build script — and only *then* signs with `tauri signer sign` (line 35–37). `run()` spreads `process.env`, so both build steps inherit the signing key. |
 | Recommended fix | Mirror the Android fix (AM4): keep the key out of the build. In `build-setup.mjs`, read the key and password into local variables at the top, `delete process.env.TAURI_SIGNING_PRIVATE_KEY` and `…_PASSWORD`, and pass them only in the `env` of the `tauri signer sign` call. In `release.yml`, move the two signing secrets off the `pnpm build:setup` step onto a separate signing step (or rely on the script no longer needing them in the ambient env). |
 | Regression test | A test (or CI assertion) that builds the setup with the signing variables present in the parent environment and confirms the child processes that run the build do not see them; and that signing still happens. |
@@ -117,11 +117,11 @@ All fixes were re-reviewed. Status *holds* means the fix is present and I could 
 | L9 | Unencrypted connections without warning | holds — clear warning kept |
 | L10 | No dependency audit | holds — `cargo audit`/`pnpm audit` in CI; `cargo audit` now shows only the known unmaintained crates (I9) |
 | AM1 | App lock bypass via dialogs | holds — dialogs close while locked; turning the lock off asks to unlock |
-| AM2 | Share could attach UwUMail's own files | holds — only `content://` files from other apps are accepted |
+| AM2 | Share could attach UUMail's own files | holds — only `content://` files from other apps are accepted |
 | AM3 | APKs went straight to the installer | holds — app packages never opened, save-only, refused by name and type |
 | AM4 | Signing key present during the build | holds for Android — APK built unsigned, signed separately (see R-1 for the desktop gap) |
 | AL1–AL3 | Lock screen: notifications, Recents, archive | holds |
-| AL4 | Other apps could open a chosen message | holds — only UwUMail's own notifications carry the token |
+| AL4 | Other apps could open a chosen message | holds — only UUMail's own notifications carry the token |
 | AL5 | Shared files copied without a limit | holds — 25 MB cap |
 | AL6 | Attachment names could reword the dialog | holds — control characters removed |
 | AL7 | Line breaks in a server search | holds — control characters become spaces before quoting |
@@ -193,7 +193,7 @@ rules over JMAP for Sieve (`jmap_sieve.rs`, the shared `lib/sieveRules.ts`, `fea
 calendars over JMAP Calendars and CalDAV (`calendar/*`, `engine/calendar_ops.rs`), the 19 new Tauri
 commands, the calendar and rules UI, and the CalDAV address setting. It also ports the webmail's
 findings on the same features (W-22 to W-26 in the webmail's report), re-checks every earlier
-finding, and — for the first time — runs the client against a real UwUMail server on this machine
+finding, and — for the first time — runs the client against a real UUMail server on this machine
 and against small hostile servers written for the tests.
 
 The threat model gains two points, as in the webmail's pass. **Calendar data** comes from whoever
@@ -233,7 +233,7 @@ copy (a03909c, a correctness fix found by the webmail's end-to-end run).
 | Field | Content |
 | --- | --- |
 | Severity | Medium — CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N (6.8) |
-| Component | `crates/uwumail-core/src/engine/calendar_ops.rs:95` and `calendar/dav.rs:258-262` (before 1f8510d) |
+| Component | `crates/uumail-core/src/engine/calendar_ops.rs:95` and `calendar/dav.rs:258-262` (before 1f8510d) |
 | Attacker & preconditions | Whoever runs the website of the mail address's domain, when that isn't the mail provider (a web agency, a site builder, a hoster). The account signs in with a password. |
 | Impact | Discovery counted the mail domain itself among the sites trusted with the password and asked `https://<domain>/.well-known/caldav` (and an SRV target on that site) with the password attached to the very first request — no challenge needed. It runs by itself when the calendar or Settings → Mailboxes opens. The website's operator, or anything that logs request headers there, gets the mailbox password. |
 | Evidence | Verified locally, yes. With the trust list as the engine built it, a local HTTPS stub standing in for the domain's website received `Authorization: Basic …` on its first request. |
@@ -245,7 +245,7 @@ copy (a03909c, a correctness fix found by the webmail's end-to-end run).
 | Field | Content |
 | --- | --- |
 | Severity | Medium — CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:N/I:N/A:H (5.3) |
-| Component | `crates/uwumail-core/src/calendar/ical.rs:139,167` (`instances`, before ec2df26), `engine/calendar_ops.rs` (CalDAV read) |
+| Component | `crates/uumail-core/src/calendar/ical.rs:139,167` (`instances`, before ec2df26), `engine/calendar_ops.rs` (CalDAV read) |
 | Attacker & preconditions | A hostile or broken CalDAV server, or anyone who can put an event into a calendar the user sees (a shared calendar, an invitation the server files by itself). |
 | Impact | Every occurrence carried two full copies of its event, and one object may repeat up to 20,000 times in view (5,000 objects per calendar). An object of 10 kB repeating every minute already held about 400 MB for one month's view; the 1 MB an object may have scales to tens of gigabytes, and the app ends. It comes back every time the calendar opens. |
 | Evidence | Verified locally, yes (measured: 10 kB object → 20,000 occurrences, ~406 MB held). |
@@ -269,7 +269,7 @@ copy (a03909c, a correctness fix found by the webmail's end-to-end run).
 | Field | Content |
 | --- | --- |
 | Severity | Medium — CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:N/I:N/A:H (5.3) |
-| Component | `crates/uwumail-core/src/calendar/ical.rs:16,22` (`parse`, `to_jscalendar`, before 869150e) |
+| Component | `crates/uumail-core/src/calendar/ical.rs:16,22` (`parse`, `to_jscalendar`, before 869150e) |
 | Attacker & preconditions | As C-4: a hostile CalDAV server or anyone who can write to a calendar the user sees. |
 | Impact | `calcard` reads an object with components nested a few thousand deep (about 130 kB, far under the 1 MB limit), but converting it recurses once per level and overflows the stack. A stack overflow can't be caught: the whole app ends, every time the range with that object is shown. |
 | Evidence | Verified locally, yes: 2,000 levels converted, 5,000 levels ended the process with a stack overflow. |
@@ -281,7 +281,7 @@ copy (a03909c, a correctness fix found by the webmail's end-to-end run).
 | Field | Content |
 | --- | --- |
 | Severity | Medium — CVSS:3.1/AV:A/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N (6.4) |
-| Component | `crates/uwumail-core/src/calendar/dav.rs:27` (`site`, before d44ba96) |
+| Component | `crates/uumail-core/src/calendar/dav.rs:27` (`site`, before d44ba96) |
 | Attacker & preconditions | Someone who can forge a DNS answer for the mail domain (same network) or get a redirect from the calendar server, and runs HTTPS with a valid certificate on an address that shares the last two numbers with the mail server's. The mail server is configured by IP address. |
 | Impact | `site()` asked the public-suffix list for the "registrable domain" of an IP address, which answers with its last two numbers: `192.168.0.1` counted as `0.1`, like `10.0.0.1` or any public address ending in `.0.1`. Such an address was trusted with the password during discovery and redirects. |
 | Evidence | Verified locally, yes (`site("192.168.0.1")`, `site("10.0.0.1")` and `site("127.0.0.1")` were all `0.1`). |
@@ -291,7 +291,7 @@ copy (a03909c, a correctness fix found by the webmail's end-to-end run).
 ### Low findings
 
 - **C-7 · IMAP folder names with `"` or `\` are kept escaped, so actions can hit another folder** —
-  `crates/uwumail-core/src/imap.rs:250-251` (`list_folders`), consequences through
+  `crates/uumail-core/src/imap.rs:250-251` (`list_folders`), consequences through
   `engine/folder_ops.rs`. CVSS `AV:N/AC:H/PR:L/UI:R/S:U/C:N/I:L/A:L` (3.7). The IMAP library hands
   back a quoted folder name from `LIST` with its escapes, so the client stores `a\"b` for a folder
   called `a"b`, shows the backslash and addresses the folder under that name. Such a folder can't be
@@ -300,19 +300,19 @@ copy (a03909c, a correctness fix found by the webmail's end-to-end run).
   first one's stored name opened the second). Folder names are chosen by the account (or by whoever
   may name folders the account sees), so this needs a deliberate pair of names. _Evidence:_
   verified locally, yes. _Fix:_ unescape `\\` and `\"` in quoted names from `LIST` before storing
-  them. _Regression test:_ add the two-folder case to `tests/uwumail_server_imap.rs` and a parser
+  them. _Regression test:_ add the two-folder case to `tests/uumail_server_imap.rs` and a parser
   unit test.
 - **C-8 · The "has subfolders" check sends the folder name unquoted** — `imap.rs:665-670`
   (`has_children`). CVSS `AV:N/AC:H/PR:H/UI:R/S:U/C:N/I:L/A:N` (2.0). `async-imap`'s `list()` quotes
   the reference but writes the pattern as given, and `has_children` passes the folder's path plus
   `%`. For any name with a space the server matches nothing, so the check silently says "no
   subfolders" (verified locally); the check against the local folder list still runs first, and the
-  UwUMail server refuses to delete a folder that has some. A line break in the path would inject a
+  UUMail server refuses to delete a folder that has some. A line break in the path would inject a
   command, but paths come from `clean_name` (no control characters) or from the same server's own
-  `LIST` (the UwUMail server refuses control characters in names and has no shared namespace), so no
+  `LIST` (the UUMail server refuses control characters in names and has no shared namespace), so no
   way across a trust boundary was found. _Evidence:_ verified locally, yes. _Fix:_ quote the pattern
   (escape `\` and `"`, refuse CR/LF) before handing it to `list()`. _Regression test:_ a parent with
-  a space in its name in `tests/uwumail_server_imap.rs`, which today uses one without on purpose.
+  a space in its name in `tests/uumail_server_imap.rs`, which today uses one without on purpose.
 - **C-10 · Deleting or emptying a folder or calendar answers to the key that opened the menu** —
   `apps/desktop/src/features/mail/FolderDialogs.tsx:162,202`, `features/calendar/CalendarList.tsx:152`,
   `components/ui/Menu.tsx:53`. CVSS `AV:L/AC:H/PR:N/UI:R/S:U/C:N/I:N/A:L` (2.5). The webmail's W-24:
@@ -322,8 +322,8 @@ copy (a03909c, a correctness fix found by the webmail's end-to-end run).
   key was released. _Regression test:_ a component test that a keydown with `repeat: true` on the
   danger button does nothing.
 - **C-11 · Saving rules switches off another active Sieve script without saying so** —
-  `crates/uwumail-core/src/jmap_sieve.rs:101,106`. CVSS `AV:N/AC:H/PR:L/UI:R/S:U/C:N/I:L/A:N` (2.6).
-  The webmail's W-25: every save activates "UwUMail", and the server runs one script, so a filter
+  `crates/uumail-core/src/jmap_sieve.rs:101,106`. CVSS `AV:N/AC:H/PR:L/UI:R/S:U/C:N/I:L/A:N` (2.6).
+  The webmail's W-25: every save activates "UUMail", and the server runs one script, so a filter
   written in another client silently stops. _Evidence:_ code review; the end-to-end rules test shows
   the activation. _Fix:_ say so and ask when another script is active. _Regression test:_ a
   `jmap_hostile.rs` case with another active script, expecting a question instead of a silent switch.
@@ -344,7 +344,7 @@ copy (a03909c, a correctness fix found by the webmail's end-to-end run).
   (0.0). The webmail's W-26, same shared file. Correctness, not injection: nothing leaves the string (covered by `sieveRules.test.ts`). _Fix:_
   write `$` as `${hex:24}`, in both copies.
 - **C-14 · JMAP answers and blobs are read whole before any size check** —
-  `crates/uwumail-core/src/jmap.rs:344,388`, `jmap_sieve.rs:77-80`. CVSS
+  `crates/uumail-core/src/jmap.rs:344,388`, `jmap_sieve.rs:77-80`. CVSS
   `AV:N/AC:H/PR:H/UI:R/S:U/C:N/I:N/A:L` (1.8). `jmap_sieve` checks the script's size only after the
   download. A server the account already trusts could answer with gigabytes. The CalDAV client streams with limits; the JMAP client
   predates that. `jmap_hostile.rs` shows the script is refused, but only after all of it arrived.
@@ -366,7 +366,7 @@ is a reserved example domain; harmless, noted for the next clean-up.
   redirects stop after five; never-ending or never-matching recurrence rules stay bounded.
 - **Accounts and ids.** Every calendar and event id carries its account; moving an event between
   mailboxes is refused, CalDAV writes go through the account's own client, and JMAP ids go to the
-  account's own session. Another login's calendars on the UwUMail server stayed closed in every way
+  account's own session. Another login's calendars on the UUMail server stayed closed in every way
   tried (list, read, write, rename, delete).
 - **Folders.** New names are trimmed, limited to 200 characters, and refused with control
   characters, the server's delimiter or the `LIST` wildcards; IMAP commands other than the `LIST`
@@ -401,11 +401,11 @@ is a reserved example domain; harmless, noted for the next clean-up.
   `cargo test --workspace`, and a search of the branch's diff for secrets and real data (none; one
   dummy password in a unit test). There is no `deny.toml`, so `cargo deny` wasn't run. The tests'
   certificate generator `rcgen` was added as a dev-dependency; it isn't part of the app.
-- **End to end against a local UwUMail server** (0.6.3, dummy accounts): the existing JMAP tests for
-  rules and calendars (`uwumail_server_calendar.rs`) and settings (`uwumail_server.rs`); new,
-  gated by environment variables so CI skips them: `uwumail_server_caldav.rs` (discovery,
+- **End to end against a local UUMail server** (0.6.3, dummy accounts): the existing JMAP tests for
+  rules and calendars (`uumail_server_calendar.rs`) and settings (`uumail_server.rs`); new,
+  gated by environment variables so CI skips them: `uumail_server_caldav.rs` (discovery,
   calendars, a weekly series, updates with the etag and a stale one refused, one occurrence deleted
-  by EXDATE, another login's calendars refused) and `uwumail_server_imap.rs` (create, nest, rename,
+  by EXDATE, another login's calendars refused) and `uumail_server_imap.rs` (create, nest, rename,
   move, empty and delete folders; names that would break a command are refused). They trust only
   the server's own certificate, through a constructor the app never uses; the app's certificate
   checks are unchanged. All pass.
@@ -428,7 +428,7 @@ is a reserved example domain; harmless, noted for the next clean-up.
   reviewed; forged answers were stood in for by redirects from local stubs.
 - **A held key (C-10) and a middle click (C-12) in the real WebView** — not sent; read from code
   (and wry's source).
-- **One unexplained abort** — the very first run of `uwumail_server_caldav.rs` ended with an abort
+- **One unexplained abort** — the very first run of `uumail_server_caldav.rs` ended with an abort
   status after one test had finished its work; it did not come back in eleven further runs. Left
   here so it isn't forgotten.
 

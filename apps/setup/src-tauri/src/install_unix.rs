@@ -1,16 +1,16 @@
-//! Installing, updating and removing UwUMail for the current macOS or Linux
+//! Installing, updating and removing UUMail for the current macOS or Linux
 //! user. Everything lives in the home folder; no administrator rights needed.
 //!
-//! - macOS: `~/Applications/UwUMail.app`, a LaunchAgent for starting with the
-//!   Mac, and UwUMail registered for `mailto:` links.
-//! - Linux: the app in `~/.local/share/uwumail/app`, a menu entry, an icon,
-//!   `~/.local/bin/uwumail`, an autostart entry and `mailto:` via mimeapps.list.
+//! - macOS: `~/Applications/UUMail.app`, a LaunchAgent for starting with the
+//!   Mac, and UUMail registered for `mailto:` links.
+//! - Linux: the app in `~/.local/share/uumail/app`, a menu entry, an icon,
+//!   `~/.local/bin/uumail`, an autostart entry and `mailto:` via mimeapps.list.
 //!
 //! The app comes out of the setup itself (a tar packed by build.rs), is
 //! unpacked next to its place and then swapped in, so a failed update leaves
 //! the old version working. What the setup chose is kept in a small JSON file.
 //!
-//! `UWUMAIL_SETUP_SANDBOX=<folder>` treats that folder as the home folder and
+//! `UUMAIL_SETUP_SANDBOX=<folder>` treats that folder as the home folder and
 //! never touches running programs or system settings, for testing.
 
 use std::io::Read;
@@ -42,7 +42,7 @@ struct State {
 
 impl Layout {
     pub fn detect() -> Self {
-        match std::env::var_os("UWUMAIL_SETUP_SANDBOX").map(PathBuf::from).filter(|dir| dir.is_absolute()) {
+        match std::env::var_os("UUMAIL_SETUP_SANDBOX").map(PathBuf::from).filter(|dir| dir.is_absolute()) {
             Some(dir) => Self::sandbox(&dir),
             None => Self {
                 // Without a home folder every path is relative, and install() refuses to start.
@@ -81,7 +81,7 @@ impl Layout {
     }
 }
 
-/// Stops UwUMail if it runs. Skipped in the sandbox, which must never touch real processes.
+/// Stops UUMail if it runs. Skipped in the sandbox, which must never touch real processes.
 pub fn stop_app(layout: &Layout, _dir: &Path) -> Result<(), String> {
     if layout.sandbox {
         return Ok(());
@@ -93,7 +93,7 @@ pub fn app_running(layout: &Layout, _dir: &Path) -> bool {
     !layout.sandbox && !system::processes_in(&layout.paths.app).is_empty()
 }
 
-/// Starts the installed UwUMail. Skipped in the sandbox.
+/// Starts the installed UUMail. Skipped in the sandbox.
 pub fn launch(layout: &Layout, _dir: &Path) -> Result<(), String> {
     if layout.sandbox {
         return Ok(());
@@ -142,7 +142,7 @@ impl<R: Read> Read for Counting<'_, R> {
 /// Unpacks the app into `target`, which must not exist yet.
 fn extract(target: &Path, progress: Progress) -> Result<(), String> {
     if PAYLOAD.is_empty() {
-        return Err("This setup was built without UwUMail inside (a development build).".into());
+        return Err("This setup was built without UUMail inside (a development build).".into());
     }
     let total: u64 = PAYLOAD_SIZE.parse().unwrap_or(1).max(1);
     let decoder = zstd::Decoder::new(PAYLOAD).map_err(|e| format!("The packed app is damaged: {e}"))?;
@@ -154,7 +154,7 @@ fn extract(target: &Path, progress: Progress) -> Result<(), String> {
     std::fs::create_dir(target).map_err(|e| format!("Couldn't create {}: {e}", target.display()))?;
     system::set_mode(target, 0o755)?;
     // `unpack` keeps every entry inside `target`, also against `..` and links.
-    archive.unpack(target).map_err(|e| format!("Couldn't unpack UwUMail into {}: {e}", target.display()))
+    archive.unpack(target).map_err(|e| format!("Couldn't unpack UUMail into {}: {e}", target.display()))
 }
 
 /// Puts `staged` where `app` is, keeping the old version until the new one is in place.
@@ -162,13 +162,13 @@ fn swap_in(staged: &Path, app: &Path) -> Result<(), String> {
     let old = sibling(app, "old");
     let had_old = app.symlink_metadata().is_ok();
     if had_old {
-        std::fs::rename(app, &old).map_err(|e| format!("Couldn't move the old UwUMail aside: {e}"))?;
+        std::fs::rename(app, &old).map_err(|e| format!("Couldn't move the old UUMail aside: {e}"))?;
     }
     if let Err(e) = std::fs::rename(staged, app) {
         if had_old {
             let _ = std::fs::rename(&old, app);
         }
-        return Err(format!("Couldn't put UwUMail into {}: {e}", app.display()));
+        return Err(format!("Couldn't put UUMail into {}: {e}", app.display()));
     }
     if had_old {
         let _ = std::fs::remove_dir_all(&old);
@@ -233,7 +233,7 @@ pub fn uninstall(layout: &Layout, _dir: &Path, keep_data: bool, progress: Progre
     progress(Step::Copy, 0.0);
     if paths.app.symlink_metadata().is_ok() {
         std::fs::remove_dir_all(&paths.app)
-            .map_err(|e| format!("Couldn't remove {}. Is UwUMail still open? ({e})", paths.app.display()))?;
+            .map_err(|e| format!("Couldn't remove {}. Is UUMail still open? ({e})", paths.app.display()))?;
     }
     remove_leftovers(&paths.app);
     platform::remove_setup_files(paths);
@@ -331,13 +331,13 @@ mod tests {
 
         for folder in platform::data_dirs(paths) {
             std::fs::create_dir_all(&folder).unwrap();
-            std::fs::write(folder.join("uwumail.db"), b"mail").unwrap();
+            std::fs::write(folder.join("uumail.db"), b"mail").unwrap();
         }
         uninstall(&layout, &paths.app, true, &mut |_, _| {}).unwrap();
         assert!(!paths.app.exists());
         assert!(layout.installed().is_none());
         platform::check_registered(paths, false);
-        assert!(platform::data_dirs(paths)[0].join("uwumail.db").exists(), "mail data is kept");
+        assert!(platform::data_dirs(paths)[0].join("uumail.db").exists(), "mail data is kept");
 
         platform::fake_app(&paths.app);
         uninstall(&layout, &paths.app, false, &mut |_, _| {}).unwrap();

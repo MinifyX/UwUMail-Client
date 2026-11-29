@@ -1,5 +1,5 @@
 // Shapes shared by the UI and the mail engine. The Rust side serializes the
-// same structures with serde (camelCase), see crates/uwumail-core/src/model.rs.
+// same structures with serde (camelCase), see crates/uumail-core/src/model.rs.
 
 import type { DomainSignatureOverview } from "@/lib/domainSignatures";
 
@@ -81,7 +81,7 @@ export interface Signature {
   forReplies: boolean;
 }
 
-/** One account's signatures per domain on its UwUMail server (lib/domainSignatures). */
+/** One account's signatures per domain on its UUMail server (lib/domainSignatures). */
 export interface AccountDomainSignatures {
   accountId: string;
   overview: DomainSignatureOverview;
@@ -117,7 +117,7 @@ export type MailboxView =
 
 /**
  * A label as a filter: its keyword, on mail of the mailboxes whose label it is. Labels live per
- * UwUMail account (on its server) or on this device for every other mailbox, so the same keyword
+ * UUMail account (on its server) or on this device for every other mailbox, so the same keyword
  * elsewhere may be a different label.
  */
 export interface LabelRef {
@@ -280,7 +280,7 @@ export interface OutgoingAttachment {
   filename: string;
   mimeType: string;
   size: number;
-  /** Base64 content only; there is deliberately no path variant (see AttachmentSource in uwumail-core). */
+  /** Base64 content only; there is deliberately no path variant (see AttachmentSource in uumail-core). */
   source: { kind: "base64"; data: string };
 }
 
@@ -300,7 +300,7 @@ export interface OutgoingMessage {
   fromEmail?: string;
 }
 
-/** A blocked sender: in this app, or on the UwUMail server of one account. */
+/** A blocked sender: in this app, or on the UUMail server of one account. */
 export interface BlockedSender {
   /** An address or `@domain`; on a server also an IP address, network or host name. */
   entry: string;
@@ -334,7 +334,7 @@ export interface QueuedSend {
   sendAt: string;
 }
 
-/** Where a mailbox's mail sent later waits: held by its UwUMail server, or in this device's outbox. */
+/** Where a mailbox's mail sent later waits: held by its UUMail server, or in this device's outbox. */
 export type ScheduledKind = "server" | "local";
 
 /** What "send later" can do for a mailbox. */
@@ -344,7 +344,7 @@ export interface SendLaterInfo {
   maxDelaySeconds: number;
 }
 
-/** A mail waiting for its time, on the UwUMail server or in this device's outbox. */
+/** A mail waiting for its time, on the UUMail server or in this device's outbox. */
 export interface ScheduledSend {
   id: string;
   accountId: string;
@@ -413,7 +413,7 @@ export interface SenderPicture {
 
 /** How a sender picture is looked up. */
 export interface SenderPictureLookup {
-  /** Only what is known without asking another server: a UwUMail server's own pictures, or the cache. */
+  /** Only what is known without asking another server: a UUMail server's own pictures, or the cache. */
   local?: boolean;
   /** Only a company's logo, never a person's picture. */
   logo?: boolean;
@@ -462,8 +462,8 @@ export interface DiscoveredSettings {
    * lies on another site than the address. Setup shows it, never only under "advanced".
    */
   viaMx?: string;
-  /** The JMAP server is a UwUMail server that makes an app password through a browser sign-in. */
-  uwumailLogin?: boolean;
+  /** The JMAP server is a UUMail server that makes an app password through a browser sign-in. */
+  uumailLogin?: boolean;
 }
 
 export interface NewAccount {
@@ -482,11 +482,11 @@ export interface NewAccount {
    * mailbox is opened by someone who has access to it.
    */
   signInAs?: string;
-  /** What the mailbox is called in UwUMail; the address when left out. */
+  /** What the mailbox is called in UUMail; the address when left out. */
   accountName?: string;
   /**
-   * Sign in with UwUMail instead of a password: the server makes an app password with this name
-   * for this device (needs `jmapUrl` and `DiscoveredSettings.uwumailLogin`).
+   * Sign in with UUMail instead of a password: the server makes an app password with this name
+   * for this device (needs `jmapUrl` and `DiscoveredSettings.uumailLogin`).
    */
   appPasswordName?: string;
 }
@@ -500,7 +500,7 @@ export interface MailtoDraft {
   body: string;
 }
 
-/** A new UwUMail version, downloaded and waiting for a restart. */
+/** A new UUMail version, downloaded and waiting for a restart. */
 export interface UpdateInfo {
   version: string;
   notes?: string | null;
@@ -525,7 +525,7 @@ export interface CalendarInfo {
    * none): its colour and visibility are this device's; it can't be renamed or deleted.
    */
   isLocal?: boolean;
-  /** Whether it can be shared with people of its UwUMail server (its owner, with the right to). */
+  /** Whether it can be shared with people of its UUMail server (its owner, with the right to). */
   mayShare?: boolean;
   /** For a calendar someone else shared: who did. */
   sharedBy?: { email: string; name: string } | null;
@@ -536,7 +536,7 @@ export interface CalendarInfo {
 /** How much a person may do in a shared calendar. */
 export type ShareLevel = "read" | "write" | "all";
 
-/** Someone on the same UwUMail server, to share a calendar with. */
+/** Someone on the same UUMail server, to share a calendar with. */
 export interface Person {
   id: string;
   name: string;
@@ -607,7 +607,7 @@ export interface BirthdayReminder {
 /** What birthdays can do for an account. */
 export interface BirthdayFeatures {
   accountId: string;
-  /** Its server keeps the birthdays calendar and per-contact reminders (a UwUMail server). */
+  /** Its server keeps the birthdays calendar and per-contact reminders (a UUMail server). */
   server: boolean;
   /** Birthday events of its calendars can be moved into its contacts. */
   import: boolean;
@@ -665,7 +665,7 @@ export type EventDeleteScope = "occurrence" | "series";
 export interface CalendarAccount {
   accountId: string;
   /**
-   * JMAP calendars on a UwUMail server, CalDAV, Microsoft Graph (`microsoft`), Google Calendar
+   * JMAP calendars on a UUMail server, CalDAV, Microsoft Graph (`microsoft`), Google Calendar
    * (`google`), or null when the account has no calendar here.
    */
   source: "jmap" | "caldav" | "microsoft" | "google" | null;
@@ -693,7 +693,7 @@ export interface SchedulingPerson {
 }
 
 /**
- * Where an invitation's event is kept and who tells the organizer the answer: the UwUMail server,
+ * Where an invitation's event is kept and who tells the organizer the answer: the UUMail server,
  * Microsoft or Google themselves; for `calendar` (the mailbox's CalDAV calendar) and `device` (the
  * calendar "Invitations" on this device) the app, by mail (client only).
  */
@@ -799,7 +799,7 @@ export interface ContactRecord {
   birthday: string | null;
   /** The wedding anniversary, the same way. */
   anniversary?: string | null;
-  /** Reminders of the birthday and anniversary (a UwUMail server rings them); none by default. */
+  /** Reminders of the birthday and anniversary (a UUMail server rings them); none by default. */
   reminders?: BirthdayReminder[];
   note: string;
   /** A picture to show (a data: or https: URL). */
@@ -840,7 +840,7 @@ export interface ContactInput {
 export interface ContactsAccount {
   accountId: string;
   /**
-   * JMAP Contacts on a UwUMail server, CardDAV, Microsoft Graph (`microsoft`), Google People
+   * JMAP Contacts on a UUMail server, CardDAV, Microsoft Graph (`microsoft`), Google People
    * (`google`), or null when the account has no address books here.
    */
   source: "jmap" | "carddav" | "microsoft" | "google" | null;
@@ -873,7 +873,7 @@ export type BackendEvent =
   /** Mail sent later was scheduled, changed, stopped or sent. */
   | { type: "scheduled:changed" }
   | { type: "compose:mailto" }
-  /** The shared settings of a UwUMail account may have changed; `state` when the server said which. */
+  /** The shared settings of a UUMail account may have changed; `state` when the server said which. */
   | { type: "settings:changed"; accountId: string; state?: string }
   /** Calendars or events may have changed (JMAP push for Calendar/CalendarEvent, or a change made here). */
   | { type: "calendar:changed" }
@@ -907,7 +907,7 @@ export type ImageSizeProbe = (
   signal: AbortSignal,
 ) => Promise<void>;
 
-/** The text in a mail's pictures: read by a UwUMail server, or by the system's OCR for other mailboxes. */
+/** The text in a mail's pictures: read by a UUMail server, or by the system's OCR for other mailboxes. */
 export interface ImageTextResult {
   /** The app's message id. */
   emailId: string;
@@ -927,38 +927,38 @@ export interface ImageText {
 }
 
 // ---------------------------------------------------------------------------------------------
-// AI assistant (UwUMail Server's `urn:uwumail:jmap:assist`, see the server's docs/jmap-assist.md).
-// UwUMail accounts ask their server; every other mailbox asks the providers set up on this device,
+// AI assistant (UUMail Server's `@@URN_UUMAIL@@jmap:assist`, see the server's docs/jmap-assist.md).
+// UUMail accounts ask their server; every other mailbox asks the providers set up on this device,
 // from the Rust side (never from this page).
 
 /** The scope id of the providers, settings, labels and usage kept on this device. */
 export const DEVICE_ASSIST_SCOPE = "device";
 
 /**
- * Where the assistant's providers, settings, labels and usage live: a UwUMail account's server
- * (its `urn:uwumail:jmap:assist`), or this device for every other mailbox.
+ * Where the assistant's providers, settings, labels and usage live: a UUMail account's server
+ * (its `@@URN_UUMAIL@@jmap:assist`), or this device for every other mailbox.
  */
 export interface AssistScope {
-  /** The UwUMail account's id, or `DEVICE_ASSIST_SCOPE`. */
+  /** The UUMail account's id, or `DEVICE_ASSIST_SCOPE`. */
   id: string;
   kind: "server" | "device";
-  /** The UwUMail account for a server scope; null for this device. */
+  /** The UUMail account for a server scope; null for this device. */
   accountId: string | null;
-  /** The mailboxes it serves: the UwUMail account, or every mailbox without an assistant of its own. */
+  /** The mailboxes it serves: the UUMail account, or every mailbox without an assistant of its own. */
   accountIds: string[];
   options: AssistOptions;
 }
 
 /**
  * Where the AI assistant would send a mail's content (App Review 5.1.2(i)): a provider set up on
- * this device or a UwUMail server's assistant. A provider on this computer is none.
+ * this device or a UUMail server's assistant. A provider on this computer is none.
  */
 export interface AiDestination {
   /** `provider:<id>` or `server:<account id>`. */
   destination: string;
-  /** The provider's kind (`openai`, `ollama`, …) or `uwumailServer`. */
+  /** The provider's kind (`openai`, `ollama`, …) or `uumailServer`. */
   kind: string;
-  /** The provider's name, or the UwUMail mailbox whose server it is. */
+  /** The provider's name, or the UUMail mailbox whose server it is. */
   name: string;
   /** Where it goes (host, and port when not the default). */
   host: string;
@@ -1011,7 +1011,7 @@ export interface AssistOptions {
   /** A server's: the admin lets this person use its assistant for mail of the app's other accounts. */
   foreignMail: boolean;
   /**
-   * This device's: the UwUMail accounts whose server may serve the other mailboxes' AI (their
+   * This device's: the UUMail accounts whose server may serve the other mailboxes' AI (their
    * `foreignMail`), see `AssistSettings.serverAssist`. Empty for a server scope.
    */
   foreignServers: string[];
@@ -1116,7 +1116,7 @@ export type AssistEstimateMethod =
   "Assist/compose" | "Assist/summarize" | "Assist/spamCheck" | "Assist/extractEvents" | "AssistLabel/suggest";
 
 /**
- * What one call would take, before it is made: `Assist/estimate` of the UwUMail server, or counted
+ * What one call would take, before it is made: `Assist/estimate` of the UUMail server, or counted
  * on this device for other mailboxes. `*LeftToday` are null without a daily limit.
  */
 export interface AssistEstimate {
@@ -1198,7 +1198,7 @@ export interface AssistSettings {
   /** Labels go on incoming mail by their rules, detectors, learned senders and classifier, without a model. */
   nonAiLabels: boolean;
   /**
-   * This device only: the UwUMail account whose server's assistant does every AI feature of the
+   * This device only: the UUMail account whose server's assistant does every AI feature of the
    * other mailboxes instead of the providers set up here (their mail goes to that server); null
    * for none.
    */
@@ -1670,7 +1670,7 @@ export interface ProfilePicturePatch {
   sendFace?: boolean;
 }
 
-/** What a mailbox's UwUMail server keeps for the person; mailboxes without any are left out. */
+/** What a mailbox's UUMail server keeps for the person; mailboxes without any are left out. */
 export interface ServerAccountFeatures {
   accountId: string;
   masked: MaskedOptions | null;
@@ -1807,7 +1807,7 @@ export interface ShipmentPickup {
 }
 
 /**
- * A parcel, from a UwUMail server or found on this device in new mail. `id` is unique within its
+ * A parcel, from a UUMail server or found on this device in new mail. `id` is unique within its
  * mailbox only.
  */
 export interface Shipment {
@@ -1815,9 +1815,9 @@ export interface Shipment {
   id: string;
   carrier: ShipmentCarrier;
   number: string | null;
-  /** Only http(s); opened in the browser, never fetched by UwUMail. */
+  /** Only http(s); opened in the browser, never fetched by UUMail. */
   trackingUrl: string | null;
-  /** The shop's own tracking page, like `trackingUrl` (UwUMail servers only). */
+  /** The shop's own tracking page, like `trackingUrl` (UUMail servers only). */
   shopTrackingUrl?: string | null;
   /** The name the person gave it; null shows the shop. */
   title: string | null;
@@ -1835,7 +1835,7 @@ export interface Shipment {
   events: ShipmentEvent[];
   created: string;
   updated: string;
-  /** When its server last asked the carrier (UwUMail servers with the parcel lookup). */
+  /** When its server last asked the carrier (UUMail servers with the parcel lookup). */
   lookedUpAt?: string | null;
   /** How that last question went wrong. */
   lookupError?: "notFound" | "unavailable" | "rateLimited" | null;

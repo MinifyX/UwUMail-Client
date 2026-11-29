@@ -2,15 +2,15 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "uwumail-ui",
+      "name": "uumail-ui",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@uwumail/desktop", "dev"],
+      "runtimeArgs": ["--filter", "@uumail/desktop", "dev"],
       "port": 1420
     },
     {
-      "name": "uwumail-setup-ui",
+      "name": "uumail-setup-ui",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@uwumail/setup", "dev"],
+      "runtimeArgs": ["--filter", "@uumail/setup", "dev"],
       "port": 1430
     }
   ]

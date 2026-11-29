@@ -1,21 +1,21 @@
 # Design
 
-Clean, bright, soft — with a wink. Big rounded cards, hairline borders, pill
-filters, generous whitespace, and one confident bubblegum pink.
+Clean, bright, soft — and unhurried. Big rounded cards, hairline borders, pill
+filters, generous whitespace, and a calm deep green as the brand accent.
 
-UwUMail is built on the suite's design package
+UUMail is built on the suite's design package
 [@uwusuite/design](https://github.com/MinifyX/UwUSuite-Design): tokens and the
-Tailwind theme, UwU Sans and the font picker, the components, the icon
-vocabulary (`Icon` + `ICONS`), Nyu's parts, the title bar, the macOS menu bar
-and the app icon tool. Its `docs/` are the rules (colors, type, components,
-icons, window, macOS, app icons). This page only covers what is UwUMail's own.
+Tailwind theme, its sans font and the font picker, the components, the icon
+vocabulary (`Icon` + `ICONS`), the title bar, the macOS menu bar and the app
+icon tool. Its `docs/` are the rules (colors, type, components, icons, window,
+macOS, app icons). This page only covers what is UUMail's own.
 
 ## Colors and type
 
 - Colors come from the package's tokens; components never use raw hex values.
   Account colors (for the unified inbox) come from a fixed, contrast-checked
   set: pink, violet, sky, mint, amber, coral.
-- UwU Sans and the font picker come from the package. The choice also applies
+- UUMail Sans and the font picker come from the package. The choice also applies
   to mails, as a `data:` font inside the mail frame (`lib/mailFonts.ts`): a
   mail without a font gets ours, never the engine's Times. By default serif
   fonts are replaced with ours (Settings → Reading → Sender fonts); fonts that
@@ -31,17 +31,17 @@ icons, window, macOS, app icons). This page only covers what is UwUMail's own.
 | --- | --- | --- | --- |
 | Frame | None (`decorations: false`), the package's `TitleBar` | The system's title bar (`tauri.macos.conf.json`) | – |
 | App actions | In the app (sidebar, command palette) | Also in the menu bar | In the app |
-| Closing the window | Hides it into the tray with Settings → "Keep running in the background", otherwise quits | Hides it, UwUMail stays in the Dock | – |
+| Closing the window | Hides it into the tray with Settings → "Keep running in the background", otherwise quits | Hides it, UUMail stays in the Dock | – |
 
-- **Title bar** (`features/shell/WindowTitleBar.tsx`): Nyu and the word mark,
+- **Title bar** (`features/shell/WindowTitleBar.tsx`): the UUMail mark and wordmark,
   a drag region, minimize, maximize and close. A double-click on the empty bar
   maximizes; Tauri's drag script does that, so the React handler is kept away
-  (from UwUNotes). The close button calls `close()`, which reaches Rust's close
+  (from UUMailNotes). The close button calls `close()`, which reaches Rust's close
   handler (`src-tauri/src/background.rs`) like the system's button: with
   "keep running in the background" on, the window hides and the tray stays.
 - **macOS** (`features/shell/useMacShell.ts`, the package's `docs/macos.md`):
   - The menu bar holds the same commands as the keys and the command palette
-    (`features/shell/commands.ts`): UwUMail → Einstellungen … ⌘, and Nach
+    (`features/shell/commands.ts`): UUMail → Einstellungen … ⌘, and Nach
     Updates suchen …; Ablage → Neue E-Mail ⌘N, Neuer Termin, Neuer Kontakt;
     Bearbeiten → the system's items, Mails durchsuchen ⌘F, the last action
     undone; Darstellung → Mail ⌘1, Kalender ⌘2, Kontakte ⌘3, layout, theme,
@@ -96,9 +96,9 @@ HTML mail is designed for white paper, so dark mode needs care
 (`apps/desktop/src/features/mail/darkMode.ts`):
 
 1. **The mail's own dark design wins.** If its CSS uses
-   `prefers-color-scheme: dark` or `color-scheme`, UwUMail renders that and
+   `prefers-color-scheme: dark` or `color-scheme`, UUMail renders that and
    forces the media queries to match, independent of the web engine.
-2. **Automatic** (default): after rendering, UwUMail measures the mail.
+2. **Automatic** (default): after rendering, UUMail measures the mail.
    Mails that are mostly background images (>15 %), images (>45 %) or
    colorful blocks (>30 % or three hue families) stay light as designed.
    Everything else is recolored.
@@ -117,31 +117,32 @@ Plain-text mail always follows the app theme unless light is chosen. The
 mail frame's `color-scheme` must always match its document, otherwise the
 engine paints an opaque white canvas behind dark content.
 
-## Nyu, the mascot
+## The UUMail mark
 
-Nyu is an envelope cat: the flap is the face (UwU eyes, `w` mouth, blush),
-two ears poke out on top. The app icon, the logo next to the wordmark and
-every empty or error state use it. Sources live in `brand/` (icon, symbol,
-mono symbol) and `apps/desktop/src/components/nyu/` (React).
+UUMail's own logo is a resting envelope with a small sun: leisure, not urgency.
+It is the brand mark everywhere — the app icon, the wordmark, update hints,
+empty states, the Windows and Linux taskbar and the macOS menu bar. Sources
+live in `brand/` (`uumail-app-icon.svg`, `uumail-symbol.svg`,
+`uumail-symbol-mono.svg`, the two taskbar cuts) and the React version is
+`components/ui/UUMailMark.tsx` (with `UUMailWordmark` next to the name).
 
-- **Sticker style.** Plum outlines `#4B1D3F`, pink body `#FF6FA6`, light
-  flap `#FFB8D3`, pastel props, a white die-cut edge. The colors are fixed
-  artwork (`NYU` in `Nyu.tsx`) and stay the same in dark mode; the white
-  edge keeps the outlines visible on dark backgrounds.
-- **App icon.** Nyu slightly tilted on a pastel pink tile with two yellow
-  sparkles and a heart. Never on a saturated pink tile, which reads as a
-  telecom app. It stays the icon for the website, GitHub, the Windows Store
-  tiles and iOS; the macOS Dock gets it set into Apple's icon grid (824 of
+- **Palette.** Deep green `#0E6B54` outlines, mint paper `#D7F0E6`, a warm
+  yellow sun `#FFD98A` and a honey line `#F2A93B`. A pale mint tile
+  (`#F2FBF7` → `#CFEFE4`) sits behind the app icon. These are fixed artwork,
+  not theme tokens, so the mark keeps its identity in dark mode.
+- **App icon.** The envelope on the mint tile, with the sun in the upper
+  corner. It stays the icon for the website, GitHub, the Windows Store tiles
+  and iOS; the macOS Dock gets it set into Apple's icon grid (824 of
   1024 px, superellipse, `icons/macos/icon-1024.png` to look at).
 - **Taskbar icon.** On the Windows taskbar, in the tray and in Linux menus
-  Nyu stands alone: upright, no tile, with the white die-cut edge so it reads
-  on dark and light taskbars (`brand/uwumail-taskbar-icon.svg`). Up to 24 px,
-  and in the tray, a simplified cut takes over with thicker outlines and no
-  blush or inner ears (`uwumail-taskbar-icon-small.svg`).
+  the envelope stands alone: upright, no tile, with a white die-cut edge so
+  it reads on dark and light taskbars (`brand/uumail-taskbar-icon.svg`). Up
+  to 24 px, and in the tray, a simplified cut takes over with thicker
+  outlines (`uumail-taskbar-icon-small.svg`).
 - **Menu bar icon (macOS).** The mono symbol, black on transparent, outlines
-  1.5 times as thick, derived by `uwu-icons` from `brand/uwumail-symbol-mono.svg`
+  1.5 times as thick, derived by `uwu-icons` from `brand/uumail-symbol-mono.svg`
   (the tool centres the not quite square symbol in a square canvas).
-- **Generating the icons.** `pnpm --filter @uwumail/desktop icons` runs the
+- **Generating the icons.** `pnpm --filter @uumail/desktop icons` runs the
   package's `uwu-icons --tray --mobile` and writes everything into
   `src-tauri/icons`: `icon.ico`, the desktop PNGs, `tray.png`,
   `tray-template.png`, the Store tiles, `icon.icns` and the iOS `AppIcon` set
@@ -150,23 +151,23 @@ mono symbol) and `apps/desktop/src/components/nyu/` (React).
   themed icons (`gen/android/app/src/main/res/drawable/ic_launcher_*.xml`,
   drawn by hand from the brand SVGs), so the script drops the PNG mipmaps
   `uwu-icons` writes as well.
-- **Scenes** (`NyuScene`, 320 × 220): inbox zero, no search results, empty
-  folder, nothing selected, no preview, welcome, setup done,
-  message failed to load, offline, no account yet. `EmptyState` shows them at
-  240 px, or 150 px with `compact` (Pro layout, dialogs). New scenes reuse
-  `Nyu`, `Sticker` and the props in `scenes.tsx`, with a 6 px outline at
-  0.4 scale.
-- **Motion.** Nyu blinks in scenes, twitches its ears on hover, hops in the
-  sidebar logo when new mail arrives (not on every sync) and flies off from
-  the "sent" toast. Settings → Appearance → Animations (System / On / Off)
-  resolves to `<html data-motion="full|reduced">` in `lib/theme.ts`; with
-  `reduced`, all app animations collapse to 1 ms and Nyu stays still.
-- **Name.** Nyu only appears by name in the playful tone ("Hi! I'm Nyu").
-  The neutral tone keeps the pictures and says "UwUMail".
+- **Scenes** (`NyuScene`, 320 × 220): the suite's decorative mascot scenes are
+  used for empty and error states (inbox zero, no search results, empty
+  folder, nothing selected, no preview, welcome, setup done, message failed
+  to load, offline, no account yet). `EmptyState` shows them at 240 px, or
+  150 px with `compact` (Pro layout, dialogs). They are decoration, never the
+  brand mark.
+- **Motion.** The wordmark hops once when new mail arrives (not on every
+  sync) and the mark flies off from the "sent" toast. Settings → Appearance →
+  Animations (System / On / Off) resolves to
+  `<html data-motion="full|reduced">` in `lib/theme.ts`; with `reduced`, all
+  app animations collapse to 1 ms and the mark stays still.
+- **Name.** The mascot appears by name only in playful tone strings inherited
+  from the design package. The brand itself is always just "UUMail".
 
 ## Tone of voice
 
-UwUMail is **playful by default**: kaomoji, warm little jokes, soft animations.
+UUMail is **playful by default**: kaomoji, warm little jokes, soft animations.
 Settings → Tone → **Neutral** replaces the words, never the layout or colors.
 
 Rules for playful copy:

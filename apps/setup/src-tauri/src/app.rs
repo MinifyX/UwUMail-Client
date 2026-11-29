@@ -1,7 +1,7 @@
 //! The setup window and the commands its page calls.
 //!
 //! Started plainly it installs (or reinstalls). `--update [--relaunch]
-//! [--wait-pid <pid>]` is how UwUMail hands over to a downloaded update, and
+//! [--wait-pid <pid>]` is how UUMail hands over to a downloaded update, and
 //! `--uninstall` comes from Windows' "Installed apps" list (or from the
 //! setup's own page on macOS and Linux).
 //!
@@ -50,7 +50,7 @@ fn parse_mode(args: &[String]) -> Mode {
     if args.iter().any(|a| a == "--uninstall") {
         Mode::Uninstall {
             // Only Windows moves the uninstaller to a temporary copy that needs to be told where
-            // UwUMail is. Elsewhere the place is fixed and never comes from the command line.
+            // UUMail is. Elsewhere the place is fixed and never comes from the command line.
             dir: if cfg!(windows) { value_after("--dir").map(PathBuf::from) } else { None },
             from_temp: cfg!(windows) && args.iter().any(|a| a == "--from-temp"),
         }
@@ -67,7 +67,7 @@ fn parse_mode(args: &[String]) -> Mode {
 struct Setup {
     layout: Layout,
     mode: Mode,
-    /// Where the uninstaller removes UwUMail from.
+    /// Where the uninstaller removes UUMail from.
     uninstall_dir: Option<PathBuf>,
     busy: Mutex<bool>,
 }
@@ -83,7 +83,7 @@ struct Info {
     app_running: bool,
     has_payload: bool,
     sandbox: bool,
-    /// Update mode: start UwUMail again when done.
+    /// Update mode: start UUMail again when done.
     relaunch: bool,
 }
 
@@ -121,7 +121,7 @@ fn info(setup: State<'_, Setup>) -> Info {
     }
 }
 
-/// Lets the user pick a folder; UwUMail goes into a "UwUMail" folder inside it.
+/// Lets the user pick a folder; UUMail goes into a "UUMail" folder inside it.
 /// Only on Windows: macOS and Linux have one fixed place for apps of a user.
 #[tauri::command]
 async fn pick_folder(app: AppHandle, current: String) -> Option<String> {
@@ -131,8 +131,8 @@ async fn pick_folder(app: AppHandle, current: String) -> Option<String> {
         let start = Path::new(&current).parent().map(Path::to_path_buf).unwrap_or_default();
         let picked = app.dialog().file().set_directory(start).blocking_pick_folder()?;
         let mut path = picked.into_path().ok()?;
-        if !path.file_name().is_some_and(|name| name.eq_ignore_ascii_case("UwUMail")) {
-            path.push("UwUMail");
+        if !path.file_name().is_some_and(|name| name.eq_ignore_ascii_case("UUMail")) {
+            path.push("UUMail");
         }
         Some(path.display().to_string())
     }
@@ -198,7 +198,7 @@ impl Drop for BusyGuard<'_> {
     }
 }
 
-/// Installs, or updates when UwUMail handed over: then never to an older version.
+/// Installs, or updates when UUMail handed over: then never to an older version.
 fn run_install(setup: &Setup, options: &Options, progress: &mut dyn FnMut(Step, f64)) -> Result<(), String> {
     if let Mode::Update { wait_pid, .. } = setup.mode {
         install::check_not_older(setup.layout.installed().and_then(|i| i.version).as_deref(), VERSION)?;
@@ -273,7 +273,7 @@ fn run_silent(setup: &Setup, args: &[String]) -> Result<String, String> {
         let dir = current_dir(setup);
         let mut progress = reporter(UNINSTALL_WEIGHTS, &mut report);
         install::uninstall(&setup.layout, &dir, !flag("--delete-data"), &mut progress)?;
-        return Ok(format!("UwUMail was removed from {}", dir.display()));
+        return Ok(format!("UUMail was removed from {}", dir.display()));
     }
     let mut options = setup.layout.remembered_options();
     options.autostart |= flag("--autostart");
@@ -281,7 +281,7 @@ fn run_silent(setup: &Setup, args: &[String]) -> Result<String, String> {
     options.desktop_shortcut |= flag("--desktop-shortcut");
     let mut progress = reporter(INSTALL_WEIGHTS, &mut report);
     run_install(setup, &options, &mut progress)?;
-    Ok(format!("UwUMail {VERSION} is installed in {}", options.dir))
+    Ok(format!("UUMail {VERSION} is installed in {}", options.dir))
 }
 
 pub fn run() {
@@ -307,7 +307,7 @@ pub fn run() {
         match run_silent(&setup, &args) {
             Ok(done) => println!("{done}"),
             Err(error) => {
-                eprintln!("UwUMail Setup: {error}");
+                eprintln!("UUMail Setup: {error}");
                 std::process::exit(1);
             }
         }
@@ -327,14 +327,14 @@ pub fn run() {
         .manage(setup)
         .setup(|app| {
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("UwUMail Setup")
+                .title("UUMail Setup")
                 .inner_size(460.0, 640.0)
                 .resizable(false)
                 .maximizable(false)
                 .decorations(false)
                 .shadow(true)
                 .center();
-            // The page's own browser data stays away from UwUMail's.
+            // The page's own browser data stays away from UUMail's.
             if let Some(data) = webview_data_dir() {
                 window = window.data_directory(data);
             }
@@ -352,12 +352,12 @@ pub fn run() {
             finish
         ])
         .run(tauri::generate_context!())
-        .expect("error while running UwUMail Setup");
+        .expect("error while running UUMail Setup");
 }
 
 #[cfg(windows)]
 fn webview_data_dir() -> Option<PathBuf> {
-    Some(std::env::temp_dir().join("UwUMail-Setup-WebView"))
+    Some(std::env::temp_dir().join("UUMail-Setup-WebView"))
 }
 
 #[cfg(not(windows))]
@@ -373,7 +373,7 @@ fn prepare_windows(mode: &Mode, uninstall_dir: Option<&Path>) -> bool {
     if let (Mode::Uninstall { from_temp: false, .. }, Some(dir)) = (mode, uninstall_dir)
         && let Ok(me) = std::env::current_exe()
     {
-        let copy = std::env::temp_dir().join(format!("UwUMail-Uninstall-{}.exe", std::process::id()));
+        let copy = std::env::temp_dir().join(format!("UUMail-Uninstall-{}.exe", std::process::id()));
         if std::fs::copy(&me, &copy).is_ok() {
             let dir = dir.display().to_string();
             if system::spawn_detached(&copy, &["--uninstall", "--from-temp", "--dir", &dir]).is_ok() {
@@ -385,11 +385,11 @@ fn prepare_windows(mode: &Mode, uninstall_dir: Option<&Path>) -> bool {
     if !system::webview2_installed() {
         let (title, text) = if system_is_german() {
             (
-                "UwUMail Setup",
-                "UwUMail braucht Microsoft Edge WebView2. Soll es jetzt heruntergeladen und installiert werden?",
+                "UUMail Setup",
+                "UUMail braucht Microsoft Edge WebView2. Soll es jetzt heruntergeladen und installiert werden?",
             )
         } else {
-            ("UwUMail Setup", "UwUMail needs Microsoft Edge WebView2. Download and install it now?")
+            ("UUMail Setup", "UUMail needs Microsoft Edge WebView2. Download and install it now?")
         };
         if !system::ask(title, text) {
             return false;
@@ -424,7 +424,7 @@ mod tests {
             parse_mode(&args(&["--update", "--relaunch", "--wait-pid", "42"])),
             Mode::Update { relaunch: true, wait_pid: Some(42) }
         ));
-        let uninstall = parse_mode(&args(&["--uninstall", "--from-temp", "--dir", r"C:\Apps\UwUMail"]));
+        let uninstall = parse_mode(&args(&["--uninstall", "--from-temp", "--dir", r"C:\Apps\UUMail"]));
         if cfg!(windows) {
             assert!(matches!(uninstall, Mode::Uninstall { from_temp: true, dir: Some(_) }));
         } else {

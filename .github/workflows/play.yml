@@ -1,6 +1,6 @@
 name: Google Play
 
-# UwUMail for Google Play, into the internal test track: a tag starts it beside
+# UUMail for Google Play, into the internal test track: a tag starts it beside
 # the release (neither waits for the other, so Play can't hold up a GitHub
 # release), and so does Actions → Google Play → Run workflow. Pull requests that
 # touch this workflow or its script build the bundle unsigned, so a change that
@@ -27,7 +27,7 @@ on:
       - "apps/desktop/src-tauri/gen/android/app/build.gradle.kts"
       - "apps/desktop/src-tauri/gen/android/app/src/play/**"
       - "apps/desktop/src-tauri/src/android.rs"
-      - "crates/uwumail-android/Cargo.toml"
+      - "crates/uumail-android/Cargo.toml"
 
 permissions:
   contents: read
@@ -91,12 +91,12 @@ jobs:
       # Built without the signing key: thousands of third-party build scripts run here.
       - name: Build
         env:
-          UWUMAIL_ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
-          UWUMAIL_ANDROID_PLAY: "1"
-          UWUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_CLIENT_ID }}
-          UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_SECRET }}
+          UUMAIL_ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
+          UUMAIL_ANDROID_PLAY: "1"
+          UUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_CLIENT_ID }}
+          UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UUMAIL_GOOGLE_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UUMAIL_GOOGLE_CLIENT_SECRET }}
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           # The config goes into the program, so the desktop updater's feed has to leave it too.
@@ -108,17 +108,17 @@ jobs:
           aab=$(find apps/desktop/src-tauri/gen/android/app/build/outputs/bundle -name '*release*.aab' | head -n 1)
           test -n "$aab" || { echo "::error::No App Bundle was built"; exit 1; }
           mkdir -p unsigned
-          cp "$aab" unsigned/UwUMail-unsigned.aab
-          # Both ABIs, or Play would quietly offer UwUMail to fewer devices.
+          cp "$aab" unsigned/UUMail-unsigned.aab
+          # Both ABIs, or Play would quietly offer UUMail to fewer devices.
           for abi in arm64-v8a x86_64; do
-            unzip -l unsigned/UwUMail-unsigned.aab | grep -q "base/lib/$abi/" \
+            unzip -l unsigned/UUMail-unsigned.aab | grep -q "base/lib/$abi/" \
               || { echo "::error::The bundle has no $abi libraries"; exit 1; }
           done
 
       # Gone, not merely unused: Play refuses an app that can update itself or install packages.
       - name: Check that the updater is gone
         run: |
-          unzip -q unsigned/UwUMail-unsigned.aab 'base/manifest/*' 'base/dex/*' 'base/lib/*' -d bundle
+          unzip -q unsigned/UUMail-unsigned.aab 'base/manifest/*' 'base/dex/*' 'base/lib/*' -d bundle
           # The manifest's strings are readable in its binary form; this one proves the check can see them.
           grep -qa android.permission.INTERNET bundle/base/manifest/AndroidManifest.xml \
             || { echo "::error::Can't read the bundle's manifest"; exit 1; }
@@ -126,16 +126,16 @@ jobs:
             || { echo "::error::The bundle still asks to install packages"; exit 1; }
           ! grep -qra MANAGE_UNKNOWN_APP_SOURCES bundle/base/dex \
             || { echo "::error::The bundle still has the APK installer"; exit 1; }
-          ! grep -qra raw.githubusercontent.com/MinifyX/UwUMail-Client/updates bundle/base/lib \
+          ! grep -qra raw.githubusercontent.com/LeisureLinux/UUMail-Client/updates bundle/base/lib \
             || { echo "::error::The bundle still has the update feed"; exit 1; }
           rm -rf bundle
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: UwUMail-Play-unsigned-${{ github.sha }}
+          name: UUMail-Play-unsigned-${{ github.sha }}
           retention-days: 1
           if-no-files-found: error
-          path: unsigned/UwUMail-unsigned.aab
+          path: unsigned/UUMail-unsigned.aab
 
   play:
     name: Sign and upload to Google Play
@@ -156,53 +156,53 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: UwUMail-Play-unsigned-${{ github.sha }}
+          name: UUMail-Play-unsigned-${{ github.sha }}
           path: unsigned
 
       # The release key is the upload key, and Play's app signing key too (docs/play-store.md). Only
       # the JDK's jarsigner sees it, and it's gone again right after.
       - name: Sign
         env:
-          KEYSTORE: ${{ secrets.UWUMAIL_ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.UWUMAIL_ANDROID_KEYSTORE_PASSWORD }}
-          # As in android.yml: the certificate of every released UwUMail.
+          KEYSTORE: ${{ secrets.UUMAIL_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.UUMAIL_ANDROID_KEYSTORE_PASSWORD }}
+          # As in android.yml: the certificate of every released UUMail.
           CERTIFICATE_SHA256: de1cd496582140c9004e05ff087656cdb0b0f575a98dc664e809b5f9b510e301
           VERSION: ${{ needs.apk.outputs.version }}
           CODE: ${{ needs.apk.outputs.code }}
         run: |
-          test -n "$KEYSTORE" || { echo "::error::No release keystore (UWUMAIL_ANDROID_KEYSTORE_BASE64)"; exit 1; }
+          test -n "$KEYSTORE" || { echo "::error::No release keystore (UUMAIL_ANDROID_KEYSTORE_BASE64)"; exit 1; }
           bin="${JAVA_HOME:+$JAVA_HOME/bin/}"
-          keystore="$RUNNER_TEMP/uwumail-android.p12"
+          keystore="$RUNNER_TEMP/uumail-android.p12"
           trap 'rm -f "$keystore"' EXIT
           printf '%s' "$KEYSTORE" | base64 -d > "$keystore"
           mkdir -p out
-          signed="out/UwUMail-$VERSION-$CODE.aab"
-          cp unsigned/UwUMail-unsigned.aab "$signed"
+          signed="out/UUMail-$VERSION-$CODE.aab"
+          cp unsigned/UUMail-unsigned.aab "$signed"
           "${bin}jarsigner" -keystore "$keystore" -storetype PKCS12 -storepass:env KEYSTORE_PASSWORD \
-            -keypass:env KEYSTORE_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 "$signed" uwumail
+            -keypass:env KEYSTORE_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 "$signed" uumail
           "${bin}jarsigner" -verify "$signed" > /dev/null
           fingerprint=$("${bin}keytool" -printcert -jarfile "$signed" | grep -m1 'SHA256:' | awk '{print $2}' | tr -d : | tr 'A-F' 'a-f')
           echo "Certificate SHA-256: $fingerprint"
           [ "$fingerprint" = "$CERTIFICATE_SHA256" ] \
-            || { echo "::error::The bundle isn't signed with UwUMail's certificate"; exit 1; }
+            || { echo "::error::The bundle isn't signed with UUMail's certificate"; exit 1; }
           ls -la out
 
       # Kept either way: until the service account exists, this is the bundle to upload by hand.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: UwUMail-Play-${{ github.sha }}
+          name: UUMail-Play-${{ github.sha }}
           retention-days: 14
           if-no-files-found: error
           path: out/*.aab
 
       - name: Upload to the internal track
         env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.UWUMAIL_PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.UUMAIL_PLAY_SERVICE_ACCOUNT_JSON }}
           PLAY_TRACK: internal
           PLAY_STATUS: completed
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
-            echo "::notice::No UWUMAIL_PLAY_SERVICE_ACCOUNT_JSON secret: the signed bundle is in the artifact UwUMail-Play-$GITHUB_SHA, not in Play."
+            echo "::notice::No UUMAIL_PLAY_SERVICE_ACCOUNT_JSON secret: the signed bundle is in the artifact UUMail-Play-$GITHUB_SHA, not in Play."
             exit 0
           fi
           node scripts/play.mjs upload out/*.aab

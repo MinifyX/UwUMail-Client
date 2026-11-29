@@ -195,7 +195,7 @@ const message = (patch: Partial<Message> = {}): Message => ({
   accountId: "acc",
   folderId: "acc:inbox",
   from: { name: "Bank", email: "service@bank.example" },
-  to: [{ name: "Mini", email: "mini@uwumail.example" }],
+  to: [{ name: "Mini", email: "mini@uumail.example" }],
   cc: [],
   replyTo: [],
   subject: "Confirm your account",

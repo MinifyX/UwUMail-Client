@@ -25,7 +25,7 @@
 import { createSign } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-export const PACKAGE = "app.uwumail";
+export const PACKAGE = "app.uumail";
 const API = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE}`;
 const UPLOAD = `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PACKAGE}`;
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";

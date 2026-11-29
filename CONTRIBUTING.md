@@ -1,10 +1,10 @@
-# Contributing to UwUMail
+# Contributing to UUMail
 
-Thanks for wanting to help! (ﾉ◕ヮ◕)ﾉ*:･ﾟ✧
+Thanks for wanting to help!
 
 ## Please read this first
 
-UwUMail is actively developed (see [Why this exists](README.md#why-this-exists)).
+UUMail is actively developed (see [Why this exists](README.md#why-this-exists)).
 That means:
 
 - **Bug reports are welcome and get fixed.** Use the bug template and say which
@@ -13,7 +13,7 @@ That means:
 - **Feature wishes and pull requests are welcome too.** I decide what goes into
   the app, so I may say no to things that don't fit the
   [vision](docs/vision.md). No hard feelings either way.
-- Want UwUMail to go somewhere else? Fork it, that's what the license is for.
+- Want UUMail to go somewhere else? Fork it, that's what the license is for.
 - Almost all of the code here is written with AI (Claude), so using AI for
   your contribution is fine too. Just make sure it builds and the checks pass.
 
@@ -44,7 +44,7 @@ WebKit does there, so also click through a mail of the browser demo in real WebK
 (needs Docker):
 
 ```bash
-pnpm --filter @uwumail/desktop build && scripts/webkit-links.sh
+pnpm --filter @uumail/desktop build && scripts/webkit-links.sh
 ```
 
 Security issues: please don't open a public issue, see [SECURITY.md](SECURITY.md).

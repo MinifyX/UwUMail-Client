@@ -50,7 +50,7 @@ describe("markText", () => {
     const from = collected.text.indexOf("6.");
     const to = collected.text.indexOf("Okt") + 3;
     markText(body, collected, [{ from, to, index: 0, label: "Termin" }]);
-    const spans = [...body.querySelectorAll("[data-uwu-date]")];
+    const spans = [...body.querySelectorAll("[data-uumail-date]")];
     expect(spans.map((span) => span.textContent)).toEqual(["6.", " –\n  9. Okt"]);
     expect(spans[0]!.getAttribute("tabindex")).toBe("0");
     expect(spans[0]!.getAttribute("role")).toBe("button");
@@ -69,7 +69,7 @@ describe("markText", () => {
       { from: second, to: second + 5, index: 1, label: "b" },
     ]);
     expect(body.querySelector("p")!.innerHTML).toBe(
-      'am <span class="uwu-date" data-uwu-date="0" tabindex="0" role="button" aria-haspopup="dialog" aria-label="a">1.10.</span> und am <span class="uwu-date" data-uwu-date="1" tabindex="0" role="button" aria-haspopup="dialog" aria-label="b">2.10.</span> offen',
+      'am <span class="uumail-date" data-uumail-date="0" tabindex="0" role="button" aria-haspopup="dialog" aria-label="a">1.10.</span> und am <span class="uumail-date" data-uumail-date="1" tabindex="0" role="button" aria-haspopup="dialog" aria-label="b">2.10.</span> offen',
     );
   });
 
@@ -77,7 +77,7 @@ describe("markText", () => {
     const body = parseBody(`<p>am <a href="https://shop.example/">17.10.</a></p>`);
     const collected = collectText(body);
     markText(body, collected, [{ from: 3, to: 9, index: 0, label: "x" }]);
-    expect(body.querySelector("[data-uwu-date]")).toBeNull();
+    expect(body.querySelector("[data-uumail-date]")).toBeNull();
   });
 });
 
@@ -99,17 +99,17 @@ describe("mail", () => {
     const html = "<p>Prime Day deals vom 6. – 9. Okt</p>";
     const [event] = eventsInMail(html, CONTEXT);
     const marked = markMail(html, CONTEXT.subject, [{ from: event!.from, to: event!.to, index: 0, label: "Termin" }]);
-    expect(marked).toContain('data-uwu-date="0"');
-    expect(parseBody(marked).querySelector("[data-uwu-date]")!.textContent).toBe("6. – 9. Okt");
+    expect(marked).toContain('data-uumail-date="0"');
+    expect(parseBody(marked).querySelector("[data-uumail-date]")!.textContent).toBe("6. – 9. Okt");
   });
 
   it("drops look-alike marks the mail brings", () => {
-    const html = '<p data-uwu-date="0" class="uwu-date">Klick</p><p>Prime Day deals vom 6. – 9. Okt</p>';
+    const html = '<p data-uumail-date="0" class="uumail-date">Klick</p><p>Prime Day deals vom 6. – 9. Okt</p>';
     const [event] = eventsInMail(html, CONTEXT);
     const marked = parseBody(
       markMail(html, CONTEXT.subject, [{ from: event!.from, to: event!.to, index: 0, label: "Termin" }]),
     );
-    expect([...marked.querySelectorAll("[data-uwu-date]")].map((part) => part.textContent)).toEqual(["6. – 9. Okt"]);
+    expect([...marked.querySelectorAll("[data-uumail-date]")].map((part) => part.textContent)).toEqual(["6. – 9. Okt"]);
   });
 
   it("returns the markup untouched without marks", () => {

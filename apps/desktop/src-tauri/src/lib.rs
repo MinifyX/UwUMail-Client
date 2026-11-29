@@ -25,14 +25,14 @@ use platform::{Channel, ReadyUpdate};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::broadcast::error::RecvError;
-use uwumail_core::attachments::AttachmentFile;
-use uwumail_core::birthdays::scan::{BirthdayFeatures, BirthdayImportEntry, BirthdayImportResult, BirthdayScan};
-use uwumail_core::mailto::MailtoDraft;
-use uwumail_core::model::*;
-use uwumail_core::pgp::{PgpKey, PgpVerifyStatus};
-use uwumail_core::pictures::{PictureLookup, SenderPicture};
-use uwumail_core::send_later::{ScheduledReceipt, ScheduledRef, ScheduledSend, SendLaterInfo};
-use uwumail_core::{Engine, Error};
+use uumail_core::attachments::AttachmentFile;
+use uumail_core::birthdays::scan::{BirthdayFeatures, BirthdayImportEntry, BirthdayImportResult, BirthdayScan};
+use uumail_core::mailto::MailtoDraft;
+use uumail_core::model::*;
+use uumail_core::pgp::{PgpKey, PgpVerifyStatus};
+use uumail_core::pictures::{PictureLookup, SenderPicture};
+use uumail_core::send_later::{ScheduledReceipt, ScheduledRef, ScheduledSend, SendLaterInfo};
+use uumail_core::{Engine, Error};
 
 type CommandResult<T> = Result<T, Error>;
 
@@ -61,7 +61,7 @@ fn put_synced_signature(engine: State<'_, Engine>, signature: Signature) -> Comm
     engine.put_synced_signature(signature)
 }
 
-/// Signatures per domain of the accounts whose UwUMail server has them; unreachable ones are left out.
+/// Signatures per domain of the accounts whose UUMail server has them; unreachable ones are left out.
 #[tauri::command]
 async fn domain_signatures(engine: State<'_, Engine>) -> CommandResult<Vec<AccountSignatures>> {
     engine.domain_signatures().await
@@ -96,7 +96,7 @@ async fn save_user_settings(
     engine.save_user_settings(&account_id, &changes, if_in_state.as_deref()).await
 }
 
-/// Accounts whose UwUMail server runs mail rules; unreachable ones are left out.
+/// Accounts whose UUMail server runs mail rules; unreachable ones are left out.
 #[tauri::command]
 async fn rule_accounts(engine: State<'_, Engine>) -> CommandResult<Vec<String>> {
     engine.rule_accounts().await
@@ -107,7 +107,7 @@ async fn mail_rules(engine: State<'_, Engine>, account_id: Option<String>) -> Co
     engine.mail_rules(account_id.as_deref()).await
 }
 
-/// Stores the script as "UwUMail" and makes it the active one.
+/// Stores the script as "UUMail" and makes it the active one.
 #[tauri::command]
 async fn save_mail_rules(engine: State<'_, Engine>, script: String, account_id: Option<String>) -> CommandResult<()> {
     engine.save_mail_rules(&script, account_id.as_deref()).await
@@ -200,7 +200,7 @@ async fn import_birthdays(
 async fn mail_invitation(
     engine: State<'_, Engine>,
     message_id: String,
-) -> CommandResult<Option<uwumail_core::calendar::invite::MailScheduling>> {
+) -> CommandResult<Option<uumail_core::calendar::invite::MailScheduling>> {
     engine.mail_invitation(&message_id).await
 }
 
@@ -209,7 +209,7 @@ async fn mail_invitation(
 async fn respond_to_invitation(
     engine: State<'_, Engine>,
     message_id: String,
-    status: uwumail_core::calendar::invite::Partstat,
+    status: uumail_core::calendar::invite::Partstat,
     comment: Option<String>,
     language: Option<String>,
 ) -> CommandResult<()> {
@@ -493,7 +493,7 @@ async fn delete_messages_forever(engine: State<'_, Engine>, message_ids: Vec<Str
 async fn snooze_messages(
     engine: State<'_, Engine>,
     message_ids: Vec<String>,
-) -> CommandResult<Vec<uwumail_core::SnoozedMessage>> {
+) -> CommandResult<Vec<uumail_core::SnoozedMessage>> {
     engine.snooze_messages(&message_ids).await
 }
 
@@ -505,7 +505,7 @@ async fn unsnooze_message(
     account_id: String,
     header_id: String,
     folder_id: Option<String>,
-) -> CommandResult<uwumail_core::UnsnoozeOutcome> {
+) -> CommandResult<uumail_core::UnsnoozeOutcome> {
     engine.unsnooze(&account_id, &header_id, folder_id.as_deref()).await
 }
 
@@ -566,7 +566,7 @@ async fn pgp_verify(engine: State<'_, Engine>, message_id: String) -> CommandRes
 
 #[tauri::command]
 async fn pgp_fetch_key(fingerprint: String) -> std::result::Result<String, String> {
-    uwumail_core::pgp::fetch_key(&fingerprint).await
+    uumail_core::pgp::fetch_key(&fingerprint).await
 }
 
 #[tauri::command]
@@ -668,7 +668,7 @@ async fn message_attachments(engine: State<'_, Engine>, message_id: String) -> C
 }
 
 // ------------------------------------------------------------------------------ AI assistant
-// Answers are in UwUMail Server's JMAP shapes (docs/jmap-assist.md) with the app's own ids; the
+// Answers are in UUMail Server's JMAP shapes (docs/jmap-assist.md) with the app's own ids; the
 // page normalizes them (src/backend/assistConvert.ts).
 
 type Json = serde_json::Value;
@@ -833,7 +833,7 @@ async fn assist_recent_inbox(engine: State<'_, Engine>, scope: String, limit: u3
 }
 
 /// Streamed pieces go to the page through `on_event` while the model writes.
-fn assist_sink(on_event: tauri::ipc::Channel<uwumail_core::assist::StreamEvent>) -> uwumail_core::assist::StreamSink {
+fn assist_sink(on_event: tauri::ipc::Channel<uumail_core::assist::StreamEvent>) -> uumail_core::assist::StreamSink {
     std::sync::Arc::new(move |event| {
         let _ = on_event.send(event);
     })
@@ -845,7 +845,7 @@ async fn assist_compose(
     account_id: String,
     request: Json,
     stream_id: Option<String>,
-    on_event: tauri::ipc::Channel<uwumail_core::assist::StreamEvent>,
+    on_event: tauri::ipc::Channel<uumail_core::assist::StreamEvent>,
 ) -> CommandResult<Json> {
     let sink = stream_id.as_ref().map(|_| assist_sink(on_event));
     engine.assist_compose(&account_id, request, stream_id.as_deref(), sink).await
@@ -856,7 +856,7 @@ async fn assist_summarize(
     engine: State<'_, Engine>,
     request: Json,
     stream_id: Option<String>,
-    on_event: tauri::ipc::Channel<uwumail_core::assist::StreamEvent>,
+    on_event: tauri::ipc::Channel<uumail_core::assist::StreamEvent>,
 ) -> CommandResult<Json> {
     let sink = stream_id.as_ref().map(|_| assist_sink(on_event));
     engine.assist_summarize(request, stream_id.as_deref(), sink).await
@@ -907,7 +907,7 @@ async fn assist_extract_events(
 }
 
 /// What a call to the assistant would take, for the tooltip on its button; null when the mailbox's
-/// UwUMail server is too old to say.
+/// UUMail server is too old to say.
 #[tauri::command]
 async fn assist_estimate(
     engine: State<'_, Engine>,
@@ -979,7 +979,7 @@ enum DangerousAction {
 /// Asks in a native dialog before a file that can run programs is opened or saved.
 async fn confirm_dangerous(app: &AppHandle, file: &AttachmentFile, action: DangerousAction) -> CommandResult<bool> {
     // Names saved by older versions may still carry line breaks that could reword the dialog.
-    let name = uwumail_core::attachments::clean_display_name(&file.filename);
+    let name = uumail_core::attachments::clean_display_name(&file.filename);
     let (title, text, ok, cancel) = match (german(), action) {
         (true, DangerousAction::Open) => (
             "Diese Datei kann Programme ausführen",
@@ -1018,7 +1018,7 @@ async fn confirm_dangerous(app: &AppHandle, file: &AttachmentFile, action: Dange
 }
 
 /// Saves an attachment. The destination never comes from the web page: on
-/// desktop from the native save dialog, on Android it's Downloads/UwUMail.
+/// desktop from the native save dialog, on Android it's Downloads/UUMail.
 /// Files that can run programs are confirmed first, like opening them: a saved
 /// file is one double-click away from running. Returns false when the user cancelled.
 #[tauri::command]
@@ -1045,8 +1045,8 @@ async fn message_headers(engine: State<'_, Engine>, message_id: String) -> Comma
     let path = file.path;
     let bytes = tokio::task::spawn_blocking(move || std::fs::read(&path))
         .await
-        .map_err(|e| uwumail_core::Error::internal(format!("Reading headers task failed: {e}")))?
-        .map_err(|e| uwumail_core::Error::internal(format!("Reading headers failed: {e}")))?;
+        .map_err(|e| uumail_core::Error::internal(format!("Reading headers task failed: {e}")))?
+        .map_err(|e| uumail_core::Error::internal(format!("Reading headers failed: {e}")))?;
     let text = String::from_utf8_lossy(&bytes);
     // Headers end at the first empty line (CRLF CRLF or LF LF).
     let header = text.split("\r\n\r\n").next().unwrap_or(&text).split("\n\n").next().unwrap_or(&text);
@@ -1105,9 +1105,9 @@ async fn image_sizes(
     account_id: String,
     mut urls: Vec<String>,
     probe: u32,
-    on_size: tauri::ipc::Channel<uwumail_core::mail_images::RemoteImageSize>,
+    on_size: tauri::ipc::Channel<uumail_core::mail_images::RemoteImageSize>,
 ) -> CommandResult<()> {
-    urls.truncate(uwumail_core::jmap::MAX_SIZE_URLS);
+    urls.truncate(uumail_core::jmap::MAX_SIZE_URLS);
     let stop = probes.stopper(probe);
     let result = tokio::select! {
         result = engine.image_sizes(&account_id, &urls, |size| {
@@ -1135,7 +1135,7 @@ async fn image_text(engine: State<'_, Engine>, message_id: String, remote: bool)
 #[tauri::command]
 fn verification_codes(
     engine: State<'_, Engine>,
-) -> CommandResult<Vec<uwumail_core::jmap_verification::VerificationCode>> {
+) -> CommandResult<Vec<uumail_core::jmap_verification::VerificationCode>> {
     engine.verification_codes()
 }
 
@@ -1146,10 +1146,10 @@ fn set_privacy_proxy(engine: State<'_, Engine>, proxy: String) -> CommandResult<
 }
 
 /// `uwuimg:` — a mail's remote picture, which the web view never loads from its sender itself:
-/// `?account=…&url=…` goes through the account's UwUMail server, or from here through the privacy proxy.
+/// `?account=…&url=…` goes through the account's UUMail server, or from here through the privacy proxy.
 async fn remote_picture(app: AppHandle, query: String) -> tauri::http::Response<Vec<u8>> {
     let not_found = || tauri::http::Response::builder().status(404).body(Vec::new()).unwrap_or_default();
-    let Some((account, url)) = uwumail_core::mail_images::picture_request(&query) else { return not_found() };
+    let Some((account, url)) = uumail_core::mail_images::picture_request(&query) else { return not_found() };
     let Some(engine) = app.try_state::<Engine>() else { return not_found() };
     let Some((declared, bytes)) = engine.mail_image(account.as_deref(), &url).await else { return not_found() };
     if bytes.len() > MAX_REMOTE_PICTURE {
@@ -1173,7 +1173,7 @@ const MAX_REMOTE_PICTURE: usize = 10 * 1024 * 1024;
 /// The type a remote picture is served with: what its bytes are, else a picture type its server
 /// named (not SVG, whose bytes would have shown it), never anything a web view would run as a page.
 fn picture_type(declared: &str, bytes: &[u8]) -> String {
-    let sniffed = match uwumail_core::pictures::sniff_image(bytes) {
+    let sniffed = match uumail_core::pictures::sniff_image(bytes) {
         Some("png") => Some("image/png"),
         Some("jpg") => Some("image/jpeg"),
         Some("gif") => Some("image/gif"),
@@ -1202,24 +1202,24 @@ fn clear_sender_pictures(engine: State<'_, Engine>) -> CommandResult<()> {
 /// itself is checked and normalized here, so the page can't hand the system anything but a web link.
 #[tauri::command]
 fn open_link(app: AppHandle, url: String) -> CommandResult<()> {
-    let url = uwumail_core::links::external_url(&url)?;
+    let url = uumail_core::links::external_url(&url)?;
     app.opener().open_url(url, None::<&str>).map_err(|e| Error::internal(format!("Couldn't open the link: {e}")))
 }
 
 /// The main domain of a company address, or `None` for mail providers.
 #[tauri::command]
 fn get_company_domain(email: String) -> Option<String> {
-    uwumail_core::pictures::picture_domain(&email)
+    uumail_core::pictures::picture_domain(&email)
 }
 
-/// Desktop: closing the window keeps UwUMail in the tray.
+/// Desktop: closing the window keeps UUMail in the tray.
 /// Android: stay connected in the background for instant new mail.
 #[tauri::command]
 fn set_run_in_background(enabled: bool) -> CommandResult<()> {
     platform::set_run_in_background(enabled)
 }
 
-/// The `mailto:` link UwUMail was opened with, once.
+/// The `mailto:` link UUMail was opened with, once.
 #[tauri::command]
 fn take_mailto(app: AppHandle) -> Option<MailtoDraft> {
     platform::take_mailto(&app)
@@ -1241,7 +1241,7 @@ fn set_mobile_prefs(language: String, tone: String, app_lock: bool) -> CommandRe
 /// How new-mail notifications read: sender and subject, or only that new mail came (with the
 /// texts for that in the page's language). The app lock leaves them be: what a locked screen
 /// shows is the system's to say (iOS "Show Previews", Android's sensitive content), and hiding
-/// them in UwUMail too left only "New mail" to read. `muted_accounts` (account ids) and
+/// them in UUMail too left only "New mail" to read. `muted_accounts` (account ids) and
 /// `quiet_hours` (`{"from":"HH:MM","to":"HH:MM","days":[0-6]}`, or nothing for none) keep mail
 /// silent; quiet hours in another shape count as none. `code_title`, `link_title` and `copy_code`
 /// are the texts for mail with a sign-in code; `code_on_lock_screen` lets a notification show the
@@ -1265,8 +1265,8 @@ fn set_notification_prefs(
     delivered: Option<String>,
     ready_for_pickup: Option<String>,
 ) -> CommandResult<()> {
-    let quiet = quiet_hours.as_ref().and_then(uwumail_core::notify::QuietHours::from_value);
-    let prefs = uwumail_core::notify::NotifyPrefs::new(show_content, &new_mail, &hidden, &many)
+    let quiet = quiet_hours.as_ref().and_then(uumail_core::notify::QuietHours::from_value);
+    let prefs = uumail_core::notify::NotifyPrefs::new(show_content, &new_mail, &hidden, &many)
         .with_filter(muted_accounts.unwrap_or_default(), quiet)
         .with_codes(
             code_title.as_deref().unwrap_or_default(),
@@ -1301,7 +1301,7 @@ fn push_status() -> CommandResult<Option<serde_json::Value>> {
     platform::push_status()
 }
 
-/// Android: new mail for JMAP accounts through a UnifiedPush distributor instead of UwUMail's
+/// Android: new mail for JMAP accounts through a UnifiedPush distributor instead of UUMail's
 /// own lasting connection.
 #[tauri::command]
 fn set_unified_push(enabled: bool, distributor: Option<String>) -> CommandResult<Option<serde_json::Value>> {
@@ -1313,7 +1313,7 @@ fn set_update_channel(app: AppHandle, channel: Channel) {
     platform::set_update_channel(&app, channel);
 }
 
-/// Whether UwUMail looks for new versions by itself; the button in the settings asks either way.
+/// Whether UUMail looks for new versions by itself; the button in the settings asks either way.
 #[tauri::command]
 fn set_update_checks(app: AppHandle, enabled: bool) {
     platform::set_update_checks(&app, enabled);
@@ -1344,7 +1344,7 @@ fn distribution() -> &'static str {
     if cfg!(feature = "store") { "store" } else { "direct" }
 }
 
-/// macOS: whether UwUMail is the default mail app, and whether it opens at login (only the App
+/// macOS: whether UUMail is the default mail app, and whether it opens at login (only the App
 /// Store build manages that itself; the DMG's setup has its own LaunchAgent). `None` elsewhere.
 #[tauri::command]
 fn mac_integration() -> Option<serde_json::Value> {
@@ -1358,7 +1358,7 @@ fn mac_integration() -> Option<serde_json::Value> {
     }
 }
 
-/// macOS: makes UwUMail the app that opens `mailto:` links.
+/// macOS: makes UUMail the app that opens `mailto:` links.
 #[tauri::command]
 fn mac_make_default_mail() -> CommandResult<Option<serde_json::Value>> {
     #[cfg(target_os = "macos")]
@@ -1499,8 +1499,8 @@ pub fn run() {
             account::share_calendar,
             account::contact_photo,
             account::rename_account,
-            account::uwumail_login_available,
-            account::uwumail_sign_in_again,
+            account::uumail_login_available,
+            account::uumail_sign_in_again,
             account::device_name,
             add_identity,
             rename_identity,
@@ -1630,7 +1630,7 @@ pub fn run() {
             finish_quit,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building UwUMail");
+        .expect("error while building UUMail");
 
     app.run(platform::on_run_event);
 }

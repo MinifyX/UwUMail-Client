@@ -65,7 +65,7 @@ export function useNyuOnOpen(detail: ThreadDetail | undefined): void {
   useEffect(() => {
     if (!detail || !threadId || level === "off" || !ready || greeted.current === threadId) return;
     greeted.current = threadId;
-    // Every mailbox in the app is the person's own, UwUMail or not.
+    // Every mailbox in the app is the person's own, UUMail or not.
     const own = new Set((accounts ?? []).map((account) => account.email.toLowerCase()));
     const { messages } = detail;
     const latest = messages.findLast((message) => !own.has(message.from.email.toLowerCase())) ?? messages.at(-1);

@@ -1,23 +1,24 @@
 import clsx from "clsx";
-import { Nyu, type NyuMood } from "@uwusuite/design";
+import { UUMailMark } from "./UUMailMark";
 
 interface LogoSymbolProps {
   /** Sets the height (`h-11`); the width follows. */
   className?: string;
   title?: string;
-  mood?: NyuMood;
-  /** Changing this number makes Nyu hop once, e.g. when new mail arrives. */
+  /** Accepted for compatibility; the UUMail mark is calm and doesn't change mood. */
+  mood?: string;
+  /** Changing this number makes the mark hop once, e.g. when new mail arrives. */
   hop?: number;
 }
 
 /**
- * UwUMail's Nyu, the envelope cat, on her own: the update hint, the About page, the swipe and pull
- * gestures, the flying Nyu of the "sent" toast. The wordmark is the package's `Wordmark`.
+ * UUMail's mark on its own: update hints, the About page, swipe and pull gestures, and the
+ * flying mark of the "sent" toast. It replaces the suite's envelope-cat.
  */
-export function LogoSymbol({ className, title, mood, hop = 0 }: LogoSymbolProps) {
+export function LogoSymbol({ className, title, hop = 0 }: LogoSymbolProps) {
   return (
-    <span key={hop} className={clsx("nyu-logo inline-flex", hop > 0 && "nyu-logo-hop", className)}>
-      <Nyu shell="mail" mood={mood} size="100%" blink={false} title={title ?? ""} />
+    <span key={hop} className={clsx("nyu-logo inline-flex text-pink-solid", hop > 0 && "nyu-logo-hop", className)}>
+      <UUMailMark title={title ?? ""} className="h-full w-auto" />
     </span>
   );
 }

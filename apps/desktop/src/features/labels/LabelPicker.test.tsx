@@ -35,7 +35,7 @@ const label = (id: string, name: string, base: AssistLabel["base"] = null): Assi
   base,
 });
 
-/** The UwUMail account's labels on its server, and this device's for the other mailbox. */
+/** The UUMail account's labels on its server, and this device's for the other mailbox. */
 let server: AssistLabel[] = [];
 let device: AssistLabel[] = [];
 let maxLabels = 30;

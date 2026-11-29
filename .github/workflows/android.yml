@@ -1,11 +1,11 @@
 name: Android
 
-# Builds the signed UwUMail APK for phones (arm64). Only the push of a release
+# Builds the signed UUMail APK for phones (arm64). Only the push of a release
 # tag (v*) is signed with the release key, which the release workflow checks
 # and publishes. Pushes to main and runs started by hand are signed with a CI
-# key (the UWUMAIL_ANDROID_CI_KEYSTORE_* secrets, or a throwaway key when they
+# key (the UUMAIL_ANDROID_CI_KEYSTORE_* secrets, or a throwaway key when they
 # aren't set), so no APK of an unreleased commit carries the release
-# certificate. A CI build doesn't install over a released UwUMail, nor the
+# certificate. A CI build doesn't install over a released UUMail, nor the
 # other way round.
 #
 # The key never reaches the runner that built the APK: thousands of third-party
@@ -83,11 +83,11 @@ jobs:
       # Built without the signing key: thousands of third-party build scripts run here.
       - name: Build
         env:
-          UWUMAIL_ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
-          UWUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_CLIENT_ID }}
-          UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_SECRET }}
+          UUMAIL_ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
+          UUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_CLIENT_ID }}
+          UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UUMAIL_GOOGLE_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UUMAIL_GOOGLE_CLIENT_SECRET }}
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           pnpm tauri android build --apk --target aarch64 --ci
@@ -97,14 +97,14 @@ jobs:
           apk=$(find apps/desktop/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -n 1)
           test -n "$apk" || { echo "::error::No APK was built"; exit 1; }
           mkdir -p unsigned
-          cp "$apk" unsigned/UwUMail-unsigned.apk
+          cp "$apk" unsigned/UUMail-unsigned.apk
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: UwUMail-Android-unsigned-${{ github.sha }}
+          name: UUMail-Android-unsigned-${{ github.sha }}
           retention-days: 1
           if-no-files-found: error
-          path: unsigned/UwUMail-unsigned.apk
+          path: unsigned/UUMail-unsigned.apk
 
   sign:
     name: Sign the APK
@@ -113,46 +113,46 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: UwUMail-Android-unsigned-${{ github.sha }}
+          name: UUMail-Android-unsigned-${{ github.sha }}
           path: unsigned
       # Only Android's own build tools see the key, and it's gone again right after. The release key
       # only for the push of a release tag; everything else gets the CI key.
       - name: Sign
         env:
           RELEASE: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
-          KEYSTORE: ${{ (github.event_name == 'push' && github.ref_type == 'tag') && secrets.UWUMAIL_ANDROID_KEYSTORE_BASE64 || secrets.UWUMAIL_ANDROID_CI_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ (github.event_name == 'push' && github.ref_type == 'tag') && secrets.UWUMAIL_ANDROID_KEYSTORE_PASSWORD || secrets.UWUMAIL_ANDROID_CI_KEYSTORE_PASSWORD }}
-          # The certificate of every released UwUMail APK; a different key must never slip in, and no
+          KEYSTORE: ${{ (github.event_name == 'push' && github.ref_type == 'tag') && secrets.UUMAIL_ANDROID_KEYSTORE_BASE64 || secrets.UUMAIL_ANDROID_CI_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ (github.event_name == 'push' && github.ref_type == 'tag') && secrets.UUMAIL_ANDROID_KEYSTORE_PASSWORD || secrets.UUMAIL_ANDROID_CI_KEYSTORE_PASSWORD }}
+          # The certificate of every released UUMail APK; a different key must never slip in, and no
           # CI build may carry it.
           CERTIFICATE_SHA256: de1cd496582140c9004e05ff087656cdb0b0f575a98dc664e809b5f9b510e301
           VERSION: ${{ needs.apk.outputs.version }}
           CODE: ${{ needs.apk.outputs.code }}
         run: |
-          apk=unsigned/UwUMail-unsigned.apk
+          apk=unsigned/UUMail-unsigned.apk
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
-          keystore="$RUNNER_TEMP/uwumail-android.p12"
+          keystore="$RUNNER_TEMP/uumail-android.p12"
           trap 'rm -f "$keystore"' EXIT
           if [ -n "$KEYSTORE" ]; then
             printf '%s' "$KEYSTORE" | base64 -d > "$keystore"
           elif [ "$RELEASE" = true ]; then
-            echo "::error::No release keystore (UWUMAIL_ANDROID_KEYSTORE_BASE64)"
+            echo "::error::No release keystore (UUMAIL_ANDROID_KEYSTORE_BASE64)"
             exit 1
           else
-            echo "::notice::No UWUMAIL_ANDROID_CI_KEYSTORE_BASE64 secret: signing with a throwaway key."
+            echo "::notice::No UUMAIL_ANDROID_CI_KEYSTORE_BASE64 secret: signing with a throwaway key."
             KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
             export KEYSTORE_PASSWORD
-            "${JAVA_HOME:+$JAVA_HOME/bin/}keytool" -genkeypair -keystore "$keystore" -storetype PKCS12 -alias uwumail -keyalg RSA -keysize 3072 \
-              -validity 3650 -dname "CN=UwUMail CI build" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD"
+            "${JAVA_HOME:+$JAVA_HOME/bin/}keytool" -genkeypair -keystore "$keystore" -storetype PKCS12 -alias uumail -keyalg RSA -keysize 3072 \
+              -validity 3650 -dname "CN=UUMail CI build" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD"
           fi
           mkdir -p out
           "$tools/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
-          signed="out/UwUMail-$VERSION-$CODE.apk"
-          "$tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-key-alias uwumail \
+          signed="out/UUMail-$VERSION-$CODE.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-key-alias uumail \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out "$signed" "$RUNNER_TEMP/aligned.apk"
           "$tools/apksigner" verify --print-certs "$signed" | tee "$RUNNER_TEMP/certs.txt" | grep -i "SHA-256"
           if [ "$RELEASE" = true ]; then
             grep -qi "certificate SHA-256 digest: $CERTIFICATE_SHA256" "$RUNNER_TEMP/certs.txt" \
-              || { echo "::error::The APK isn't signed with UwUMail's certificate"; exit 1; }
+              || { echo "::error::The APK isn't signed with UUMail's certificate"; exit 1; }
           elif grep -qi "certificate SHA-256 digest: $CERTIFICATE_SHA256" "$RUNNER_TEMP/certs.txt"; then
             echo "::error::A CI build carries the release certificate; the CI keystore secret holds the release key"
             exit 1
@@ -161,7 +161,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: UwUMail-Android-${{ github.sha }}
+          name: UUMail-Android-${{ github.sha }}
           retention-days: 14
           if-no-files-found: error
           path: out/*.apk
@@ -176,7 +176,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: UwUMail-Android-${{ github.sha }}
+          name: UUMail-Android-${{ github.sha }}
           path: out
       - name: Enable KVM
         run: |
@@ -195,6 +195,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: UwUMail-Android-smoke-${{ github.sha }}
+          name: UUMail-Android-smoke-${{ github.sha }}
           retention-days: 7
           path: smoke/

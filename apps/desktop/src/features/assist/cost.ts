@@ -1,7 +1,7 @@
 /**
  * Costs of the assistant in the person's money: which currency, and how an amount reads. The
- * UwUMail server and this device both price every call in USD and convert it with the ECB's
- * reference rates. The same rules as UwUMail Webmail's.
+ * UUMail server and this device both price every call in USD and convert it with the ECB's
+ * reference rates. The same rules as UUMail Webmail's.
  */
 
 import type { AssistCost } from "@/backend/types";

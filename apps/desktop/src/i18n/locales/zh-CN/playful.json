@@ -92,9 +92,9 @@
     "offline": "没有网络 (・_・;) 先显示我为你存下的内容"
   },
   "onboarding": {
-    "welcomeTitle": "嗨！我是 Nyu (◕‿◕✿)",
-    "welcomeBody": "我是 UwUMail 的邮件小猫。只需三个小步骤，我们就可以出发啦！",
-    "welcomeBodyPhone": "我是 UwUMail 的邮件小猫。只需两个小步骤，我们就可以出发啦！",
+    "welcomeTitle": "嗨！我是 Nyu ()",
+    "welcomeBody": "我是 UUMail 的邮件小猫。只需三个小步骤，我们就可以出发啦！",
+    "welcomeBodyPhone": "我是 UUMail 的邮件小猫。只需两个小步骤，我们就可以出发啦！",
     "start": "出发吧！",
     "layoutTitle": "你喜欢哪种布局呀？",
     "toneTitle": "我该用什么语气跟你说话呢？",
@@ -115,7 +115,7 @@
     "protocolJmapHint": "你的服务器支持 JMAP：速度更快、更轻巧，新邮件会嗖的一下飞进来 ✧",
     "errorImapDisabled": "Microsoft 不让我进去 (´･_･`) 此邮箱已关闭 IMAP，只有管理员能打开：Set-CASMailbox -Identity ADDRESS -ImapEnabled $true",
     "errorSmtpDisabled": "我不被允许从这里发信 (｡•́︿•̀｡) 管理员可以用以下命令打开：Set-CASMailbox -Identity ADDRESS -SmtpClientAuthenticationDisabled $false",
-    "uwumailWaiting": "正在浏览器里等你… (◕‿◕✿)"
+    "uumailWaiting": "正在浏览器里等你… ()"
   },
   "settings": {
     "motionDesc": "要让 Nyu 眨眨眼、蹦蹦跳跳地飞来飞去吗？选择「跟随系统」时，我会听操作系统的。",
@@ -146,10 +146,10 @@
     "linkDomainsInactive": "目前我会直接放行所有链接。",
     "forgetLinkDomain": "移除 {{domain}}",
     "syncAccount": "同步设置",
-    "syncAccountDesc": "外观、语言、图片、链接和签名会跟随你的 UwUMail 账户，同步到每台设备上的应用和网页邮件中 ✧ 布局、密度、滑动操作、应用锁和更新则留在我这里。在链接或图片屏蔽器前关闭询问，只对你所在的设备生效，小心总没错！",
+    "syncAccountDesc": "外观、语言、图片、链接和签名会跟随你的 UUMail 账户，同步到每台设备上的应用和网页邮件中 ✧ 布局、密度、滑动操作、应用锁和更新则留在我这里。在链接或图片屏蔽器前关闭询问，只对你所在的设备生效，小心总没错！",
     "syncAuto": "自动",
     "syncOff": "关闭",
-    "syncNone": "嗯，你的账户都不在会保存设置的 UwUMail 服务器上 (・・ )？所以一切都留在这里啦。",
+    "syncNone": "嗯，你的账户都不在会保存设置的 UUMail 服务器上 (・・ )？所以一切都留在这里啦。",
     "syncSyncing": "正在与 {{email}} 同步 …",
     "syncDone": "已与 {{email}} 保持同步 ✧ {{when}}",
     "syncOffline": "{{email}} 现在没有回应。我会先保存你的更改，等它恢复后再发送 (｡•̀ᴗ-)✧",
@@ -157,7 +157,7 @@
     "syncRefused": "服务器不支持 {{count}} 项设置，这些设置只保留在本设备上。",
     "signatureLocalOnly": "仅此处",
     "signatureLocalOnlyDesc": "这个签名只留在本设备上：它太大而无法同步（最大 256 KB），或包含仅能在此设备上使用的图片。",
-    "fontDesc": "Nyu 最喜欢 UwU Sans，不过还是你来决定。适用于整个应用和邮件，仅保存在此设备上。",
+    "fontDesc": "Nyu 最喜欢 UUMail Sans，不过还是你来决定。适用于整个应用和邮件，仅保存在此设备上。",
     "pgp": "PGP 公钥"
   },
   "attachment": {
@@ -291,7 +291,7 @@
   },
   "crash": {
     "title": "哎呀，Nyu 把东西碰倒啦",
-    "body": "UwUMail 的一部分在绘制时绊倒了。重新加载一次就好啦 ✧",
+    "body": "UUMail 的一部分在绘制时绊倒了。重新加载一次就好啦 ✧",
     "reload": "重新加载"
   },
   "folders": {

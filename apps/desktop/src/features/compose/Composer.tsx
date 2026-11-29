@@ -81,7 +81,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
   const [draft, setDraft] = useState<DraftState>(initial);
   const accountId = draft.accountId || accounts[0]?.id || "";
   const { data: sendLaterInfo } = useSendLaterInfo(accountId);
-  // A mailbox its UwUMail server lets send only to its own domains: outside recipients are marked
+  // A mailbox its UUMail server lets send only to its own domains: outside recipients are marked
   // and the mail isn't sent while they're in it (the engine refuses it too).
   const internalDomains = useInternalDomains(accountId);
   const undeliverable = undeliverableRecipients([...draft.to, ...draft.cc, ...draft.bcc], internalDomains);
@@ -305,7 +305,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
     [localCopy, saveDraft],
   );
 
-  // UwUMail is quitting (⌘Q, the Dock, logging out): what was typed since the last save goes to the
+  // UUMail is quitting (⌘Q, the Dock, logging out): what was typed since the last save goes to the
   // Drafts folder first, and stays on this device in case that fails.
   useEffect(
     () =>
@@ -451,7 +451,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
     }
   };
 
-  /** Sends now (after the undo window), or at `sendAt`: on the UwUMail server or from this device's outbox. */
+  /** Sends now (after the undo window), or at `sendAt`: on the UUMail server or from this device's outbox. */
   const send = async (sendAt?: string, remindedAlready = false) => {
     if (loadingFiles) return;
     if (recipientProblem) {

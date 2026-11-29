@@ -84,7 +84,7 @@ const fake = {
   createContact: vi.fn(async () => "k3"),
   updateContact: vi.fn(async () => {}),
   deleteContact: vi.fn(async () => {}),
-  // Only the UwUMail account ("acc") sends birthday reminders.
+  // Only the UUMail account ("acc") sends birthday reminders.
   birthdayFeatures: vi.fn(async () => [
     { accountId: "acc", server: true, import: true },
     { accountId: "club", server: false, import: false },
@@ -301,7 +301,7 @@ describe("contacts flows", () => {
     }
   });
 
-  it("offers reminders only where the UwUMail server sends them", async () => {
+  it("offers reminders only where the UUMail server sends them", async () => {
     renderContacts({ shell: false });
     act(() => useContactsUi.getState().openEditor({ contact: { ...CONTACTS[0]!, accountId: "club" } }));
     const dialog = await findDialog("Edit contact");

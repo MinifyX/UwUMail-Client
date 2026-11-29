@@ -1,12 +1,12 @@
-//! macOS: where UwUMail goes and how the Mac learns about it.
+//! macOS: where UUMail goes and how the Mac learns about it.
 //!
-//! The app goes to `~/Applications/UwUMail.app`, which needs no administrator.
+//! The app goes to `~/Applications/UUMail.app`, which needs no administrator.
 //! Starting with the Mac is a LaunchAgent in `~/Library/LaunchAgents`: the
 //! setup can write it for another app, while `SMAppService` only lets an app
 //! register itself (and wants a properly signed one). macOS shows a
 //! "background item added" note the first time.
 //!
-//! `mailto:` links: UwUMail declares the scheme in its Info.plist; the setup
+//! `mailto:` links: UUMail declares the scheme in its Info.plist; the setup
 //! registers the app with Launch Services and asks for it to become the
 //! default. Newer macOS versions may ask the user to confirm that, or ignore
 //! it; Mail › Settings › Default email reader always works.
@@ -17,13 +17,13 @@ use std::path::{Path, PathBuf};
 use crate::install::Options;
 use crate::system;
 
-const APP_ID: &str = "app.uwumail.desktop";
-const AGENT_LABEL: &str = "app.uwumail.autostart";
+const APP_ID: &str = "app.uumail.desktop";
+const AGENT_LABEL: &str = "app.uumail.autostart";
 const APPLE_MAIL: &str = "com.apple.mail";
 
 pub struct Paths {
     pub home: PathBuf,
-    /// `~/Applications/UwUMail.app`
+    /// `~/Applications/UUMail.app`
     pub app: PathBuf,
     pub state_file: PathBuf,
     state_dir: PathBuf,
@@ -32,10 +32,10 @@ pub struct Paths {
 
 impl Paths {
     pub fn for_user(home: &Path, _use_env: bool) -> Self {
-        let state_dir = home.join("Library/Application Support/app.uwumail.setup");
+        let state_dir = home.join("Library/Application Support/app.uumail.setup");
         Self {
             home: home.to_path_buf(),
-            app: home.join("Applications/UwUMail.app"),
+            app: home.join("Applications/UUMail.app"),
             state_file: state_dir.join("setup.json"),
             state_dir,
             launch_agent: home.join(format!("Library/LaunchAgents/{AGENT_LABEL}.plist")),
@@ -66,10 +66,10 @@ pub fn app_version(paths: &Paths) -> Option<String> {
 /// The program inside the bundle, as its Info.plist names it.
 fn executable(app: &Path) -> Result<PathBuf, String> {
     let plist =
-        std::fs::read_to_string(info_plist(app)).map_err(|e| format!("Couldn't read UwUMail's Info.plist: {e}"))?;
+        std::fs::read_to_string(info_plist(app)).map_err(|e| format!("Couldn't read UUMail's Info.plist: {e}"))?;
     let name = plist_string(&plist, "CFBundleExecutable")
         .filter(|name| !name.is_empty() && !name.contains('/') && name != "..")
-        .ok_or("UwUMail's Info.plist names no program.")?;
+        .ok_or("UUMail's Info.plist names no program.")?;
     Ok(app.join("Contents/MacOS").join(name))
 }
 
@@ -88,7 +88,7 @@ pub fn check_unpacked(staged: &Path) -> Result<(), String> {
     if program.is_file() { Ok(()) } else { Err("The packed app is incomplete (no program inside).".into()) }
 }
 
-/// Opens UwUMail the way Finder would.
+/// Opens UUMail the way Finder would.
 pub fn launch(paths: &Paths) -> Result<(), String> {
     system::spawn_detached(Path::new("/usr/bin/open"), &[paths.app.as_os_str()])
 }
@@ -105,7 +105,7 @@ fn xml_escape(text: &str) -> String {
 }
 
 fn launch_agent(program: &Path) -> Result<String, String> {
-    let program = program.to_str().ok_or("The path to UwUMail isn't valid UTF-8.")?;
+    let program = program.to_str().ok_or("The path to UUMail isn't valid UTF-8.")?;
     Ok(format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -143,7 +143,7 @@ pub fn register(paths: &Paths, options: &Options, sandbox: bool) -> Result<(), S
     launch_services::register(&paths.app);
     if options.default_mail_app {
         if let Err(status) = launch_services::set_mailto_handler(APP_ID) {
-            eprintln!("macOS didn't make UwUMail the mail app (status {status}).");
+            eprintln!("macOS didn't make UUMail the mail app (status {status}).");
         }
     } else if launch_services::mailto_handler().as_deref() == Some(APP_ID) {
         let _ = launch_services::set_mailto_handler(APPLE_MAIL);
@@ -156,7 +156,7 @@ fn remove_launch_agent(paths: &Paths, sandbox: bool) {
         return;
     }
     if !sandbox {
-        // Only loaded when UwUMail started with the Mac since the last sign-in; fails quietly otherwise.
+        // Only loaded when UUMail started with the Mac since the last sign-in; fails quietly otherwise.
         let target = format!("gui/{}/{AGENT_LABEL}", unsafe { libc::getuid() });
         system::run_quietly("/bin/launchctl", &[OsStr::new("bootout"), OsStr::new(&target)], &[]);
     }
@@ -175,7 +175,7 @@ pub fn remove_setup_files(paths: &Paths) {
     let _ = std::fs::remove_dir(&paths.state_dir);
 }
 
-/// Where UwUMail and its web view keep mail, settings and caches.
+/// Where UUMail and its web view keep mail, settings and caches.
 pub fn data_dirs(paths: &Paths) -> Vec<PathBuf> {
     let library = paths.home.join("Library");
     vec![
@@ -188,13 +188,13 @@ pub fn data_dirs(paths: &Paths) -> Vec<PathBuf> {
     ]
 }
 
-/// Removes UwUMail's saved passwords (service "UwUMail") from the login keychain.
+/// Removes UUMail's saved passwords (service "UUMail") from the login keychain.
 pub fn delete_credentials() {
     // `security` removes one match per call.
     for _ in 0..200 {
         let removed = system::run_quietly(
             "/usr/bin/security",
-            &[OsStr::new("delete-generic-password"), OsStr::new("-s"), OsStr::new("UwUMail")],
+            &[OsStr::new("delete-generic-password"), OsStr::new("-s"), OsStr::new("UUMail")],
             &[],
         );
         if !removed {
@@ -290,10 +290,10 @@ pub fn fake_app(app: &Path) {
     std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
     std::fs::write(
         info_plist(app),
-        "<plist><dict>\n<key>CFBundleExecutable</key>\n<string>uwumail-desktop</string>\n</dict></plist>\n",
+        "<plist><dict>\n<key>CFBundleExecutable</key>\n<string>uumail-desktop</string>\n</dict></plist>\n",
     )
     .unwrap();
-    std::fs::write(app.join("Contents/MacOS/uwumail-desktop"), b"app").unwrap();
+    std::fs::write(app.join("Contents/MacOS/uumail-desktop"), b"app").unwrap();
 }
 
 #[cfg(test)]
@@ -301,7 +301,7 @@ pub fn check_registered(paths: &Paths, registered: bool) {
     assert_eq!(paths.launch_agent.exists(), registered);
     if registered {
         let agent = std::fs::read_to_string(&paths.launch_agent).unwrap();
-        assert!(agent.contains("/Applications/UwUMail.app/Contents/MacOS/uwumail-desktop</string>"));
+        assert!(agent.contains("/Applications/UUMail.app/Contents/MacOS/uumail-desktop</string>"));
         assert!(agent.contains("<string>--autostart</string>"));
     }
 }
@@ -312,15 +312,15 @@ mod tests {
 
     #[test]
     fn reads_the_info_plist() {
-        let plist = "<dict>\n\t<key>CFBundleExecutable</key>\n\t<string>UwUMail</string>\n\t<key>CFBundleShortVersionString</key>\n\t<string>0.3.0-beta.1</string>\n</dict>";
-        assert_eq!(plist_string(plist, "CFBundleExecutable").as_deref(), Some("UwUMail"));
+        let plist = "<dict>\n\t<key>CFBundleExecutable</key>\n\t<string>UUMail</string>\n\t<key>CFBundleShortVersionString</key>\n\t<string>0.3.0-beta.1</string>\n</dict>";
+        assert_eq!(plist_string(plist, "CFBundleExecutable").as_deref(), Some("UUMail"));
         assert_eq!(plist_string(plist, "CFBundleShortVersionString").as_deref(), Some("0.3.0-beta.1"));
         assert_eq!(plist_string(plist, "CFBundleIdentifier"), None);
     }
 
     #[test]
     fn escapes_the_launch_agent() {
-        let agent = launch_agent(Path::new("/Users/a&b/<x>/UwUMail")).unwrap();
-        assert!(agent.contains("<string>/Users/a&amp;b/&lt;x&gt;/UwUMail</string>"));
+        let agent = launch_agent(Path::new("/Users/a&b/<x>/UUMail")).unwrap();
+        assert!(agent.contains("<string>/Users/a&amp;b/&lt;x&gt;/UUMail</string>"));
     }
 }

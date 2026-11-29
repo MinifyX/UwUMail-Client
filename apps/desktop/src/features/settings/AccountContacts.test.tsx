@@ -98,7 +98,7 @@ describe("a mailbox's contacts settings", () => {
 
   it("offers no address where CardDAV can't help", async () => {
     const { unmount } = renderBlock(account("uwu", "password", "jmap"));
-    expect(await screen.findByText("UwUMail server")).toBeTruthy();
+    expect(await screen.findByText("UUMail server")).toBeTruthy();
     expect(screen.queryByLabelText("CardDAV address")).toBeNull();
     unmount();
 

@@ -1,7 +1,7 @@
 /**
  * The AI assistant's answers from the engine, as the page uses them. The Rust side answers in the
- * shapes of UwUMail Server's `urn:uwumail:jmap:assist` (see the server's docs/jmap-assist.md) for
- * both kinds of scope, a UwUMail account's server and this device, so the same converters as the
+ * shapes of UUMail Server's `@@URN_UUMAIL@@jmap:assist` (see the server's docs/jmap-assist.md) for
+ * both kinds of scope, a UUMail account's server and this device, so the same converters as the
  * webmail's normalize them: nothing that comes back is trusted to have the right shape.
  */
 

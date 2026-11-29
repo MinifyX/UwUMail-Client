@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "UwUMail",
+  "productName": "UUMail",
   "version": "0.12.0-beta.13",
-  "identifier": "app.uwumail.desktop",
+  "identifier": "app.uumail.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "UwUMail",
+        "title": "UUMail",
         "width": 1280,
         "height": 820,
         "minWidth": 900,
@@ -48,17 +48,17 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJBOUExM0JDNkIxNjZCNzQKUldSMGF4WnJ2Qk9hS3BnUnYxV3RmbyszTC9QSTI0MkZaTm5TbmNMSktRZFhjT0lWTXcvK2JXZDMK",
-      "endpoints": ["https://raw.githubusercontent.com/MinifyX/UwUMail-Client/updates/stable.json"]
+      "endpoints": ["https://raw.githubusercontent.com/LeisureLinux/UUMail-Client/updates/stable.json"]
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
-    "publisher": "UwUMail contributors",
-    "homepage": "https://github.com/MinifyX/UwUMail-Client",
+    "publisher": "UUMail contributors",
+    "homepage": "https://github.com/LeisureLinux/UUMail-Client",
     "category": "Productivity",
     "shortDescription": "A cute, modern mail client, built just for fun",
-    "longDescription": "UwUMail is an open-source IMAP/SMTP mail client with a simple and a pro layout, a unified inbox and offline search.",
+    "longDescription": "UUMail is an open-source IMAP/SMTP mail client with a simple and a pro layout, a unified inbox and offline search.",
     "copyright": "GPL-3.0-only",
     "license": "GPL-3.0-only",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]

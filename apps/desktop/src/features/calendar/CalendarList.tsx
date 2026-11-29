@@ -94,7 +94,7 @@ export function CalendarList() {
           },
         ]
       : []),
-    // Only the owner shares, on a UwUMail server (JMAP calendars with people to share with).
+    // Only the owner shares, on a UUMail server (JMAP calendars with people to share with).
     ...(calendar.mayShare ? [{ label: t("sharing.shareCalendar"), onSelect: () => setSharing(calendar.id) }] : []),
     // Every account keeps at least one calendar of its own; a shared one can always be left.
     ...(calendar.mayDelete &&

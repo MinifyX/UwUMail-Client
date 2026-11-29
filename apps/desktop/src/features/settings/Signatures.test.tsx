@@ -19,7 +19,7 @@ const identity = (accountId: string, email: string, name = "Mini"): Identity => 
   fromServer: false,
 });
 
-/** Account "u" on a UwUMail server with signatures per domain; "g" anywhere else. */
+/** Account "u" on a UUMail server with signatures per domain; "g" anywhere else. */
 let identities: Identity[] = [];
 let signatures: Signature[] = [];
 let servers: AccountDomainSignatures[] = [];
@@ -140,7 +140,7 @@ describe("Signatures", () => {
   });
 
   it("renders without a sync account instead of looping until React gives up", async () => {
-    // No UwUMail server with the settings extension: the app has no sync account. The section used to
+    // No UUMail server with the settings extension: the app has no sync account. The section used to
     // select a fresh [] on every render here, which ended in a black window.
     servers = [];
     signatures = [
@@ -162,7 +162,7 @@ describe("Signatures", () => {
       "example.org (2 addresses)",
       "mail.example (2 addresses)",
     ]);
-    expect(screen.getByText(/Lives on your UwUMail server/)).toBeTruthy();
+    expect(screen.getByText(/Lives on your UUMail server/)).toBeTruthy();
     await pick("mail.example (2 addresses)");
     expect(await screen.findByText(/Stays on this device/)).toBeTruthy();
   });

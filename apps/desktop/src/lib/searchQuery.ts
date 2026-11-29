@@ -1,5 +1,5 @@
 /**
- * The search field's operators, as the engine reads them (uwumail-core `search_query`): this copy
+ * The search field's operators, as the engine reads them (uumail-core `search_query`): this copy
  * serves the help in the search field and the demo backend. Keep both in step.
  *
  * `from:` `to:` `subject:` `has:attachment` `is:unread` `is:flagged` `before:YYYY-MM-DD`

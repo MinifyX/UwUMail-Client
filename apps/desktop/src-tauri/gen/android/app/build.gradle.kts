@@ -13,23 +13,23 @@ val tauriProperties = Properties().apply {
     }
 }
 
-// Local release builds can be signed with UwUMail's key. CI builds unsigned and signs in a separate step,
+// Local release builds can be signed with UUMail's key. CI builds unsigned and signs in a separate step,
 // so the key is never around while third-party build code runs.
-val keystorePath: String? = System.getenv("UWUMAIL_ANDROID_KEYSTORE")
+val keystorePath: String? = System.getenv("UUMAIL_ANDROID_KEYSTORE")
 
 // The Google Play build (play.yml, with the Rust side's `--no-default-features --features store`): no
 // updater, so no installing of packages either. docs/play-store.md.
-val playBuild = System.getenv("UWUMAIL_ANDROID_PLAY") == "1"
+val playBuild = System.getenv("UUMAIL_ANDROID_PLAY") == "1"
 
 android {
     compileSdk = 36
-    namespace = "app.uwumail"
+    namespace = "app.uumail"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "app.uwumail"
+        applicationId = "app.uumail"
         minSdk = 29
         targetSdk = 36
-        versionCode = (System.getenv("UWUMAIL_ANDROID_VERSION_CODE")
+        versionCode = (System.getenv("UUMAIL_ANDROID_VERSION_CODE")
             ?: tauriProperties.getProperty("tauri.android.versionCode", "1")).toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
         buildConfigField("boolean", "SELF_UPDATE", (!playBuild).toString())
@@ -41,9 +41,9 @@ android {
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)
-                storePassword = System.getenv("UWUMAIL_ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("UWUMAIL_ANDROID_KEY_ALIAS")
-                keyPassword = System.getenv("UWUMAIL_ANDROID_KEY_PASSWORD")
+                storePassword = System.getenv("UUMAIL_ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("UUMAIL_ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("UUMAIL_ANDROID_KEY_PASSWORD")
                 storeType = "pkcs12"
             }
         }

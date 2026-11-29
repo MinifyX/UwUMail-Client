@@ -4,7 +4,7 @@ import { create } from "zustand";
  * The widths of the sidebar and the mail list in the three-column layout, dragged by the person
  * and kept on this device only (another screen wants other widths). The reader takes the rest.
  */
-export const PANE_WIDTHS_KEY = "uwumail.paneWidths";
+export const PANE_WIDTHS_KEY = "uumail.paneWidths";
 
 export type Pane = "nav" | "list";
 

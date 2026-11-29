@@ -49,17 +49,17 @@ jobs:
 
       - name: Build the .deb
         run: |
-          # Package must be named "uwumail" (not "uw-u-mail") and only the deb
+          # Package must be named "uumail" (not "uw-u-mail") and only the deb
           # bundle is needed here.
           node -e '
             const fs = require("fs");
             const p = "apps/desktop/src-tauri/tauri.conf.json";
             const d = JSON.parse(fs.readFileSync(p, "utf8"));
-            d.productName = "uwumail";
+            d.productName = "uumail";
             d.bundle.targets = ["deb"];
             fs.writeFileSync(p, JSON.stringify(d, null, 2));
           '
-          pnpm --filter @uwumail/desktop tauri build --bundles deb
+          pnpm --filter @uumail/desktop tauri build --bundles deb
 
       - name: Collect the .deb
         run: |
@@ -69,7 +69,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: uwumail-x64-deb
+          name: uumail-x64-deb
           path: dist-deb/*.deb
           if-no-files-found: error
           retention-days: 14

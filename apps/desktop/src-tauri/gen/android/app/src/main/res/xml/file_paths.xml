@@ -5,6 +5,6 @@
     <cache-path name="updates" path="updates/" />
     <!-- "Take photo" for a contact or profile picture: the webview hands the camera app a file
          here (wry's file chooser, ACTION_IMAGE_CAPTURE) and reads the photo back. No CAMERA
-         permission: the camera app takes the photo, not UwUMail. -->
+         permission: the camera app takes the photo, not UUMail. -->
     <external-files-path name="camera" path="Pictures/" />
 </paths>

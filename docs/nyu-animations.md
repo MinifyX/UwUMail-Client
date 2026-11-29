@@ -3,7 +3,7 @@
 Nyu, the envelope cat, reacts to what happens in the mail: short scenes (cameos) in a corner
 of the window, Nyu thinking while the AI assistant works, and small idle movements in the
 empty-state pictures. Everything lives in `apps/desktop/src/components/nyu/`, ported from the
-webmail (UwUMail-Webmail, same file names and scenes); only the call sites listed under
+webmail (UUMail-Webmail, same file names and scenes); only the call sites listed under
 "Triggers" and the few differences under "Differences from the webmail" are the app's own.
 
 ## Rules
@@ -23,12 +23,12 @@ webmail (UwUMail-Webmail, same file names and scenes); only the call sites liste
 ## Setting
 
 Settings → Appearance → **Nyu animations**: `on` (default) / `reduced` / `off`. It is
-`Settings.nyuAnimations`, one setting for the whole app and every mailbox in it, UwUMail or
-not, kept on the device with the other settings (`uwumail.settings`). Like the other settings
-that follow the account, it syncs with the UwUMail account chosen under Settings → Mailboxes
+`Settings.nyuAnimations`, one setting for the whole app and every mailbox in it, UUMail or
+not, kept on the device with the other settings (`uumail.settings`). Like the other settings
+that follow the account, it syncs with the UUMail account chosen under Settings → Mailboxes
 (`settingsSyncAccount`, see `state/accountSync.ts`) as the settings-extension key
 `nyu.animations` (`"on" | "reduced" | "off"`, see `lib/settingsSync.ts`), the same key the
-webmail uses. Without a UwUMail account it simply stays on the device.
+webmail uses. Without a UUMail account it simply stays on the device.
 
 `level.ts` resolves it into a `NyuLevel`:
 
@@ -105,13 +105,13 @@ years) → the mail was unread and the sender is a contact (the webmail has no f
 `image/*`, not SVG/icons) → late at night (23:00–04:59 local) → a peek, wearing a Santa hat
 from 1 to 26 December and a party hat on 31 December and 1 January. The sender is the newest
 message in the conversation not written by one of the own mailboxes (every account in the app,
-UwUMail or IMAP); "new" is the read state as the conversation first arrived, before opening it
+UUMail or IMAP); "new" is the read state as the conversation first arrived, before opening it
 marked it read.
 
 Contacts: the contacts already loaded (after the contacts view, the contact card or the birthday
 import) or else `backend().knownContacts()`, the Tauri command `list_contact_cards` with
 `look: false`: it reads the address books of the mailboxes whose source is known (JMAP Contacts
-of a UwUMail account, CardDAV found earlier or typed in) and never starts a CardDAV search for a
+of a UUMail account, CardDAV found earlier or typed in) and never starts a CardDAV search for a
 foreign IMAP mailbox, which still waits until the contacts are opened. Nothing is read while Nyu
 is off. The scene waits for the accounts and these contacts, at most 2.5 s, then plays with what
 it has. The demo backend returns its sample address book (Noah's birthday is 30 September).

@@ -43,7 +43,7 @@ export const queryKeys = {
   addressBooks: ["addressBooks"] as const,
   contacts: ["contacts"] as const,
   contactsAccounts: ["contactsAccounts"] as const,
-  /** The AI assistant: where its settings live, and per scope (a UwUMail account or "device"). */
+  /** The AI assistant: where its settings live, and per scope (a UUMail account or "device"). */
   assistScopes: ["assistScopes"] as const,
   assistFeatures: ["assistFeatures"] as const,
   assistProviders: ["assistProviders"] as const,
@@ -57,7 +57,7 @@ export const queryKeys = {
   assistEstimate: ["assistEstimate"] as const,
   /** Ollama and LM Studio found on this computer. */
   assistLocalModels: ["assistLocalModels"] as const,
-  /** Per mailbox on a UwUMail server: masked addresses and profile picture. */
+  /** Per mailbox on a UUMail server: masked addresses and profile picture. */
   serverAccountFeatures: ["serverAccountFeatures"] as const,
   shipments: ["shipments"] as const,
   hiddenShipments: ["shipments", "hidden"] as const,
@@ -139,7 +139,7 @@ export function useSignatures() {
   return useQuery({ queryKey: queryKeys.signatures, queryFn: () => backend().listSignatures() });
 }
 
-/** Signatures per domain of the accounts whose UwUMail server has them (lib/localSignatures). */
+/** Signatures per domain of the accounts whose UUMail server has them (lib/localSignatures). */
 export function useDomainSignatures() {
   return useQuery({ queryKey: queryKeys.domainSignatures, queryFn: () => backend().domainSignatures() });
 }
@@ -276,7 +276,7 @@ export function contactPhotoFor(contacts: readonly ContactRecord[] | undefined, 
 /**
  * The picture for an address, asked once per address per session however many avatars show it:
  * the photo of a contact already loaded (no address book is loaded just for this), else what the
- * engine finds (with a UwUMail server a person's own picture first, then a company's logo). With
+ * engine finds (with a UUMail server a person's own picture first, then a company's logo). With
  * pictures for company senders off, only people's pictures that need no other server.
  */
 export function useSenderPicture(email: string): SenderPicture | null {
@@ -572,7 +572,7 @@ export function useBackendEvents() {
   }, []);
 
   useEffect(() => {
-    // A mailto: link opened UwUMail, now or while it was already running.
+    // A mailto: link opened UUMail, now or while it was already running.
     const openMailto = async () => {
       const draft = await backend().takeMailto();
       if (draft) useUi.getState().openCompose({ mode: "new", ...draft });

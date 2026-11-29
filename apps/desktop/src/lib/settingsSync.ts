@@ -1,9 +1,9 @@
 /**
  * Settings that follow the account: how this app's settings map onto the server's settings
- * extension (`urn:uwumail:jmap:settings`), which values the server takes, and how its copy and
+ * extension (`@@URN_UUMAIL@@jmap:settings`), which values the server takes, and how its copy and
  * this device's copy come together.
  *
- * The same file lives in UwUMail-Webmail and in the UwUMail app. Keep both identical.
+ * The same file lives in UUMail-Webmail and in the UUMail app. Keep both identical.
  *
  * The server keeps a flat map of keys to JSON values. Choices are one key each (`theme`); lists
  * are one key per entry (`trustedSenders:@shop.example`), so two devices adding to a list at the

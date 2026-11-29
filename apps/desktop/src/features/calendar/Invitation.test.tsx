@@ -34,7 +34,7 @@ const invitation = (patch: Partial<MailScheduling> = {}): MailScheduling => ({
   organizerEmail: "emma@brightlabs.example",
   attendees: [
     { email: "emma@brightlabs.example", name: "Emma Vogt", status: "accepted" },
-    { email: "mini@uwumail.example", name: "Mini", status: "needs-action" },
+    { email: "mini@uumail.example", name: "Mini", status: "needs-action" },
   ],
   moreAttendees: 0,
   repeats: false,
@@ -62,7 +62,7 @@ const mail = (from: string): Message =>
     accountId: "acc",
     folderId: "inbox",
     from: { email: from },
-    to: [{ email: "mini@uwumail.example" }],
+    to: [{ email: "mini@uumail.example" }],
     cc: [],
     replyTo: [],
     subject: "Logo review",
@@ -99,7 +99,7 @@ describe("an invitation in a mail (WEBMAIL-2)", () => {
     expect(screen.getByText("Bright Labs, room 4")).toBeTruthy();
     expect(
       screen.getByText(
-        "You haven't answered yet. UwUMail keeps the event in the calendar “Invitations” on this device and tells the organizer by mail.",
+        "You haven't answered yet. UUMail keeps the event in the calendar “Invitations” on this device and tells the organizer by mail.",
       ),
     ).toBeTruthy();
     expect(fake.respondToInvitation).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe("an invitation in a mail (WEBMAIL-2)", () => {
     renderCard("emma@brightlabs.example");
     expect(await screen.findByRole("button", { name: "Decline" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add a comment" })).toBeNull();
-    expect(screen.getByText(/Your UwUMail server tells the organizer\./)).toBeTruthy();
+    expect(screen.getByText(/Your UUMail server tells the organizer\./)).toBeTruthy();
   });
 
   it("lists who is invited, the organizer marked", async () => {

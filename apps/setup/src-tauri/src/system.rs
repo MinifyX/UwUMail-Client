@@ -114,7 +114,7 @@ fn user_sid() -> Result<String, String> {
 /// Lets only this user, the system and administrators into `dir` and everything in it.
 ///
 /// A folder the user picks outside their profile inherits that place's permissions: one made
-/// right under `C:\` is writable for every account on the PC, which could then swap UwUMail's
+/// right under `C:\` is writable for every account on the PC, which could then swap UUMail's
 /// program for their own. Replaces whatever `dir` inherited with a protected list of its own.
 pub fn restrict_to_user(dir: &Path) -> Result<(), String> {
     let sddl = format!("D:P(A;OICI;FA;;;{})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", user_sid()?);
@@ -259,15 +259,15 @@ pub fn stop_processes(exe: &Path) -> Result<(), String> {
         }
         wait_for_exit(pid, deadline.saturating_duration_since(Instant::now()));
     }
-    if processes_of(exe).is_empty() { Ok(()) } else { Err("UwUMail is still running and couldn't be closed.".into()) }
+    if processes_of(exe).is_empty() { Ok(()) } else { Err("UUMail is still running and couldn't be closed.".into()) }
 }
 
-/// Removes the keychain entries of UwUMail's mailboxes (target names `<account id>.UwUMail`).
+/// Removes the keychain entries of UUMail's mailboxes (target names `<account id>.UUMail`).
 pub fn delete_credentials() {
     unsafe {
         let mut count = 0u32;
         let mut list: *mut *mut CREDENTIALW = std::ptr::null_mut();
-        let filter = wide("*.UwUMail");
+        let filter = wide("*.UUMail");
         if CredEnumerateW(PCWSTR(filter.as_ptr()), None, &mut count, &mut list).is_err() {
             return;
         }
@@ -348,7 +348,7 @@ pub fn webview2_installed() -> bool {
 pub fn install_webview2() -> Result<(), String> {
     // A fresh folder of its own: nothing someone put in the temp folder beforehand, a file of
     // that name or a DLL next to it, comes along when the bootstrapper starts.
-    let folder = std::env::temp_dir().join(format!("UwUMail-WebView2-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("UUMail-WebView2-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir(&folder).map_err(|e| format!("Couldn't create {}: {e}", folder.display()))?;
     let result = download_and_run_webview2(&folder.join("MicrosoftEdgeWebview2Setup.exe"));

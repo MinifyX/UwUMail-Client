@@ -48,7 +48,7 @@ describe("folderNameProblem", () => {
 });
 
 describe("folderNameRules", () => {
-  it("knows UwUMail's separator and reads an IMAP server's from a nested folder", () => {
+  it("knows UUMail's separator and reads an IMAP server's from a nested folder", () => {
     expect(folderNameRules("jmap", [])).toEqual(JMAP);
     expect(folderNameRules("imap", [folder("i", "INBOX"), folder("k", "INBOX.Kunden", "i")])).toEqual(IMAP_DOT);
     expect(folderNameRules("imap", [folder("w", "Work"), folder("b", "Work/Boss", "w")])).toEqual({

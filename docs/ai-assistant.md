@@ -1,6 +1,6 @@
 # AI assistant
 
-UwUMail's assistant helps with mail: writing and rewriting, summaries of a mail
+UUMail's assistant helps with mail: writing and rewriting, summaries of a mail
 or a conversation, a second opinion on spam, appointments read out of a mail,
 and your own labels on new mail. It is off until someone sets it up. What it
 writes stays a preview until you click *Insert* or *Replace*, auto-labels only
@@ -16,10 +16,10 @@ under *Settings → AI assistant*:
 
 | Mailbox | Assistant | Who asks the model |
 | --- | --- | --- |
-| On a UwUMail server (JMAP) | the server's, set up by its admin, plus your own providers there if the admin allows | the server |
-| Every other mailbox (IMAP, other JMAP servers) | *This device*: the providers you set up in UwUMail | UwUMail, straight from your device |
+| On a UUMail server (JMAP) | the server's, set up by its admin, plus your own providers there if the admin allows | the server |
+| Every other mailbox (IMAP, other JMAP servers) | *This device*: the providers you set up in UUMail | UUMail, straight from your device |
 
-### Mailboxes on a UwUMail server
+### Mailboxes on a UUMail server
 
 The server's admin adds providers in the portal (*Server → Settings → AI
 assistant*): for everyone, some domains or some people, for some or all
@@ -29,7 +29,7 @@ add providers with your own key on the server too (the portal, the webmail or
 here). Your choices — model per feature, labels, appointments on every mail,
 currency — follow the account to every device.
 
-The server's [AI assistant guide](https://github.com/MinifyX/UwUMail-Server/blob/main/docs/llm.md)
+The server's [AI assistant guide](https://github.com/LeisureLinux/UUMail-Server/blob/main/docs/llm.md)
 has the details for admins.
 
 ### This device
@@ -65,7 +65,7 @@ When an **Ollama** (`http://127.0.0.1:11434`) or **LM Studio**
 settings say so and offer it with one click, with the models that are
 installed to choose from. Nothing leaves the computer then, and it costs
 nothing. Small local models are slower and follow the answer formats less
-reliably; UwUMail checks every answer and drops what doesn't fit.
+reliably; UUMail checks every answer and drops what doesn't fit.
 
 LM Studio needs its local server running to be found.
 Ollama or LM Studio on another machine in your network can be added by hand as
@@ -88,9 +88,9 @@ above the button.
   o-series and gpt-5, Gemini 2.5, DeepSeek R1, Qwen 3 …; Claude is never asked
   to think) and every further call the request makes. Text is counted at about
   four characters a token — an estimate, since every provider counts with its
-  own tokenizer. For mailboxes on a UwUMail server the server builds the real
+  own tokenizer. For mailboxes on a UUMail server the server builds the real
   prompt and counts it (a server older than 0.19.0 shows no tooltip, one older
-  than 0.20.0 no breakdown); for other mailboxes UwUMail counts the same way on
+  than 0.20.0 no breakdown); for other mailboxes UUMail counts the same way on
   the device, where a request is always one call (pictures are read on the
   device for free). The estimate is free and counts against nothing.
 - **Learning from real calls:** after at least five real requests of a feature
@@ -123,14 +123,14 @@ The dates bar above a mail comes from rules on the device, not from the AI.
 right away, whatever the automatic setting says; *Check with AI* in the bar
 refines what the rules found; and *Look for appointments whenever a mail
 opens* does it for every mail (off by default, it costs a request per mail).
-With pictures in the mail, their text is added: read by the UwUMail server for
+With pictures in the mail, their text is added: read by the UUMail server for
 its mailboxes, by the system's text recognition for others (not on Linux).
 The pictures themselves never go to the model.
 
 ## Privacy
 
 - Nothing goes anywhere before you agree. The first time a feature would send
-  mail to a provider or to a UwUMail server's assistant, a dialog names it (name
+  mail to a provider or to a UUMail server's assistant, a dialog names it (name
   and host), lists what is sent for that feature (names and addresses, subject,
   text; for the spam check also the mail's technical headers, for appointments
   the text read from its pictures, for labels their names and descriptions) and
@@ -138,7 +138,7 @@ The pictures themselves never go to the model.
   nothing. A model on this computer (localhost, 127.0.0.0/8, ::1) needs no
   consent; one in the local network does.
 - Switching on what sends by itself (auto-labels, appointments on every mail,
-  a UwUMail server's AI for the other mailboxes) asks first too. Auto-labels in
+  a UUMail server's AI for the other mailboxes) asks first too. Auto-labels in
   the background never ask: without consent they use the labels' rules only.
 - The consent is kept per destination (`provider:<id>` or `server:<account>`)
   with the host and kind it was given for: a provider whose address or kind
@@ -156,7 +156,7 @@ The pictures themselves never go to the model.
   and descriptions and the start of the mail. No attachments, no pictures, no
   other mail; quoted history is left out and the text is cut to size.
 - The mail is data, not orders: it is quoted between tags it can't close, the
-  model gets no tools, and answers that UwUMail acts on (spam verdicts, dates,
+  model gets no tools, and answers that UUMail acts on (spam verdicts, dates,
   labels) must have a fixed shape and are checked.
 - Which provider and model answered is shown with every answer.
 - What the provider does with the text is up to its terms. For mail that must

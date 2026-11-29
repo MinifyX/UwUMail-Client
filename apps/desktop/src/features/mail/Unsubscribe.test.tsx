@@ -28,7 +28,7 @@ const newsletter = (unsubscribe: Message["unsubscribe"]): Message => ({
   accountId: "acc",
   folderId: "inbox",
   from: { name: "Pixel Parts", email: "news@pixelparts.example" },
-  to: [{ email: "mini@uwumail.example" }],
+  to: [{ email: "mini@uumail.example" }],
   cc: [],
   replyTo: [],
   subject: "Autumn newsletter",

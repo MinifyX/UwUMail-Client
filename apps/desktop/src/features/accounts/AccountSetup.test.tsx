@@ -168,12 +168,12 @@ describe("AccountSetup with Microsoft 365", () => {
   });
 });
 
-describe("AccountSetup with a UwUMail server", () => {
+describe("AccountSetup with a UUMail server", () => {
   beforeAll(async () => {
     await i18n.changeLanguage("de");
   });
 
-  /** Found only through the MX host, a UwUMail server that makes app passwords. */
+  /** Found only through the MX host, a UUMail server that makes app passwords. */
   const throughMx: DiscoveredSettings = {
     email: "lorin@example.org",
     imap: { host: "mail.example.net", port: 993, security: "tls" },
@@ -182,7 +182,7 @@ describe("AccountSetup with a UwUMail server", () => {
     source: "mailserver",
     jmap: "https://mail.example.net/.well-known/jmap",
     viaMx: "mail.example.net",
-    uwumailLogin: true,
+    uumailLogin: true,
   };
 
   beforeEach(() => {
@@ -192,15 +192,15 @@ describe("AccountSetup with a UwUMail server", () => {
 
   afterEach(cleanup);
 
-  async function discoverUwumail() {
+  async function discoverUumail() {
     fireEvent.change(screen.getByLabelText("E-Mail-Adresse"), { target: { value: throughMx.email } });
     click("Weiter");
     await screen.findByLabelText("Name des App-Passworts");
   }
 
-  it("shows the server the MX record led to, and signs in with UwUMail instead of a password", async () => {
+  it("shows the server the MX record led to, and signs in with UUMail instead of a password", async () => {
     setup();
-    await discoverUwumail();
+    await discoverUumail();
 
     expect(screen.getAllByText("Server: mail.example.net").length).toBeGreaterThan(0);
     expect(screen.getByText(/MX-Eintrag/)).toBeTruthy();
@@ -209,7 +209,7 @@ describe("AccountSetup with a UwUMail server", () => {
 
     fireEvent.change(screen.getByLabelText("Kontoname"), { target: { value: "Privat" } });
     fireEvent.change(screen.getByLabelText("Name des App-Passworts"), { target: { value: "Lorins MacBook" } });
-    click("Mit UwUMail anmelden");
+    click("Mit UUMail anmelden");
 
     await waitFor(() => expect(addAccount).toHaveBeenCalledTimes(1));
     const sent = addAccount.mock.calls[0]![0];
@@ -222,7 +222,7 @@ describe("AccountSetup with a UwUMail server", () => {
 
   it("keeps typing an app password one click away", async () => {
     setup();
-    await discoverUwumail();
+    await discoverUumail();
 
     click("Stattdessen App-Passwort eingeben");
     fireEvent.change(screen.getByLabelText("Passwort"), { target: { value: "app-secret" } });
@@ -232,11 +232,11 @@ describe("AccountSetup with a UwUMail server", () => {
     const sent = addAccount.mock.calls[0]![0];
     expect(sent.password).toBe("app-secret");
     expect(sent.appPasswordName).toBeUndefined();
-    expect(screen.getByRole("button", { name: "Doch lieber mit UwUMail anmelden" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Doch lieber mit UUMail anmelden" })).toBeTruthy();
   });
 
   it("asks an older server for a password without saying anything", async () => {
-    discoverSettings.mockResolvedValue({ ...throughMx, uwumailLogin: undefined, viaMx: undefined });
+    discoverSettings.mockResolvedValue({ ...throughMx, uumailLogin: undefined, viaMx: undefined });
     setup();
     fireEvent.change(screen.getByLabelText("E-Mail-Adresse"), { target: { value: throughMx.email } });
     click("Weiter");

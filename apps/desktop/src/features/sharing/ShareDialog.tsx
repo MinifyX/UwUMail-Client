@@ -11,7 +11,7 @@ import { toast } from "@/state/toasts";
 
 export const SHARE_LEVELS: readonly ShareLevel[] = ["read", "write", "all"];
 
-/** The people of a mailbox's UwUMail server, to share with. */
+/** The people of a mailbox's UUMail server, to share with. */
 function usePeople(accountId: string) {
   return useQuery({
     queryKey: queryKeys.calendarPeople(accountId),
@@ -28,7 +28,7 @@ function errorText(error: unknown): string {
 interface ShareDialogProps {
   open: boolean;
   onClose: () => void;
-  /** The mailbox on a UwUMail server whose people it can be shared with. */
+  /** The mailbox on a UUMail server whose people it can be shared with. */
   accountId: string;
   /** What is being shared, for the title: a calendar's name. */
   name: string;

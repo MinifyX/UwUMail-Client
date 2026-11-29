@@ -59,7 +59,7 @@ function queueFor(
   extra: Partial<SyncOptions> = {},
 ) {
   return new SettingsSyncQueue({
-    account: "mini@uwumail.test",
+    account: "mini@uumail.test",
     transport: { load: () => server.load(), save: (patch, state) => server.save(patch, state) },
     local: device,
     storage,
@@ -238,7 +238,7 @@ describe("the settings sync queue", () => {
     const server = new FakeServer();
     server.write({ "trustedSenders:@mine.example": true });
     const storage = new MemoryStorage();
-    storage.meta = { account: "leni@uwumail.test", state: "4", pending: {}, refused: [], synced: true, lastSync: 1 };
+    storage.meta = { account: "leni@uumail.test", state: "4", pending: {}, refused: [], synced: true, lastSync: 1 };
     const device = new FakeDevice({ "trustedSenders:@theirs.example": true });
     await queueFor(server, device, storage, { onAccountSwitch: "server" }).start();
     expect(device.values).toEqual({ "trustedSenders:@mine.example": true });

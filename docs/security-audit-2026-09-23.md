@@ -1,4 +1,4 @@
-# Security audit — UwUMail client, 23 September 2026
+# Security audit — UUMail client, 23 September 2026
 
 A focused pass after the [September audit](security-audit-2026-09.md), on four areas: how account setup
 decides where OAuth tokens and passwords go (server discovery together with the Microsoft and Google
@@ -29,8 +29,8 @@ To report something new see [SECURITY.md](../SECURITY.md).
 | CC-5 | Low | Setup shows the name from the domain's autoconfig file, not the servers it names | fixed in 271127c (30 Sep) |
 | CS-4 | Low | The native "can run programs" question has "Open anyway" as its default button | fixed in 2d320b0 (30 Sep) |
 | UP-1 | Low | After an update, the relaunched app keeps the setup's `TMPDIR` and `APPIMAGE_EXTRACT_AND_RUN` | fixed in 2d320b0 (30 Sep) |
-| EG-2 | Low | `uwuimg:` passes a UwUMail server's content type through unchanged | fixed in 2d320b0, 271127c (30 Sep) |
-| EG-3 | Low | Pictures from a UwUMail server are read whole, without a size limit | fixed in 2d320b0, 271127c (30 Sep) |
+| EG-2 | Low | `uwuimg:` passes a UUMail server's content type through unchanged | fixed in 2d320b0, 271127c (30 Sep) |
+| EG-3 | Low | Pictures from a UUMail server are read whole, without a size limit | fixed in 2d320b0, 271127c (30 Sep) |
 | EG-4 | Low | The BIMI lookup for sender pictures bypasses the privacy proxy | fixed in 271127c (30 Sep) |
 | CC-9 | Low | IMAP mailboxes added earlier keep the JMAP address discovery found; switching to JMAP uses it | fixed in 271127c (30 Sep) |
 | CC-10 | Low | The password goes to any host on the mail server's registrable domain | listed (by design) |
@@ -40,7 +40,7 @@ To report something new see [SECURITY.md](../SECURITY.md).
 | CS-7 | Informational | Android: every push to `main` is signed with the release key | fixed in 789a472 (30 Sep) |
 | CS-8 | Informational | The composer inserts stored signature HTML without cleaning it | fixed in abbed23 (30 Sep) |
 | CS-9 | Informational | Any job of a release run can still replace another job's artifact before signing | fixed in 789a472 (30 Sep) |
-| EG-5 | Informational | With a UwUMail server among the accounts, every account's senders go to it for pictures | listed |
+| EG-5 | Informational | With a UUMail server among the accounts, every account's senders go to it for pictures | listed |
 | EG-6 | Informational | The proxy's login is kept and shown in plain text | shown hidden since abbed23 (30 Sep); still stored in plain text |
 | CC-11 | Informational | A JMAP session may name its API endpoints on another site | fixed in 271127c (30 Sep) |
 
@@ -63,7 +63,7 @@ and anyone who can forge unsigned DNS answers on the network the phone or laptop
 | Field | Content |
 | --- | --- |
 | Severity | Medium — CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N (6.8) |
-| Component | `crates/uwumail-core/src/autoconfig.rs` (`oauth_provider_for`, `parse_client_config`, `from_mx`, `from_srv`), `engine.rs` (`add_account`, `credential`), before 16050b4 |
+| Component | `crates/uumail-core/src/autoconfig.rs` (`oauth_provider_for`, `parse_client_config`, `from_mx`, `from_srv`), `engine.rs` (`add_account`, `credential`), before 16050b4 |
 | Attacker & preconditions | Whoever answers discovery for the address (see threat model); the mailbox is at Microsoft 365 or Google. For the network variant also CC-2's forged DNS. |
 | Impact | A discovery answer decided both "sign in with Microsoft/Google" and which servers get the token. A host counted as Microsoft's when it merely *started* with `outlook.`, `hotmail.` or `live.`, so an autoconfig file (or an SRV record) naming `outlook.<their domain>` produced a real Microsoft sign-in whose access token then went to their server — a token that opens the mailbox at Microsoft (IMAP and SMTP) until it expires, and a fresh one on every later connection. The engine never checked the servers of an OAuth account, and setup hid them. It also accepted a plain connection for a token, and the setup page shows no cleartext warning for OAuth. The domain's own autoconfig file wins even over a verified Microsoft tenant (for hybrid setups), so the website operator of a company on Microsoft 365 was enough. |
 | Evidence | Code review, local; the new unit test fed the look-alike file to the parser. |
@@ -98,10 +98,10 @@ _Regression test:_ `oauth::tests::other_connections_neither_hold_up_nor_end_a_lo
 | Field | Content |
 | --- | --- |
 | Severity | Medium — CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:N (4.3) |
-| Component | `crates/uwumail-core/src/tls.rs` (`set_privacy_proxy`), before f411ce0 |
+| Component | `crates/uumail-core/src/tls.rs` (`set_privacy_proxy`), before f411ce0 |
 | Attacker & preconditions | A mail sender whose tracking pictures use a host name made for one reader; the user set a SOCKS5 proxy the way the settings suggest (`socks5://…`). |
 | Impact | The privacy proxy exists so the sender "at most sees the proxy". With `socks5://`, reqwest resolves the destination on this device before it hands the connection to the proxy (read in reqwest 0.13.5, `connect.rs`, `DnsResolve::Local`). The device's resolver then asks the sender's DNS server for the per-reader name: the sender learns that and when the mail was opened, and the resolver's address — with EDNS Client Subnet at a public resolver, part of the reader's own. |
-| Evidence | Code review of UwUMail and reqwest, local. |
+| Evidence | Code review of UUMail and reqwest, local. |
 | Fix | A SOCKS5 proxy always resolves names itself: `socks5://` is used as `socks5h://`. Every SOCKS5 proxy in common use (Tor, `ssh -D`, VPN clients) supports that. |
 | Regression test | `tls::tests::socks_proxies_look_up_names_themselves` |
 
@@ -111,7 +111,7 @@ _Regression test:_ `oauth::tests::other_connections_neither_hold_up_nor_end_a_lo
 | --- | --- |
 | Severity | Medium (release supply chain; needs a foothold in a platform-specific build dependency) |
 | Component | `.github/workflows/release.yml` (`sign`, `publish`), `desktop.yml` (packing), before 5e40a7c |
-| Impact | The signing job unpacked the macOS and Linux build tars into the folder that already held the Windows setups, overwriting, and nothing checked what a tar held. A compromised dependency of the Linux build could put a `UwUMail-windows-x64-setup.exe` into its tar, which was then signed for the updater and installed by every Windows copy. `publish` merged every `release-*` artifact of the run after the APK's certificate had been checked in another job. |
+| Impact | The signing job unpacked the macOS and Linux build tars into the folder that already held the Windows setups, overwriting, and nothing checked what a tar held. A compromised dependency of the Linux build could put a `UUMail-windows-x64-setup.exe` into its tar, which was then signed for the updater and installed by every Windows copy. `publish` merged every `release-*` artifact of the run after the APK's certificate had been checked in another job. |
 | Fix | Every artifact is downloaded by its exact name into a folder of its own; `scripts/release-files.mjs` checks that each holds exactly its own files, as plain files, fails on anything missing, extra or already present, and only then copies them. The builds pack only their own files by name. `publish` checks the APK's certificate again right before publishing. |
 | Regression test | `scripts/release-files.test.mjs` (a Linux build carrying the Windows setup, a macOS build carrying a `.deb`, a build carrying a signature, a name already present, missing files, folders, links, unknown artifacts), run in CI (`node --test`). The workflows themselves only run for a tag; not run here. |
 
@@ -119,7 +119,7 @@ _Regression test:_ `oauth::tests::other_connections_neither_hold_up_nor_end_a_lo
 
 | Field | Content |
 | --- | --- |
-| Severity | Medium (someone holding the unlocked phone while UwUMail is locked) |
+| Severity | Medium (someone holding the unlocked phone while UUMail is locked) |
 | Component | `apps/desktop/src/app/App.tsx`, `features/mobile/AppLock.tsx`, `lib/hotkeys.ts`, before 99a5ef0 |
 | Impact | The lock was a cover over the still mounted app. TalkBack/VoiceOver could read the mail list behind it, and with a hardware keyboard the shortcuts (`j`/`k`, `e`, `#`, `!`, `c`, …) and Tab reached everything behind it. |
 | Fix | Everything but the lock sits in a wrapper that is `inert` while locked (out of reach of focus, clicks and the accessibility tree; `display: contents`, so the layout is unchanged), and the shortcut handler does nothing while locked. |
@@ -130,7 +130,7 @@ _Regression test:_ `oauth::tests::other_connections_neither_hold_up_nor_end_a_lo
 | Field | Content |
 | --- | --- |
 | Severity | Medium (a mail sender; one attachment the user opens normally) |
-| Component | `crates/uwumail-core/src/attachments.rs` (`mark_from_internet`, `DANGEROUS`), `apps/desktop/src/lib/attachments.ts`, before 3ac42ee |
+| Component | `crates/uumail-core/src/attachments.rs` (`mark_from_internet`, `DANGEROUS`), `apps/desktop/src/lib/attachments.ts`, before 3ac42ee |
 | Impact | NM1 added Windows' Mark of the Web; the macOS counterpart was missing, so an app inside a `.zip` from a mail ran without Gatekeeper's check. `.terminal`, `.tool`, `.fileloc` and `.inetloc` were opened without the "can run programs" question. |
 | Fix | On macOS, `mark_from_internet` sets `com.apple.quarantine` (download flag, not yet approved), which covers every existing call site (cache, Save, `.eml`). Not `LSFileQuarantineEnabled`, which would quarantine the downloaded update too. The four macOS types and `xlsb`, `ppsm`, `msu` are on both dangerous lists. Files cached earlier stay unmarked until downloaded again. |
 | Regression test | `attachments::tests::extracts_and_caches_attachments` (quarantine attribute, macOS only), `recognizes_dangerous_files`, `lib/attachments.test.ts`. The macOS code was type-checked for `aarch64-apple-darwin` here but not run; CI runs the Rust tests on Linux only. |
@@ -140,7 +140,7 @@ _Regression test:_ `oauth::tests::other_connections_neither_hold_up_nor_end_a_lo
 | Field | Content |
 | --- | --- |
 | Severity | Medium — CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N (6.8) |
-| Component | `crates/uwumail-core/src/jmap.rs` (`discover`, `probe`), `engine/calendar_ops.rs` (`password_hosts`, also used by `engine/contacts_ops.rs`), before ed82072 |
+| Component | `crates/uumail-core/src/jmap.rs` (`discover`, `probe`), `engine/calendar_ops.rs` (`password_hosts`, also used by `engine/contacts_ops.rs`), before ed82072 |
 | Attacker & preconditions | Whoever runs the mail domain's website (C-3's attacker), or can forge the `_jmap._tcp` SRV record; the mailbox signs in with a password. |
 | Impact | Discovery asked `https://<domain>/.well-known/jmap` (and an SRV target) and followed every redirect, to any site and down to plain HTTP; wherever it landed with a login prompt became the JMAP address. Setup then preselects JMAP, so the first sign-in sent the password there. If the person picked IMAP instead, the address was stored anyway, and `password_hosts` trusted its whole site with the password for CalDAV and, since the contacts branch, CardDAV: a `/.well-known/caldav` or `/.well-known/carddav` redirect from the same website to that site then got the password as well. This is the C-3 rule ("discovery must not make the password go somewhere new") not holding for JMAP, and for IMAP mailboxes too. |
 | Evidence | Code review, local. |
@@ -152,7 +152,7 @@ _Regression test:_ `oauth::tests::other_connections_neither_hold_up_nor_end_a_lo
 | Field | Content |
 | --- | --- |
 | Severity | Medium — CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:N/I:N/A:H (5.3) |
-| Component | `crates/uwumail-core/src/contacts/carddav.rs` (`cards`), before a9166ba |
+| Component | `crates/uumail-core/src/contacts/carddav.rs` (`cards`), before a9166ba |
 | Attacker & preconditions | A hostile CardDAV server, or anyone who can write to an address book the user sees (as for C-4). |
 | Impact | Each multiget answer was limited to 16 MB, but an address book of 5,000 cards is read in 50 of them, all kept, turned into JSContact and cached, and every address book of an account is read at once. The read runs when the contacts open and for recipient suggestions while typing an address, so the app could be made to hold gigabytes, every time. |
 | Evidence | Code review, local; the new hostile-server test serves 45 MB of cards. |
@@ -195,24 +195,24 @@ test problem: the first render of the file paid for everything that loads once (
 - **CC-5 · Setup shows the name from the domain's autoconfig file, not the servers it names** —
   `features/accounts/AccountSetup.tsx` ("found {providerName}"). The file comes from whoever runs the
   domain's website and may call itself "Microsoft 365" while it names a server of its own for the
-  password. Like Thunderbird, UwUMail trusts that file; unlike Thunderbird, it doesn't show the servers.
+  password. Like Thunderbird, UUMail trusts that file; unlike Thunderbird, it doesn't show the servers.
   _Fix:_ show the IMAP host next to the name when the answer came from the domain's own file.
 - **CS-4 · The native "can run programs" question has "Open anyway" as its default button** — as in the
   shell report; `lib.rs` `confirm_dangerous`, `desktop.rs`/`ios.rs` `confirm`. _Fix:_ the safe answer
   first, only `Custom(ok)` counts as yes.
 - **UP-1 · After an update, the relaunched app keeps the setup's `TMPDIR` and
   `APPIMAGE_EXTRACT_AND_RUN`** — `updates.rs` `hand_over` sets both for the setup AppImage; the setup's
-  `system_unix::command` removes the AppImage variables but not these two before it starts UwUMail
+  `system_unix::command` removes the AppImage variables but not these two before it starts UUMail
   again. The relaunched app then points `TMPDIR` at the updates folder, which it deletes on start. No
   shared folder is involved, so no attack; temporary files of that session fail. _Fix:_ pass the old
   `TMPDIR` along and restore it (and drop `APPIMAGE_EXTRACT_AND_RUN`) in the setup's `command()`.
-- **EG-2 · `uwuimg:` passes a UwUMail server's content type through unchanged** — `engine.rs`
+- **EG-2 · `uwuimg:` passes a UUMail server's content type through unchanged** — `engine.rs`
   `mail_image`, `jmap.rs` `remote_image`, `src-tauri/src/lib.rs` `remote_picture`. A server could answer
   `text/html`; the response also carries `Access-Control-Allow-Origin: *`. Nothing can navigate a frame
   or window to `uwuimg:` (`frame-src` and the sandboxed reader don't allow it), so there is no way to
   run it. _Fix:_ decide the type from the bytes as for pictures fetched here, and add
   `Content-Security-Policy: default-src 'none'` to the response.
-- **EG-3 · Pictures from a UwUMail server are read whole, without a size limit** — `jmap.rs`
+- **EG-3 · Pictures from a UUMail server are read whole, without a size limit** — `jmap.rs`
   `get_from_server` (`response.bytes()`); the local path stops at 10 MB. The C-14 class, from a server
   the account already trusts. _Fix:_ read in chunks up to the same limit.
 - **EG-4 · The BIMI lookup for sender pictures bypasses the privacy proxy** — `pictures.rs` asks the
@@ -239,7 +239,7 @@ test problem: the first render of the file paid for everything that loads once (
   signing a swap fails the signature check in `publish`, and the APK is checked again there. _Fix:_
   hash each file in the job that built it, pass the hashes as job outputs (outputs can't be changed by
   other jobs; this needs the matrix split into one job per platform) and compare before signing.
-- **EG-5 · With a UwUMail server among the accounts, every account's senders go to it for pictures** —
+- **EG-5 · With a UUMail server among the accounts, every account's senders go to it for pictures** —
   `engine.rs` `picture_server`. By design (the server fetches, the sender never sees the device), but the
   server of one account learns whom the other accounts hear from. Worth a sentence in the settings.
 - **CC-11 · A JMAP session may name its API endpoints on another site** — `Session::parse` only
@@ -261,7 +261,7 @@ test problem: the first render of the file paid for everything that loads once (
   pictures are allowed for the mail, and without that allows no remote source at all. The request names
   an account and an `http(s)` address; the engine's own fetch refuses IP addresses, local names and
   logins in the URL, follows at most five redirects and re-checks each, reads at most 10 MB, sends a
-  generic user agent and no referrer, and answers with a type decided from the bytes. A UwUMail server
+  generic user agent and no referrer, and answers with a type decided from the bytes. A UUMail server
   is only asked on the account's own site (`may_send_credentials`), with the account's own login.
 - **Privacy proxy** — fails closed: requests wait up to 15 s for the app to name the proxy and then
   fail, a proxy that is set but down fails the request (no direct fallback), a stored address the
@@ -276,7 +276,7 @@ test problem: the first render of the file paid for everything that loads once (
 ## Clean-ups done
 
 - The CSP no longer allows the `uwuaddon:` frame source, which no code registers (9830e43).
-- `pnpm release` no longer pushes feeds to the archived `UwUMail-Releases` repository (aa707f0).
+- `pnpm release` no longer pushes feeds to the archived `UUMail-Releases` repository (aa707f0).
 - The mail-picture module says what its host check covers (7a4d783).
 
 Not done: removing the unused JS dependencies (lockfile churn while another branch changes the

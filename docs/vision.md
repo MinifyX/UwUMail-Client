@@ -1,6 +1,6 @@
 # Vision
 
-**UwUMail is the mail client I want to use.** Every mail client I tried
+**UUMail is the mail client I want to use.** Every mail client I tried
 annoyed me in one way or another, and so did the self-hosted mail servers, so
 I started building my own. It isn't trying to be the mail client for
 everyone. If it happens to fit you too, great.
@@ -8,10 +8,10 @@ everyone. If it happens to fit you too, great.
 ## What to expect
 
 - **Actively developed.** It started as my own project and is now developed
-  together with UwUMail Server, which runs my mail in production. Reported bugs
+  together with UUMail Server, which runs my mail in production. Reported bugs
   get fixed; no company behind it, so no guaranteed response times, but best
   effort and security first.
-- **Written with AI.** I decide what UwUMail should do and how it should look
+- **Written with AI.** I decide what UUMail should do and how it should look
   and feel; almost all of the code is written with Claude. Automated tests and
   written-down security reviews back every release. If
   that's a dealbreaker, that's completely fine, there are plenty of other mail
@@ -40,9 +40,9 @@ These are the rules I build by.
 ## Who it's for
 
 Me, first of all. These are the kinds of mail days I had in mind; if you
-recognize yourself, UwUMail might suit you too.
+recognize yourself, UUMail might suit you too.
 
-| Person | What they get from UwUMail |
+| Person | What they get from UUMail |
 | --- | --- |
 | "I just want my mail" | One inbox, big readable rows, no settings to understand |
 | "I have five mailboxes" | Unified inbox, fast switching, per-account identities |
@@ -55,7 +55,7 @@ recognize yourself, UwUMail might suit you too.
   them, not because they are popular.
 - A mail provider or cloud service. The app talks straight to your mail
   server, whether that's a big provider or your own
-  [UwUMail Server](https://github.com/MinifyX/UwUMail-Server).
+  [UUMail Server](https://github.com/LeisureLinux/UUMail-Server).
 - Proprietary protocols (Exchange EWS, Graph mail). IMAP/SMTP and JMAP only,
   with OAuth where providers require it.
 - Ads, sponsored content, or selling any data.

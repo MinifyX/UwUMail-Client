@@ -19,7 +19,7 @@ import { queryKeys } from "@/lib/queries";
 import { useSettings, type Workspace } from "@/state/settings";
 import { WorkspacePicker } from "../workspaces/WorkspaceSettings";
 import { switchWorkspace } from "../workspaces/workspaces";
-import { AppPasswordNameField, useAppPasswordName } from "./UwumailLogin";
+import { AppPasswordNameField, useAppPasswordName } from "./UumailLogin";
 
 interface AccountSetupProps {
   onDone: (account: Account) => void;
@@ -36,7 +36,7 @@ const BEYOND_CONSENT = new Set(["oauth_not_configured", "not_supported", "invali
 /**
  * Exchange Online's fixed hosts, for switching a mailbox to Microsoft by hand
  * when discovery got it wrong. Keep in step with `microsoft_settings` in
- * crates/uwumail-core/src/autoconfig.rs.
+ * crates/uumail-core/src/autoconfig.rs.
  */
 const MICROSOFT_SERVERS = {
   imap: { host: "outlook.office365.com", port: 993, security: "tls" },
@@ -99,10 +99,10 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
   const client = useQueryClient();
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
-  // What the mailbox is called in UwUMail; starts as the address.
+  // What the mailbox is called in UUMail; starts as the address.
   const [accountName, setAccountName] = useState("");
-  // Sign in with UwUMail (an app password the server makes) instead of typing a password.
-  const [useUwumailLogin, setUseUwumailLogin] = useState(true);
+  // Sign in with UUMail (an app password the server makes) instead of typing a password.
+  const [useUumailLogin, setUseUumailLogin] = useState(true);
   const appPassword = useAppPasswordName();
   const [password, setPassword] = useState("");
   const [color, setColor] = useState<AccountColor>("pink");
@@ -157,7 +157,7 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
       const found = await backend().discoverSettings(email.trim());
       setSettings(found);
       setAccountName(email.trim());
-      setUseUwumailLogin(true);
+      setUseUumailLogin(true);
       // JMAP whenever the server offers it; IMAP stays one click away.
       setProtocol(found.jmap && !found.oauth ? "jmap" : "imap");
       setShowServers(found.source === "guess" && !found.jmap);
@@ -170,9 +170,9 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
 
   const jmapPossible = Boolean(settings && !settings.oauth && settings.jmap?.trim());
   const usesJmap = jmapPossible && protocol === "jmap";
-  // The server makes an app password itself; an older UwUMail server or any other gets a password.
-  const uwumailPossible = jmapPossible && Boolean(settings?.uwumailLogin);
-  const uwumailLogin = uwumailPossible && useUwumailLogin;
+  // The server makes an app password itself; an older UUMail server or any other gets a password.
+  const uumailPossible = jmapPossible && Boolean(settings?.uumailLogin);
+  const uumailLogin = uumailPossible && useUumailLogin;
   const isFastmail = /fastmail/i.test(`${settings?.providerName ?? ""} ${settings?.jmap ?? ""}`);
 
   const connect = async () => {
@@ -184,7 +184,7 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
         displayName: displayName.trim() || email.split("@")[0]!,
         email: email.trim(),
         auth: settings.oauth ?? "password",
-        password: settings.oauth || uwumailLogin ? undefined : password,
+        password: settings.oauth || uumailLogin ? undefined : password,
         imap: settings.imap,
         smtp: settings.smtp,
         username: settings.username,
@@ -193,7 +193,7 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
         jmapUrl: settings.oauth ? undefined : settings.jmap?.trim() || undefined,
         signInAs: settings.oauth ? signInAs.trim() || undefined : undefined,
         accountName: accountName.trim() || undefined,
-        appPasswordName: uwumailLogin ? appPassword.name.trim() : undefined,
+        appPasswordName: uumailLogin ? appPassword.name.trim() : undefined,
       });
       if (useSettings.getState().workspaces) {
         useSettings.getState().setAccountWorkspace(account.id, workspace);
@@ -455,17 +455,17 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
             </>
           )}
         </div>
-      ) : uwumailLogin ? (
+      ) : uumailLogin ? (
         <div className="flex flex-col gap-3">
           <p className="flex gap-2 rounded-2xl bg-pink-tint/60 px-4 py-3 text-[13px] text-pink-ink">
             <Icon icon={ICONS.signIn} className="mt-0.5 shrink-0" />
-            {t("account.uwumailLoginHint")}
+            {t("account.uumailLoginHint")}
           </p>
           <AppPasswordNameField value={appPassword.name} onChange={appPassword.setName} />
           <button
             type="button"
             onClick={() => {
-              setUseUwumailLogin(false);
+              setUseUumailLogin(false);
               setError(null);
             }}
             className="self-start text-[12.5px] text-muted underline underline-offset-2 hover:text-ink"
@@ -494,16 +494,16 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
               />
             )}
           </Field>
-          {uwumailPossible ? (
+          {uumailPossible ? (
             <button
               type="button"
               onClick={() => {
-                setUseUwumailLogin(true);
+                setUseUumailLogin(true);
                 setError(null);
               }}
               className="self-start text-[12.5px] text-muted underline underline-offset-2 hover:text-ink"
             >
-              {t("account.useUwumailLogin")}
+              {t("account.useUumailLogin")}
             </button>
           ) : (
             <button
@@ -601,7 +601,7 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
         </div>
       )}
 
-      {(provider || uwumailLogin) && error && (
+      {(provider || uumailLogin) && error && (
         <p role="alert" className="text-[13px] text-danger-ink">
           {error}
         </p>
@@ -639,19 +639,19 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
           type="submit"
           variant="primary"
           busy={busy === "connect"}
-          disabled={uwumailLogin ? appPassword.name.trim().length === 0 : !provider && password.length === 0}
+          disabled={uumailLogin ? appPassword.name.trim().length === 0 : !provider && password.length === 0}
           className="max-w-full"
         >
           {busy === "connect"
-            ? uwumailLogin
-              ? t("account.uwumailWaiting")
+            ? uumailLogin
+              ? t("account.uumailWaiting")
               : t("account.connecting")
             : settings.oauth === "microsoft"
               ? t("account.oauthMicrosoft")
               : settings.oauth === "google"
                 ? t("account.oauthGoogle")
-                : uwumailLogin
-                  ? t("account.uwumailLogin")
+                : uumailLogin
+                  ? t("account.uumailLogin")
                   : t("account.connect")}
         </Button>
       </div>

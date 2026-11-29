@@ -108,7 +108,7 @@ export interface Settings {
   /** The message header shows every address in full. Kept on this device only. */
   showAddressDetails: boolean;
   /**
-   * Which UwUMail account's server keeps the settings that follow the account (see
+   * Which UUMail account's server keeps the settings that follow the account (see
    * state/accountSync): an account id, "" for the first one that can, or "off".
    */
   settingsSyncAccount: string;
@@ -123,7 +123,7 @@ export interface Settings {
   expandedAccounts: string[];
   /**
    * Sender pictures from elsewhere: people's pictures and company logos. Off, only contacts'
-   * photos and people on a UwUMail server.
+   * photos and people on a UUMail server.
    */
   senderPictures: boolean;
   /**
@@ -131,7 +131,7 @@ export interface Settings {
    * `http://…`); empty for none. Stays on this device.
    */
   privacyProxy: string;
-  /** Closing the window keeps UwUMail running in the tray. */
+  /** Closing the window keeps UUMail running in the tray. */
   runInBackground: boolean;
   /** New-mail notifications name sender and subject; off, they only say that new mail came. */
   notifyShowContent: boolean;
@@ -145,13 +145,13 @@ export interface Settings {
   /** Snoozed mail by its random id. Follows the account as `snooze:<id>`. */
   snoozes: Record<string, SnoozeEntry>;
   updateChannel: UpdateChannel;
-  /** UwUMail looks for new versions by itself. */
+  /** UUMail looks for new versions by itself. */
   updateChecks: boolean;
   undoSendSeconds: UndoSendSeconds;
   /** Phone list: swiping right and left. */
   swipeRight: SwipeAction;
   swipeLeft: SwipeAction;
-  /** Android: ask for fingerprint, face or PIN when UwUMail opens. */
+  /** Android: ask for fingerprint, face or PIN when UUMail opens. */
   appLock: boolean;
   appLockAfter: LockAfter;
   offlineDays: OfflineDays;
@@ -324,7 +324,7 @@ export const useSettings = create<Settings & SettingsActions>()(
         }),
     }),
     {
-      name: "uwumail.settings",
+      name: "uumail.settings",
       version: 1,
       // A value this version doesn't know (left by a newer one) falls back to the default.
       // Only the settings this version knows, each of the type it has here: a stored key can't

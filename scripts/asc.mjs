@@ -2,12 +2,12 @@
 // store builds are signed with, and the builds TestFlight has.
 //
 //   node scripts/asc.mjs bundle
-//       Registers the bundle ID app.uwumail (iPhone, iPad and Mac: one app)
+//       Registers the bundle ID app.uumail (iPhone, iPad and Mac: one app)
 //       unless it is there. It needs no capability: notifications are local,
 //       background refresh is an Info.plist key, the Keychain is the app's own.
 //   node scripts/asc.mjs profiles <ios|macos> <certificate.pem> <folder>
-//       The App Store profile for app.uwumail, made for that certificate,
-//       written to <folder>/app.uwumail.mobileprovision (iOS) or
+//       The App Store profile for app.uumail, made for that certificate,
+//       written to <folder>/app.uumail.mobileprovision (iOS) or
 //       .provisionprofile (macOS). A profile that exists, is valid and names
 //       the certificate is taken as it is; one that doesn't is made anew (the
 //       old one of the same name deleted first). So a profile Apple
@@ -15,7 +15,7 @@
 //       anybody opening the developer portal. The bundle ID is registered on
 //       the way if it is missing.
 //   node scripts/asc.mjs builds [count]
-//       The newest builds of UwUMail, iOS and macOS, with their processing state.
+//       The newest builds of UUMail, iOS and macOS, with their processing state.
 //
 // The API key comes from the environment: ASC_KEY_ID, ASC_ISSUER_ID and
 // ASC_KEY_PATH (the AuthKey_….p8 file). It needs the App Manager role or more.
@@ -26,7 +26,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const API = "https://api.appstoreconnect.apple.com";
-const APP = "app.uwumail";
+const APP = "app.uumail";
 const BUNDLES = [APP];
 const PLATFORMS = {
   ios: { type: "IOS_APP_STORE", name: "iOS", extension: "mobileprovision" },
@@ -81,7 +81,7 @@ const query = (params) => new URLSearchParams(params).toString();
 
 async function findBundle(identifier) {
   const bundles = await api("GET", `/v1/bundleIds?${query({ "filter[identifier]": identifier, limit: "200" })}`);
-  // The filter matches parts of identifiers too ("app.uwumail" finds "app.uwumail.desktop").
+  // The filter matches parts of identifiers too ("app.uumail" finds "app.uumail.desktop").
   return bundles.data.find((b) => b.attributes.identifier === identifier);
 }
 
@@ -95,7 +95,7 @@ async function ensureBundle(identifier) {
   const { data } = await api("POST", "/v1/bundleIds", {
     data: {
       type: "bundleIds",
-      attributes: { identifier, name: "UwUMail", platform: "UNIVERSAL" },
+      attributes: { identifier, name: "UUMail", platform: "UNIVERSAL" },
     },
   });
   console.log(`Bundle ID ${identifier}: registered now (${data.attributes.platform})`);
@@ -122,7 +122,7 @@ async function profiles(platform, certificatePem, folder) {
   for (const identifier of BUNDLES) {
     const bundle = await ensureBundle(identifier);
 
-    const name = `UwUMail ${kind.name} App Store ${identifier}`;
+    const name = `UUMail ${kind.name} App Store ${identifier}`;
     const found = await api(
       "GET",
       `/v1/profiles?${query({ "filter[name]": name, include: "certificates", limit: "50" })}`,

@@ -1,6 +1,6 @@
 // Dark mode for mail content.
 //
-// HTML mail is designed for white paper. In the dark app theme UwUMail either
+// HTML mail is designed for white paper. In the dark app theme UUMail either
 // uses the mail's own dark styles, recolors simple mails, or leaves heavily
 // designed mails light. Colors are recomputed in OKLCH so hues survive: a pink
 // button stays pink, only darker.

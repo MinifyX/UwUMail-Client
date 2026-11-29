@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "desktop",
-  "description": "Windows and Linux: the window has no system frame there, so the page's title bar (TitleBar from @uwusuite/design) moves, maximizes, minimizes and closes it. Closing still goes through Rust's close handler, which keeps UwUMail in the tray when that setting is on (background.rs).",
+  "description": "Windows and Linux: the window has no system frame there, so the page's title bar (TitleBar from @uwusuite/design) moves, maximizes, minimizes and closes it. Closing still goes through Rust's close handler, which keeps UUMail in the tray when that setting is on (background.rs).",
   "platforms": ["windows", "linux"],
   "windows": ["main"],
   "permissions": [

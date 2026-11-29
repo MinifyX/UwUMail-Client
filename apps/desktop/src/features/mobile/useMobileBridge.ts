@@ -9,7 +9,7 @@ import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
 import { revealWorkspaceOf } from "../workspaces/workspaces";
 
-const ASKED_FOR_NOTIFICATIONS = "uwumail.askedNotifications";
+const ASKED_FOR_NOTIFICATIONS = "uumail.askedNotifications";
 
 /** Keeps the phone side in step with the UI. Mount once, inside the app. Does nothing elsewhere. */
 export function useMobileBridge() {

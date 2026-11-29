@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  UwUMail's privacy manifest: in the iPhone/iPad app (scripts/ios-build.sh puts it at the app's
+  UUMail's privacy manifest: in the iPhone/iPad app (scripts/ios-build.sh puts it at the app's
   top) and in the Mac App Store build (Contents/Resources, tauri.mas.conf.json).
 
   No tracking, no tracking domains, nothing collected: mail goes only between the device and the
@@ -10,7 +10,7 @@
   (data the developer or its partners receive).
 
   The required-reason APIs it uses, and why:
-  - File timestamps: Rust's file functions and SQLite ask the file system (stat) about UwUMail's
+  - File timestamps: Rust's file functions and SQLite ask the file system (stat) about UUMail's
     own files — the database, cached attachments and pictures — in its own container (C617.1).
   - System boot time: Rust's `Instant` is mach_absolute_time, for timeouts and sync intervals
     (35F9.1).

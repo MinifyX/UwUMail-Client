@@ -29,7 +29,7 @@ const VISIBILITIES: PictureVisibility[] = ["off", "server", "public"];
 
 /**
  * Settings → Profile picture: the own picture, who sees it, and whether mails carry it. Only
- * for mailboxes whose UwUMail server keeps profile pictures (its profile extension); `options`
+ * for mailboxes whose UUMail server keeps profile pictures (its profile extension); `options`
  * are what that server allows.
  */
 export function ProfilePictureSettings({ accountId, options }: { accountId: string; options: ProfilePictureOptions }) {

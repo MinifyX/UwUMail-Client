@@ -108,7 +108,7 @@ export function ProviderSettings({ options }: { options: AssistOptions }) {
 
 /**
  * Ollama or LM Studio running on this computer: offered with one click, with a model picked from
- * the installed ones. Only on this device's scope; a UwUMail server can't reach this computer.
+ * the installed ones. Only on this device's scope; a UUMail server can't reach this computer.
  */
 function LocalModels() {
   const { t } = useT();

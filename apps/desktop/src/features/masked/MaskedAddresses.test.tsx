@@ -47,7 +47,7 @@ let options: MaskedOptions | null = null;
 
 const fake = {
   kind: "jmap",
-  listAccounts: vi.fn(async () => [{ id: "acc", email: "mini@uwumail.example" }]),
+  listAccounts: vi.fn(async () => [{ id: "acc", email: "mini@uumail.example" }]),
   mailRulesAvailable: vi.fn(async () => false),
   ruleAccounts: vi.fn(async () => []),
   assistScopes: vi.fn(async () => []),
@@ -98,7 +98,7 @@ describe("masked addresses", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     list = START.map((item) => ({ ...item }));
-    options = { domains: ["mask.example", "uwumail.example"], defaultDomain: "mask.example" };
+    options = { domains: ["mask.example", "uumail.example"], defaultDomain: "mask.example" };
   });
   afterEach(() => {
     cleanup();
@@ -142,21 +142,21 @@ describe("masked addresses", () => {
     fireEvent.change(within(form).getByLabelText("Description"), { target: { value: "Bakery" } });
     fireEvent.change(within(form).getByLabelText("Website"), { target: { value: "bakery.example.com" } });
     fireEvent.change(within(form).getByLabelText("Prefix (optional)"), { target: { value: "Cake" } });
-    fireEvent.change(domain, { target: { value: "uwumail.example" } });
+    fireEvent.change(domain, { target: { value: "uumail.example" } });
     fireEvent.click(within(form).getByRole("button", { name: "Create address" }));
 
     const made = await screen.findByRole("status");
-    expect(within(made).getByText("cake.comet.fern217@uwumail.example")).toBeTruthy();
+    expect(within(made).getByText("cake.comet.fern217@uumail.example")).toBeTruthy();
     expect(fake.createMaskedAddress).toHaveBeenCalledWith("acc", {
       description: "Bakery",
       forDomain: "https://bakery.example.com",
       url: null,
       emailPrefix: "cake",
-      domain: "uwumail.example",
+      domain: "uumail.example",
     });
-    fireEvent.click(within(made).getByRole("button", { name: "Copy cake.comet.fern217@uwumail.example" }));
-    expect(writeText).toHaveBeenCalledWith("cake.comet.fern217@uwumail.example");
-    expect(await row("cake.comet.fern217@uwumail.example")).toBeTruthy();
+    fireEvent.click(within(made).getByRole("button", { name: "Copy cake.comet.fern217@uumail.example" }));
+    expect(writeText).toHaveBeenCalledWith("cake.comet.fern217@uumail.example");
+    expect(await row("cake.comet.fern217@uumail.example")).toBeTruthy();
   });
 
   it("explains a prefix the server wouldn't take and doesn't send it", async () => {

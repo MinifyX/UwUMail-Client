@@ -1,7 +1,7 @@
 /**
  * The font the app and the mails use (Settings → Darstellung → Schrift). Kept on this device only.
  *
- * The choices, their stacks and `applyUiFont` come from @uwusuite/design (UwU Sans, Manrope, Rubik,
+ * The choices, their stacks and `applyUiFont` come from @uwusuite/design (UUMail Sans, Manrope, Rubik,
  * DM Sans, system); its font-picker.css declares the web fonts for the interface. Mails are shown in
  * a sandboxed frame that can't see the app's fonts and only loads fonts from `data:` URLs, so the
  * chosen one is handed in as a `data:` @font-face (loaded on demand, once; see `mailFontFaces`).
@@ -23,7 +23,7 @@ export function isSenderFonts(value: unknown): value is SenderFonts {
 // --- mail frames ---------------------------------------------------------------------------------
 
 /** The family name the mail frame knows the chosen font by (see lib/mailFonts). */
-export const MAIL_FAMILY = "uwu-mail-font";
+export const MAIL_FAMILY = "uumail-font";
 
 interface Face {
   src: string;

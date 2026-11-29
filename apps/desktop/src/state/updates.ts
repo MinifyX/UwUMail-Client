@@ -4,7 +4,7 @@ import type { UpdateInfo } from "@/backend/types";
 interface UpdateState {
   /** A downloaded update waiting for a restart. */
   ready: UpdateInfo | null;
-  /** "Later" hides the hint until UwUMail starts again. */
+  /** "Later" hides the hint until UUMail starts again. */
   dismissed: boolean;
   setReady: (update: UpdateInfo | null) => void;
   dismiss: () => void;
@@ -17,7 +17,7 @@ export const useUpdates = create<UpdateState>()((set) => ({
   dismiss: () => set({ dismissed: true }),
 }));
 
-/** Release notes are JSON with `de` and `en` when written for UwUMail, otherwise plain text. */
+/** Release notes are JSON with `de` and `en` when written for UUMail, otherwise plain text. */
 export function notesFor(notes: string | null | undefined, language: string): string {
   if (!notes) return "";
   try {

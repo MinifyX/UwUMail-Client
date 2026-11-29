@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DemoBackend } from "./demo";
 
-describe("DemoBackend: what the UwUMail server keeps for the person", () => {
-  it("offers masked addresses and the profile picture only on the UwUMail mailbox", async () => {
+describe("DemoBackend: what the UUMail server keeps for the person", () => {
+  it("offers masked addresses and the profile picture only on the UUMail mailbox", async () => {
     const demo = new DemoBackend();
     const features = await demo.serverAccountFeatures();
     expect(features.map((entry) => entry.accountId)).toEqual(["acc-private"]);
@@ -40,7 +40,7 @@ describe("DemoBackend: what the UwUMail server keeps for the person", () => {
   it("shares a calendar with people of the server, and leaves one shared with it", async () => {
     const demo = new DemoBackend();
     const people = await demo.calendarPeople("acc-private");
-    expect(people.map((person) => person.email)).toContain("kai@uwumail.example");
+    expect(people.map((person) => person.email)).toContain("kai@uumail.example");
     const sport = (await demo.calendars()).find((calendar) => calendar.name === "Sport")!;
     expect(sport.mayShare).toBe(true);
     await demo.shareCalendar(sport.id, "p-kai", "read");

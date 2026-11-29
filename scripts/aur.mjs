@@ -1,13 +1,13 @@
-// Writes the AUR package uwumail-bin (PKGBUILD and .SRCINFO) for a released version:
+// Writes the AUR package uumail-bin (PKGBUILD and .SRCINFO) for a released version:
 //
 //   node scripts/aur.mjs <version> <out-dir> [--sums <SHA256SUMS.txt>]
 //
 // The package repacks the release's .deb (x86_64 and aarch64), as Tauri `-bin` packages do. The
 // checksums come from the release's SHA256SUMS.txt, downloaded unless --sums names a local copy.
 // The release workflow's `aur` job pushes the result to aur.archlinux.org. By hand, from a clone
-// of ssh://aur@aur.archlinux.org/uwumail-bin.git:
+// of ssh://aur@aur.archlinux.org/uumail-bin.git:
 //
-//   node scripts/aur.mjs 0.4.0 ../uwumail-bin && cd ../uwumail-bin && git commit -am "UwUMail 0.4.0" && git push
+//   node scripts/aur.mjs 0.4.0 ../uumail-bin && cd ../uumail-bin && git commit -am "UUMail 0.4.0" && git push
 //
 // No dependencies, no makepkg: .SRCINFO is written here the way `makepkg --printsrcinfo` would.
 
@@ -18,9 +18,9 @@ import { fileURLToPath } from "node:url";
 import { REPOSITORY } from "./release-feeds.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const TEMPLATE = join(root, "packaging/aur/uwumail-bin/PKGBUILD.in");
+const TEMPLATE = join(root, "packaging/aur/uumail-bin/PKGBUILD.in");
 /** The release files the package takes, per Arch Linux processor name. */
-export const DEBS = { x86_64: "UwUMail-linux-x64.deb", aarch64: "UwUMail-linux-arm64.deb" };
+export const DEBS = { x86_64: "UUMail-linux-x64.deb", aarch64: "UUMail-linux-arm64.deb" };
 
 /** pacman wants no `-` in pkgver; without it a beta (0.3.0beta.2) still sorts before 0.3.0. */
 export const pkgver = (version) => version.replaceAll("-", "");

@@ -24,7 +24,7 @@ const OPTIONS: AssistOptions = {
 
 let serverAssist: string | null = null;
 let granted = false;
-const SERVER = { destination: "server:uwu", kind: "uwumailServer", name: "mini@uwu.example", host: "mail.uwu.example" };
+const SERVER = { destination: "server:uwu", kind: "uumailServer", name: "mini@uwu.example", host: "mail.uwu.example" };
 
 const fake = {
   listAccounts: vi.fn(async () => [{ id: "uwu", email: "mini@uwu.example" }]),
@@ -85,7 +85,7 @@ describe("the server's AI for other mailboxes", () => {
 
     // Switching it on asks first; "Not now" leaves it off and sends nothing.
     fireEvent.click(toggle);
-    expect(await screen.findByText(/UwUMail server of mini@uwu\.example \(mail\.uwu\.example\)/)).toBeTruthy();
+    expect(await screen.findByText(/UUMail server of mini@uwu\.example \(mail\.uwu\.example\)/)).toBeTruthy();
     expect(fake.assistDestination).toHaveBeenCalledWith("uwu", "compose");
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Allow" })).toBeNull());

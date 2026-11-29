@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { NYU, type NyuMood, Sticker } from "@uwusuite/design";
 
 /**
- * UwUMail's Nyu as a building block for its scenes and cameos: the envelope cat on the mail 512
+ * UUMail's Nyu as a building block for its scenes and cameos: the envelope cat on the mail 512
  * grid, placed, scaled and tilted inside a bigger picture, with props behind or in front. The palette,
  * the sticker edge and the moods come from @uwusuite/design (the package's `Nyu` draws her on her own,
  * as in the wordmark; `NyuFace`/`NyuEars` are for the 256 grid of the other shells).

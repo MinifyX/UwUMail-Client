@@ -26,8 +26,8 @@ export function caldavUrlProblem(text: string): UrlProblem | null {
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * Settings → Mailboxes, per mailbox: where its calendars come from (the UwUMail server, CalDAV,
- * or why there are none), and a CalDAV address for servers UwUMail doesn't find by itself.
+ * Settings → Mailboxes, per mailbox: where its calendars come from (the UUMail server, CalDAV,
+ * or why there are none), and a CalDAV address for servers UUMail doesn't find by itself.
  */
 export function AccountCalendar({ account }: { account: Account }) {
   const { t } = useT();
@@ -52,7 +52,7 @@ export function AccountCalendar({ account }: { account: Account }) {
         source.source === null &&
         source.problem && <p className="text-[12.5px] break-words text-muted">{source.problem}</p>
       )}
-      {/* Microsoft and Google sign-ins can't log in to CalDAV; the UwUMail server has its own calendars. */}
+      {/* Microsoft and Google sign-ins can't log in to CalDAV; the UUMail server has its own calendars. */}
       {account.auth === "password" && source && source.source !== "jmap" && (
         <CalDavUrl key={source.caldavUrl ?? ""} account={account} source={source} />
       )}

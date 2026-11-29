@@ -92,9 +92,9 @@
     "offline": "No internet (・_・;) Showing what I saved for you"
   },
   "onboarding": {
-    "welcomeTitle": "Hi! I'm Nyu (◕‿◕✿)",
-    "welcomeBody": "Your mail cat from UwUMail. Three tiny steps and we're ready to go!",
-    "welcomeBodyPhone": "Your mail cat from UwUMail. Two tiny steps and we're ready to go!",
+    "welcomeTitle": "Hi! I'm Nyu ()",
+    "welcomeBody": "Your mail cat from UUMail. Three tiny steps and we're ready to go!",
+    "welcomeBodyPhone": "Your mail cat from UUMail. Two tiny steps and we're ready to go!",
     "start": "Let's go!",
     "layoutTitle": "How do you like it?",
     "toneTitle": "How should I talk to you?",
@@ -115,7 +115,7 @@
     "protocolJmapHint": "Your server speaks JMAP: faster, lighter, and new mail flies in instantly ✧",
     "errorImapDisabled": "Microsoft won’t let me in (´･_･`) IMAP is switched off for this mailbox — only an administrator can flip it: Set-CASMailbox -Identity ADDRESS -ImapEnabled $true",
     "errorSmtpDisabled": "I’m not allowed to send from here (｡•́︿•̀｡) An administrator can turn it on with: Set-CASMailbox -Identity ADDRESS -SmtpClientAuthenticationDisabled $false",
-    "uwumailWaiting": "Waiting for you in the browser… (◕‿◕✿)"
+    "uumailWaiting": "Waiting for you in the browser… ()"
   },
   "settings": {
     "motionDesc": "Should Nyu blink, hop and fly around? With System, I follow your operating system.",
@@ -146,10 +146,10 @@
     "linkDomainsInactive": "Right now I let every link straight through.",
     "forgetLinkDomain": "Remove {{domain}}",
     "syncAccount": "Sync settings",
-    "syncAccountDesc": "Look, language, pictures, links and signatures travel with your UwUMail account, into the app on every device and into the webmail ✧ Layout, density, swipes, app lock and updates stay here with me. Turning off the question before links or the image blocker only applies on the device where you do it – better safe than sorry!",
+    "syncAccountDesc": "Look, language, pictures, links and signatures travel with your UUMail account, into the app on every device and into the webmail ✧ Layout, density, swipes, app lock and updates stay here with me. Turning off the question before links or the image blocker only applies on the device where you do it – better safe than sorry!",
     "syncAuto": "Automatic",
     "syncOff": "Off",
-    "syncNone": "Hmm, none of your accounts lives on a UwUMail server that remembers settings (・・ )? So everything stays here.",
+    "syncNone": "Hmm, none of your accounts lives on a UUMail server that remembers settings (・・ )? So everything stays here.",
     "syncSyncing": "Syncing with {{email}} …",
     "syncDone": "All in step with {{email}} ✧ {{when}}",
     "syncOffline": "{{email}} isn’t answering right now. I’ll hold on to your changes and send them once it’s back (｡•̀ᴗ-)✧",
@@ -157,7 +157,7 @@
     "syncRefused": "The server doesn’t take {{count}} settings. They stay on this device.",
     "signatureLocalOnly": "Only here",
     "signatureLocalOnlyDesc": "This one stays with me on this device: too big to travel (256 KB at most) or with pictures that only work here.",
-    "fontDesc": "Nyu likes UwU Sans best, but it's your call. For the whole app and for mails, only on this device.",
+    "fontDesc": "Nyu likes UUMail Sans best, but it's your call. For the whole app and for mails, only on this device.",
     "pgp": "PGP keys"
   },
   "attachment": {
@@ -291,7 +291,7 @@
   },
   "crash": {
     "title": "Oops, Nyu knocked something over",
-    "body": "A bit of UwUMail tripped while drawing. Reload once and you're back ✧",
+    "body": "A bit of UUMail tripped while drawing. Reload once and you're back ✧",
     "reload": "Reload"
   },
   "folders": {

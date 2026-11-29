@@ -1,8 +1,8 @@
-# Security review — UwUMail client 0.10.0-beta.1, 5 October 2026
+# Security review — UUMail client 0.10.0-beta.1, 5 October 2026
 
 A pass over everything new in 0.10.0-beta.1 (`git diff origin/main...release/0.10.0-beta.1`, about 15k
 lines): the mail frame that may now run scripts (the WebKit link fix), Safe Links, the Teams button and the
-other reader additions, send later (server-held on UwUMail servers, the local outbox everywhere else),
+other reader additions, send later (server-held on UUMail servers, the local outbox everywhere else),
 invitations in mail (iTIP REPLY over SMTP, Microsoft Graph, Google Calendar, JMAP, CalDAV and the
 device's own "Invitations" calendar), masked addresses, the profile picture, calendar sharing, contact
 photos, the label picker and the folder-name checks.
@@ -32,7 +32,7 @@ are documented as known limitations unless a Medium fix covered them anyway.
 | SL-1 | Medium | Send later (server) | A new time or "send now" sent the cancel and the new submission in one JMAP request; the server runs both, so a mail that went out just before the cancel was submitted again. | The cancel goes alone and must be confirmed; only then the new submission follows in its own request. A lost answer to it is resolved by looking for the pending submission of that mail (`EmailSubmission/query` by `emailIds`) instead of submitting again or moving the mail. |
 | SL-6 | Low | Send later (server) | A cancel counted as confirmed when the answer said nothing. | Only an `updated` entry for the submission confirms it; an unclear answer is checked by reading the submission again (`canceled` = stopped, `pending` = error, anything else = too late). |
 | SL-2 | Medium | Sending | Every non-permanent SMTP error, including a broken connection after the final dot of DATA, and a lost JMAP submission answer counted as "server not reachable"; scheduled mail retried those up to six times (up to 7 copies). | SMTP runs step by step on lettre's connection: failures up to and including DATA, and the server's own 4xx/5xx answer to the message, are definite; a break while the message is handed over or before its answer is `ErrorCode::MaybeSent`. JMAP submissions use `call_submission`, which does the same for a lost or unreadable answer and 5xx/gateway errors. Only definite connection failures are retried. A maybe-sent mail is held in the outbox as "may have gone out" (not put into Drafts, which would invite sending it twice) until the person decides. |
-| SL-3 | Medium | Send later (device) | Due rows were deleted before sending; a quit, crash or suspend while sending lost the mail (its draft was already gone). | Rows are claimed (`claimed_at`) and deleted only after the mail went out or Drafts took it. Rows still claimed at the next start were being sent when UwUMail stopped: they are held as "may have gone out" instead of being sent again. |
+| SL-3 | Medium | Send later (device) | Due rows were deleted before sending; a quit, crash or suspend while sending lost the mail (its draft was already gone). | Rows are claimed (`claimed_at`) and deleted only after the mail went out or Drafts took it. Rows still claimed at the next start were being sent when UUMail stopped: they are held as "may have gone out" instead of being sent again. |
 | SL-4 | Medium | Send later (device) | When the retries ran out while offline, the fallback draft needed the same unreachable server; the mail then only existed in an event nobody might listen to. | If Drafts can't take it, the row stays held as "not sent" with the reason: listed under Scheduled, never sent on its own; a new time or "send now" sends it again, edit and stop work as usual. `send:failed` says whether the mail is in Drafts or under Scheduled. Also for undo-send mail. |
 | SL-5 | Low | Send later (device) | Stopping a local mail parked it a year ahead while Drafts was written; a crash in between left draft and a self-sending entry. | Stopping holds the row (never sent on its own) while Drafts is written; on failure the previous state comes back. |
 | IV-1 | Medium | Invitations | A lone CR inside SUMMARY, LOCATION, TZID or ORGANIZER/ATTENDEE parameters survived parsing, was copied into the REPLY and put unescaped into its text part; the user's authenticated SMTP session then carried bare-CR sequences chosen by a stranger (SMTP smuggling class). | `Component::parse` replaces every control character but TAB (also in folded lines), `fold` never writes one besides its own CRLF, `itip::summary` cleans title, location, zone and organizer name, and the reply's text part keeps only line breaks. |
@@ -60,12 +60,12 @@ sender plus a known UID, or unusual data.
 | AC-3 | Masked addresses | The `url` is checked for its scheme only in the page, not in Rust. |
 | AC-4 | Photos | Photos from servers reach the web view without a pixel limit (decompression bombs possible from a hostile DAV/JMAP server). |
 
-The iTIP code is a copy of UwUMail Server's (`crates/uwumail-store/src/itip.rs`); the IV-1 parsing fix
+The iTIP code is a copy of UUMail Server's (`crates/uumail-store/src/itip.rs`); the IV-1 parsing fix
 belongs there too.
 
 ## Round 2
 
-A second pass over the round-1 fix commits, the sweep commits merged after them and UwUMail Server's iTIP
+A second pass over the round-1 fix commits, the sweep commits merged after them and UUMail Server's iTIP
 code (against IV-1). The round-1 fixes hold for what they set out to fix.
 
 | Severity | Found | Fixed | Known limitation |
@@ -98,14 +98,14 @@ code (against IV-1). The round-1 fixes hold for what they set out to fix.
 | DR-1 | Drafts | A local-copy timer scheduled before the server confirmed a draft can write the full draft back after it was reduced to its id, so the text stays on the device. Privacy, not integrity. |
 | PC-1 | Sender pictures | Sender pictures are kept as `data:` URLs (up to ~2.8 MB each) in a page-level map without eviction; many distinct senders can exhaust the web view's memory on mobile. |
 | PC-2 | Sender pictures | Removing an account doesn't clear its picture cache and login map in the engine until restart. |
-| SV-1 | UwUMail Server | Belongs to the server, not the client: its iTIP code (`crates/uwumail-store/src/itip.rs`) still has the IV-1 lone-CR gap. SMTP smuggling is closed there (SMTP-9 normalizes line ends), but a REQUEST from outside is stored without a click and served raw over CalDAV, and a REPLY answered from a CalDAV client can carry extra iCalendar lines. To be fixed in the server by porting the IV-1 parsing fix. |
+| SV-1 | UUMail Server | Belongs to the server, not the client: its iTIP code (`crates/uumail-store/src/itip.rs`) still has the IV-1 lone-CR gap. SMTP smuggling is closed there (SMTP-9 normalizes line ends), but a REQUEST from outside is stored without a click and served raw over CalDAV, and a REPLY answered from a CalDAV client can carry extra iCalendar lines. To be fixed in the server by porting the IV-1 parsing fix. |
 
 ## Round 3
 
 A re-check of the round-2 fixes (SL-11, NT-1, RD-4, IV-I-7) found nothing critical, high or medium in
 the client; the fixes hold and add no way to send a mail twice or lose it.
 
-- **SV-2 (low, UwUMail Server):** on "send now" the server queues the mail before it writes the
+- **SV-2 (low, UUMail Server):** on "send now" the server queues the mail before it writes the
   submission record. A failed record write, or a crash between the two, leaves no record, so the
   client's lookup (SL-11) finds nothing and puts a mail that does go out into Drafts. To be fixed in the
   server (record first, or a best-effort record after a successful queue).

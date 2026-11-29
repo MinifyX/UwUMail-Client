@@ -8,7 +8,7 @@ import { SERVER_SIGNATURES_WAIT_MS, useSenderSignatures } from "./queries";
 
 const own: Signature = {
   id: "s1",
-  email: "mini@uwumail.example",
+  email: "mini@uumail.example",
   name: "Mini",
   html: "<p>Mini</p>",
   forNew: true,
@@ -17,7 +17,7 @@ const own: Signature = {
 const identity: Identity = {
   id: "a1",
   accountId: "a1",
-  email: "mini@uwumail.example",
+  email: "mini@uumail.example",
   name: "Mini",
   primary: true,
   fromServer: false,

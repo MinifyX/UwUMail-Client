@@ -11,13 +11,13 @@ import {
   type MenuItem,
   Select,
   TextInput,
-  Wordmark,
 } from "@uwusuite/design";
 import { useState } from "react";
 import { backend } from "@/backend/backend";
 import type { AddressBookInfo } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
 import { ArmedButton } from "@/components/ui/ArmedButton";
+import { UUMailWordmark } from "@/components/ui/UUMailMark";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
 import { queryKeys, useAccounts } from "@/lib/queries";
@@ -49,7 +49,7 @@ export function ContactsSidebar({ className, onNavigate }: { className?: string;
   return (
     <nav className={clsx("flex h-full flex-col gap-4 px-3 pt-4 pb-3", className)} aria-label={t("contacts.title")}>
       <div className="flex items-center justify-between px-2">
-        <Wordmark product="Mail" shell="mail" className="text-[19px]" />
+        <UUMailWordmark className="text-[19px]" />
       </div>
       <Button
         variant="primary"

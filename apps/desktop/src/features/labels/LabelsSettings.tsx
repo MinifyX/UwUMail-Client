@@ -20,7 +20,7 @@ import {
 } from "../assist/useAssist";
 
 /**
- * Settings → Labels: per UwUMail account (its server keeps them) and for this device (the labels
+ * Settings → Labels: per UUMail account (its server keeps them) and for this device (the labels
  * of every other mailbox), the labels with what puts them on by themselves, and what did lately.
  * Labels work without any AI provider.
  */

@@ -85,7 +85,7 @@ export function demoAttachmentBlob(filename: string, mimeType: string): Blob {
   }
   if (name.endsWith(".csv")) {
     return text(
-      "Position;Projekt;Status;Dauer (min)\n1;Kaffee & Kuchen Spot;fertig;42\n2;Logo-Animation;läuft;18\n3;UwUMail Trailer;wartet;95\n",
+      "Position;Projekt;Status;Dauer (min)\n1;Kaffee & Kuchen Spot;fertig;42\n2;Logo-Animation;läuft;18\n3;UUMail Trailer;wartet;95\n",
       "text/csv",
     );
   }

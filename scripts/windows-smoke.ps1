@@ -1,5 +1,5 @@
 # Puts a freshly built Windows setup through its paces on a CI runner: silent install, start
-# UwUMail, update over the running app, refuse an older version, open the setup window, uninstall.
+# UUMail, update over the running app, refuse an older version, open the setup window, uninstall.
 # The counterpart of scripts/desktop-smoke.sh for macOS and Linux.
 #
 # Usage: pwsh scripts/windows-smoke.ps1 <setup .exe> <version> <arch: x64|arm64> <evidence folder>
@@ -44,7 +44,7 @@ function Run-Setup([string[]]$arguments, [int]$seconds = 300) {
   $null = $process.Handle
   if (-not $process.WaitForExit($seconds * 1000)) {
     $process.Kill()
-    Fail "UwUMail Setup $($arguments -join ' ') didn't finish within $seconds seconds"
+    Fail "UUMail Setup $($arguments -join ' ') didn't finish within $seconds seconds"
   }
   Get-Content "$log.out.txt", "$log.err.txt" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    $_" }
   $process.ExitCode
@@ -62,16 +62,16 @@ function Screenshot([string]$name) {
   }
 }
 
-$dir = Join-Path $env:LOCALAPPDATA "Programs\UwUMail"
-$app = Join-Path $dir "UwUMail.exe"
+$dir = Join-Path $env:LOCALAPPDATA "Programs\UUMail"
+$app = Join-Path $dir "UUMail.exe"
 $uninstaller = Join-Path $dir "uninstall.exe"
-$startMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "UwUMail.lnk"
-$desktopLink = Join-Path ([Environment]::GetFolderPath("Desktop")) "UwUMail.lnk"
-$setupKey = "HKCU:\Software\UwUMail\Setup"
-$uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UwUMail"
+$startMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "UUMail.lnk"
+$desktopLink = Join-Path ([Environment]::GetFolderPath("Desktop")) "UUMail.lnk"
+$setupKey = "HKCU:\Software\UUMail\Setup"
+$uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UUMail"
 $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
-$mailto = "HKCU:\Software\Classes\UwUMail.mailto\shell\open\command"
-$data = @((Join-Path $env:APPDATA "app.uwumail.desktop"), (Join-Path $env:LOCALAPPDATA "app.uwumail.desktop"))
+$mailto = "HKCU:\Software\Classes\UUMail.mailto\shell\open\command"
+$data = @((Join-Path $env:APPDATA "app.uumail.desktop"), (Join-Path $env:LOCALAPPDATA "app.uumail.desktop"))
 function Value($key, $name) { (Get-ItemProperty -Path $key -Name $name -ErrorAction SilentlyContinue).$name }
 function Running { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $app }).Count -gt 0 }
 
@@ -82,33 +82,33 @@ Check { -not (Test-Path $dir) } "nothing is installed yet"
 
 Step "Silent install"
 Check { (Run-Setup @("--silent", "--autostart", "--default-mail-app")) -eq 0 } "the setup succeeded"
-Check { Test-Path $app } "UwUMail.exe is in $dir"
-Check { (Machine $app) -eq $expectedMachine } "UwUMail.exe is built for $Arch"
+Check { Test-Path $app } "UUMail.exe is in $dir"
+Check { (Machine $app) -eq $expectedMachine } "UUMail.exe is built for $Arch"
 Check { (Test-Path $uninstaller) -and (Machine $uninstaller) -eq $expectedMachine } "the uninstaller is in place"
 Check { (Value $setupKey "Version") -eq $Version } "the setup remembers version $Version"
-Check { (Value $uninstallKey "DisplayVersion") -eq $Version } "Installed apps lists UwUMail $Version"
+Check { (Value $uninstallKey "DisplayVersion") -eq $Version } "Installed apps lists UUMail $Version"
 Check { (Value $uninstallKey "UninstallString") -like "*uninstall.exe*--uninstall" } "Installed apps can remove it"
-Check { (Value $runKey "UwUMail") -like "*UwUMail.exe*--autostart" } "UwUMail starts with Windows, hidden"
-Check { (Value $mailto "(default)") -like "*UwUMail.exe*%1*" } "UwUMail takes mailto: links"
-Check { (Value "HKCU:\Software\RegisteredApplications" "UwUMail") } "UwUMail is a registered mail app"
+Check { (Value $runKey "UUMail") -like "*UUMail.exe*--autostart" } "UUMail starts with Windows, hidden"
+Check { (Value $mailto "(default)") -like "*UUMail.exe*%1*" } "UUMail takes mailto: links"
+Check { (Value "HKCU:\Software\RegisteredApplications" "UUMail") } "UUMail is a registered mail app"
 Check { (Test-Path $startMenu) -and (Test-Path $desktopLink) } "Start menu and desktop shortcuts exist"
 
-Step "UwUMail starts"
+Step "UUMail starts"
 $process = Start-Process -FilePath $app -PassThru
 Start-Sleep -Seconds 20
-Check { -not $process.HasExited } "UwUMail runs"
+Check { -not $process.HasExited } "UUMail runs"
 Screenshot "app"
-Check { @($data | Where-Object { Test-Path $_ }).Count -gt 0 } "UwUMail created its data folder"
+Check { @($data | Where-Object { Test-Path $_ }).Count -gt 0 } "UUMail created its data folder"
 
 Step "Update over the running app"
 Check { (Run-Setup @("--silent", "--update")) -eq 0 } "the update succeeded"
-Check { -not (Running) } "the setup closed the running UwUMail"
+Check { -not (Running) } "the setup closed the running UUMail"
 Check { (Test-Path $app) -and -not (Test-Path "$app.new") } "the updated app is in place, no leftovers"
 
 Step "An older setup is refused"
 Set-ItemProperty -Path $setupKey -Name Version -Value "99.0.0"
-Check { (Run-Setup @("--silent", "--update") 120) -ne 0 } "an older update doesn't replace a newer UwUMail"
-Check { Test-Path $app } "UwUMail is still there"
+Check { (Run-Setup @("--silent", "--update") 120) -ne 0 } "an older update doesn't replace a newer UUMail"
+Check { Test-Path $app } "UUMail is still there"
 
 Step "The setup window opens"
 $window = Start-Process -FilePath $Setup -PassThru
@@ -120,11 +120,11 @@ $window.WaitForExit(10000) | Out-Null
 
 Step "Uninstall"
 Check { (Run-Setup @("--silent", "--uninstall", "--delete-data") 120) -eq 0 } "the uninstall succeeded"
-Check { -not (Test-Path $dir) } "UwUMail's folder is gone"
+Check { -not (Test-Path $dir) } "UUMail's folder is gone"
 Check { -not (Test-Path $startMenu) -and -not (Test-Path $desktopLink) } "the shortcuts are gone"
-Check { -not (Test-Path $uninstallKey) -and -not (Test-Path $setupKey) } "Installed apps forgot UwUMail"
-Check { -not (Value $runKey "UwUMail") } "UwUMail no longer starts with Windows"
-Check { -not (Test-Path "HKCU:\Software\Classes\UwUMail.mailto") } "mailto: is handed back"
+Check { -not (Test-Path $uninstallKey) -and -not (Test-Path $setupKey) } "Installed apps forgot UUMail"
+Check { -not (Value $runKey "UUMail") } "UUMail no longer starts with Windows"
+Check { -not (Test-Path "HKCU:\Software\Classes\UUMail.mailto") } "mailto: is handed back"
 Check { @($data | Where-Object { Test-Path $_ }).Count -eq 0 } "mail data is deleted on request"
 
 Write-Host ""

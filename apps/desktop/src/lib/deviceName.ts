@@ -1,6 +1,6 @@
 import { backend } from "@/backend/backend";
 
-/** The longest app password name a UwUMail server takes. */
+/** The longest app password name a UUMail server takes. */
 export const MAX_APP_PASSWORD_NAME = 80;
 
 /**
@@ -20,7 +20,7 @@ export function deviceNameFromAgent(userAgent: string, maxTouchPoints = 0): stri
   return null;
 }
 
-/** What to call this device's app password: the computer's name, the phone's, or "UwUMail". */
+/** What to call this device's app password: the computer's name, the phone's, or "UUMail". */
 export async function defaultAppPasswordName(): Promise<string> {
   let name: string | null = null;
   try {
@@ -29,5 +29,5 @@ export async function defaultAppPasswordName(): Promise<string> {
     // An older build without the command: the browser's guess below.
   }
   name ??= deviceNameFromAgent(navigator.userAgent, navigator.maxTouchPoints);
-  return (name ?? "UwUMail").slice(0, MAX_APP_PASSWORD_NAME);
+  return (name ?? "UUMail").slice(0, MAX_APP_PASSWORD_NAME);
 }

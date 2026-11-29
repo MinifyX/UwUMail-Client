@@ -14,7 +14,7 @@ const EMMA = "emma.vogt@brightlabs.example";
 /**
  * The demo's calendar mail, told apart by the names of their .ics parts: Emma's invitation to the
  * logo review (a Microsoft mailbox, answered through Microsoft), Noah's answer to Mini's game night
- * (a UwUMail server), and a cancellation of the logo review that only looks like it comes from Emma.
+ * (a UUMail server), and a cancellation of the logo review that only looks like it comes from Emma.
  */
 export class DemoInvites {
   private status: ParticipationStatus = "needs-action";
@@ -63,7 +63,7 @@ export class DemoInvites {
         end: at(4, 23),
         location: de ? "Bei Mini" : "At Mini's",
         organizer: "Mini",
-        organizerEmail: "mini@uwumail.example",
+        organizerEmail: "mini@uumail.example",
         attendees: [],
         verified: true,
         sender: message.from.email.toLowerCase(),

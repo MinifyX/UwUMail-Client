@@ -5,13 +5,13 @@ description 80, full description 4000 characters. Graphics are in this folder.
 
 ## Deutsch (de-DE)
 
-**Name:** UwUMail
+**Name:** UUMail 悠邮
 
 **Kurzbeschreibung:** Open-Source-Mail für IMAP, SMTP und JMAP – schnell, offline, ohne Tracking.
 
 **Beschreibung:**
 
-UwUMail ist ein Open-Source-Mailprogramm für jedes IMAP/SMTP-Postfach und spricht JMAP mit Servern, die es anbieten. Ein Hobbyprojekt, gebaut, weil mich jedes andere Mailprogramm irgendwie genervt hat. (◕‿◕✿)
+UUMail ist ein Open-Source-Mailprogramm für jedes IMAP/SMTP-Postfach und spricht JMAP mit Servern, die es anbieten. Ein Hobbyprojekt, gebaut, weil mich jedes andere Mailprogramm irgendwie genervt hat. ()
 
 Alle Postfächer in einem
 • Ein gemeinsamer Posteingang für alle Konten
@@ -37,19 +37,19 @@ Privat von Anfang an
 • Mails gehen nur zwischen deinem Gerät und deinen Mailservern hin und her
 
 Verspielt, wenn du willst
-UwUMail spricht mit einem Augenzwinkern und Nyu reagiert auf das, was du tust. Lieber nüchtern? Einstellungen → Ton → Neutral.
+UUMail ist entspannt und unaufgeregt. Lieber ganz nüchtern? Einstellungen → Ton → Neutral.
 
-Status: Beta. Es funktioniert, aber rechne mit Ecken und Kanten. Quellcode, Fehlermeldungen und Roadmap: github.com/MinifyX/UwUMail-Client
+Status: Beta. Es funktioniert, aber rechne mit Ecken und Kanten. Quellcode, Fehlermeldungen und Roadmap: github.com/LeisureLinux/UUMail-Client
 
 ## English (en-US)
 
-**Name:** UwUMail
+**Name:** UUMail 悠邮
 
 **Short description:** Open-source mail for IMAP, SMTP and JMAP. Fast, offline, no tracking.
 
 **Full description:**
 
-UwUMail is an open-source mail app for any IMAP/SMTP mailbox, and it speaks JMAP with servers that offer it. A hobby project, built because every other mail client annoyed me in one way or another. (◕‿◕✿)
+UUMail is an open-source mail app for any IMAP/SMTP mailbox, and it speaks JMAP with servers that offer it. A hobby project, built because every other mail client annoyed me in one way or another. ()
 
 All your mailboxes in one
 • One unified inbox for every account
@@ -75,6 +75,44 @@ Private by default
 • Mail only travels between your device and your mail servers
 
 Playful, if you like
-UwUMail talks to you with a wink, and Nyu reacts to what you do. Prefer it plain? Settings → Tone → Neutral.
+UUMail keeps things calm and unhurried. Prefer it plain? Settings → Tone → Neutral.
 
-Status: beta. It works, but expect rough edges. Source code, issues and roadmap: github.com/MinifyX/UwUMail-Client
+Status: beta. It works, but expect rough edges. Source code, issues and roadmap: github.com/LeisureLinux/UUMail-Client
+
+
+## 简体中文 (zh-CN)
+
+**名称：** UUMail 悠邮
+
+**简短介绍：** 开源邮件客户端，支持 IMAP、SMTP 与 JMAP；快速、离线、无追踪。
+
+**完整描述：**
+
+UUMail 悠邮是一款开源邮件应用，支持任意 IMAP/SMTP 邮箱，也在服务器支持时 speak JMAP
+（已在 Stalwart 与 UUMail Server 上测试）。悠闲一点，邮件从容到达。
+
+所有邮箱在一起
+• 统一收件箱，所有账号的邮件都在一处
+• 只需邮箱地址和密码即可添加账号；Microsoft（Outlook.com、Microsoft 365）和 Google 使用自带登录页
+
+快，且离线可用
+• 邮件缓存在本地，全文搜索毫秒级
+• 滑动手势、应用锁、UnifiedPush 新邮件推送
+
+日常所需
+• 撤回发送、多设备草稿、每个地址独立签名
+• 一键退订、可疑链接提醒、屏蔽发件人
+• 日历、联系人与生日（JMAP、CalDAV、CardDAV）
+• 正文和图片中的日期会被识别并预填进日历
+
+AI 助手，默认关闭
+• 可使用你选择的服务商，或本地模型（Ollama、LM Studio）
+• 每次点击前显示 token 数与费用
+
+默认私密
+• 无遥测、无广告、无需在我们这里注册账号
+• 外链图片默认拦截，允许后才加载；可选代理
+• 邮件只在你的设备和邮件服务器之间往来
+
+状态：beta。能用，但会有粗糙的地方。源码、问题反馈与路线图：
+github.com/LeisureLinux/UUMail-Client

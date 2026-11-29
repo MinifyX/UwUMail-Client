@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-┌──────────────────────────── UwUMail desktop app ─────────────────────────────┐
+┌──────────────────────────── UUMail desktop app ─────────────────────────────┐
 │                                                                              │
 │  WebView (React UI)                           Rust process (Tauri shell)     │
 │  ┌────────────────────────────┐   commands    ┌───────────────────────────┐  │
@@ -11,7 +11,7 @@
 │  └────────────────────────────┘                            │                 │
 │                                                            ▼                 │
 │                                                      ┌───────────────────┐   │
-│                                                      │ crates/uwumail-core│  │
+│                                                      │ crates/uumail-core│  │
 │                                                      │  accounts, sync,  │   │
 │                                                      │  smtp, store, fts │   │
 │                                                      └──┬──────────┬─────┘   │
@@ -23,7 +23,7 @@
 
 ## Components
 
-### `crates/uwumail-core` — the mail engine
+### `crates/uumail-core` — the mail engine
 
 Plain Rust library without any Tauri dependency, so it can be tested on its own
 and reused (CLI, future sync server).
@@ -39,14 +39,14 @@ and reused (CLI, future sync server).
 | `sync` | Per-account task: incremental header sync (CONDSTORE when available, otherwise UIDNEXT + flag window), body prefetch, change events |
 | `smtp` | Send through submission (465 TLS / 587 STARTTLS), then store in the Sent folder |
 | `mime` | Parse with `mail-parser`, build with `mail-builder`, sanitize HTML with `ammonia` |
-| `tnef` | winmail.dat: decoded with `crates/uwumail-tnef` (copied as it is from UwUMail Server) whenever a mail is read (see [winmail.dat](#winmaildat)) |
+| `tnef` | winmail.dat: decoded with `crates/uumail-tnef` (copied as it is from UUMail Server) whenever a mail is read (see [winmail.dat](#winmaildat)) |
 | `threading` | Conversation grouping (Message-ID / In-Reply-To / References, Gmail thread IDs when present) |
 | `store` | SQLite (WAL) with migrations and an FTS5 index for instant search |
 | `contacts` | Address books over JMAP Contacts or CardDAV; recipient suggestions also learn from sent and received mail |
 | `mail_images`, `image_size` | Remote pictures of mail for the reader (`uwuimg:`): fair, quick fetching, a small memory cache, and their sizes before they show |
-| `ocr` | Text in a mail's pictures: limits, picture sizes, the UwUMail server's `Email/imageText` answer mapped to the app's ids, the `TextRecognizer` the platform hands in (see [Text in pictures](#text-in-pictures)) |
+| `ocr` | Text in a mail's pictures: limits, picture sizes, the UUMail server's `Email/imageText` answer mapped to the app's ids, the `TextRecognizer` the platform hands in (see [Text in pictures](#text-in-pictures)) |
 | `birthdays` | Birthdays and anniversaries of the contacts: the server's birthdays calendar, a local one for other mailboxes, and moving birthday events into contacts |
-| `assist` | The AI assistant: the UwUMail server's (`server`), or providers called from this device (`provider`, `local`), with the prompts, answer checks, spam signals and stream parser they share (see [AI assistant](#ai-assistant)) |
+| `assist` | The AI assistant: the UUMail server's (`server`), or providers called from this device (`provider`, `local`), with the prompts, answer checks, spam signals and stream parser they share (see [AI assistant](#ai-assistant)) |
 
 The mail server is always the source of truth. The local store is a cache that
 can be deleted at any time and rebuilt.
@@ -63,7 +63,7 @@ IMAP (and forth), which rebuilds the local cache.
   secret is tried as a Bearer token (Fastmail API tokens).
 - **Addresses:** self-hosted servers often announce a public hostname that isn't
   reachable from the client (reverse proxy, LAN). If the announced API address
-  can't be reached, UwUMail uses the origin of the session URL it was given.
+  can't be reached, UUMail uses the origin of the session URL it was given.
 - **Sync:** mailboxes become folders (path = mailbox id, nesting from
   `parentId`). The first sync lists the newest 400 emails per mailbox; later
   syncs only fetch `Email/changes` since the saved state. Emails up to 2 MB are
@@ -73,7 +73,7 @@ IMAP (and forth), which rebuilds the local cache.
 - **Push:** an EventSource connection wakes the sync on every state change,
   with a check every minute when the server offers no push. On Android a
   server that announces a Web Push key (`urn:ietf:params:jmap:webpush-vapid`,
-  UwUMail Server 0.14 and newer) can push through UnifiedPush instead (see
+  UUMail Server 0.14 and newer) can push through UnifiedPush instead (see
   Android below; `jmap_push.rs`, `engine/push_ops.rs`).
 - **Sending:** the message is built like for SMTP, uploaded, imported into Sent
   and submitted with an explicit envelope (so Bcc works); if the submission
@@ -84,13 +84,13 @@ IMAP (and forth), which rebuilds the local cache.
 
 ### Settings sync
 
-A UwUMail server keeps one settings document per login
-(`urn:uwumail:jmap:settings`, UwUMail-Server `docs/jmap-settings.md`) that the
+A UUMail server keeps one settings document per login
+(`@@URN_UUMAIL@@jmap:settings`, UUMail-Server `docs/jmap-settings.md`) that the
 webmail and the apps share. The engine only carries it (`jmap_settings.rs`,
 commands `settings_sync_accounts`, `load_user_settings`, `save_user_settings`)
 and reports `settings:changed` when a push names `UserSettings`, and once push
 is up. Everything else happens in the page, in two files that are identical in
-UwUMail-Webmail:
+UUMail-Webmail:
 
 - `lib/settingsSync.ts` maps settings onto keys (choices one key each, some in a
   feature's namespace such as `mail.detectEvents` and `assist.refineEvents`,
@@ -107,13 +107,13 @@ UwUMail-Webmail:
 first account that can by default, or off), keeps signatures in the local
 database and cleans the ones that come in. Device-only settings (layout,
 density, swipes, motion, app lock, background, updates, workspaces) never
-travel. `tests/uwumail_server.rs` runs against a local server:
+travel. `tests/uumail_server.rs` runs against a local server:
 
 ```bash
-# in UwUMail-Server: create a.test and mini@a.test, then serve with plain HTTP
-UWUMAIL_LISTEN__PROXY=127.0.0.1:18080 … cargo run -p uwumail-server -- serve
-UWUMAIL_TEST_SERVER=http://127.0.0.1:18080 UWUMAIL_TEST_LOGIN=mini@a.test \
-UWUMAIL_TEST_PASSWORD=… cargo test -p uwumail-core --test integration uwumail_server:: -- --test-threads=1
+# in UUMail-Server: create a.test and mini@a.test, then serve with plain HTTP
+UUMAIL_LISTEN__PROXY=127.0.0.1:18080 … cargo run -p uumail-server -- serve
+UUMAIL_TEST_SERVER=http://127.0.0.1:18080 UUMAIL_TEST_LOGIN=mini@a.test \
+UUMAIL_TEST_PASSWORD=… cargo test -p uumail-core --test integration uumail_server:: -- --test-threads=1
 ```
 
 ### Contacts
@@ -121,8 +121,8 @@ UWUMAIL_TEST_PASSWORD=… cargo test -p uwumail-core --test integration uwumail_
 Address books come from where each mailbox keeps them (`contacts/`,
 `engine/contacts_ops.rs`), the same way as calendars:
 
-- **UwUMail server:** JMAP Contacts (RFC 9610, `urn:ietf:params:jmap:contacts`,
-  UwUMail-Server `docs/jmap-contacts.md`), cards as JSContact.
+- **UUMail server:** JMAP Contacts (RFC 9610, `urn:ietf:params:jmap:contacts`,
+  UUMail-Server `docs/jmap-contacts.md`), cards as JSContact.
 - **Other password mailboxes:** CardDAV (RFC 6352). The home is found like the
   calendar's (RFC 6764: `_carddavs._tcp`, `/.well-known/carddav`, principal,
   `addressbook-home-set`) or typed in under Settings → Mailboxes. The same
@@ -156,14 +156,14 @@ reading, writing and hostile answers against local stubs.
 
 ### Birthdays
 
-Birthdays follow UwUMail-Server `docs/birthdays.md` (0.18.0) and look like the
+Birthdays follow UUMail-Server `docs/birthdays.md` (0.18.0) and look like the
 webmail's (`birthdays/`, `engine/birthday_ops.rs`, `features/calendar/BirthdayImport.tsx`).
 
-- **UwUMail server:** the server keeps a read-only calendar with a yearly event
+- **UUMail server:** the server keeps a read-only calendar with a yearly event
   per birthday and anniversary (`uwuBirthdays` on the calendar). Its events
   carry `uwuBirthday` (contact, kind, label, year), from which the app works out
   the age of each year and titles like "Mia Mood (27)" in the app's language.
-  With `urn:uwumail:jmap:birthdays`, `Birthdays/scan` finds birthday events in
+  With `@@URN_UUMAIL@@jmap:birthdays`, `Birthdays/scan` finds birthday events in
   the other calendars and `Birthdays/import` moves them into contacts; the
   server deletes the event in the same transaction. Imports go out in parts of
   200. Reminders per contact (`uwuReminders`) are sent by the server as mail, so
@@ -195,7 +195,7 @@ requests and cancellations, an attendee for replies; security audit WEBMAIL-2)
 and writes iTIP REPLY mails. `engine/invite_ops.rs` finds the event by UID and
 answers where it lives:
 
-- **UwUMail server:** `CalendarEvent/set` of the participant's status with
+- **UUMail server:** `CalendarEvent/set` of the participant's status with
   `sendSchedulingMessages`; the server mails the organizer.
 - **Microsoft / Google:** the event found by `iCalUId` / `iCalUID`; Graph
   `accept` / `tentativelyAccept` / `decline`, Google a patch of the attendee's
@@ -225,11 +225,11 @@ updater and dialogs on desktop, the Kotlin bridge on Android.
 ### Android
 
 The Android app is the same Tauri app (`tauri.android.conf.json`, package
-`app.uwumail`, Android 10+). The Gradle project in `src-tauri/gen/android` is
-checked in because it carries UwUMail's own Kotlin code.
+`app.uumail`, Android 10+). The Gradle project in `src-tauri/gen/android` is
+checked in because it carries UUMail's own Kotlin code.
 
 - **The engine lives as long as the process**, not as long as the window:
-  `UwuApplication.onCreate` starts it through `crates/uwumail-android`, and
+  `UwuApplication.onCreate` starts it through `crates/uumail-android`, and
   the Tauri window borrows it (`tauri::async_runtime::set` joins its Tokio
   runtime). That way `MailWatchService`, a foreground service with a quiet
   notification, keeps IMAP IDLE and JMAP push connected without a window.
@@ -243,11 +243,11 @@ checked in because it carries UwUMail's own Kotlin code.
   `mailto:` intents, opening files, Downloads, the APK installer and the
   system bars.
 - **Sign-in with Microsoft or Google:** the browser comes back through
-  `app.uwumail://oauth`. `Launch.kt` passes only that URL to
+  `app.uumail://oauth`. `Launch.kt` passes only that URL to
   `Engine::finish_sign_in`, which hands it to the waiting sign-in (state and
   PKCE checked there); the link itself is never logged.
 - **TLS:** IMAP, SMTP, JMAP and HTTPS check certificates against Mozilla's
-  root list (`uwumail_core::tls`), because Android's own check needs Java
+  root list (`uumail_core::tls`), because Android's own check needs Java
   classes loaded before the first connection. Certificates a user installed
   on the phone aren't trusted yet.
 - **Offline window:** phones keep the last 90 days complete
@@ -255,7 +255,7 @@ checked in because it carries UwUMail's own Kotlin code.
   preview, and `Engine::search_server` finds and adds mail that never came
   down.
 - **Signing:** CI builds the APK unsigned, then signs it in a separate step
-  with the key in the `UWUMAIL_ANDROID_KEYSTORE_*` secrets and checks the
+  with the key in the `UUMAIL_ANDROID_KEYSTORE_*` secrets and checks the
   pinned certificate, so newer builds install over older ones and the key is
   never around while third-party build code runs.
 - **App lock:** covers the UI (dialogs close while locked); with it on,
@@ -304,8 +304,8 @@ under Settings → Reading.
 Even allowed, the web view never loads a remote picture from its sender: the
 reader rewrites every picture address to the app's `uwuimg:` scheme (with the
 message's account), and the app's CSP allows no other remote images. Rust then
-fetches it (`Engine::mail_image`): through the account's UwUMail server when it
-offers `urn:uwumail:jmap:remote` (the server may go through a VPN, see the
+fetches it (`Engine::mail_image`): through the account's UUMail server when it
+offers `@@URN_UUMAIL@@jmap:remote` (the server may go through a VPN, see the
 server's docs/jmap-remote.md; for an IMAP account see "Sender pictures" below for
 how its server is recognised), otherwise from this device through the privacy
 proxy under Settings → Reading (`socks5://…`, `http://…`) when one is set. The
@@ -319,8 +319,8 @@ transparent SVG placeholder of the size the mail gives it, with a shimmer, and
 keeps its `uwuimg:` address aside. The page then asks for the sizes
 (`Backend.imageSizes`, Tauri command `image_sizes` answering over a `Channel`,
 stopped by `cancel_image_sizes` when the mail closes or after 20 s;
-`Engine::image_sizes`). A UwUMail server that announces `imageSizesUrl` in
-`urn:uwumail:jmap:remote` tells them itself (streamed NDJSON, at most 200
+`Engine::image_sizes`). A UUMail server that announces `imageSizesUrl` in
+`@@URN_UUMAIL@@jmap:remote` tells them itself (streamed NDJSON, at most 200
 addresses; for IMAP accounts on such a server through the picture login). For
 every other account the app fetches the pictures (`MailImages::probe`, at most
 100 per mail) and reads each size from its header (`image_size`: PNG, GIF, JPEG,
@@ -357,7 +357,7 @@ the search index read them that way too.
 ### Dates in mail
 
 The reader offers the appointments a mail talks about for the calendar
-(`apps/desktop/src/lib/dates`, `features/dates`, ported from UwUMail on the
+(`apps/desktop/src/lib/dates`, `features/dates`, ported from UUMail on the
 web 0.18.0). It runs only for an open mail that isn't a draft or filed in
 junk, when some account has calendars and Settings → Reading → "Find
 appointments in mail" (`detectEvents`, on by default, synced as
@@ -373,7 +373,7 @@ appointments in mail" (`detectEvents`, on by default, synced as
 - **Picture text.** When the mail has pictures of its own (embedded or
   attached, and remote ones only once they may load for this mail), the same
   rules read the text in them: `backend.imageText(messageId, remote)` asks the
-  account's UwUMail server (`Email/imageText`) or the system's text
+  account's UUMail server (`Email/imageText`) or the system's text
   recognition; `unavailable` just means no picture finds.
 - **The AI assistant, opt-in.** Only where `assistFeatures(accountId)` offers
   `extractEvents` for the mail's account the bar shows "Check with AI";
@@ -391,7 +391,7 @@ appointments in mail" (`detectEvents`, on by default, synced as
   saves it there.
 - **Security.** The marks are inserted while the frame's document is built,
   after sanitizing, into a frame that still runs no scripts; the app listens
-  to clicks through the same-origin document. A mail's own `data-uwu-date`
+  to clicks through the same-origin document. A mail's own `data-uumail-date`
   attributes are removed first, so it can't bring clickable look-alikes.
 
 ### Drafts
@@ -416,14 +416,14 @@ hands the message to `Engine::queue_send`, which checks it can be built,
 stores it in the `outbox` table and sends it when its time comes. The sender
 claims the row (`claimed_at`) and `cancel_send` only takes unclaimed rows, so a
 mail is either taken back or sent, never both. Queued mail survives closing
-UwUMail and goes out on the next start. The result arrives as `send:done` or
+UUMail and goes out on the next start. The result arrives as `send:done` or
 `send:failed`; a failed mail is kept as a draft, or held in the outbox when
 Drafts can't take it (see below).
 
 ### Send later
 
 `Engine::send_later_info` says where a mailbox's mail sent later waits. A JMAP
-mailbox whose server is a UwUMail server (`urn:uwumail:jmap:settings`) with a
+mailbox whose server is a UUMail server (`@@URN_UUMAIL@@jmap:settings`) with a
 `maxDelayedSend` in its submission capability gets `server`: `send_later`
 imports the mail into Sent and creates an `EmailSubmission` with `sendAt`, as
 the webmail does (`jmap_scheduled`). The server takes no change to a
@@ -443,7 +443,7 @@ Every other mailbox gets `local`: the mail goes into the `outbox` table with
 the undo window and send later alike: it claims what is due by the wall clock
 with one `UPDATE … SET claimed_at … RETURNING`, sends it, and naps until the
 next entry but at most 30 seconds, so a time passed while the computer slept is
-noticed soon after waking and one missed while UwUMail was closed goes on the
+noticed soon after waking and one missed while UUMail was closed goes on the
 next start. A row leaves the outbox only once its mail went out or Drafts took
 it. A later mail whose server certainly didn't take it (connect, TLS, login,
 greeting, MAIL/RCPT/DATA, a 4xx answer) is put back with a new time (1, 2, 5,
@@ -453,12 +453,12 @@ submission answer got lost (JMAP, `Client::call_submission`) is
 `ErrorCode::MaybeSent` and never retried. Rows the person has to look at are
 `held` and never go on their own: `failed` (Drafts couldn't take it either,
 e.g. still offline) and `unsure` (may have gone out; also rows still claimed
-when UwUMail starts, which were being sent when it stopped). They show in the
+when UUMail starts, which were being sent when it stopped). They show in the
 scheduled list with the reason; a new time or "send now" sends them again,
 edit and stop work as usual (`send:failed` carries `held: true`). Changing the
 time, sending now, stopping (held while Drafts is written, then taken out) and
 editing only touch rows that are still there and not being sent, so nothing
-goes twice. The engine runs while UwUMail does: in the tray on desktop, in the
+goes twice. The engine runs while UUMail does: in the tray on desktop, in the
 foreground service on Android; iOS suspends it, so there it goes when opened.
 
 Drafts: scheduling removes the mail's server draft like sending does, so there
@@ -471,9 +471,9 @@ Archive, trash, move and spam share one engine path (`Inner::move_to`) and
 return every moved message with the folder it came from; the UI's "Undo"
 (toast or `z`) moves them back. Spam and not spam set the `$Junk` /
 `$NotJunk` keywords first where the server takes them, then move to the junk
-folder or the inbox. Blocking a sender of an account on a UwUMail server puts
+folder or the inbox. Blocking a sender of an account on a UUMail server puts
 the address or `@domain` on that server's list over JMAP (`SenderList/get` and
-`/set`, capability `urn:uwumail:jmap:senders`), so the server sorts new mail
+`/set`, capability `@@URN_UUMAIL@@jmap:senders`), so the server sorts new mail
 into junk even while the app is closed. For every other account the entry
 lives in `blocked_senders` on this device, and new inbox mail from it is moved
 into junk during sync, before any notification. Blocking also marks the open
@@ -512,7 +512,7 @@ sender address (`signatures` table); one can be the default for new mail and
 one for replies. A row whose address is `@domain` is the device's signature for
 all addresses of that domain, `*` the one for every domain; these never travel
 with the settings sync (the server only takes signatures of one address).
-Mailboxes on a UwUMail server with `urn:uwumail:jmap:signatures` keep
+Mailboxes on a UUMail server with `@@URN_UUMAIL@@jmap:signatures` keep
 signatures per domain on the server instead (`SignatureSettings/get`/`set`,
 `jmap_signatures.rs`); the page checks the answer field by field
 (`backend/jmap/domainSignatures.ts`) and uses the webmail's rules
@@ -540,7 +540,7 @@ up, and it never acts on its own except for auto-labels, which are opt-in.
 
 | Scope | For | What answers |
 | --- | --- | --- |
-| a UwUMail account's id | a JMAP account whose session has `urn:uwumail:jmap:assist` | the server (`assist::server`): every `Assist*` method with the login's own `accountId`, streamed through the session's `streamUrl` (SSE) |
+| a UUMail account's id | a JMAP account whose session has `@@URN_UUMAIL@@jmap:assist` | the server (`assist::server`): every `Assist*` method with the login's own `accountId`, streamed through the session's `streamUrl` (SSE) |
 | `device` | every other mailbox (IMAP, other JMAP servers) | the providers set up on this device (`assist::local` + `assist::provider`), called straight from Rust |
 
 The page only sees scopes (`assist_scopes`) and per-mailbox features
@@ -569,8 +569,8 @@ checked against their schema, a label can only be one of the person's own, and
 written text is only a preview until the person clicks Insert or Replace.
 Nothing is ever sent by the assistant.
 
-**Spam check.** Facts first, as on UwUMail Server 0.22 (`assist/spam.rs` is a
-copy of its `uwumail-assist` module). The facts are local signals: the
+**Spam check.** Facts first, as on UUMail Server 0.22 (`assist/spam.rs` is a
+copy of its `uumail-assist` module). The facts are local signals: the
 `Authentication-Results` and `X-Spam-Status` the receiving server wrote: only
 headers above its intake line (the first `Received` from another host; local
 hops, judged only by the IP addresses that server writes, never by a HELO,
@@ -579,7 +579,7 @@ authserv-id belongs to the host of that line. Results are read as RFC 8601
 reads them (comments and quoted strings), and a From counts as authenticated
 only with DMARC passing or, without a DMARC policy, a DKIM or SPF pass for its
 own domain (`spam::authentic`, as on the server). Anything lower may be the sender's and counts for nothing, also
-in what goes to a UwUMail server for a mail of another account. A results header with an unclosed comment
+in what goes to a UUMail server for a mail of another account. A results header with an unclosed comment
 or quote or a stray `)` is believed not at all (a provider may have echoed the
 sender's text into it; this also covers C6-2), and a method named twice keeps its
 worse result. The sender
@@ -588,7 +588,7 @@ failed or the results leave the From unaligned, and at half weight (at most 1.5
 in all) when the mail carries no results; payment and urgency cues stay on
 unless the known sender is also authentic (the server's M-1). Then how often
 the sender wrote before and ended in junk, whether they are in the contacts, plus the
-deterministic phishing checks of `phishing/` (a copy of UwUMail Server's:
+deterministic phishing checks of `phishing/` (a copy of UUMail Server's:
 lookalike, homoglyph and punycode domains against a brand list and the domains
 of the contacts on this device, a display name that shows another address or
 domain, link text that names another site than its link, credential requests).
@@ -599,7 +599,7 @@ band to the band's default (`modelVerdict` keeps the model's; on the device
 "suspicious" always stays allowed), fact lines are tag-escaped like the mail, and `verify`
 drops reasons whose quote isn't in the mail, that cite no listed fact, or claim
 links or attachments the mail lacks (`reasonDetails`, `droppedReasons`). The
-answer carries the assessment as `facts`. With a UwUMail account the server
+answer carries the assessment as `facts`. With a UUMail account the server
 does all of this; older servers answer without `facts` and the card shows the
 old display.
 Schemas go out with their properties in the order of `required`, since
@@ -625,7 +625,7 @@ JMAP `Email/set` or IMAP `STORE +FLAGS`, the latter only where the folder's
 `PERMANENTFLAGS` has `\*`. Auto-labels (device scope, opt-in) look at new
 inbox mail after a sync: at most 20 mails at once and 200 per day, each with
 its reason in the label log, undoable there. Mail is never moved or deleted.
-The deciding is `crates/uwumail-labels`, a byte-identical copy of UwUMail
+The deciding is `crates/uumail-labels`, a byte-identical copy of UUMail
 Server's crate, so the device and the server label alike (its docs/labels.md):
 the eight base labels (de/en names, fixed definitions, `auto` switch, a label of
 the same name adopted, a deleted one restorable with `{"base": …}`), then per
@@ -641,7 +641,7 @@ rules apply. `assist_check_overlap` warns of overlapping labels (the server's
 `AssistLabel/checkOverlap`, or the crate's check on the device).
 
 **Events.** `assist_extract_events {messageId, includeImages}` asks the
-mailbox's assistant for appointments. With `includeImages` a UwUMail server
+mailbox's assistant for appointments. With `includeImages` a UUMail server
 reads the pictures itself; on the device the text of the mail's embedded and
 attached pictures (never remote ones) comes from `Engine::image_text` (see
 [Text in pictures](#text-in-pictures)), at most 8 000 characters, as data like
@@ -651,19 +651,19 @@ the mail.
 
 | Data | Where |
 | --- | --- |
-| Mail cache, contacts | `<app data>/uwumail.db` |
+| Mail cache, contacts | `<app data>/uumail.db` |
 | Opened attachments (trimmed at 1 GB) | `<app data>/attachments/<message id>/` |
-| Sender pictures without a UwUMail server (30 days per domain) | `<app data>/pictures/<domain>.<logo\|icon>.<ext>` |
-| Passwords, OAuth refresh tokens | OS keychain, service `UwUMail` |
-| AI providers, settings, labels, label log, usage (device scope) | `<app data>/uwumail.db` (`assist_*` tables) |
-| AI provider keys (device scope) | OS keychain, service `UwUMail`, entry `assist-provider:<id>` |
-| UI settings | WebView local storage (`uwumail.settings`) |
-| Mails whose appointment bar was put away (newest 500) | WebView local storage (`uwumail.datesDismissed`) |
+| Sender pictures without a UUMail server (30 days per domain) | `<app data>/pictures/<domain>.<logo\|icon>.<ext>` |
+| Passwords, OAuth refresh tokens | OS keychain, service `UUMail` |
+| AI providers, settings, labels, label log, usage (device scope) | `<app data>/uumail.db` (`assist_*` tables) |
+| AI provider keys (device scope) | OS keychain, service `UUMail`, entry `assist-provider:<id>` |
+| UI settings | WebView local storage (`uumail.settings`) |
+| Mails whose appointment bar was put away (newest 500) | WebView local storage (`uumail.datesDismissed`) |
 
-`<app data>` is `%APPDATA%\app.uwumail.desktop` on Windows,
-`~/Library/Application Support/app.uwumail.desktop` on macOS and
-`~/.local/share/app.uwumail.desktop` on Linux (from the Tauri identifier).
-On Android it's the app's private data folder of `app.uwumail`; passwords are
+`<app data>` is `%APPDATA%\app.uumail.desktop` on Windows,
+`~/Library/Application Support/app.uumail.desktop` on macOS and
+`~/.local/share/app.uumail.desktop` on Linux (from the Tauri identifier).
+On Android it's the app's private data folder of `app.uumail`; passwords are
 encrypted with a key in the Android Keystore and kept in the app's private
 preferences.
 
@@ -679,7 +679,7 @@ result (including "nothing found") for 30 days. Addresses at mail providers
 request, and icon links or redirects to IP addresses, `localhost` or local
 names are ignored. The setting lives under Reading and is on by default.
 
-With an account on a UwUMail server among the mailboxes, that server looks the
+With an account on a UUMail server among the mailboxes, that server looks the
 picture up instead (`/jmap/picture`), whichever mailbox the mail came to, and
 the company never sees this device. Otherwise the lookup goes through the
 privacy proxy when one is set; the BIMI record is asked of DNS directly.
@@ -687,7 +687,7 @@ privacy proxy when one is set; the BIMI record is asked of DNS directly.
 Pictures are asked for per address (lowercased), like the webmail does. The
 avatar first takes the own photo (a `data:` picture) of a contact that is
 already loaded; no address book is loaded just for an avatar. Then the engine:
-with a UwUMail server it asks the server per address, which answers with a
+with a UUMail server it asks the server per address, which answers with a
 contact's photo or the person's own picture before a company's logo
 (`X-Picture-Kind: photo|logo|icon`); its answers stay in memory for six hours
 (2,000 addresses, 32 MB at most; five minutes when the server didn't answer,
@@ -701,18 +701,18 @@ URLs, never as an asset URL of the app's own origin (audit W-35); cached raster
 pictures load through the asset protocol. The contact editor's logo button asks
 with `source=logo`.
 
-That includes IMAP accounts on a UwUMail server. The server says what it is when
-an IMAP connection opens (`UwUMail IMAP ready`), and only then does the engine
+That includes IMAP accounts on a UUMail server. The server says what it is when
+an IMAP connection opens (`UUMail IMAP ready`), and only then does the engine
 also sign in over JMAP, at the account's JMAP address or
 `https://<imap host>/.well-known/jmap`, just to have its pictures fetched. That
 sign-in lives apart from the JMAP accounts' connections, so nothing else treats
 the account as a JMAP one, and one that fails is not tried again while the app
 runs; other providers never see a JMAP sign-in at all.
 
-## Server features of a UwUMail mailbox
+## Server features of a UUMail mailbox
 
 Masked addresses (`https://www.fastmail.com/dev/maskedemail`), the own
-profile picture (`urn:uwumail:jmap:profile`) and sharing calendars
+profile picture (`@@URN_UUMAIL@@jmap:profile`) and sharing calendars
 (`urn:ietf:params:jmap:principals`, `shareWith` on JMAP calendars) are found
 in the JMAP session of a mailbox, the same way as the assistant and domain
 signatures. The engine calls them with the login it holds
@@ -730,7 +730,7 @@ is `Calendar/set destroy` on it; the owner keeps it.
 ## Contact photos
 
 The editor crops every picture to a square JPEG (`lib/pictures.ts`, as in the
-webmail) and puts it into the card's JSContact `media`. UwUMail servers keep
+webmail) and puts it into the card's JSContact `media`. UUMail servers keep
 it in the card, CardDAV as the vCard `PHOTO`. Microsoft Graph and Google People
 keep photos apart from the contact: their cards carry the marker
 `uwuRemotePhoto`, the engine takes the photo out of the patch and writes it
@@ -745,7 +745,7 @@ to 8 MB, and only from `*.googleusercontent.com`.
 camera permission for the web view and no live preview to build. On Android
 wry's file chooser hands the camera app a file under the app's external
 `Pictures/` folder (`file_paths.xml`), and the camera app needs no CAMERA
-permission from UwUMail because none is declared. On iOS the web view's
+permission from UUMail because none is declared. On iOS the web view's
 picker offers "Take Photo" and asks with `NSCameraUsageDescription`
 (`Info.ios.plist`). Desktops get "choose", drag and drop, and paste. The company
 logo button takes the app's sender picture of the contact's address.
@@ -756,8 +756,8 @@ Some mails carry what matters only as a picture: a poster, an invitation, a
 flyer with the date on it. `Engine::image_text` (command `image_text`) reads the
 text in a mail's pictures so dates can be found there like in the text.
 
-- **UwUMail accounts** (a JMAP session with `urn:uwumail:jmap:imagetext`) ask
-  their server (`Email/imageText`, UwUMail-Server `docs/jmap-image-text.md`),
+- **UUMail accounts** (a JMAP session with `@@URN_UUMAIL@@jmap:imagetext`) ask
+  their server (`Email/imageText`, UUMail-Server `docs/jmap-image-text.md`),
   which reads the pictures with Tesseract. The same request asks `Email/get`
   for the email's attachments, so the server's blob ids become the app's
   attachment ids (by Content-ID, then name and size, then position). A server
@@ -767,7 +767,7 @@ text in a mail's pictures so dates can be found there like in the text.
   (`cid:`) and attached PNG, JPEG, GIF and WebP pictures from the attachment
   cache or the message (downloaded once for all of them), and remote pictures
   only when the reader let this mail load them, fetched through
-  `Engine::mail_image` like the reader's (the UwUMail server or the privacy
+  `Engine::mail_image` like the reader's (the UUMail server or the privacy
   proxy). The server's limits apply: at most 20 pictures, none under 64 pixels
   on a side (icons, spacers, tracking pixels), none over 10 MB or
   40 megapixels, 20 seconds a picture, 90 a mail, two pictures at a time on
@@ -779,15 +779,15 @@ app starts:
 
 | Platform | Recognizer | Notes |
 | --- | --- | --- |
-| macOS, iOS | Vision `VNRecognizeTextRequest` (`crates/uwumail-ocr`, objc2) | Accurate level with language correction; the language is detected on macOS 13+ (iOS always, it needs 17); macOS 11–12 get a fixed list of Latin languages. iOS links `Vision` via `tauri.ios.conf.json`. |
-| Windows | `Windows.Media.Ocr` (`crates/uwumail-ocr`, `windows` crate) | The first of the user's languages with an installed recognizer; `unavailable` when none has one. Pictures over `OcrEngine::MaxImageDimension` are shrunk first. |
+| macOS, iOS | Vision `VNRecognizeTextRequest` (`crates/uumail-ocr`, objc2) | Accurate level with language correction; the language is detected on macOS 13+ (iOS always, it needs 17); macOS 11–12 get a fixed list of Latin languages. iOS links `Vision` via `tauri.ios.conf.json`. |
+| Windows | `Windows.Media.Ocr` (`crates/uumail-ocr`, `windows` crate) | The first of the user's languages with an installed recognizer; `unavailable` when none has one. Pictures over `OcrEngine::MaxImageDimension` are shrunk first. |
 | Android | ML Kit Latin text recognition from Google Play services (`PictureText.kt`, through `UwuBridge`) | The unbundled `play-services-mlkit-text-recognition`: the model comes with Play services (a few hundred KB in the APK instead of several MB per ABI for the bundled one). Without Play services the feature is `unavailable`. The picture crosses the bridge as a file in the app's cache, deleted right after. |
 | Linux | none | `unavailable`: the feature stays quietly off. |
 
 ## Sign-in codes
 
-A UwUMail server finds sign-in codes and links in incoming mail
-(`urn:uwumail:jmap:verification`, UwUMail-Server `docs/jmap-verification.md`);
+A UUMail server finds sign-in codes and links in incoming mail
+(`@@URN_UUMAIL@@jmap:verification`, UUMail-Server `docs/jmap-verification.md`);
 the app never looks for them itself. Other servers and IMAP have none.
 
 - **Asking:** only when the session announces the capability (then it goes into
@@ -816,9 +816,9 @@ the app never looks for them itself. Other servers and IMAP have none.
 
 | Platform | What the notification does |
 | --- | --- |
-| Android | Own notification with "Copy code" first, then "Mark as read" and "Archive". Copy goes to `NotificationActionReceiver`, which puts the code on the clipboard marked sensitive (`EXTRA_IS_SENSITIVE`) without opening UwUMail; the public (lock screen) version has the origin only, unless the setting allows the code. It goes away after 15 minutes. The texts come from the window's settings, kept in the engine process (`uwumail_android::set_notify_prefs`); a process started by push before any window opened uses the English defaults and never shows the code on the lock screen. |
-| macOS, Windows, Linux | No buttons: `tauri-plugin-notification` has no actions on the desktop. The notification always shows the lock screen text (origin only by default, the whole code with the setting on); clicking opens UwUMail, where the code bar copies it. |
-| iOS | No buttons either: the notification plugin has no action categories wired up yet. Same text as on the desktop; tapping opens UwUMail. |
+| Android | Own notification with "Copy code" first, then "Mark as read" and "Archive". Copy goes to `NotificationActionReceiver`, which puts the code on the clipboard marked sensitive (`EXTRA_IS_SENSITIVE`) without opening UUMail; the public (lock screen) version has the origin only, unless the setting allows the code. It goes away after 15 minutes. The texts come from the window's settings, kept in the engine process (`uumail_android::set_notify_prefs`); a process started by push before any window opened uses the English defaults and never shows the code on the lock screen. |
+| macOS, Windows, Linux | No buttons: `tauri-plugin-notification` has no actions on the desktop. The notification always shows the lock screen text (origin only by default, the whole code with the setting on); clicking opens UUMail, where the code bar copies it. |
+| iOS | No buttons either: the notification plugin has no action categories wired up yet. Same text as on the desktop; tapping opens UUMail. |
 
 **Autofill** (`autofill: true`) is not offered anywhere yet: the app has no
 autofill mechanism (no Android `AutofillService`, no iOS one-time-code
@@ -826,92 +826,92 @@ provider), so the flag is only carried along.
 
 ## Installer and updates
 
-`apps/setup` is UwUMail's own installer, the same small Tauri app with Nyu on
-Windows, macOS and Linux. It carries UwUMail inside (zstd-packed at build time
+`apps/setup` is UUMail's own installer, the same small Tauri app with Nyu on
+Windows, macOS and Linux. It carries UUMail inside (zstd-packed at build time
 by `pnpm build:setup`, see [install.md](install.md) for the user's side) and
 installs for the current user without admin rights. `--silent` does the same
 without a window, which CI uses to test it.
 
 ### Windows
 
-The payload is the UwUMail executable. There are two builds, x64 and ARM64
+The payload is the UUMail executable. There are two builds, x64 and ARM64
 (`aarch64-pc-windows-msvc`, built natively on GitHub's `windows-11-arm`
 runner); both install into the same place, so either replaces the other. The
-key for updates is fixed when UwUMail is built: an x64 UwUMail on an ARM PC
+key for updates is fixed when UUMail is built: an x64 UUMail on an ARM PC
 (emulated) keeps asking for `windows-x86_64`. The WebView2 bootstrapper picks
 the runtime for the system itself, and an ARM64 process finds WebView2's
 registry entry under `WOW6432Node` just like an x64 one.
 
 | What | Where |
 | --- | --- |
-| App and `uninstall.exe` | `%LOCALAPPDATA%\Programs\UwUMail` (changeable) |
+| App and `uninstall.exe` | `%LOCALAPPDATA%\Programs\UUMail` (changeable) |
 | Shortcuts | Start menu (always, with the AppUserModelID notifications need), desktop (optional) |
-| "Installed apps" entry | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\UwUMail` |
-| Start with Windows | `HKCU\…\Run` → `UwUMail.exe --autostart` (starts hidden in the tray) |
-| Default mail app | `HKCU\Software\Classes\UwUMail.mailto`, `Software\UwUMail\Capabilities`, `RegisteredApplications`, then Windows' default apps page |
-| Remembered options | `HKCU\Software\UwUMail\Setup` |
+| "Installed apps" entry | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\UUMail` |
+| Start with Windows | `HKCU\…\Run` → `UUMail.exe --autostart` (starts hidden in the tray) |
+| Default mail app | `HKCU\Software\Classes\UUMail.mailto`, `Software\UUMail\Capabilities`, `RegisteredApplications`, then Windows' default apps page |
+| Remembered options | `HKCU\Software\UUMail\Setup` |
 
 The setup replaces the old NSIS installation of 0.1.0 and keeps mail data. The
 uninstaller runs from a temporary copy so it can delete itself, and removes
 mail data and keychain entries only if asked. Without WebView2 it offers to
-download it first. `UWUMAIL_SETUP_SANDBOX=<folder>` redirects files, shortcuts
+download it first. `UUMAIL_SETUP_SANDBOX=<folder>` redirects files, shortcuts
 and registry keys for testing.
 
 ### macOS
 
 One universal build for Apple chips and Intel (`universal-apple-darwin`:
-Tauri builds both and joins them with `lipo`), app and setup alike. The payload is a tar of `UwUMail.app`; the download is
-a `.dmg` with `UwUMail Setup.app`. Both bundles are signed ad hoc
+Tauri builds both and joins them with `lipo`), app and setup alike. The payload is a tar of `UUMail.app`; the download is
+a `.dmg` with `UUMail Setup.app`. Both bundles are signed ad hoc
 (`codesign --sign -`): there's no Apple developer ID, and Apple chips refuse
 unsigned code.
 
 | What | Where |
 | --- | --- |
-| App | `~/Applications/UwUMail.app` |
-| Start with the Mac | LaunchAgent `~/Library/LaunchAgents/app.uwumail.autostart.plist` → `… --autostart` |
-| `mailto:` | `CFBundleURLTypes` in UwUMail's Info.plist (`Info.macos.plist`); the setup registers the app with Launch Services and calls `LSSetDefaultHandlerForURLScheme` |
-| Remembered options | `~/Library/Application Support/app.uwumail.setup/setup.json` |
+| App | `~/Applications/UUMail.app` |
+| Start with the Mac | LaunchAgent `~/Library/LaunchAgents/app.uumail.autostart.plist` → `… --autostart` |
+| `mailto:` | `CFBundleURLTypes` in UUMail's Info.plist (`Info.macos.plist`); the setup registers the app with Launch Services and calls `LSSetDefaultHandlerForURLScheme` |
+| Remembered options | `~/Library/Application Support/app.uumail.setup/setup.json` |
 
 A LaunchAgent and not `SMAppService`: the setup has to switch autostart on for
 another app, while `SMAppService` only lets an app register itself, and wants a
 properly signed one. macOS may ignore or confirm the default-handler request;
-the setup doesn't insist. UwUMail receives `mailto:` links as "open URL" events
+the setup doesn't insist. UUMail receives `mailto:` links as "open URL" events
 (`RunEvent::Opened`), not on the command line.
 
 ### Linux
 
 New installs come from Tauri's own `.deb` and `.rpm` (x86_64 and arm64,
-package `uwumail`, system-wide in `/usr`), the AUR package `uwumail-bin`
+package `uumail`, system-wide in `/usr`), the AUR package `uumail-bin`
 (the `.deb`'s files, `packaging/aur/`, written by `scripts/aur.mjs`) or the
 portable folder (the unpacked AppImage with a small launcher). The setup
 below is no longer offered as a download; it is still built for x86_64 and
-published as `UwUMail-update-linux-x64.AppImage`, because the copies it
+published as `UUMail-update-linux-x64.AppImage`, because the copies it
 installed before update through it.
 
-The setup's payload is Tauri's AppImage of UwUMail, unpacked at build time and
+The setup's payload is Tauri's AppImage of UUMail, unpacked at build time and
 packed as a tar: the installed app runs through its own `AppRun` without FUSE
 and starts quicker.
 
 | What | Where |
 | --- | --- |
-| App | `~/.local/share/uwumail/app` (the folder is private, `0700`) |
-| Menu entry and icon | `~/.local/share/applications/uwumail.desktop`, `~/.local/share/icons/hicolor/*/apps/uwumail.png` |
-| Command | `~/.local/bin/uwumail`, a two-line launcher for `AppRun` (only if nothing else has that name; a link would make `AppRun` look for its libraries in `~/.local/bin`) |
-| Start when signing in | `~/.config/autostart/uwumail.desktop` → `… --autostart` |
+| App | `~/.local/share/uumail/app` (the folder is private, `0700`) |
+| Menu entry and icon | `~/.local/share/applications/uumail.desktop`, `~/.local/share/icons/hicolor/*/apps/uumail.png` |
+| Command | `~/.local/bin/uumail`, a two-line launcher for `AppRun` (only if nothing else has that name; a link would make `AppRun` look for its libraries in `~/.local/bin`) |
+| Start when signing in | `~/.config/autostart/uumail.desktop` → `… --autostart` |
 | `mailto:` | `MimeType=x-scheme-handler/mailto` in the menu entry, the default in `~/.config/mimeapps.list`, plus `xdg-mime default` |
-| Remembered options | `~/.local/share/uwumail/setup.json` |
+| Remembered options | `~/.local/share/uumail/setup.json` |
 
 Everything the setup starts gets a clean environment without the variables an
-AppImage's start script sets, so UwUMail never looks for libraries in the
+AppImage's start script sets, so UUMail never looks for libraries in the
 setup's (by then gone) AppImage and vice versa.
 
 ### How macOS and Linux install
 
-The app is unpacked next to its place (`.UwUMail.app.new-<pid>`), checked, and
+The app is unpacked next to its place (`.UUMail.app.new-<pid>`), checked, and
 renamed into place; the old version is moved aside first and only deleted once
 the new one is there. The tar can't set setuid bits or make anything writable
 for others, and can't write outside its folder. Uninstalling works from the
-setup's page ("Uninstall UwUMail" under Options); the folder to remove never
+setup's page ("Uninstall UUMail" under Options); the folder to remove never
 comes from the command line.
 
 ### Updates
@@ -924,32 +924,32 @@ waits until the interface has said which, so a stored "off" holds from the
 start. Android does the same with its APK feed. Each feed has
 one entry per system, under Tauri's platform keys. The plugin looks for
 `<os>-<arch>-<bundle>` first and then `<os>-<arch>`, where the bundle type is
-patched into the program when Tauri packs it: a UwUMail from the `.deb` finds
+patched into the program when Tauri packs it: a UUMail from the `.deb` finds
 `linux-x86_64-deb`, the unpacked AppImage the setup installed finds
 `linux-x86_64`.
 
 | Key | Release file | Name in the signature |
 | --- | --- | --- |
-| `windows-x86_64` | `UwUMail-windows-x64-setup.exe` | `UwUMail-Setup-<version>.exe` |
-| `windows-aarch64` | `UwUMail-windows-arm64-setup.exe` | `UwUMail-Setup-<version>-arm64.exe` |
-| `darwin-aarch64` | `UwUMail-update-macos-universal` | `UwUMail-Update-<version>-macos-apple-silicon` |
-| `darwin-x86_64` | `UwUMail-update-macos-universal` | `UwUMail-Update-<version>-macos-intel` |
-| `linux-x86_64` | `UwUMail-update-linux-x64.AppImage` | `UwUMail-Setup-<version>-x86_64.AppImage` |
-| `linux-{x86_64,aarch64}-deb` | `UwUMail-linux-{x64,arm64}.deb` | `UwUMail-<version>-linux-{x86_64,aarch64}.deb` |
-| `linux-{x86_64,aarch64}-rpm` | `UwUMail-linux-{x64,arm64}.rpm` | `UwUMail-<version>-linux-{x86_64,aarch64}.rpm` |
+| `windows-x86_64` | `UUMail-windows-x64-setup.exe` | `UUMail-Setup-<version>.exe` |
+| `windows-aarch64` | `UUMail-windows-arm64-setup.exe` | `UUMail-Setup-<version>-arm64.exe` |
+| `darwin-aarch64` | `UUMail-update-macos-universal` | `UUMail-Update-<version>-macos-apple-silicon` |
+| `darwin-x86_64` | `UUMail-update-macos-universal` | `UUMail-Update-<version>-macos-intel` |
+| `linux-x86_64` | `UUMail-update-linux-x64.AppImage` | `UUMail-Setup-<version>-x86_64.AppImage` |
+| `linux-{x86_64,aarch64}-deb` | `UUMail-linux-{x64,arm64}.deb` | `UUMail-<version>-linux-{x86_64,aarch64}.deb` |
+| `linux-{x86_64,aarch64}-rpm` | `UUMail-linux-{x64,arm64}.rpm` | `UUMail-<version>-linux-{x86_64,aarch64}.rpm` |
 
 Release files carry no version, so the website can always link to the latest
-one. UwUMail, however, only takes an update whose signature's trusted comment
+one. UUMail, however, only takes an update whose signature's trusted comment
 names the versioned file of the version the feed announces
 (`release_file_name` in `updates.rs`): the feed's version number isn't signed,
 and without this an altered feed could pass off an older, validly signed
 update as a newer one. The signature covers the bytes and that comment, not the
 download address, so the release job signs a copy under the versioned name and
 publishes the same bytes under the stable one (`scripts/release-feeds.mjs`).
-The versioned names for the setups are what every released UwUMail expects and
+The versioned names for the setups are what every released UUMail expects and
 never change.
 
-On macOS the download is the setup program from inside `UwUMail Setup.app`, on
+On macOS the download is the setup program from inside `UUMail Setup.app`, on
 its own (and signed ad hoc on its own): one file the signature covers
 completely, with nothing to unpack before it is checked. It runs fine outside
 its bundle. It is universal, so both Mac keys point to the same file, signed
@@ -963,17 +963,17 @@ again, and in update mode the setup refuses to replace a newer installed
 version, because the version number in the feed isn't signed. On Linux the
 setup AppImage unpacks itself into that private folder
 (`APPIMAGE_EXTRACT_AND_RUN`, `TMPDIR`) instead of mounting with FUSE. On macOS
-and Linux only a UwUMail running from where the setup installed it updates
+and Linux only a UUMail running from where the setup installed it updates
 itself through the setup.
 
-A UwUMail from the `.deb` or `.rpm` updates through its package instead, but
-only if dpkg (`/var/lib/dpkg/info/uwumail.list` lists the program) or rpm
-(`rpm -qf` names `uwumail`) really installed it: the AUR package carries the
+A UUMail from the `.deb` or `.rpm` updates through its package instead, but
+only if dpkg (`/var/lib/dpkg/info/uumail.list` lists the program) or rpm
+(`rpm -qf` names `uumail`) really installed it: the AUR package carries the
 `.deb`'s program, which says "deb" inside, and pacman keeps that one up to
 date. The package waits in the private updates folder until "Restart now",
 which checks the signature again and runs `pkexec dpkg -i` or `pkexec rpm -U
 --oldpackage` (rpm orders `0.3.0-beta.2` after `0.3.0` and would refuse the
-final version otherwise), then restarts UwUMail. The plugin's own package
+final version otherwise), then restarts UUMail. The plugin's own package
 install isn't used: it only works on the update it just downloaded, not on one
 waiting from before a restart.
 
@@ -1006,9 +1006,9 @@ and never reach the page or the log; what it sends and accepts is listed under
   folders, the APK and the IPA the Android and iOS workflows built and tested
   for that commit, the updater's files), the update feeds on the `updates`
   branch (`scripts/release-feeds.mjs`, see `release-notes/README.md`), and the
-  AUR package `uwumail-bin` (only with the `AUR_SSH_PRIVATE_KEY` secret). The branch holds nothing else and is protected
+  AUR package `uumail-bin` (only with the `AUR_SSH_PRIVATE_KEY` secret). The branch holds nothing else and is protected
   against deletion and force pushes. When GitHub can't run the workflow,
   `pnpm release` on a Windows PC publishes the Windows setup the same way; its
   feeds then only list Windows, so Macs and Linux PCs skip that version.
-- The old `MinifyX/UwUMail-Releases` repo, which 0.2.0-beta.2 and older ask for
+- The old `LeisureLinux/UUMail-Releases` repo, which 0.2.0-beta.2 and older ask for
   updates, is archived; releases no longer write to it.

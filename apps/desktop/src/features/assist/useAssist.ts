@@ -27,7 +27,7 @@ const ScopeContext = createContext<string>(DEVICE_ASSIST_SCOPE);
 const AccountContext = createContext<string | null>(null);
 
 /**
- * Where the assistant's settings live for everything below: a UwUMail account's server, or
+ * Where the assistant's settings live for everything below: a UUMail account's server, or
  * `"device"` (the providers set up on this device).
  */
 export function AssistScopeProvider({ scope, children }: { scope: string; children: ReactNode }) {

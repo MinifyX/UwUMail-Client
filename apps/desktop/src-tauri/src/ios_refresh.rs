@@ -1,24 +1,24 @@
-//! iPhone and iPad: looking for new mail while UwUMail rests in the background.
+//! iPhone and iPad: looking for new mail while UUMail rests in the background.
 //!
 //! iOS keeps no app running, but it wakes one now and then for a few seconds when the app asked
 //! for it (`BGAppRefreshTask`, identifier [`TASK`] in `BGTaskSchedulerPermittedIdentifiers` of
-//! Info.ios.plist). iOS alone decides when: it learns when UwUMail is usually opened, and skips
+//! Info.ios.plist). iOS alone decides when: it learns when UUMail is usually opened, and skips
 //! it in Low Power Mode or with Background App Refresh switched off.
 //!
 //! - The handler is registered while the app finishes launching ([`register`], from `after_start`,
 //!   which Tauri runs inside `didFinishLaunching`); iOS ends an app that registers later.
-//! - The next wake-up is asked for whenever UwUMail goes into the background, and again at the
+//! - The next wake-up is asked for whenever UUMail goes into the background, and again at the
 //!   start of every wake-up, at the earliest [`EVERY`] later.
 //! - A wake-up runs one bounded round of the engine (`Engine::refresh_all`, at most [`BUDGET`]):
 //!   every account's sync looks for mail once, and new mail rings through the same notifications
-//!   as at any other time (`ios.rs` `on_engine_event`), as UwUMail isn't the app in front.
+//!   as at any other time (`ios.rs` `on_engine_event`), as UUMail isn't the app in front.
 //! - When iOS takes the time back early (the expiration handler), the round stops and the task is
 //!   reported unsuccessful; either way it is reported exactly once.
 //!
 //! The simulator can't run background tasks at all (submitting fails there with
 //! `BGTaskSchedulerErrorCodeUnavailable`). For the smoke test the same round can be started at
-//! launch instead: with `UWUMAIL_REFRESH_NOW` in the environment (`simctl launch` passes
-//! `SIMCTL_CHILD_UWUMAIL_REFRESH_NOW`), see scripts/ios-smoke.sh. Each round leaves its outcome
+//! launch instead: with `UUMAIL_REFRESH_NOW` in the environment (`simctl launch` passes
+//! `SIMCTL_CHILD_UUMAIL_REFRESH_NOW`), see scripts/ios-smoke.sh. Each round leaves its outcome
 //! in `background-refresh.json` in the app's data folder.
 
 use std::ptr::NonNull;
@@ -33,19 +33,19 @@ use objc2_background_tasks::{BGAppRefreshTaskRequest, BGTask, BGTaskScheduler};
 use objc2_foundation::{NSDate, NSNotification, NSNotificationCenter, NSString};
 use tauri::{AppHandle, Manager};
 use tokio::sync::Notify;
-use uwumail_core::Engine;
+use uumail_core::Engine;
 
 /// The task's identifier, as in Info.ios.plist.
-pub const TASK: &str = "app.uwumail.refresh";
+pub const TASK: &str = "app.uumail.refresh";
 /// The earliest next wake-up after the last one; iOS usually waits longer.
 const EVERY: f64 = 15.0 * 60.0;
 /// iOS grants about 30 seconds; the rest is for the notifications and reporting back.
 const BUDGET: Duration = Duration::from_secs(25);
-/// Time for the notifications of the last new mail to reach the system before UwUMail is
+/// Time for the notifications of the last new mail to reach the system before UUMail is
 /// suspended again.
 const SETTLE: Duration = Duration::from_millis(1500);
 
-/// Whether UwUMail is the app in front. False until iOS says otherwise: a launch for a background
+/// Whether UUMail is the app in front. False until iOS says otherwise: a launch for a background
 /// wake-up never becomes active.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 /// iOS took the launch handler (the identifier is in Info.plist); recorded with every round.
@@ -83,12 +83,12 @@ pub fn register(app: &AppHandle) {
         )
     };
     REGISTERED.store(registered, Ordering::Relaxed);
-    println!("UwUMail: background refresh {}", if registered { "registered" } else { "not registered" });
+    println!("UUMail: background refresh {}", if registered { "registered" } else { "not registered" });
     if registered {
         schedule();
     }
 
-    if std::env::var_os("UWUMAIL_REFRESH_NOW").is_some() {
+    if std::env::var_os("UUMAIL_REFRESH_NOW").is_some() {
         run(app.clone(), None);
     }
 }
@@ -121,9 +121,9 @@ fn schedule() {
         BGTaskScheduler::sharedScheduler().submitTaskRequest_error(&request)
     };
     match result {
-        Ok(()) => println!("UwUMail: background refresh scheduled"),
+        Ok(()) => println!("UUMail: background refresh scheduled"),
         // 1 = unavailable (simulator, Background App Refresh off), 2 = too many requests.
-        Err(error) => println!("UwUMail: background refresh not scheduled ({})", error.code()),
+        Err(error) => println!("UUMail: background refresh not scheduled ({})", error.code()),
     }
 }
 
@@ -154,7 +154,7 @@ fn run(app: AppHandle, task: Option<Task>) {
         }
         record(&app, outcome.as_ref());
         let success = outcome.as_ref().is_some_and(|outcome| !outcome.timed_out);
-        println!("UwUMail: background refresh finished ({})", if success { "done" } else { "cut short" });
+        println!("UUMail: background refresh finished ({})", if success { "done" } else { "cut short" });
         if let Some(task) = task {
             // SAFETY: reported once, here; iOS may suspend the app right after.
             unsafe { task.0.setTaskCompletedWithSuccess(success) };
@@ -163,7 +163,7 @@ fn run(app: AppHandle, task: Option<Task>) {
 }
 
 /// The last round's outcome, for a look from Xcode or the smoke test. Holds no mail.
-fn record(app: &AppHandle, outcome: Option<&uwumail_core::engine::RefreshOutcome>) {
+fn record(app: &AppHandle, outcome: Option<&uumail_core::engine::RefreshOutcome>) {
     let Ok(dir) = app.path().app_data_dir() else { return };
     let at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

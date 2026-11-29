@@ -46,12 +46,12 @@ describe("found dates in the reader's document", () => {
     const marks = marksOf(mail);
     expect(marks).toHaveLength(1);
     const doc = parse(buildDocument(mail, false, "light", new Map(), null, marks));
-    const parts = [...doc.querySelectorAll("[data-uwu-date]")];
+    const parts = [...doc.querySelectorAll("[data-uumail-date]")];
     expect(parts.map((part) => part.textContent).join("")).toBe("Freitag, 16.10. um 19:30 Uhr");
     expect(parts[0]!.getAttribute("role")).toBe("button");
     expect(parts[0]!.getAttribute("tabindex")).toBe("0");
     expect(doc.querySelector("a")!.getAttribute("href")).toBe("https://shop.example/a?d=16.10.");
-    expect(doc.querySelector("style")!.textContent).toContain(".uwu-date");
+    expect(doc.querySelector("style")!.textContent).toContain(".uumail-date");
     expect(doc.querySelector("script")).toBeNull();
   });
 
@@ -60,17 +60,19 @@ describe("found dates in the reader's document", () => {
       bodyText: "Lesung am 16.10. um 19 Uhr, Karten: https://tickets.example/16.10.2026",
     });
     const doc = parse(buildDocument(mail, false, "light", new Map(), null, marksOf(mail)));
-    expect(doc.querySelector("[data-uwu-date]")!.textContent).toBe("16.10. um 19 Uhr");
+    expect(doc.querySelector("[data-uumail-date]")!.textContent).toBe("16.10. um 19 Uhr");
     expect(doc.querySelector("a")!.textContent).toBe("https://tickets.example/16.10.2026");
   });
 
   it("drops the marks a mail brings itself and never lets scripts in", () => {
     const mail = message({
       bodyHtml:
-        '<p data-uwu-date="0" class="uwu-date" onclick="alert(1)">Klick</p><script>alert(1)</script><p>Lesung am 16.10. um 19 Uhr</p>',
+        '<p data-uumail-date="0" class="uumail-date" onclick="alert(1)">Klick</p><script>alert(1)</script><p>Lesung am 16.10. um 19 Uhr</p>',
     });
     const doc = parse(buildDocument(mail, false, "light", new Map(), null, marksOf(mail)));
-    expect([...doc.querySelectorAll("[data-uwu-date]")].map((part) => part.textContent)).toEqual(["16.10. um 19 Uhr"]);
+    expect([...doc.querySelectorAll("[data-uumail-date]")].map((part) => part.textContent)).toEqual([
+      "16.10. um 19 Uhr",
+    ]);
     expect(doc.querySelector("script")).toBeNull();
     expect(doc.querySelector("[onclick]")).toBeNull();
   });
@@ -78,7 +80,7 @@ describe("found dates in the reader's document", () => {
   it("leaves the document as it was without marks", () => {
     const mail = message({ bodyHtml: "<p>Am 16.10. um 19 Uhr</p>" });
     expect(buildDocument(mail, false, "light", new Map(), null, [])).toBe(buildDocument(mail, false, "light"));
-    expect(buildDocument(mail, false, "light")).not.toContain("uwu-date");
+    expect(buildDocument(mail, false, "light")).not.toContain("uumail-date");
   });
 });
 
@@ -86,11 +88,11 @@ describe("watchDates", () => {
   function setup() {
     // A document with a selection, as the frame's is: jsdom only gives the page's own one.
     const doc = document;
-    doc.body.innerHTML = '<p>Am <span class="uwu-date" data-uwu-date="3" tabindex="0">16.10.</span> hier</p>';
+    doc.body.innerHTML = '<p>Am <span class="uumail-date" data-uumail-date="3" tabindex="0">16.10.</span> hier</p>';
     const frame = document.createElement("iframe");
     const report = vi.fn();
     watchDates(frame, doc, report);
-    return { doc, report, mark: doc.querySelector<HTMLElement>("[data-uwu-date]")! };
+    return { doc, report, mark: doc.querySelector<HTMLElement>("[data-uumail-date]")! };
   }
 
   it("reports a click on a date with its index, and one elsewhere as null", () => {

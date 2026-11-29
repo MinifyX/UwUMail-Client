@@ -7,7 +7,7 @@ const HOUR = 3_600_000;
 function message(accountId: string, subject: string): OutgoingMessage {
   return {
     accountId,
-    to: [{ name: "Kim", email: "kim@uwumail.example" }],
+    to: [{ name: "Kim", email: "kim@uumail.example" }],
     cc: [],
     bcc: [],
     subject,

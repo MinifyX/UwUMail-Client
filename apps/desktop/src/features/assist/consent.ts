@@ -43,8 +43,8 @@ export async function withAiConsent<T>(
 
 /**
  * Before something that sends mail by itself is switched on (auto-labels, appointments on every
- * mail, a UwUMail server's AI for the other mailboxes): asks for the consent to where `features`
- * would send the mail of `scope` (`"device"` or a UwUMail account id). True when it may be
+ * mail, a UUMail server's AI for the other mailboxes): asks for the consent to where `features`
+ * would send the mail of `scope` (`"device"` or a UUMail account id). True when it may be
  * switched on: allowed now, allowed before, or the mail stays on this device.
  */
 export async function confirmAiDestination(scope: string, features: AssistFeature[]): Promise<boolean> {

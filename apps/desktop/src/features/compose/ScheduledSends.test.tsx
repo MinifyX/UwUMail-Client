@@ -29,7 +29,7 @@ const sendScheduledNow = vi.fn(async () => {});
 const rescheduleSend = vi.fn(async () => {});
 const editScheduled = vi.fn(async (): Promise<OutgoingMessage> => ({
   accountId: "a1",
-  to: [{ email: "kim@uwumail.example" }],
+  to: [{ email: "kim@uumail.example" }],
   cc: [],
   bcc: [],
   subject: "Angebot",
@@ -42,8 +42,7 @@ const sendLaterInfo = vi.fn(async (): Promise<SendLaterInfo> => ({ kind: "local"
 vi.mock("@/backend/backend", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/backend/backend")>()),
   backend: () => ({
-    listAccounts: () =>
-      Promise.resolve([account("a1", "mini@uwumail.example"), account("a2", "studio@uwumail.example")]),
+    listAccounts: () => Promise.resolve([account("a1", "mini@uumail.example"), account("a2", "studio@uumail.example")]),
     scheduledSends: () => Promise.resolve(sends),
     subscribe: () => () => {},
     stopScheduled,
@@ -88,7 +87,7 @@ describe("scheduled mail", () => {
         kind: "local",
         sendAt: inTwoHours,
         subject: "Angebot",
-        to: [{ name: "Kim", email: "kim@uwumail.example" }],
+        to: [{ name: "Kim", email: "kim@uumail.example" }],
       },
       {
         id: "s-server",
@@ -96,7 +95,7 @@ describe("scheduled mail", () => {
         kind: "server",
         sendAt: inTwoHours,
         subject: "",
-        to: [{ email: "lu@uwumail.example" }],
+        to: [{ email: "lu@uumail.example" }],
         retrying: true,
       },
     ];
@@ -119,7 +118,7 @@ describe("scheduled mail", () => {
     expect(within(dialog).getByText("On this device")).toBeTruthy();
     expect(within(dialog).getByText("On the server")).toBeTruthy();
     expect(within(dialog).getByText(/Server not reachable/)).toBeTruthy();
-    expect(await within(dialog).findByText(/studio@uwumail\.example/)).toBeTruthy();
+    expect(await within(dialog).findByText(/studio@uumail\.example/)).toBeTruthy();
   });
 
   it("shows a mail that couldn't go or may have gone out as waiting for you (SL-3/SL-4)", async () => {
@@ -194,14 +193,14 @@ describe("the send later dialog", () => {
     return onPick;
   };
 
-  it("says that this device has to be running for mailboxes without a UwUMail server", () => {
+  it("says that this device has to be running for mailboxes without a UUMail server", () => {
     show({ kind: "local", maxDelaySeconds: 365 * 86_400 });
     expect(screen.getByTestId("later-where").textContent).toMatch(/waits on this device/);
   });
 
-  it("says the server sends it for UwUMail mailboxes", () => {
+  it("says the server sends it for UUMail mailboxes", () => {
     show({ kind: "server", maxDelaySeconds: 30 * 86_400 });
-    expect(screen.getByTestId("later-where").textContent).toMatch(/UwUMail server sends it/);
+    expect(screen.getByTestId("later-where").textContent).toMatch(/UUMail server sends it/);
   });
 
   it("refuses a time beyond what the mailbox holds, naming who holds it", () => {
@@ -211,7 +210,7 @@ describe("the send later dialog", () => {
     const value = `${far.getFullYear()}-${pad(far.getMonth() + 1)}-${pad(far.getDate())}T08:00`;
     fireEvent.change(screen.getByLabelText("Pick a date and time"), { target: { value } });
     fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
-    expect(screen.getByRole("alert").textContent).toBe("UwUMail holds mail for at most 1 days.");
+    expect(screen.getByRole("alert").textContent).toBe("UUMail holds mail for at most 1 days.");
     expect(onPick).not.toHaveBeenCalled();
   });
 

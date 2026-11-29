@@ -35,5 +35,5 @@ fn main() {
         app::run();
     }
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-    eprintln!("UwUMail Setup runs on Windows, macOS and Linux.");
+    eprintln!("UUMail Setup runs on Windows, macOS and Linux.");
 }

@@ -8,7 +8,7 @@
  * template. The server hands that out as the address's `Identity` signature with the placeholders
  * filled, so the composer needs nothing of this; only the settings do.
  *
- * Kept free of React and of the backend, so the UwUMail apps can take it over as it is.
+ * Kept free of React and of the backend, so the UUMail apps can take it over as it is.
  */
 
 /** The key of the signature for every domain. */

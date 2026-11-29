@@ -2,7 +2,7 @@
  * A mail's remote pictures, fetched by the app instead of loaded by the web view from their senders.
  *
  * A picture loaded from the sender tells them the mail was opened, when, and from where. The app
- * fetches it (`uwuimg:`): through the account's UwUMail server, or from here through the privacy
+ * fetches it (`uwuimg:`): through the account's UUMail server, or from here through the privacy
  * proxy. This only swaps addresses; whatever it misses stays blocked by the CSP, which allows no
  * remote pictures at all.
  */

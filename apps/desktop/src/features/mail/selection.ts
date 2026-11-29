@@ -21,7 +21,7 @@ export function requestMove(messages: Message[], onMoved?: () => void) {
   });
 }
 
-/** Blocks an address or @domain, on the account's UwUMail server where there is one, and puts these messages into junk, with undo. */
+/** Blocks an address or @domain, on the account's UUMail server where there is one, and puts these messages into junk, with undo. */
 export async function blockSender(entry: string, accountId: string, messageIds: string[], refresh: () => unknown) {
   try {
     const blocked = await backend().blockSender(entry, accountId);

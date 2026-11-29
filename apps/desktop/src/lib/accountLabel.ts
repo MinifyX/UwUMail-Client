@@ -1,6 +1,6 @@
 import type { Account } from "@/backend/types";
 
-/** What a mailbox is called in UwUMail: its own name, or its address when it has none. */
+/** What a mailbox is called in UUMail: its own name, or its address when it has none. */
 export function accountLabel(account: Pick<Account, "name" | "email">): string {
   return account.name?.trim() || account.email;
 }

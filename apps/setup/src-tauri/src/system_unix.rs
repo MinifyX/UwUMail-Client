@@ -30,13 +30,13 @@ const APPIMAGE_ENV: &[&str] = &[
     "PYTHONHOME",
     "PERLLIB",
     "QT_PLUGIN_PATH",
-    // Set by UwUMail's updater for this setup only (updates.rs `hand_over`).
+    // Set by UUMail's updater for this setup only (updates.rs `hand_over`).
     "APPIMAGE_EXTRACT_AND_RUN",
 ];
 
-/// `TMPDIR` from before UwUMail's updater pointed it at its updates folder; empty when it was unset.
+/// `TMPDIR` from before UUMail's updater pointed it at its updates folder; empty when it was unset.
 #[cfg(target_os = "linux")]
-const OUTER_TMPDIR: &str = "UWUMAIL_OUTER_TMPDIR";
+const OUTER_TMPDIR: &str = "UUMAIL_OUTER_TMPDIR";
 
 /// The user's home folder from `HOME`, which must be an absolute path.
 pub fn home() -> Option<PathBuf> {
@@ -128,11 +128,7 @@ pub fn stop_processes_in(folder: &Path) -> Result<(), String> {
     wait_all(Duration::from_secs(8));
     signal_all(libc::SIGKILL);
     wait_all(Duration::from_secs(3));
-    if processes_in(folder).is_empty() {
-        Ok(())
-    } else {
-        Err("UwUMail is still running and couldn't be closed.".into())
-    }
+    if processes_in(folder).is_empty() { Ok(()) } else { Err("UUMail is still running and couldn't be closed.".into()) }
 }
 
 /// A command that doesn't inherit this setup's terminal or AppImage surroundings.
@@ -145,7 +141,7 @@ pub fn command(program: &Path) -> Command {
             command.env_remove(name);
         }
         // Started by an update: what runs from here gets the user's own temporary folder back,
-        // not the updates folder that UwUMail deletes on its next start.
+        // not the updates folder that UUMail deletes on its next start.
         if let Some(outer) = std::env::var_os(OUTER_TMPDIR) {
             command.env_remove(OUTER_TMPDIR);
             if outer.is_empty() {
@@ -194,7 +190,7 @@ pub fn write_file(path: &Path, content: &str, mode: u32) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("Couldn't create {}: {e}", parent.display()))?;
     }
-    let temporary = path.with_extension(format!("uwumail-{}", std::process::id()));
+    let temporary = path.with_extension(format!("uumail-{}", std::process::id()));
     let _ = std::fs::remove_file(&temporary);
     std::fs::write(&temporary, content).map_err(|e| format!("Couldn't write {}: {e}", path.display()))?;
     set_mode(&temporary, mode)?;
@@ -220,7 +216,7 @@ pub fn webview_data_dir() -> Option<PathBuf> {
             .map(PathBuf::from)
             .filter(|dir| dir.is_absolute())
             .or_else(|| home().map(|home| home.join(".cache")))?;
-        Some(cache.join("uwumail-setup"))
+        Some(cache.join("uumail-setup"))
     }
     #[cfg(target_os = "macos")]
     {

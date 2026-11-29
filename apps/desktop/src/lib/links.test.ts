@@ -3,7 +3,7 @@ import { checkLink, claimedHost, isOpenableLink, misleadingLink, targetHost } fr
 
 describe("links", () => {
   it("opens only web and mail links", () => {
-    expect(isOpenableLink("https://uwumail.example")).toBe(true);
+    expect(isOpenableLink("https://uumail.example")).toBe(true);
     expect(isOpenableLink("mailto:leni@example.com")).toBe(true);
     expect(isOpenableLink("javascript:alert(1)")).toBe(false);
     expect(isOpenableLink("file:///C:/Windows/System32/calc.exe")).toBe(false);

@@ -1,7 +1,7 @@
 /*
- * Tokens, UwU Sans, the base layer, the keyframes, Nyu and the Tailwind names all come from
+ * Tokens, UUMail Sans, the base layer, the keyframes, Nyu and the Tailwind names all come from
  * @uwusuite/design (docs/migration.md there). font-picker.css brings the picker's other fonts
- * (Settings → Darstellung → Schrift). What is here is only UwUMail's own.
+ * (Settings → Darstellung → Schrift). What is here is only UUMail's own.
  */
 @import "tailwindcss";
 @import "@uwusuite/design/tailwind.css";

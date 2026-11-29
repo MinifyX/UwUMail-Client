@@ -92,9 +92,9 @@
     "offline": "Kein Internet (・_・;) Ich zeig dir, was ich gespeichert hab"
   },
   "onboarding": {
-    "welcomeTitle": "Hallo! Ich bin Nyu (◕‿◕✿)",
-    "welcomeBody": "Deine Brief-Katze von UwUMail. Drei winzige Schritte und wir legen los!",
-    "welcomeBodyPhone": "Deine Brief-Katze von UwUMail. Zwei winzige Schritte und wir legen los!",
+    "welcomeTitle": "Hallo! Ich bin Nyu ()",
+    "welcomeBody": "Deine Brief-Katze von UUMail. Drei winzige Schritte und wir legen los!",
+    "welcomeBodyPhone": "Deine Brief-Katze von UUMail. Zwei winzige Schritte und wir legen los!",
     "start": "Los geht's!",
     "layoutTitle": "Wie hättest du's gern?",
     "toneTitle": "Wie soll ich mit dir reden?",
@@ -115,7 +115,7 @@
     "protocolJmapHint": "Dein Server kann JMAP: schneller, sparsamer und neue Mails fliegen sofort rein ✧",
     "errorImapDisabled": "Microsoft lässt mich nicht rein (´･_･`) Für dieses Postfach ist IMAP abgeschaltet — das kann nur eure Administration umlegen: Set-CASMailbox -Identity ADRESSE -ImapEnabled $true",
     "errorSmtpDisabled": "Ich darf von hier aus nichts verschicken (｡•́︿•̀｡) Eure Administration schaltet das Senden frei mit: Set-CASMailbox -Identity ADRESSE -SmtpClientAuthenticationDisabled $false",
-    "uwumailWaiting": "Ich wart auf dich im Browser… (◕‿◕✿)"
+    "uumailWaiting": "Ich wart auf dich im Browser… ()"
   },
   "settings": {
     "motionDesc": "Soll Nyu blinzeln, hüpfen und herumfliegen? „Wie System“ hält sich an dein Betriebssystem.",
@@ -146,10 +146,10 @@
     "linkDomainsInactive": "Gerade lass ich alle Links ohne Nachfrage durch.",
     "forgetLinkDomain": "{{domain}} entfernen",
     "syncAccount": "Einstellungen synchronisieren",
-    "syncAccountDesc": "Aussehen, Sprache, Bilder, Links und Signaturen reisen mit deinem UwUMail-Konto mit, in die App auf jedem Gerät und ins Webmail ✧ Layout, Dichte, Wischgesten, App-Sperre und Updates bleiben hier bei mir. Schaltest du die Nachfrage vor Links oder das Blockieren von Bildern aus, gilt das nur auf dem Gerät, auf dem du es tust – sicher ist sicher!",
+    "syncAccountDesc": "Aussehen, Sprache, Bilder, Links und Signaturen reisen mit deinem UUMail-Konto mit, in die App auf jedem Gerät und ins Webmail ✧ Layout, Dichte, Wischgesten, App-Sperre und Updates bleiben hier bei mir. Schaltest du die Nachfrage vor Links oder das Blockieren von Bildern aus, gilt das nur auf dem Gerät, auf dem du es tust – sicher ist sicher!",
     "syncAuto": "Automatisch",
     "syncOff": "Aus",
-    "syncNone": "Hmm, keins deiner Konten wohnt auf einem UwUMail-Server, der sich Einstellungen merkt (・・ )? Dann bleibt alles hier.",
+    "syncNone": "Hmm, keins deiner Konten wohnt auf einem UUMail-Server, der sich Einstellungen merkt (・・ )? Dann bleibt alles hier.",
     "syncSyncing": "Synchronisiere mit {{email}} …",
     "syncDone": "Alles gleich mit {{email}} ✧ {{when}}",
     "syncOffline": "{{email}} antwortet gerade nicht. Ich halte deine Änderungen fest und schicke sie, sobald es wieder geht (｡•̀ᴗ-)✧",
@@ -157,7 +157,7 @@
     "syncRefused": "{{count}} Einstellungen nimmt der Server nicht an. Sie bleiben auf diesem Gerät.",
     "signatureLocalOnly": "Nur hier",
     "signatureLocalOnlyDesc": "Die hier bleibt bei mir auf diesem Gerät: zu groß zum Mitreisen (höchstens 256 KB) oder mit Bildern, die nur hier gehen.",
-    "fontDesc": "Nyu mag UwU Sans am liebsten, aber du entscheidest. Gilt für die ganze App und für Mails, nur auf diesem Gerät.",
+    "fontDesc": "Nyu mag UUMail Sans am liebsten, aber du entscheidest. Gilt für die ganze App und für Mails, nur auf diesem Gerät.",
     "pgp": "PGP-Schlüssel"
   },
   "attachment": {
@@ -291,7 +291,7 @@
   },
   "crash": {
     "title": "Uff, da ist Nyu was runtergefallen",
-    "body": "Ein Stück von UwUMail ist beim Anzeigen gestolpert. Einmal neu laden, dann geht's weiter ✧",
+    "body": "Ein Stück von UUMail ist beim Anzeigen gestolpert. Einmal neu laden, dann geht's weiter ✧",
     "reload": "Neu laden"
   },
   "folders": {

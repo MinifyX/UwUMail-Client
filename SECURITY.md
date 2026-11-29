@@ -1,6 +1,6 @@
 # Security
 
-UwUMail is actively developed, almost entirely with AI (Claude). It's one person, so there are no guaranteed
+UUMail is actively developed, almost entirely with AI (Claude). It's one person, so there are no guaranteed
 response times, but security reports come before everything else and get fixed and released as soon as I can.
 
 ## Supported versions
@@ -11,12 +11,12 @@ Installed apps update themselves; please keep updates on.
 ## Reporting a vulnerability
 
 Please **don't open a public issue** for security problems. Instead, use GitHub's
-[private vulnerability reporting](https://github.com/MinifyX/UwUMail-Client/security/advisories/new), or contact
-me ([@MinifyX](https://github.com/MinifyX)) privately and ask for a secure channel.
+[private vulnerability reporting](https://github.com/LeisureLinux/UUMail-Client/security/advisories/new), or contact
+me ([@LeisureLinux](https://github.com/LeisureLinux)) privately and ask for a secure channel.
 
 Helpful to include:
 
-- the UwUMail version and operating system (Windows, macOS, Linux or Android),
+- the UUMail version and operating system (Windows, macOS, Linux or Android),
 - what an attacker can achieve and what they need for it (for example "sending a mail" or "same Wi-Fi"),
 - the smallest steps or sample mail that show it.
 
@@ -27,11 +27,11 @@ release notes if you'd like.
 
 Especially interesting: anything a **received mail** can do beyond showing content (running code, reading files
 or other mail, leaking the password, bypassing the image blocker or the attachment warning), weaknesses in sign-in
-and TLS handling, anything that lets an update install something that isn't an official, signed UwUMail
-release, and on Android anything another app can make UwUMail do or read, or a way past the app lock.
+and TLS handling, anything that lets an update install something that isn't an official, signed UUMail
+release, and on Android anything another app can make UUMail do or read, or a way past the app lock.
 
 Out of scope: problems that need malware already running as the same user, missing code signing (known, see the
-audit), and social engineering that doesn't involve a flaw in UwUMail.
+audit), and social engineering that doesn't involve a flaw in UUMail.
 
 ## Audits
 

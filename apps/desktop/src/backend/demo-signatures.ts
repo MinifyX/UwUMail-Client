@@ -12,12 +12,12 @@ import type { Identity } from "./types";
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1).toLowerCase();
 
-/** The JMAP demo mailbox's signatures per domain, as its UwUMail server would keep them, in memory. */
+/** The JMAP demo mailbox's signatures per domain, as its UUMail server would keep them, in memory. */
 export class DemoSignatures {
   private domains: Record<string, SignatureText> = {};
   private overrides: Record<string, SignatureText> = {};
   private company: Record<string, CompanySignature> = {
-    "uwumail.example": { mode: "footer", text: "UwUMail Studio · {name} · {adresse}", html: "" },
+    "uumail.example": { mode: "footer", text: "UUMail Studio · {name} · {adresse}", html: "" },
   };
   private state = 1;
 

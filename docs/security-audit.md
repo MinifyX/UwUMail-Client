@@ -1,9 +1,9 @@
-# Security audit — UwUMail 0.2.0-beta.1
+# Security audit — UUMail 0.2.0-beta.1
 
 September 2026. Scope: the whole repository at the state of the `0.2.0-beta.1` release — the mail engine
-(`crates/uwumail-core`), the desktop shell (`apps/desktop/src-tauri`), the UI (`apps/desktop/src`), the Windows
+(`crates/uumail-core`), the desktop shell (`apps/desktop/src-tauri`), the UI (`apps/desktop/src`), the Windows
 installer and updater (`apps/setup`, `updates.rs`), and the build and release pipeline including the public
-`MinifyX/UwUMail-Releases` repository.
+`LeisureLinux/UUMail-Releases` repository.
 
 This report describes weaknesses and how they were fixed. It deliberately leaves out step-by-step reproduction.
 To report a new issue, see [SECURITY.md](../SECURITY.md).
@@ -22,16 +22,16 @@ current design; they are listed with the reasoning so they can be revisited.
 
 ## Threat model
 
-UwUMail's main attacker is **whoever sends a mail**: anyone can put arbitrary HTML, headers, attachments and links
+UUMail's main attacker is **whoever sends a mail**: anyone can put arbitrary HTML, headers, attachments and links
 in front of the user. Secondary attackers are **the network** (open Wi-Fi, a hostile DNS resolver), **a server
 the user didn't mean to trust** (redirects, autoconfig answers, sender websites), and **the release supply chain**
 (GitHub Actions, the update feed). Malware already running as the same Windows user is out of scope: it can read
-the user's files and keychain regardless of UwUMail.
+the user's files and keychain regardless of UUMail.
 
 What an attacker wants: the account password or token, other mail, files on the computer, running code, or
 confirmation that an address is read.
 
-## How UwUMail is protected (unchanged strengths)
+## How UUMail is protected (unchanged strengths)
 
 - **Mail HTML** is sanitized in Rust (ammonia, allow-list), then rendered in an iframe without script permission.
   Remote images are blocked until the user allows them per message or sender.
@@ -50,7 +50,7 @@ confirmation that an address is read.
 **H1 — Attachment previews could run a disguised web page inside the app.** *Fixed.*
 Previews load cached attachments through Tauri's asset protocol. When the file type couldn't be recognized, the
 protocol served the file as a web page, and the PDF preview framed whatever it was given. An HTML file named like
-a PDF could therefore run as a page inside UwUMail's window, in an origin that is allowed to read other cached
+a PDF could therefore run as a page inside UUMail's window, in an origin that is allowed to read other cached
 attachments.
 Fix: the PDF preview first checks both the served content type and the PDF file signature and shows a plain
 "not a PDF" message otherwise (`previews.tsx`, `looksLikePdf`). Images, audio and video only use elements that
@@ -84,8 +84,8 @@ media, SVG and event handlers; plain text is produced from an inert document. Th
 cleaned again before sending.
 
 **M3 — A waiting update was trusted from a user-writable file.** *Fixed.*
-On start, UwUMail ran the setup named in `updates/pending.json`. Any program could have edited that file to start
-something else under the "UwUMail update" label.
+On start, UUMail ran the setup named in `updates/pending.json`. Any program could have edited that file to start
+something else under the "UUMail update" label.
 Fix: the setup path is fixed by version, and the release signature is verified again right before the file runs.
 Each download gets one attempt (`updates.rs`).
 
@@ -117,7 +117,7 @@ setup restricts runtime DLL loading to System32 before anything else happens.
 Workflows referenced third-party actions by movable tags, the feed branch of the public releases repository could
 be deleted or force-pushed, and the hand-over branch didn't contain the publishing workflow, so GitHub would never
 have published a release.
-Fix: every action is pinned to a full commit SHA; `main` of `UwUMail-Releases` is protected against deletion and
+Fix: every action is pinned to a full commit SHA; `main` of `UUMail-Releases` is protected against deletion and
 force-pushes by a ruleset; the hand-over branch now builds on `main`; the publishing workflow validates the
 version and branch name before using them.
 
@@ -149,7 +149,7 @@ deletes the cached attachment files of its messages (`engine.rs`).
 
 **L7 — Sender pictures could reach into the local network.** *Fixed.*
 A company website's icon links or redirects could point at `localhost`, IP addresses or local names, making
-UwUMail send requests to devices on the user's network. Fix: pictures only load from HTTPS URLs with a public
+UUMail send requests to devices on the user's network. Fix: pictures only load from HTTPS URLs with a public
 domain name, redirects included (`pictures.rs`, `is_public_web_url`).
 
 **L8 — Autoconfig accepted HTTP redirects and odd domains.** *Fixed.*
@@ -216,9 +216,9 @@ found one advisory (RUSTSEC-2026-0285 in rustls), fixed by updating rustls to 0.
 # Addendum — the Android app and changes after 0.2.0-beta.1
 
 September 2026, after the first Android APK. Scope: everything added since the audit above — the Android app
-(`apps/desktop/src-tauri/gen/android`, the JNI bridge and engine host in `crates/uwumail-android`, `android.rs`),
+(`apps/desktop/src-tauri/gen/android`, the JNI bridge and engine host in `crates/uumail-android`, `android.rs`),
 the phone UI (`features/mobile`, app lock, share and `mailto:` handling), the shared TLS setup
-(`uwumail_core::tls`), server search and the offline window, remote-image trust per sender, and the Android build
+(`uumail_core::tls`), server search and the offline window, remote-image trust per sender, and the Android build
 in CI.
 
 ## Summary
@@ -231,7 +231,7 @@ in CI.
 
 ## Threat model additions
 
-On a phone two more attackers matter: **other apps on the same phone**, which can send UwUMail shares, links and
+On a phone two more attackers matter: **other apps on the same phone**, which can send UUMail shares, links and
 intents, and **someone holding the unlocked phone**, which is what the optional app lock is for. A phone that is
 rooted or already runs malware with elevated rights is out of scope.
 
@@ -245,11 +245,11 @@ A dialog that was open when the lock kicked in (settings, the attachment viewer)
 Settings turned the lock off without asking. A native yes/no question left open in the background could also be
 answered past the lock.
 Fix: while locked, dialogs close and reopen after unlocking (`state/lock.ts`, `Dialog.tsx`). Turning the lock off
-or choosing a longer delay asks for fingerprint, face or PIN first. Native questions count as "no" when UwUMail
-goes to the background. The phone's own unlock screen no longer re-locks UwUMail when it returns.
+or choosing a longer delay asks for fingerprint, face or PIN first. Native questions count as "no" when UUMail
+goes to the background. The phone's own unlock screen no longer re-locks UUMail when it returns.
 
-**AM2 — Sharing to UwUMail could attach UwUMail's own private files.** *Fixed.*
-UwUMail reads shared files with its own permissions. A share pointing at a `file://` path or at UwUMail's own file
+**AM2 — Sharing to UUMail could attach UUMail's own private files.** *Fixed.*
+UUMail reads shared files with its own permissions. A share pointing at a `file://` path or at UUMail's own file
 provider would have put the mail cache or saved attachments into a new draft, one tap away from being sent.
 Fix: only `content://` files offered by other apps are accepted (`Launch.kt`).
 
@@ -263,9 +263,9 @@ they are now marked as dangerous.
 
 **AM4 — The signing key was present while third-party build code ran.** *Fixed.*
 CI decoded the Android signing key before the build, so every npm, Cargo and Gradle build script could have read
-it. Whoever holds the key can publish an APK that installs over UwUMail.
+it. Whoever holds the key can publish an APK that installs over UUMail.
 Fix: the APK is built unsigned; a separate step signs it with Android's own tools, removes the key right away and
-checks that the certificate matches UwUMail's pinned fingerprint.
+checks that the certificate matches UUMail's pinned fingerprint.
 
 ### Low
 
@@ -279,7 +279,7 @@ shows an empty card (Android 13 and newer). Screenshots stay allowed.
 **AL3 — "Archive" worked from the lock screen.** *Fixed.* It asks to unlock the phone first; "Mark as read" still
 works directly.
 
-**AL4 — Other apps could open UwUMail at a message of their choosing.** *Fixed.* Only UwUMail's own notifications
+**AL4 — Other apps could open UUMail at a message of their choosing.** *Fixed.* Only UUMail's own notifications
 carry a random token that opening a message requires.
 
 **AL5 — Shared files were copied without a size limit.** *Fixed.* Copying stops at 25 MB per file, and all shared
@@ -298,7 +298,7 @@ jar; the Android update client only follows HTTPS.
 
 ### Informational (accepted for now)
 
-- **AI1 — Certificates on Android** are checked against Mozilla's root list (`uwumail_core::tls`). Certificate
+- **AI1 — Certificates on Android** are checked against Mozilla's root list (`uumail_core::tls`). Certificate
   authorities installed on the phone by the user aren't trusted, and there is no revocation check.
 - **AI2 — Passwords can be decrypted while the phone is locked.** Background push needs them to reconnect. They
   are encrypted with a key in the Android Keystore; app data sits in the app sandbox under Android's file-based
@@ -312,7 +312,7 @@ jar; the Android update client only follows HTTPS.
   carry the same signing certificate; the key backup outside CI has to live in a password manager.
 - **AI7 — Remote-image trust follows the From address,** which a sender can forge. The worst case is loaded remote
   images for that mail (tracking), not running code.
-- **AI8 — Shared files UwUMail may read anyway** (for example its own saves in Downloads) can still be attached by
+- **AI8 — Shared files UUMail may read anyway** (for example its own saves in Downloads) can still be attached by
   another app's share. The draft shows every attachment and nothing is sent without the user.
 
 ## Verification
@@ -321,7 +321,7 @@ jar; the Android update client only follows HTTPS.
   budget. `cargo clippy -D warnings`, `cargo test`, `pnpm test`, `cargo audit` and `pnpm audit --prod`: clean.
 - In the UI, dialogs were checked to close while locked and to come back after unlocking.
 - The Android CI builds, signs and checks the certificate, and the emulator test starts the app, the background
-  service, HTTPS and the relaunch after swiping UwUMail away.
+  service, HTTPS and the relaunch after swiping UUMail away.
 
 ## Recommendations for later
 
@@ -336,11 +336,11 @@ jar; the Android update client only follows HTTPS.
 
 22 September 2026. Scope: everything added to the client since the Android addendum — the fixes ported from the
 webmail audit (links, `mailto:`, attachments including the native question before saving dangerous files,
-unsubscribing by mail, cleaning pasted mail, drafts), blocking senders on a UwUMail server, the edit dialogs,
+unsubscribing by mail, cleaning pasted mail, drafts), blocking senders on a UUMail server, the edit dialogs,
 keyboard forwarding from the mail frame and Ctrl+A bulk actions, spam from the list and as a swipe, the link
 question with remembered domains, status line, redirect detection and long-press sheet (`lib/links.ts`,
 `redirects.ts`, `domains.ts`), the full address details, keeping the Bcc of sent mail (`bcc_json`), and the settings
-sync with a UwUMail server (`jmap_settings.rs`, `lib/settingsSync.ts`, `settingsSyncQueue.ts`,
+sync with a UUMail server (`jmap_settings.rs`, `lib/settingsSync.ts`, `settingsSyncQueue.ts`,
 `state/accountSync.ts`). The Tauri capabilities, CSP, attachment handling, sender pictures, autoconfig, TLS, logs and
 the Android components were checked again. The Windows setup, the release scripts, the updater changes for macOS
 and Linux and the iOS app were still being built and are left for their own review.
@@ -357,12 +357,12 @@ Done with Claude, like the audits above.
 | Informational | 10 | — | 10 |
 
 All earlier findings (H1–H3, M1–M7, L1–L10, AM1–AM4, AL1–AL8) still hold; M8 and the release pipeline weren't part
-of this pass. The webmail's review of the same days ([its audit](https://github.com/MinifyX/UwUMail-Webmail)) found
+of this pass. The webmail's review of the same days ([its audit](https://github.com/LeisureLinux/UUMail-Webmail)) found
 issues in code both share; those that apply to the app were ported (W-13 to W-21 below).
 
 ## Threat model additions
 
-The settings sync adds **the mail server** as a source of settings. A UwUMail server the user signs in to is trusted
+The settings sync adds **the mail server** as a source of settings. A UUMail server the user signs in to is trusted
 with their mail, but its copy of the settings is treated like any other input: someone who took the server over
 should not be able to switch the client's protections off or run code in it.
 
@@ -382,7 +382,7 @@ formats were added to the list.
 
 **NM1 — Attachments weren't marked as downloaded from the internet.** *Fixed.*
 Browsers and other mail programs tag downloaded files with Windows' "Mark of the Web". Without it, SmartScreen,
-Office's Protected View and its macro block never applied to attachments opened or saved from UwUMail, so any gap in
+Office's Protected View and its macro block never applied to attachments opened or saved from UUMail, so any gap in
 the dangerous list, or a click on "Open anyway", met no second line of defence.
 Fix: cached attachments, saved copies and saved `.eml` files get the `Zone.Identifier` stream
 (`mark_from_internet` in `attachments.rs`, `save_file` in `desktop.rs`).
@@ -423,7 +423,7 @@ W-20).
 
 **NL7 — Leaving during an unlock question skipped the app lock.** *Fixed.* Time in the background wasn't noted
 while a fingerprint or PIN question was up (for example the check before turning the lock off). It counts now
-unless UwUMail is back in front when the question is answered (`state/lock.ts`).
+unless UUMail is back in front when the question is answered (`state/lock.ts`).
 
 **NL8 — Shared files were all copied before the size budget applied.** *Fixed.* The 25 MB limit for a whole share
 (AL5) was enforced after copying, so one share of many large files could fill the phone's storage. Copying stops
@@ -431,7 +431,7 @@ at the budget and at 100 files, and failed copies are removed (`Launch.kt`).
 
 ### Ported from the webmail review
 
-The link and settings code is shared with UwUMail-Webmail; these fixes from its review apply to the app as well and
+The link and settings code is shared with UUMail-Webmail; these fixes from its review apply to the app as well and
 were taken over unchanged (all Low, all fixed):
 
 - **W-13** — a link on a remembered domain that forwards to another site asks again and never offers its domain.
@@ -461,7 +461,7 @@ W-19 (inherited names in synced settings) is NL2, W-20 is NL6 and W-21 is NL4 ab
   To or Cc. Outgoing mail never carries Bcc, and replies don't use it.
 - **NI6 — Link handling in the mail frame starts once the frame has loaded.** A click before that navigates the
   frame itself, which the sandbox (no scripts, popups, top navigation or external protocols) and the app's
-  `frame-src` stop: nothing opens outside UwUMail.
+  `frame-src` stop: nothing opens outside UUMail.
 - **NI10 — Switching the sync account adds this device's lists there.** Picking another account (or the automatic
   choice after the old one was removed) merges this device's trusted senders, link domains and signatures into the
   new server's copy. In the webmail that could mix two people's data in one browser (W-12); in the app all accounts
@@ -469,7 +469,7 @@ W-19 (inherited names in synced settings) is NL2, W-20 is NL6 and W-21 is NL4 ab
 - **NI7 — The main window has no navigation guard in the engine.** Nothing known can navigate it: the page's CSP
   forbids forms and scripts from elsewhere, drops from outside the window are off, and a link dragged within the
   window doesn't navigate. A guard would be a cheap extra layer once it can be tested on Android too.
-- **NI8 — Android intents.** A malformed intent from another app can crash UwUMail on Android 10–12 while it reads
+- **NI8 — Android intents.** A malformed intent from another app can crash UUMail on Android 10–12 while it reads
   the extras; the check that keeps app packages away from the installer compares the claimed type exactly; the
   main activity uses the default task affinity. None of this gets past a check today.
 - **NI9 — JMAP answers have no size limit.** A hostile server can make the app use a lot of memory (the push stream
@@ -507,7 +507,7 @@ W-19 (inherited names in synced settings) is NL2, W-20 is NL6 and W-21 is NL4 ab
 
 ## Recommendations for later
 
-1. Port NM2 and NL3 to UwUMail-Webmail: NM2 lives in the app's own sync glue, NL3 in `lib/links.ts`, which is
+1. Port NM2 and NL3 to UUMail-Webmail: NM2 lives in the app's own sync glue, NL3 in `lib/links.ts`, which is
    otherwise identical in both.
 2. A navigation guard for the main window (NI7) and a size limit for JMAP answers (NI9).
 3. Hardening for Android intents (NI8): catch unreadable extras, normalize claimed types, an empty task affinity.
@@ -516,7 +516,7 @@ W-19 (inherited names in synced settings) is NL2, W-20 is NL6 and W-21 is NL4 ab
 
 # 2026-09-22 — Installer, Updater und Release
 
-22 September 2026. Scope: UwUMail's own setup on all three desktop systems (`apps/setup`: install, update,
+22 September 2026. Scope: UUMail's own setup on all three desktop systems (`apps/setup`: install, update,
 uninstall, the Windows registry and shortcuts, the macOS LaunchAgent and Launch Services, the Linux launcher,
 menu and autostart entries and `mimeapps.list`), the updater and its hand-over (`updates.rs`), how the app takes
 start arguments and `mailto:` links, the single-instance check, the build and release scripts
@@ -561,7 +561,7 @@ certificate (`android.yml`).
 
 **IR3 — An install folder outside the profile could be open to every account on the PC.** *Fixed.*
 On Windows the folder can be changed. A folder created right under `C:\` (and on many other drives) inherits
-permissions that let every signed-in account change files in it, so another account could have replaced UwUMail's
+permissions that let every signed-in account change files in it, so another account could have replaced UUMail's
 program or the uninstaller and had it run as the user.
 Fix: the setup gives the install folder a protected permission list (the user, SYSTEM and administrators), so
 nothing inherited applies any more (`system.rs`, `restrict_to_user`). Best effort on drives without permissions.
@@ -569,17 +569,17 @@ nothing inherited applies any more (`system.rs`, `restrict_to_user`). Best effor
 ### Low
 
 **IR4 — An older setup could still be announced as a newer version.** *Fixed.*
-M4 made the setup refuse to replace a newer UwUMail. That check needs to know the installed version; on Linux it
+M4 made the setup refuse to replace a newer UUMail. That check needs to know the installed version; on Linux it
 comes from the setup's own record, and without it an older, validly signed setup would have been installed. A
 refused update was also downloaded and handed over again and again.
-Fix: the signature's signed comment names the file it was made for, which carries the version. UwUMail only takes
+Fix: the signature's signed comment names the file it was made for, which carries the version. UUMail only takes
 a setup whose signature names this version's file for its own system, both after the download and right before
 the hand-over (`updates.rs`, `signed_for_version`).
 
 **IR5 — macOS: the single-instance socket lay in the shared `/tmp`.** *Fixed.*
 tauri-plugin-single-instance listens on a fixed name in `/tmp`. Another account on the Mac could create that socket
-first; UwUMail would then quit on every start and send that account its start arguments, `mailto:` links included.
-Fix: on macOS a small check of UwUMail's own keeps the socket in the user's private temporary folder, and only if
+first; UUMail would then quit on every start and send that account its start arguments, `mailto:` links included.
+Fix: on macOS a small check of UUMail's own keeps the socket in the user's private temporary folder, and only if
 that folder really belongs to the user alone (`background.rs`, `single_instance`). Windows (session-local mutex)
 and Linux (session D-Bus) keep the plugin.
 
@@ -592,7 +592,7 @@ A file of that name, or a DLL next to it, placed there earlier would have been u
 fresh folder of its own, which is removed afterwards.
 
 **IR8 — The Linux update setup inherited variables of the AppImage runtime.** *Fixed.*
-UwUMail starts the verified setup AppImage with the runtime's extract-and-run mode. The runtime also reads
+UUMail starts the verified setup AppImage with the runtime's extract-and-run mode. The runtime also reads
 variables that point it at another image than the one just checked (`TARGET_APPIMAGE`) or keep what it unpacked.
 Fix: these, `LD_PRELOAD` and everything else AppRun sets are cleared before the hand-over, as the setup does when it
 starts the app.
@@ -621,14 +621,14 @@ Fix: [install.md](install.md) points `TMPDIR` at a private folder for `--appimag
 - **IRI3 — The signing job still runs the Tauri CLI with the key.** It is pinned by the lockfile and installed
   without scripts; a minimal minisign signer would shrink this further.
 - **IRI4 — Library variables of the user's own session apply.** `DYLD_*` on macOS (ad-hoc signed, no hardened
-  runtime) and `LD_*` on Linux reach UwUMail and the setup when the user's session sets them. Only the same user can.
+  runtime) and `LD_*` on Linux reach UUMail and the setup when the user's session sets them. Only the same user can.
 - **IRI5 — Download addresses in the feed aren't restricted.** The feed address itself is fixed and HTTPS-only; the
   signature decides what runs. A tampered feed could point elsewhere and learn IP addresses, but not install anything.
 - **IRI6 — Permission limits of IR3.** A folder that another account created beforehand stays under that account's
   ownership, which keeps the right to change permissions; FAT drives and some network shares have none.
 - **IRI7 — Unsigned platforms.** The macOS setups are signed ad hoc and not notarized, the iPhone IPA is unsigned
   (I3). Their integrity rests on GitHub's HTTPS and the checksums.
-- **IRI8 — The Windows `mailto:` command line.** `"UwUMail.exe" "%1"` could get an extra argument from a link with a
+- **IRI8 — The Windows `mailto:` command line.** `"UUMail.exe" "%1"` could get an extra argument from a link with a
   quote in it; the app only knows `--autostart` and `mailto:` links, so nothing more can be switched on that way.
 
 ## What was checked and held up
@@ -639,15 +639,15 @@ Fix: [install.md](install.md) points `TMPDIR` at a private folder for `--appimag
 - The feed address is compiled in and HTTPS-only (the updater refuses anything else in release builds); the channel
   is a local setting, not part of the settings sync. Release notes are shown as text.
 - Start arguments: the setup knows `--update`, `--relaunch`, `--wait-pid`, `--silent` and `--uninstall`; on macOS
-  and Linux the place to remove never comes from the command line, on Windows `--dir` only removes UwUMail's own
+  and Linux the place to remove never comes from the command line, on Windows `--dir` only removes UUMail's own
   file names. The app reads only `--autostart` and `mailto:` links; GTK is initialized without the command line,
   the desktop entry passes the link as one argument (`%u`), macOS delivers it as an Apple event.
 - Unpacking: the app comes out of the setup itself, without setuid bits (`mask 022`, permissions not preserved),
   every entry inside the target folder, next to its place and then swapped in. Removing never follows links: the
   app folder, leftovers and data folders are removed as links if they are links.
 - Launcher (`sh` single quotes), desktop entries (Desktop Entry quoting, control characters refused) and the
-  LaunchAgent (XML-escaped, program arguments without a shell, 0644) are quoted correctly; `~/.local/bin/uwumail`
-  only replaces a launcher of UwUMail's own; `~/.local/share/uwumail` is 0700.
+  LaunchAgent (XML-escaped, program arguments without a shell, 0644) are quoted correctly; `~/.local/bin/uumail`
+  only replaces a launcher of UUMail's own; `~/.local/share/uumail` is 0700.
 - Windows: DLLs load from System32 only (M7); shortcuts, the uninstall entry, autostart and `mailto:` quote the
   program path; the setup's web view data stays in the user's temp folder.
 - CI: every action is pinned to a commit; permissions are read-only except for the publishing job; no workflow puts

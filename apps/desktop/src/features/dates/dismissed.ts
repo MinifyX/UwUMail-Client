@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 /** The mails whose appointment bar was put away, on this device. */
-export const DISMISSED_KEY = "uwumail.datesDismissed";
+export const DISMISSED_KEY = "uumail.datesDismissed";
 /** The newest ones are kept; an old mail's bar coming back is no harm. */
 const MAX_KEPT = 500;
 

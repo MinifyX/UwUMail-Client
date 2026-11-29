@@ -1,6 +1,6 @@
-//! Linux: where UwUMail goes and how it shows up in the desktop.
+//! Linux: where UUMail goes and how it shows up in the desktop.
 //!
-//! The app is Tauri's AppImage of UwUMail, unpacked, so it runs without FUSE
+//! The app is Tauri's AppImage of UUMail, unpacked, so it runs without FUSE
 //! and starts quicker. `AppRun` sets up its bundled libraries and starts it.
 
 use std::ffi::OsStr;
@@ -9,14 +9,14 @@ use std::path::{Path, PathBuf};
 use crate::install::Options;
 use crate::system;
 
-const DESKTOP_FILE: &str = "uwumail.desktop";
-const ICON_NAME: &str = "uwumail";
-const APP_ID: &str = "app.uwumail.desktop";
+const DESKTOP_FILE: &str = "uumail.desktop";
+const ICON_NAME: &str = "uumail";
+const APP_ID: &str = "app.uumail.desktop";
 const MAILTO: &str = "x-scheme-handler/mailto";
 
 pub struct Paths {
     pub home: PathBuf,
-    /// `~/.local/share/uwumail`: the app and what the setup remembers.
+    /// `~/.local/share/uumail`: the app and what the setup remembers.
     pub base: PathBuf,
     /// The unpacked app.
     pub app: PathBuf,
@@ -43,13 +43,13 @@ impl Paths {
         let data_home = xdg("XDG_DATA_HOME", ".local/share");
         let config_home = xdg("XDG_CONFIG_HOME", ".config");
         let cache_home = xdg("XDG_CACHE_HOME", ".cache");
-        let base = data_home.join("uwumail");
+        let base = data_home.join("uumail");
         Self {
             home: home.to_path_buf(),
             app: base.join("app"),
             state_file: base.join("setup.json"),
             base,
-            bin_link: home.join(".local/bin/uwumail"),
+            bin_link: home.join(".local/bin/uumail"),
             menu_entry: data_home.join("applications").join(DESKTOP_FILE),
             autostart_entry: config_home.join("autostart").join(DESKTOP_FILE),
             icons: data_home.join("icons/hicolor"),
@@ -74,7 +74,7 @@ pub fn app_version(_paths: &Paths) -> Option<String> {
     None
 }
 
-/// `~/.local/share/uwumail` belongs to this user alone.
+/// `~/.local/share/uumail` belongs to this user alone.
 pub fn prepare(paths: &Paths) -> Result<(), String> {
     std::fs::create_dir_all(&paths.base).map_err(|e| format!("Couldn't create {}: {e}", paths.base.display()))?;
     system::set_mode(&paths.base, 0o700)
@@ -113,7 +113,7 @@ fn exec_quote(path: &Path) -> Result<String, String> {
 }
 
 fn desktop_entry(exec: &str, mailto: bool, autostart: bool) -> String {
-    let mut entry = String::from("[Desktop Entry]\nType=Application\nName=UwUMail\n");
+    let mut entry = String::from("[Desktop Entry]\nType=Application\nName=UUMail\n");
     entry.push_str("GenericName=Mail Client\nGenericName[de]=E-Mail-Programm\n");
     entry.push_str("Comment=A cute, modern mail client, built just for fun\n");
     entry.push_str("Comment[de]=Ein niedliches, modernes Mailprogramm, einfach zum Spaß gebaut\n");
@@ -147,8 +147,8 @@ fn bundled_icons(app: &Path) -> Vec<(String, PathBuf)> {
     icons
 }
 
-/// First line after the shebang of `~/.local/bin/uwumail`, to recognize our own.
-const LAUNCHER_MARK: &str = "# UwUMail launcher, written by UwUMail Setup";
+/// First line after the shebang of `~/.local/bin/uumail`, to recognize our own.
+const LAUNCHER_MARK: &str = "# UUMail launcher, written by UUMail Setup";
 
 /// A shell script that starts `program`, quoted for sh (single quotes, `'` as `'\''`).
 fn launcher_script(program: &Path) -> String {
@@ -161,7 +161,7 @@ fn is_our_launcher(path: &Path) -> bool {
         && std::fs::read_to_string(path).is_ok_and(|text| text.lines().nth(1) == Some(LAUNCHER_MARK))
 }
 
-/// The menu entry, its icon and `~/.local/bin/uwumail`.
+/// The menu entry, its icon and `~/.local/bin/uumail`.
 pub fn add_shortcuts(paths: &Paths, sandbox: bool) -> Result<(), String> {
     for (size, png) in bundled_icons(&paths.app) {
         let target = paths.icons.join(&size).join("apps").join(format!("{ICON_NAME}.png"));
@@ -198,7 +198,7 @@ pub fn remove_shortcuts(paths: &Paths) {
     }
 }
 
-/// Sets or clears UwUMail as the `mailto:` handler in mimeapps.list, leaving every other line alone.
+/// Sets or clears UUMail as the `mailto:` handler in mimeapps.list, leaving every other line alone.
 fn set_mailto_default(mimeapps: &Path, ours: bool) -> Result<(), String> {
     let text = std::fs::read_to_string(mimeapps).unwrap_or_default();
     let mut lines: Vec<String> = Vec::new();
@@ -213,7 +213,7 @@ fn set_mailto_default(mimeapps: &Path, ours: bool) -> Result<(), String> {
             }
             in_defaults = trimmed == "[Default Applications]";
         } else if in_defaults && trimmed.split('=').next().map(str::trim) == Some(MAILTO) {
-            // Ours goes in once; someone else's default stays unless UwUMail should take over.
+            // Ours goes in once; someone else's default stays unless UUMail should take over.
             let value = trimmed.split_once('=').map(|(_, value)| value.trim()).unwrap_or_default();
             if ours || value.split(';').next() == Some(DESKTOP_FILE) {
                 continue;
@@ -278,21 +278,21 @@ pub fn remove_setup_files(paths: &Paths) {
     let _ = std::fs::remove_dir(&paths.base);
 }
 
-/// Where UwUMail keeps mail, settings and caches (Tauri's folders for its app id).
+/// Where UUMail keeps mail, settings and caches (Tauri's folders for its app id).
 pub fn data_dirs(paths: &Paths) -> Vec<PathBuf> {
     vec![paths.data_home.join(APP_ID), paths.config_home.join(APP_ID), paths.cache_home.join(APP_ID)]
 }
 
-/// Removes the saved passwords (service "UwUMail") from the Secret Service, if
+/// Removes the saved passwords (service "UUMail") from the Secret Service, if
 /// `secret-tool` is there. Best effort: without it they stay in the keyring.
 pub fn delete_credentials() {
-    system::run_quietly("secret-tool", &[OsStr::new("clear"), OsStr::new("service"), OsStr::new("UwUMail")], &[]);
+    system::run_quietly("secret-tool", &[OsStr::new("clear"), OsStr::new("service"), OsStr::new("UUMail")], &[]);
 }
 
 #[cfg(test)]
 pub fn fake_app(app: &Path) {
     std::fs::create_dir_all(app.join("usr/share/icons/hicolor/128x128/apps")).unwrap();
-    std::fs::write(app.join("usr/share/icons/hicolor/128x128/apps/uwumail-desktop.png"), b"png").unwrap();
+    std::fs::write(app.join("usr/share/icons/hicolor/128x128/apps/uumail-desktop.png"), b"png").unwrap();
     std::fs::write(app.join("AppRun"), b"#!/bin/sh\n").unwrap();
 }
 
@@ -301,10 +301,10 @@ pub fn check_registered(paths: &Paths, registered: bool) {
     let menu = std::fs::read_to_string(&paths.menu_entry).unwrap_or_default();
     assert_eq!(menu.contains("MimeType=x-scheme-handler/mailto;"), registered);
     assert_eq!(paths.autostart_entry.exists(), registered);
-    assert_eq!(paths.icons.join("128x128/apps/uwumail.png").exists(), registered);
+    assert_eq!(paths.icons.join("128x128/apps/uumail.png").exists(), registered);
     assert_eq!(is_our_launcher(&paths.bin_link), registered);
     let mimeapps = std::fs::read_to_string(&paths.mimeapps).unwrap_or_default();
-    assert_eq!(mimeapps.contains("x-scheme-handler/mailto=uwumail.desktop;"), registered);
+    assert_eq!(mimeapps.contains("x-scheme-handler/mailto=uumail.desktop;"), registered);
 }
 
 #[cfg(test)]
@@ -314,8 +314,8 @@ mod tests {
     #[test]
     fn quotes_paths_for_desktop_entries() {
         assert_eq!(
-            exec_quote(Path::new("/home/mia/.local/share/uwumail/app/AppRun")).unwrap(),
-            "\"/home/mia/.local/share/uwumail/app/AppRun\""
+            exec_quote(Path::new("/home/mia/.local/share/uumail/app/AppRun")).unwrap(),
+            "\"/home/mia/.local/share/uumail/app/AppRun\""
         );
         assert_eq!(exec_quote(Path::new("/home/a b/$x`y\"z%/AppRun")).unwrap(), r#""/home/a b/\\$x\\`y\\"z%%/AppRun""#);
         assert_eq!(exec_quote(Path::new(r"/home/back\slash")).unwrap(), r#""/home/back\\\\slash""#);
@@ -324,10 +324,10 @@ mod tests {
 
     #[test]
     fn writes_a_launcher_and_leaves_other_programs_alone() {
-        let script = launcher_script(Path::new("/home/it's me/.local/share/uwumail/app/AppRun"));
+        let script = launcher_script(Path::new("/home/it's me/.local/share/uumail/app/AppRun"));
         assert_eq!(
             script,
-            format!("#!/bin/sh\n{LAUNCHER_MARK}\nexec '/home/it'\\''s me/.local/share/uwumail/app/AppRun' \"$@\"\n")
+            format!("#!/bin/sh\n{LAUNCHER_MARK}\nexec '/home/it'\\''s me/.local/share/uumail/app/AppRun' \"$@\"\n")
         );
         let dir = tempfile::tempdir().unwrap();
         let ours = dir.path().join("ours");
@@ -345,7 +345,7 @@ mod tests {
         std::fs::write(&file, "[Added Associations]\ntext/plain=gedit.desktop;\n\n[Default Applications]\nx-scheme-handler/mailto=thunderbird.desktop;\ntext/html=firefox.desktop;\n").unwrap();
         set_mailto_default(&file, true).unwrap();
         let set = std::fs::read_to_string(&file).unwrap();
-        assert!(set.contains("x-scheme-handler/mailto=uwumail.desktop;"));
+        assert!(set.contains("x-scheme-handler/mailto=uumail.desktop;"));
         assert!(!set.contains("thunderbird"));
         assert!(set.contains("text/html=firefox.desktop;") && set.contains("text/plain=gedit.desktop;"));
         assert_eq!(set.matches("[Default Applications]").count(), 1);
@@ -354,7 +354,7 @@ mod tests {
         let cleared = std::fs::read_to_string(&file).unwrap();
         assert!(!cleared.contains("mailto") && cleared.contains("text/html=firefox.desktop;"));
 
-        // Someone else's default stays when UwUMail doesn't want to be it.
+        // Someone else's default stays when UUMail doesn't want to be it.
         std::fs::write(&file, "[Default Applications]\nx-scheme-handler/mailto=thunderbird.desktop;\n").unwrap();
         set_mailto_default(&file, false).unwrap();
         assert!(std::fs::read_to_string(&file).unwrap().contains("thunderbird"));
@@ -363,7 +363,7 @@ mod tests {
         set_mailto_default(&fresh, true).unwrap();
         assert_eq!(
             std::fs::read_to_string(&fresh).unwrap(),
-            "[Default Applications]\nx-scheme-handler/mailto=uwumail.desktop;\n"
+            "[Default Applications]\nx-scheme-handler/mailto=uumail.desktop;\n"
         );
     }
 }

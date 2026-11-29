@@ -24,7 +24,7 @@ export const useBackupSearch = create<{
   close: () => set({ accountId: null }),
 }));
 
-/** The trash folder's mailbox, when its UwUMail server lets the person search its backups. */
+/** The trash folder's mailbox, when its UUMail server lets the person search its backups. */
 export function useBackupsFor(folder: Folder | undefined): string | null {
   const { data: features = [] } = useServerAccountFeatures();
   if (folder?.role !== "trash") return null;

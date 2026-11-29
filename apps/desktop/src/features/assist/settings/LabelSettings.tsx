@@ -628,7 +628,7 @@ function LabelAutomatic({ label }: { label: AssistLabel }) {
   return <p className="mt-0.5 text-[11.5px] break-words text-faint">{[count, ...parts].filter(Boolean).join(" · ")}</p>;
 }
 
-/** Examples the classifier needs before it puts a label on (docs/labels.md of UwUMail Server). */
+/** Examples the classifier needs before it puts a label on (docs/labels.md of UUMail Server). */
 const CLASSIFIER_MIN = 15;
 
 const FIELDS: LabelConditionField[] = ["from", "subject", "text", "hasAttachment"];

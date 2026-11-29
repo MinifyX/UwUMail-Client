@@ -1,20 +1,20 @@
 # OAuth sign-in (Microsoft and Google)
 
 Microsoft no longer accepts passwords for IMAP/SMTP on Outlook.com and
-Microsoft 365, and Google only accepts app passwords. UwUMail therefore signs
+Microsoft 365, and Google only accepts app passwords. UUMail therefore signs
 in through the provider's website (OAuth 2.0 authorization code flow with
 PKCE and a loopback redirect). The user's password never passes through
-UwUMail; only a refresh token is stored, in the OS keychain.
+UUMail; only a refresh token is stored, in the OS keychain.
 
 Each build needs client ids registered with the providers. They are compiled
 in from environment variables:
 
 | Variable | Provider |
 | --- | --- |
-| `UWUMAIL_MICROSOFT_CLIENT_ID` | Microsoft, app "UwUMail-Client": personal accounts (Outlook.com, Hotmail, Live), and everything when the business id is missing |
-| `UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID` | Microsoft, app "UwUMail-Client Business": Microsoft 365 company accounts (optional) |
-| `UWUMAIL_GOOGLE_CLIENT_ID` | Google |
-| `UWUMAIL_GOOGLE_CLIENT_SECRET` | Google (not confidential for desktop apps) |
+| `UUMAIL_MICROSOFT_CLIENT_ID` | Microsoft, app "UUMail-Client": personal accounts (Outlook.com, Hotmail, Live), and everything when the business id is missing |
+| `UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID` | Microsoft, app "UUMail-Client Business": Microsoft 365 company accounts (optional) |
+| `UUMAIL_GOOGLE_CLIENT_ID` | Google |
+| `UUMAIL_GOOGLE_CLIENT_SECRET` | Google (not confidential for desktop apps) |
 
 Without them the app still works for all other mailboxes and shows a clear
 message for Microsoft and Google addresses. In GitHub Actions, set them as
@@ -33,43 +33,43 @@ calendars, contacts and shared mailboxes for everyone in one go.
 
 | App | Client id (repository secret) | Who signs in with it |
 | --- | --- | --- |
-| **UwUMail-Client** | `UWUMAIL_MICROSOFT_CLIENT_ID` | personal accounts: outlook.com, hotmail.\*, live.\*, msn.com, and personal Microsoft accounts with their own domain |
-| **UwUMail-Client Business** | `UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID` | Microsoft 365 company accounts (every other address) |
+| **UUMail-Client** | `UUMAIL_MICROSOFT_CLIENT_ID` | personal accounts: outlook.com, hotmail.\*, live.\*, msn.com, and personal Microsoft accounts with their own domain |
+| **UUMail-Client Business** | `UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID` | Microsoft 365 company accounts (every other address) |
 
 The desktop, Android, iOS, CI and release workflows pass both to the build.
 
-### (a) UwUMail-Client (personal and company accounts)
+### (a) UUMail-Client (personal and company accounts)
 
 1. [Microsoft Entra admin center](https://entra.microsoft.com) → App
    registrations → New registration.
-2. Name it `UwUMail-Client`, supported account types **"Accounts in any
+2. Name it `UUMail-Client`, supported account types **"Accounts in any
    organizational directory and personal Microsoft accounts"**
    (`AzureADandPersonalMicrosoftAccount`).
 3. Authentication → Add a platform → **"Mobile and desktop applications"**,
    redirect URIs:
    - `http://localhost` — desktop. Any port on localhost is allowed for this
      platform, the app listens on a free one for the moment of the sign-in.
-   - `app.uwumail://oauth` — Android and iOS, where the browser comes back to
+   - `app.uumail://oauth` — Android and iOS, where the browser comes back to
      the app through this link (see [Phones](#phones)).
 4. Authentication → Advanced settings → **Allow public client flows: Yes**.
 5. API permissions: only Microsoft Graph `IMAP.AccessAsUser.All`, `SMTP.Send`
    and `offline_access` (a new registration may start with `User.Read`; keep or
    remove it). Calendars, contacts and EWS are **not** added — Entra won't save
-   them here. UwUMail asks for them by name at sign-in (dynamic consent) and the
+   them here. UUMail asks for them by name at sign-in (dynamic consent) and the
    consent screen shows them there: personal accounts get mail, `offline_access`,
    `Calendars.ReadWrite`, `Contacts.ReadWrite` and `User.Read` — no `.Shared` and
    no EWS, which they have no use for (no shared mailboxes) and which could fail
    their sign-in.
-6. Copy the **Application (client) ID** into `UWUMAIL_MICROSOFT_CLIENT_ID`
+6. Copy the **Application (client) ID** into `UUMAIL_MICROSOFT_CLIENT_ID`
    (repository secret for CI, environment variable for a local build).
 
-### (b) UwUMail-Client Business (company accounts only)
+### (b) UUMail-Client Business (company accounts only)
 
-1. App registrations → New registration, name `UwUMail-Client Business`,
+1. App registrations → New registration, name `UUMail-Client Business`,
    supported account types **"Accounts in any organizational directory (Any
    Microsoft Entra ID tenant - Multitenant)"** (`AzureADMultipleOrgs`).
 2. Authentication → "Mobile and desktop applications", the same redirect URIs:
-   `http://localhost` and `app.uwumail://oauth`.
+   `http://localhost` and `app.uumail://oauth`.
 3. Authentication → Advanced settings → **Allow public client flows: Yes**.
 4. API permissions → Add a permission, all **delegated**:
    - **Microsoft Graph**: `IMAP.AccessAsUser.All`, `SMTP.Send`, `offline_access`,
@@ -79,11 +79,11 @@ The desktop, Android, iOS, CI and release workflows pass both to the build.
      Exchange Online"): `EWS.AccessAsUser.All`.
 
    Here Entra saves them all, so an administrator's consent (the API
-   permissions page in their own tenant, or the page UwUMail offers, see
+   permissions page in their own tenant, or the page UUMail offers, see
    [below](#who-can-sign-in-and-who-needs-their-it-first)) covers mail,
    calendars, contacts and shared mailboxes for the whole company at once.
 5. Copy the **Application (client) ID** into
-   `UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID`.
+   `UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID`.
 
 What a company sign-in asks for: `offline_access`,
 `https://outlook.office.com/IMAP.AccessAsUser.All`, `.../SMTP.Send`,
@@ -98,43 +98,43 @@ aren't secret either, they end up in every build.
 ### Which account uses which app
 
 - **Microsoft's own consumer domains** (outlook.com, hotmail.\*, live.\*, msn.com …)
-  always sign in with UwUMail-Client.
-- **Every other address** signs in with UwUMail-Client Business. Before the
-  browser opens, UwUMail asks Entra whether the domain is a company directory at
+  always sign in with UUMail-Client.
+- **Every other address** signs in with UUMail-Client Business. Before the
+  browser opens, UUMail asks Entra whether the domain is a company directory at
   all (`login.microsoftonline.com/<domain>/v2.0/.well-known/openid-configuration`,
   `400 invalid_tenant` when not). A domain that isn't one is a personal
   Microsoft account with its own domain, which the business app would refuse:
-  that goes to UwUMail-Client straight away. If the lookup can't be made, the
+  that goes to UUMail-Client straight away. If the lookup can't be made, the
   business app is tried.
 - **Fallback**: if Microsoft still sends the business sign-in back refused for
   a personal account — `AADSTS500200` ("is a personal Microsoft account …"),
   `AADSTS50020` ("from identity provider 'live.com' does not exist in tenant"),
   `AADSTS700016` (app "not found in the directory 'Microsoft Accounts'"),
   `AADSTS50034`/`AADSTS90072` (no such user in the directory), or
-  `unauthorized_client` "not enabled for consumers" — UwUMail starts the sign-in
-  over once with UwUMail-Client and the personal scopes. Microsoft shows most of
+  `unauthorized_client` "not enabled for consumers" — UUMail starts the sign-in
+  over once with UUMail-Client and the personal scopes. Microsoft shows most of
   these on its own error page instead of sending them back, which is why the
   directory lookup comes first.
-- **Builds without `UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID`** (local builds,
-  forks) use UwUMail-Client for everything, company accounts included, exactly as
+- **Builds without `UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID`** (local builds,
+  forks) use UUMail-Client for everything, company accounts included, exactly as
   before there were two apps.
 
-A refresh token only works with the app it was issued to. UwUMail therefore
+A refresh token only works with the app it was issued to. UUMail therefore
 keeps, next to each refresh token in the keychain, which app it belongs to
-(`"microsoft_app": "business"`; secrets without the field are UwUMail-Client's),
+(`"microsoft_app": "business"`; secrets without the field are UUMail-Client's),
 and every refresh — the mail token for IMAP, SMTP and Autodiscover, and the Graph
 token — goes to that app. Shared mailboxes use the sign-in of the account they
 are nested under, and with it that account's app.
 
-**Company accounts added before 0.8.0-beta.2** stay on UwUMail-Client, and their
+**Company accounts added before 0.8.0-beta.2** stay on UUMail-Client, and their
 mail keeps working. Their calendars and contacts may say "Sign in again to see
-calendar and contacts"; the "Sign in again" button signs in with UwUMail-Client
+calendar and contacts"; the "Sign in again" button signs in with UUMail-Client
 Business and switches the account over. The old sign-in is only replaced once the
 new one worked: a cancelled or refused one leaves it as it was.
 
 ### Microsoft 365 and Exchange Online
 
-Company mailboxes are not called `outlook.com`, so UwUMail asks Entra ID whether
+Company mailboxes are not called `outlook.com`, so UUMail asks Entra ID whether
 a domain belongs to a tenant: every verified domain serves an OpenID
 configuration under
 `login.microsoftonline.com/<domain>/v2.0/.well-known/openid-configuration`, and
@@ -154,7 +154,7 @@ change. IMAP is per mailbox (`Set-CASMailbox -Identity <address> -ImapEnabled $t
 SMTP submission is per mailbox and per tenant
 (`Set-CASMailbox -Identity <address> -SmtpClientAuthenticationDisabled $false`,
 `Set-TransportConfig -SmtpClientAuthenticationDisabled $false`). Security defaults in
-Entra switch SMTP submission off on their own. UwUMail recognises both refusals
+Entra switch SMTP submission off on their own. UUMail recognises both refusals
 and says which command an administrator needs, instead of blaming a password.
 
 Basic authentication for SMTP submission is on its way out: disabled by default
@@ -166,7 +166,7 @@ created after that, with a removal date to be announced in the second half of
 
 A shared mailbox has no sign-in of its own. Whoever has **full access** to it
 signs in as themselves, and their token opens the shared address over XOAUTH2
-(the XOAUTH2 user is the shared address, the token is the person's). UwUMail
+(the XOAUTH2 user is the shared address, the token is the person's). UUMail
 shows shared mailboxes nested under the Microsoft 365 account whose sign-in
 opens them, with their own folders, counters, notifications and place in the
 unified inbox, exactly like any other mailbox. Mail sent from a shared mailbox
@@ -175,7 +175,7 @@ Exchange. A shared mailbox keeps no secret of its own: it uses the sign-in of
 its account.
 
 **Found automatically.** After a Microsoft 365 sign-in, at every start (at most
-once a day) and on "Search again", UwUMail asks Exchange Autodiscover which
+once a day) and on "Search again", UUMail asks Exchange Autodiscover which
 shared mailboxes the person has: one `POST` to
 `https://outlook.office365.com/autodiscover/autodiscover.xml` with the request
 schema `http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006`,
@@ -196,9 +196,9 @@ granted with `-AutoMapping $false` are invisible to every mail client and are
 added by address instead.
 
 The request needs the delegated permission **`EWS.AccessAsUser.All`** of
-**Office 365 Exchange Online** (step 4 of [UwUMail-Client Business](#b-uwumail-client-business-company-accounts-only)); the app asks for it as
+**Office 365 Exchange Online** (step 4 of [UUMail-Client Business](#b-uumail-client-business-company-accounts-only)); the app asks for it as
 `https://outlook.office.com/EWS.AccessAsUser.All`, on the same resource as IMAP,
-so the IMAP token carries it. Sign-ins from before UwUMail asked for it get
+so the IMAP token carries it. Sign-ins from before UUMail asked for it get
 `401`/`403`: nothing is found, mail keeps working, and the account settings say
 "Sign in again to find shared mailboxes automatically" with a button for it.
 Personal Microsoft accounts (outlook.com, hotmail, the consumer tenant) have no
@@ -219,7 +219,7 @@ as mailboxes of their own with a copy of the sign-in.
 
 **From before 0.8.** Shared mailboxes added as mailboxes of their own ("Sign in
 as" in the setup dialog, which still works) move under their person's account
-on their own, keeping their mail, folders and settings, once UwUMail knows whose
+on their own, keeping their mail, folders and settings, once UUMail knows whose
 sign-in opens them: the next token says so (the `upn` of Microsoft's access
 token), or the next search lists them.
 
@@ -244,14 +244,14 @@ Microsoft hands out one access token per resource: the sign-in asks for
 everything at once (mail, EWS and Graph scopes), the code is redeemed for the
 mail token, and the stored refresh token buys a separate Graph token when the
 calendar or the contacts open. Microsoft may answer a refresh with a new
-refresh token; UwUMail always keeps the newest.
+refresh token; UUMail always keeps the newest.
 
-Mailboxes added before UwUMail asked for calendars and contacts have a refresh
+Mailboxes added before UUMail asked for calendars and contacts have a refresh
 token without them. Mail keeps working; the calendar, the contacts and the
 mailbox's settings say "Sign in again to see calendar and contacts", with a
-button that runs the sign-in once more. A company that allowed UwUMail for
+button that runs the sign-in once more. A company that allowed UUMail for
 everyone by admin consent has to allow it once more for the new permissions
-(the same `adminconsent` page as below); until then UwUMail explains that an
+(the same `adminconsent` page as below); until then UUMail explains that an
 administrator has to agree, and mail still works.
 
 ### Who can sign in, and who needs their IT first
@@ -269,13 +269,13 @@ consent screen.
 Publisher verification would lift that, but it needs a verified Microsoft AI
 Cloud Partner Program account as a partner global account, an app registered in
 a work or school tenant (one registered with a personal Microsoft account can
-never be verified), and a DNS-verified publisher domain. UwUMail has none of
+never be verified), and a DNS-verified publisher domain. UUMail has none of
 these, and is not going to: it is a hobby project, not a company.
 
-So UwUMail does the next best thing. After a refused Microsoft sign-in it offers
+So UUMail does the next best thing. After a refused Microsoft sign-in it offers
 the page where an administrator allows the app for their whole company,
 `login.microsoftonline.com/<domain>/v2.0/adminconsent?client_id=<id>&scope=<all of the above>&redirect_uri=http://localhost`,
-with the client id of UwUMail-Client Business (of UwUMail-Client in a build without
+with the client id of UUMail-Client Business (of UUMail-Client in a build without
 it). The business app lists every permission itself, so the plain admin consent
 page would do as well; the v2 page with the scopes named works for both apps.
 ready to send to whoever runs the tenant. After "Accept" the browser lands on an empty
@@ -288,15 +288,15 @@ matter how verified an app is. That one is not ours to solve.
 
 ### Phones
 
-A phone pauses UwUMail while the browser is in front, so nothing would answer
+A phone pauses UUMail while the browser is in front, so nothing would answer
 on a loopback port. On Android and iOS the engine is told
-`Engine::use_oauth_app_link("app.uwumail://oauth")`, and Microsoft sends the
+`Engine::use_oauth_app_link("app.uumail://oauth")`, and Microsoft sends the
 browser there instead:
 
 - **Android**: `AndroidManifest.xml` has an intent filter for
-  `app.uwumail://oauth`; `Launch.kt` passes the URL to `Engine::finish_sign_in`.
-- **iOS**: `Info.ios.plist` registers the URL scheme `app.uwumail`
-  (`CFBundleURLTypes`); Safari asks once whether to open UwUMail, and
+  `app.uumail://oauth`; `Launch.kt` passes the URL to `Engine::finish_sign_in`.
+- **iOS**: `Info.ios.plist` registers the URL scheme `app.uumail`
+  (`CFBundleURLTypes`); Safari asks once whether to open UUMail, and
   `ios.rs` hands the opened URL (`RunEvent::Opened`) to `Engine::finish_sign_in`.
 
 `finish_sign_in` only accepts that link and hands it to the sign-in that is
@@ -309,7 +309,7 @@ the admin consent page after a refused company sign-in.
 
 Google's desktop clients only take a loopback redirect, never an app link, so
 Google keeps the loopback on phones too (`oauth::takes_app_link`). On Android
-that works while UwUMail keeps running behind the browser; iOS usually pauses
+that works while UUMail keeps running behind the browser; iOS usually pauses
 the app too soon, so Gmail on the iPhone is best added with an app password.
 
 ## Google
@@ -319,7 +319,7 @@ the app too soon, so Gmail on the iPhone is best added with an app password.
 2. **APIs & Services → Library**: search **Google Calendar API** → **Enable**.
    Back to the Library, search **People API** → **Enable**. Without these two,
    mail works but calendars and contacts answer "API not enabled", which
-   UwUMail shows as a hint to this page.
+   UUMail shows as a hint to this page.
 3. **Google Auth Platform** (formerly *APIs & Services → OAuth consent
    screen*) → **Get started**: app name, support email, audience
    **External**, contact email, agree, **Create**.
@@ -334,8 +334,8 @@ the app too soon, so Gmail on the iPhone is best added with an app password.
    address that may sign in while the app is in *Testing*.
 6. **Google Auth Platform → Clients → Create client → Desktop app** → name it
    → **Create**.
-7. Copy client id and secret into `UWUMAIL_GOOGLE_CLIENT_ID` and
-   `UWUMAIL_GOOGLE_CLIENT_SECRET`.
+7. Copy client id and secret into `UUMAIL_GOOGLE_CLIENT_ID` and
+   `UUMAIL_GOOGLE_CLIENT_SECRET`.
 
 While the app is in *Testing*, only up to 100 listed test users can sign in,
 and Google lets their refresh tokens expire after seven days, after which
@@ -349,7 +349,7 @@ regular password flow.
 
 Google has one token for everything. Calendars come from Calendar API v3
 (recurring events expanded with `singleEvents=true`, the "Birthdays" calendar
-of the contacts left out, since UwUMail makes its own), contacts from the
+of the contacts left out, since UUMail makes its own), contacts from the
 People API as one address book ("Contacts"; contact labels aren't separate
 address books). Gmail accounts added before calendars and contacts were asked
 for get the same "Sign in again" hint as Microsoft ones.

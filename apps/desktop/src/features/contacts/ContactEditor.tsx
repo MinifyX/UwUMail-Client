@@ -88,7 +88,7 @@ function EditorDialog({ request, onClose }: { request: ContactEditorRequest | nu
   };
 
   const reminders = form.reminders ?? contact?.reminders ?? [];
-  // Reminders ring from a UwUMail server's birthdays calendar; other mailboxes have none to ring them.
+  // Reminders ring from a UUMail server's birthdays calendar; other mailboxes have none to ring them.
   const accountId = contact?.accountId ?? books.find((book) => book.id === bookId)?.accountId;
   const remindable = birthdayFeatures.some((features) => features.accountId === accountId && features.server);
 

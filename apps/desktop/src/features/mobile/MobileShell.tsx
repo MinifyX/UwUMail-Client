@@ -124,7 +124,7 @@ function AccountSheet({
 }
 
 /**
- * UwUMail on a phone: tabs for mail, calendar, contacts and the settings. The mail tab starts with
+ * UUMail on a phone: tabs for mail, calendar, contacts and the settings. The mail tab starts with
  * the mailbox overview and pushes the list and the conversation on top of it; there is no drawer.
  */
 export function MobileShell() {

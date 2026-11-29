@@ -277,7 +277,7 @@ function RuleSummary({ accountId, rule }: { accountId: string; rule: MailRule })
   );
 }
 
-/** A script somebody wrote or changed outside UwUMail: shown as text, checked by the server before it's saved. */
+/** A script somebody wrote or changed outside UUMail: shown as text, checked by the server before it's saved. */
 function ForeignScript({
   accountId,
   text,

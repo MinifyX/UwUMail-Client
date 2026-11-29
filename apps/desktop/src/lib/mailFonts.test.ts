@@ -77,7 +77,7 @@ describe("sender fonts in HTML mail", () => {
 
   it("sets the variables for both choices", () => {
     expect(fontVariables("uwu", "replace")).toBe(
-      '--uwu-font:"uwu-mail-font", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;--uwu-serif:var(--uwu-font);--uwu-sans:var(--uwu-font)',
+      '--uwu-font:"uumail-font", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;--uwu-serif:var(--uwu-font);--uwu-sans:var(--uwu-font)',
     );
     // Keeping the sender's fonts: --uwu-serif stays undefined, so var() falls back to what was written.
     expect(fontVariables("system", "keep")).toMatch(/^--uwu-font:system-ui, [^;]*$/);

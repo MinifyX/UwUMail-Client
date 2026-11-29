@@ -433,12 +433,12 @@ export class TauriBackend implements Backend {
     return call<string | null>("device_name");
   }
 
-  uwumailLoginAvailable(accountId: string) {
-    return call<boolean>("uwumail_login_available", { accountId });
+  uumailLoginAvailable(accountId: string) {
+    return call<boolean>("uumail_login_available", { accountId });
   }
 
-  uwumailSignInAgain(accountId: string, name: string) {
-    return call<Account>("uwumail_sign_in_again", { accountId, name });
+  uumailSignInAgain(accountId: string, name: string) {
+    return call<Account>("uumail_sign_in_again", { accountId, name });
   }
 
   syncNow(accountId?: string) {
@@ -874,7 +874,7 @@ export class TauriBackend implements Backend {
     return call<boolean>("open_attachment", { attachmentId });
   }
 
-  // On Android this saves to Downloads/UwUMail, elsewhere a native dialog asks where.
+  // On Android this saves to Downloads/UUMail, elsewhere a native dialog asks where.
   saveMessage(messageId: string) {
     return call<boolean>("save_message", { messageId });
   }

@@ -121,7 +121,7 @@ describe("a mailbox's calendar settings", () => {
 
   it("offers no address where CalDAV can't help", async () => {
     const { unmount } = renderBlock(account("uwu", "password", "jmap"));
-    expect(await screen.findByText("UwUMail server")).toBeTruthy();
+    expect(await screen.findByText("UUMail server")).toBeTruthy();
     expect(screen.queryByLabelText("CalDAV address")).toBeNull();
     unmount();
 

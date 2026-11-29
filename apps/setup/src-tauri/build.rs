@@ -1,7 +1,7 @@
-//! Packs the UwUMail app into the setup executable.
+//! Packs the UUMail app into the setup executable.
 //!
-//! `UWUMAIL_SETUP_PAYLOAD` points at the built app (`pnpm build:setup` sets it):
-//! on Windows `uwumail-desktop.exe`, on macOS `UwUMail.app` and on Linux the
+//! `UUMAIL_SETUP_PAYLOAD` points at the built app (`pnpm build:setup` sets it):
+//! on Windows `uumail-desktop.exe`, on macOS `UUMail.app` and on Linux the
 //! unpacked AppImage folder. A folder goes in as a tar, keeping file modes and
 //! links. Without the variable the setup still builds, but can't install
 //! anything, which is enough for checks and working on its UI.
@@ -37,9 +37,9 @@ fn pack(path: &Path) -> Vec<u8> {
 }
 
 fn main() {
-    println!("cargo:rerun-if-env-changed=UWUMAIL_SETUP_PAYLOAD");
+    println!("cargo:rerun-if-env-changed=UUMAIL_SETUP_PAYLOAD");
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR is set")).join("payload.zst");
-    match std::env::var_os("UWUMAIL_SETUP_PAYLOAD").filter(|path| !path.is_empty()) {
+    match std::env::var_os("UUMAIL_SETUP_PAYLOAD").filter(|path| !path.is_empty()) {
         Some(path) => {
             let path = Path::new(&path);
             println!("cargo:rerun-if-changed={}", path.display());
@@ -52,11 +52,11 @@ fn main() {
             std::io::Write::write_all(&mut encoder, &app).expect("compressing the app");
             let packed = encoder.finish().expect("compressing the app");
             std::fs::write(&out, packed).expect("writing the payload");
-            println!("cargo:rustc-env=UWUMAIL_SETUP_PAYLOAD_SIZE={}", app.len());
+            println!("cargo:rustc-env=UUMAIL_SETUP_PAYLOAD_SIZE={}", app.len());
         }
         None => {
             std::fs::write(&out, []).expect("writing the empty payload");
-            println!("cargo:rustc-env=UWUMAIL_SETUP_PAYLOAD_SIZE=0");
+            println!("cargo:rustc-env=UUMAIL_SETUP_PAYLOAD_SIZE=0");
         }
     }
     // The setup usually runs from Downloads, next to whatever else was downloaded:

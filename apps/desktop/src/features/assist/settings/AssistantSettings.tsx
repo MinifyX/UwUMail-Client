@@ -32,7 +32,7 @@ import { ProviderSettings } from "./ProviderSettings";
 import { UsageSettings } from "./UsageSettings";
 
 /**
- * Settings → Assistant: one section per UwUMail account whose server has the assistant, and one
+ * Settings → Assistant: one section per UUMail account whose server has the assistant, and one
  * for this device (the providers set up here, for every other mailbox). Each says which provider
  * and model each feature uses, the own providers, the labels and whether they are set by
  * themselves, and what was used. Hidden without any assistant.
@@ -70,7 +70,7 @@ export function AssistantSettings() {
   );
 }
 
-/** Everything of one scope: a UwUMail server's assistant, or this device's providers. */
+/** Everything of one scope: a UUMail server's assistant, or this device's providers. */
 function ScopeSettings({ scope, name }: { scope: AssistScope; name: string }) {
   const { t } = useT();
   const options = scope.options;
@@ -111,7 +111,7 @@ function useSaveSettings() {
 }
 
 /**
- * This device's other mailboxes may use a UwUMail server's assistant instead of providers set up
+ * This device's other mailboxes may use a UUMail server's assistant instead of providers set up
  * here, when that server allows it. Off until chosen: their mail then goes to that server.
  */
 export function ServerAssistSetting({ servers }: { servers: string[] }) {
@@ -341,7 +341,7 @@ export function ConsentSettings() {
     queryFn: () => backend().assistConsents(),
   });
   const nameOf = (consent: { kind: string; name: string }) =>
-    consent.kind === "uwumailServer" ? t("assist.consent.settings.server", { name: consent.name }) : consent.name;
+    consent.kind === "uumailServer" ? t("assist.consent.settings.server", { name: consent.name }) : consent.name;
   const revoke = (destination: string, name: string) =>
     void backend()
       .revokeAssistConsent(destination)

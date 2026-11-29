@@ -35,7 +35,7 @@ interface SampleThread {
   messages: SampleMessage[];
 }
 
-export const ME_PRIVATE: Address = { name: "Mini", email: "mini@uwumail.example" };
+export const ME_PRIVATE: Address = { name: "Mini", email: "mini@uumail.example" };
 export const ME_STUDIO: Address = { name: "Mini", email: "mini@pixelstudio.example" };
 /** The studio's shared mailbox, opened with Mini's Microsoft sign-in. */
 export const ME_TEAM: Address = { name: "Pixel Studio Team", email: "team@pixelstudio.example" };
@@ -52,7 +52,7 @@ const linkLab: Address = { name: "Link-Labor", email: "labor@linklabor.example" 
 
 /** A Teams meeting link inside a Microsoft Safe Link, as Exchange Online sends it. */
 const TEAMS_JOIN = `https://eur01.safelinks.protection.outlook.com/?url=${encodeURIComponent(
-  "https://teams.microsoft.com/l/meetup-join/19%3ameeting_UwUDemo%40thread.v2/0?context=%7b%7d",
+  "https://teams.microsoft.com/l/meetup-join/19%3ameeting_UUMailDemo%40thread.v2/0?context=%7b%7d",
 )}&data=05%7C02%7Cdemo&reserved=0`;
 
 function teamsInvite(lang: Lang) {
@@ -265,10 +265,10 @@ export const SAMPLE_THREADS: SampleThread[] = [
         body: p(
           '<div style="font-family:sans-serif;max-width:520px"><img src="https://tracking.pixelparts.example/open.gif" width="1" height="1" alt=""><h2 style="color:#333">Gute Nachrichten!</h2><p>Deine Tastatur-Keycaps <b>„Bubblegum“</b> wurden verschickt und kommen voraussichtlich <b>Donnerstag</b> an.</p><img src="' +
             demoBanner("Bubblegum ist unterwegs", "Danke für deine Bestellung bei Pixel Parts!") +
-            '" width="480" alt="Pixel Parts"><p><a href="https://pixelparts.example/track/UWU-2048" style="background:#222;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Sendung verfolgen</a></p><img src="https://cdn.pixelparts.example/keycaps.jpg" width="480" alt="Keycaps"><p style="color:#555">Passt auch dazu:</p><table role="presentation"><tr><td><img src="https://cdn.pixelparts.example/mint.jpg" width="150" alt="Mint"></td><td><img src="https://cdn.pixelparts.example/lilac.jpg" width="150" alt="Flieder"></td><td><img src="https://cdn.pixelparts.example/sunset.jpg" width="150" alt="Sonnenuntergang"></td></tr></table></div>',
+            '" width="480" alt="Pixel Parts"><p><a href="https://pixelparts.example/track/UU-2048" style="background:#222;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Sendung verfolgen</a></p><img src="https://cdn.pixelparts.example/keycaps.jpg" width="480" alt="Keycaps"><p style="color:#555">Passt auch dazu:</p><table role="presentation"><tr><td><img src="https://cdn.pixelparts.example/mint.jpg" width="150" alt="Mint"></td><td><img src="https://cdn.pixelparts.example/lilac.jpg" width="150" alt="Flieder"></td><td><img src="https://cdn.pixelparts.example/sunset.jpg" width="150" alt="Sonnenuntergang"></td></tr></table></div>',
           '<div style="font-family:sans-serif;max-width:520px"><img src="https://tracking.pixelparts.example/open.gif" width="1" height="1" alt=""><h2 style="color:#333">Good news!</h2><p>Your <b>"Bubblegum"</b> keycaps have shipped and should arrive on <b>Thursday</b>.</p><img src="' +
             demoBanner("Bubblegum is on its way", "Thanks for ordering from Pixel Parts!") +
-            '" width="480" alt="Pixel Parts"><p><a href="https://pixelparts.example/track/UWU-2048" style="background:#222;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Track package</a></p><img src="https://cdn.pixelparts.example/keycaps.jpg" width="480" alt="Keycaps"><p style="color:#555">Goes well with:</p><table role="presentation"><tr><td><img src="https://cdn.pixelparts.example/mint.jpg" width="150" alt="Mint"></td><td><img src="https://cdn.pixelparts.example/lilac.jpg" width="150" alt="Lilac"></td><td><img src="https://cdn.pixelparts.example/sunset.jpg" width="150" alt="Sunset"></td></tr></table></div>',
+            '" width="480" alt="Pixel Parts"><p><a href="https://pixelparts.example/track/UU-2048" style="background:#222;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Track package</a></p><img src="https://cdn.pixelparts.example/keycaps.jpg" width="480" alt="Keycaps"><p style="color:#555">Goes well with:</p><table role="presentation"><tr><td><img src="https://cdn.pixelparts.example/mint.jpg" width="150" alt="Mint"></td><td><img src="https://cdn.pixelparts.example/lilac.jpg" width="150" alt="Lilac"></td><td><img src="https://cdn.pixelparts.example/sunset.jpg" width="150" alt="Sunset"></td></tr></table></div>',
         ),
       },
     ],
@@ -340,7 +340,7 @@ export const SAMPLE_THREADS: SampleThread[] = [
       {
         from: finn,
         minutesAgo: 60 * 3,
-        customFolder: "projects-uwumail-bugs",
+        customFolder: "projects-uumail-bugs",
         body: p(
           "Wenn ich einen PDF-Anhang doppelt anklicke, passiert gar nichts. Kannst du dir das mal ansehen?",
           "Double-clicking a PDF attachment does nothing at all. Could you take a look?",
@@ -545,9 +545,9 @@ const CUSTOM_FOLDERS: [string, string | null, string, string][] = [
   ["clients-bright", "clients", "Bright Labs", "Bright Labs"],
   ["clients-bakery", "clients", "Kaffee & Kuchen", "Kaffee & Kuchen"],
   ["projects", null, "Projekte", "Projects"],
-  ["projects-uwumail", "projects", "UwUMail", "UwUMail"],
-  ["projects-uwumail-bugs", "projects-uwumail", "Bugs", "Bugs"],
-  ["projects-uwumail-ideas", "projects-uwumail", "Ideen", "Ideas"],
+  ["projects-uumail", "projects", "UUMail", "UUMail"],
+  ["projects-uumail-bugs", "projects-uumail", "Bugs", "Bugs"],
+  ["projects-uumail-ideas", "projects-uumail", "Ideen", "Ideas"],
 ];
 
 /** A mailbox's folders; `custom` adds the nested ones people make themselves. */
@@ -631,8 +631,8 @@ export function buildMessages(lang: Lang, now = Date.now()): Message[] {
 }
 
 export function welcomeMessage(lang: Lang, id: string): Message {
-  const from: Address = { name: "UwUMail", email: "hello@uwumail.example" };
-  const subject = lang === "de" ? "Willkommen bei UwUMail (◕‿◕✿)" : "Welcome to UwUMail (◕‿◕✿)";
+  const from: Address = { name: "UUMail", email: "hello@uumail.example" };
+  const subject = lang === "de" ? "Willkommen bei UUMail ()" : "Welcome to UUMail ()";
   const text =
     lang === "de"
       ? "Schön, dass du da bist! Das hier ist eine Demo-Mail, sie kam gerade frisch rein. Probier mal die Tastenkürzel aus: c zum Schreiben, / zum Suchen."

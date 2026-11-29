@@ -25,8 +25,8 @@ describe("buildFolderTree", () => {
     const tree = buildFolderTree([
       folder("Trash", { role: "trash" }),
       folder("Projekte"),
-      folder("Bugs", { parentId: "UwUMail" }),
-      folder("UwUMail", { parentId: "Projekte" }),
+      folder("Bugs", { parentId: "UUMail" }),
+      folder("UUMail", { parentId: "Projekte" }),
       folder("Kunden 10"),
       folder("Kunden 2"),
       folder("Inbox", { role: "inbox" }),
@@ -39,7 +39,7 @@ describe("buildFolderTree", () => {
       "Kunden 2",
       "Kunden 10",
       "Projekte",
-      "  UwUMail",
+      "  UUMail",
       "    Bugs",
       "Spam",
       "Trash",
@@ -49,8 +49,8 @@ describe("buildFolderTree", () => {
   it("adds up unread mail of subfolders for collapsed parents", () => {
     const [projekte] = buildFolderTree([
       folder("Projekte", { unread: 1 }),
-      folder("UwUMail", { parentId: "Projekte", unread: 2 }),
-      folder("Bugs", { parentId: "UwUMail", unread: 3 }),
+      folder("UUMail", { parentId: "Projekte", unread: 2 }),
+      folder("Bugs", { parentId: "UUMail", unread: 3 }),
     ]);
     expect(projekte!.unreadInside).toBe(6);
     expect(projekte!.children[0]!.unreadInside).toBe(5);

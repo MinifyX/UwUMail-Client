@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Button, Icon, IconButton, type IconProps, ICONS, Segmented, Select, Toggle, Wordmark } from "@uwusuite/design";
+import { Button, Icon, IconButton, type IconProps, ICONS, Segmented, Select, Toggle } from "@uwusuite/design";
 import { AssistantSettings } from "../assist/settings/AssistantSettings";
 import { LabelsSettings } from "../labels/LabelsSettings";
 import { useAssistScopes } from "../assist/useAssist";
@@ -12,6 +12,7 @@ import type { Account, Protocol } from "@/backend/types";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { LogoSymbol } from "@/components/ui/Logo";
+import { UUMailWordmark } from "@/components/ui/UUMailMark";
 import { i18n, useT } from "@/i18n";
 import { useIsPhone } from "@/lib/device";
 import { openLinkNow } from "@/state/links";
@@ -39,7 +40,7 @@ import { nestAccounts, takesSharedMailboxes, useSharedMailboxes } from "@/state/
 import { accountAddress, hiddenFromUnified } from "@/lib/arrangement";
 import { moveAccount, setHiddenFromUnified, topLevel } from "@/state/arrangement";
 import { searchSharedMailboxes } from "../accounts/SharedMailboxDialogs";
-import { signInAgain, UwumailSignInAgainHint } from "../accounts/SignInAgain";
+import { signInAgain, UumailSignInAgainHint } from "../accounts/SignInAgain";
 import { AccountName } from "./AccountName";
 import { AccountCalendar } from "./AccountCalendar";
 import { AccountContacts } from "./AccountContacts";
@@ -300,7 +301,7 @@ function Reading() {
   const settings = useSettings();
   const phone = useIsPhone();
   const client = useQueryClient();
-  // Shared with the UnifiedPush setting: whether UwUMail still keeps its lasting notification.
+  // Shared with the UnifiedPush setting: whether UUMail still keeps its lasting notification.
   const { data: pushStatus } = useQuery({
     queryKey: PUSH_STATUS_KEY,
     queryFn: () => mobile.pushStatus(),
@@ -555,7 +556,7 @@ function Accounts() {
                 </Button>
               </div>
               {account.auth === "password" && account.status.state === "error" && (
-                <UwumailSignInAgainHint account={account} />
+                <UumailSignInAgainHint account={account} />
               )}
               {accounts.length > 1 && (
                 <div className="basis-full border-t border-hairline pt-2.5">
@@ -720,7 +721,7 @@ function UpdateSettings() {
 }
 
 /** PRIVACY.md, as published on the website. */
-const PRIVACY_POLICY = "https://uwu.minifyx.de/uwumail/privacy";
+const PRIVACY_POLICY = "https://uwu.leisurelinux.cc/uumail/privacy";
 
 function About() {
   const { t } = useT();
@@ -729,10 +730,10 @@ function About() {
   const updates = useUpdatesInApp();
   return (
     <div className="flex flex-col items-center gap-4 py-8 text-center">
-      <LogoSymbol className="h-20 w-auto" title="UwUMail" />
+      <LogoSymbol className="h-20 w-auto" title="UUMail" />
       <div>
         <p className="text-[20px]">
-          <Wordmark product="Mail" />
+          <UUMailWordmark />
         </p>
         <p className="text-[13px] text-muted">{t("settings.version", { version: pkg.version })}</p>
       </div>
@@ -744,7 +745,10 @@ function About() {
       )}
       {updates && <UpdateSettings />}
       <div className="flex flex-wrap justify-center gap-2">
-        <Button icon={ICONS.openExternal} onClick={() => void openLinkNow("https://github.com/MinifyX/UwUMail-Client")}>
+        <Button
+          icon={ICONS.openExternal}
+          onClick={() => void openLinkNow("https://github.com/LeisureLinux/UUMail-Client")}
+        >
           {t("settings.source")}
         </Button>
         <Button icon={ICONS.openExternal} onClick={() => void openLinkNow(PRIVACY_POLICY)}>
@@ -764,7 +768,7 @@ export function useSettingsSections() {
   const { data: rulesAccounts = [] } = useMailRulesAccounts();
   // The AI assistant only where one can be set up: a server's, or this device's for other mailboxes.
   const { data: assistScopes = [] } = useAssistScopes();
-  // Masked addresses and the profile picture only for mailboxes on a UwUMail server that has them.
+  // Masked addresses and the profile picture only for mailboxes on a UUMail server that has them.
   const maskedAccounts = useServerAccounts("masked");
   const profileAccounts = useServerAccounts("profile");
   const sections = SECTIONS.filter(

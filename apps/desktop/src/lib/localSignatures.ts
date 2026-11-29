@@ -2,9 +2,9 @@
  * Signatures per domain in the app, on top of lib/domainSignatures (the webmail's rules, kept
  * byte-identical).
  *
- * Addresses a UwUMail server with `urn:uwumail:jmap:signatures` knows follow the server: one
+ * Addresses a UUMail server with `@@URN_UUMAIL@@jmap:signatures` knows follow the server: one
  * signature per domain, for every domain, or per address, which the server hands out with the
- * placeholders filled. Every other address (Gmail, Outlook, IMAP, older UwUMail servers) gets the
+ * placeholders filled. Every other address (Gmail, Outlook, IMAP, older UUMail servers) gets the
  * same idea on this device: a device signature whose `email` is `@domain` is the one for all
  * addresses of that domain, `*` the one for every such domain. Device signatures of a single
  * address stay as they were (several per address, for new mail and for replies) and win over

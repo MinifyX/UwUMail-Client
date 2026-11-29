@@ -12,7 +12,7 @@ export const scheduledKeys = {
 };
 
 /**
- * Mail waiting for its time: this device's outbox and what UwUMail servers hold. Read again when
+ * Mail waiting for its time: this device's outbox and what UUMail servers hold. Read again when
  * the engine says something changed, and now and then for what other devices scheduled.
  */
 export function useScheduledSends() {

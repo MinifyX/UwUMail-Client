@@ -41,7 +41,7 @@ describe("labels in rules", () => {
         'require ["imap4flags"];',
         "",
         "# Shop",
-        'if anyof (anyof (header :is "X-UwUMail-Label" "rechnungen", hasflag "rechnungen"), not anyof (header :is "X-UwUMail-Label" "newsletter", hasflag "newsletter")) {',
+        'if anyof (anyof (header :is "X-UUMail-Label" "rechnungen", hasflag "rechnungen"), not anyof (header :is "X-UUMail-Label" "newsletter", hasflag "newsletter")) {',
         '    addflag "orders-shipping";',
         '    addflag "travel";',
         "}",
@@ -94,9 +94,9 @@ describe("rulesToSieve", () => {
     );
     const lines = script.split("\n");
     expect(lines[0]).toBe(
-      "# Mail rules managed by UwUMail. Edit them in UwUMail; edits made elsewhere switch UwUMail to text mode.",
+      "# Mail rules managed by UUMail. Edit them in UUMail; edits made elsewhere switch UUMail to text mode.",
     );
-    expect(lines[1]!.startsWith('# uwumail-rules: {"v":1,"rules":[')).toBe(true);
+    expect(lines[1]!.startsWith('# uumail-rules: {"v":1,"rules":[')).toBe(true);
     expect(body(script)).toBe(
       [
         'require ["fileinto", "imap4flags", "mailboxid", "copy"];',
@@ -305,7 +305,7 @@ describe("parseRulesScript", () => {
   });
 
   it("calls broken or unexpected JSON foreign instead of throwing", () => {
-    const withData = (data: string) => `# uwumail-rules: ${data}\n`;
+    const withData = (data: string) => `# uumail-rules: ${data}\n`;
     expect(parseRulesScript(withData("{not json")).kind).toBe("foreign");
     expect(parseRulesScript(withData('{"v":2,"rules":[]}')).kind).toBe("foreign");
     expect(parseRulesScript(withData('{"v":1,"rules":[{"id":"x"}]}')).kind).toBe("foreign");

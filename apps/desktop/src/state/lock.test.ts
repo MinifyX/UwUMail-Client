@@ -27,7 +27,7 @@ describe("the app lock timer", () => {
 
   it("doesn't count the phone's unlock screen as leaving", async () => {
     unlock.mockImplementation(async () => {
-      // The unlock screen hides UwUMail and it comes back before the answer arrives.
+      // The unlock screen hides UUMail and it comes back before the answer arrives.
       noteVisibility(false, 0);
       expect(noteVisibility(true, 0)).toBe(false);
       return true;
@@ -41,7 +41,7 @@ describe("the app lock timer", () => {
       noteVisibility(false, 5, Date.now() - 10 * MINUTE);
       return false;
     });
-    // The question goes away while UwUMail is in the background.
+    // The question goes away while UUMail is in the background.
     expect(await confirmIdentity("r", "t", () => false)).toBe(false);
     expect(noteVisibility(true, 5)).toBe(true);
   });

@@ -20,7 +20,7 @@ set -euo pipefail
 
 : "${RUNNER_TEMP:?runs on a GitHub runner}"
 : "${GITHUB_ENV:?runs on a GitHub runner}"
-keychain="$RUNNER_TEMP/uwumail-signing.keychain-db"
+keychain="$RUNNER_TEMP/uumail-signing.keychain-db"
 keys="$RUNNER_TEMP/private_keys"
 
 case "${1:-}" in

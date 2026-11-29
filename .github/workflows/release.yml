@@ -10,15 +10,15 @@ name: Release
 #   - the Windows setups (x64 and ARM), the universal macOS setup, and for Linux
 #     x64 and arm64 the .deb, the .rpm and the portable folder, built and
 #     smoke-tested by the desktop workflow for the commit's push to main,
-#   - the files only the in-app updater downloads (UwUMail-update-…),
+#   - the files only the in-app updater downloads (UUMail-update-…),
 #   - the Android APK the Android workflow built, signed and smoke-tested for
 #     the push of this tag with the release key,
 #   - the unsigned iPhone IPA the iOS workflow built and tried in the simulator,
 # then updates the feeds on the `updates` branch that installed apps check,
-# and the AUR package uwumail-bin.
+# and the AUR package uumail-bin.
 #
 # Installed apps only take an update whose signature names the versioned file
-# they expect (UwUMail-Setup-0.4.0.exe, ...). The signature covers the bytes and
+# they expect (UUMail-Setup-0.4.0.exe, ...). The signature covers the bytes and
 # that name, not the address, so each update file is signed as a copy under its
 # versioned name and published under its stable one (scripts/release-feeds.mjs).
 #
@@ -45,7 +45,7 @@ permissions:
   contents: read
 
 env:
-  # The certificate every released UwUMail APK is signed with, as in android.yml (CI builds use another).
+  # The certificate every released UUMail APK is signed with, as in android.yml (CI builds use another).
   APK_CERTIFICATE_SHA256: de1cd496582140c9004e05ff087656cdb0b0f575a98dc664e809b5f9b510e301
 
 jobs:
@@ -150,7 +150,7 @@ jobs:
           # Nothing from a cache that other runs wrote.
           package-manager-cache: false
       # Only for the Tauri CLI, pinned by the lockfile. No install script runs on this runner.
-      - run: pnpm install --frozen-lockfile --ignore-scripts --filter @uwumail/desktop
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter @uumail/desktop
       # Each artifact by its exact name into a folder of its own; scripts/release-files.mjs then takes
       # exactly the files each one is meant to hold, so no build can swap in another one's setup.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -221,7 +221,7 @@ jobs:
           while read -r platform asset versioned; do
             echo "▸ $asset for $platform, signed as $versioned"
             cp "files/$asset" "signing/$versioned"
-            pnpm --filter @uwumail/desktop exec tauri signer sign "$GITHUB_WORKSPACE/signing/$versioned"
+            pnpm --filter @uumail/desktop exec tauri signer sign "$GITHUB_WORKSPACE/signing/$versioned"
             mv "signing/$versioned.sig" files/
             rm "signing/$versioned"
           done < "$RUNNER_TEMP/names.txt"
@@ -270,7 +270,7 @@ jobs:
                 echo "::error::The iOS build for this commit ended with '$conclusion': $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
                 exit 1
               fi
-              gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "UwUMail-iOS-$GITHUB_SHA" --dir ios
+              gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "UUMail-iOS-$GITHUB_SHA" --dir ios
               exit 0
             fi
             sleep 30
@@ -282,16 +282,16 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           shopt -s nullglob
-          ipas=(ios/UwUMail-"$VERSION"-*-unsigned.ipa)
+          ipas=(ios/UUMail-"$VERSION"-*-unsigned.ipa)
           [ "${#ipas[@]}" = 1 ] || { echo "::error::Expected one IPA for $VERSION, found: $(ls ios)"; exit 1; }
           mkdir ipa
-          mv "${ipas[0]}" "ipa/UwUMail-ios.ipa"
-          unzip -l "ipa/UwUMail-ios.ipa" | grep -q 'Payload/.*\.app/Info.plist' \
+          mv "${ipas[0]}" "ipa/UUMail-ios.ipa"
+          unzip -l "ipa/UUMail-ios.ipa" | grep -q 'Payload/.*\.app/Info.plist' \
             || { echo "::error::The IPA holds no app"; exit 1; }
       # What scripts/artifact-digest.mjs computes for one file, without a checkout here.
       - name: Digest for publishing
         id: digest
-        run: echo "digest=$(cd ipa && sha256sum UwUMail-ios.ipa | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        run: echo "digest=$(cd ipa && sha256sum UUMail-ios.ipa | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-ios
@@ -331,7 +331,7 @@ jobs:
                 echo "::error::The Android build for this commit ended with '$conclusion': $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
                 exit 1
               fi
-              gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "UwUMail-Android-$GITHUB_SHA" --dir apk
+              gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "UUMail-Android-$GITHUB_SHA" --dir apk
               exit 0
             fi
             sleep 30
@@ -344,21 +344,21 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           shopt -s nullglob
-          apks=(apk/UwUMail-"$VERSION"-*.apk)
+          apks=(apk/UUMail-"$VERSION"-*.apk)
           [ "${#apks[@]}" = 1 ] || { echo "::error::Expected one APK for $VERSION, found: $(ls apk)"; exit 1; }
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
           "$tools/apksigner" verify --print-certs "${apks[0]}" > certs.txt
           grep -qi "certificate SHA-256 digest: $APK_CERTIFICATE_SHA256" certs.txt \
-            || { echo "::error::The APK isn't signed with UwUMail's certificate"; exit 1; }
+            || { echo "::error::The APK isn't signed with UUMail's certificate"; exit 1; }
           # The release name; the app checks the download by the SHA-256 in its feed.
           mkdir release
-          mv "${apks[0]}" release/UwUMail-android.apk
-          echo "digest=$(cd release && sha256sum UwUMail-android.apk | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          mv "${apks[0]}" release/UUMail-android.apk
+          echo "digest=$(cd release && sha256sum UUMail-android.apk | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-android
           if-no-files-found: error
-          path: release/UwUMail-android.apk
+          path: release/UUMail-android.apk
 
   publish:
     name: Publish
@@ -462,32 +462,32 @@ jobs:
       - name: Check the APK
         run: |
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
-          "$tools/apksigner" verify --print-certs files/UwUMail-android.apk > "$RUNNER_TEMP/certs.txt"
+          "$tools/apksigner" verify --print-certs files/UUMail-android.apk > "$RUNNER_TEMP/certs.txt"
           grep -qi "certificate SHA-256 digest: $APK_CERTIFICATE_SHA256" "$RUNNER_TEMP/certs.txt" \
-            || { echo "::error::The APK isn't signed with UwUMail's certificate"; exit 1; }
+            || { echo "::error::The APK isn't signed with UUMail's certificate"; exit 1; }
 
       # Checks every updater signature against the key the apps carry, before anything is published.
       - name: Write the update feeds
-        run: node scripts/release-feeds.mjs "$VERSION" "$RUNNER_TEMP/new-feeds" --desktop files --apk files/UwUMail-android.apk
+        run: node scripts/release-feeds.mjs "$VERSION" "$RUNNER_TEMP/new-feeds" --desktop files --apk files/UUMail-android.apk
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           files=(
-            UwUMail-windows-x64-setup.exe
-            UwUMail-windows-arm64-setup.exe
-            UwUMail-macos-universal.dmg
-            UwUMail-linux-x64.deb
-            UwUMail-linux-arm64.deb
-            UwUMail-linux-x64.rpm
-            UwUMail-linux-arm64.rpm
-            UwUMail-linux-x64-portable.tar.gz
-            UwUMail-linux-arm64-portable.tar.gz
-            UwUMail-android.apk
-            UwUMail-ios.ipa
+            UUMail-windows-x64-setup.exe
+            UUMail-windows-arm64-setup.exe
+            UUMail-macos-universal.dmg
+            UUMail-linux-x64.deb
+            UUMail-linux-arm64.deb
+            UUMail-linux-x64.rpm
+            UUMail-linux-arm64.rpm
+            UUMail-linux-x64-portable.tar.gz
+            UUMail-linux-arm64-portable.tar.gz
+            UUMail-android.apk
+            UUMail-ios.ipa
             # For the in-app updater only.
-            UwUMail-update-macos-universal
-            UwUMail-update-linux-x64.AppImage
+            UUMail-update-macos-universal
+            UUMail-update-linux-x64.AppImage
           )
           # Checksums for everyone who downloads a file by hand.
           (cd files && sha256sum "${files[@]}" > SHA256SUMS.txt)
@@ -499,19 +499,19 @@ jobs:
 
           | | |
           | --- | --- |
-          | Windows (x64) | `UwUMail-windows-x64-setup.exe` |
-          | Windows on ARM | `UwUMail-windows-arm64-setup.exe` |
-          | macOS (Intel & Apple chip) | `UwUMail-macos-universal.dmg` |
-          | Ubuntu / Debian | `UwUMail-linux-x64.deb` · ARM: `UwUMail-linux-arm64.deb` |
-          | Fedora / openSUSE | `UwUMail-linux-x64.rpm` · ARM: `UwUMail-linux-arm64.rpm` |
+          | Windows (x64) | `UUMail-windows-x64-setup.exe` |
+          | Windows on ARM | `UUMail-windows-arm64-setup.exe` |
+          | macOS (Intel & Apple chip) | `UUMail-macos-universal.dmg` |
+          | Ubuntu / Debian | `UUMail-linux-x64.deb` · ARM: `UUMail-linux-arm64.deb` |
+          | Fedora / openSUSE | `UUMail-linux-x64.rpm` · ARM: `UUMail-linux-arm64.rpm` |
           | Arch Linux | @ARCH_ROW@ |
-          | Linux portable | `UwUMail-linux-x64-portable.tar.gz` · ARM: `UwUMail-linux-arm64-portable.tar.gz` |
-          | Android | `UwUMail-android.apk` |
-          | iPhone | `UwUMail-ios.ipa` (sideload with AltStore or Sideloadly, own Apple ID; push notifications limited) |
+          | Linux portable | `UUMail-linux-x64-portable.tar.gz` · ARM: `UUMail-linux-arm64-portable.tar.gz` |
+          | Android | `UUMail-android.apk` |
+          | iPhone | `UUMail-ios.ipa` (sideload with AltStore or Sideloadly, own Apple ID; push notifications limited) |
 
-          **macOS:** UwUMail has no Apple developer ID, so macOS blocks the setup the first time.
+          **macOS:** UUMail has no Apple developer ID, so macOS blocks the setup the first time.
           Open it once, then *System Settings → Privacy & Security → Open Anyway*. /
-          UwUMail hat keine Apple-Entwickler-ID, macOS blockiert das Setup beim ersten Start. Einmal öffnen,
+          UUMail hat keine Apple-Entwickler-ID, macOS blockiert das Setup beim ersten Start. Einmal öffnen,
           dann *Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen*.
 
           **iPhone:** the IPA is unsigned and only installs through a sideloading tool such as Sideloadly
@@ -522,22 +522,22 @@ jobs:
           folder doesn't. / Die .deb und .rpm aktualisieren sich selbst (mit Administrator-Passwort), der
           portable Ordner nicht.
 
-          The `UwUMail-update-…` files are for the updater inside UwUMail; you don't need them. /
-          Die `UwUMail-update-…`-Dateien holt sich UwUMail für seine Updates, du brauchst sie nicht.
+          The `UUMail-update-…` files are for the updater inside UUMail; you don't need them. /
+          Die `UUMail-update-…`-Dateien holt sich UUMail für seine Updates, du brauchst sie nicht.
 
           `SHA256SUMS.txt` lists the checksum of every file. / `SHA256SUMS.txt` enthält die Prüfsumme jeder Datei.
           EOF
           # The AUR package only once it exists there; AUR registration can be closed for a while.
-          if curl -fsSg --max-time 15 'https://aur.archlinux.org/rpc/v5/info?arg[]=uwumail-bin' | jq -e '.resultcount > 0' > /dev/null; then
-            arch_row='AUR: `yay -S uwumail-bin`'
+          if curl -fsSg --max-time 15 'https://aur.archlinux.org/rpc/v5/info?arg[]=uumail-bin' | jq -e '.resultcount > 0' > /dev/null; then
+            arch_row='AUR: `yay -S uumail-bin`'
           else
-            arch_row='`UwUMail-linux-x64-portable.tar.gz` (AUR: `uwumail-bin` coming / folgt)'
+            arch_row='`UUMail-linux-x64-portable.tar.gz` (AUR: `uumail-bin` coming / folgt)'
           fi
           sed -i "s|@ARCH_ROW@|$arch_row|" "$RUNNER_TEMP/notes.md"
           flags=(--latest)
           case "$VERSION" in *-*) flags=(--prerelease) ;; esac
           gh release create "v$VERSION" "${files[@]/#/files/}" files/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "UwUMail $VERSION" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "UUMail $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -548,10 +548,10 @@ jobs:
         working-directory: feeds
         run: |
           cp "$RUNNER_TEMP"/new-feeds/*.json .
-          git config user.name "UwUMail Release"
+          git config user.name "UUMail Release"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -- *.json
-          git commit -m "UwUMail $VERSION"
+          git commit -m "UUMail $VERSION"
           git push origin HEAD:updates
 
   aur:
@@ -571,7 +571,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Update uwumail-bin
+      - name: Update uumail-bin
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           # aur.archlinux.org's host key, as the AUR's home page lists its fingerprint
@@ -579,7 +579,7 @@ jobs:
           AUR_HOST_KEY: aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN
         run: |
           if [ -z "$AUR_SSH_PRIVATE_KEY" ]; then
-            echo "::notice::No AUR_SSH_PRIVATE_KEY secret, so uwumail-bin isn't updated. Once the AUR account and its key exist, add the key as that secret."
+            echo "::notice::No AUR_SSH_PRIVATE_KEY secret, so uumail-bin isn't updated. Once the AUR account and its key exist, add the key as that secret."
             exit 0
           fi
           install -d -m 700 ~/.ssh
@@ -587,14 +587,14 @@ jobs:
           chmod 600 ~/.ssh/aur
           printf '%s\n' "$AUR_HOST_KEY" > ~/.ssh/known_hosts
           export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
-          git clone ssh://aur@aur.archlinux.org/uwumail-bin.git "$RUNNER_TEMP/aur"
+          git clone ssh://aur@aur.archlinux.org/uumail-bin.git "$RUNNER_TEMP/aur"
           node scripts/aur.mjs "$VERSION" "$RUNNER_TEMP/aur"
           cd "$RUNNER_TEMP/aur"
           git add PKGBUILD .SRCINFO
           if git diff --cached --quiet; then
-            echo "uwumail-bin is already at $VERSION"
+            echo "uumail-bin is already at $VERSION"
             exit 0
           fi
-          git -c user.name="UwUMail Release" -c user.email="github-actions[bot]@users.noreply.github.com" \
-            commit -m "UwUMail $VERSION"
+          git -c user.name="UUMail Release" -c user.email="github-actions[bot]@users.noreply.github.com" \
+            commit -m "UUMail $VERSION"
           git push origin HEAD:master

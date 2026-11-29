@@ -13,7 +13,7 @@ import { useT } from "@/i18n";
 import { useIsPhone } from "@/lib/device";
 import { type Toast, useToasts } from "@/state/toasts";
 
-// Most of UwUMail's notes are about a mail (archived, sent, moved), so "info" shows the envelope.
+// Most of UUMail's notes are about a mail (archived, sent, moved), so "info" shows the envelope.
 const TONE_ICONS = { info: ICONS.mail, success: ICONS.success, error: ICONS.error } as const;
 
 function toastIcon(item: Toast) {
