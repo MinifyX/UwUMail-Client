@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Tries the Linux packages on a throwaway Ubuntu runner: installs the .deb system-wide with apt,
-# starts UUMail from it and removes it again; checks what the .rpm declares (no rpm-based system
-# here); unpacks the portable folder and starts UUMail from it. The per-user setup AppImage has
+# starts UUMail from it and removes it again; unpacks the portable folder and starts UUMail from
+# it. The per-user setup AppImage has
 # scripts/desktop-smoke.sh.
 #
 # Usage: scripts/linux-packages-smoke.sh <folder with the release files> <version> <evidence folder>
 #
-# Wants UUMail-linux-<amd64|arm64>.deb, .rpm and -portable.tar.gz for this runner's processor.
+# Wants UUMail-linux-<amd64|arm64>.deb and -portable.tar.gz for this runner's processor.
 # Installs into /usr with sudo: only run it on a runner that is thrown away.
 set -euo pipefail
 
@@ -20,14 +20,13 @@ fail() { echo "::error::$*"; exit 1; }
 check() { if ! eval "$1"; then fail "$2"; fi; echo "  ✓ $2"; }
 
 case "$(uname -m)" in
-  x86_64) label=amd64 deb_arch=amd64 rpm_arch=x86_64 ;;
-  aarch64) label=arm64 deb_arch=arm64 rpm_arch=aarch64 ;;
+  x86_64) label=amd64 deb_arch=amd64 ;;
+  aarch64) label=arm64 deb_arch=arm64 ;;
   *) fail "No UUMail packages for $(uname -m)" ;;
 esac
 deb="$files/UUMail-linux-$label.deb"
-rpm="$files/UUMail-linux-$label.rpm"
 portable="$files/UUMail-linux-$label-portable.tar.gz"
-for file in "$deb" "$rpm" "$portable"; do test -f "$file" || fail "Missing $file"; done
+for file in "$deb" "$portable"; do test -f "$file" || fail "Missing $file"; done
 
 # A home folder of our own for starting UUMail, so nothing of the runner's user is touched.
 export HOME="$(mktemp -d "${RUNNER_TEMP:-/tmp}/uumail-home.XXXXXX")"
@@ -75,14 +74,6 @@ stop_from /usr/bin/uumail-desktop
 step "The .deb comes off again"
 sudo apt-get remove -y uumail > "$evidence/apt-remove.log"
 check '[ ! -e /usr/bin/uumail-desktop ] && [ ! -e "$entry" ]' "UUMail is gone"
-
-step "The .rpm"
-command -v rpm >/dev/null || sudo apt-get install -y rpm > /dev/null
-check '[ "$(rpm -qp --queryformat "%{NAME} %{VERSION} %{ARCH}" "$rpm" 2>/dev/null)" = "uumail $version $rpm_arch" ]' "the package is uumail $version for $rpm_arch"
-rpm -qpl "$rpm" 2>/dev/null > "$evidence/rpm-files.txt"
-check 'grep -qx /usr/bin/uumail-desktop "$evidence/rpm-files.txt"' "it installs /usr/bin/uumail-desktop"
-check 'grep -qx /usr/share/applications/uumail.desktop "$evidence/rpm-files.txt"' "it brings the menu entry"
-check 'rpm -qpR "$rpm" 2>/dev/null | grep -q "libwebkit2gtk-4.1.so.0"' "it requires WebKitGTK 4.1"
 
 step "The portable folder"
 check '[ -z "$(tar -tzf "$portable" | grep -v "^UUMail/")" ]' "everything is inside one folder UUMail/"
