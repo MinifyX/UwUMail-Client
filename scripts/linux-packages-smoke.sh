@@ -6,7 +6,7 @@
 #
 # Usage: scripts/linux-packages-smoke.sh <folder with the release files> <version> <evidence folder>
 #
-# Wants UUMail-linux-<x64|arm64>.deb, .rpm and -portable.tar.gz for this runner's processor.
+# Wants UUMail-linux-<amd64|arm64>.deb, .rpm and -portable.tar.gz for this runner's processor.
 # Installs into /usr with sudo: only run it on a runner that is thrown away.
 set -euo pipefail
 
@@ -20,7 +20,7 @@ fail() { echo "::error::$*"; exit 1; }
 check() { if ! eval "$1"; then fail "$2"; fi; echo "  ✓ $2"; }
 
 case "$(uname -m)" in
-  x86_64) label=x64 deb_arch=amd64 rpm_arch=x86_64 ;;
+  x86_64) label=amd64 deb_arch=amd64 rpm_arch=x86_64 ;;
   aarch64) label=arm64 deb_arch=arm64 rpm_arch=aarch64 ;;
   *) fail "No UUMail packages for $(uname -m)" ;;
 esac

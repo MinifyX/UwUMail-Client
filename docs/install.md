@@ -7,10 +7,8 @@
 | Windows 10/11 (x64) | `UUMail-windows-x64-setup.exe` | `%LOCALAPPDATA%\Programs\UUMail`（可更改） |
 | Windows 11 on ARM | `UUMail-windows-arm64-setup.exe` | `%LOCALAPPDATA%\Programs\UUMail`（可更改） |
 | macOS（Intel 与 Apple 芯片） | `UUMail-macos-universal.dmg` | `~/Applications/UUMail.app` |
-| Ubuntu / Debian | `UUMail-linux-x64.deb` · ARM：`UUMail-linux-arm64.deb` | `/usr`（对所有用户可用） |
-| Fedora / openSUSE | `UUMail-linux-x64.rpm` · ARM：`UUMail-linux-arm64.rpm` | `/usr`（对所有用户可用） |
+| Ubuntu / Debian | `UUMail-linux-amd64.deb` | `/usr`（对所有用户可用） |
 | Arch Linux | AUR：`yay -S uumail-bin` | `/usr`（对所有用户可用） |
-| Linux 便携版 | `UUMail-linux-x64-portable.tar.gz` · ARM：`UUMail-linux-arm64-portable.tar.gz` | 解压到的任意位置 |
 | Android | `UUMail-android.apk` | 参见[路线图](roadmap.md)中的 Android 部分 |
 | iPhone | `UUMail-ios.ipa` | 仅限侧载（AltStore 或 Sideloadly），参见 [ios.md](ios.md) |
 | iPhone、iPad、Mac | TestFlight（App Store 版本） | 目前仅限受邀测试者，参见 [app-store.md](app-store.md) |
@@ -51,18 +49,15 @@ UUMail 没有 Apple 开发者 ID（这需要每年 99 美元，而这是我为�
 **Ubuntu、Debian 及其衍生版：** 用软件中心安装 `.deb`，或在终端中执行：
 
 ```bash
-sudo apt install ./UUMail-linux-x64.deb      # ARM：UUMail-linux-arm64.deb
+sudo apt install ./UUMail-linux-amd64.deb      # ARM：UUMail-linux-arm64.deb
 ```
 
-**Fedora、openSUSE：** `sudo dnf install ./UUMail-linux-x64.rpm`（或 `sudo zypper install ./UUMail-linux-x64.rpm`；ARM：`…-arm64.rpm`）。
 
 两种方式都会为电脑上的所有账户安装 UUMail，软件包名为 `uumail`（程序为 `/usr/bin/uumail-desktop`，菜单项显示为 UUMail）。它们会自动更新：当新版本就绪后，"立即重启"会通过 `pkexec` 安装更新，此时会要求输入管理员密码。卸载时使用 `sudo apt remove uumail` 或 `sudo dnf remove uumail`。
 
 **Arch Linux：** `yay -S uumail-bin`（或其他任意 AUR 助手）。该软件包由每个版本的 `.deb` 制作而成。pacman 会保持其更新；UUMail 不会尝试自行更新它。
 
-**便携版：** 将 `UUMail-linux-x64-portable.tar.gz`（ARM：`…-arm64-…`）解压到任意位置，然后启动 `./UUMail/uumail`。它不会安装任何内容，并且此副本永远不会自行更新；你可以随时重新下载最新版本。
 
-**是否使用的是旧版 UUMail 安装程序？** 0.3.0-beta.2 及更早的版本为 Linux 提供了一个安装程序 AppImage，它只为当前用户安装 UUMail，位置在 `~/.local/share/uumail`。该副本仍会像以前一样自动更新：每个版本仍会提供 `UUMail-update-linux-x64.AppImage` 作为安装程序。若要改用软件包，请先卸载旧副本（见下文），然后安装 `.deb` 或 `.rpm`；邮件和设置会保留在原位置。
 
 旧版安装程序会添加一个菜单项、一个图标、`~/.local/bin/uumail`（如果该名称尚未被占用），以及在你选择时添加 `~/.config/autostart/uumail.desktop`。已安装的 UUMail 是解压后的文件，永远不需要 FUSE。安装程序本身是一个 AppImage，通常会通过 FUSE 自行挂载；如果它没有反应或提示需要 FUSE，请在终端中这样启动：
 
@@ -76,9 +71,7 @@ TMPDIR=~/.cache/uumail-setup ./UUMail-update-linux-x64.AppImage --appimage-extra
 
 ## 更新
 
-UUMail 会在启动后 20 秒检查一次新版本，此后每六小时检查一次，检查的通道为稳定版或测试版（设置 → 更新）。它会静默下载更新，用内置于 UUMail 中的密钥检查其签名，并显示小悠的提示。"立即重启"会马上安装更新；在 Windows 和 macOS 上（以及使用旧版 Linux 安装程序时），否则会在下次启动时安装。`.deb` 或 `.rpm` 会等待"立即重启"，因为它需要管理员密码。
 
-在 macOS 和 Linux 上，只有由安装程序或软件包管理器安装的 UUMail 才会自行更新。从其他位置启动的副本（你拖到的某个文件夹、便携版文件夹、你自己的构建）则需要你自行更新；AUR 软件包也是如此，它由 pacman 更新。
 
 App Store 版本（目前为 TestFlight）没有任何更新器，也没有更新设置：由商店更新（[app-store.md](app-store.md)）。
 

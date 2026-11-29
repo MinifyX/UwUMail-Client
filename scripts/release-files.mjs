@@ -24,11 +24,13 @@ export const DESKTOP_BUILD_FILES = {
     "UUMail-linux-amd64-portable.tar.gz",
     updateAsset("linux-x86_64"),
   ],
+  "desktop-linux-arm64": ["UUMail-linux-arm64.deb", "UUMail-linux-arm64-portable.tar.gz"],
 };
 
 /** Every artifact a release takes files from, with the files each one carries. */
 export const releaseArtifacts = (version) => ({
   "desktop-windows-x64": [updateAsset("windows-x86_64")],
+  "desktop-windows-arm64": ["UUMail-windows-arm64-setup.exe"],
   ...DESKTOP_BUILD_FILES,
   "release-signatures": PLATFORMS.map((platform) => `${signedName(platform, version)}.sig`),
   "release-android": [APK_ASSET],

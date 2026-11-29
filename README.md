@@ -64,24 +64,18 @@ UUMail 是一个开源邮件客户端，支持任意 IMAP/SMTP 邮箱，也支�
 | 系统 | 文件 |
 | --- | --- |
 | Windows (x64) | `UUMail-windows-x64-setup.exe` |
-| Windows ARM | `UUMail-windows-arm64-setup.exe` |
 | macOS（Intel 与 Apple 芯片） | `UUMail-macos-universal.dmg` |
-| Ubuntu / Debian | `UUMail-linux-x64.deb` · ARM：`UUMail-linux-arm64.deb` |
-| Fedora / openSUSE | `UUMail-linux-x64.rpm` · ARM：`UUMail-linux-arm64.rpm` |
+| Ubuntu / Debian (amd64) | `UUMail-linux-amd64.deb` |
 | Arch Linux | AUR：`yay -S uumail-bin` |
-| Linux 便携版 | `UUMail-linux-x64-portable.tar.gz` · ARM：`UUMail-linux-arm64-portable.tar.gz` |
 | Android | `UUMail-android.apk` |
-| iPhone | `UUMail-ios.ipa`，仅侧载 |
 
 文件名在各版本间保持一致，因此
 `https://github.com/LeisureLinux/UUMail-Client/releases/latest/download/<文件名>`
 永远指向最新版本。
 
 Windows 和 macOS 的安装程序只装给当前用户，无需管理员密码，之后 UUMail 会自行更新。
-Linux 的 .deb 和 .rpm 为所有用户安装并自行更新（会询问管理员密码）；AUR 包用 pacman 更新，
-便携版不会自动更新。macOS 构建未经 Apple 签名，首次打开需要多一步操作。这些细节和卸载方法见
-[docs/install.md](docs/install.md)。iPhone 构建未签名，需要侧载，方法和 iOS 的限制见
-[docs/ios.md](docs/ios.md)。iPhone、iPad 与 Mac App Store 的签名构建目前走 TestFlight
+Linux 的 .deb 为所有用户安装并自行更新（会询问管理员密码）。macOS 构建未经 Apple 签名，首次打开需要多一步操作。这些细节和卸载方法见
+[docs/install.md](docs/install.md)。iOS 构建当前未随此版本发布。iPhone、iPad 与 Mac App Store 的签名构建目前走 TestFlight
 （[docs/app-store.md](docs/app-store.md)），Android App Bundle 进入 Google Play 内部测试
 （[docs/play-store.md](docs/play-store.md)）。UUMail 如何处理你的数据：[PRIVACY.md](PRIVACY.md)。
 

@@ -251,7 +251,7 @@ function buildLinux() {
   const appDir = join(work, "squashfs-root");
   if (!existsSync(join(appDir, "AppRun"))) throw new Error(`The unpacked AppImage has no AppRun: ${appDir}`);
 
-  if (linux.label === "x64") {
+  if (linux.arch === "x86_64") {
     // Only for the copies the per-user setup installed before: they update through it.
     console.log("\n▸ Packing it into the setup");
     rmSync(appImageDir, { recursive: true, force: true });

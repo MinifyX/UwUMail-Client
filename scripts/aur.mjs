@@ -20,7 +20,7 @@ import { REPOSITORY } from "./release-feeds.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = join(root, "packaging/aur/uumail-bin/PKGBUILD.in");
 /** The release files the package takes, per Arch Linux processor name. */
-export const DEBS = { x86_64: "UUMail-linux-x64.deb", aarch64: "UUMail-linux-arm64.deb" };
+export const DEBS = { x86_64: "UUMail-linux-amd64.deb", aarch64: "UUMail-linux-arm64.deb" };
 
 /** pacman wants no `-` in pkgver; without it a beta (0.3.0beta.2) still sorts before 0.3.0. */
 export const pkgver = (version) => version.replaceAll("-", "");
