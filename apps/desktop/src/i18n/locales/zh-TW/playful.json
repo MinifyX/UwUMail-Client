@@ -240,7 +240,10 @@
     "invalid": "簽章無效",
     "none": "未簽章",
     "unknownHint": "簽章有效，但公鑰不在你的鑰匙圈中。指紋：",
-    "invalidHint": "簽章與郵件內容不符，內容可能被竄改。"
+    "invalidHint": "簽章與郵件內容不符，內容可能被竄改。",
+    "importKey": "匯入公鑰…",
+    "imported": "已匯入 {{id}}（{{name}}）",
+    "importFailed": "匯入失敗：{{reason}}"
   },
   "pgpSettings": {
     "title": "PGP 公鑰",

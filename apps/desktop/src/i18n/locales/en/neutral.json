@@ -880,7 +880,10 @@
     "invalid": "Invalid signature",
     "none": "Not signed",
     "unknownHint": "The signature is valid but the key is not in your keyring. Fingerprint:",
-    "invalidHint": "The signature does not match the message. The content may have been altered."
+    "invalidHint": "The signature does not match the message. The content may have been altered.",
+    "importKey": "Import public key…",
+    "imported": "Imported {{id}} ({{name}})",
+    "importFailed": "Import failed: {{reason}}"
   },
   "pgpSettings": {
     "title": "PGP public keys",

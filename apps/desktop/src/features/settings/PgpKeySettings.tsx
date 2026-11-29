@@ -19,6 +19,7 @@ export function PgpKeySettings() {
       const key = await backend().pgpImportKey(text);
       toast(t("pgpSettings.imported", { name, id: key.userId || key.fingerprint.slice(0, 16) }), "success");
       await client.invalidateQueries({ queryKey: ["pgpKeys"] });
+      await client.invalidateQueries({ queryKey: ["pgpVerify"] });
     } catch (error) {
       toast(t("pgpSettings.importFailed", { reason: error instanceof Error ? error.message : String(error) }), "error");
     } finally {
@@ -60,7 +61,10 @@ export function PgpKeySettings() {
                 onClick={() =>
                   void backend()
                     .pgpRemoveKey(key.fingerprint)
-                    .then(() => client.invalidateQueries({ queryKey: ["pgpKeys"] }))
+                    .then(async () => {
+                      await client.invalidateQueries({ queryKey: ["pgpKeys"] });
+                      await client.invalidateQueries({ queryKey: ["pgpVerify"] });
+                    })
                 }
               />
             </li>

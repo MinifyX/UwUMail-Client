@@ -880,7 +880,10 @@
     "invalid": "签名无效",
     "none": "未签名",
     "unknownHint": "签名有效，但公钥不在你的密钥环中。指纹：",
-    "invalidHint": "签名与邮件内容不匹配，内容可能被篡改。"
+    "invalidHint": "签名与邮件内容不匹配，内容可能被篡改。",
+    "importKey": "导入公钥…",
+    "imported": "已导入 {{id}}（{{name}}）",
+    "importFailed": "导入失败：{{reason}}"
   },
   "pgpSettings": {
     "title": "PGP 公钥",

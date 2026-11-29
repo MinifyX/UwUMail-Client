@@ -880,7 +880,10 @@
     "invalid": "Ungültige Signatur",
     "none": "Nicht signiert",
     "unknownHint": "Die Signatur ist gültig, aber der Schlüssel ist nicht in deinem Schlüsselbund. Fingerabdruck:",
-    "invalidHint": "Die Signatur passt nicht zur Nachricht. Der Inhalt wurde möglicherweise verändert."
+    "invalidHint": "Die Signatur passt nicht zur Nachricht. Der Inhalt wurde möglicherweise verändert.",
+    "importKey": "Öffentlichen Schlüssel importieren…",
+    "imported": "{{id}} importiert ({{name}})",
+    "importFailed": "Import fehlgeschlagen: {{reason}}"
   },
   "pgpSettings": {
     "title": "PGP-öffentliche Schlüssel",
