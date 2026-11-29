@@ -30,30 +30,16 @@ export const FEED_BRANCH = "updates";
  * `<os>-<arch>-<bundle>` first and then `<os>-<arch>`: a UUMail from the .deb or .rpm finds its
  * package, the one the setup installed (an unpacked AppImage on Linux) the setup.
  */
-export const PLATFORMS = [
-  "windows-x86_64",
-  "windows-aarch64",
-  "darwin-aarch64",
-  "darwin-x86_64",
-  "linux-x86_64",
-  "linux-x86_64-deb",
-  "linux-aarch64-deb",
-  "linux-x86_64-rpm",
-  "linux-aarch64-rpm",
-];
+export const PLATFORMS = ["windows-x86_64", "darwin-aarch64", "darwin-x86_64", "linux-x86_64", "linux-x86_64-deb"];
 
 /** The release file each platform's updater downloads. Both Mac keys get the one universal program. */
 export const updateAsset = (platform) =>
   ({
     "windows-x86_64": "UUMail-windows-x64-setup.exe",
-    "windows-aarch64": "UUMail-windows-arm64-setup.exe",
     "darwin-aarch64": "UUMail-update-macos-universal",
     "darwin-x86_64": "UUMail-update-macos-universal",
     "linux-x86_64": "UUMail-update-linux-x64.AppImage",
-    "linux-x86_64-deb": "UUMail-linux-x64.deb",
-    "linux-aarch64-deb": "UUMail-linux-arm64.deb",
-    "linux-x86_64-rpm": "UUMail-linux-x64.rpm",
-    "linux-aarch64-rpm": "UUMail-linux-arm64.rpm",
+    "linux-x86_64-deb": "UUMail-linux-amd64.deb",
   })[platform];
 
 /**
@@ -64,14 +50,10 @@ export const updateAsset = (platform) =>
 export const signedName = (platform, version) =>
   ({
     "windows-x86_64": `UUMail-Setup-${version}.exe`,
-    "windows-aarch64": `UUMail-Setup-${version}-arm64.exe`,
     "darwin-aarch64": `UUMail-Update-${version}-macos-apple-silicon`,
     "darwin-x86_64": `UUMail-Update-${version}-macos-intel`,
     "linux-x86_64": `UUMail-Setup-${version}-x86_64.AppImage`,
     "linux-x86_64-deb": `UUMail-${version}-linux-x86_64.deb`,
-    "linux-aarch64-deb": `UUMail-${version}-linux-aarch64.deb`,
-    "linux-x86_64-rpm": `UUMail-${version}-linux-x86_64.rpm`,
-    "linux-aarch64-rpm": `UUMail-${version}-linux-aarch64.rpm`,
   })[platform];
 
 /** The APK's release file; the Android app checks it by its SHA-256 from the feed, not by name. */

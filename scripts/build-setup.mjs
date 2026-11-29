@@ -188,7 +188,7 @@ function buildMac() {
 }
 
 /** Linux processors: the name in the release files and the one Tauri's updater uses. */
-const LINUX_ARCHES = { x64: { label: "x64", arch: "x86_64" }, arm64: { label: "arm64", arch: "aarch64" } };
+const LINUX_ARCHES = { x64: { label: "amd64", arch: "x86_64" }, arm64: { label: "arm64", arch: "aarch64" } };
 
 /**
  * Tauri names the .deb/.rpm package after the product, in kebab case, which would turn "UUMail"
