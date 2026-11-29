@@ -1,0 +1,88 @@
+/*
+ * UUMail's own SiaoU motion. The edge, blink, ears, wave, thinking, logo hop, flyer and the shared
+ * scene loops (siaou-zzz …) come from @uwusuite/design's siaou.css; what is here only UUMail's scenes
+ * use (scenes.tsx), plus Settings → Darstellung → SiaoU-Animationen. Shared with the installer.
+ */
+
+.siaou-steam,
+.siaou-sweep,
+.siaou-wonder {
+  transform-box: fill-box;
+}
+
+.siaou-steam {
+  animation: siaou-steam 2.8s ease-in-out infinite;
+}
+
+.siaou-sweep {
+  transform-origin: 0% 100%;
+  animation: siaou-sweep 3.6s ease-in-out infinite;
+}
+
+.siaou-wonder {
+  transform-origin: 50% 100%;
+  animation: siaou-wonder 2.6s ease-in-out infinite;
+}
+
+@keyframes siaou-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  40% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes siaou-sweep {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: rotate(-12deg);
+  }
+  60% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes siaou-wonder {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  70% {
+    transform: rotate(-12deg);
+  }
+  82% {
+    transform: rotate(10deg);
+  }
+}
+
+/* ---- Settings → Darstellung → SiaoU-Animationen, resolved in level.ts ---- */
+
+/* Reduced: SiaoU stays still everywhere (cameos show as still pictures). Off: no cameos at all. */
+[data-nyu="reduced"] .siaou-host,
+[data-nyu="reduced"] .siaou-host *,
+[data-nyu="off"] .siaou-host,
+[data-nyu="off"] .siaou-host * {
+  animation: none !important;
+}
+
+/* Her hops sit on a wrapper outside the svg: LogoSymbol (siaou-logo, also the pull-to-refresh hop)
+   and the package's Wordmark (siaou-logo-hop). */
+[data-nyu="reduced"] :is(.siaou-logo, .siaou-logo-hop),
+[data-nyu="off"] :is(.siaou-logo, .siaou-logo-hop) {
+  animation: none !important;
+}
+
+[data-nyu="reduced"] .siaou-flyer,
+[data-nyu="off"] .siaou-flyer {
+  display: none;
+}

@@ -14,7 +14,7 @@ import {
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CARRIERS, type Shipment, type ShipmentCarrier, type ShipmentEvent } from "@/backend/types";
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { Dialog } from "@/components/ui/Dialog";
 import { useNow } from "@/features/verification/useVerificationCodes";
 import { useT } from "@/i18n";
@@ -92,7 +92,7 @@ export function ShipmentsView() {
       </header>
       {empty ? (
         <EmptyState
-          art={<NyuScene name="emptyFolder" />}
+          art={<SiaoUScene name="emptyFolder" />}
           title={t("shipments.empty.title")}
           body={t("shipments.empty.body")}
         />

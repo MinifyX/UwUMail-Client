@@ -1,18 +1,18 @@
-import { NYU } from "./Nyu";
+import { NYU } from "./SiaoU";
 
 // Kept free of the app's modules: scenes.tsx wears these hats, and the installer (apps/setup)
 // shares scenes.tsx without the app's settings.
 
-/** Something Nyu wears in a scene: party and Santa hats are seasonal, the nightcap is for the night. */
+/** Something SiaoU wears in a scene: party and Santa hats are seasonal, the nightcap is for the night. */
 export type Hat = "party" | "santa" | "nightcap";
 
-/** Late at night: from 23:00 until 04:59, local time. Nyu wears its pyjamas then. */
+/** Late at night: from 23:00 until 04:59, local time. SiaoU wears its pyjamas then. */
 export function isLateNight(now: Date): boolean {
   const hour = now.getHours();
   return hour >= 23 || hour < 5;
 }
 
-/** A seasonal hat for Nyu: a Santa hat in December until Boxing Day, a party hat around New Year. */
+/** A seasonal hat for SiaoU: a Santa hat in December until Boxing Day, a party hat around New Year. */
 export function seasonalHat(now: Date): Hat | null {
   const month = now.getMonth() + 1;
   const day = now.getDate();
@@ -23,8 +23,8 @@ export function seasonalHat(now: Date): Hat | null {
 
 const SANTA = "#F0525E";
 
-/** Hats in Nyu's own coordinates, where the top edge of the body is at y = 152. */
-export function NyuHat({ hat }: { hat: Hat }) {
+/** Hats in SiaoU's own coordinates, where the top edge of the body is at y = 152. */
+export function SiaoUHat({ hat }: { hat: Hat }) {
   const line = { stroke: NYU.ink, strokeWidth: 14, strokeLinejoin: "round" as const };
   if (hat === "party") {
     return (

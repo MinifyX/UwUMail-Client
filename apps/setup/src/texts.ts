@@ -2,7 +2,7 @@
 
 const de = {
   brand: "UUMail",
-  welcomeTitle: "Hallo! Ich bin Nyu",
+  welcomeTitle: "Hallo! Ich bin SiaoU",
   welcomeBody: "Ich richte UUMail in ein paar Sekunden auf deinem {device} ein.",
   againTitle: "Schön, dich wiederzusehen!",
   againBody: "UUMail {installed} ist schon da. Ich bringe es auf {version}, deine Mails bleiben, wo sie sind.",
@@ -32,9 +32,9 @@ const de = {
   runningBody: "Ich schließe es kurz, damit ich weitermachen kann. Deine Mails sind sicher.",
   closeAndContinue: "Schließen und weiter",
   back: "Zurück",
-  progressInstall: "Nyu richtet alles ein …",
-  progressUpdate: "Nyu bringt UUMail auf den neuesten Stand …",
-  progressUninstall: "Nyu räumt auf …",
+  progressInstall: "SiaoU richtet alles ein …",
+  progressUpdate: "SiaoU bringt UUMail auf den neuesten Stand …",
+  progressUninstall: "SiaoU räumt auf …",
   quotes: [
     "Faltet Umschläge …",
     "Sortiert Sternchen …",
@@ -79,7 +79,7 @@ const de = {
 
 const en: typeof de = {
   brand: "UUMail",
-  welcomeTitle: "Hi! I'm Nyu",
+  welcomeTitle: "Hi! I'm SiaoU",
   welcomeBody: "I'll set up UUMail on your {device} in a few seconds.",
   againTitle: "Nice to see you again!",
   againBody: "UUMail {installed} is already here. I'll bring it to {version}, and your mail stays where it is.",
@@ -109,9 +109,9 @@ const en: typeof de = {
   runningBody: "I'll close it for a moment so I can carry on. Your mail is safe.",
   closeAndContinue: "Close and continue",
   back: "Back",
-  progressInstall: "Nyu is setting everything up …",
-  progressUpdate: "Nyu is bringing UUMail up to date …",
-  progressUninstall: "Nyu is tidying up …",
+  progressInstall: "SiaoU is setting everything up …",
+  progressUpdate: "SiaoU is bringing UUMail up to date …",
+  progressUninstall: "SiaoU is tidying up …",
   quotes: [
     "Folding envelopes …",
     "Sorting little stars …",

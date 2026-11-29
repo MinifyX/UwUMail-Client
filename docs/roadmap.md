@@ -40,7 +40,7 @@ never happen. See [Why this exists](../README.md#why-this-exists).
 - [x] Installers for Windows and Linux in CI, release workflow with macOS
 - [x] UUMail's own setup on macOS (Apple chip and Intel) and Linux (AppImage), tested on GitHub's runners ([install.md](install.md))
 - [x] Release files with stable names: one universal Mac setup, .deb/.rpm/portable for Linux x64 and arm64, AUR package `uumail-bin`
-- [x] UUMail's own Windows installer with Nyu: one click, no admin, options, uninstaller that can keep mail
+- [x] UUMail's own Windows installer with 小悠 (SiaoU): one click, no admin, options, uninstaller that can keep mail
 - [x] Auto-update on Windows: signed, downloaded quietly, Stable and Beta channels
 - [x] Releases and update feeds in this repo, old `UUMail-Releases` archived (ships with 0.2.0-beta.3)
 - [x] Keep running in the notification area, start with Windows, default mail app (`mailto:` links)
@@ -57,12 +57,12 @@ never happen. See [Why this exists](../README.md#why-this-exists).
 - [x] Same app and engine on Android, signed APK from CI, emulator smoke test
 - [x] App Bundle (arm64, x86_64) to Google Play's internal testing on every tag, without the updater ([play-store.md](play-store.md))
 - [x] Phone layout: list with filters, conversation with thumb-height actions, drawer, full-screen composer
-- [x] Swipe actions (configurable), long press to select, Nyu pull to refresh, back gesture
+- [x] Swipe actions (configurable), long press to select, 小悠 (SiaoU) pull to refresh, back gesture
 - [x] Instant new mail through a foreground service; notifications with "Mark as read" and "Archive"
 - [x] New mail through UnifiedPush for JMAP accounts on servers with Web Push (UUMail Server 0.14+), without the lasting notification
 - [x] Passwords in the Android Keystore, optional app lock with fingerprint, face or PIN
 - [x] Last 90 days offline (configurable), older mail as previews; server search for everything
-- [x] Share to UUMail, `mailto:` links, attachments to Downloads, Nyu splash and themed icon
+- [x] Share to UUMail, `mailto:` links, attachments to Downloads, 小悠 (SiaoU) splash and themed icon
 - [x] Update check (starts working with the first Android release)
 - [ ] APK on every release with the update feed (`android-beta.json`, `android-stable.json`)
 - [ ] Home screen widget

@@ -8,7 +8,7 @@
     <!-- Nyu on pastel pink while the UI loads (see MainActivity.uiReady). -->
     <style name="Theme.UUMail.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_nyu</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_siaou</item>
         <item name="postSplashScreenTheme">@style/Theme.UUMail</item>
     </style>
 

@@ -52,7 +52,7 @@ function isTracking(url: URL, host: string): boolean {
 /** Link scanners and short links that hide the destination. */
 function isHidingService(host: string): boolean {
   if (/(?:^|\.)mimecast(?:protect)?\.com$/.test(host)) return true;
-  return ["bit.ly", "t.co", "tinyurl.com", "ow.ly", "buff.ly", "rebrand.ly", "lnkd.in", "is.gd", "cutt.ly"].includes(
+  return ["bit.ly", "t.co", "tisiaourl.com", "ow.ly", "buff.ly", "rebrand.ly", "lnkd.in", "is.gd", "cutt.ly"].includes(
     host,
   );
 }

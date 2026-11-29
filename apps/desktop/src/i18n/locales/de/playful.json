@@ -67,9 +67,9 @@
     "accountAdded": "{{email}} ist eingezogen! ٩(◕‿◕)۶",
     "draftSaved": "Entwurf ist sicher verstaut (˘ω˘)",
     "draftDiscarded": "Weg damit, als wär nie was gewesen (・ω・)",
-    "sending": "Nyu flitzt gleich los … ✉︎",
-    "sendUndone": "Halt, stopp! Nyu ist zurück (・ω・) Schreib ruhig weiter.",
-    "undoTooLate": "Zu spät, Nyu ist schon über alle Berge (；・∀・)",
+    "sending": "SiaoU flitzt gleich los … ✉︎",
+    "sendUndone": "Halt, stopp! SiaoU ist zurück (・ω・) Schreib ruhig weiter.",
+    "undoTooLate": "Zu spät, SiaoU ist schon über alle Berge (；・∀・)",
     "sendFailedKept": "Senden hat nicht geklappt (╥﹏╥) {{reason}} Die Mail wartet in den Entwürfen.",
     "markedSpam": "Ab in die Spam-Ecke (｀へ´)",
     "moveUndone": "Zack, alles wie vorher (・ω・)",
@@ -79,8 +79,8 @@
     "messageSaved": "Mail sicher abgelegt (˘ω˘)",
     "deletedForever_one": "Für immer weg (｡•́︿•̀｡)",
     "deletedForever_other": "{{count}} Mails für immer weg (｡•́︿•̀｡)",
-    "draftGone": "Hier ist kein Entwurf mehr, Nyu hat überall nachgeschaut (・_・;)",
-    "scheduled": "Nyu bringt sie {{time}} vorbei ✉︎",
+    "draftGone": "Hier ist kein Entwurf mehr, SiaoU hat überall nachgeschaut (・_・;)",
+    "scheduled": "SiaoU bringt sie {{time}} vorbei ✉︎",
     "reportAbusePage": "Die Melde-Seite ist im Browser geöffnet",
     "reportAbuseCopied": "Beschwerdeadresse kopiert",
     "reportAbuseSpammed": "Als Spam markiert"
@@ -92,7 +92,7 @@
     "offline": "Kein Internet (・_・;) Ich zeig dir, was ich gespeichert hab"
   },
   "onboarding": {
-    "welcomeTitle": "Hallo! Ich bin Nyu ()",
+    "welcomeTitle": "Hallo! Ich bin 小悠 (SiaoU) ()",
     "welcomeBody": "Deine Brief-Katze von UUMail. Drei winzige Schritte und wir legen los!",
     "welcomeBodyPhone": "Deine Brief-Katze von UUMail. Zwei winzige Schritte und wir legen los!",
     "start": "Los geht's!",
@@ -118,21 +118,21 @@
     "uumailWaiting": "Ich wart auf dich im Browser… ()"
   },
   "settings": {
-    "motionDesc": "Soll Nyu blinzeln, hüpfen und herumfliegen? „Wie System“ hält sich an dein Betriebssystem.",
+    "motionDesc": "Soll SiaoU blinzeln, hüpfen und herumfliegen? „Wie System“ hält sich an dein Betriebssystem.",
     "nyuAnimationsDesc": "Soll ich deiner Mail hinterherwinken, beim Archivieren die Kiste zumachen und grübeln, während die KI arbeitet? „Reduziert“: Ich halte still wie auf einem Foto.",
     "senderPicturesCleared": "Bilder weggefegt ✧",
     "trustedSendersEmpty": "Noch keiner auf meiner Liste (・・ )? Absender fügst du direkt im Bilder-Hinweis einer Mail hinzu.",
     "protocolSwitched": "{{email}} spricht jetzt {{protocol}} ✧",
-    "runInBackgroundDesc": "Beim Schließen macht Nyu neben der Uhr ein Nickerchen und passt weiter auf neue Mails auf. Beenden über das Symbol dort.",
+    "runInBackgroundDesc": "Beim Schließen macht SiaoU neben der Uhr ein Nickerchen und passt weiter auf neue Mails auf. Beenden über das Symbol dort.",
     "mac": {
-      "madeDefaultMail": "Juhu! Nyu fängt jetzt deine Mail-Links.",
-      "loginItemDesc": "Nyu wacht mit deinem Mac auf, damit neue Mails gleich da sind."
+      "madeDefaultMail": "Juhu! SiaoU fängt jetzt deine Mail-Links.",
+      "loginItemDesc": "SiaoU wacht mit deinem Mac auf, damit neue Mails gleich da sind."
     },
     "upToDate": "Alles frisch, nichts zu tun ✧",
-    "backgroundPushDesc": "Nyu bleibt wach und passt auf dein Postfach auf. Android zeigt dafür eine stille Mitteilung, die du ausblenden kannst ♡",
-    "unifiedPushDesc": "Deine UnifiedPush-App stupst Nyu an, wenn in JMAP-Postfächern Mails ankommen, damit sie dazwischen schlafen kann. Für andere Postfächer bleibt sie wach wie bisher.",
+    "backgroundPushDesc": "SiaoU bleibt wach und passt auf dein Postfach auf. Android zeigt dafür eine stille Mitteilung, die du ausblenden kannst ♡",
+    "unifiedPushDesc": "Deine UnifiedPush-App stupst SiaoU an, wenn in JMAP-Postfächern Mails ankommen, damit sie dazwischen schlafen kann. Für andere Postfächer bleibt sie wach wie bisher.",
     "unifiedPushWaiting": "{{app}} und dein Mailserver sagen gerade Hallo …",
-    "unifiedPushAll": "{{app}} bringt alle deine Mails, Nyu darf schlafen und die dauerhafte Mitteilung ist weg ✧",
+    "unifiedPushAll": "{{app}} bringt alle deine Mails, SiaoU darf schlafen und die dauerhafte Mitteilung ist weg ✧",
     "unifiedPushGone": "Deine Push-App ist weg (・_・;) Ich bleibe wieder selbst verbunden.",
     "senderAdded": "{{email}} ist startklar (｀・ω・´)ゞ",
     "signatureSaved": "Signatur sitzt ✧",
@@ -157,7 +157,7 @@
     "syncRefused": "{{count}} Einstellungen nimmt der Server nicht an. Sie bleiben auf diesem Gerät.",
     "signatureLocalOnly": "Nur hier",
     "signatureLocalOnlyDesc": "Die hier bleibt bei mir auf diesem Gerät: zu groß zum Mitreisen (höchstens 256 KB) oder mit Bildern, die nur hier gehen.",
-    "fontDesc": "Nyu mag UUMail Sans am liebsten, aber du entscheidest. Gilt für die ganze App und für Mails, nur auf diesem Gerät.",
+    "fontDesc": "SiaoU mag UUMail Sans am liebsten, aber du entscheidest. Gilt für die ganze App und für Mails, nur auf diesem Gerät.",
     "pgp": "PGP-Schlüssel"
   },
   "attachment": {
@@ -165,13 +165,13 @@
     "dangerTitle": "Vorsicht! Die Datei könnte Programme starten (・_・;)",
     "noPreview": "Da kann ich nicht reinschauen (・・ )?",
     "dangerous": {
-      "titleOpen": "Nyu schaut diese Datei schief an",
-      "titleSave": "Nyu schaut diese Datei schief an",
+      "titleOpen": "SiaoU schaut diese Datei schief an",
+      "titleSave": "SiaoU schaut diese Datei schief an",
       "body": "Dateien dieser Art können Programme auf deinem Rechner starten. Nimm sie nur, wenn du sie erwartet hast und der Absenderin oder dem Absender vertraust."
     }
   },
   "update": {
-    "readyTitle": "Nyu hat was Neues mitgebracht ✧"
+    "readyTitle": "SiaoU hat was Neues mitgebracht ✧"
   },
   "link": {
     "warningTitle": "Hm, dieser Link schummelt vielleicht (・_・;)",
@@ -204,17 +204,17 @@
   "mobile": {
     "pull": {
       "release": "Loslassen, dann guck ich nach ✧",
-      "refreshing": "Nyu sieht nach neuer Post (｡･ω･｡)"
+      "refreshing": "SiaoU sieht nach neuer Post (｡･ω･｡)"
     },
     "lock": {
-      "title": "Nyu hält ein Nickerchen (˘ω˘)",
+      "title": "SiaoU hält ein Nickerchen (˘ω˘)",
       "body": "Weck mich mit deinem Fingerabdruck, Gesicht oder deiner PIN."
     },
     "draft": {
       "continue": "Weiterschreiben ✎"
     },
     "serverSearch": {
-      "searching": "Nyu fragt beim Server nach (｡･ω･｡)",
+      "searching": "SiaoU fragt beim Server nach (｡･ω･｡)",
       "nothingMore": "Der Server hat auch nichts Neues für dich (・・ )"
     },
     "swipe": {
@@ -224,10 +224,10 @@
   },
   "unsubscribe": {
     "title": "Tschüss {{name}}?",
-    "mailTo": "Dafür schickt Nyu eine Mail von dir an {{address}}.",
-    "mailToFallback": "Klappt das nicht direkt, schickt Nyu eine Mail von dir an {{address}}.",
+    "mailTo": "Dafür schickt SiaoU eine Mail von dir an {{address}}.",
+    "mailToFallback": "Klappt das nicht direkt, schickt SiaoU eine Mail von dir an {{address}}.",
     "failedTitle": "Hm, das hat nicht geklappt (・_・;)",
-    "tryMail": "Nyu kann dich stattdessen per Mail abmelden. Dafür schickt Nyu eine Mail von dir an {{address}}."
+    "tryMail": "SiaoU kann dich stattdessen per Mail abmelden. Dafür schickt SiaoU eine Mail von dir an {{address}}."
   },
   "pgp": {
     "title": "PGP-Signatur",
@@ -290,7 +290,7 @@
     "selectAll": "Alle geladenen Mails schnappen"
   },
   "crash": {
-    "title": "Uff, da ist Nyu was runtergefallen",
+    "title": "Uff, da ist SiaoU was runtergefallen",
     "body": "Ein Stück von UUMail ist beim Anzeigen gestolpert. Einmal neu laden, dann geht's weiter ✧",
     "reload": "Neu laden"
   },
@@ -357,8 +357,8 @@
     }
   },
   "dates": {
-    "searching": "Nyu sucht nach Terminen … (・ω・)",
-    "noneFound": "Nyu hat überall geschaut: hier steht kein anstehender Termin ( ˘ω˘ )"
+    "searching": "SiaoU sucht nach Terminen … (・ω・)",
+    "noneFound": "SiaoU hat überall geschaut: hier steht kein anstehender Termin ( ˘ω˘ )"
   },
   "labels": {
     "overlap": {
@@ -366,7 +366,7 @@
     }
   },
   "scheduled": {
-    "empty": "Nyu hat gerade nichts zu verteilen (・ω・)"
+    "empty": "SiaoU hat gerade nichts zu verteilen (・ω・)"
   },
   "masked": {
     "empty": "Noch keine maskierten Adressen. Magst du für die nächste Anmeldung eine kleine Verkleidung? (｀・ω・´)",
@@ -411,10 +411,10 @@
   },
   "snooze": {
     "title": "Schläfchen bis wann? (˘ω˘)",
-    "done": "Nyu hat sie bis {{time}} zugedeckt (˘ω˘)",
+    "done": "SiaoU hat sie bis {{time}} zugedeckt (˘ω˘)",
     "back": "Aufgewacht, die Mail ist zurück (｡･ω･｡)"
   },
   "notify": {
-    "quietDesc": "Pssst, Nyu schläft (˘ω˘) In dieser Zeit gibt es keine Mitteilungen, auch über Mitternacht."
+    "quietDesc": "Pssst, SiaoU schläft (˘ω˘) In dieser Zeit gibt es keine Mitteilungen, auch über Mitternacht."
   }
 }

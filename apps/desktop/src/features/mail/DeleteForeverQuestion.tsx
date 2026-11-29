@@ -1,11 +1,11 @@
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { ArmedButton } from "@/components/ui/ArmedButton";
 import { Button } from "@uwusuite/design";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
 import { answerDeleteForever, useDeleteForever } from "@/state/deleteForever";
 
-/** Nyu asks once before mail in the trash goes for good. */
+/** SiaoU asks once before mail in the trash goes for good. */
 export function DeleteForeverQuestion() {
   const { t } = useT();
   const pending = useDeleteForever((s) => s.pending);
@@ -15,7 +15,7 @@ export function DeleteForeverQuestion() {
     <Dialog open={pending !== null} onClose={cancel} width="sm">
       {pending && (
         <div className="flex flex-col items-center gap-3 px-6 pt-2 pb-6 text-center">
-          <NyuScene name="goodbye" className="w-40" />
+          <SiaoUScene name="goodbye" className="w-40" />
           <h2 className="text-[18px] font-extrabold text-balance">
             {t("deleteForever.title", { count: pending.count })}
           </h2>

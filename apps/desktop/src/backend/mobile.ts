@@ -65,7 +65,7 @@ export const mobile = {
   /** Colors behind the status and navigation bars. */
   setSystemBars: (dark: boolean, background: string) => call<void>("set_system_bars", { dark, background }),
   requestNotifications: () => call<void>("mobile_action", { action: "requestNotifications" }),
-  /** The first screen is drawn: the splash with Nyu may go. */
+  /** The first screen is drawn: the splash with SiaoU may go. */
   uiReady: () => call<void>("mobile_action", { action: "uiReady" }),
   /** Android's settings for the lasting "waiting for mail" notification. */
   openWatchSettings: () => call<void>("mobile_action", { action: "watchSettings" }),

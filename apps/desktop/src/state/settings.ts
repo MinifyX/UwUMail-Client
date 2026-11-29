@@ -17,9 +17,9 @@ export const layoutChoice = !isPhoneDevice;
 /** Mail list rows: roomy cards with three lines, or two lines with a small picture. */
 export type ListDensity = "relaxed" | "compact";
 export type Tone = "playful" | "neutral";
-/** Nyu's little scenes (sending, archiving, occasions, the AI thinking): see components/nyu/level. */
+/** SiaoU's little scenes (sending, archiving, occasions, the AI thinking): see components/siaou/level. */
 export const NYU_ANIMATIONS = ["on", "reduced", "off"] as const;
-export type NyuAnimations = (typeof NYU_ANIMATIONS)[number];
+export type SiaoUAnimations = (typeof NYU_ANIMATIONS)[number];
 export type LanguageSetting = "system" | "de" | "en" | "zh-CN" | "zh-TW";
 export type RemoteImages = "ask" | "always";
 /** Beta gets pre-releases (tags like v0.2.0-beta.1) before everyone else. */
@@ -93,9 +93,9 @@ export interface Settings {
   motion: MotionSetting;
   /**
    * Capped at "reduced" while motion is reduced (setting or operating system). App-wide, for every
-   * mailbox; follows the account that keeps the settings as `nyu.animations`.
+   * mailbox; follows the account that keeps the settings as `siaou.animations`.
    */
-  nyuAnimations: NyuAnimations;
+  nyuAnimations: SiaoUAnimations;
   language: LanguageSetting;
   conversations: boolean;
   remoteImages: RemoteImages;

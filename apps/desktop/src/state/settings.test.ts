@@ -8,7 +8,7 @@ afterEach(() => {
   localStorage.removeItem(KEY);
 });
 
-describe("Nyu animations setting", () => {
+describe("SiaoU animations setting", () => {
   it("is on by default", () => {
     expect(DEFAULT_SETTINGS.nyuAnimations).toBe("on");
   });

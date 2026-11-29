@@ -15,7 +15,7 @@ import {
 import { useState } from "react";
 import { backend } from "@/backend/backend";
 import type { AddressBookInfo } from "@/backend/types";
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { ArmedButton } from "@/components/ui/ArmedButton";
 import { UUMailWordmark } from "@/components/ui/UUMailMark";
 import { Dialog } from "@/components/ui/Dialog";
@@ -234,7 +234,7 @@ function AddressBookList({ onNavigate }: { onNavigate?: () => void }) {
       <Dialog open={deleting !== null} onClose={() => setDeleting(null)} width="sm">
         {deleting && (
           <div className="flex flex-col items-center gap-3 px-6 pt-2 pb-6 text-center">
-            <NyuScene name="goodbye" className="w-36" />
+            <SiaoUScene name="goodbye" className="w-36" />
             <h2 className="text-[18px] font-extrabold text-balance">
               {t("contacts.deleteBookTitle", { name: deleting.name })}
             </h2>

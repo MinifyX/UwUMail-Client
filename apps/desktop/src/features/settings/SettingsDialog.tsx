@@ -143,7 +143,7 @@ function Appearance() {
           ]}
         />
       </Row>
-      <Row label={t("settings.nyuAnimations")} description={t("settings.nyuAnimationsDesc")}>
+      <Row label={t("settings.nyuAnimations")} description={t("settings.siaouAnimationsDesc")}>
         <Segmented
           label={t("settings.nyuAnimations")}
           value={settings.nyuAnimations}
@@ -735,6 +735,7 @@ function About() {
         <p className="text-[20px]">
           <UUMailWordmark />
         </p>
+        <p className="text-[13px] font-medium text-muted">悠邮 · Leisure Mail</p>
         <p className="text-[13px] text-muted">{t("settings.version", { version: pkg.version })}</p>
       </div>
       <p className="max-w-[360px] text-[13px] text-muted">{t("settings.license")}</p>

@@ -2,6 +2,6 @@
 <resources>
     <!-- Same as the canvas color in apps/desktop/src/styles/tokens.css -->
     <color name="uumail_canvas">#F8F4F6</color>
-    <color name="uumail_brand">#FF4D8D</color>
-    <color name="splash_background">#FFEAF2</color>
+    <color name="uumail_brand">#0E6B54</color>
+    <color name="splash_background">#F2FBF7</color>
 </resources>

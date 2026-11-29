@@ -5,7 +5,7 @@ carries a download for each system I build for. The names stay the same from
 release to release, so
 `https://github.com/LeisureLinux/UUMail-Client/releases/latest/download/<file>`
 always gets the newest one. On Windows and macOS it is the same little setup
-app with Nyu: one click, no administrator password, and it keeps UUMail up to
+app with 小悠 (SiaoU): one click, no administrator password, and it keeps UUMail up to
 date afterwards. On Linux UUMail comes as a package for your distribution.
 
 | System | File | Where UUMail goes |
@@ -136,7 +136,7 @@ first. `TMPDIR` points it at a folder of your own instead of the shared
 UUMail looks for a new version 20 seconds after it starts and every six hours
 after that, in the Stable or Beta channel (Settings → Updates). It downloads
 the update quietly, checks its signature against the key built into UUMail,
-and shows Nyu's hint. "Restart now" installs it right away; on Windows and
+and shows 小悠的 hint. "Restart now" installs it right away; on Windows and
 macOS (and with the old Linux setup) it otherwise happens at the next start.
 A `.deb` or `.rpm` waits for "Restart now", because it asks for the
 administrator password.

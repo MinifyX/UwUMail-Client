@@ -10,7 +10,7 @@ import { fill, texts as t } from "./texts";
 type Screen = "loading" | "welcome" | "running" | "working" | "done" | "error" | "uninstall" | "goodbye";
 type Job = "install" | "update" | "uninstall";
 
-/** Long enough to see Nyu at work, even when copying takes a split second. */
+/** Long enough to see SiaoU at work, even when copying takes a split second. */
 const MIN_WORKING_MS = 1800;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

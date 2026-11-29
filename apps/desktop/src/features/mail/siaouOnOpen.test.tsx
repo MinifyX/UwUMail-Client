@@ -3,9 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, ContactRecord, Message, ThreadDetail } from "@/backend/types";
-import { useNyuCameo } from "@/components/nyu/cameo";
+import { useSiaoUCameo } from "@/components/siaou/cameo";
 import { DEFAULT_SETTINGS, useSettings } from "@/state/settings";
-import { useNyuOnOpen } from "./nyuOnOpen";
+import { useSiaoUOnOpen } from "./siaouOnOpen";
 
 const ACCOUNTS = [
   { id: "own", email: "me@example.com" },
@@ -50,7 +50,7 @@ const thread = (id: string, messages: Message[]): ThreadDetail =>
   ({ thread: { id }, messages }) as unknown as ThreadDetail;
 
 function Reader({ detail }: { detail: ThreadDetail }) {
-  useNyuOnOpen(detail);
+  useSiaoUOnOpen(detail);
   return null;
 }
 
@@ -66,7 +66,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   // 30 September, in the afternoon: Lena's birthday, not late at night.
   vi.setSystemTime(new Date(2026, 8, 30, 15, 0));
-  useNyuCameo.setState({ current: null, played: {} });
+  useSiaoUCameo.setState({ current: null, played: {} });
   vi.clearAllMocks();
 });
 
@@ -76,17 +76,17 @@ afterEach(() => {
   useSettings.setState({ nyuAnimations: DEFAULT_SETTINGS.nyuAnimations });
 });
 
-describe("Nyu when a mail opens", () => {
+describe("SiaoU when a mail opens", () => {
   it("waits for the contacts and wears a party hat for a birthday, without searching for address books", async () => {
     // The reply of one of the own mailboxes (a foreign IMAP one) is newer: the sender is still Lena.
     open(thread("t1", [message("lena@example.org", false), message("me@mail.example.net", true)]));
-    await waitFor(() => expect(useNyuCameo.getState().current?.name).toBe("birthday"));
+    await waitFor(() => expect(useSiaoUCameo.getState().current?.name).toBe("birthday"));
     expect(fake.knownContacts).toHaveBeenCalledTimes(1);
     expect(fake.contacts).not.toHaveBeenCalled();
   });
 
   it("brings hearts for new mail from a contact, also once it was marked read", async () => {
-    useNyuCameo.setState({ current: null, played: { [`birthday:lena@example.org:2026-09-30`]: Date.now() } });
+    useSiaoUCameo.setState({ current: null, played: { [`birthday:lena@example.org:2026-09-30`]: Date.now() } });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const view = open(thread("t2", [message("lena@example.org", false)]), client);
     view.rerender(
@@ -94,7 +94,7 @@ describe("Nyu when a mail opens", () => {
         <Reader detail={thread("t2", [message("lena@example.org", true)])} />
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(useNyuCameo.getState().current?.name).toBe("friend"));
+    await waitFor(() => expect(useSiaoUCameo.getState().current?.name).toBe("friend"));
   });
 
   it("greets without the contacts when they take too long", async () => {
@@ -103,26 +103,26 @@ describe("Nyu when a mail opens", () => {
     vi.setSystemTime(new Date(2026, 8, 30, 15, 0));
     open(thread("t5", [message("lena@example.org", false)]));
     await vi.waitFor(() => expect(fake.knownContacts).toHaveBeenCalled());
-    expect(useNyuCameo.getState().current).toBeNull();
+    expect(useSiaoUCameo.getState().current).toBeNull();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2500);
     });
-    expect(useNyuCameo.getState().current?.name).toBe("peek");
+    expect(useSiaoUCameo.getState().current?.name).toBe("peek");
   });
 
   it("takes the contacts already loaded, and peeks at mail from strangers", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(["contacts"], [LENA]);
     open(thread("t3", [message("stranger@example.com", false)]), client);
-    await waitFor(() => expect(useNyuCameo.getState().current?.name).toBe("peek"));
+    await waitFor(() => expect(useSiaoUCameo.getState().current?.name).toBe("peek"));
     expect(fake.knownContacts).not.toHaveBeenCalled();
   });
 
-  it("stays away and reads no contacts while Nyu is off", async () => {
+  it("stays away and reads no contacts while SiaoU is off", async () => {
     useSettings.setState({ nyuAnimations: "off" });
     open(thread("t4", [message("lena@example.org", false)]));
     await waitFor(() => expect(fake.listAccounts).toHaveBeenCalled());
-    expect(useNyuCameo.getState().current).toBeNull();
+    expect(useSiaoUCameo.getState().current).toBeNull();
     expect(fake.knownContacts).not.toHaveBeenCalled();
   });
 });

@@ -169,7 +169,7 @@ some of the chosen conversations, and creates a missing one in place. See [ai-as
 ## Phones
 
 - **Android:** the phone layout with swipe actions (configurable), long press to
-  select, Nyu pull to refresh, instant new mail through a background service or
+  select, 小悠 (SiaoU) pull to refresh, instant new mail through a background service or
   UnifiedPush (for UUMail servers 0.14 or newer), notifications with *Mark as
   read* and *Archive*, sharing to UUMail, `mailto:` links, and an app lock with
   fingerprint, face or PIN; passwords in the Android Keystore.
@@ -188,8 +188,8 @@ some of the chosen conversations, and creates a missing one in place. See [ai-as
 - **Tray and default mail app** on the desktop: keep running in the notification
   area, start with the system, open `mailto:` links.
 - **Playful or plain.** UUMail talks with a wink by default (Settings → Tone →
-  Neutral for plain). Nyu reacts to what happens — peeks at an opened mail,
+  Neutral for plain). 小悠 (SiaoU) reacts to what happens — peeks at an opened mail,
   waves a sent one goodbye, thinks while the AI works — and can be set to on,
-  reduced or off ([nyu-animations.md](nyu-animations.md)).
+  reduced or off ([siaou-animations.md](siaou-animations.md)).
 - **German and English**, light and dark.
 - **No telemetry.** Passwords and keys live in the system's keychain.

@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Button, Icon, IconButton, ICONS, Menu } from "@uwusuite/design";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { backend } from "@/backend/backend";
-import { playNyu } from "@/components/nyu/cameo";
+import { playSiaoU } from "@/components/siaou/cameo";
 import type { Identity, OutgoingAttachment, Signature } from "@/backend/types";
 import { defaultSignature, withSignature, withoutSignatureMarker } from "@/lib/signatures";
 import { useBackLayer } from "@/lib/backStack";
@@ -501,8 +501,8 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
       }
       clearLocalDraft();
       closeCompose();
-      // Off it goes: Nyu waves the letter goodbye right away, also while it can still be taken back.
-      playNyu("sent");
+      // Off it goes: SiaoU waves the letter goodbye right away, also while it can still be taken back.
+      playSiaoU("sent");
       if (scheduled) {
         announceScheduled(scheduled, accountId);
       } else if (queued) {

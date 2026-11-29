@@ -67,9 +67,9 @@
     "accountAdded": "{{email}} 搬进来啦！٩(◕‿◕)۶",
     "draftSaved": "草稿已好好收起来啦 (˘ω˘)",
     "draftDiscarded": "嗖的一下，像从未发生过一样 (・ω・)",
-    "sending": "Nyu 马上就要飞出去啦 … ✉︎",
-    "sendUndone": "等等，停下！Nyu 回来啦 (・ω・) 继续写吧。",
-    "undoTooLate": "太晚啦，Nyu 已经飞过山头了 (；・∀・)",
+    "sending": "小悠马上就要飞出去啦 … ✉︎",
+    "sendUndone": "等等，停下！小悠回来啦 (・ω・) 继续写吧。",
+    "undoTooLate": "太晚啦，小悠已经飞过山头了 (；・∀・)",
     "sendFailedKept": "发送没成功 (╥﹏╥) {{reason}} 邮件正在草稿里等你。",
     "markedSpam": "已经送去垃圾邮件角落啦 (｀へ´)",
     "moveUndone": "嗖，又变回原样啦 (・ω・)",
@@ -79,8 +79,8 @@
     "messageSaved": "邮件已好好收起来啦 (˘ω˘)",
     "deletedForever_one": "永远消失啦 (｡•́︿•̀｡)",
     "deletedForever_other": "{{count}} 封邮件永远消失啦 (｡•́︿•̀｡)",
-    "draftGone": "这里已经没有草稿啦，Nyu 找遍了 (・_・;)",
-    "scheduled": "Nyu 会在 {{time}} 把它送出去 ✉︎",
+    "draftGone": "这里已经没有草稿啦，小悠找遍了 (・_・;)",
+    "scheduled": "小悠会在 {{time}} 把它送出去 ✉︎",
     "reportAbusePage": "举报页面已在浏览器中打开",
     "reportAbuseCopied": "举报邮箱地址已复制",
     "reportAbuseSpammed": "已标记为垃圾邮件"
@@ -92,7 +92,7 @@
     "offline": "没有网络 (・_・;) 先显示我为你存下的内容"
   },
   "onboarding": {
-    "welcomeTitle": "嗨！我是 Nyu ()",
+    "welcomeTitle": "嗨！我是 小悠 (SiaoU) ()",
     "welcomeBody": "我是 UUMail 的邮件小猫。只需三个小步骤，我们就可以出发啦！",
     "welcomeBodyPhone": "我是 UUMail 的邮件小猫。只需两个小步骤，我们就可以出发啦！",
     "start": "出发吧！",
@@ -118,21 +118,21 @@
     "uumailWaiting": "正在浏览器里等你… ()"
   },
   "settings": {
-    "motionDesc": "要让 Nyu 眨眨眼、蹦蹦跳跳地飞来飞去吗？选择「跟随系统」时，我会听操作系统的。",
+    "motionDesc": "要让 小悠 眨眨眼、蹦蹦跳跳地飞来飞去吗？选择「跟随系统」时，我会听操作系统的。",
     "nyuAnimationsDesc": "要不要在你发送、归档时挥手告别、合上信箱，或在 AI 工作时托着下巴思考？选「减少」的话，我就像照片一样静止不动。",
     "senderPicturesCleared": "头像已清除 ✧",
     "trustedSendersEmpty": "我的名单上还没有人 (・・ )? 直接在邮件的图片提示里添加发件人吧。",
     "protocolSwitched": "{{email}} 现在说 {{protocol}} 啦 ✧",
-    "runInBackgroundDesc": "关闭窗口后，Nyu 会在时钟旁边打个盹，并替你留意新邮件。请从那里的图标退出。",
+    "runInBackgroundDesc": "关闭窗口后，小悠会在时钟旁边打个盹，并替你留意新邮件。请从那里的图标退出。",
     "mac": {
-      "madeDefaultMail": "耶！现在 Nyu 会接住你的邮件链接啦。",
-      "loginItemDesc": "Nyu 会跟着你的 Mac 一起醒来，新邮件会立刻送达。"
+      "madeDefaultMail": "耶！现在 小悠会接住你的邮件链接啦。",
+      "loginItemDesc": "小悠会跟着你的 Mac 一起醒来，新邮件会立刻送达。"
     },
     "upToDate": "都是最新的，不用操心啦 ✧",
-    "backgroundPushDesc": "Nyu 会保持清醒，替你盯着邮箱。Android 为此会显示一条安静的通知，你可以隐藏它 ♡",
-    "unifiedPushDesc": "新邮件到达 JMAP 邮箱时，你的 UnifiedPush 应用会戳一下 Nyu，让她在两次之间可以打个盹。其他邮箱仍和以前一样让她保持清醒。",
+    "backgroundPushDesc": "小悠会保持清醒，替你盯着邮箱。Android 为此会显示一条安静的通知，你可以隐藏它 ♡",
+    "unifiedPushDesc": "新邮件到达 JMAP 邮箱时，你的 UnifiedPush 应用会戳一下 小悠，让她在两次之间可以打个盹。其他邮箱仍和以前一样让她保持清醒。",
     "unifiedPushWaiting": "{{app}} 和你的邮件服务器正在打招呼…",
-    "unifiedPushAll": "{{app}} 会接管你的全部邮件，因此 Nyu 可以好好打个盹，持续通知也不用了 ✧",
+    "unifiedPushAll": "{{app}} 会接管你的全部邮件，因此 小悠 可以好好打个盹，持续通知也不用了 ✧",
     "unifiedPushGone": "你的推送应用已经不在啦 (・_・;) 我会自己重新保持连接。",
     "senderAdded": "{{email}} 已经准备好啦 (｀・ω・´)ゞ",
     "signatureSaved": "签名看起来超棒 ✧",
@@ -157,7 +157,7 @@
     "syncRefused": "服务器不支持 {{count}} 项设置，这些设置只保留在本设备上。",
     "signatureLocalOnly": "仅此处",
     "signatureLocalOnlyDesc": "这个签名只留在本设备上：它太大而无法同步（最大 256 KB），或包含仅能在此设备上使用的图片。",
-    "fontDesc": "Nyu 最喜欢 UUMail Sans，不过还是你来决定。适用于整个应用和邮件，仅保存在此设备上。",
+    "fontDesc": "小悠最喜欢 UUMail Sans，不过还是你来决定。适用于整个应用和邮件，仅保存在此设备上。",
     "pgp": "PGP 公钥"
   },
   "attachment": {
@@ -165,13 +165,13 @@
     "dangerTitle": "小心！这个文件可能会启动程序 (・_・;)",
     "noPreview": "我没办法看清这个文件 (・・ )?",
     "dangerous": {
-      "titleOpen": "Nyu 正眯着眼看这个文件",
-      "titleSave": "Nyu 正眯着眼看这个文件",
+      "titleOpen": "小悠正眯着眼看这个文件",
+      "titleSave": "小悠正眯着眼看这个文件",
       "body": "这类文件可以在你的电脑上运行程序。只有在你确实预期收到它，并且信任发送者时，才应打开。"
     }
   },
   "update": {
-    "readyTitle": "Nyu 带来了新东西 ✧"
+    "readyTitle": "小悠 带来了新东西 ✧"
   },
   "link": {
     "warningTitle": "嗯，这个链接可能在骗人 (・_・;)",
@@ -204,17 +204,17 @@
   "mobile": {
     "pull": {
       "release": "松手我就去检查 ✧",
-      "refreshing": "Nyu 正在检查邮箱 (｡･ω･｡)"
+      "refreshing": "小悠正在检查邮箱 (｡･ω･｡)"
     },
     "lock": {
-      "title": "Nyu 在打盹 (˘ω˘)",
+      "title": "小悠在打盹 (˘ω˘)",
       "body": "用指纹、人脸或 PIN 叫醒我吧。"
     },
     "draft": {
       "continue": "继续撰写 ✎"
     },
     "serverSearch": {
-      "searching": "Nyu 正在询问服务器 (｡･ω･｡)",
+      "searching": "小悠正在询问服务器 (｡･ω･｡)",
       "nothingMore": "服务器那边也没有更多了 (・・ )"
     },
     "swipe": {
@@ -224,10 +224,10 @@
   },
   "unsubscribe": {
     "title": "要跟 {{name}} 说再见吗？",
-    "mailTo": "为此，Nyu 会从你这里向 {{address}} 发一封邮件。",
-    "mailToFallback": "如果直接取消不成功，Nyu 会从你这里向 {{address}} 发一封邮件。",
+    "mailTo": "为此，小悠会从你这里向 {{address}} 发一封邮件。",
+    "mailToFallback": "如果直接取消不成功，小悠会从你这里向 {{address}} 发一封邮件。",
     "failedTitle": "嗯，没有成功 (・_・;)",
-    "tryMail": "Nyu 也可以改用邮件帮你取消订阅，为此会从你这里向 {{address}} 发一封邮件。"
+    "tryMail": "小悠 也可以改用邮件帮你取消订阅，为此会从你这里向 {{address}} 发一封邮件。"
   },
   "pgp": {
     "title": "PGP 签名",
@@ -290,7 +290,7 @@
     "selectAll": "抓住所有已加载的邮件"
   },
   "crash": {
-    "title": "哎呀，Nyu 把东西碰倒啦",
+    "title": "哎呀，小悠 把东西碰倒啦",
     "body": "UUMail 的一部分在绘制时绊倒了。重新加载一次就好啦 ✧",
     "reload": "重新加载"
   },
@@ -357,8 +357,8 @@
     }
   },
   "dates": {
-    "searching": "Nyu 正在四处寻找日程… (・ω・)",
-    "noneFound": "Nyu 找遍了，这里没有即将到来的日程 ( ˘ω˘ )"
+    "searching": "小悠正在四处寻找日程… (・ω・)",
+    "noneFound": "小悠找遍了，这里没有即将到来的日程 ( ˘ω˘ )"
   },
   "labels": {
     "overlap": {
@@ -366,7 +366,7 @@
     }
   },
   "scheduled": {
-    "empty": "Nyu 现在没有等待送出的邮件 (・ω・)"
+    "empty": "小悠 现在没有等待送出的邮件 (・ω・)"
   },
   "masked": {
     "empty": "还没有隐藏地址。要不要为下一个要注册的网站穿上一层小伪装？(｀・ω・´)",
@@ -411,10 +411,10 @@
   },
   "snooze": {
     "title": "要打盹到什么时候？(˘ω˘)",
-    "done": "Nyu 已把它收好，将于 {{time}} 再次显示 (˘ω˘)",
+    "done": "小悠已把它收好，将于 {{time}} 再次显示 (˘ω˘)",
     "back": "起床啦，邮件回来了 (｡･ω･｡)"
   },
   "notify": {
-    "quietDesc": "嘘，Nyu 在睡觉 (˘ω˘) 这些时段内不会发出通知，包括午夜。"
+    "quietDesc": "嘘，小悠在睡觉 (˘ω˘) 这些时段内不会发出通知，包括午夜。"
   }
 }

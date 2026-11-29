@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Button, Field, Icon, ICONS, Segmented, TextInput, Toggle } from "@uwusuite/design";
 import { useEffect, useState } from "react";
 import type { Account } from "@/backend/types";
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { AccountDot } from "@/components/ui/Avatar";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
 import { Dialog } from "@/components/ui/Dialog";
@@ -46,7 +46,7 @@ export function WorkspacePicker({
   );
 }
 
-/** Nyu asks which mailboxes are business before the workspaces turn on. */
+/** SiaoU asks which mailboxes are business before the workspaces turn on. */
 function WorkspaceSetup({
   accounts,
   onCancel,
@@ -85,7 +85,7 @@ function WorkspaceSetup({
 
   return (
     <div className="flex flex-col items-center gap-3 px-6 pt-5 pb-6 text-center">
-      <NyuScene name="pick" className="w-40" />
+      <SiaoUScene name="pick" className="w-40" />
       <h2 className="text-[18px] font-extrabold text-balance">
         {t("workspace.setupTitle", { name: nameOf("business") })}
       </h2>

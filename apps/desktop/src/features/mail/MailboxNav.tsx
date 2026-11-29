@@ -487,7 +487,7 @@ function AccountSection({
   );
 }
 
-/** Counts arriving mail so Nyu in the logo hops once each time. Syncs without new mail don't count. */
+/** Counts arriving mail so SiaoU in the logo hops once each time. Syncs without new mail don't count. */
 function useNewMailHops() {
   const [hops, setHops] = useState(0);
   useEffect(

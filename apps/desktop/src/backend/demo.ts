@@ -2324,8 +2324,8 @@ export class DemoBackend implements Backend {
     const update: UpdateInfo = {
       version: "0.2.0",
       notes: JSON.stringify({
-        de: "- Eigener Installer mit Nyu\n- Updates kommen jetzt von selbst\n- UUMail kann im Infobereich weiterlaufen",
-        en: "- UUMail's own installer with Nyu\n- Updates now arrive by themselves\n- UUMail can keep running in the notification area",
+        de: "- Eigener Installer mit SiaoU\n- Updates kommen jetzt von selbst\n- UUMail kann im Infobereich weiterlaufen",
+        en: "- UUMail's own installer with SiaoU\n- Updates now arrive by themselves\n- UUMail can keep running in the notification area",
       }),
     };
     this.emit({ type: "update:ready", ...update });

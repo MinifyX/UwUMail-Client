@@ -1,17 +1,17 @@
 import { lazy, Suspense, useEffect } from "react";
-import { useNyuCameo } from "./cameo";
-import { useNyuLevel } from "./level";
+import { useSiaoUCameo } from "./cameo";
+import { useSiaoULevel } from "./level";
 
 const loadCameos = () => import("./Cameos");
 const CameoView = lazy(loadCameos);
 
 /**
- * Where Nyu's cameos appear: mount once near the root. Fixed in a corner, above the content and
- * below dialogs, never taking a click; the drawings load only when Nyu is allowed to move.
+ * Where SiaoU's cameos appear: mount once near the root. Fixed in a corner, above the content and
+ * below dialogs, never taking a click; the drawings load only when SiaoU is allowed to move.
  */
-export function NyuStage() {
-  const cameo = useNyuCameo((s) => s.current);
-  const level = useNyuLevel();
+export function SiaoUStage() {
+  const cameo = useSiaoUCameo((s) => s.current);
+  const level = useSiaoULevel();
 
   // Fetched while the browser is idle, so the first cameo doesn't wait for its drawings.
   useEffect(() => {

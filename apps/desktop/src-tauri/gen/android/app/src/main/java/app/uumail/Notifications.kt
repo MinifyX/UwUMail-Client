@@ -95,7 +95,7 @@ object Notifications {
     /** The lock screen version of a sign-in code: by default only where the code is for. */
     private fun lockedCodeVersion(context: Context, title: String, lockedBody: String): Notification =
         NotificationCompat.Builder(context, CHANNEL_MAIL)
-            .setSmallIcon(R.drawable.ic_stat_nyu)
+            .setSmallIcon(R.drawable.ic_stat_siaou)
             .setColor(PINK)
             .setContentTitle(title)
             .setContentText(lockedBody)
@@ -104,7 +104,7 @@ object Notifications {
     /** What a secure lock screen shows when the phone hides sensitive content. */
     private fun lockScreenVersion(context: Context, text: Context): Notification =
         NotificationCompat.Builder(context, CHANNEL_MAIL)
-            .setSmallIcon(R.drawable.ic_stat_nyu)
+            .setSmallIcon(R.drawable.ic_stat_siaou)
             .setColor(PINK)
             .setContentTitle(text.getString(R.string.hidden_mail_title))
             .setContentText(text.getString(R.string.hidden_mail_text))
@@ -136,7 +136,7 @@ object Notifications {
             .filter { it.tag == TAG_MAIL && it.notification.group == group && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
         if (inGroup.size > 1) {
             val summary = NotificationCompat.Builder(context, CHANNEL_MAIL)
-                .setSmallIcon(R.drawable.ic_stat_nyu)
+                .setSmallIcon(R.drawable.ic_stat_siaou)
                 .setColor(PINK)
                 .setContentTitle(text.resources.getQuantityString(R.plurals.new_mail, inGroup.size, inGroup.size))
                 .setSubText(account)
@@ -159,7 +159,7 @@ object Notifications {
         if (Prefs.muted(context, accountId) || Prefs.quietNow(context)) return
         val tag = "shipment:$accountId:${args.getString("shipmentId")}"
         val notification = NotificationCompat.Builder(context, CHANNEL_MAIL)
-            .setSmallIcon(R.drawable.ic_stat_nyu)
+            .setSmallIcon(R.drawable.ic_stat_siaou)
             .setColor(PINK)
             .setContentTitle(args.getString("title"))
             .setContentText(args.getString("body"))
@@ -200,7 +200,7 @@ object Notifications {
             .setAuthenticationRequired(true)
             .build()
         val builder = NotificationCompat.Builder(context, CHANNEL_MAIL)
-            .setSmallIcon(R.drawable.ic_stat_nyu)
+            .setSmallIcon(R.drawable.ic_stat_siaou)
             .setColor(PINK)
             .setSubText(account)
             .setCategory(NotificationCompat.CATEGORY_EMAIL)
@@ -367,7 +367,7 @@ object Notifications {
         val text = Prefs.localized(context)
         val playful = Prefs.playful(context)
         return NotificationCompat.Builder(context, CHANNEL_WATCH)
-            .setSmallIcon(R.drawable.ic_stat_nyu)
+            .setSmallIcon(R.drawable.ic_stat_siaou)
             .setColor(PINK)
             .setContentTitle(text.getString(if (playful) R.string.watch_title_playful else R.string.watch_title_neutral))
             .setContentText(text.getString(R.string.watch_text))

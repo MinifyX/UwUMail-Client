@@ -104,7 +104,7 @@ endpoints is refused (`jmap.rs`, `may_send_credentials`).
 The opener permission had no URL scope, so every link failed. At the same time there was no defence against the
 classic phishing pattern of link text showing one address while the link goes elsewhere.
 Fix: the opener is scoped to `https`, `http` and `mailto`. When the visible text names a different site than the
-real target, Nyu asks first and shows both addresses; ordinary links open directly (`lib/links.ts`,
+real target, 小悠 (SiaoU) asks first and shows both addresses; ordinary links open directly (`lib/links.ts`,
 `LinkWarning.tsx`).
 
 **M7 — DLL search order for a setup started from Downloads.** *Fixed.*

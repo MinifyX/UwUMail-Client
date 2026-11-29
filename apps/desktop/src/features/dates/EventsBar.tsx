@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { Button, Icon, IconButton, ICONS, Spinner } from "@uwusuite/design";
 import { useId, useState } from "react";
-import { NyuThinking } from "@/components/nyu/NyuThinking";
+import { SiaoUThinking } from "@/components/siaou/SiaoUThinking";
 import { armedActivation } from "@/components/ui/armed";
 import { useT } from "@/i18n";
 import type { DetectedEvent } from "@/lib/dates";
@@ -96,7 +96,7 @@ export function EventsBar({ messageId, accountId, found, onAdd }: EventsBarProps
         variant="ghost"
         icon={ICONS.ai}
         busy={found.refining}
-        busyIndicator={<NyuThinking size="sm" fallback={<Spinner />} />}
+        busyIndicator={<SiaoUThinking size="sm" fallback={<Spinner />} />}
         onClick={found.refine}
       >
         {found.refineFailed ? t("dates.refineAgain") : t("dates.refine")}

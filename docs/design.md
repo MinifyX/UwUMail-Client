@@ -151,7 +151,7 @@ live in `brand/` (`uumail-app-icon.svg`, `uumail-symbol.svg`,
   themed icons (`gen/android/app/src/main/res/drawable/ic_launcher_*.xml`,
   drawn by hand from the brand SVGs), so the script drops the PNG mipmaps
   `uwu-icons` writes as well.
-- **Scenes** (`NyuScene`, 320 × 220): the suite's decorative mascot scenes are
+- **Scenes** (`小悠 (SiaoU)Scene`, 320 × 220): the suite's decorative mascot scenes are
   used for empty and error states (inbox zero, no search results, empty
   folder, nothing selected, no preview, welcome, setup done, message failed
   to load, offline, no account yet). `EmptyState` shows them at 240 px, or

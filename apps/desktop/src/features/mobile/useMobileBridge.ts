@@ -45,7 +45,7 @@ export function useMobileBridge() {
     void mobile.setOfflineDays(offlineDays);
   }, [offlineDays]);
 
-  // The first screen is drawn: Nyu's splash can go.
+  // The first screen is drawn: SiaoU's splash can go.
   useEffect(() => {
     if (told.current) return;
     told.current = true;

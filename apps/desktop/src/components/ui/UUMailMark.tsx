@@ -52,7 +52,7 @@ interface UUMailWordmarkProps {
 export function UUMailWordmark({ className, title, hop = 0 }: UUMailWordmarkProps) {
   return (
     <span className={clsx("inline-flex items-center gap-2 font-extrabold tracking-[-0.02em]", className)}>
-      <span key={hop} className={clsx("inline-flex", hop > 0 && "nyu-logo-hop")}>
+      <span key={hop} className={clsx("inline-flex", hop > 0 && "siaou-logo-hop")}>
         <UUMailMark className="h-[1.35em] w-auto shrink-0 text-pink-solid" />
       </span>
       <span>{title ?? "UUMail"}</span>

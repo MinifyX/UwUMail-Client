@@ -40,7 +40,7 @@ function FramelessTitleBar({ platform }: { platform: "windows" | "linux" }) {
 
 /**
  * The top of the window on Windows and Linux, where it has no system frame (`decorations: false`):
- * Nyu and the word mark, a drag region, and minimize, maximize and close. Close goes through
+ * SiaoU and the word mark, a drag region, and minimize, maximize and close. Close goes through
  * `close()`, so Rust's close handler decides as for the system's button: with "keep running in the
  * background" on, the window only hides and UUMail stays in the tray (src-tauri/src/background.rs).
  *

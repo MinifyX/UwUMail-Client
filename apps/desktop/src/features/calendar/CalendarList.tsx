@@ -4,7 +4,7 @@ import { Button, Field, Icon, IconButton, ICONS, Menu, type MenuItem, Select, Te
 import { useState } from "react";
 import { backend } from "@/backend/backend";
 import type { CalendarInfo } from "@/backend/types";
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { ArmedButton } from "@/components/ui/ArmedButton";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
@@ -201,7 +201,7 @@ export function CalendarList() {
       <Dialog open={deleting !== null} onClose={() => setDeleting(null)} width="sm">
         {deleting && (
           <div className="flex flex-col items-center gap-3 px-6 pt-2 pb-6 text-center">
-            <NyuScene name="goodbye" className="w-36" />
+            <SiaoUScene name="goodbye" className="w-36" />
             <h2 className="text-[18px] font-extrabold text-balance">
               {deleting.sharedBy
                 ? t("sharing.leaveCalendarTitle", { name: deleting.name })

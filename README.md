@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop.png" width="860" alt="UUMail 桌面版：所有邮箱的收件箱，邮件中的日期可一键加入日历" />
+  <img src="docs/screenshots/desktop.png" width="860" alt="UUMail 悠邮桌面版：深色模式下的统一收件箱与邮件阅读，签名验证一望可知" />
 </p>
 
 ---
@@ -53,8 +53,8 @@ UUMail 是一个开源邮件客户端，支持任意 IMAP/SMTP 邮箱，也支�
 
 | | |
 | --- | --- |
-| <img src="docs/screenshots/local-ai.png" alt="设置、AI 助手：本机发现 Ollama，可一键添加" /> | <img src="docs/screenshots/phone-dark.png" width="300" alt="手机深色模式：海报上的日期被读出" /> |
-| 本机发现的 AI，一键接入。 | 手机上深色模式：日期来自海报。 |
+| <img src="docs/screenshots/ai-assistant.png" width="440" alt="设置、AI 助手：为本机配置服务商与模型" /> | <img src="docs/screenshots/phone-dark.png" width="300" alt="手机深色模式：海报上的日期被读出" /> |
+| AI 助手：为每个功能选择自己的服务商和模型。 | 手机上深色模式：日期来自海报。 |
 
 ## 下载
 

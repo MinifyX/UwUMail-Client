@@ -19,7 +19,7 @@ const card = (patch: Partial<JmapCard> = {}): JmapCard => ({
   phones: {
     p1: { number: "+49 30 5550123", features: { mobile: true, voice: true } },
   },
-  organizations: { o1: { name: "Nyu & Co" } },
+  organizations: { o1: { name: "SiaoU & Co" } },
   ...patch,
 });
 
@@ -75,7 +75,7 @@ describe("reading cards", () => {
       displayName: "Mina Sommer",
       given: "Mina",
       surname: "Sommer",
-      organization: "Nyu & Co",
+      organization: "SiaoU & Co",
       title: "Baker",
       note: "Likes rye",
       birthday: "1996-04-12",
@@ -101,7 +101,7 @@ describe("reading cards", () => {
   });
 
   it("names a contact without a name by its company, then its address", () => {
-    expect(toContactRecord(card({ name: undefined }), "a").displayName).toBe("Nyu & Co");
+    expect(toContactRecord(card({ name: undefined }), "a").displayName).toBe("SiaoU & Co");
     expect(toContactRecord(card({ name: undefined, organizations: undefined }), "a").displayName).toBe(
       "mina@example.org",
     );
@@ -150,7 +150,7 @@ describe("writing cards", () => {
       "@type": "Card",
       addressBookIds: { b1: true },
       name: { full: "Mina Sommer" },
-      organizations: { o1: { name: "Nyu & Co" } },
+      organizations: { o1: { name: "SiaoU & Co" } },
       emails: { e1: { address: "neu@example.org", contexts: { work: true } } },
       anniversaries: { b1: { kind: "birth", date: { "@type": "PartialDate", month: 9, day: 30 } } },
     });
@@ -159,7 +159,7 @@ describe("writing cards", () => {
 
   it("names a card without a name by its company", () => {
     const created = cardFromInput(input({ given: "", surname: "" }));
-    expect(created.name).toEqual({ full: "Nyu & Co" });
+    expect(created.name).toEqual({ full: "SiaoU & Co" });
   });
 
   it("sends nothing when nothing changed", () => {
@@ -181,8 +181,8 @@ describe("writing cards", () => {
   });
 
   it("changes, removes and adds single entries with patches", () => {
-    expect(patchFromInput(card(), input({ organization: "Nyu GmbH" }))).toEqual({
-      "organizations/o1/name": "Nyu GmbH",
+    expect(patchFromInput(card(), input({ organization: "SiaoU GmbH" }))).toEqual({
+      "organizations/o1/name": "SiaoU GmbH",
     });
     expect(patchFromInput(card(), input({ organization: "" }))).toEqual({ "organizations/o1": null });
     expect(patchFromInput(card(), input({ note: "New" }))).toEqual({ notes: { n1: { note: "New" } } });
@@ -295,7 +295,7 @@ describe("contact photos", () => {
   it("replaces the shown photo and keeps the other media", () => {
     const withMedia = card({
       media: {
-        logo: { kind: "logo", uri: "https://nyu.example/logo.png" },
+        logo: { kind: "logo", uri: "https://siaou.example/logo.png" },
         m1: { kind: "photo", uri: "data:image/png;base64,iVBORw0KGgo=", mediaType: "image/png", pref: 1 },
         old: { kind: "photo", uri: "cid:photo@example.org" },
       },
@@ -309,7 +309,7 @@ describe("contact photos", () => {
 
   it("adds a photo next to other media, or as the first media", () => {
     const photo = "data:image/jpeg;base64,/9j/4AAQ";
-    const withLogo = card({ media: { p1: { kind: "logo", uri: "https://nyu.example/logo.png" } } });
+    const withLogo = card({ media: { p1: { kind: "logo", uri: "https://siaou.example/logo.png" } } });
     expect(patchFromInput(withLogo, input({ photo }))).toEqual({
       "media/p2": { kind: "photo", uri: photo, mediaType: "image/jpeg" },
     });
@@ -331,7 +331,7 @@ describe("contact photos", () => {
   it("removes every photo and nothing else when the picture goes", () => {
     const withMedia = card({
       media: {
-        s1: { kind: "sound", uri: "https://nyu.example/name.ogg" },
+        s1: { kind: "sound", uri: "https://siaou.example/name.ogg" },
         m1: { kind: "photo", uri: "data:image/png;base64,iVBORw0KGgo=" },
         m2: { kind: "photo", uri: "cid:photo@example.org" },
       },

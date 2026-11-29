@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "@/backend/backend";
-import { playNyu, type CameoName } from "@/components/nyu/cameo";
+import { playSiaoU, type CameoName } from "@/components/siaou/cameo";
 import type {
   Account,
   Signature,
@@ -351,7 +351,7 @@ export function leaveThread(threadId: string) {
 
 /**
  * Moves mail into the trash, with undo. Mail that already lies there goes for good, but only
- * after Nyu asked. `leave` runs right before either happens. Resolves whether the mail went.
+ * after SiaoU asked. `leave` runs right before either happens. Resolves whether the mail went.
  */
 export async function trashMail(client: QueryClient, messages: Message[], leave?: () => void) {
   const ids = messages.map((message) => message.id);
@@ -376,10 +376,10 @@ export async function trashMail(client: QueryClient, messages: Message[], leave?
     if (forever) {
       const count = await backend().deleteForever(ids);
       toast(translate("toast.deletedForever", { count }), "success");
-      playNyu("deleted");
+      playSiaoU("deleted");
     } else {
       announceMove(await backend().trash(ids), translate("toast.trashed"), refresh);
-      playNyu("trashed");
+      playSiaoU("trashed");
     }
     return true;
   } catch (error) {
@@ -410,7 +410,7 @@ export function useMessageActions() {
   const moveWithUndo = async (move: () => Promise<MovedMessage[]>, success: string, cameo?: CameoName) => {
     try {
       announceMove(await move(), success, invalidate);
-      if (cameo) playNyu(cameo);
+      if (cameo) playSiaoU(cameo);
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), "error");
     } finally {

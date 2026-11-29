@@ -1,5 +1,5 @@
-import { NYU, Nyu, Paw, Sticker } from "@nyu/Nyu";
-import { Heart, Letter, NyuScene, Shadow, Star } from "@nyu/scenes";
+import { NYU, SiaoU, Paw, Sticker } from "@siaou/SiaoU";
+import { Heart, Letter, SiaoUScene, Shadow, Star } from "@siaou/scenes";
 
 // Installer scenes on the same 320 × 220 canvas as the app's scenes.
 
@@ -7,7 +7,7 @@ function Canvas({ children, label }: { children: React.ReactNode; label?: string
   return (
     <svg
       viewBox="-10 -10 340 230"
-      className="nyu-host nyu-blink w-full overflow-visible"
+      className="siaou-host siaou-blink w-full overflow-visible"
       strokeLinecap="round"
       strokeLinejoin="round"
       role={label ? "img" : undefined}
@@ -19,7 +19,7 @@ function Canvas({ children, label }: { children: React.ReactNode; label?: string
   );
 }
 
-/** Nyu hops and tosses letters into a box. */
+/** SiaoU hops and tosses letters into a box. */
 export function WorkingScene() {
   const S = { stroke: NYU.ink, strokeWidth: 6 } as const;
   return (
@@ -39,7 +39,7 @@ export function WorkingScene() {
         </g>
       ))}
       <g className="setup-hop">
-        <Nyu mood="happy" x={96} y={126} scale={0.38} tilt={-4} front={<Paw x={430} y={250} />} />
+        <SiaoU mood="happy" x={96} y={126} scale={0.38} tilt={-4} front={<Paw x={430} y={250} />} />
       </g>
       <Sticker edge={12}>
         <Star x={292} y={44} r={11} />
@@ -49,12 +49,12 @@ export function WorkingScene() {
   );
 }
 
-/** Nyu waves goodbye with a little tear. */
+/** SiaoU waves goodbye with a little tear. */
 export function GoodbyeScene() {
   return (
     <Canvas>
       <Shadow />
-      <Nyu mood="sad" x={160} y={124} scale={0.42} tilt={4} front={<Paw x={440} y={196} className="nyu-wave" />} />
+      <SiaoU mood="sad" x={160} y={124} scale={0.42} tilt={4} front={<Paw x={440} y={196} className="siaou-wave" />} />
       <Sticker edge={12}>
         <g className="setup-float">
           <Heart x={62} y={58} size={0.85} fill={NYU.lilac} />
@@ -66,21 +66,21 @@ export function GoodbyeScene() {
 }
 
 export function WelcomeScene() {
-  return <NyuScene name="welcome" className="w-full" />;
+  return <SiaoUScene name="welcome" className="w-full" />;
 }
 
 export function DoneScene() {
   return (
     <div className="setup-pop w-full">
-      <NyuScene name="done" className="w-full" />
+      <SiaoUScene name="done" className="w-full" />
     </div>
   );
 }
 
 export function ErrorScene() {
-  return <NyuScene name="loadError" className="w-full" />;
+  return <SiaoUScene name="loadError" className="w-full" />;
 }
 
 export function PuzzledScene() {
-  return <NyuScene name="noPreview" className="w-full" />;
+  return <SiaoUScene name="noPreview" className="w-full" />;
 }

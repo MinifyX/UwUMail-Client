@@ -17,7 +17,7 @@ interface LogoSymbolProps {
  */
 export function LogoSymbol({ className, title, hop = 0 }: LogoSymbolProps) {
   return (
-    <span key={hop} className={clsx("nyu-logo inline-flex text-pink-solid", hop > 0 && "nyu-logo-hop", className)}>
+    <span key={hop} className={clsx("siaou-logo inline-flex text-pink-solid", hop > 0 && "siaou-logo-hop", className)}>
       <UUMailMark title={title ?? ""} className="h-full w-auto" />
     </span>
   );

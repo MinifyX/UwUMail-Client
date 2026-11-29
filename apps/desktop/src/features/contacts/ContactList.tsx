@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Button, EmptyState, Icon, IconButton, ICONS } from "@uwusuite/design";
 import { Fragment, useMemo, type ReactNode } from "react";
 import type { ContactRecord } from "@/backend/types";
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { useT } from "@/i18n";
 import { ageOn, nextTime, parseDay } from "@/lib/birthdays";
 import { todayKey } from "@/lib/calendarDates";
@@ -91,11 +91,11 @@ export function ContactList({ className, header }: { className?: string; header?
           </p>
         ) : contacts.length === 0 ? (
           search ? (
-            <EmptyState compact art={<NyuScene name="search" />} title={t("contacts.noMatches")} />
+            <EmptyState compact art={<SiaoUScene name="search" />} title={t("contacts.noMatches")} />
           ) : (
             <EmptyState
               compact
-              art={<NyuScene name="welcome" />}
+              art={<SiaoUScene name="welcome" />}
               title={t("contacts.empty.title")}
               body={t("contacts.empty.body")}
               action={

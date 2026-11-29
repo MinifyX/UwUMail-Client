@@ -350,7 +350,7 @@ export interface Backend {
   contacts(): Promise<ContactRecord[]>;
   /**
    * The contacts of the accounts whose address books are known already; never searches for a
-   * CardDAV server, so opening a mail may use it (Nyu's birthday and contact scenes).
+   * CardDAV server, so opening a mail may use it (SiaoU's birthday and contact scenes).
    */
   knownContacts(): Promise<ContactRecord[]>;
   /** Returns the new contact's id. */

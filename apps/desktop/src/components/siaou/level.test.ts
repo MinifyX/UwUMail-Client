@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, useSettings } from "@/state/settings";
-import { currentNyuLevel, resolveNyuLevel } from "./level";
+import { currentSiaoULevel, resolveSiaoULevel } from "./level";
 
 function prefersReducedMotion(reduce: boolean) {
   vi.stubGlobal(
@@ -20,29 +20,29 @@ afterEach(() => {
   useSettings.setState({ nyuAnimations: DEFAULT_SETTINGS.nyuAnimations, motion: DEFAULT_SETTINGS.motion });
 });
 
-describe("Nyu's level", () => {
+describe("SiaoU's level", () => {
   it("follows the setting while motion is allowed", () => {
-    expect(resolveNyuLevel("on", "system", false)).toBe("full");
-    expect(resolveNyuLevel("reduced", "system", false)).toBe("reduced");
-    expect(resolveNyuLevel("off", "on", false)).toBe("off");
+    expect(resolveSiaoULevel("on", "system", false)).toBe("full");
+    expect(resolveSiaoULevel("reduced", "system", false)).toBe("reduced");
+    expect(resolveSiaoULevel("off", "on", false)).toBe("off");
   });
 
   it("is capped at reduced by the system's reduced motion or the animations switched off", () => {
-    expect(resolveNyuLevel("on", "system", true)).toBe("reduced");
-    expect(resolveNyuLevel("on", "off", false)).toBe("reduced");
+    expect(resolveSiaoULevel("on", "system", true)).toBe("reduced");
+    expect(resolveSiaoULevel("on", "off", false)).toBe("reduced");
     // Animations switched on explicitly override the system.
-    expect(resolveNyuLevel("on", "on", true)).toBe("full");
-    expect(resolveNyuLevel("off", "system", true)).toBe("off");
+    expect(resolveSiaoULevel("on", "on", true)).toBe("full");
+    expect(resolveSiaoULevel("off", "system", true)).toBe("off");
   });
 
   it("reads the settings and prefers-reduced-motion outside React", () => {
     prefersReducedMotion(false);
-    expect(currentNyuLevel()).toBe("full");
+    expect(currentSiaoULevel()).toBe("full");
     prefersReducedMotion(true);
-    expect(currentNyuLevel()).toBe("reduced");
+    expect(currentSiaoULevel()).toBe("reduced");
     useSettings.setState({ nyuAnimations: "off" });
-    expect(currentNyuLevel()).toBe("off");
+    expect(currentSiaoULevel()).toBe("off");
     useSettings.setState({ nyuAnimations: "on", motion: "on" });
-    expect(currentNyuLevel()).toBe("full");
+    expect(currentSiaoULevel()).toBe("full");
   });
 });

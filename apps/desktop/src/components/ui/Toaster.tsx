@@ -25,7 +25,7 @@ function toastIcon(item: Toast) {
         className={item.tone === "error" ? "text-toast-danger" : "text-toast-accent"}
       />
       {item.effect === "sent" && (
-        <LogoSymbol mood="happy" className="nyu-flyer pointer-events-none absolute -top-2 -left-2 h-8 w-auto" />
+        <LogoSymbol mood="happy" className="siaou-flyer pointer-events-none absolute -top-2 -left-2 h-8 w-auto" />
       )}
     </>
   );
@@ -34,7 +34,7 @@ function toastIcon(item: Toast) {
 /**
  * The app keeps its own toast state (a duration per toast: the undo toast of a held-back mail lives
  * exactly as long as the delay), and hands it to the package's renderers through this view of it.
- * Envelope icon, Nyu flying off with a sent mail and the countdown ride along as `icon`/`detail`.
+ * Envelope icon, SiaoU flying off with a sent mail and the countdown ride along as `icon`/`detail`.
  */
 function createStoreView(): ToastStore {
   let source: Toast[] | null = null;

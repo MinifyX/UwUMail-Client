@@ -826,7 +826,7 @@ provider), so the flag is only carried along.
 
 ## Installer and updates
 
-`apps/setup` is UUMail's own installer, the same small Tauri app with Nyu on
+`apps/setup` is UUMail's own installer, the same small Tauri app with 小悠 (SiaoU) on
 Windows, macOS and Linux. It carries UUMail inside (zstd-packed at build time
 by `pnpm build:setup`, see [install.md](install.md) for the user's side) and
 installs for the current user without admin rights. `--silent` does the same
@@ -956,7 +956,7 @@ its bundle. It is universal, so both Mac keys point to the same file, signed
 once under each name.
 
 The app saves the download into its local data folder (`…/updates`, private to
-the user on macOS and Linux, the file only executable by the user), shows Nyu's
+the user on macOS and Linux, the file only executable by the user), shows 小悠的
 hint, and either restarts into it now or on the next start (`--update
 --relaunch --wait-pid`). Right before the setup runs, its signature is checked
 again, and in update mode the setup refuses to replace a newer installed

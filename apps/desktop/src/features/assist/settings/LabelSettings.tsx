@@ -15,7 +15,7 @@ import {
   type LabelOverlap,
   type LabelRules,
 } from "@/backend/types";
-import { NyuThinking } from "@/components/nyu/NyuThinking";
+import { SiaoUThinking } from "@/components/siaou/SiaoUThinking";
 import { useT } from "@/i18n";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
@@ -154,7 +154,7 @@ export function LabelSettings({ options }: { options: AssistOptions }) {
               size="sm"
               icon={ICONS.ai}
               busy={applying}
-              busyIndicator={<NyuThinking size="sm" fallback={<Spinner />} />}
+              busyIndicator={<SiaoUThinking size="sm" fallback={<Spinner />} />}
               onClick={() => void applyNow()}
             >
               {t("assist.labels.apply")}

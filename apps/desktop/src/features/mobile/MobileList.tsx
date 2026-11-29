@@ -15,8 +15,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isTauri } from "@/backend/backend";
 import { searchServer } from "@/backend/mobile";
 import type { ListFilter, ThreadSummary } from "@/backend/types";
-import type { SceneName } from "@/components/nyu/scenes";
-import { NyuScene } from "@/components/nyu/scenes";
+import type { SceneName } from "@/components/siaou/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { useT } from "@/i18n";
 import { useBackLayer } from "@/lib/backStack";
 import {
@@ -284,7 +284,7 @@ export function MobileList({
           <p className="px-6 py-10 text-center text-[13px] text-muted">{t("list.loading")}</p>
         ) : threads.length === 0 ? (
           <EmptyState
-            art={<NyuScene name={EMPTY_SCENES[empty]} />}
+            art={<SiaoUScene name={EMPTY_SCENES[empty]} />}
             title={t(`list.empty.${empty}.title`, { name: workspaceName(activeWorkspace) })}
             body={t(`list.empty.${empty}.body`)}
             action={

@@ -1,7 +1,7 @@
-/* Nyu's cameos (Cameos.tsx), loaded with them. Every part runs for the cameo's whole time
-   (--nyu-cameo-ms) so they stay in step; percentages are moments of the cameo. */
+/* SiaoU's cameos (Cameos.tsx), loaded with them. Every part runs for the cameo's whole time
+   (--siaou-cameo-ms) so they stay in step; percentages are moments of the cameo. */
 
-.nyu-stage {
+.siaou-stage {
   position: fixed;
   right: 20px;
   bottom: 20px;
@@ -9,15 +9,15 @@
   width: 168px;
   pointer-events: none;
   filter: drop-shadow(0 6px 10px rgb(194 48 111 / 0.14));
-  animation: nyu-stage var(--nyu-cameo-ms, 1500ms) ease-out both;
+  animation: siaou-stage var(--siaou-cameo-ms, 1500ms) ease-out both;
 }
 
-.nyu-stage svg,
-.nyu-stage svg * {
+.siaou-stage svg,
+.siaou-stage svg * {
   pointer-events: none;
 }
 
-.nyu-stage svg {
+.siaou-stage svg {
   display: block;
   width: 100%;
   height: auto;
@@ -25,101 +25,101 @@
 
 /* Phones: smaller, clear of the bottom bar; the toasts are at the top there. */
 @media (max-width: 699px) {
-  .nyu-stage {
+  .siaou-stage {
     right: 12px;
     bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
     width: 116px;
   }
 }
 
-.nyu-stage-still,
-.nyu-stage-still * {
+.siaou-stage-still,
+.siaou-stage-still * {
   animation: none !important;
 }
 
-:where(.nyu-stage [class^="nyu-c-"]) {
+:where(.siaou-stage [class^="siaou-c-"]) {
   transform-box: fill-box;
   transform-origin: 50% 50%;
-  animation-duration: var(--nyu-cameo-ms, 1500ms);
+  animation-duration: var(--siaou-cameo-ms, 1500ms);
   animation-fill-mode: both;
   animation-timing-function: ease-out;
 }
 
-.nyu-c-rise {
-  animation-name: nyu-c-rise;
+.siaou-c-rise {
+  animation-name: siaou-c-rise;
 }
-.nyu-c-read .nyu-eyes {
-  animation: nyu-c-read var(--nyu-cameo-ms, 1300ms) ease-in-out both;
+.siaou-c-read .siaou-eyes {
+  animation: siaou-c-read var(--siaou-cameo-ms, 1300ms) ease-in-out both;
 }
-.nyu-c-trail {
-  animation: nyu-c-trail var(--nyu-cameo-ms, 1800ms) linear both;
+.siaou-c-trail {
+  animation: siaou-c-trail var(--siaou-cameo-ms, 1800ms) linear both;
 }
-.nyu-stage .nyu-c-fly {
-  animation-name: nyu-c-fly;
+.siaou-stage .siaou-c-fly {
+  animation-name: siaou-c-fly;
   animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.6);
 }
-.nyu-c-twinkle {
-  animation-name: nyu-c-twinkle;
+.siaou-c-twinkle {
+  animation-name: siaou-c-twinkle;
 }
-.nyu-c-drop-in {
-  animation-name: nyu-c-drop-in;
+.siaou-c-drop-in {
+  animation-name: siaou-c-drop-in;
   animation-timing-function: ease-in;
 }
-.nyu-stage .nyu-c-flap-l {
+.siaou-stage .siaou-c-flap-l {
   transform-origin: 100% 100%;
-  animation-name: nyu-c-flap;
+  animation-name: siaou-c-flap;
 }
-.nyu-stage .nyu-c-flap-r {
+.siaou-stage .siaou-c-flap-r {
   transform-origin: 0% 100%;
-  animation-name: nyu-c-flap;
+  animation-name: siaou-c-flap;
 }
-.nyu-c-stamp {
-  animation-name: nyu-c-pop-late;
+.siaou-c-stamp {
+  animation-name: siaou-c-pop-late;
 }
-.nyu-stage .nyu-c-hop {
+.siaou-stage .siaou-c-hop {
   transform-origin: 50% 100%;
-  animation-name: nyu-c-hop;
+  animation-name: siaou-c-hop;
 }
-.nyu-stage .nyu-c-lid-open {
+.siaou-stage .siaou-c-lid-open {
   transform-origin: 0% 100%;
-  animation-name: nyu-c-lid-open;
+  animation-name: siaou-c-lid-open;
 }
-.nyu-stage .nyu-c-lid-slam {
+.siaou-stage .siaou-c-lid-slam {
   transform-origin: 0% 100%;
-  animation-name: nyu-c-lid-slam;
+  animation-name: siaou-c-lid-slam;
 }
-.nyu-c-puff {
+.siaou-c-puff {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: nyu-c-puff var(--nyu-cameo-ms, 1700ms) ease-out both;
+  animation: siaou-c-puff var(--siaou-cameo-ms, 1700ms) ease-out both;
 }
-.nyu-c-confetti > g {
-  animation: nyu-c-confetti var(--nyu-cameo-ms, 2000ms) cubic-bezier(0.2, 0.8, 0.3, 1) both;
+.siaou-c-confetti > g {
+  animation: siaou-c-confetti var(--siaou-cameo-ms, 2000ms) cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
-.nyu-stage .nyu-c-heart {
-  animation-name: nyu-c-heart;
-  animation-duration: calc(var(--nyu-cameo-ms, 1600ms) - 400ms);
+.siaou-stage .siaou-c-heart {
+  animation-name: siaou-c-heart;
+  animation-duration: calc(var(--siaou-cameo-ms, 1600ms) - 400ms);
 }
-.nyu-stage .nyu-c-squish {
+.siaou-stage .siaou-c-squish {
   transform-origin: 50% 100%;
-  animation-name: nyu-c-squish;
+  animation-name: siaou-c-squish;
 }
-.nyu-c-polaroid {
-  animation-name: nyu-c-polaroid;
+.siaou-c-polaroid {
+  animation-name: siaou-c-polaroid;
 }
-.nyu-c-flash {
-  animation-name: nyu-c-flash;
+.siaou-c-flash {
+  animation-name: siaou-c-flash;
 }
-.nyu-stage .nyu-c-sway {
+.siaou-stage .siaou-c-sway {
   transform-origin: 50% 100%;
-  animation-name: nyu-c-sway;
+  animation-name: siaou-c-sway;
   animation-timing-function: ease-in-out;
 }
-.nyu-c-zzz {
-  animation-name: nyu-c-zzz;
+.siaou-c-zzz {
+  animation-name: siaou-c-zzz;
 }
 
-@keyframes nyu-stage {
+@keyframes siaou-stage {
   0% {
     opacity: 0;
     transform: translateY(12px) scale(0.92);
@@ -135,7 +135,7 @@
   }
 }
 
-@keyframes nyu-c-rise {
+@keyframes siaou-c-rise {
   0% {
     opacity: 0;
     transform: translateY(46px);
@@ -155,7 +155,7 @@
   }
 }
 
-@keyframes nyu-c-read {
+@keyframes siaou-c-read {
   0%,
   22% {
     transform: translateX(-10px);
@@ -175,7 +175,7 @@
   }
 }
 
-@keyframes nyu-c-trail {
+@keyframes siaou-c-trail {
   0%,
   22% {
     opacity: 0;
@@ -190,7 +190,7 @@
   }
 }
 
-@keyframes nyu-c-fly {
+@keyframes siaou-c-fly {
   0% {
     opacity: 0;
     transform: translate(-40px, 12px) scale(0.6);
@@ -213,7 +213,7 @@
   }
 }
 
-@keyframes nyu-c-twinkle {
+@keyframes siaou-c-twinkle {
   0%,
   40% {
     opacity: 0;
@@ -230,7 +230,7 @@
   }
 }
 
-@keyframes nyu-c-drop-in {
+@keyframes siaou-c-drop-in {
   0% {
     opacity: 0;
     transform: translateY(-70px) rotate(-10deg);
@@ -253,7 +253,7 @@
   }
 }
 
-@keyframes nyu-c-flap {
+@keyframes siaou-c-flap {
   0%,
   52% {
     transform: none;
@@ -267,7 +267,7 @@
   }
 }
 
-@keyframes nyu-c-pop-late {
+@keyframes siaou-c-pop-late {
   0%,
   66% {
     opacity: 0;
@@ -284,7 +284,7 @@
   }
 }
 
-@keyframes nyu-c-hop {
+@keyframes siaou-c-hop {
   0%,
   62%,
   100% {
@@ -301,7 +301,7 @@
   }
 }
 
-@keyframes nyu-c-lid-open {
+@keyframes siaou-c-lid-open {
   0%,
   8% {
     transform: none;
@@ -319,7 +319,7 @@
   }
 }
 
-@keyframes nyu-c-lid-slam {
+@keyframes siaou-c-lid-slam {
   0%,
   30% {
     transform: rotate(-34deg);
@@ -336,7 +336,7 @@
   }
 }
 
-@keyframes nyu-c-puff {
+@keyframes siaou-c-puff {
   0%,
   38% {
     opacity: 0;
@@ -352,7 +352,7 @@
   }
 }
 
-@keyframes nyu-c-confetti {
+@keyframes siaou-c-confetti {
   0% {
     opacity: 0;
     transform: translate(var(--dx), var(--dy)) scale(0.2);
@@ -372,7 +372,7 @@
   }
 }
 
-@keyframes nyu-c-heart {
+@keyframes siaou-c-heart {
   0% {
     opacity: 0;
     transform: translateY(24px) scale(0.3);
@@ -391,7 +391,7 @@
   }
 }
 
-@keyframes nyu-c-squish {
+@keyframes siaou-c-squish {
   0%,
   100% {
     transform: none;
@@ -409,7 +409,7 @@
   }
 }
 
-@keyframes nyu-c-polaroid {
+@keyframes siaou-c-polaroid {
   0%,
   34% {
     opacity: 0;
@@ -428,7 +428,7 @@
   }
 }
 
-@keyframes nyu-c-flash {
+@keyframes siaou-c-flash {
   0%,
   18% {
     opacity: 0;
@@ -445,7 +445,7 @@
   }
 }
 
-@keyframes nyu-c-sway {
+@keyframes siaou-c-sway {
   0%,
   100% {
     transform: rotate(0);
@@ -458,7 +458,7 @@
   }
 }
 
-@keyframes nyu-c-zzz {
+@keyframes siaou-c-zzz {
   0% {
     opacity: 0;
     transform: translate(-10px, 12px) scale(0.6);

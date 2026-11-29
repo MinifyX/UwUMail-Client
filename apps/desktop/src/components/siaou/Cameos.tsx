@@ -1,20 +1,20 @@
 import clsx from "clsx";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
-import { finishNyu, type Cameo, type CameoName, type Hat } from "./cameo";
-import { NyuHat } from "./hats";
-import { Nyu, NYU, Paw, Sticker } from "./Nyu";
+import { finishSiaoU, type Cameo, type CameoName, type Hat } from "./cameo";
+import { SiaoUHat } from "./hats";
+import { SiaoU, NYU, Paw, Sticker } from "./SiaoU";
 import { Heart, Letter, Shadow, Star } from "./scenes";
 import "./cameos.css";
 
-// Loaded lazily by <NyuStage/> the first time Nyu has something to show. Every cameo is drawn on
-// the scenes' 320 × 220 canvas, with Nyu at 0.4 scale. Without animation (reduced) each one
+// Loaded lazily by <SiaoUStage/> the first time SiaoU has something to show. Every cameo is drawn on
+// the scenes' 320 × 220 canvas, with SiaoU at 0.4 scale. Without animation (reduced) each one
 // shows its key pose, so the resting state of every part is the picture that tells the story;
 // the animations start from there and come back to it.
 
 const S = { stroke: NYU.ink, strokeWidth: 6 } as const;
 const EDGE = 18;
 
-/** A paw in the scene's coordinates, at Nyu's 0.4 scale. */
+/** A paw in the scene's coordinates, at SiaoU's 0.4 scale. */
 function ScenePaw({ x, y, className }: { x: number; y: number; className?: string }) {
   return (
     <g transform={`translate(${x} ${y}) scale(0.4)`}>
@@ -25,10 +25,10 @@ function ScenePaw({ x, y, className }: { x: number; y: number; className?: strin
 
 function Peek({ hat }: { hat?: Hat }) {
   return (
-    <g className="nyu-c-rise">
+    <g className="siaou-c-rise">
       <Shadow cx={160} rx={70} />
-      <g className="nyu-c-read">
-        <Nyu mood="happy" x={160} y={124} scale={0.4} front={hat ? <NyuHat hat={hat} /> : undefined} />
+      <g className="siaou-c-read">
+        <SiaoU mood="happy" x={160} y={124} scale={0.4} front={hat ? <SiaoUHat hat={hat} /> : undefined} />
       </g>
       <Sticker edge={EDGE}>
         <g transform="translate(160 176) scale(1.35)">
@@ -48,7 +48,7 @@ function Sent() {
     <>
       <Shadow cx={112} rx={74} />
       <path
-        className="nyu-c-trail"
+        className="siaou-c-trail"
         d="M176 118 Q226 96 248 58 T300 12"
         fill="none"
         stroke={NYU.ink}
@@ -56,13 +56,20 @@ function Sent() {
         strokeDasharray="4 12"
         opacity="0.35"
       />
-      <Nyu mood="happy" x={110} y={126} scale={0.4} tilt={-6} front={<Paw x={440} y={196} className="nyu-wave" />} />
-      <g className="nyu-c-fly">
+      <SiaoU
+        mood="happy"
+        x={110}
+        y={126}
+        scale={0.4}
+        tilt={-6}
+        front={<Paw x={440} y={196} className="siaou-wave" />}
+      />
+      <g className="siaou-c-fly">
         <Sticker edge={EDGE}>
           <Letter x={196} y={108} rotate={-12} seal />
         </Sticker>
       </g>
-      <g className="nyu-c-twinkle">
+      <g className="siaou-c-twinkle">
         <Sticker edge={12}>
           <Star x={286} y={96} r={10} />
           <Star x={232} y={30} r={7} />
@@ -76,24 +83,24 @@ function Archived() {
   return (
     <>
       <Shadow cx={170} rx={112} />
-      <g className="nyu-c-drop-in">
+      <g className="siaou-c-drop-in">
         <Sticker edge={EDGE}>
           <Letter x={200} y={112} rotate={8} seal />
         </Sticker>
       </g>
-      <g className="nyu-c-hop">
-        <Nyu mood="uwu" x={76} y={130} scale={0.38} tilt={-4} />
+      <g className="siaou-c-hop">
+        <SiaoU mood="uwu" x={76} y={130} scale={0.38} tilt={-4} />
       </g>
       <Sticker edge={EDGE}>
         <path d="M142 128 H258 L248 200 H152Z" fill={NYU.kraft} {...S} />
-        <g className="nyu-c-flap-l">
+        <g className="siaou-c-flap-l">
           <path d="M142 128 L120 100 L150 92 L200 128Z" fill={NYU.kraftLight} {...S} />
         </g>
-        <g className="nyu-c-flap-r">
+        <g className="siaou-c-flap-r">
           <path d="M258 128 L280 100 L250 92 L200 128Z" fill={NYU.kraftLight} {...S} />
         </g>
       </Sticker>
-      <g className="nyu-c-stamp">
+      <g className="siaou-c-stamp">
         <Heart x={200} y={164} size={0.8} />
       </g>
     </>
@@ -117,13 +124,13 @@ function Trashed() {
   return (
     <>
       <Shadow cx={170} rx={112} />
-      <g className="nyu-c-drop-in" style={{ "--drop": "86px" } as CSSProperties}>
+      <g className="siaou-c-drop-in" style={{ "--drop": "86px" } as CSSProperties}>
         <Sticker edge={EDGE}>
           <Letter x={238} y={60} rotate={14} />
         </Sticker>
       </g>
-      <Bin lidClass="nyu-c-lid-open" />
-      <Nyu mood="uwu" x={104} y={128} scale={0.4} tilt={-6} front={<Paw x={440} y={196} className="nyu-wave" />} />
+      <Bin lidClass="siaou-c-lid-open" />
+      <SiaoU mood="uwu" x={104} y={128} scale={0.4} tilt={-6} front={<Paw x={440} y={196} className="siaou-wave" />} />
     </>
   );
 }
@@ -132,14 +139,14 @@ function Deleted() {
   return (
     <>
       <Shadow cx={170} rx={112} />
-      <Nyu mood="sad" x={100} y={128} scale={0.4} tilt={-6} />
-      <Bin lidClass="nyu-c-lid-slam" />
-      <g className="nyu-c-puff" fill={NYU.cloud} stroke={NYU.ink} strokeWidth={4}>
+      <SiaoU mood="sad" x={100} y={128} scale={0.4} tilt={-6} />
+      <Bin lidClass="siaou-c-lid-slam" />
+      <g className="siaou-c-puff" fill={NYU.cloud} stroke={NYU.ink} strokeWidth={4}>
         <circle cx="194" cy="74" r="13" />
         <circle cx="238" cy="58" r="16" />
         <circle cx="282" cy="74" r="12" />
       </g>
-      <g className="nyu-c-twinkle">
+      <g className="siaou-c-twinkle">
         <Sticker edge={12}>
           <Star x={300} y={40} r={9} />
         </Sticker>
@@ -163,7 +170,7 @@ function Birthday() {
   return (
     <>
       <Shadow />
-      <g className="nyu-c-confetti">
+      <g className="siaou-c-confetti">
         {CONFETTI.map(([x, y, rotate, fill]) => (
           <g key={`${x}-${y}`} style={{ "--dx": `${160 - x}px`, "--dy": `${120 - y}px` } as CSSProperties}>
             <rect
@@ -180,15 +187,15 @@ function Birthday() {
           </g>
         ))}
       </g>
-      <g className="nyu-c-hop">
-        <Nyu
+      <g className="siaou-c-hop">
+        <SiaoU
           mood="cheer"
           x={160}
           y={134}
           scale={0.4}
           front={
             <>
-              <NyuHat hat="party" />
+              <SiaoUHat hat="party" />
               <Paw x={82} y={184} />
               <Paw x={430} y={184} />
             </>
@@ -209,11 +216,11 @@ function Friend() {
   return (
     <>
       <Shadow />
-      <g className="nyu-c-squish">
-        <Nyu mood="happy" x={160} y={128} scale={0.4} tilt={4} />
+      <g className="siaou-c-squish">
+        <SiaoU mood="happy" x={160} y={128} scale={0.4} tilt={4} />
       </g>
       {HEARTS.map(([x, y, size, fill, delay]) => (
-        <g key={x} className="nyu-c-heart" style={{ animationDelay: `${delay}ms` }}>
+        <g key={x} className="siaou-c-heart" style={{ animationDelay: `${delay}ms` }}>
           <Sticker edge={12}>
             <Heart x={x} y={y} size={size} fill={fill} />
           </Sticker>
@@ -227,8 +234,8 @@ function Photos() {
   return (
     <>
       <Shadow />
-      <Nyu mood="sparkle" x={150} y={124} scale={0.4} tilt={-4} />
-      <g className="nyu-c-polaroid">
+      <SiaoU mood="sparkle" x={150} y={124} scale={0.4} tilt={-4} />
+      <g className="siaou-c-polaroid">
         <Sticker edge={EDGE}>
           <g transform="rotate(-8 226 126)">
             <rect x="200" y="96" width="52" height="58" rx="4" fill={NYU.paper} {...S} strokeWidth={5} />
@@ -249,7 +256,7 @@ function Photos() {
         <ScenePaw x={104} y={178} />
         <ScenePaw x={196} y={178} />
       </Sticker>
-      <g className="nyu-c-flash">
+      <g className="siaou-c-flash">
         <Star x={180} y={150} r={26} />
       </g>
     </>
@@ -265,10 +272,10 @@ function Night() {
         <Star x={40} y={40} r={8} />
         <Star x={222} y={30} r={6} />
       </Sticker>
-      <g className="nyu-c-sway">
-        <Nyu mood="sleepy" x={150} y={132} scale={0.4} tilt={-6} front={<NyuHat hat="nightcap" />} />
+      <g className="siaou-c-sway">
+        <SiaoU mood="sleepy" x={150} y={132} scale={0.4} tilt={-6} front={<SiaoUHat hat="nightcap" />} />
       </g>
-      <g className="nyu-c-zzz">
+      <g className="siaou-c-zzz">
         <Sticker edge={12}>
           <g fill="none" stroke={NYU.ink}>
             <path d="M224 92 h12 l-12 12 h12" strokeWidth={4} />
@@ -296,21 +303,21 @@ const SCENES: Record<CameoName, (props: { hat?: Hat }) => ReactNode> = {
 export default function CameoView({ cameo }: { cameo: Cameo }) {
   const { id, duration } = cameo;
   useEffect(() => {
-    const timer = window.setTimeout(() => finishNyu(id), duration);
+    const timer = window.setTimeout(() => finishSiaoU(id), duration);
     return () => window.clearTimeout(timer);
   }, [id, duration]);
   const Scene = SCENES[cameo.name];
   return (
     <div
       key={id}
-      className={clsx("nyu-stage", cameo.still && "nyu-stage-still")}
+      className={clsx("siaou-stage", cameo.still && "siaou-stage-still")}
       data-cameo={cameo.name}
-      style={{ "--nyu-cameo-ms": `${duration}ms` } as CSSProperties}
+      style={{ "--siaou-cameo-ms": `${duration}ms` } as CSSProperties}
       aria-hidden
     >
       <svg
         viewBox="-10 -10 340 230"
-        className="nyu-host overflow-visible"
+        className="siaou-host overflow-visible"
         strokeLinecap="round"
         strokeLinejoin="round"
         focusable="false"
