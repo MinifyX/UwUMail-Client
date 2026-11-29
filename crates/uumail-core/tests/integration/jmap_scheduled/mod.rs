@@ -11,7 +11,7 @@ use uumail_core::store::Store;
 
 use crate::support::{Request, Response, Stub, http_stub};
 
-const SETTINGS: &str = "@@URN_UUMAIL@@jmap:settings";
+const SETTINGS: &str = "urn:uwumail:jmap:settings";
 
 fn session() -> Value {
     json!({

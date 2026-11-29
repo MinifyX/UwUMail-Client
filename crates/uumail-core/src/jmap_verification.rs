@@ -1,4 +1,4 @@
-//! Sign-in codes and links a UUMail server found in mail (`@@URN_UUMAIL@@jmap:verification`,
+//! Sign-in codes and links a UUMail server found in mail (`urn:uwumail:jmap:verification`,
 //! UUMail-Server docs/jmap-verification.md): `VerificationCode/query` lists the emails with a
 //! code still valid, `Email/get` with the `verification` property says what it is.
 //!

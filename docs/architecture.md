@@ -85,7 +85,7 @@ IMAP (and forth), which rebuilds the local cache.
 ### Settings sync
 
 A UUMail server keeps one settings document per login
-(`@@URN_UUMAIL@@jmap:settings`, UUMail-Server `docs/jmap-settings.md`) that the
+(`urn:uwumail:jmap:settings`, UUMail-Server `docs/jmap-settings.md`) that the
 webmail and the apps share. The engine only carries it (`jmap_settings.rs`,
 commands `settings_sync_accounts`, `load_user_settings`, `save_user_settings`)
 and reports `settings:changed` when a push names `UserSettings`, and once push
@@ -163,7 +163,7 @@ webmail's (`birthdays/`, `engine/birthday_ops.rs`, `features/calendar/BirthdayIm
   per birthday and anniversary (`uwuBirthdays` on the calendar). Its events
   carry `uwuBirthday` (contact, kind, label, year), from which the app works out
   the age of each year and titles like "Mia Mood (27)" in the app's language.
-  With `@@URN_UUMAIL@@jmap:birthdays`, `Birthdays/scan` finds birthday events in
+  With `urn:uwumail:jmap:birthdays`, `Birthdays/scan` finds birthday events in
   the other calendars and `Birthdays/import` moves them into contacts; the
   server deletes the event in the same transaction. Imports go out in parts of
   200. Reminders per contact (`uwuReminders`) are sent by the server as mail, so
@@ -305,7 +305,7 @@ Even allowed, the web view never loads a remote picture from its sender: the
 reader rewrites every picture address to the app's `uwuimg:` scheme (with the
 message's account), and the app's CSP allows no other remote images. Rust then
 fetches it (`Engine::mail_image`): through the account's UUMail server when it
-offers `@@URN_UUMAIL@@jmap:remote` (the server may go through a VPN, see the
+offers `urn:uwumail:jmap:remote` (the server may go through a VPN, see the
 server's docs/jmap-remote.md; for an IMAP account see "Sender pictures" below for
 how its server is recognised), otherwise from this device through the privacy
 proxy under Settings → Reading (`socks5://…`, `http://…`) when one is set. The
@@ -320,7 +320,7 @@ keeps its `uwuimg:` address aside. The page then asks for the sizes
 (`Backend.imageSizes`, Tauri command `image_sizes` answering over a `Channel`,
 stopped by `cancel_image_sizes` when the mail closes or after 20 s;
 `Engine::image_sizes`). A UUMail server that announces `imageSizesUrl` in
-`@@URN_UUMAIL@@jmap:remote` tells them itself (streamed NDJSON, at most 200
+`urn:uwumail:jmap:remote` tells them itself (streamed NDJSON, at most 200
 addresses; for IMAP accounts on such a server through the picture login). For
 every other account the app fetches the pictures (`MailImages::probe`, at most
 100 per mail) and reads each size from its header (`image_size`: PNG, GIF, JPEG,
@@ -423,7 +423,7 @@ Drafts can't take it (see below).
 ### Send later
 
 `Engine::send_later_info` says where a mailbox's mail sent later waits. A JMAP
-mailbox whose server is a UUMail server (`@@URN_UUMAIL@@jmap:settings`) with a
+mailbox whose server is a UUMail server (`urn:uwumail:jmap:settings`) with a
 `maxDelayedSend` in its submission capability gets `server`: `send_later`
 imports the mail into Sent and creates an `EmailSubmission` with `sendAt`, as
 the webmail does (`jmap_scheduled`). The server takes no change to a
@@ -473,7 +473,7 @@ return every moved message with the folder it came from; the UI's "Undo"
 `$NotJunk` keywords first where the server takes them, then move to the junk
 folder or the inbox. Blocking a sender of an account on a UUMail server puts
 the address or `@domain` on that server's list over JMAP (`SenderList/get` and
-`/set`, capability `@@URN_UUMAIL@@jmap:senders`), so the server sorts new mail
+`/set`, capability `urn:uwumail:jmap:senders`), so the server sorts new mail
 into junk even while the app is closed. For every other account the entry
 lives in `blocked_senders` on this device, and new inbox mail from it is moved
 into junk during sync, before any notification. Blocking also marks the open
@@ -512,7 +512,7 @@ sender address (`signatures` table); one can be the default for new mail and
 one for replies. A row whose address is `@domain` is the device's signature for
 all addresses of that domain, `*` the one for every domain; these never travel
 with the settings sync (the server only takes signatures of one address).
-Mailboxes on a UUMail server with `@@URN_UUMAIL@@jmap:signatures` keep
+Mailboxes on a UUMail server with `urn:uwumail:jmap:signatures` keep
 signatures per domain on the server instead (`SignatureSettings/get`/`set`,
 `jmap_signatures.rs`); the page checks the answer field by field
 (`backend/jmap/domainSignatures.ts`) and uses the webmail's rules
@@ -540,7 +540,7 @@ up, and it never acts on its own except for auto-labels, which are opt-in.
 
 | Scope | For | What answers |
 | --- | --- | --- |
-| a UUMail account's id | a JMAP account whose session has `@@URN_UUMAIL@@jmap:assist` | the server (`assist::server`): every `Assist*` method with the login's own `accountId`, streamed through the session's `streamUrl` (SSE) |
+| a UUMail account's id | a JMAP account whose session has `urn:uwumail:jmap:assist` | the server (`assist::server`): every `Assist*` method with the login's own `accountId`, streamed through the session's `streamUrl` (SSE) |
 | `device` | every other mailbox (IMAP, other JMAP servers) | the providers set up on this device (`assist::local` + `assist::provider`), called straight from Rust |
 
 The page only sees scopes (`assist_scopes`) and per-mailbox features
@@ -712,7 +712,7 @@ runs; other providers never see a JMAP sign-in at all.
 ## Server features of a UUMail mailbox
 
 Masked addresses (`https://www.fastmail.com/dev/maskedemail`), the own
-profile picture (`@@URN_UUMAIL@@jmap:profile`) and sharing calendars
+profile picture (`urn:uwumail:jmap:profile`) and sharing calendars
 (`urn:ietf:params:jmap:principals`, `shareWith` on JMAP calendars) are found
 in the JMAP session of a mailbox, the same way as the assistant and domain
 signatures. The engine calls them with the login it holds
@@ -756,7 +756,7 @@ Some mails carry what matters only as a picture: a poster, an invitation, a
 flyer with the date on it. `Engine::image_text` (command `image_text`) reads the
 text in a mail's pictures so dates can be found there like in the text.
 
-- **UUMail accounts** (a JMAP session with `@@URN_UUMAIL@@jmap:imagetext`) ask
+- **UUMail accounts** (a JMAP session with `urn:uwumail:jmap:imagetext`) ask
   their server (`Email/imageText`, UUMail-Server `docs/jmap-image-text.md`),
   which reads the pictures with Tesseract. The same request asks `Email/get`
   for the email's attachments, so the server's blob ids become the app's
@@ -787,7 +787,7 @@ app starts:
 ## Sign-in codes
 
 A UUMail server finds sign-in codes and links in incoming mail
-(`@@URN_UUMAIL@@jmap:verification`, UUMail-Server `docs/jmap-verification.md`);
+(`urn:uwumail:jmap:verification`, UUMail-Server `docs/jmap-verification.md`);
 the app never looks for them itself. Other servers and IMAP have none.
 
 - **Asking:** only when the session announces the capability (then it goes into

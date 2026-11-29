@@ -79,7 +79,7 @@ export function validCodes(codes: readonly VerificationCode[], now = Date.now())
 
 /**
  * The sign-in codes of recent mail, across accounts: what the UUMail servers found
- * (`@@URN_UUMAIL@@jmap:verification`, see Backend.verificationCodes). Asked again when mail comes
+ * (`urn:uwumail:jmap:verification`, see Backend.verificationCodes). Asked again when mail comes
  * or changes (lib/queries.ts) and when the earliest code runs out; the countdown runs here.
  */
 export function useVerificationCodes(): VerificationCode[] {

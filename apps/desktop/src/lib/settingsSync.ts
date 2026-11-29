@@ -1,6 +1,6 @@
 /**
  * Settings that follow the account: how this app's settings map onto the server's settings
- * extension (`@@URN_UUMAIL@@jmap:settings`), which values the server takes, and how its copy and
+ * extension (`urn:uwumail:jmap:settings`), which values the server takes, and how its copy and
  * this device's copy come together.
  *
  * The same file lives in UUMail-Webmail and in the UUMail app. Keep both identical.

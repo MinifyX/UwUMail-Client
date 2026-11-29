@@ -2,7 +2,7 @@
 
 A pass over everything on `feat/backup-search` since v0.12.0-beta.7
 (`git diff v0.12.0-beta.7...feat/backup-search`, about 1.2k lines): the search of the own deleted mail
-in the server's backups (`@@URN_UUMAIL@@jmap:backups`, UUMail-Server `docs/jmap-backups.md`) with its
+in the server's backups (`urn:uwumail:jmap:backups`, UUMail-Server `docs/jmap-backups.md`) with its
 preview and restore (`crates/uumail-core/src/jmap_backups.rs`, the session field `backups` in
 `jmap.rs`, three engine methods in `engine/account_ops.rs`, three Tauri commands in
 `apps/desktop/src-tauri/src/account.rs`, the dialog `apps/desktop/src/features/backups/BackupSearch.tsx`

@@ -229,7 +229,7 @@ export interface Backend {
   putSyncedSignature(signature: Signature): Promise<Signature>;
   /**
    * Signatures per domain of every account whose UUMail server has them
-   * (`@@URN_UUMAIL@@jmap:signatures`, lib/domainSignatures); unreachable ones are left out.
+   * (`urn:uwumail:jmap:signatures`, lib/domainSignatures); unreachable ones are left out.
    */
   domainSignatures(): Promise<AccountDomainSignatures[]>;
   /** Sets or removes an account's signatures on its server, all or none; returns them after the change. */
@@ -536,13 +536,13 @@ export interface Backend {
   imageText(messageId: string, remote: boolean): Promise<ImageTextResult>;
   /**
    * The sign-in codes and links still valid that the servers found in recent mail
-   * (`@@URN_UUMAIL@@jmap:verification`), newest first, across accounts. Empty for mailboxes
+   * (`urn:uwumail:jmap:verification`), newest first, across accounts. Empty for mailboxes
    * whose server doesn't find them; the app never looks for codes itself.
    */
   verificationCodes(): Promise<VerificationCode[]>;
   /**
    * Per feature whether the AI assistant can do it now for this mailbox: its UUMail server's
-   * (`@@URN_UUMAIL@@jmap:assist`) or the providers set up on this device. Null without an assistant,
+   * (`urn:uwumail:jmap:assist`) or the providers set up on this device. Null without an assistant,
    * and everything about it stays hidden.
    */
   assistFeatures(accountId: string): Promise<AssistFeatures | null>;

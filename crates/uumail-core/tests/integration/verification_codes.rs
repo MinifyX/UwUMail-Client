@@ -1,5 +1,5 @@
 //! Sign-in codes against a JMAP server on this machine that finds them like a UUMail server
-//! (`@@URN_UUMAIL@@jmap:verification`, UUMail-Server docs/jmap-verification.md), and one that
+//! (`urn:uwumail:jmap:verification`, UUMail-Server docs/jmap-verification.md), and one that
 //! doesn't. Runs everywhere.
 
 use crate::support;

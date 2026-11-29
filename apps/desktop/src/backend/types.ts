@@ -927,7 +927,7 @@ export interface ImageText {
 }
 
 // ---------------------------------------------------------------------------------------------
-// AI assistant (UUMail Server's `@@URN_UUMAIL@@jmap:assist`, see the server's docs/jmap-assist.md).
+// AI assistant (UUMail Server's `urn:uwumail:jmap:assist`, see the server's docs/jmap-assist.md).
 // UUMail accounts ask their server; every other mailbox asks the providers set up on this device,
 // from the Rust side (never from this page).
 
@@ -936,7 +936,7 @@ export const DEVICE_ASSIST_SCOPE = "device";
 
 /**
  * Where the assistant's providers, settings, labels and usage live: a UUMail account's server
- * (its `@@URN_UUMAIL@@jmap:assist`), or this device for every other mailbox.
+ * (its `urn:uwumail:jmap:assist`), or this device for every other mailbox.
  */
 export interface AssistScope {
   /** The UUMail account's id, or `DEVICE_ASSIST_SCOPE`. */

@@ -1,4 +1,4 @@
-//! The own profile picture on a UUMail server (`@@URN_UUMAIL@@jmap:profile`, UUMail-Server
+//! The own profile picture on a UUMail server (`urn:uwumail:jmap:profile`, UUMail-Server
 //! docs/profile-pictures.md): the picture, who sees it, and whether mails carry it.
 //!
 //! The page crops the picture and hands over only the small square that comes out; the server

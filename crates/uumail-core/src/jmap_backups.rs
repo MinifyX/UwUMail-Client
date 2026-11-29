@@ -1,4 +1,4 @@
-//! The own mail in a UUMail server's backups (`@@URN_UUMAIL@@jmap:backups`, UUMail-Server
+//! The own mail in a UUMail server's backups (`urn:uwumail:jmap:backups`, UUMail-Server
 //! docs/jmap-backups.md): find deleted mail by its headers, read it, and take it back into a
 //! `Restored <date>` folder. Only the login's own account has it, never a shared one.
 //!

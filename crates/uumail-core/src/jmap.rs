@@ -16,43 +16,43 @@ pub const CORE: &str = "urn:ietf:params:jmap:core";
 pub const MAIL: &str = "urn:ietf:params:jmap:mail";
 pub const SUBMISSION: &str = "urn:ietf:params:jmap:submission";
 /// A UUMail server's allowed and blocked senders (UUMail-Server docs/jmap-senders.md).
-pub const SENDERS: &str = "@@URN_UUMAIL@@jmap:senders";
+pub const SENDERS: &str = "urn:uwumail:jmap:senders";
 /// A UUMail server's settings document shared by the webmail and the apps (UUMail-Server docs/jmap-settings.md).
-pub const SETTINGS: &str = "@@URN_UUMAIL@@jmap:settings";
+pub const SETTINGS: &str = "urn:uwumail:jmap:settings";
 /// Sieve scripts (RFC 9661): mail rules on a UUMail server.
 pub const SIEVE: &str = "urn:ietf:params:jmap:sieve";
 /// Calendars and events (draft-ietf-jmap-calendars).
 pub const CALENDARS: &str = "urn:ietf:params:jmap:calendars";
 /// A UUMail server that fetches a mail's remote pictures and sender logos for its readers
 /// (UUMail-Server docs/jmap-remote.md), so their senders never see who reads.
-pub const REMOTE: &str = "@@URN_UUMAIL@@jmap:remote";
+pub const REMOTE: &str = "urn:uwumail:jmap:remote";
 /// Address books and contact cards (RFC 9610).
 pub const CONTACTS: &str = "urn:ietf:params:jmap:contacts";
 /// A UUMail server that reads the text in a mail's pictures (UUMail-Server docs/jmap-image-text.md).
-pub const IMAGETEXT: &str = "@@URN_UUMAIL@@jmap:imagetext";
+pub const IMAGETEXT: &str = "urn:uwumail:jmap:imagetext";
 /// A UUMail server that finds sign-in codes and links in mail (`VerificationCode/query`, the
 /// `verification` property of an Email; UUMail-Server docs/jmap-verification.md).
-pub const VERIFICATION: &str = "@@URN_UUMAIL@@jmap:verification";
+pub const VERIFICATION: &str = "urn:uwumail:jmap:verification";
 /// A UUMail server that finds shipments in the mail of the login's own account (`Shipment/*`,
 /// UUMail-Server docs/jmap-shipments.md).
-pub const SHIPMENTS: &str = "@@URN_UUMAIL@@jmap:shipments";
+pub const SHIPMENTS: &str = "urn:uwumail:jmap:shipments";
 /// Our own: birthday events of other calendars moved into the contacts (`Birthdays/scan`,
 /// `Birthdays/import`), from UUMail-Server 0.18 on. Its birthdays calendar comes with it.
-pub const BIRTHDAYS: &str = "@@URN_UUMAIL@@jmap:birthdays";
+pub const BIRTHDAYS: &str = "urn:uwumail:jmap:birthdays";
 /// The key a server signs its Web Push messages with (VAPID, RFC 9749).
 /// UUMail's AI assistant (the server's docs/jmap-assist.md).
-pub const ASSIST: &str = "@@URN_UUMAIL@@jmap:assist";
+pub const ASSIST: &str = "urn:uwumail:jmap:assist";
 pub const WEBPUSH_VAPID: &str = "urn:ietf:params:jmap:webpush-vapid";
 /// Signatures per domain and company signatures (`SignatureSettings/get`/`set`, UUMail-Server
 /// docs/jmap-signatures.md), from UUMail-Server 0.22 on.
-pub const SIGNATURES: &str = "@@URN_UUMAIL@@jmap:signatures";
+pub const SIGNATURES: &str = "urn:uwumail:jmap:signatures";
 /// Masked addresses (Fastmail's MaskedEmail extension, which UUMail Server speaks; its
 /// docs/jmap-masked-email.md).
 pub const MASKED: &str = "https://www.fastmail.com/dev/maskedemail";
 /// The own profile picture on a UUMail server (`ProfilePicture`, its docs/profile-pictures.md).
-pub const PROFILE: &str = "@@URN_UUMAIL@@jmap:profile";
+pub const PROFILE: &str = "urn:uwumail:jmap:profile";
 /// The login's own mail in the server's backups (`BackupEmail`, UUMail-Server docs/jmap-backups.md).
-pub const BACKUPS: &str = "@@URN_UUMAIL@@jmap:backups";
+pub const BACKUPS: &str = "urn:uwumail:jmap:backups";
 /// The people of the server, to share calendars with (draft-ietf-jmap-sharing).
 pub const PRINCIPALS: &str = "urn:ietf:params:jmap:principals";
 
@@ -141,7 +141,7 @@ pub struct Session {
     /// The account whose address books this login sees, if the server has JMAP Contacts.
     pub contacts_account_id: Option<String>,
     /// The account whose birthdays the server moves out of calendars into contacts
-    /// (`@@URN_UUMAIL@@jmap:birthdays`); such a server also keeps the birthdays calendar and reminders.
+    /// (`urn:uwumail:jmap:birthdays`); such a server also keeps the birthdays calendar and reminders.
     pub birthdays_account_id: Option<String>,
     /// The server's VAPID public key (base64url, uncompressed P-256), if it signs its Web Push
     /// messages (RFC 9749).
@@ -159,7 +159,7 @@ pub struct Session {
     /// The carriers the server asks itself for the own account's parcels (`lookupCarriers` of
     /// `SHIPMENTS`); empty while the lookup is off or on older servers.
     pub lookup_carriers: Vec<String>,
-    /// The account whose signatures per domain this login manages (`@@URN_UUMAIL@@jmap:signatures`).
+    /// The account whose signatures per domain this login manages (`urn:uwumail:jmap:signatures`).
     pub signatures_account_id: Option<String>,
     /// The session's `state`: API answers carry it as `sessionState`, and a different one there
     /// means the session changed (RFC 8620 §2).

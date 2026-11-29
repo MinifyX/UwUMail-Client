@@ -269,7 +269,7 @@ fn put_map(card: &mut Map<String, Value>, key: &str, entries: Vec<(String, Value
 pub fn graph_card(value: &Value) -> Option<(String, Option<String>, Map<String, Value>)> {
     let id = text(value, "id")?.to_string();
     let mut card = new_card();
-    card.insert("uid".into(), json!(format!("@@URN_UUMAIL@@graph:{id}")));
+    card.insert("uid".into(), json!(format!("urn:uwumail:graph:{id}")));
     let given = text(value, "givenName").unwrap_or_default();
     let middle = text(value, "middleName").unwrap_or_default();
     let surname = text(value, "surname").unwrap_or_default();
@@ -413,7 +413,7 @@ pub fn google_card(person: &Value) -> Option<(String, Option<String>, Map<String
     let resource = text(person, "resourceName")?.to_string();
     let list = |key: &str| person.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
     let mut card = new_card();
-    card.insert("uid".into(), json!(format!("@@URN_UUMAIL@@google:{resource}")));
+    card.insert("uid".into(), json!(format!("urn:uwumail:google:{resource}")));
     if let Some(name) = list("names").first() {
         let full = text(name, "unstructuredName").or_else(|| text(name, "displayName")).unwrap_or_default();
         if let Some(name) = name_value(

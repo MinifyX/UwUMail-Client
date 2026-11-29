@@ -1,7 +1,7 @@
 //! The AI assistant: writing and rewriting drafts, summaries, a second opinion on spam, dates for
 //! the calendar and the person's own labels on new mail.
 //!
-//! A mailbox on a UUMail server with `@@URN_UUMAIL@@jmap:assist` asks its server ([`server`]), which
+//! A mailbox on a UUMail server with `urn:uwumail:jmap:assist` asks its server ([`server`]), which
 //! makes every call to a model. Every other mailbox ("foreign") uses the providers the person set
 //! up on this device ([`provider`]); those calls go out from here, with the same rules as the
 //! server's (docs/architecture.md "AI assistant"): mail is quoted data, answers that are used have a
