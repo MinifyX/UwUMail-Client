@@ -883,7 +883,14 @@
     "invalidHint": "The signature does not match the message. The content may have been altered.",
     "importKey": "Import public key…",
     "imported": "Imported {{id}} ({{name}})",
-    "importFailed": "Import failed: {{reason}}"
+    "importFailed": "Import failed: {{reason}}",
+    "fingerprint": "Fingerprint",
+    "keyId": "Key ID",
+    "signerEmail": "Signer address",
+    "noKeyId": "This signature carries no key ID; import the signer's key manually.",
+    "fetchKey": "Fetch from key server",
+    "fetchHint": "Only the fingerprint is sent to keys.openpgp.org. Works online; use file import when offline.",
+    "importKeyFile": "Import from file…"
   },
   "pgpSettings": {
     "title": "PGP public keys",

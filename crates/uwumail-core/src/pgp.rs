@@ -117,6 +117,44 @@ pub fn mime_signed_payload(raw: &[u8]) -> Option<(Vec<u8>, String)> {
     Some((signed, tail[begin..end].to_string()))
 }
 
+/// The signing key's fingerprint from a PGP/MIME detached signature.
+pub fn signing_fingerprint_mime(raw: &[u8]) -> Option<String> {
+    use pgp::composed::StandaloneSignature;
+    let (_signed, armor) = mime_signed_payload(raw)?;
+    let (sig, _) = StandaloneSignature::from_armor_single(std::io::Cursor::new(armor.as_bytes())).ok()?;
+    let fps = sig.signature.config.issuer_fingerprint();
+    fps.first().map(|fp| hex_upper(fp.as_bytes()))
+}
+
+/// Fetch an armored public key from keys.openpgp.org by full fingerprint.
+/// Only the fingerprint is sent — never the user's address or message content.
+/// Callers decide when to go online; nothing is fetched automatically.
+pub async fn fetch_key(fingerprint: &str) -> Result<String, String> {
+    let fp: String = fingerprint.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+    if fp.len() != 40 || !fp.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err("公钥指纹应为 40 位十六进制字符".into());
+    }
+    let url = format!("https://keys.openpgp.org/vks/v1/by-fingerprint/{fp}");
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|e| format!("无法创建网络客户端：{e}"))?;
+    let response = client.get(&url).send().await.map_err(|e| format!("无法连接公钥服务器（离线或网络不可用）：{e}"))?;
+    if !response.status().is_success() {
+        return Err(format!("公钥服务器返回 {}（该密钥可能未在 keys.openpgp.org 注册）", response.status()));
+    }
+    let armor = response.text().await.map_err(|e| format!("读取公钥失败：{e}"))?;
+    if !armor.contains("-----BEGIN PGP PUBLIC KEY BLOCK-----") {
+        return Err("公钥服务器没有返回有效的公钥".into());
+    }
+    // Make sure it really is the key we asked for before returning it.
+    let key = parse_public_key(&armor)?;
+    if !key.fingerprint.eq_ignore_ascii_case(&fp) {
+        return Err("公钥服务器返回的密钥指纹不匹配".into());
+    }
+    Ok(armor)
+}
+
 /// Verify a PGP/MIME signed message against imported keys.
 pub fn verify_mime(raw: &[u8], keys: &[PgpKey]) -> PgpVerifyStatus {
     use pgp::composed::StandaloneSignature;
@@ -135,7 +173,7 @@ pub fn verify_mime(raw: &[u8], keys: &[PgpKey]) -> PgpVerifyStatus {
             return PgpVerifyStatus::Verified { fingerprint: key.fingerprint.clone(), user_id: key.user_id.clone() };
         }
     }
-    PgpVerifyStatus::UnknownKey { fingerprint: None }
+    PgpVerifyStatus::UnknownKey { fingerprint: signing_fingerprint_mime(raw) }
 }
 
 /// Get the original, still-armored body from raw RFC 5322 bytes. Verification

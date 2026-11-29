@@ -883,7 +883,14 @@
     "invalidHint": "簽章與郵件內容不符，內容可能被竄改。",
     "importKey": "匯入公鑰…",
     "imported": "已匯入 {{id}}（{{name}}）",
-    "importFailed": "匯入失敗：{{reason}}"
+    "importFailed": "匯入失敗：{{reason}}",
+    "fingerprint": "公鑰指紋",
+    "keyId": "金鑰 ID",
+    "signerEmail": "簽署者位址",
+    "noKeyId": "此簽章未附金鑰 ID，請手動匯入簽署者的公鑰。",
+    "fetchKey": "從公鑰伺服器取得",
+    "fetchHint": "只會把指紋傳送給 keys.openpgp.org。連線時可用；離線請使用從檔案匯入。",
+    "importKeyFile": "從檔案匯入…"
   },
   "pgpSettings": {
     "title": "PGP 公鑰",

@@ -243,7 +243,14 @@
     "invalidHint": "Die Signatur passt nicht zur Nachricht. Der Inhalt wurde möglicherweise verändert.",
     "importKey": "Öffentlichen Schlüssel importieren…",
     "imported": "{{id}} importiert ({{name}})",
-    "importFailed": "Import fehlgeschlagen: {{reason}}"
+    "importFailed": "Import fehlgeschlagen: {{reason}}",
+    "fingerprint": "Fingerabdruck",
+    "keyId": "Schlüssel-ID",
+    "signerEmail": "Signierer-Adresse",
+    "noKeyId": "Diese Signatur enthält keine Schlüssel-ID; importiere den Schlüssel manuell.",
+    "fetchKey": "Vom Schlüsselserver laden",
+    "fetchHint": "Nur der Fingerabdruck wird an keys.openpgp.org gesendet. Funktioniert online; offline Datei-Import nutzen.",
+    "importKeyFile": "Aus Datei importieren…"
   },
   "pgpSettings": {
     "title": "PGP-öffentliche Schlüssel",

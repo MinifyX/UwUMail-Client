@@ -883,7 +883,14 @@
     "invalidHint": "签名与邮件内容不匹配，内容可能被篡改。",
     "importKey": "导入公钥…",
     "imported": "已导入 {{id}}（{{name}}）",
-    "importFailed": "导入失败：{{reason}}"
+    "importFailed": "导入失败：{{reason}}",
+    "fingerprint": "公钥指纹",
+    "keyId": "密钥 ID",
+    "signerEmail": "签名者地址",
+    "noKeyId": "此签名未携带密钥 ID，请手动导入签名者的公钥。",
+    "fetchKey": "从公钥服务器获取",
+    "fetchHint": "只会把指纹发送给 keys.openpgp.org。联网时可用；离线请使用从文件导入。",
+    "importKeyFile": "从文件导入…"
   },
   "pgpSettings": {
     "title": "PGP 公钥",

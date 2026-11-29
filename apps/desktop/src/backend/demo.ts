@@ -1464,6 +1464,11 @@ export class DemoBackend implements Backend {
     return { status: "notSigned" };
   }
 
+  async pgpFetchKey(): Promise<string> {
+    await wait(120);
+    throw new Error("Demo mode has no public key server.");
+  }
+
   async inboxMessagesFrom(email: string) {
     await wait(60);
     return this.messages

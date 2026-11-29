@@ -8,11 +8,18 @@ import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
 import { toast } from "@/state/toasts";
 
+/** Group a 40-hex fingerprint into 4-char blocks for display. */
+function prettyFingerprint(fpr: string): string {
+  const hex = fpr.replace(/[^A-Fa-f0-9]/g, "").toUpperCase();
+  return hex.match(/.{1,4}/g)?.join(" ") ?? hex;
+}
+
 /**
- * Shows the automatic verification state of an inline or PGP/MIME signature.
- * Verification reads the original raw message and checks it against keys the
- * user imported — no network key discovery, nothing fetched without consent.
- * An unknown key offers to import it right from the badge dialog.
+ * Shows the automatic verification state of a signed message (inline PGP or
+ * PGP/MIME). Verification reads the original raw message and checks it against
+ * keys the user imported — no network, no auto-fetch. An unknown key dialog
+ * shows its identity and can fetch the public key from keys.openpgp.org on an
+ * explicit click, with a file-import fallback for offline use.
  */
 export function PgpBadge({ message }: { message: Message }) {
   const { t } = useT();
@@ -20,6 +27,7 @@ export function PgpBadge({ message }: { message: Message }) {
   const file = useRef<HTMLInputElement>(null);
   const [details, setDetails] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [fetchError, setFetchError] = useState("");
   const { data, isLoading, isError } = useQuery<PgpVerifyStatus>({
     queryKey: ["pgpVerify", message.id],
     queryFn: () => backend().pgpVerify(message.id),
@@ -32,16 +40,40 @@ export function PgpBadge({ message }: { message: Message }) {
   // flashes a badge.
   if (isLoading || !data || data.status === "notSigned") return null;
 
-  const importKey = async (text: string, name: string) => {
+  const finishImport = async (armor: string, name: string) => {
+    const key = await backend().pgpImportKey(armor);
+    toast(t("pgp.imported", { name, id: key.userId || key.fingerprint.slice(0, 16) }), "success");
+    await client.invalidateQueries({ queryKey: ["pgpVerify"] });
+    await client.invalidateQueries({ queryKey: ["pgpKeys"] });
+  };
+
+  const fetchFromServer = async () => {
+    if (data?.status !== "unknownKey" || !data.fingerprint) return;
     setBusy(true);
+    setFetchError("");
     try {
-      const key = await backend().pgpImportKey(text);
-      toast(t("pgp.imported", { name, id: key.userId || key.fingerprint.slice(0, 16) }), "success");
-      // A newly imported key can change this and every other verification.
-      await client.invalidateQueries({ queryKey: ["pgpVerify"] });
-      await client.invalidateQueries({ queryKey: ["pgpKeys"] });
+      const armor = await backend().pgpFetchKey(data.fingerprint);
+      await finishImport(armor, "keys.openpgp.org");
+      setDetails(false);
     } catch (error) {
-      toast(t("pgp.importFailed", { reason: error instanceof Error ? error.message : String(error) }), "error");
+      const reason = error instanceof Error ? error.message : String(error);
+      setFetchError(reason);
+      toast(t("pgp.importFailed", { reason }), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const importFile = async (text: string, name: string) => {
+    setBusy(true);
+    setFetchError("");
+    try {
+      await finishImport(text, name);
+      setDetails(false);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      setFetchError(reason);
+      toast(t("pgp.importFailed", { reason }), "error");
     } finally {
       setBusy(false);
     }
@@ -68,7 +100,10 @@ export function PgpBadge({ message }: { message: Message }) {
         variant="ghost"
         className={`h-7 gap-1 rounded-full px-2.5 text-[12px] font-bold ${look.cls}`}
         icon={look.icon}
-        onClick={() => setDetails(true)}
+        onClick={() => {
+          setFetchError("");
+          setDetails(true);
+        }}
         title={t(look.label)}
       >
         {t(look.label)}
@@ -81,7 +116,7 @@ export function PgpBadge({ message }: { message: Message }) {
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (!f) return;
-          void f.text().then((text) => importKey(text, f.name));
+          void f.text().then((text) => importFile(text, f.name));
           e.target.value = "";
         }}
       />
@@ -93,18 +128,38 @@ export function PgpBadge({ message }: { message: Message }) {
               <p>
                 <span className="font-semibold">{t("pgp.signer")}:</span> {data.userId || "—"}
               </p>
-              <p className="selectable font-mono text-[12px] break-all">{data.fingerprint}</p>
+              <p className="selectable font-mono text-[12px] break-all">{prettyFingerprint(data.fingerprint)}</p>
             </>
           )}
           {data?.status === "unknownKey" && (
             <>
-              <p className="text-muted">
-                {t("pgp.unknownHint")}{" "}
-                {data.fingerprint ? <span className="selectable font-mono text-[12px]">{data.fingerprint}</span> : ""}
-              </p>
-              <Button size="sm" icon={ICONS.add} busy={busy} onClick={() => file.current?.click()}>
-                {t("pgp.importKey")}
-              </Button>
+              <p className="text-muted">{t("pgp.unknownHint")}</p>
+              {data.fingerprint ? (
+                <div className="rounded-2xl bg-canvas px-4 py-2">
+                  <p className="text-[11px] font-semibold text-muted">{t("pgp.fingerprint")}</p>
+                  <p className="selectable font-mono text-[12px] break-all">{prettyFingerprint(data.fingerprint)}</p>
+                  <p className="mt-1 text-[11px] text-muted">
+                    {t("pgp.keyId")}: {data.fingerprint.slice(-16)}
+                  </p>
+                  <p className="text-[11px] text-muted">
+                    {t("pgp.signerEmail")}: {message.from.email}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-danger-ink">{t("pgp.noKeyId")}</p>
+              )}
+              {fetchError && <p className="text-[12px] text-danger-ink">{fetchError}</p>}
+              <div className="flex flex-wrap gap-2">
+                {data.fingerprint && (
+                  <Button size="sm" icon={ICONS.download} busy={busy} onClick={() => void fetchFromServer()}>
+                    {t("pgp.fetchKey")}
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" icon={ICONS.add} busy={busy} onClick={() => file.current?.click()}>
+                  {t("pgp.importKeyFile")}
+                </Button>
+              </div>
+              <p className="text-[11px] text-muted">{t("pgp.fetchHint")}</p>
             </>
           )}
           {data?.status === "invalid" && <p className="text-danger-ink">{t("pgp.invalidHint")}</p>}

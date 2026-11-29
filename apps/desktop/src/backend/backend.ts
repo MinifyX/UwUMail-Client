@@ -456,6 +456,8 @@ export interface Backend {
   pgpRemoveKey(fingerprint: string): Promise<void>;
   /** Verify a message's inline PGP signature against the imported keys. */
   pgpVerify(messageId: string): Promise<PgpVerifyStatus>;
+  /** Fetch an armored public key from keys.openpgp.org by fingerprint (explicit, never automatic). */
+  pgpFetchKey(fingerprint: string): Promise<string>;
   /** Inbox mail from an address, e.g. a newsletter's earlier issues. */
   inboxMessagesFrom(email: string): Promise<string[]>;
   /** Blocks on the account's UwUMail server where there is one, otherwise in this app. */

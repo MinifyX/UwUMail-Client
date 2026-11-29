@@ -780,6 +780,10 @@ export class TauriBackend implements Backend {
     return call<PgpVerifyStatus>("pgp_verify", { messageId });
   }
 
+  pgpFetchKey(fingerprint: string) {
+    return call<string>("pgp_fetch_key", { fingerprint });
+  }
+
   inboxMessagesFrom(email: string) {
     return call<string[]>("inbox_messages_from", { email });
   }

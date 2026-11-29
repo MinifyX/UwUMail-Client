@@ -565,6 +565,11 @@ async fn pgp_verify(engine: State<'_, Engine>, message_id: String) -> CommandRes
 }
 
 #[tauri::command]
+async fn pgp_fetch_key(fingerprint: String) -> std::result::Result<String, String> {
+    uwumail_core::pgp::fetch_key(&fingerprint).await
+}
+
+#[tauri::command]
 fn inbox_messages_from(engine: State<'_, Engine>, email: String) -> CommandResult<Vec<String>> {
     engine.inbox_messages_from(&email)
 }
@@ -1534,6 +1539,7 @@ pub fn run() {
             pgp_keys,
             pgp_remove_key,
             pgp_verify,
+            pgp_fetch_key,
             inbox_messages_from,
             block_sender,
             unblock_sender,
