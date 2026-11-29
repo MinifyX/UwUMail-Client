@@ -13,7 +13,6 @@ name: Release
 #   - the files only the in-app updater downloads (UUMail-update-…),
 #   - the Android APK the Android workflow built, signed and smoke-tested for
 #     the push of this tag with the release key,
-#   - the unsigned iPhone IPA the iOS workflow built and tried in the simulator,
 # then updates the feeds on the `updates` branch that installed apps check,
 # and the AUR package uumail-bin.
 #
@@ -30,8 +29,8 @@ name: Release
 #
 # Started by hand on a branch it only checks the version and the release notes.
 #
-# Nothing is built here: the setups come from the desktop run and the IPA from the
-# iOS run of the commit's push to main, the APK from the Android run of the tag.
+# Nothing is built here: the setups come from the desktop run for the
+# commit's push to main, the APK from the Android run of the tag.
 # So push the release commit to main and let those runs finish before tagging it
 # (the release waits for them, but a newer push to main cancels them). If GitHub can't run it,
 # `pnpm release` (scripts/release.mjs) publishes the Windows x64 setup from a PC.
@@ -46,7 +45,7 @@ permissions:
 
 env:
   # The certificate every released UUMail APK is signed with, as in android.yml (CI builds use another).
-  APK_CERTIFICATE_SHA256: de1cd496582140c9004e05ff087656cdb0b0f575a98dc664e809b5f9b510e301
+  APK_CERTIFICATE_SHA256: 265afbba2b9beba926bea6c986c3ed59b62dc516b24c1b206dbf1a02b2c28d23
 
 jobs:
   check:
@@ -88,7 +87,7 @@ jobs:
       digest_windows_x64: ${{ steps.wait.outputs.digest_windows_x64 }}
       digest_windows_arm64: ${{ steps.wait.outputs.digest_windows_arm64 }}
     steps:
-      # Like the IPA: the desktop workflow builds and smoke-tests every push to main; the release
+      # The desktop workflow builds and smoke-tests every push to main; the release
       # takes those setups instead of building the same commit again. Its last job leaves the digest
       # of each setup, which the jobs below compare before they sign or publish.
       - name: Wait for the tested setups of this commit
@@ -239,65 +238,6 @@ jobs:
           if-no-files-found: error
           path: files/*.sig
 
-  ios:
-    name: Release (iOS)
-    needs: check
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      digest: ${{ steps.digest.outputs.digest }}
-    steps:
-      # Like the APK: the iOS workflow builds and tries every push to main in the simulator; the
-      # release takes that unsigned IPA. Sideloading tools sign it with the user's own Apple ID.
-      - name: Wait for the tested IPA of this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for attempt in $(seq 1 120); do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?head_sha=$GITHUB_SHA&event=push" \
-              --jq '.workflow_runs | sort_by(.created_at) | last // {} | "\(.id) \(.status) \(.conclusion)"')
-            read -r id status conclusion <<< "$run"
-            if [ "$id" = "null" ]; then
-              if [ "$attempt" -ge 20 ]; then
-                echo "::error::No iOS build for $GITHUB_SHA. Push the release commit to main before tagging it."
-                exit 1
-              fi
-            elif [ "$status" = "completed" ]; then
-              if [ "$conclusion" != "success" ]; then
-                echo "::error::The iOS build for this commit ended with '$conclusion': $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
-                exit 1
-              fi
-              gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "UUMail-iOS-$GITHUB_SHA" --dir ios
-              exit 0
-            fi
-            sleep 30
-          done
-          echo "::error::The iOS build for this commit didn't finish within an hour"
-          exit 1
-      - name: Give the IPA its release name
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
-        run: |
-          shopt -s nullglob
-          ipas=(ios/UUMail-"$VERSION"-*-unsigned.ipa)
-          [ "${#ipas[@]}" = 1 ] || { echo "::error::Expected one IPA for $VERSION, found: $(ls ios)"; exit 1; }
-          mkdir ipa
-          mv "${ipas[0]}" "ipa/UUMail-ios.ipa"
-          unzip -l "ipa/UUMail-ios.ipa" | grep -q 'Payload/.*\.app/Info.plist' \
-            || { echo "::error::The IPA holds no app"; exit 1; }
-      # What scripts/artifact-digest.mjs computes for one file, without a checkout here.
-      - name: Digest for publishing
-        id: digest
-        run: echo "digest=$(cd ipa && sha256sum UUMail-ios.ipa | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: release-ios
-          if-no-files-found: error
-          path: ipa/*.ipa
-
   android:
     name: Release (Android)
     needs: check
@@ -362,7 +302,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: [check, desktop, sign, android, ios]
+    needs: [check, desktop, sign, android]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     concurrency:
@@ -406,10 +346,6 @@ jobs:
           path: ${{ runner.temp }}/unpacked/release-android
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: release-ios
-          path: ${{ runner.temp }}/unpacked/release-ios
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
           name: desktop-macos-universal
           path: ${{ runner.temp }}/desktop/desktop-macos-universal
           run-id: ${{ needs.desktop.outputs.run_id }}
@@ -426,7 +362,7 @@ jobs:
           path: ${{ runner.temp }}/desktop/desktop-linux-arm64
           run-id: ${{ needs.desktop.outputs.run_id }}
           github-token: ${{ github.token }}
-      # As in the signing job, and for the APK, the IPA and the signatures too: every artifact must
+      # As in the signing job, and for the APK and the signatures too: every artifact must
       # still be what the job that made it digested.
       - name: Check that no job replaced another one's artifact
         env:
@@ -437,7 +373,6 @@ jobs:
           LINUX_ARM64: ${{ needs.desktop.outputs.digest_linux_arm64 }}
           SIGNATURES: ${{ needs.sign.outputs.digest }}
           ANDROID: ${{ needs.android.outputs.digest }}
-          IOS: ${{ needs.ios.outputs.digest }}
         run: |
           node scripts/artifact-digest.mjs --check "$WINDOWS_X64" "$RUNNER_TEMP/unpacked/desktop-windows-x64"
           node scripts/artifact-digest.mjs --check "$WINDOWS_ARM64" "$RUNNER_TEMP/unpacked/desktop-windows-arm64"
@@ -446,7 +381,6 @@ jobs:
           node scripts/artifact-digest.mjs --check "$LINUX_ARM64" "$RUNNER_TEMP/desktop/desktop-linux-arm64"
           node scripts/artifact-digest.mjs --check "$SIGNATURES" "$RUNNER_TEMP/unpacked/release-signatures"
           node scripts/artifact-digest.mjs --check "$ANDROID" "$RUNNER_TEMP/unpacked/release-android"
-          node scripts/artifact-digest.mjs --check "$IOS" "$RUNNER_TEMP/unpacked/release-ios"
       - name: Take each artifact's own files
         run: |
           for build in desktop-macos-universal desktop-linux-x64 desktop-linux-arm64; do
@@ -456,7 +390,7 @@ jobs:
           mkdir files
           node scripts/release-files.mjs "$RUNNER_TEMP/unpacked" files "$VERSION" \
             desktop-windows-x64 desktop-windows-arm64 desktop-macos-universal desktop-linux-x64 desktop-linux-arm64 \
-            release-signatures release-android release-ios
+            release-signatures release-android
           ls -la files
       # Once more right before publishing, on top of the digest: the certificate is what counts.
       - name: Check the APK
@@ -484,7 +418,6 @@ jobs:
             UUMail-linux-x64-portable.tar.gz
             UUMail-linux-arm64-portable.tar.gz
             UUMail-android.apk
-            UUMail-ios.ipa
             # For the in-app updater only.
             UUMail-update-macos-universal
             UUMail-update-linux-x64.AppImage
@@ -507,16 +440,11 @@ jobs:
           | Arch Linux | @ARCH_ROW@ |
           | Linux portable | `UUMail-linux-x64-portable.tar.gz` · ARM: `UUMail-linux-arm64-portable.tar.gz` |
           | Android | `UUMail-android.apk` |
-          | iPhone | `UUMail-ios.ipa` (sideload with AltStore or Sideloadly, own Apple ID; push notifications limited) |
 
           **macOS:** UUMail has no Apple developer ID, so macOS blocks the setup the first time.
           Open it once, then *System Settings → Privacy & Security → Open Anyway*. /
           UUMail hat keine Apple-Entwickler-ID, macOS blockiert das Setup beim ersten Start. Einmal öffnen,
           dann *Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen*.
-
-          **iPhone:** the IPA is unsigned and only installs through a sideloading tool such as Sideloadly
-          or AltStore, which signs it with your own Apple ID. / Die IPA ist unsigniert und lässt sich nur
-          per Sideloading (Sideloadly, AltStore) mit der eigenen Apple-ID installieren.
 
           **Linux:** the .deb and .rpm update themselves (asking for the administrator password), the portable
           folder doesn't. / Die .deb und .rpm aktualisieren sich selbst (mit Administrator-Passwort), der
@@ -553,48 +481,3 @@ jobs:
           git add -- *.json
           git commit -m "UUMail $VERSION"
           git push origin HEAD:updates
-
-  aur:
-    name: AUR package
-    needs: [check, publish]
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-latest
-    # Only reads the public release; the AUR key is the one secret it gets.
-    permissions: {}
-    env:
-      VERSION: ${{ needs.check.outputs.version }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Update uumail-bin
-        env:
-          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-          # aur.archlinux.org's host key, as the AUR's home page lists its fingerprint
-          # (SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4).
-          AUR_HOST_KEY: aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN
-        run: |
-          if [ -z "$AUR_SSH_PRIVATE_KEY" ]; then
-            echo "::notice::No AUR_SSH_PRIVATE_KEY secret, so uumail-bin isn't updated. Once the AUR account and its key exist, add the key as that secret."
-            exit 0
-          fi
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur
-          chmod 600 ~/.ssh/aur
-          printf '%s\n' "$AUR_HOST_KEY" > ~/.ssh/known_hosts
-          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
-          git clone ssh://aur@aur.archlinux.org/uumail-bin.git "$RUNNER_TEMP/aur"
-          node scripts/aur.mjs "$VERSION" "$RUNNER_TEMP/aur"
-          cd "$RUNNER_TEMP/aur"
-          git add PKGBUILD .SRCINFO
-          if git diff --cached --quiet; then
-            echo "uumail-bin is already at $VERSION"
-            exit 0
-          fi
-          git -c user.name="UUMail Release" -c user.email="github-actions[bot]@users.noreply.github.com" \
-            commit -m "UUMail $VERSION"
-          git push origin HEAD:master

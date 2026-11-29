@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "UUMail",
-  "version": "0.12.0-beta.13",
+  "version": "0.12.1",
   "identifier": "app.uumail.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -47,7 +47,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJBOUExM0JDNkIxNjZCNzQKUldSMGF4WnJ2Qk9hS3BnUnYxV3RmbyszTC9QSTI0MkZaTm5TbmNMSktRZFhjT0lWTXcvK2JXZDMK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVCMkU2NzFBNzFBMTRGREQKUldUZFQ2RnhHbWN1VzRVNitxYmd2Z3BLbnNaNkhUVVZ6ZW0xRkg0Z1NIc1lxUk0wRXZaOEt5STcK",
       "endpoints": ["https://raw.githubusercontent.com/LeisureLinux/UUMail-Client/updates/stable.json"]
     }
   },

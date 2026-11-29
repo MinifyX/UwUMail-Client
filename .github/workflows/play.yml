@@ -166,7 +166,7 @@ jobs:
           KEYSTORE: ${{ secrets.UUMAIL_ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.UUMAIL_ANDROID_KEYSTORE_PASSWORD }}
           # As in android.yml: the certificate of every released UUMail.
-          CERTIFICATE_SHA256: de1cd496582140c9004e05ff087656cdb0b0f575a98dc664e809b5f9b510e301
+          CERTIFICATE_SHA256: 265afbba2b9beba926bea6c986c3ed59b62dc516b24c1b206dbf1a02b2c28d23
           VERSION: ${{ needs.apk.outputs.version }}
           CODE: ${{ needs.apk.outputs.code }}
         run: |

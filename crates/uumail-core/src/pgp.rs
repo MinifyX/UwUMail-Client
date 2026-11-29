@@ -282,7 +282,7 @@ mod tests {
     #[test]
     fn unsigned_and_tampered_mail_are_never_verified() {
         let key = imported_key();
-        assert_eq!(verify("just plain mail", &[key.clone()]), PgpVerifyStatus::NotSigned);
+        assert_eq!(verify("just plain mail", std::slice::from_ref(&key)), PgpVerifyStatus::NotSigned);
 
         // Tampering with the signed text breaks the signature.
         let tampered = SIGNED.replace("tofu", "poison");
