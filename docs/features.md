@@ -1,195 +1,65 @@
-# Features
+# 功能
 
-Everything UUMail does, in more words than the [README](../README.md) has room
-for. What is planned but not there yet is on the [roadmap](roadmap.md).
+UUMail 能做的一切，比 [README](../README.md) 所能容纳的篇幅更详尽。尚在规划中、尚未实现的内容，请参见[路线图](roadmap.md)。
 
-## Mailboxes
+## 邮箱
 
-- **Any IMAP/SMTP mailbox**, set up with the address and password: the settings
-  are found automatically (autoconfig, DNS). Several sender addresses per
-  mailbox — aliases from a JMAP server or added by hand — and replies from the
-  address the mail went to.
-- **JMAP next to IMAP**, switchable per mailbox: discovery, sync, push and
-  sending, tested against Stalwart and UUMail Server.
-- **Microsoft and Google sign in with their own page** (OAuth 2). Microsoft works
-  for Outlook.com and Microsoft 365, company domains recognised through their
-  tenant, with a plain explanation when a tenant blocks IMAP or SMTP; on
-  Android and iPhone the browser comes back to the app.
-- **Shared mailboxes in Microsoft 365** show up on their own after signing in
-  (Exchange Autodiscover, for mailboxes granted with automapping) and nested
-  under the account whose sign-in opens them, with their own folders; others
-  are added by address. Counters, notifications, the unified inbox and sending
-  as the shared address work like in any mailbox.
-- **Shared mailboxes on a UUMail server** (JMAP) come from the login's
-  session and sit under that account; they come and go with the server.
-  Mail sent from one goes out through the login with the shared address, and
-  mailboxes shared for reading only offer no actions that change mail.
-  Google on the iPhone is best added with an app password. See
-  [oauth.md](oauth.md).
-- **A unified inbox** across all mailboxes, and private and business mailboxes
-  kept apart if you like.
-- **Offline.** Mail is cached locally with full-text search in milliseconds; on
-  Android the last 90 days are kept complete (configurable) and older mail as
-  previews, with the server's search for everything.
+- **任何 IMAP/SMTP 邮箱**，只需输入地址和密码即可设置；服务器设置会自动查找（autoconfig、DNS）。每个邮箱可以有多个发件地址：来自 JMAP 服务器的别名，或手动添加的别名；回复时使用邮件所发送到的地址。
+- **JMAP 与 IMAP 并存**，可按邮箱切换：发现、同步、推送和发送，已在 Stalwart 和 UUMail Server 上测试。
+- **Microsoft 和 Google 使用各自的页面登录**（OAuth 2）。Microsoft 适用于 Outlook.com 和 Microsoft 365，企业域名通过其租户识别；当租户屏蔽 IMAP 或 SMTP 时，会给出清晰的说明。在 Android 和 iPhone 上，浏览器会返回应用。
+- **Microsoft 365 中的共享邮箱**在登录后会自动出现（通过 Exchange Autodiscover，适用于授予了自动映射的邮箱），并嵌套在其登录可以打开它们的账户之下，拥有各自的文件夹；其他邮箱则按地址添加。计数、通知、统一收件箱以及以共享地址发送邮件，均与任何其他邮箱一样运作。
+- **UUMail 服务器上的共享邮箱**（JMAP）来自登录会话，位于该账户之下；它们会随服务器的变化而出现或消失。通过其发送的邮件会以共享地址经由该登录发出；仅授予阅读权限的共享邮箱不提供任何会更改邮件的操作。在 iPhone 上添加 Google 账户最好使用应用专用密码。参见 [oauth.md](oauth.md)。
+- **统一收件箱**，汇集所有邮箱；如果你愿意，也可以将个人邮箱和工作邮箱分开。
+- **离线。** 邮件在本地缓存，支持全文搜索，速度以毫秒计；在 Android 上，最近 90 天的邮件会完整保留（可配置），更早的邮件仅保留预览，全部邮件则可通过服务器搜索。
 
-## Reading
+## 阅读
 
-- **Simple or Pro.** A calm two-column layout, or a dense three-column one with
-  keyboard shortcuts (`g i`, `v`, `x`, `z`, `!` and more), switchable any time.
-- **Conversations**, a folder tree, multi-select, drag and drop, spam and not
-  spam, blocked senders, and undo for moves. A folder name that won't work
-  (a "/" or the server's separator, control characters, too long, taken) is
-  explained while you type.
-- **Safe HTML.** Mail is cleaned before it is shown, remote content is blocked
-  until you allow it (per sender or domain), and links whose text shows another
-  site than their target get a warning. Microsoft Safe Links show and open the
-  address they wrap, and the link question says the wrapper was removed.
-- **Outlook and Teams.** A Teams meeting link in a mail gets a "Join" button
-  (asked about like every link), and a winmail.dat that couldn't be unpacked
-  says so instead of looking like a file to open.
-- **Pictures without the wait.** Once they may load, the text shows at once and
-  every picture waits in its final size with a shimmer; a bar counts them in,
-  and dead hosts and tracking pixels hold nothing up. Pictures can go through
-  a SOCKS5 or HTTP proxy of your own; mailboxes on a UUMail server get them
-  through the server, so senders don't learn who reads their mail.
-- **Dark mode for newsletters.** Pictures in newsletters follow dark mode, photos
-  stay as they are.
-- **Attachments** open, save and preview (images, PDF, text, CSV, audio, video,
-  invitations, contact cards), with a warning for files that run programs.
-- **Sender pictures** from the UUMail server, brand logos (BIMI) and website
-  icons, once per domain, can be turned off.
-- **Unsubscribe in one click** (RFC 8058) or by mail, and archive earlier issues
-  with undo.
+- **简洁或 Pro。** 一种平静的双栏布局，或一种紧凑的三栏布局，并配有键盘快捷键（`g i`、`v`、`x`、`z`、`!` 等），可随时切换。
+- **会话视图**、文件夹树、多选、拖放、标记垃圾邮件与取消标记、屏蔽发件人，以及移动操作的撤销。无法使用的文件夹名称（包含 "/" 或服务器分隔符、控制字符、过长、名称已被占用）会在你输入时给出说明。
+- **安全的 HTML。** 邮件在显示前会被清理；远程内容在你允许之前会被屏蔽（可按发件人或域名设置）；链接文字显示的网站与其实际目标不同时，会发出警告。Microsoft Safe Links 会显示并打开其包裹的地址，链接提示会说明已移除包装。
+- **Outlook 与 Teams。** 邮件中的 Teams 会议链接会显示"加入"按钮（与其他链接一样会先询问）；无法解包的 winmail.dat 会明确说明，而不是看起来像一个可打开的文件。
+- **图片无需等待。** 一旦允许加载，文字会立即显示，每张图片以其最终尺寸等待，并带有闪烁效果；进度条会统计图片数量，无法访问的主机和追踪像素不会拖慢显示。图片可以通过你自己设置的 SOCKS5 或 HTTP 代理加载；UUMail 服务器上的邮箱则通过服务器获取图片，因此发件人无法得知谁在阅读其邮件。
+- **适用于电子报的深色模式。** 电子报中的图片会随深色模式变化，照片则保持原样。
+- **附件**可打开、保存和预览（图片、PDF、文本、CSV、音频、视频、邀请、联系人卡片），对于会运行程序的文件会给出警告。
+- **发件人头像**来自 UUMail 服务器、品牌标志（BIMI）和网站图标，每个域名查询一次，可以关闭。
+- **一键退订**（RFC 8058）或通过邮件退订，并可撤销地归档旧期刊。
 
-## Writing
+## 撰写
 
-- Compose, reply, reply all and forward, with attachments and pictures.
-- **Drafts** are saved to the server's Drafts folder as you type and continue on
-  any device.
-- **Undo send** for 0–30 seconds (10 by default): the mail waits in a local
-  outbox and goes out even after UUMail was closed.
-- **Send later** (clock next to Send): this evening, tomorrow morning or
-  afternoon, Monday morning, or any date and time. Mailboxes on a UUMail
-  server hand the mail to the server, which sends it even while UUMail is
-  closed (up to 30 days ahead, like the webmail). Every other mailbox (IMAP,
-  other JMAP servers, Microsoft, Google) keeps it in this device's outbox: it
-  goes out if UUMail is running at that time, also in the tray or Android's
-  background service, and a time missed while UUMail was closed sends on the
-  next start; on the iPhone it goes when UUMail is opened. The dialog says
-  which applies. **Scheduled** in the folder list shows what waits, with a new
-  time, send now, edit (back into the composer) or don't send (back to Drafts).
-- **Signatures** per domain: pick a domain, write one signature for all your
-  addresses there (or for all domains), with `{name}`, `{adresse}` and
-  `{domain}` filled in per address. On a UUMail server (0.22 and later) it
-  lives on the server, shared with the webmail and the portal, single
-  addresses can differ, and the composer says when the server adds your
-  organisation's mandatory footer. Saving names the state it was made on
-  (`ifInState`), so two devices can't overwrite each other unseen; on a
-  conflict the signatures reload (0.10). For other mailboxes the domain signature
-  stays on the device. Signatures of single addresses work as before:
-  formatted, with pictures, several per address, with defaults for new mail
-  and replies, and they go first on this device. Pictures shrink until the
-  whole signature fits (256 KB).
-- **Addresses** suggested from the address books and the mail history.
-- **Masked addresses** (UUMail servers only, 0.10): Settings → Masked
-  addresses makes a random address for one website, with an optional prefix
-  and domain, a description and a link back. Switch one off when it starts to
-  spam, delete it (with undo), restore it, search and filter. The same list as
-  the webmail, the portal and password managers (JMAP MaskedEmail).
-- **Profile picture** (UUMail servers only, 0.10): Settings → Profile picture
-  uploads a cropped square, chooses who sees it (nobody, people on the server,
-  everyone through Libravatar) and whether mail carries it as a Face header.
+- 撰写、回复、全部回复和转发，支持附件和图片。
+- **草稿**在你输入时保存到服务器的草稿文件夹，并可在任何设备上继续编辑。
+- **撤销发送**，可设置 0–30 秒（默认 10 秒）：邮件会在本地发件箱中等待，即使 UUMail 已关闭，邮件也会照常发出。
+- **定时发送**（发送按钮旁的时钟）：今晚、明天上午或下午、周一上午，或任意日期和时间。UUMail 服务器上的邮箱会将邮件交给服务器，即使 UUMail 已关闭，服务器也会发送（最多提前 30 天，与网页邮件端相同）。其他所有邮箱（IMAP、其他 JMAP 服务器、Microsoft、Google）则将邮件保存在本设备的发件箱中：如果 UUMail 在该时刻正在运行（包括托盘或 Android 后台服务中），邮件就会发出；关闭期间错过的时间，会在下次启动时发出；在 iPhone 上，则在打开 UUMail 时发出。对话框会说明适用哪种情况。文件夹列表中的**已排程**显示等待中的邮件，并可更改时间、立即发送、编辑（返回撰写窗口）或取消发送（返回草稿）。
+- **签名**按域名设置：选择一个域名，为该域名下的所有地址编写一个签名（或为所有域名编写一个），其中 `{name}`、`{adresse}` 和 `{domain}` 会针对每个地址自动填入。在 UUMail 服务器（0.22 及更高版本）上，签名保存在服务器中，与网页邮件端和门户共享；单个地址可以有所不同，撰写窗口会说明服务器何时添加你所在机构要求的页脚。保存时会标明其所基于的状态（`ifInState`），因此两台设备不会在无察觉的情况下相互覆盖；发生冲突时，签名会重新加载（0.10）。对于其他邮箱，域名签名仍保存在设备上。单个地址的签名与以前一样可用：可设置格式、包含图片、每个地址可有多个、为新邮件和回复设置默认值，并且在本设备上优先显示。签名会缩小图片，直到整个签名能容纳在 256 KB 之内。
+- **地址建议**来自通讯录和邮件历史。
+- **遮蔽地址**（仅限 UUMail 服务器，0.10）：设置 → 遮蔽地址 可为某个网站生成一个随机地址，可选前缀和域名，并可添加描述和返回链接。当某个地址开始接收垃圾邮件时可将其停用，也可删除（可撤销）、恢复、搜索和筛选。它与网页邮件端、门户及密码管理器使用的是同一份列表（JMAP MaskedEmail）。
+- **头像**（仅限 UUMail 服务器，0.10）：设置 → 头像 可上传裁剪后的正方形图片，选择可见范围（无人可见、服务器上的用户，或通过 Libravatar 对所有人可见），并决定邮件中是否携带该头像作为 Face 标头。
+## 日历、联系人与生日
 
-## Calendar, contacts and birthdays
+- **日历和联系人**与邮件并存：UUMail 服务器上的 JMAP 日历和联系人；其他带密码的邮箱使用 CalDAV 和 CardDAV；对于 Microsoft 和 Google 登录，则使用其各自的日历和联系人（Microsoft Graph：个人及共享日历、联系人文件夹、共享邮箱；Google Calendar 和 People API），并可读写。登录时间早于此功能的邮箱会显示"重新登录"按钮；不点击它，邮件功能仍然正常。参见 [oauth.md](oauth.md#calendars-and-contacts)。
+- **生日**会显示蛋糕和年龄。UUMail 服务器上的邮箱会显示服务器的生日日历；其他带联系人的邮箱则会获得自己的生日日历。纪念日、不含年份的生日，以及来自其他日历的生日事件都会被移入联系人；UUMail 服务器上可为每位联系人设置提醒。
+- **共享日历**（UUMail 服务器，0.10）：日历菜单中的"共享…"可让同一服务器上的用户获得只读、读写或完全访问权限；别人共享给你的日历会显示共享者，并可从你的日历中移除（所有者仍会保留）。
+- **联系人照片**（0.10）：可选择图片、拖放或粘贴图片、在手机上拍照，或使用联系人地址对应的公司标志；每张图片都会先裁剪为正方形。在 UUMail 服务器和 CardDAV 上，照片保存在联系人卡片中；对于上述登录方式，则通过 Microsoft Graph 和 Google People 自身的照片接口保存。Microsoft 可能拒绝删除照片，而 Outlook 网页版可以删除。
+- **邮件中的邀请**与网页邮件端相同：阅读器中的卡片会显示时间、地点、组织者、受邀人及其回复情况、更新和取消通知，以及你目前的回复。在所有邮箱中，*接受*、*也许*和*拒绝*（若回复允许附言，则可附上备注）均可使用：UUMail 服务器会自行通知组织者；Microsoft 和 Google 通过其日历进行回复；其他邮箱则将事件保留在其 CalDAV 日历或设备的"邀请"日历中，并向组织者发送 iTIP 回复（RFC 5546）。取消邀请时可选择移除事件或某个日期。未经点击，不会发送任何内容；如果邀请或取消通知并非来自组织者，会显示警告且不提供按钮。
 
-- **Calendar and contacts** next to the mail: JMAP Calendars and Contacts on
-  UUMail servers, CalDAV and CardDAV for other mailboxes with a password, and
-  for Microsoft and Google sign-ins their own calendars and contacts (Microsoft
-  Graph: own and shared calendars, contact folders, shared mailboxes; Google
-  Calendar and People API), read and written. Mailboxes signed in before that
-  get a "Sign in again" button; mail keeps working without it. See
-  [oauth.md](oauth.md#calendars-and-contacts).
-- **Birthdays** with a cake and the age. Mailboxes on a UUMail server show the
-  server's birthdays calendar, other mailboxes with contacts get one of
-  their own. Anniversaries, birthdays without a year, and birthday events from
-  other calendars moved into the contacts; reminders per contact on UUMail
-  servers.
-- **Sharing calendars** (UUMail servers, 0.10): "Share …" in a calendar's menu
-  gives people on the same server read, read and write, or full access; a
-  calendar someone shared shows who did and can be removed from your
-  calendars again (the owner keeps it).
-- **Contact photos** (0.10): choose a picture, drop or paste one, take a photo
-  on a phone, or take the company logo of the contact's address; every
-  picture is cropped to a square first. Stored in the card on UUMail servers
-  and CardDAV, through Microsoft Graph's and Google People's own photo calls
-  for those sign-ins. Microsoft may refuse to remove a photo; Outlook on the
-  web can.
-- **Invitations in mail** like the webmail: the card in the reader shows when,
-  where, the organizer, who is invited and what they answered, updates and
-  cancellations, and your answer so far. *Accept*, *Maybe* and *Decline* (with
-  a comment where the answer can carry one) work in every mailbox: UUMail
-  servers tell the organizer themselves, Microsoft and Google answer through
-  their calendar, other mailboxes keep the event in their CalDAV calendar or
-  the device's "Invitations" calendar and mail an iTIP answer (RFC 5546) to
-  the organizer. Cancellations offer removing the event or date. Nothing is
-  sent without a click; invitations or cancellations that don't come from the
-  organizer get a warning and no buttons.
+## 邮件中的日程
 
-## Appointments in mail
+邮件正文中的日期会加下划线，邮件上方的栏目会列出识别到的内容，点击*添加到日历*即可打开已预先填好内容的事件。海报等图片中的文字也会被识别：UUMail 服务器上的邮箱由服务器读取图片文字，其他邮箱则使用 Mac、iPhone、Windows 和 Android 上的系统文字识别（Linux 上不支持）。"Samstag 03.10.26, zwischen 10:00 und 12:00"这类时间段会保留其开始和结束时间。这一过程由设备上的规则完成；AI 助手只有在你点击*查找日程*或*用 AI 检查*时，或你为每封邮件都开启了该功能时，才会读取邮件以查找日期。
 
-Dates in a mail's text are underlined, a bar above the mail lists what it
-found, and *Add to calendar* opens the event already filled in. Text on
-pictures such as posters counts too: mailboxes on a UUMail server have the
-server read it, other mailboxes the system's text recognition on Mac, iPhone,
-Windows and Android (not on Linux). Time ranges such as "Samstag 03.10.26,
-zwischen 10:00 und 12:00" keep their start and end. This is done by rules on the device; the AI
-assistant only reads a mail for dates when you click *Find appointment* or
-*Check with AI*, or when you switched that on for every mail.
+## AI 助手
 
-## AI assistant
+提供撰写和改写、摘要、垃圾邮件第二意见、日程和标签功能。UUMail 邮箱使用服务器的助手，其他邮箱则使用你自己的提供商（可一键连接本地 Ollama 或 LM Studio）。每个 AI 按钮在悬停时都会显示它将消耗多少 token 和金钱。垃圾邮件检查首先权衡事实和钓鱼检测（仿冒域名、伪造的显示名称、误导性链接），并连同其权重一并显示；模型只能在它们允许的结论中做出选择，而模型自己的理由则单独列出，并标注为未经核实。标签默认提供八个基础标签（发票、物流、日程、电子报、账户、个人、工作、促销），每个都可以开关；每封邮件最多获得两个标签，只有在规则、检测器和已学习的内容无法确定标签时，才会询问模型。当基础标签接管你同名的自定义标签时，你自己的描述会被保留：设置中会显示它，它会作为提示与定义一同发送给模型，你可以用它新建标签，也可以将其遗忘。快速标签选择器（按 L，或在某一行或所选项上点击*标签…*）会在你输入时查找标签，支持方向键和 Enter，显示哪些标签应用于所选会话的全部或部分，并可原地创建缺失的标签。参见 [ai-assistant.md](ai-assistant.md)。
 
-Writing and rewriting, summaries, a second opinion on spam, appointments and
-labels, with the server's assistant for UUMail mailboxes and your own
-providers (a local Ollama or LM Studio in one click) for all others. Every AI
-button tells on hover what it will take in tokens and money. The spam check
-weighs the facts and phishing checks (lookalike domains, spoofed display names,
-misleading links) first and shows them with their weights; the model only
-chooses among the verdicts they allow, and its own reasons stand apart, marked
-as unchecked. Labels start with eight base labels
-(invoice, shipping, appointment, newsletter, account, personal, work,
-promotions), each switchable; a mail gets at most two, and the model is only
-asked when the rules, detectors and what was learned leave a label in doubt.
-When a base label takes over a label of yours with the same name, your own
-description is kept: the settings show it, it goes to the model as a hint next
-to the definition, and you can start a new label with it or forget it. The
-quick label picker (L, or *Labels…* on a row or the selection) finds a label as
-you type, works with the arrow keys and Enter, shows which labels are on all or
-some of the chosen conversations, and creates a missing one in place. See [ai-assistant.md](ai-assistant.md).
+## 手机
 
-## Phones
+- **Android**：手机布局，支持滑动操作（可配置），长按选择，小悠 (SiaoU) 下拉刷新；通过后台服务或 UnifiedPush 即时接收新邮件（需 UUMail 服务器 0.14 或更高版本）；通知中带有*标为已读*和*归档*按钮；可分享到 UUMail；支持 `mailto:` 链接；应用锁支持指纹、面容或 PIN；密码保存在 Android Keystore 中。
+- **iPhone**：同一应用，通过侧载安装（[ios.md](ios.md)），支持面容 ID 应用锁，密码保存在 iOS 钥匙串中，并在 UUMail 运行期间发送通知。
 
-- **Android:** the phone layout with swipe actions (configurable), long press to
-  select, 小悠 (SiaoU) pull to refresh, instant new mail through a background service or
-  UnifiedPush (for UUMail servers 0.14 or newer), notifications with *Mark as
-  read* and *Archive*, sharing to UUMail, `mailto:` links, and an app lock with
-  fingerprint, face or PIN; passwords in the Android Keystore.
-- **iPhone:** the same app, sideloaded ([ios.md](ios.md)), with Face ID app lock,
-  passwords in the iOS keychain, and notifications while UUMail runs.
+## 其他
 
-## Around it
-
-- **Updates** by itself on Windows, macOS and Linux (.deb/.rpm), signed, with
-  Stable and Beta channels; the installer needs no administrator.
-- **Notifications without content** (0.10): Settings → "Show sender and
-  subject", as in the webmail. Off, a new-mail notification only says that new
-  mail came, on the desktop, Android and iOS; with the app lock on it never
-  says more. Sender names and subjects are shown plain, on one line and short.
-  Kept on this device, not synced (like the webmail's).
-- **Tray and default mail app** on the desktop: keep running in the notification
-  area, start with the system, open `mailto:` links.
-- **Playful or plain.** UUMail talks with a wink by default (Settings → Tone →
-  Neutral for plain). 小悠 (SiaoU) reacts to what happens — peeks at an opened mail,
-  waves a sent one goodbye, thinks while the AI works — and can be set to on,
-  reduced or off ([siaou-animations.md](siaou-animations.md)).
-- **German and English**, light and dark.
-- **No telemetry.** Passwords and keys live in the system's keychain.
+- **更新**：在 Windows、macOS 和 Linux（.deb/.rpm）上自动进行，经过签名，提供稳定版和测试版两个通道；安装程序无需管理员权限。
+- **不含内容的通知**（0.10）：设置中的"显示发件人和主题"，与网页邮件端相同。关闭时，新邮件通知只会提示有新邮件到达（适用于桌面、Android 和 iOS）；开启应用锁后，通知永远不会显示更多信息。发件人名称和主题以纯文本显示，单行且简短。该设置保存在本设备上，不会同步（与网页邮件端一致）。
+- **托盘与默认邮件应用**（桌面端）：可在通知区域保持运行，随系统启动，并打开 `mailto:` 链接。
+- **俏皮或朴素。** UUMail 默认带着俏皮的语气（设置 → 语气 → 中性可切换为朴素）。小悠 (SiaoU) 会对发生的事情做出反应：打开邮件时偷看一眼，发送的邮件会挥手告别，AI 工作时会思考。它可以设置为开启、减弱或关闭（[siaou-animations.md](siaou-animations.md)）。
+- **支持德语和英语**，并有浅色和深色主题。
+- **无遥测。** 密码和密钥保存在系统钥匙串中。

@@ -1,45 +1,36 @@
-# Security
+# 安全
 
-UUMail is actively developed, almost entirely with AI (Claude). It's one person, so there are no guaranteed
-response times, but security reports come before everything else and get fixed and released as soon as I can.
+UUMail 处于积极开发中，几乎完全由 AI（Claude）编写。它由一个人维护，因此不保证响应时间，但安全报告优先于一切，并会在我力所能及的最快时间内修复和发布。
 
-## Supported versions
+## 支持的版本
 
-Only the newest release gets security fixes: the latest stable version and the latest beta.
-Installed apps update themselves; please keep updates on.
+只有最新版本会获得安全修复：最新的稳定版和最新的测试版。已安装的应用会自动更新；请保持更新开启。
 
-## Reporting a vulnerability
+## 报告漏洞
 
-Please **don't open a public issue** for security problems. Instead, use GitHub's
-[private vulnerability reporting](https://github.com/LeisureLinux/UUMail-Client/security/advisories/new), or contact
-me ([@LeisureLinux](https://github.com/LeisureLinux)) privately and ask for a secure channel.
+安全问题请**不要公开提交 issue**。请改用 GitHub 的[私密漏洞报告](https://github.com/LeisureLinux/UUMail-Client/security/advisories/new)，或私下联系我（[@LeisureLinux](https://github.com/LeisureLinux)），并请求一个安全的沟通渠道。
 
-Helpful to include:
+请尽量提供以下信息：
 
-- the UUMail version and operating system (Windows, macOS, Linux or Android),
-- what an attacker can achieve and what they need for it (for example "sending a mail" or "same Wi-Fi"),
-- the smallest steps or sample mail that show it.
+- UUMail 版本和操作系统（Windows、macOS、Linux 或 Android）；
+- 攻击者能够达成什么目的，以及需要满足哪些条件（例如"发送一封邮件"或"处于同一 Wi-Fi 下"）；
+- 能够复现该问题的最简步骤或示例邮件。
 
-Please give me the chance to ship a fix before publishing details. Once it's out, I'm happy to credit you in the
-release notes if you'd like.
+在公开细节之前，请先给我机会发布修复。修复发布后，如果你愿意，我很乐意在发行说明中致谢。
 
-## What counts
+## 哪些问题属于范围
 
-Especially interesting: anything a **received mail** can do beyond showing content (running code, reading files
-or other mail, leaking the password, bypassing the image blocker or the attachment warning), weaknesses in sign-in
-and TLS handling, anything that lets an update install something that isn't an official, signed UUMail
-release, and on Android anything another app can make UUMail do or read, or a way past the app lock.
+以下问题尤为值得关注：**收到的邮件**在显示内容之外能做的任何事（运行代码、读取文件或其他邮件、泄露密码、绕过图片屏蔽或附件警告）；登录和 TLS 处理中的弱点；任何能让更新安装非官方、未签名 UUMail 发行版的问题；在 Android 上，任何其他应用能让 UUMail 执行或读取的操作，或绕过应用锁的方法。
 
-Out of scope: problems that need malware already running as the same user, missing code signing (known, see the
-audit), and social engineering that doesn't involve a flaw in UUMail.
+以下问题不在范围内：需要同一用户身份下已有恶意软件运行的问题、缺少代码签名（已知，参见审计报告），以及不涉及 UUMail 自身缺陷的社会工程。
 
-## Audits
+## 审计
 
-The audits were done with Claude, not by an independent security firm.
+这些审计由 Claude 完成，并非由独立的安全公司进行。
 
-- [September 2026 — 0.2.0-beta.1](docs/security-audit.md)
-- [September 2026 — Android app and later changes](docs/security-audit.md#addendum--the-android-app-and-changes-after-020-beta1)
-- [September 2026 — changes since 17 September](docs/security-audit.md#addendum--changes-since-17-september-2026)
-- [23 September 2026 — account setup, app shells, release pipeline, privacy proxy](docs/security-audit-2026-09-23.md)
-- [30 September 2026 — labels, the server's AI for other mailboxes, whole repository](docs/security-audit-2026-09-30.md)
-- [5 October 2026 — 0.10.0-beta.1: mail frame, send later, invitations, account features](docs/security-audit-2026-10-05.md)
+- [2026 年 9 月 — 0.2.0-beta.1](docs/security-audit.md)
+- [2026 年 9 月 — Android 应用及后续更改](docs/security-audit.md#addendum--the-android-app-and-changes-after-020-beta1)
+- [2026 年 9 月 — 9 月 17 日以来的更改](docs/security-audit.md#addendum--changes-since-17-september-2026)
+- [2026 年 9 月 23 日 — 账户设置、应用外壳、发布流水线、隐私代理](docs/security-audit-2026-09-23.md)
+- [2026 年 9 月 30 日 — 标签、服务器为其他邮箱提供的 AI、整个代码仓库](docs/security-audit-2026-09-30.md)
+- [2026 年 10 月 5 日 — 0.10.0-beta.1：邮件框架、定时发送、邀请、账户功能](docs/security-audit-2026-10-05.md)

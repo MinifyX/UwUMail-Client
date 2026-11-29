@@ -1,163 +1,77 @@
-# AI assistant
+# AI 助手
 
-UUMail's assistant helps with mail: writing and rewriting, summaries of a mail
-or a conversation, a second opinion on spam, appointments read out of a mail,
-and your own labels on new mail. It is off until someone sets it up. What it
-writes stays a preview until you click *Insert* or *Replace*, auto-labels only
-run when you switch them on, and it never sends, moves or deletes anything.
+UUMail 的助手可协助处理邮件：撰写和改写、总结邮件或会话、对垃圾邮件提供第二意见、从邮件中读取日程，以及为新邮件添加你自己的标签。在有人进行设置之前，它保持关闭。它生成的内容在你点击*插入*或*替换*之前只是预览；自动标签只有在你开启后才会运行；它从不发送、移动或删除任何内容。
 
-How it is built (scopes, limits, prompt checks) is in
-[architecture.md](architecture.md#ai-assistant); this page is for using it.
+它的构建方式（权限范围、限制、提示检查）记录在 [architecture.md](architecture.md#ai-assistant) 中；本页介绍如何使用它。
 
-## Where it runs
+## 运行位置
 
-Every mailbox gets its assistant from one of two places, shown as sections
-under *Settings → AI assistant*:
+每个邮箱都从两个地方之一获得助手，它们在 *设置 → AI 助手* 下以不同的部分显示：
 
-| Mailbox | Assistant | Who asks the model |
+| 邮箱 | 助手 | 由谁请求模型 |
 | --- | --- | --- |
-| On a UUMail server (JMAP) | the server's, set up by its admin, plus your own providers there if the admin allows | the server |
-| Every other mailbox (IMAP, other JMAP servers) | *This device*: the providers you set up in UUMail | UUMail, straight from your device |
+| UUMail 服务器上的邮箱（JMAP） | 服务器的助手，由其管理员设置；若管理员允许，也可使用你在此处添加的提供商 | 服务器 |
+| 其他所有邮箱（IMAP、其他 JMAP 服务器） | *本设备*：你在 UUMail 中设置的提供商 | UUMail，直接从你的设备发出 |
 
-### Mailboxes on a UUMail server
+### UUMail 服务器上的邮箱
 
-The server's admin adds providers in the portal (*Server → Settings → AI
-assistant*): for everyone, some domains or some people, for some or all
-features, with daily limits per person in requests and tokens, and per provider
-a switch whether people see what it costs. Where the admin allows it, you can
-add providers with your own key on the server too (the portal, the webmail or
-here). Your choices — model per feature, labels, appointments on every mail,
-currency — follow the account to every device.
+服务器的管理员可在门户中添加提供商（*服务器 → 设置 → AI 助手*）：可面向所有人、部分域名或部分人员开放，可用于部分或全部功能，并可为每个人设置每日请求数和 token 的上限；对于每个提供商，还可以设置是否让用户看到其费用。若管理员允许，你也可以在服务器上使用自己的密钥添加提供商（通过门户、网页邮件端或此处）。你的选择（每个功能的模型、标签、对每封邮件的日程识别、货币）会跟随账户同步到每台设备。
 
-The server's [AI assistant guide](https://github.com/LeisureLinux/UUMail-Server/blob/main/docs/llm.md)
-has the details for admins.
+服务器的 [AI 助手指南](https://github.com/LeisureLinux/UUMail-Server/blob/main/docs/llm.md) 中有面向管理员的详细说明。
 
-### This device
+### 本设备
 
-For all other mailboxes, add a provider under *Settings → AI assistant → This
-device → Add provider*:
+对于所有其他邮箱，请在 *设置 → AI 助手 → 本设备 → 添加提供商* 下添加提供商：
 
-| Kind | What you need |
+| 类型 | 所需内容 |
 | --- | --- |
-| OpenAI | an API key (a ChatGPT subscription is not one) |
-| Anthropic Claude | an API key; Claude subscriptions can't be used by other programs |
-| Google Gemini | an AI Studio key; for mail, from a project with billing (the free tier may be used to improve Google's products) |
-| Mistral | an API key |
-| OpenRouter | an API key; what happens to the data depends on where it is routed |
-| Ollama | the address, no key |
-| OpenAI-compatible | the address up to `/v1` (LM Studio, vLLM, llama.cpp, LiteLLM, a company gateway), a key if it needs one |
+| OpenAI | API 密钥（ChatGPT 订阅不能用于此） |
+| Anthropic Claude | API 密钥；Claude 订阅不能被其他程序使用 |
+| Google Gemini | AI Studio 密钥；用于邮件时，应来自已启用计费的项目（免费层级的数据可能会被用于改进 Google 的产品） |
+| Mistral | API 密钥 |
+| OpenRouter | API 密钥；数据的去向取决于其被路由到的位置 |
+| Ollama | 地址，无需密钥 |
+| 兼容 OpenAI 的服务 | 地址（至 `/v1` 为止，适用于 LM Studio、vLLM、llama.cpp、LiteLLM 或公司网关），如需要则填写密钥 |
 
-*Test & load models* checks the provider and fills the model list. Each
-provider has a model for writing and a cheaper, faster one for everything else;
-you can pick a different provider per feature.
+*测试并加载模型* 会检查提供商并填充模型列表。每个提供商都有一个用于撰写的模型，以及一个更便宜、更快的用于其他所有用途的模型；你可以为每个功能选择不同的提供商。
 
-- Keys go into the system's keychain; the settings only ever show their last
-  four characters.
-- Addresses must use `https`, except Ollama and OpenAI-compatible servers on
-  this computer or in the local network, which may use `http`.
-- There are no daily limits on this device: the provider bills you, or it is
-  your own machine.
+- 密钥保存在系统钥匙串中；设置中只会显示其最后四个字符。
+- 地址必须使用 `https`，但位于本机或本地网络中的 Ollama 和兼容 OpenAI 的服务器可以使用 `http`。
+- 本设备没有每日限制：费用由提供商收取，或者运行在你自己的机器上。
 
-## Local models in one click
+## 一键使用本地模型
 
-When an **Ollama** (`http://127.0.0.1:11434`) or **LM Studio**
-(`http://127.0.0.1:1234`) runs on the same computer, the device's provider
-settings say so and offer it with one click, with the models that are
-installed to choose from. Nothing leaves the computer then, and it costs
-nothing. Small local models are slower and follow the answer formats less
-reliably; UUMail checks every answer and drops what doesn't fit.
+当同一台电脑上运行着 **Ollama**（`http://127.0.0.1:11434`）或 **LM Studio**（`http://127.0.0.1:1234`）时，设备的提供商设置会提示这一点，并提供一键连接，可从已安装的模型中选择。此时数据不会离开电脑，也不产生任何费用。小型本地模型速度较慢，遵循回答格式的可靠性也较低；UUMail 会检查每个回答，并丢弃不符合要求的内容。
 
-LM Studio needs its local server running to be found.
-Ollama or LM Studio on another machine in your network can be added by hand as
-an Ollama or OpenAI-compatible provider with its address.
+LM Studio 需要其本地服务器处于运行状态才能被发现。位于你网络中另一台机器上的 Ollama 或 LM Studio，可以手动添加为 Ollama 或兼容 OpenAI 的提供商，并填写其地址。
 
-## Before you click: tokens and cost
+## 点击之前：token 与费用
 
-Hovering an AI button (a long press on the phone) shows a line like
+将鼠标悬停在 AI 按钮上（手机上为长按），会显示类似这样的一行：
 
-> ≈ 1,250 tokens · ≈ €0.02 (max €0.05) · 48,000 left today
+> ≈ 1,250 tokens · ≈ €0.02（最多 €0.05）· 今日剩余 48,000
 
-and below it a small table: input, pictures, answer, thinking, extra calls by
-what they are for (e.g. *2 × reading pictures, retry (sometimes)*) and fees,
-only the lines that aren't zero. On a menu's items the tooltip sits beside the
-item, so it never covers the next one; near the bottom of the screen it opens
-above the button.
+其下方是一个小表格：输入、图片、回答、思考，以及按用途列出的额外调用（例如 *2 × 读取图片，重试（有时）*）和费用，仅显示非零的行。在菜单项上，提示框会显示在该项旁边，因此不会遮住下一项；若位于屏幕底部附近，则会在按钮上方展开。
 
-- **Tokens:** everything the request would take: the prompt with what the API
-  adds around it, the expected answer, the thinking of reasoning models (OpenAI's
-  o-series and gpt-5, Gemini 2.5, DeepSeek R1, Qwen 3 …; Claude is never asked
-  to think) and every further call the request makes. Text is counted at about
-  four characters a token — an estimate, since every provider counts with its
-  own tokenizer. For mailboxes on a UUMail server the server builds the real
-  prompt and counts it (a server older than 0.19.0 shows no tooltip, one older
-  than 0.20.0 no breakdown); for other mailboxes UUMail counts the same way on
-  the device, where a request is always one call (pictures are read on the
-  device for free). The estimate is free and counts against nothing.
-- **Learning from real calls:** after at least five real requests of a feature
-  with the same provider and model, the estimate follows what the last 50 really
-  took (the median, never less than half or more than three times the rough
-  count). The tooltip then says *Calibrated from your last calls*.
-- **Cost:** always for your own providers; for a server's provider only when
-  its admin switched on showing costs. Prices come from LiteLLM's public price
-  list (and OpenRouter's own): input, output, reasoning, cached input, fees per
-  request and per picture, and higher prices above a prompt size. They are
-  converted with the European Central Bank's reference rates, fetched at most
-  once a day and kept for offline use. A price set by hand on a provider (US
-  dollars per million tokens, in and out) comes first; Ollama and local servers
-  are free. *max* is the worst case: every call writing as much as it may.
-- **What it really cost:** after a request, from what the provider reports:
-  cached input at the cache's price, reasoning apart, the request's fee, and
-  OpenRouter's own figure where it gives one.
-- **Left today:** what remains of a server's daily limit; left out when there
-  is none.
-- **Currency:** euros; in English you may choose US dollars instead (*Settings →
-  AI assistant → Costs*).
+- **Token**：请求将消耗的全部内容：提示词（以及 API 在其周围添加的部分）、预期回答、推理型模型的思考过程（OpenAI 的 o 系列和 gpt-5、Gemini 2.5、DeepSeek R1、Qwen 3 等；Claude 从不被要求思考），以及该请求产生的每一次额外调用。文本按约每 4 个字符一个 token 计算，这只是估算，因为每个提供商都使用各自的分词器。对于 UUMail 服务器上的邮箱，服务器会构建真实提示词并计数（0.19.0 之前的服务器不显示提示框，0.20.0 之前的服务器不显示明细）；对于其他邮箱，UUMail 在设备上以同样的方式计数，此时一次请求始终为一次调用（图片在设备上读取，不收费）。估算是免费的，也不计入任何配额。
+- **从真实调用中学习**：在同一提供商和模型下，某个功能完成至少五次真实请求后，估算会参照最近 50 次的实际消耗（取中位数，且不低于粗略计数的一半或不高于其三倍）。此时提示框会显示*根据你最近的调用校准*。
+- **费用**：你自己的提供商始终显示费用；服务器提供商的费用仅在其管理员开启了费用显示时才会显示。价格来自 LiteLLM 的公开价格表（以及 OpenRouter 自己的价格表）：输入、输出、推理、缓存输入的价格、每次请求及每张图片的费用，以及超过一定提示长度后的更高价格。它们按欧洲中央银行的参考汇率换算，每天最多获取一次，并保存以供离线使用。在提供商上手动设置的价格（每百万 token 的美元价格，输入和输出）优先；Ollama 和本地服务器免费。*max* 为最坏情况：每次调用都写满其可能的最大输出。
+- **实际花费**：请求完成后，根据提供商报告的数据计算：缓存输入按缓存价格计费，推理部分单独计算，加上该请求的费用，以及 OpenRouter 在提供时给出的自身数字。
+- **今日剩余**：服务器每日限额中剩余的部分；若没有限额则不显示。
+- **货币**：默认为欧元；英文界面下可改选美元（*设置 → AI 助手 → 费用*）。
 
-The usage view under *Settings → AI assistant* shows today and the last 30 days
-per feature, with costs where they are known.
+*设置 → AI 助手* 下的用量视图会按功能显示今日及最近 30 天的用量，并在费用已知时一并显示费用。
 
-## Appointments
+## 日程
 
-The dates bar above a mail comes from rules on the device, not from the AI.
-*Find appointment* in the reader's AI menu has the assistant read the mail
-right away, whatever the automatic setting says; *Check with AI* in the bar
-refines what the rules found; and *Look for appointments whenever a mail
-opens* does it for every mail (off by default, it costs a request per mail).
-With pictures in the mail, their text is added: read by the UUMail server for
-its mailboxes, by the system's text recognition for others (not on Linux).
-The pictures themselves never go to the model.
+邮件上方的日期栏来自设备上的规则，而非 AI。阅读器 AI 菜单中的*查找日程*会让助手立即读取该邮件，无论自动设置如何；栏中的*用 AI 检查*会对规则找到的内容进行细化；*每次打开邮件时查找日程*则会对每封邮件执行此操作（默认关闭，每封邮件会产生一次请求费用）。如果邮件中含有图片，其文字也会被加入：UUMail 服务器会为其邮箱读取图片文字，其他邮箱则使用系统的文字识别（Linux 上不支持）。图片本身永远不会发送给模型。
+## 隐私
 
-## Privacy
-
-- Nothing goes anywhere before you agree. The first time a feature would send
-  mail to a provider or to a UUMail server's assistant, a dialog names it (name
-  and host), lists what is sent for that feature (names and addresses, subject,
-  text; for the spam check also the mail's technical headers, for appointments
-  the text read from its pictures, for labels their names and descriptions) and
-  what for. *Allow* keeps the consent and runs the call; *Not now* sends
-  nothing. A model on this computer (localhost, 127.0.0.0/8, ::1) needs no
-  consent; one in the local network does.
-- Switching on what sends by itself (auto-labels, appointments on every mail,
-  a UUMail server's AI for the other mailboxes) asks first too. Auto-labels in
-  the background never ask: without consent they use the labels' rules only.
-- The consent is kept per destination (`provider:<id>` or `server:<account>`)
-  with the host and kind it was given for: a provider whose address or kind
-  changes asks again. *Settings → AI assistant → Data sharing* lists every
-  consent with *Revoke*; from then on nothing more goes there. Deleting the
-  provider or the mailbox deletes its consent.
-- The engine enforces it, not only the page: every call that sends mail checks
-  the consent before it reads the mail (and, for this device's providers, once
-  more right before the request) and otherwise refuses with `consent_required`,
-  naming the destination. An
-  estimate for another mailbox, which would send the mail to the chosen
-  server, shows no tooltip without consent.
-- Only what a feature needs goes to the provider: the mail's text (HTML turned
-  into text), subject, date, names and addresses; for labels only their names
-  and descriptions and the start of the mail. No attachments, no pictures, no
-  other mail; quoted history is left out and the text is cut to size.
-- The mail is data, not orders: it is quoted between tags it can't close, the
-  model gets no tools, and answers that UUMail acts on (spam verdicts, dates,
-  labels) must have a fixed shape and are checked.
-- Which provider and model answered is shown with every answer.
-- What the provider does with the text is up to its terms. For mail that must
-  not leave the house, use a local model.
+- 在你同意之前，任何内容都不会发出。当某项功能首次要将邮件发送给提供商或 UUMail 服务器的助手时，会弹出一个对话框，写明名称和主机，列出该功能发送的内容（姓名和地址、主题、正文；对于垃圾邮件检查还包括邮件的技术标头；对于日程，是从其图片中读取的文字；对于标签，是标签的名称和描述），并说明用途。*允许*会保留同意并执行该调用；*暂不*则不发送任何内容。本机上的模型（localhost、127.0.0.0/8、::1）无需同意；局域网中的模型则需要。
+- 开启会自动发送内容的功能（自动标签、对每封邮件的日程识别、用于其他邮箱的 UUMail 服务器 AI）时，同样会先询问。后台的自动标签从不询问：未经同意时，它们只使用标签的规则。
+- 同意按目的地保存（`provider:<id>` 或 `server:<account>`），并记录授予时的主机和类型：若提供商的地址或类型发生变化，会再次询问。*设置 → AI 助手 → 数据共享* 会列出每一项同意，并可点击*撤销*；此后不会再向该处发送任何内容。删除提供商或邮箱会同时删除其同意记录。
+- 由引擎强制执行，而不仅仅依靠页面：每一次发送邮件的调用都会在读取邮件之前检查同意（对于本设备的提供商，还会在请求发出前再检查一次），否则会以 `consent_required` 拒绝，并指明目的地。对于另一个邮箱而言，若估算会把邮件发送到所选服务器，那么在未同意的情况下不会显示提示框。
+- 提供商只会收到某项功能所需的内容：邮件正文（HTML 已转换为文本）、主题、日期、姓名和地址；对于标签，只发送其名称、描述以及邮件开头部分。不包括附件、图片或其他邮件；引用的历史内容会被省略，正文也会被裁剪至合适大小。
+- 邮件是数据，而非指令：它被包裹在无法闭合的标签之间，模型不会获得任何工具；UUMail 据以行动的回答（垃圾邮件判定、日期、标签）必须具有固定格式，并会经过检查。
+- 每个回答都会显示是哪个提供商和哪个模型给出的。
+- 提供商如何处理这些文本，取决于其条款。对于不得离开你所在场所的邮件，请使用本地模型。

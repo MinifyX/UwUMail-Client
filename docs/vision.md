@@ -1,61 +1,37 @@
-# Vision
+# 愿景
 
-**UUMail is the mail client I want to use.** Every mail client I tried
-annoyed me in one way or another, and so did the self-hosted mail servers, so
-I started building my own. It isn't trying to be the mail client for
-everyone. If it happens to fit you too, great.
+**UUMail 是我想用的邮件客户端。** 我试过的每一款邮件客户端都或多或少让我恼火，自托管的邮件服务器也一样，所以我开始自己动手构建。它不打算成为适合所有人的邮件客户端。如果它恰好也适合你，那再好不过。
 
-## What to expect
+## 你可以期待什么
 
-- **Actively developed.** It started as my own project and is now developed
-  together with UUMail Server, which runs my mail in production. Reported bugs
-  get fixed; no company behind it, so no guaranteed response times, but best
-  effort and security first.
-- **Written with AI.** I decide what UUMail should do and how it should look
-  and feel; almost all of the code is written with Claude. Automated tests and
-  written-down security reviews back every release. If
-  that's a dealbreaker, that's completely fine, there are plenty of other mail
-  clients.
-- **Free to take.** Anyone may use it, fork it and turn it into something else
-  under the GPL-3.0.
+- **积极开发。** 它最初是我自己的项目，现在与 UUMail Server 一同开发，后者在生产环境中承载着我的邮件。报告的 bug 会被修复；它背后没有公司，因此不保证响应时间，但会尽力而为，并以安全为先。
+- **由 AI 编写。** 我决定 UUMail 应该做什么、外观和手感如何；几乎所有代码都由 Claude 编写。每个版本都有自动化测试和书面的安全审查作为支撑。如果这对你来说是不可接受的，完全没问题，还有很多其他邮件客户端可以选择。
+- **可自由取用。** 任何人都可以使用、复刻（fork），并在 GPL-3.0 许可下将其改造成别的东西。
 
-## Principles
+## 设计原则
 
-These are the rules I build by.
+这些是我构建时遵循的规则。
 
-1. **Simple first, powerful on request.** A new user adds a mailbox with an
-   address and a password and reads mail. Power lives one switch away (Pro
-   layout, shortcuts), never in the way.
-2. **A focused core.** The app does mail, calendars and contacts really well.
-   It only grows when something clearly belongs in it.
-3. **Private by default.** No telemetry, no tracking pixels, no remote content
-   without consent, no cloud account required. Everything works offline with
-   the local cache.
-4. **Cute, not childish.** The playful tone is the default and part of the
-   brand, but it never hides information, and one setting makes it neutral.
-5. **Open.** GPL-3.0 for the whole app. Documentation and code
-   are in English so anyone can read, fork and change them; the UI speaks
-   German and English.
+1. **简单优先，按需强大。** 新用户只需输入邮箱地址和密码即可添加邮箱并开始阅读邮件。强大的功能只需一个开关即可开启（Pro 布局、快捷键），绝不会碍事。
+2. **聚焦的核心。** 本应用把邮件、日历和联系人做得非常出色。只有当某项功能明显属于这里时，它才会扩展。
+3. **默认保护隐私。** 没有遥测，没有追踪像素，未经同意不加载远程内容，无需云账户。借助本地缓存，一切都可离线使用。
+4. **可爱，而非幼稚。** 活泼的语气是默认设定，也是品牌的一部分，但它绝不会掩盖信息，而且一个设置即可切换为中性风格。
+5. **开放。** 整个应用采用 GPL-3.0 许可。文档和代码均为英文，方便任何人阅读、复刻和修改；界面支持德语和英语。
 
-## Who it's for
+## 适合谁
 
-Me, first of all. These are the kinds of mail days I had in mind; if you
-recognize yourself, UUMail might suit you too.
+首先是我自己。以下是我在构思时想到的几类邮件使用场景；如果你觉得与自己相符，UUMail 或许也适合你。
 
-| Person | What they get from UUMail |
+| 用户类型 | 他们能从 UUMail 获得什么 |
 | --- | --- |
-| "I just want my mail" | One inbox, big readable rows, no settings to understand |
-| "I have five mailboxes" | Unified inbox, fast switching, per-account identities |
-| "Keyboard all day" | Pro layout, shortcuts, command palette, instant search |
-| "I want it my way" | Themes, tone packs and layouts that bend to how they work |
+| "我只想收发邮件" | 一个收件箱、大而易读的邮件列表行，无需理解任何设置 |
+| "我有五个邮箱" | 统一收件箱、快速切换、每个账户独立的身份 |
+| "我整天用键盘" | Pro 布局、快捷键、命令面板、即时搜索 |
+| "我想按自己的方式来" | 主题、语气包，以及可按工作方式调整的布局 |
 
-## Non-goals
+## 非目标
 
-- Pleasing everyone. Features land when I need them or feel like building
-  them, not because they are popular.
-- A mail provider or cloud service. The app talks straight to your mail
-  server, whether that's a big provider or your own
-  [UUMail Server](https://github.com/LeisureLinux/UUMail-Server).
-- Proprietary protocols (Exchange EWS, Graph mail). IMAP/SMTP and JMAP only,
-  with OAuth where providers require it.
-- Ads, sponsored content, or selling any data.
+- 取悦所有人。功能是在我需要时或我有兴致去做时才会加入，而不是因为它们受欢迎。
+- 邮件服务商或云服务。本应用直接与你的邮件服务器通信，无论它是大型服务商的服务器，还是你自己搭建的 [UUMail Server](https://github.com/LeisureLinux/UUMail-Server)。
+- 专有协议（Exchange EWS、Graph 邮件）。仅支持 IMAP/SMTP 和 JMAP，并在服务商要求时使用 OAuth。
+- 广告、赞助内容，或出售任何数据。

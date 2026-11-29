@@ -15,7 +15,7 @@
 
 ---
 
-## 为什么做这个
+## 为什么做这个 <a id="why-this-exists"></a>
 
 试过的邮件客户端和自建邮件服务器，总有哪里不顺手。于是我按自己的习惯做了一个，
 后来和 [UUMail Server](https://github.com/LeisureLinux/UUMail-Server) 一起开发——
