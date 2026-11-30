@@ -1,0 +1,17 @@
+[package]
+name = "uumail-update-helper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+description = "Verify and install signed UUMail .deb updates without a password prompt"
+
+[[bin]]
+name = "uumail-update-helper"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+minisign-verify = "0.2"
