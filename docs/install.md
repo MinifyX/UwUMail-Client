@@ -8,7 +8,6 @@
 | Windows 11 on ARM | `UUMail-windows-arm64-setup.exe` | `%LOCALAPPDATA%\Programs\UUMail`（可更改） |
 | macOS（Intel 与 Apple 芯片） | `UUMail-macos-universal.dmg` | `~/Applications/UUMail.app` |
 | Ubuntu / Debian | `UUMail-linux-amd64.deb` | `/usr`（对所有用户可用） |
-| Arch Linux | AUR：`yay -S uumail-bin` | `/usr`（对所有用户可用） |
 | Android | `UUMail-android.apk` | 参见[路线图](roadmap.md)中的 Android 部分 |
 | iPhone | `UUMail-ios.ipa` | 仅限侧载（AltStore 或 Sideloadly），参见 [ios.md](ios.md) |
 | iPhone、iPad、Mac | TestFlight（App Store 版本） | 目前仅限受邀测试者，参见 [app-store.md](app-store.md) |
@@ -55,7 +54,6 @@ sudo apt install ./UUMail-linux-amd64.deb      # ARM：UUMail-linux-arm64.deb
 
 两种方式都会为电脑上的所有账户安装 UUMail，软件包名为 `uumail`（程序为 `/usr/bin/uumail-desktop`，菜单项显示为 UUMail）。它们会自动更新：当新版本就绪后，"立即重启"会通过 `pkexec` 安装更新，此时会要求输入管理员密码。卸载时使用 `sudo apt remove uumail` 或 `sudo dnf remove uumail`。
 
-**Arch Linux：** `yay -S uumail-bin`（或其他任意 AUR 助手）。该软件包由每个版本的 `.deb` 制作而成。pacman 会保持其更新；UUMail 不会尝试自行更新它。
 
 
 

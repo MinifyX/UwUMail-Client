@@ -12,7 +12,7 @@ UUMail 悠邮是一个 Tauri 2 邮件客户端（桌面 / Android / iOS），使
 - `crates/uumail-tnef`、`crates/uumail-labels`：从 UUMail Server 逐字节复制而来，**不要在此修改**；改动应在 Server 中完成再重新复制；这两个 crate 不依赖其他 uumail crate
 - `apps/desktop`（UI 在 `src/`，Shell 在 `src-tauri/`）与 `apps/setup`：React / Vite / Vitest，pnpm workspace
 - `dev/stalwart.sh`：JMAP 集成测试的 Stalwart 测试服务器
-- `packaging/`：AUR 与 Android 打包；`scripts/`：发布、商店与 smoke 测试脚本
+- `packaging/`：Android 打包等；`scripts/`：发布与 smoke 测试脚本
 
 ## 常用命令
 

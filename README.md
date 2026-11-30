@@ -15,20 +15,6 @@
 
 ---
 
-## 为什么做这个 <a id="why-this-exists"></a>
-
-试过的邮件客户端和自建邮件服务器，总有哪里不顺手。于是我按自己的习惯做了一个，
-后来和 [UUMail Server](https://github.com/LeisureLinux/UUMail-Server) 一起开发——
-那台服务器承载着我的日常邮件。
-
-- **持续开发。** 修 bug、加功能，按节奏发布。
-- **问题会修。** 发现了 bug？[开个 issue](https://github.com/LeisureLinux/UUMail-Client/issues/new/choose)
-  我来看。一个人的项目，尽力而为，不承诺响应时间；但每条反馈都会读，安全问题优先
-  （[SECURITY.md](SECURITY.md)）。
-- **用 AI 写的。** 几乎所有代码都由 Claude 编写，配自动化测试与成文的安全审查。
-  如果你不喜欢，完全理解，换一个用就好。
-- **随便用、随便改。** 许可证只要求一件事：改过的版本继续开源。
-
 ## 它是什么
 
 UUMail 是一个开源邮件客户端，支持任意 IMAP/SMTP 邮箱，也支持服务器提供 JMAP 时的 JMAP
@@ -66,7 +52,6 @@ UUMail 是一个开源邮件客户端，支持任意 IMAP/SMTP 邮箱，也支�
 | Windows (x64) | `UUMail-windows-x64-setup.exe` |
 | macOS（Intel 与 Apple 芯片） | `UUMail-macos-universal.dmg` |
 | Ubuntu / Debian (amd64) | `UUMail-linux-amd64.deb` |
-| Arch Linux | AUR：`yay -S uumail-bin` |
 | Android | `UUMail-android.apk` |
 
 文件名在各版本间保持一致，因此
@@ -162,9 +147,23 @@ docker compose -f dev/mailserver.compose.yml up -d
 - [架构](docs/architecture.md) — 各部分的配合方式
 - [设计](docs/design.md) — 颜色、字体、语气与设计系统
 - [路线图](docs/roadmap.md) — 我的愿望清单，没有日期
-- [贡献](CONTRIBUTING.md) — 提 issue 或 PR 前值得一看
 - [安全](SECURITY.md)
 - [安全审查记录](docs/security-audit/) — 每次发布前的安全审查结果
+
+## 贡献
+
+欢迎报告 bug、提出功能建议和提交 Pull Request。报告问题时请说明版本、平台和复现步骤；
+安全问题请走 [SECURITY.md](SECURITY.md) 的私密渠道，不要公开提交 issue。
+
+- 请保持友善，遵循 [Contributor Covenant](https://www.contributor-covenant.org/version/2/1/code_of_conduct/)。
+- 代码、注释、文档和提交信息使用英文；面向用户的字符串必须通过 i18n
+  （`apps/desktop/src/i18n/locales`）处理。
+- 新增用户可见文案时，请为**所有已有 locale** 补齐对应条目（当前为 `de`、`en`、`zh-CN`、`zh-TW`；
+  新增 locale 时也要同步覆盖）。不要只写某一种语言，其它语言会显示翻译键。
+- 语气规则见 [docs/design.md](docs/design.md#tone-of-voice)；新功能应符合 [愿景](docs/vision.md)。
+- 提交遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
+- 提交 PR 前运行 `pnpm typecheck && pnpm lint && pnpm test` 与
+  `cargo fmt --check && cargo clippy --all-targets && cargo test`。
 
 ## 许可证
 
