@@ -1,4 +1,4 @@
-// The installer speaks like UUMail's default, playful tone, in German or English.
+// The installer speaks like UUMail's default, playful tone, in German, English or Chinese.
 
 const de = {
   brand: "UUMail",
@@ -153,9 +153,82 @@ const en: typeof de = {
   footer: "Version {version} · Open source",
 };
 
+const zh: typeof de = {
+  brand: "UUMail",
+  welcomeTitle: "你好！我是 小悠 (SiaoU)",
+  welcomeBody: "我会在几秒钟内把 UUMail 安装到你的 {device} 上。",
+  againTitle: "很高兴又见到你！",
+  againBody: "这里已经有 UUMail {installed}。我会把它更新到 {version}，你的邮件会留在原处。",
+  install: "安装",
+  update: "更新",
+  reinstall: "重新安装",
+  options: "选项",
+  fewerOptions: "收起选项",
+  folder: "安装位置",
+  change: "更改 …",
+  desktopShortcut: "桌面快捷方式",
+  autostart: "随 Windows 启动",
+  autostartMac: "随 Mac 启动",
+  autostartLinux: "登录时启动",
+  autostartHint: "在时钟旁的 notification 区安静运行。",
+  autostartHintMac: "在菜单栏安静运行。",
+  autostartHintLinux: "在后台安静运行。",
+  defaultMailApp: "默认邮件应用",
+  defaultMailAppHint: "邮件链接将用 UUMail 打开。Windows 会询问一次。",
+  defaultMailAppHintMac: "邮件链接将用 UUMail 打开。macOS 可能会要求确认。",
+  defaultMailAppHintLinux: "邮件链接将用 UUMail 打开。",
+  devicePc: "电脑",
+  deviceMac: "Mac",
+  deviceComputer: "电脑",
+  uninstallLink: "卸载 UUMail",
+  runningTitle: "UUMail 正在运行",
+  runningBody: "我会先把它关闭片刻再继续。你的邮件是安全的。",
+  closeAndContinue: "关闭并继续",
+  back: "返回",
+  progressInstall: "小悠正在安装 …",
+  progressUpdate: "小悠正在更新 UUMail …",
+  progressUninstall: "小悠正在清理 …",
+  quotes: ["折叠信封 …", "整理小星星 …", "擦亮收件箱 …", "预热键盘 …", "练习耳朵抖动 …", "补充墨水 …", "数小红心 …"],
+  doneTitle: "全部完成！✧",
+  doneBody: "UUMail 已经准备好接收你的邮件。",
+  updateDoneTitle: "焕然一新！✧",
+  updateDoneBody: "UUMail {version} 马上会重新启动。",
+  tipsTitle: "小贴士",
+  tips: [
+    "简洁还是专业？随时可以在设置里切换布局。",
+    "如果你的服务器支持 JMAP，新邮件会即时到达。",
+    "不喜欢眨眼睛？把语气设为“中性”。",
+  ],
+  defaultAppsHint: "请在刚打开的 Windows 设置中确认 UUMail。",
+  defaultAppsHintMac: "macOS 没询问？请在 邮件 › 设置 › 默认邮件阅读器 中选择 UUMail。",
+  start: "启动 UUMail",
+  close: "关闭",
+  errorTitle: "哎呀，出错了",
+  retry: "重试",
+  uninstallTitle: "真舍不得你走 …",
+  uninstallBody: "我会从这台 {device} 上移除 UUMail。",
+  keepData: "保留邮件和设置",
+  keepDataHint: "方便你以后回来。否则我也会删除已保存的密码。",
+  uninstall: "卸载",
+  keep: "保留",
+  goodbyeTitle: "再见！(｡•́︿•̀｡)",
+  goodbyeBody: "UUMail 已移除。随时欢迎回来。",
+  soundOn: "开启声音",
+  soundOff: "关闭声音",
+  minimize: "最小化",
+  devBuild: "开发版本：这里没有打包 UUMail。",
+  sandbox: "测试模式：只安装到测试文件夹。",
+  footer: "版本 {version} · 开源",
+};
+
 export type Texts = typeof de;
 
-export const texts: Texts = navigator.language.toLowerCase().startsWith("de") ? de : en;
+export const texts: Texts = (() => {
+  const lang = navigator.language.toLowerCase();
+  if (lang.startsWith("de")) return de;
+  if (lang.startsWith("zh")) return zh;
+  return en;
+})();
 
 export function fill(template: string, values: Record<string, string>) {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
