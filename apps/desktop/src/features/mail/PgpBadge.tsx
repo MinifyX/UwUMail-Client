@@ -28,7 +28,7 @@ export function PgpBadge({ message }: { message: Message }) {
   const [details, setDetails] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fetchError, setFetchError] = useState("");
-  const { data, isLoading, isError } = useQuery<PgpVerifyStatus>({
+  const { data, isLoading, isError, refetch } = useQuery<PgpVerifyStatus>({
     queryKey: ["pgpVerify", message.id],
     queryFn: () => backend().pgpVerify(message.id),
     staleTime: 5 * 60_000,
@@ -45,6 +45,7 @@ export function PgpBadge({ message }: { message: Message }) {
     toast(t("pgp.imported", { name, id: key.userId || key.fingerprint.slice(0, 16) }), "success");
     await client.invalidateQueries({ queryKey: ["pgpVerify"] });
     await client.invalidateQueries({ queryKey: ["pgpKeys"] });
+    await refetch();
   };
 
   const fetchFromServer = async () => {

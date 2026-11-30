@@ -590,7 +590,8 @@
     "inUnified": "Unter „Alle Postfächer“",
     "inUnifiedDesc": "Die Mails erscheinen in Posteingang, Ungelesen, Markiert, Entwürfe und Gesendet von „Alle Postfächer“ und zählen zu deren Zahlen.",
     "showHiddenFolders": "Ausgeblendete Ordner zeigen",
-    "showHiddenFoldersDesc": "Ausgeblendete Ordner erscheinen abgeblendet in der Seitenleiste."
+    "showHiddenFoldersDesc": "Ausgeblendete Ordner erscheinen abgeblendet in der Seitenleiste.",
+    "vacation": "Abwesenheitsnotiz"
   },
   "theme": {
     "system": "System",

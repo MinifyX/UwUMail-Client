@@ -590,7 +590,8 @@
     "inUnified": "位于「所有邮箱」下",
     "inUnifiedDesc": "其邮件会显示在「所有邮箱」的收件箱、未读、已标记、草稿和已发送中，并计入其数字标记。",
     "showHiddenFolders": "显示隐藏的文件夹",
-    "showHiddenFoldersDesc": "隐藏的文件夹会在侧边栏中以淡色显示。"
+    "showHiddenFoldersDesc": "隐藏的文件夹会在侧边栏中以淡色显示。",
+    "vacation": "自动回复"
   },
   "theme": {
     "system": "系统",

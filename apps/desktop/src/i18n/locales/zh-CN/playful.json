@@ -158,7 +158,8 @@
     "signatureLocalOnly": "仅此处",
     "signatureLocalOnlyDesc": "这个签名只留在本设备上：它太大而无法同步（最大 256 KB），或包含仅能在此设备上使用的图片。",
     "fontDesc": "小悠最喜欢 UUMail Sans，不过还是你来决定。适用于整个应用和邮件，仅保存在此设备上。",
-    "pgp": "PGP 公钥"
+    "pgp": "PGP 公钥",
+    "vacation": "自动回复"
   },
   "attachment": {
     "loading": "正在拆开附件…",

@@ -590,7 +590,8 @@
     "inUnified": "Under All mailboxes",
     "inUnifiedDesc": "Its mail shows in the inbox, unread, flagged, drafts and sent of All mailboxes and counts towards their badges.",
     "showHiddenFolders": "Show hidden folders",
-    "showHiddenFoldersDesc": "Hidden folders show dimmed in the sidebar."
+    "showHiddenFoldersDesc": "Hidden folders show dimmed in the sidebar.",
+    "vacation": "Out of office"
   },
   "theme": {
     "system": "System",

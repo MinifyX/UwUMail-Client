@@ -590,7 +590,8 @@
     "inUnified": "位於「所有信箱」下",
     "inUnifiedDesc": "其郵件會顯示在「所有信箱」的收件匣、未讀、已標示、草稿和已寄出中，並計入其數字標示。",
     "showHiddenFolders": "顯示隱藏的資料夾",
-    "showHiddenFoldersDesc": "隱藏的資料夾會在側邊欄中以淡色顯示。"
+    "showHiddenFoldersDesc": "隱藏的資料夾會在側邊欄中以淡色顯示。",
+    "vacation": "自動回覆"
   },
   "theme": {
     "system": "系統",
