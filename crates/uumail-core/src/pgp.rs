@@ -94,21 +94,19 @@ pub fn mime_signed_payload(raw: &[u8]) -> Option<(Vec<u8>, String)> {
     let delim = format!("--{boundary}");
     let body = &raw[header_end..];
     let first = find(body, delim.as_bytes())?;
-    // First part's header ends at the first blank line after the boundary.
-    let part_rel =
-        find(&body[first..], b"\r\n\r\n").map(|i| i + 4).or_else(|| find(&body[first..], b"\n\n").map(|i| i + 2))?;
-    let part_start = first + part_rel;
-    // Next boundary line: its preceding CRLF is a delimiter, not part content.
+    // RFC 1847: the signature covers the whole first MIME body part — its headers,
+    // the blank line, and the encoded body including the final CRLF before the boundary.
+    // The delimiter line's own leading CRLF belongs to the part, not the boundary.
+    let part_line_end = find(&body[first..], b"\r\n").or_else(|| find(&body[first..], b"\n")).map(|i| first + i)?;
+    let part_start = match body.get(part_line_end..part_line_end + 2) == Some(b"\r\n") {
+        true => part_line_end + 2,
+        false => part_line_end + 1,
+    };
     let next_marker = format!("\r\n--{boundary}");
     let next = find(&body[part_start..], next_marker.as_bytes())
         .map(|i| part_start + i)
         .or_else(|| find(&body[part_start..], format!("\n--{boundary}").as_bytes()).map(|i| part_start + i))?;
-    let mut signed = body[part_start..next].to_vec();
-    if signed.ends_with(b"\r\n") {
-        signed.truncate(signed.len() - 2);
-    } else if signed.ends_with(b"\n") {
-        signed.truncate(signed.len() - 1);
-    }
+    let signed = body[part_start..next].to_vec();
     // Detached signature armor after the second boundary.
     let tail = String::from_utf8_lossy(&body[next..]);
     let begin = tail.find("-----BEGIN PGP SIGNATURE-----")?;

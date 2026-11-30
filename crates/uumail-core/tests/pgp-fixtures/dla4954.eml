@@ -1,0 +1,213 @@
+Return-Path: <bounce-debian-lts-announce=albertxu=freelamp.com@lists.debian.org>
+Delivered-To: albertxu@freelamp.com
+X-Spam-Status: No
+X-Spam-Result: SIGNED_PGP (-2.00),
+	RCVD_IN_DNSWL_HI (-0.50),
+	MAILLIST (-0.20),
+	RCVD_IN_DNSWL_MED (-0.20),
+	HAS_LIST_UNSUB (-0.01),
+	ARC_NA (0.00),
+	ARC_SIGNED (0.00),
+	DKIM2_NA (0.00),
+	DKIM_SIGNED (0.00),
+	DMARC_NA (0.00),
+	FORGED_SENDER_MAILLIST (0.00),
+	FROM_HAS_DN (0.00),
+	FROM_NEQ_ENV_FROM (0.00),
+	HAS_REPLYTO (0.00),
+	HELO_BAREIP (0.00),
+	HELO_IP_A (0.00),
+	PREVIOUSLY_DELIVERED (0.00),
+	RCPT_COUNT_ONE (0.00),
+	RCPT_DOMAIN_IN_BODY (0.00),
+	RCVD_COUNT_SEVEN (0.00),
+	REPLYTO_DOM_EQ_FROM_DOM (0.00),
+	SPF_NA (0.00),
+	TO_DN_NONE (0.00),
+	RCVD_NO_TLS_LAST (0.10),
+	FORGED_SENDER (0.30),
+	DKIM_REJECT (1.00)
+X-Spam-Score: ham, score=-1.51
+Received: from bendel.debian.org (82.195.75.100)
+        by cloudflare-email.net (cloudflare) id bu0mtTjWFyit
+        for <albertxu@freelamp.com>; Sun, 29 Nov 2026 20:00:29 +0000
+ARC-Seal: i=1; a=rsa-sha256; s=cf2024-1; d=cloudflare-email.net; cv=none;
+	b=TL16GoHXFaD9Cfr1eCvYKABFZhm8pfBY299xavVTVlvTXsDTWZW5pjJ+DFkTKFW1LZx99/g3Q
+	XzCqqrIUUxGHViBDkprs9PgUa9jdymSbT/0yQHVYY9ypZ8xYcbyEKsAPlSXo6QPwYUps/JxqKy/
+	2TR3jYA/4ZXEjv3Xhd1xWFGmAfMN6bAJ4g9nANLRJNFgZ5QgoaWJgxGowfFe3G0iFiuRxtEp0nI
+	nsgUneJrhfBXaWULb0sxndI6GbdtytcSBN/YdJw9uhaFqIK/9Fg0uYROtjYbm56ZU4hBvOjAxxk
+	DblDmUvz2yH3U9tW3Wq7r7bFZsbABNioqQgOPMZ7SrBQ==;
+ARC-Message-Signature: i=1; a=rsa-sha256; s=cf2024-1; d=cloudflare-email.net; c=relaxed/relaxed;
+	h=Resent-Date:List-Archive:List-Subscribe:List-Help:List-Post:List-Id
+	:Resent-From:Reply-To:Subject:To:From:Date:from:cc:resent-to:resent-cc
+	:in-reply-to:references:list-owner:otp-token:otp-token; t=1795982429;
+	x=1796587229; bh=VQxT1aG03WsVITdzWzSvyvQ/+jm/2eilEqPD8zJin+0=; b=IpvqE0XlNX
+	d5Gy7qxrnrTplhL38yL7oY6eYOyBeVisyaOJNQXVG5HkjhhZCr0iOhv2KR6LQFNOt8xHZWwOf3x
+	5t72KU2z0NBsCqPOrbHmIom+cGqARijTioL4skE4djSvCw28jMP8ZjshJrgBBHVonzixU48+HlR
+	vSliAlZgdkK1DNHPX5Y4kdE/ghRSPRYNyKxj04P1ncpNId+wbLtloF/50fq0bPkLpIgtBlzPsim
+	O4vokg4KThDnVHoD2K/ycSz4kEGJhXqzuP9qEA1yQnfq1OkHWmfSPygoGjjJ07v2c62f/3cYy3p
+	NlrwCZhjzWUKZSsn2pAuuQwU4IOhHRkA==;
+ARC-Authentication-Results: i=1; mx.cloudflare.net;
+	dkim=fail (verification failed) header.d=debian.org header.s=smtpauto.stravinsky header.b=JP7PnQR4;
+	dmarc=pass header.from=debian.org policy.dmarc=none;
+	spf=pass (mx.cloudflare.net: domain of postmaster@bendel.debian.org designates 82.195.75.100 as permitted sender) smtp.helo=bendel.debian.org;
+	spf=pass (mx.cloudflare.net: domain of bounce-debian-lts-announcealbertxufreelamp.com@lists.debian.org designates 82.195.75.100 as permitted sender) smtp.mailfrom="bounce-debian-lts-announce=albertxu=freelamp.com@lists.debian.org";
+	arc=none smtp.remote-ip=82.195.75.100
+Received-SPF: pass (mx.cloudflare.net: domain of bounce-debian-lts-announcealbertxufreelamp.com@lists.debian.org designates 82.195.75.100 as permitted sender)
+	receiver=mx.cloudflare.net; client-ip=82.195.75.100; envelope-from="bounce-debian-lts-announce=albertxu=freelamp.com@lists.debian.org"; helo=bendel.debian.org;
+Authentication-Results: mx.cloudflare.net;
+	dkim=fail (verification failed) header.d=debian.org header.s=smtpauto.stravinsky header.b=JP7PnQR4;
+	dmarc=pass header.from=debian.org policy.dmarc=none;
+	spf=pass (mx.cloudflare.net: domain of postmaster@bendel.debian.org designates 82.195.75.100 as permitted sender) smtp.helo=bendel.debian.org;
+	spf=pass (mx.cloudflare.net: domain of bounce-debian-lts-announcealbertxufreelamp.com@lists.debian.org designates 82.195.75.100 as permitted sender) smtp.mailfrom="bounce-debian-lts-announce=albertxu=freelamp.com@lists.debian.org";
+	arc=none smtp.remote-ip=82.195.75.100
+X-CF-SpamH-Score: 0
+Received: from localhost (localhost [127.0.0.1])
+	by bendel.debian.org (Postfix) with QMQP
+	id 133ED20F1C; Sun, 29 Nov 2026 20:00:26 +0000 (UTC)
+X-Mailbox-Line: From debian-lts-announce-request@lists.debian.org  Sun Nov 29 20:00:26 2026
+Old-Return-Path: <tobi@debian.org>
+X-Spam-Checker-Version: SpamAssassin 4.0.1 (2024-03-25) on bendel.debian.org
+X-Spam-Level: 
+X-Spam-Status: No, score=-28.1 required=4.0 tests=DKIM_INVALID,DKIM_SIGNED,
+	FOURLA,LDOSUBSCRIBER,LDO_WHITELIST,MURPHY_DEBIAN_MESSAGE,PGPSIGNATURE,
+	RCVD_IN_DNSWL_MED autolearn=unavailable autolearn_force=no
+	version=4.0.1
+X-Original-To: lists-debian-lts-announce@bendel.debian.org
+Delivered-To: lists-debian-lts-announce@bendel.debian.org
+Received: from localhost (localhost [127.0.0.1])
+	by bendel.debian.org (Postfix) with ESMTP id 17AF020EFE
+	for <lists-debian-lts-announce@bendel.debian.org>; Sun, 29 Nov 2026 20:00:19 +0000 (UTC)
+X-Virus-Scanned: at lists.debian.org with policy bank en-lt
+X-Amavis-Spam-Status: No, score=-4.401 tagged_above=-10000 required=5.3
+ tests=[BAYES_00=-1.9, DKIMWL_WL_HIGH=-0.001, DKIM_SIGNED=0.1,
+ DKIM_VALID=-0.1, DKIM_VALID_AU=-0.1, DKIM_VALID_EF=-0.1,
+ RCVD_IN_DNSWL_MED=-2.3] autolearn=ham autolearn_force=no
+Received: from bendel.debian.org ([127.0.0.1])
+ by localhost (lists.debian.org [127.0.0.1]) (amavis, port 2525) with ESMTP
+ id oJV9GxXQAseQ for <lists-debian-lts-announce@bendel.debian.org>;
+ Sun, 29 Nov 2026 20:00:16 +0000 (UTC)
+Received: from stravinsky.debian.org (stravinsky.debian.org [IPv6:2001:41b8:202:deb::311:108])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange ECDHE (prime256v1) server-signature RSA-PSS (2048 bits) server-digest SHA256)
+	(Client did not present a certificate)
+	by bendel.debian.org (Postfix) with ESMTPS id 5B11B20EE9
+	for <debian-lts-announce@lists.debian.org>; Sun, 29 Nov 2026 20:00:16 +0000 (UTC)
+DKIM-Signature: v=1; a=rsa-sha256; q=dns/txt; c=relaxed/relaxed; d=debian.org;
+	s=smtpauto.stravinsky; h=X-Debian-User:Content-Type:MIME-Version:Message-ID:
+	Subject:To:From:Date:Reply-To:Cc:Content-Transfer-Encoding:Content-ID:
+	Content-Description:In-Reply-To:References;
+	bh=VQxT1aG03WsVITdzWzSvyvQ/+jm/2eilEqPD8zJin+0=; b=JP7PnQR4zVPDbmEX3fy9KfQiEc
+	HjrOEZBHHqX7kZQMR72/vCs2jBE56idnXiVPo9jbHcuJi6tCd9YW8B8Ctcsww5GOn07unisAianb1
+	MDD8G99tr6iT7ekmwtYP2qLhvwC0i+PDs6xH2OnkBY2V7SEXgbNW8LW+lecU29Ktrlxw7uyV9CeNw
+	43FpAMTTw0tDI5FFzSRstwJPbrxJajUIwER6yEdZNNF4IeMawTOPvg+GWuNSlaYlTqCcIuldNY2b0
+	a7vDoi3krp5ZGfHjf1T4Q+zV/WzIDZwopG1kkdpbenEkwQH4499RiI1RWGrMuWhqlo1fGenBC03SB
+	stqteYiQ==;
+Received: from authenticated-user
+	by stravinsky.debian.org with esmtpsa (TLS1.3:ECDHE_SECP256R1__RSA_PSS_RSAE_SHA256__AES_256_GCM:256)
+	(Exim 4.96)
+	(envelope-from <tobi@debian.org>)
+	id 1xXl4H-00A8av-1Y
+	for debian-lts-announce@lists.debian.org;
+	Sun, 29 Nov 2026 20:00:14 +0000
+Received: from tobi by isildor2 with local (Exim 4.100.1)
+	(envelope-from <tobi@debian.org>)
+	id 1xXl4H-0000000FwP7-0a1O
+	for debian-lts-announce@lists.debian.org;
+	Sun, 29 Nov 2026 21:00:13 +0100
+Date: Sun, 29 Nov 2026 21:00:13 +0100
+From: Tobias Frost <tobi@debian.org>
+To: debian-lts-announce@lists.debian.org
+Subject: [SECURITY] [DLA 4954-1] libde265 security and regression update
+Message-ID: <awyESbeOOkO-arqB@isildor2.loewenhoehle.ip>
+MIME-Version: 1.0
+Content-Type: multipart/signed; micalg=pgp-sha256;
+	protocol="application/pgp-signature"; boundary="QVhsHZhcgHKcJysj"
+Content-Disposition: inline
+X-Debian-User: tobi
+X-Debian-Message: Signature check passed for Debian member
+Mail-Followup-To: debian-lts@lists.debian.org
+Priority: urgent
+Reply-To: debian-lts@lists.debian.org
+X-Rc-Virus: 2007-09-13_01
+X-Rc-Spam: 2008-11-04_01
+Resent-Message-ID: <KhrhjTbhP8H.A.n-eO.aRIDrB@bendel>
+Resent-From: debian-lts-announce@lists.debian.org
+X-Mailing-List: <debian-lts-announce@lists.debian.org> archive/latest/5176
+X-Loop: debian-lts-announce@lists.debian.org
+List-Id: <debian-lts-announce.lists.debian.org>
+List-URL: <https://lists.debian.org/debian-lts-announce/>
+List-Post: <mailto:debian-lts-announce@lists.debian.org>
+List-Help: <mailto:debian-lts-announce-request@lists.debian.org?subject=help>
+List-Subscribe: <mailto:debian-lts-announce-request@lists.debian.org?subject=subscribe>
+List-Unsubscribe: <mailto:debian-lts-announce-request@lists.debian.org?subject=unsubscribe>
+Precedence: list
+Resent-Sender: debian-lts-announce-request@lists.debian.org
+List-Archive: https://lists.debian.org/msgid-search/awyESbeOOkO-arqB@isildor2.loewenhoehle.ip
+Resent-Date: Sun, 29 Nov 2026 20:00:26 +0000 (UTC)
+
+--QVhsHZhcgHKcJysj
+Content-Type: text/plain; charset=us-ascii
+Content-Disposition: inline
+Content-Transfer-Encoding: quoted-printable
+
+-------------------------------------------------------------------------
+Debian LTS Advisory DLA-4954-1                debian-lts@lists.debian.org
+https://www.debian.org/lts/security/                         Tobias Frost
+November 29, 2026                             https://wiki.debian.org/LTS
+-------------------------------------------------------------------------
+
+Package        : libde265
+Version        : 1.0.11-1+deb12u4
+CVE ID         : CVE-2026-88373
+Debian Bug     :=20
+
+An issue has been found in libde265, an open source implementation of
+the H.265 video codec, which may result in denial of service.
+
+Additionally, a regression in DLA-4789-1 has been fixed: The upstream
+fix for CVE-2026-49337 was incomplete and could cause a
+heap-use-after-free.
+
+CVE-2026-88373
+
+  libde265 had a NULL pointer dereference in the NAL parsing path.
+  Processing a zero-length NAL unit could result in an invalid buffer
+  pointer being passed to memcpy(), causing undefined behavior and
+  potentially process termination and denial of service.
+
+For Debian 12 bookworm, these problems have been fixed in version
+1.0.11-1+deb12u4.
+
+We recommend that you upgrade your libde265 packages.
+
+For the detailed security status of libde265 please refer to
+its security tracker page at:
+https://security-tracker.debian.org/tracker/libde265
+
+Further information about Debian LTS security advisories, how to apply
+these updates to your system and frequently asked questions can be
+found at: https://wiki.debian.org/LTS
+
+--QVhsHZhcgHKcJysj
+Content-Type: application/pgp-signature; name=signature.asc
+
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAABCAAdFiEE/d0M/zhkJ3YwohhskWT6HRe9XTYFAmsMhEkACgkQkWT6HRe9
+XTa84xAA2rOZtGdYobYfmtxBgYDRj5ee28O3jv15B/60aGgBbBtchzYn6kZrpv43
+2YxcGiNwd6V23FEuMmMb9fc4XRNq68m1ck5OYt1CF277ImGNly4qwnEU5TUbAvht
+4AeuSF7bS7tehoszxfywHeZU5OMceRsbdMPRCOIOuvjsn6btTRhkeqTRzDpTHIPu
+CXWwsWBcqMoALv8SZMUYVGaj7RqOZrJmYLvnzXRcztL974kLKmgZQO8vtVRZZJcV
+YkarMC9pYjpjulMxRxEZexmReox7I+ppXxWDAH71nlG3ZesQTRI0Md98UxgbJpm6
+uRm6HPds2jygHotHwltKxkG8oDueqcxSPpPypML9cBabvCdGx+bpqEQtstUMP259
+r4Mr3TguDVrfv5PPG4HhTqtpKFZmubtL4ErtmspMCwBmg11RtJ1BxD/eZewWHoi4
+2Zkbw1PcIN61eqGX3izZUUHzDkbHoAABHSZMfqNPAHWT2G6m1s2vU1yrzcedv+2P
+014PCUeUWndSEnqHYNCVt3FfX3CvgZ8aNrFTGOrxvCNJdM8f66EH7G4PKbpPAVKZ
+xCBjF2aP++4FED2QxI4CjJ9rdheRyR+UwUZDQtCCqno13ytUJBi9TO3pl1K7JYls
+9hxqRBNWmh5LDoBvCVOxnalLMEB0ldWvULBrwAtcNKpn/UOtbmg=
+=aXLO
+-----END PGP SIGNATURE-----
+
+--QVhsHZhcgHKcJysj--
+

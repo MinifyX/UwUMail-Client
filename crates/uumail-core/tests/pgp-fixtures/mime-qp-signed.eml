@@ -1,0 +1,26 @@
+Content-Type: multipart/signed; protocol="application/pgp-signature"; micalg=pgp-sha256; boundary="TEST"
+MIME-Version: 1.0
+
+--TEST
+Content-Type: text/plain; charset=us-ascii
+Content-Transfer-Encoding: quoted-printable
+
+Hello =3D20 world
+second line
+
+--TEST
+Content-Type: application/pgp-signature
+
+-----BEGIN PGP SIGNATURE-----
+
+iQEzBAABCgAdFiEEGg0WP4EG8J1BRGU1jD5E47nys70FAmsNK0AACgkQjD5E47ny
+s72G2QgAs8P4bdUII4k+0B5b693mIAiFKK5GdZKcPwo4EBIzPGBCkMf8fhxMTmHU
+67qitHJPEZdLTEV4Xsic9i9G+767k/90UE06Wakw4cZwEEl6A2B8grWnhpLI2AET
+pB1Ee0os8O4kPBuPN+GlD+XyHiZvdUqgWyhmfDpb8+5ZP+dbeKjpd8NcijxxmlGL
+eH93sOu5unxSgC8BCs5nHLeN+c7VRMFBry9XKZ56mcHrMr/ZCZTmuGat14VOSZAp
+96lAt6ekDhtnmmCDZASCudS8DE1BWYSQjd1dA/6t84gCq9w0rK8YEP9KRNrL69zL
+6+mEYSbrjG4PBpmSOIrEocC/l8OEVg==
+=mTN/
+-----END PGP SIGNATURE-----
+
+--TEST--
