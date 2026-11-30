@@ -533,11 +533,7 @@ pub async fn check(app: &AppHandle) -> Result<Option<ReadyUpdate>, Error> {
         // The root-owned helper reads the signature from this file; pending.json is not
         // available to it (and lives in a user-writable folder).
         let sig = file.with_extension("deb.sig");
-        use base64::Engine as _;
-        let decoded = base64::engine::general_purpose::STANDARD
-            .decode(found.signature.trim())
-            .map_err(|e| Error::internal(format!("Bad update signature: {e}")))?;
-        std::fs::write(&sig, decoded)
+        std::fs::write(&sig, found.signature.as_bytes())
             .map_err(|e| Error::internal(format!("Couldn't save the update signature: {e}")))?;
     }
     let update = ReadyUpdate {

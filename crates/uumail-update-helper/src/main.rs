@@ -71,10 +71,9 @@ fn newer(candidate: &str, installed: &str) -> bool {
 
 fn verify(file: &Path, signature: &str) -> Option<String> {
     let pubkey = decode(PUBKEY)?;
-    // The app writes the decoded minisign text next to the .deb; `Signature::decode`
-    // takes that text (comment lines + base64 blocks), not another base64 layer.
+    let raw_signature = decode(signature)?;
     let key = minisign_verify::PublicKey::decode(&pubkey).ok()?;
-    let sig = minisign_verify::Signature::decode(signature).ok()?;
+    let sig = minisign_verify::Signature::decode(&raw_signature).ok()?;
     let bytes = std::fs::read(file).ok()?;
     key.verify(&bytes, &sig, false).ok()?;
     // The trusted comment binds the signature to a versioned file name. The app's
