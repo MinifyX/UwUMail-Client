@@ -105,6 +105,7 @@ import type {
   UnsubscribeOutcome,
   PgpKey,
   PgpVerifyStatus,
+  VacationResponse,
   UpdateInfo,
 } from "./types";
 import type { DomainSignatureChange } from "@/lib/domainSignatures";
@@ -240,6 +241,10 @@ export interface Backend {
   loadUserSettings(accountId: string): Promise<{ state: string; values: Record<string, unknown> }>;
   /** Sets keys (`null` removes); with `ifInState` only if nothing was written since. */
   saveUserSettings(accountId: string, patch: Record<string, unknown>, ifInState?: string): Promise<SaveOutcome>;
+  /** The out-of-office reply of a JMAP account; `null` when the server has no such setting. */
+  vacationResponse(accountId: string): Promise<VacationResponse | null>;
+  /** Saves a JMAP account's out-of-office reply. */
+  saveVacationResponse(accountId: string, vacation: VacationResponse): Promise<void>;
   /** Accounts whose UUMail server runs mail rules (JMAP with Sieve scripts); unreachable ones are left out. */
   ruleAccounts(): Promise<string[]>;
   /** Whether the mailbox's server runs mail rules (see ruleAccounts); without an id, whether any does. */

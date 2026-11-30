@@ -105,6 +105,7 @@ import type {
   UnsubscribeOutcome,
   PgpKey,
   PgpVerifyStatus,
+  VacationResponse,
   UpdateInfo,
 } from "./types";
 import { matchesSearch, parseSearch } from "@/lib/searchQuery";
@@ -376,6 +377,28 @@ export class DemoBackend implements Backend {
   private rules = new Map<string, { script: string | null; active: boolean }>([
     ["acc-private", { script: demoRulesScript(lang()), active: true }],
   ]);
+
+  private vacations = new Map<string, VacationResponse>();
+
+  async vacationResponse(accountId: string) {
+    await wait(100);
+    const account = this.accounts.find((a) => a.id === accountId);
+    if (!account || account.protocol !== "jmap") return null;
+    return structuredClone(
+      this.vacations.get(accountId) ?? {
+        enabled: false,
+        fromDate: null,
+        toDate: null,
+        subject: "",
+        textBody: "",
+      },
+    );
+  }
+
+  async saveVacationResponse(accountId: string, vacation: VacationResponse) {
+    await wait(150);
+    this.vacations.set(accountId, structuredClone(vacation));
+  }
 
   async ruleAccounts() {
     await wait(100);

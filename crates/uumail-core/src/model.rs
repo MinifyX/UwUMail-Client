@@ -612,6 +612,17 @@ pub struct UserSettingsSaved {
     pub properties: Vec<String>,
 }
 
+/// A way-off reply: the JMAP VacationResponse singleton of an account.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VacationResponse {
+    pub enabled: bool,
+    pub from_date: Option<String>,
+    pub to_date: Option<String>,
+    pub subject: String,
+    pub text_body: String,
+}
+
 /// The mail rules of an account: the Sieve script called "UUMail" on its UUMail server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

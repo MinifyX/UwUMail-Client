@@ -416,5 +416,23 @@
   },
   "notify": {
     "quietDesc": "嘘，小悠在睡觉 (˘ω˘) 这些时段内不会发出通知，包括午夜。"
+  },
+  "vacation": {
+    "title": "自动回复（外出）",
+    "hint": "在指定时间区间内自动回复新邮件。只有支持 vacation response 的 JMAP 服务器可用。",
+    "account": "邮箱",
+    "enabled": "开启自动回复",
+    "enabledHint": "开启后，在下面的时间区间内自动回复收到的邮件。",
+    "from": "开始时间",
+    "to": "结束时间",
+    "subject": "回复主题",
+    "body": "回复内容",
+    "save": "保存",
+    "noServer": "没有支持自动回复的 JMAP 邮箱。",
+    "loadFailed": "无法读取服务器上的自动回复设置。",
+    "loading": "正在读取…",
+    "badRange": "开始时间必须早于结束时间。",
+    "saved": "自动回复已保存。",
+    "failed": "保存失败：{{reason}}"
   }
 }

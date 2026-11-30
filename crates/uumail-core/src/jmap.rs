@@ -21,6 +21,8 @@ pub const SENDERS: &str = "urn:uwumail:jmap:senders";
 pub const SETTINGS: &str = "urn:uwumail:jmap:settings";
 /// Sieve scripts (RFC 9661): mail rules on a UUMail server.
 pub const SIEVE: &str = "urn:ietf:params:jmap:sieve";
+/// Automatic replies while away (RFC 8621 / JMAP VacationResponse). Only the singleton object.
+pub const VACATION: &str = "urn:ietf:params:jmap:vacationresponse";
 /// Calendars and events (draft-ietf-jmap-calendars).
 pub const CALENDARS: &str = "urn:ietf:params:jmap:calendars";
 /// A UUMail server that fetches a mail's remote pictures and sender logos for its readers
@@ -133,6 +135,8 @@ pub struct Session {
     pub user_settings: bool,
     /// The account whose Sieve scripts (mail rules) this login may manage, if the server has them.
     pub sieve_account_id: Option<String>,
+    /// The server offers JMAP VacationResponse (out-of-office replies).
+    pub vacation: bool,
     /// The account whose calendars this login sees, if the server has JMAP calendars.
     pub calendar_account_id: Option<String>,
     /// Where the server fetches remote pictures (`{accountId}`, `{url}`) and sender pictures
@@ -282,6 +286,7 @@ impl Session {
             })
         };
         let sieve_account_id = extension_account(SIEVE);
+        let vacation = capabilities.contains_key(VACATION);
         let calendar_account_id = extension_account(CALENDARS);
         let remote = capabilities.get(REMOTE);
         let remote_url = |key: &str| remote.and_then(|r| r.get(key)).and_then(Value::as_str).map(|u| absolute(base, u));
@@ -375,6 +380,7 @@ impl Session {
             sender_lists: capabilities.contains_key(SENDERS),
             user_settings: capabilities.contains_key(SETTINGS),
             sieve_account_id,
+            vacation,
             calendar_account_id,
             image_url: remote_url("imageUrl"),
             picture_url: remote_url("pictureUrl"),
@@ -726,6 +732,9 @@ impl Client {
         }
         if self.session.sieve_account_id.is_some() {
             using.push(SIEVE);
+        }
+        if self.session.vacation {
+            using.push(VACATION);
         }
         if self.session.calendar_account_id.is_some() {
             using.push(CALENDARS);

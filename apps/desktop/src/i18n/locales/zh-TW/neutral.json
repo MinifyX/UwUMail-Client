@@ -2747,5 +2747,23 @@
       "unavailable": "快遞業者目前未有回應。",
       "notFound": "快遞業者查無此追蹤編號。"
     }
+  },
+  "vacation": {
+    "title": "自動回覆（外出）",
+    "hint": "在指定時間區間內自動回覆新郵件。只有支援 vacation response 的 JMAP 伺服器可用。",
+    "account": "信箱",
+    "enabled": "開啟自動回覆",
+    "enabledHint": "開啟後，在下列時間區間內自動回覆收到的郵件。",
+    "from": "開始時間",
+    "to": "結束時間",
+    "subject": "回覆主題",
+    "body": "回覆內容",
+    "save": "儲存",
+    "noServer": "沒有支援自動回覆的 JMAP 信箱。",
+    "loadFailed": "無法讀取伺服器上的自動回覆設定。",
+    "loading": "正在讀取…",
+    "badRange": "開始時間必須早於結束時間。",
+    "saved": "自動回覆已儲存。",
+    "failed": "儲存失敗：{{reason}}"
   }
 }

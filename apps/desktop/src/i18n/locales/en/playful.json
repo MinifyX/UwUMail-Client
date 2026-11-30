@@ -416,5 +416,23 @@
   },
   "notify": {
     "quietDesc": "Shh, SiaoU is sleeping (˘ω˘) No notifications during these hours, midnight included."
+  },
+  "vacation": {
+    "title": "Out of office",
+    "hint": "Automatically reply to new mail in a time range. Needs a JMAP server with vacation responses.",
+    "account": "Mailbox",
+    "enabled": "Automatic replies",
+    "enabledHint": "While on, new mail gets this reply inside the time range below.",
+    "from": "From",
+    "to": "Until",
+    "subject": "Subject",
+    "body": "Reply",
+    "save": "Save",
+    "noServer": "No JMAP mailbox here supports automatic replies.",
+    "loadFailed": "Couldn't read the away reply from the server.",
+    "loading": "Loading…",
+    "badRange": "The start must be before the end.",
+    "saved": "Away reply saved.",
+    "failed": "Couldn't save: {{reason}}"
   }
 }

@@ -96,6 +96,20 @@ async fn save_user_settings(
     engine.save_user_settings(&account_id, &changes, if_in_state.as_deref()).await
 }
 
+#[tauri::command]
+async fn vacation_response(engine: State<'_, Engine>, account_id: String) -> CommandResult<VacationResponse> {
+    engine.vacation_response(&account_id).await
+}
+
+#[tauri::command]
+async fn save_vacation_response(
+    engine: State<'_, Engine>,
+    account_id: String,
+    vacation: VacationResponse,
+) -> CommandResult<()> {
+    engine.save_vacation_response(&account_id, &vacation).await
+}
+
 /// Accounts whose UUMail server runs mail rules; unreachable ones are left out.
 #[tauri::command]
 async fn rule_accounts(engine: State<'_, Engine>) -> CommandResult<Vec<String>> {
@@ -1445,6 +1459,8 @@ pub fn run() {
             load_user_settings,
             save_user_settings,
             rule_accounts,
+            vacation_response,
+            save_vacation_response,
             mail_rules,
             save_mail_rules,
             validate_mail_rules,

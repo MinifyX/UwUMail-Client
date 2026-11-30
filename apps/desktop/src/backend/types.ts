@@ -506,6 +506,15 @@ export interface UpdateInfo {
   notes?: string | null;
 }
 
+/** A way-off reply (JMAP VacationResponse), stored on the server for all devices. Dates are RFC 3339 UTC. */
+export interface VacationResponse {
+  enabled: boolean;
+  fromDate?: string | null;
+  toDate?: string | null;
+  subject: string;
+  textBody: string;
+}
+
 // ----- Calendar (identical in the webmail's src/backend/types.ts) -----
 
 export interface CalendarInfo {

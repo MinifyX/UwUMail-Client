@@ -22,7 +22,7 @@ use crate::secrets::{Secret, SecretStore};
 use crate::smtp::{self, SmtpAuth, Threading};
 use crate::store::{AccountRecord, FolderInfo, FolderRecord, MessageLocation, Store};
 use crate::{autoconfig, calendar, contacts, folders, internal_only, mime, oauth};
-use crate::{jmap_settings, jmap_sieve, jmap_signatures, jmap_sync};
+use crate::{jmap_settings, jmap_sieve, jmap_signatures, jmap_sync, jmap_vacation};
 
 /// A device signature's address for every domain; `@domain` is one for a whole domain.
 const ALL_DOMAINS: &str = "*";
@@ -1239,6 +1239,18 @@ impl Engine {
     /// What the server finds wrong with a script, or `None`.
     pub async fn validate_mail_rules(&self, script: &str, account_id: Option<&str>) -> Result<Option<String>> {
         jmap_sieve::validate(&*self.rules_client(account_id).await?, script).await
+    }
+
+    /// The out-of-office reply of the login's own account on a JMAP server that offers it.
+    pub async fn vacation_response(&self, account_id: &str) -> Result<VacationResponse> {
+        let client = self.inner.jmap_client(account_id).await?;
+        jmap_vacation::load(&client).await
+    }
+
+    /// Saves the out-of-office reply of the login's own account.
+    pub async fn save_vacation_response(&self, account_id: &str, vacation: &VacationResponse) -> Result<()> {
+        let client = self.inner.jmap_client(account_id).await?;
+        jmap_vacation::save(&client, vacation).await
     }
 
     /// The settings an account's UUMail server keeps for all devices of the login.

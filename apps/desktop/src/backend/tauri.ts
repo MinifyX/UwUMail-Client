@@ -134,6 +134,7 @@ import type {
   UnsubscribeOutcome,
   PgpKey,
   PgpVerifyStatus,
+  VacationResponse,
   UpdateInfo,
 } from "./types";
 import type { ImageProxy } from "@/lib/remoteImages";
@@ -365,6 +366,14 @@ export class TauriBackend implements Backend {
       ? { ok: true, ...(saved.state ? { state: saved.state } : {}) }
       : { ok: false, type: saved.type ?? "serverFail", ...(saved.properties ? { properties: saved.properties } : {}) };
     return outcome;
+  }
+
+  vacationResponse(accountId: string) {
+    return call<VacationResponse>("vacation_response", { accountId });
+  }
+
+  saveVacationResponse(accountId: string, vacation: VacationResponse) {
+    return call<void>("save_vacation_response", { accountId, vacation });
   }
 
   ruleAccounts() {

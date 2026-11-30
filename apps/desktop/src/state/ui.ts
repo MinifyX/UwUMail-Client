@@ -74,6 +74,7 @@ export type SettingsSection =
   | "mail"
   | "compose"
   | "rules"
+  | "vacation"
   | "labels"
   | "assistant"
   | "security"

@@ -56,6 +56,7 @@ import { useUi, type SettingsSection } from "@/state/ui";
 import { FontPicker, SenderFontsSetting } from "./FontPicker";
 import { WorkspacePicker, WorkspaceSettings } from "../workspaces/WorkspaceSettings";
 import { PgpKeySettings } from "./PgpKeySettings";
+import { VacationSettings } from "./VacationSettings";
 
 const PROTOCOL_NAMES: Record<Protocol, string> = { imap: "IMAP", jmap: "JMAP" };
 
@@ -65,6 +66,7 @@ const SECTIONS: { id: SettingsSection; icon: IconProps["icon"]; phoneOnly?: bool
   { id: "compose", icon: ICONS.compose },
   { id: "profile", icon: ICONS.profile },
   { id: "rules", icon: ICONS.rules },
+  { id: "vacation", icon: ICONS.travelMode },
   { id: "masked", icon: ICONS.maskedAddress },
   { id: "labels", icon: ICONS.labels },
   { id: "assistant", icon: ICONS.ai },
@@ -790,6 +792,7 @@ export function SettingsSectionBody({ section }: { section: SettingsSection }) {
       {section === "appearance" && <Appearance />}
       {section === "mail" && <Reading />}
       {section === "compose" && <Writing />}
+      {section === "vacation" && <VacationSettings />}
       {section === "rules" && (
         <Suspense fallback={null}>
           <MailRules />

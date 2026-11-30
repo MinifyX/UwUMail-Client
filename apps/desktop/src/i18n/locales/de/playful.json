@@ -416,5 +416,23 @@
   },
   "notify": {
     "quietDesc": "Pssst, SiaoU schläft (˘ω˘) In dieser Zeit gibt es keine Mitteilungen, auch über Mitternacht."
+  },
+  "vacation": {
+    "title": "Abwesenheitsnotiz",
+    "hint": "Automatische Antworten in einem Zeitraum. Braucht einen JMAP-Server mit Vacation Response.",
+    "account": "Postfach",
+    "enabled": "Automatische Antworten",
+    "enabledHint": "Wenn aktiviert, erhält neue Mail in diesem Zeitraum diese Antwort.",
+    "from": "Von",
+    "to": "Bis",
+    "subject": "Betreff",
+    "body": "Antwort",
+    "save": "Speichern",
+    "noServer": "Kein JMAP-Postfach unterstützt automatische Antworten.",
+    "loadFailed": "Die Abwesenheitsnotiz konnte nicht gelesen werden.",
+    "loading": "Lädt…",
+    "badRange": "Der Anfang muss vor dem Ende liegen.",
+    "saved": "Abwesenheitsnotiz gespeichert.",
+    "failed": "Speichern fehlgeschlagen: {{reason}}"
   }
 }
