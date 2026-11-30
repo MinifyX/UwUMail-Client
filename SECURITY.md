@@ -24,13 +24,14 @@ UUMail 处于积极开发中，几乎完全由 AI（Claude）编写。它由一�
 
 以下问题不在范围内：需要同一用户身份下已有恶意软件运行的问题、缺少代码签名（已知，参见审计报告），以及不涉及 UUMail 自身缺陷的社会工程。
 
-## 审计
+## 安全审查
 
-这些审计由 Claude 完成，并非由独立的安全公司进行。
+安全审查由 Claude 完成，并非独立的安全公司。每次发布前，审查上次发布标签以来的改动，
+结果写入 `docs/security-audit/<version>.md`，随版本一起提交。审查范围至少覆盖：
 
-- [2026 年 9 月 — 0.2.0-beta.1](docs/security-audit.md)
-- [2026 年 9 月 — Android 应用及后续更改](docs/security-audit.md#addendum--the-android-app-and-changes-after-020-beta1)
-- [2026 年 9 月 — 9 月 17 日以来的更改](docs/security-audit.md#addendum--changes-since-17-september-2026)
-- [2026 年 9 月 23 日 — 账户设置、应用外壳、发布流水线、隐私代理](docs/security-audit-2026-09-23.md)
-- [2026 年 9 月 30 日 — 标签、服务器为其他邮箱提供的 AI、整个代码仓库](docs/security-audit-2026-09-30.md)
-- [2026 年 10 月 5 日 — 0.10.0-beta.1：邮件框架、定时发送、邀请、账户功能](docs/security-audit-2026-10-05.md)
+- 收到的邮件、附件与链接的处理（HTML 清理、远程内容、危险文件、URI 协议）
+- 账号、OAuth、密钥链与 TLS
+- 本地缓存、同步、Tauri commands 与 capabilities
+- 构建、签名与发布流水线
+
+历史审计报告：见 [docs/security-audit/](docs/security-audit/) 目录。

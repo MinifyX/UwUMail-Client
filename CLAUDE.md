@@ -32,4 +32,5 @@ Tauri-2-Mailclient (Desktop, Android, iOS) mit eigener Mail-Engine; Plan: `docs/
 
 ## Security
 - Kritische Pfade: `crates/uumail-tnef` (Parser), `crates/uumail-core` (IMAP/SMTP/JMAP, OAuth, HTML-Sanitizing, Keystore), `crates/uumail-ocr`, Mail-Frame und Tauri-Commands/Capabilities in `apps/desktop/src-tauri`
-- Vor jedem Feature-Release den globalen Subagent `security-reviewer` über den Bereich seit dem letzten Tag laufen lassen; Ergebnis nach `docs/security-audit-<datum>.md` (Schema der vorhandenen Berichte)
+- Vor jedem Feature-Release eine Sicherheitsprüfung des Bereichs seit dem letzten Release-Tag durchführen (git diff <last-tag>..HEAD manuell prüfen; keine externen Subagents erforderlich). Ergebnis nach `docs/security-audit/<version>.md` schreiben (Schema: Scope, Counts, Findings, Checked and fine).
+- Die Prüfung ist von Claude, kein unabhängiges Sicherheitsunternehmen.

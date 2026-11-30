@@ -164,6 +164,7 @@ docker compose -f dev/mailserver.compose.yml up -d
 - [路线图](docs/roadmap.md) — 我的愿望清单，没有日期
 - [贡献](CONTRIBUTING.md) — 提 issue 或 PR 前值得一看
 - [安全](SECURITY.md)
+- [安全审查记录](docs/security-audit/) — 每次发布前的安全审查结果
 
 ## 许可证
 

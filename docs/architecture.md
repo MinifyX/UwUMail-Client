@@ -368,7 +368,7 @@ UUMail 服务器会在收到的邮件中查找登录验证码和链接（`urn:uw
 
 ## 安全
 
-威胁模型、最近一次审计以及可接受的风险，参见 [security-audit.md](security-audit.md)；报告问题的方式，参见 [SECURITY.md](../SECURITY.md)。简而言之：邮件内容绝不会在应用页面中运行；文件访问、危险文件警告以及保存位置均由 Rust 决定，而非页面；链接仅对 `https`、`http` 和 `mailto` 打开，并且当链接文字所显示的站点与实际目标不同时会发出警告。AI 助手的密钥保留在钥匙串中，绝不会传到页面或日志；它发送和接受的内容，列在 [AI 助手](#ai-assistant) 下。
+威胁模型与可接受的风险，参见 [SECURITY.md](../SECURITY.md) 与安全审查目录 [docs/security-audit/](security-audit/)；报告问题的方式，参见 [SECURITY.md](../SECURITY.md)。简而言之：邮件内容绝不会在应用页面中运行；文件访问、危险文件警告以及保存位置均由 Rust 决定，而非页面；链接仅对 `https`、`http` 和 `mailto` 打开，并且当链接文字所显示的站点与实际目标不同时会发出警告。AI 助手的密钥保留在钥匙串中，绝不会传到页面或日志；它发送和接受的内容，列在 [AI 助手](#ai-assistant) 下。
 
 ## 构建与发布
 
