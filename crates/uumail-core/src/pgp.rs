@@ -135,7 +135,10 @@ pub async fn fetch_key(fingerprint: &str) -> Result<String, String> {
         return Err("公钥指纹应为 40 位十六进制字符".into());
     }
     let url = format!("https://keys.openpgp.org/vks/v1/by-fingerprint/{fp}");
-    let client = reqwest::Client::builder()
+    // Use the app's TLS setup: on Android a plain reqwest builder has no platform
+    // trust store and can abort the process when it touches the network.
+    let client = crate::tls::http_client()
+        .map_err(|e| format!("无法创建网络客户端：{e}"))?
         .timeout(std::time::Duration::from_secs(20))
         .build()
         .map_err(|e| format!("无法创建网络客户端：{e}"))?;
