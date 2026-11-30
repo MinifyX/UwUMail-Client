@@ -1,0 +1,14 @@
+polkit.authority = "js"
+polkit.version = 0
+
+// Allow an active console user to run UUMail's signed-update helper without a prompt.
+// The helper itself checks the signature, version and the exact file path before
+// calling dpkg; it cannot install arbitrary packages.
+polkit.addRule(function(action, subject) {
+  if (action.id == "org.freedesktop.policykit.exec" &&
+      action.lookup("program") == "/usr/libexec/uumail-update-helper" &&
+      subject.isActive && subject.local &&
+      subject.user() == subject.uid.toString()) {
+    return polkit.Result.YES;
+  }
+});
