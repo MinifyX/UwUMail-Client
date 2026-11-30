@@ -1,0 +1,5 @@
+{
+  "de": "- Behoben: PGP/MIME-Signaturen wurden gegen die falschen Bytes geprüft (nur Body statt vollständiger MIME-Teil mit Headern). Debian-DLA-Nachrichten werden jetzt korrekt verifiziert.",
+  "en": "- Fixed: PGP/MIME signatures were verified against the wrong bytes (body only instead of the full MIME part including headers). Debian DLA messages now verify correctly.",
+  "zh": "- 修复：PGP/MIME 签名校验使用了错误的字节范围（只校验正文，未包含 MIME 头）。Debian DLA 邮件现在可以正确验证。"
+}
