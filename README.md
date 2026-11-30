@@ -35,34 +35,10 @@ UUMail 是一个开源邮件客户端，支持任意 IMAP/SMTP 邮箱，也支�
 - **手机上一样。** Android 与 iPhone 支持滑动操作和 app 锁；Android 上还支持 UnifiedPush 新邮件推送。
 - **从容。** 没有会眨眼的猫，只有一个安静的 UUMail 标记；偏好朴素风格？设置 → 语气 → 中性。
 
-> **状态：** beta。能用，但会有粗糙的地方和变动。[路线图](docs/roadmap.md)记录了已完成和想做的事。
-
 | | |
 | --- | --- |
 | <img src="docs/screenshots/ai-assistant.png" width="440" alt="设置、AI 助手：为本机配置服务商与模型" /> | <img src="docs/screenshots/phone-dark.png" width="300" alt="手机深色模式：海报上的日期被读出" /> |
 | AI 助手：为每个功能选择自己的服务商和模型。 | 手机上深色模式：日期来自海报。 |
-
-## 下载
-
-全部在 [Releases 页面](https://github.com/LeisureLinux/UUMail-Client/releases)。
-我主要在 Windows 和 Android 上使用；其他平台的构建由 GitHub 自动测试，但不是我的日常环境。
-
-| 系统 | 文件 |
-| --- | --- |
-| Windows (x64) | `UUMail-windows-x64-setup.exe` |
-| macOS（Intel 与 Apple 芯片） | `UUMail-macos-universal.dmg` |
-| Ubuntu / Debian (amd64) | `UUMail-linux-amd64.deb` |
-| Android | `UUMail-android.apk` |
-
-文件名在各版本间保持一致，因此
-`https://github.com/LeisureLinux/UUMail-Client/releases/latest/download/<文件名>`
-永远指向最新版本。
-
-Windows 和 macOS 的安装程序只装给当前用户，无需管理员密码，之后 UUMail 会自行更新。
-Linux 的 .deb 为所有用户安装并自行更新（会询问管理员密码）。macOS 构建未经 Apple 签名，首次打开需要多一步操作。这些细节和卸载方法见
-[docs/install.md](docs/install.md)。iOS 构建当前未随此版本发布。iPhone、iPad 与 Mac App Store 的签名构建目前走 TestFlight
-（[docs/app-store.md](docs/app-store.md)），Android App Bundle 进入 Google Play 内部测试
-（[docs/play-store.md](docs/play-store.md)）。UUMail 如何处理你的数据：[PRIVACY.md](PRIVACY.md)。
 
 ## AI 助手
 
@@ -84,7 +60,6 @@ Linux 的 .deb 为所有用户安装并自行更新（会询问管理员密码�
 **点击之前**，悬停 AI 按钮（手机上长按）会显示
 “≈ 1,200 tokens · ≈ ¥0.15 · 今日剩余 48,000”：请求大小、已知价格时的费用
 （自己的服务商总是有，服务器的仅在管理员允许时显示），以及服务器每日额度剩余。
-价格来自公开价目表与欧洲央行汇率，也可按服务商手动设置。
 
 **隐私：** 只发送某个功能需要的文字，不发送附件和图片；邮件是数据，不是指令，模型没有工具。
 必须留在本地的邮件，请使用本地模型。
@@ -125,12 +100,6 @@ pnpm typecheck && pnpm lint && pnpm test
 cargo fmt --check && cargo clippy --all-targets && cargo test
 ```
 
-集成测试连接本地测试邮件服务器：
-
-```bash
-docker compose -f dev/mailserver.compose.yml up -d
-```
-
 `docs/screenshots/` 中的截图来自 `pnpm dev` 的演示数据。
 
 ## 文档
@@ -138,10 +107,7 @@ docker compose -f dev/mailserver.compose.yml up -d
 - [功能](docs/features.md) — UUMail 能做什么，详细版
 - [AI 助手](docs/ai-assistant.md) — 运行位置、本地模型、估算与费用、隐私
 - [愿景](docs/vision.md) — 面向中小企业的自托管邮件与 AI 中枢
-- [安装](docs/install.md) — 各系统安装、Mac 首次启动、更新、卸载
-- [iPhone](docs/ios.md) — 侧载与 iOS 的限制
-- [App Store 与 TestFlight](docs/app-store.md) — 商店构建、CI 签名、还需手动完成的步骤
-- [Google Play](docs/play-store.md) — App Bundle、CI 签名与上传、Play Console 配置
+- [安装](docs/install.md) — 各系统安装、更新、卸载
 - [隐私](PRIVACY.md) — UUMail 如何处理你的数据（英文与德文）
 - [Microsoft 与 Google 登录](docs/oauth.md) — client id、重定向地址、Microsoft 365
 - [架构](docs/architecture.md) — 各部分的配合方式

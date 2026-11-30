@@ -1,0 +1,14 @@
+# Known advisory exceptions for dependencies that cannot be upgraded yet.
+#
+# These three come transitively from `pgp 0.14` (used by uumail-core's PGP
+# verification). Every released `pgp` version up to 0.17 still pins
+# `rsa 0.9`, `curve25519-dalek 4.x` and `crypto-bigint 0.5`, so there is no
+# semver-compatible upgrade path today. Tracked upstream; each entry is
+# checked by warn_unused_ignores and can be removed once pgp migrates.
+[advisories]
+warn_unused_ignores = true
+ignore = [
+    "RUSTSEC-2023-0071", # rsa 0.9 — Marvin timing sidechannel; patched in 0.10
+    "RUSTSEC-2026-0387", # crypto-bigint 0.5 — constant-time issues; patched in 0.7.6
+    "RUSTSEC-2026-0620", # curve25519-dalek 4.x — AVX-512 scalar bug; patched in 5.1.0
+]

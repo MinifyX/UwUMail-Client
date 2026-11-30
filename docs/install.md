@@ -9,9 +9,7 @@
 | macOS（Intel 与 Apple 芯片） | `UUMail-macos-universal.dmg` | `~/Applications/UUMail.app` |
 | Ubuntu / Debian | `UUMail-linux-amd64.deb` | `/usr`（对所有用户可用） |
 | Android | `UUMail-android.apk` | 参见[路线图](roadmap.md)中的 Android 部分 |
-| iPhone | `UUMail-ios.ipa` | 仅限侧载（AltStore 或 Sideloadly），参见 [ios.md](ios.md) |
-| iPhone、iPad、Mac | TestFlight（App Store 版本） | 目前仅限受邀测试者，参见 [app-store.md](app-store.md) |
-| Android | Google Play，内部测试 | 目前仅限受邀测试者，参见 [play-store.md](play-store.md) |
+| iPhone | `UUMail-ios.ipa` | 未验证；参见 [Apple 平台状态](app-store.md) |
 
 Mac 安装程序是通用版：同一个文件同时适用于 Apple 芯片和 Intel 芯片的 Mac。
 
@@ -69,9 +67,7 @@ TMPDIR=~/.cache/uumail-setup ./UUMail-update-linux-x64.AppImage --appimage-extra
 
 ## 更新
 
-
-
-App Store 版本（目前为 TestFlight）没有任何更新器，也没有更新设置：由商店更新（[app-store.md](app-store.md)）。
+Windows、macOS 与 Linux 安装版会自行检查更新；Android 从发布页面下载 APK 更新。Apple 的 App Store / TestFlight 版本尚未发布，详见 [Apple 平台状态](app-store.md)。
 
 安装程序绝不会用较旧的 UUMail 替换较新的版本，即使较旧的安装程序带有有效签名。UUMail 本身也只接受签名中写明该版本文件的更新，因此订阅源也无法将旧的更新伪装成新版本。
 
