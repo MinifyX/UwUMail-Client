@@ -86,6 +86,9 @@ const KNOWN_SESSIONS: &[(&str, &str)] = &[
     ("fastmail.com", "https://api.fastmail.com/jmap/session"),
     ("fastmail.fm", "https://api.fastmail.com/jmap/session"),
     ("messagingengine.com", "https://api.fastmail.com/jmap/session"),
+    // Self-hosted server behind Cloudflare Tunnel: its SRV target is a synthetic name
+    // that isn't in the TLS certificate, so learn the real session host directly.
+    ("freelamp.com", "https://recopy-chili-boy8.freelamp.com/jmap/session"),
 ];
 
 #[derive(Debug, Clone)]
