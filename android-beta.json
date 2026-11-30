@@ -1,9 +1,9 @@
 {
-  "version": "0.12.0-beta.13",
-  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.13/UwUMail-android.apk",
-  "sha256": "66329c18a695b42f78a95210ec8a5625976a597d152cdb40868b48d00d4555ba",
+  "version": "0.12.0-beta.14",
+  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.14/UwUMail-android.apk",
+  "sha256": "aeb030603c6705657ff3891ec8bbb17190c9a07600b0f492f64abbf85c7700e9",
   "notes": {
-    "de": "- Pakete: „Beim Shop ansehen“ öffnet die Bestellung direkt beim Shop, wenn die Mail sie verlinkt\n- „Jetzt aktualisieren“ fragt den Paketdienst (DHL, UPS, FedEx) nach dem aktuellen Stand, wenn der Server das erlaubt; die letzte Nachfrage steht am Paket (bei UwUMail-Servern ab 0.38.0)",
-    "en": "- Parcels: “View at shop” opens the order at the shop when the mail links it\n- “Refresh now” asks the carrier (DHL, UPS, FedEx) for the latest status when the server allows it; the last lookup shows on the parcel (on UwUMail servers from 0.38.0)"
+    "de": "- Pakete: Zwei Karten zum selben Paket lassen sich im Menü zusammenführen und jederzeit „Wieder trennen“\n- „Kein Paket“ ersetzt „Löschen“: Mails zu dieser Sendung legen keine neue Karte mehr an, auf Wunsch auch nichts mehr vom selben Absender; die ignorierten Absender stehen in den Einstellungen des Postfachs\n- Der Verlauf zeigt, woher jeder Eintrag kommt (E-Mail, Assistent, Paketdienst oder von Hand), mit Link zur Mail (bei UwUMail-Servern ab 0.40.0)",
+    "en": "- Parcels: two cards for the same parcel can be merged from the menu and “Split off” again any time\n- “Not a parcel” replaces “Delete”: mail about this shipment no longer adds a card, and if you like nothing from the same sender either; the ignored senders are listed in the mailbox settings\n- The history shows where each entry came from (email, assistant, carrier or by hand), with a link to the mail (on UwUMail servers from 0.40.0)"
   }
 }

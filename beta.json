@@ -1,43 +1,43 @@
 {
-  "version": "0.12.0-beta.13",
-  "notes": "{\"de\":\"- Pakete: „Beim Shop ansehen“ öffnet die Bestellung direkt beim Shop, wenn die Mail sie verlinkt\\n- „Jetzt aktualisieren“ fragt den Paketdienst (DHL, UPS, FedEx) nach dem aktuellen Stand, wenn der Server das erlaubt; die letzte Nachfrage steht am Paket (bei UwUMail-Servern ab 0.38.0)\",\"en\":\"- Parcels: “View at shop” opens the order at the shop when the mail links it\\n- “Refresh now” asks the carrier (DHL, UPS, FedEx) for the latest status when the server allows it; the last lookup shows on the parcel (on UwUMail servers from 0.38.0)\"}",
-  "pub_date": "2026-11-16T16:55:13Z",
+  "version": "0.12.0-beta.14",
+  "notes": "{\"de\":\"- Pakete: Zwei Karten zum selben Paket lassen sich im Menü zusammenführen und jederzeit „Wieder trennen“\\n- „Kein Paket“ ersetzt „Löschen“: Mails zu dieser Sendung legen keine neue Karte mehr an, auf Wunsch auch nichts mehr vom selben Absender; die ignorierten Absender stehen in den Einstellungen des Postfachs\\n- Der Verlauf zeigt, woher jeder Eintrag kommt (E-Mail, Assistent, Paketdienst oder von Hand), mit Link zur Mail (bei UwUMail-Servern ab 0.40.0)\",\"en\":\"- Parcels: two cards for the same parcel can be merged from the menu and “Split off” again any time\\n- “Not a parcel” replaces “Delete”: mail about this shipment no longer adds a card, and if you like nothing from the same sender either; the ignored senders are listed in the mailbox settings\\n- The history shows where each entry came from (email, assistant, carrier or by hand), with a link to the mail (on UwUMail servers from 0.40.0)\"}",
+  "pub_date": "2026-11-30T15:27:18Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS25BWEtVWjRUNmRMaVNxY0pJVXNXNXU0WTV2allPcjlEVElXNng1aU9wdGNuN1puUUpRVFBWQlN4Q3d2Vk5LRHVvWFFCTzZtam1xYXh5ZTlKQzVKWkFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0ODQ4MDY0CWZpbGU6VXdVTWFpbC1TZXR1cC0wLjEyLjAtYmV0YS4xMy5leGUKZVR4YkF2Y3hxRERWWWcyY094K3pRd0liRGRqNmMzL0RZNFlBN0d6UkhKUmlySDBnbWpBWmU3SG4wVnJiM3g3NHAxd1pERngzdlgzNlBBOVUrQlpZRGc9PQo=",
-      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.13/UwUMail-windows-x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS2pNdUZxYk1WRytTbW9GYmVpd09lelIrNDZ0UmZ0UEJQUGlOY2xkZUliQkd2cC93VVV5V3FCbHdRb2Z5cE5qcGlhc2tlam1CU3o1dE1UanFjM1J3UGc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDUyMzIyCWZpbGU6VXdVTWFpbC1TZXR1cC0wLjEyLjAtYmV0YS4xNC5leGUKcXNmMDQ1UmZPQktyMkRSZzFuUjIxQmVneWVxaHI1Z3E2bzZQR1lwck1tdE8zTUpoSG9oSW1neGM1VU9ZbTRWMS84WUxpQUtCdUtJMjdseFllOGMxQUE9PQo=",
+      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.14/UwUMail-windows-x64-setup.exe"
     },
     "windows-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS2lQd3pDKzA2WTlIZ1ZBeElVLzgwRlg5RnU0WUtrQWpWZFpxSWNZS2J1Yi8vb3o1M205dFh0NWVFT1JoNDBQRXhsWllTbDFsUkN4dmtLamJISWNCOVFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0ODQ4MDY1CWZpbGU6VXdVTWFpbC1TZXR1cC0wLjEyLjAtYmV0YS4xMy1hcm02NC5leGUKMjZ2LzRLR003dkh0bjhsTHp5WTRqSFlkK0RBd01PSTdEdi9GeUNyWWJ1cVdmaXJoSE5vR043eUNxN2VoWThBMm5GU3ByUDBSQkZJZHV0YkdIWkRrQnc9PQo=",
-      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.13/UwUMail-windows-arm64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS29XTDI3M1VtR1VzaEpyUlVyWXZnbnFmU081VmtaaVRRdmFZMUF1aUF2dmpsdjBaMW9pMWgvbTZZMmlwcjhwNnRrWFB5UUZ5M1ZhSkJMUUJIRDJsdEFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDUyMzIyCWZpbGU6VXdVTWFpbC1TZXR1cC0wLjEyLjAtYmV0YS4xNC1hcm02NC5leGUKQlRLMTJJcWxLdExnSUZ1V1p6dXZNYk93aFpObkRGNkwrV3NTR1prUWxybmoxUnBEbngvT1NVZ0VLUVBCdjRiRzd1YmtvdXdINHYxWEhWRHp6Q1pWQ0E9PQo=",
+      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.14/UwUMail-windows-arm64-setup.exe"
     },
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS3A0K0U5SUs0UEJ0cUlrMndRNHc3NUExVDkvMDVtWGxYemlMVnNvNG0xMllCTnRnRlZKYy93ODRIaG5GNmFZeTNJZWVYbmRWQ3RmSUxvNjR5UEhSZFFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0ODQ4MDY2CWZpbGU6VXdVTWFpbC1VcGRhdGUtMC4xMi4wLWJldGEuMTMtbWFjb3MtYXBwbGUtc2lsaWNvbgpvMTdtS3pvcFBMUWJrVENmZ1E2cTJ1MklGa2txRUR3NVRmN2ZBakdLV002VlBMRmZxME0yQTFab0UybTV4WmRWYllqSDFidTIycExCTVNlOCtReG9CQT09Cg==",
-      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.13/UwUMail-update-macos-universal"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS2czTlBGQzMvZzNYWVUxWC8yUGIxc1Q3U1Zudk1mTWlndHFxZU0wZFBPOGlRZkNXYnhPZFdMcTF1NnNtL2tkd0pvU2ZsWHBBNGFHa0lkaEczUEdKeEFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDUyMzIzCWZpbGU6VXdVTWFpbC1VcGRhdGUtMC4xMi4wLWJldGEuMTQtbWFjb3MtYXBwbGUtc2lsaWNvbgpRUFBITkFNLzdzVVEybDVpYmZGVE1CZHcyZFdNTktPY3VmQU1IejdST0JscGtaM2pnYnZZMEg1UE02aktNYUt5aEJ6S1BNVVFHSTdkb1ByWTFkLzBCdz09Cg==",
+      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.14/UwUMail-update-macos-universal"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS2xnMk9QL0NwaDExTU92d1lPcno5TEUvZWUvR1dBRjk4dGFVdDZZODhieDl0SlREMlZzYnk3MFh4dEFVV2Q0c3VyOGxBNFNJQUdSNmJudkxGWUlTMXcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0ODQ4MDY2CWZpbGU6VXdVTWFpbC1VcGRhdGUtMC4xMi4wLWJldGEuMTMtbWFjb3MtaW50ZWwKZitrS3ZiVGE5RGphQy9yT1ZsbENaMUFlL3BUMStldlFIQjRvTjBMaVlWMDVaYy9qU3VhczNrODZZV0Q4M3ozcVZkZjkrcUREUm5xbjFIV2lLblQyQVE9PQo=",
-      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.13/UwUMail-update-macos-universal"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS242SktWRmRFNHJteW1OUG5zbnBIV2xXNCtRanJoNEF1SEdjSG9TVVF4N09NQWMxa1hlNEdYSUpHLzJ2N0dGQ09uWkY3TVBGa2RyM2w3dEFUZnBUdGd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDUyMzIzCWZpbGU6VXdVTWFpbC1VcGRhdGUtMC4xMi4wLWJldGEuMTQtbWFjb3MtaW50ZWwKMmdoT1lyMW1TUHF0cFdIQ09XTlF3VWV4MVNndkhVbWhrQ2NOVUhvQ3F3NSs1WkRuL2JvM2RlSXYxYTFBeVE0REZudHEwNnhZd0FZb3NGVjEzWWhiQ0E9PQo=",
+      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.14/UwUMail-update-macos-universal"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS2xZUXVPV3lxTThWaENQUDZKRVBaWnRhb1ZGcmcvcStCckFWN0oxVVJQNVpQaXFNMTJ5bUhQMlBCK1JVQklnalpoZVFXN2srRDVCZ3dhV2VhTlV1TmdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0ODQ4MDY3CWZpbGU6VXdVTWFpbC1TZXR1cC0wLjEyLjAtYmV0YS4xMy14ODZfNjQuQXBwSW1hZ2UKeG0vMW50TnJJNmJtSHNrcHRHVTB1YUF5cjFHYm5rNkoxVWJzeVIzNkRyQ09tN2cwRkg5bUlTNXR3UVYvbkJIZnNIZnZlMkdRM3pYTmNjWmFlcldFQVE9PQo=",
-      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.13/UwUMail-update-linux-x64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS29lcE9WS3BYZ1FrMXZndEtxYmJ4bkIrTlA0R2c2M0xyY0NpUkJzRUx4ZTB2dk1sbG43dlNkcDhobHZ5b2g1MG5CcjFwOUFJc2VrU04xTWdlaVZ5N2c4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDUyMzI0CWZpbGU6VXdVTWFpbC1TZXR1cC0wLjEyLjAtYmV0YS4xNC14ODZfNjQuQXBwSW1hZ2UKemdPbHo3dGtnY2hmN0JjNnVwc29ob2ZVT0pMdzVnb1RpbEpxUDZvRVlxcXVaMFluR0FmUE94Q2t0enBURU1LeVNsMytNeU90NFJUSjlRcGYwYjV1Qnc9PQo=",
+      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.14/UwUMail-update-linux-x64.AppImage"
     },
     "linux-x86_64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS2x5Y1pPeWpFd3l5WHgvallVR3NyS2RQK0hIQW54SmdNc3dsMDRtem5nMy9VYkJXTkhyWElhaVZmYk1LM3F3cHYyM2ZDamtaSDlMMHhYMmxhMjViT2dJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0ODQ4MDY4CWZpbGU6VXdVTWFpbC0wLjEyLjAtYmV0YS4xMy1saW51eC14ODZfNjQuZGViCjRPY21xeTdkQ3kyMlY2TUlXcWlIVkpCNGJJRWtkRlJJS28vVkVxRXJlMUNsRXAvcFFnZUVObHpYbVJWcythWk1vdVlFNCtnMXNKcGYxc0pjUVdoQkJRPT0K",
-      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.13/UwUMail-linux-x64.deb"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS3BLaVBVUWdrTWs2ODhxaWtxcENoQXpqNklvWDFONFl5UVZDazJyMFRmSjVpNjFvK3dLaVc2STBOQWlGRm1waDQxVHlMd1MrSzcyY2tjNlIzYS9IZ3dJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDUyMzI1CWZpbGU6VXdVTWFpbC0wLjEyLjAtYmV0YS4xNC1saW51eC14ODZfNjQuZGViCnM5MS8wQys3ZnllYnlkWjFJWCs5T2MxdSszdDF1a0VUNStnb1VsZ2plVVE1WTN5akJIVkVJSU9rM3dKY3J6QlNDNElCVW9BTUR0R09FSEFQVTQ5ZkNnPT0K",
+      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.14/UwUMail-linux-x64.deb"
     },
     "linux-aarch64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS2hQWkMwUTUxRXhBb2xtOVJMakY3aFU1cHd4NkUrSHZkVmFLZ3JxMGw2TnNTQVhkN3VLZU5HcExnM2RPWVoya3BFVnhXSThMeENpRHU3MEpHOHpmeWdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0ODQ4MDY4CWZpbGU6VXdVTWFpbC0wLjEyLjAtYmV0YS4xMy1saW51eC1hYXJjaDY0LmRlYgpIT0JCKzZuT1dHdi95WFhhajlLZFFPTzZWMER6anBGcXR5b3pUd2MxMndJbnQ0aFh6bWd2RHo4Snl5MFkwTzI0R1JiakZGS2daWDE4NEpRSGd4cllBZz09Cg==",
-      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.13/UwUMail-linux-arm64.deb"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS25SMDJlYjBqQTNiaXRJR0VDOS9FRXRXZnRsYkh5UGN6UTFCaGRRUURSVmIrRXZtM1RvY3pPNS9BYys4V1RrWEswSDV6b0VCakQ2TlhRUTkxMlZHUkF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDUyMzI1CWZpbGU6VXdVTWFpbC0wLjEyLjAtYmV0YS4xNC1saW51eC1hYXJjaDY0LmRlYgoyMkZsVGtqQ1ZtMVlxNnNjT3A5NWE1UmV5Y1FhUlFPR1cwNUZwWElwTEZjZWJDN2dGdXowa0tGM3hZYklXV1JNMFN2NFUxb2RhbHcrWnNib3E1YkVCdz09Cg==",
+      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.14/UwUMail-linux-arm64.deb"
     },
     "linux-x86_64-rpm": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS2tBbkJodWRiTG4zdHZJL3R5OWhyY2I1TkJGdkpwWmpZZTh6U29BRWV3dU5MbHhRMWp1Y1FQMDJTTjVXazcreTNzQWRRa3ZaNHVOSURkempsbHgvemdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0ODQ4MDY5CWZpbGU6VXdVTWFpbC0wLjEyLjAtYmV0YS4xMy1saW51eC14ODZfNjQucnBtCi93UU9jSkpIWWRhK0hUOFd5cElrTUp6TjZ5a3pZM0M2eVFxa1A2SjY4NXphaURHSVpVQ0dOd09Tak1XbWZ0L2c1dGF1eHVhRmJ3QXJTMFdqT1RPTkFBPT0K",
-      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.13/UwUMail-linux-x64.rpm"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS3ViRDNpaERXK01obkoybWQyeDBzem5pNm0wVGJCT3B3UU5KSUIrYjJWc0hEdkN2SGpvb1VEOWo2R1R6Q25nby9naWlTSGt5b2xCei9FaFY5RXVZT0FnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDUyMzI2CWZpbGU6VXdVTWFpbC0wLjEyLjAtYmV0YS4xNC1saW51eC14ODZfNjQucnBtClMxSDNwb0pTUm5xZ3JhWWVlRUhzcmZHNkRYWWxNUjZPK0x0NzBKOXRhWkVuYzZuaUVQVnJTREU5bUsyKzdGTkVxb0YveWgvSjNwWnU4bnRuODljWENnPT0K",
+      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.14/UwUMail-linux-x64.rpm"
     },
     "linux-aarch64-rpm": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS2tWVStMQnFtU1A5UW5HUnZkdVpxN2N2TjNTNGNFT3JuL2xCUENFa3M3bkEwN2Mzb2xRVWJpVnR0SXFSUUs3SUExTDUwakdiRlhLYTVGaHFOVGVid2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0ODQ4MDcwCWZpbGU6VXdVTWFpbC0wLjEyLjAtYmV0YS4xMy1saW51eC1hYXJjaDY0LnJwbQpTK1JhTnhRbS9aL0hjb3hyS1Rya1o0dmdjenRjaXdrNjhVSllFUXVCVXc0emF5eVUxR003REprSUFuTDFVb1hpUXZ2V21idlhlNGk2TE9pcG1IQkNDQT09Cg==",
-      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.13/UwUMail-linux-arm64.rpm"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMGF4WnJ2Qk9hS25OOU80VTJDZFl4YnNwZU9tWW9uRXVHMkRrT3hONkZmbTI1cjlxUG9LeUJIWVA3ODg5Tzd1RG12a211NWZyMEd6RlVMM2ViTUdTWDQ3Z3JMMXdQTWdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDUyMzI2CWZpbGU6VXdVTWFpbC0wLjEyLjAtYmV0YS4xNC1saW51eC1hYXJjaDY0LnJwbQplMTU3VFRBckJtQXRiajhMcklhVlIrNkx4eGNCdTRKaUVoZ05ydWhHMkU4Q1dtd3VsaC9aUlpNT1AwQmcvbDdOd0VudmhtZWRFZWh3Nktyb0xuTDdDZz09Cg==",
+      "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.14/UwUMail-linux-arm64.rpm"
     }
   }
 }
