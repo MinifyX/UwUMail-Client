@@ -492,7 +492,7 @@ struct Answers {
     mail_server: Option<DiscoveredSettings>,
 }
 
-fn pick(email: &str, answers: Answers) -> Option<DiscoveredSettings> {
+fn pick(email: &str, answers: Answers, mx_provider_microsoft: bool) -> Option<DiscoveredSettings> {
     if let Some(found) = answers.autoconfig {
         // A file the domain publishes itself wins: whoever wrote it knows where the
         // mail really lives, hybrid setups included. A shared ISPDB entry loses
@@ -501,7 +501,11 @@ fn pick(email: &str, answers: Answers) -> Option<DiscoveredSettings> {
             return Some(found);
         }
     }
-    if answers.microsoft {
+    // Only take the Microsoft tenant guess when the MX record actually says Microsoft.
+    // Microsoft answers the tenant discovery endpoint for almost any domain that has an
+    // Entra directory, so `tenant: true` with a generic MX is not enough to send the
+    // person to Office 365: their mail may live on a self-hosted server with SRV records.
+    if answers.microsoft && mx_provider_microsoft {
         return Some(microsoft_settings(email, DiscoverySource::Microsoft));
     }
     answers.mx_provider.or(answers.srv).or(answers.mail_server)
@@ -525,8 +529,11 @@ async fn discover_imap(http: &reqwest::Client, email: &str, domain: &str) -> (Di
         from_srv(email, domain),
     );
     let microsoft = hosted_by_microsoft(tenant, mx.as_deref());
+    let mx_provider_microsoft =
+        mx_provider.as_ref().is_some_and(|settings| settings.oauth == Some(OAuthProvider::Microsoft))
+            || mx.as_deref().and_then(oauth_provider_of_host) == Some(OAuthProvider::Microsoft);
     let answers = Answers { autoconfig, microsoft, mx_provider, srv, mail_server };
-    let settings = match pick(email, answers) {
+    let settings = match pick(email, answers, mx_provider_microsoft) {
         Some(found) => found,
         None => guess(email, domain).await,
     };
@@ -735,7 +742,7 @@ mod tests {
         // Inside a network whose DNS has no SRV records and whose proxy answers 502 for the
         // domain's autoconfig: only the MX host's own file is left.
         let only_mx = Answers { mail_server: Some(found(DiscoverySource::MailServer, "mail.example.net")), ..none() };
-        let picked = pick(email, only_mx).unwrap();
+        let picked = pick(email, only_mx, false).unwrap();
         assert_eq!((picked.source, picked.imap.host.as_str()), (DiscoverySource::MailServer, "mail.example.net"));
 
         // Everything that is the domain's own comes first.
@@ -746,15 +753,15 @@ mod tests {
             srv: Some(found(DiscoverySource::Srv, "mail.example.org")),
             mail_server: Some(found(DiscoverySource::MailServer, "mail.example.net")),
         };
-        assert_eq!(pick(email, all()).unwrap().source, DiscoverySource::Autoconfig);
-        assert_eq!(pick(email, Answers { autoconfig: None, ..all() }).unwrap().source, DiscoverySource::Mx);
+        assert_eq!(pick(email, all(), false).unwrap().source, DiscoverySource::Autoconfig);
+        assert_eq!(pick(email, Answers { autoconfig: None, ..all() }, false).unwrap().source, DiscoverySource::Mx);
         assert_eq!(
-            pick(email, Answers { autoconfig: None, mx_provider: None, ..all() }).unwrap().source,
+            pick(email, Answers { autoconfig: None, mx_provider: None, ..all() }, false).unwrap().source,
             DiscoverySource::Srv
         );
         let microsoft = Answers { autoconfig: None, microsoft: true, ..all() };
-        assert_eq!(pick(email, microsoft).unwrap().source, DiscoverySource::Microsoft);
-        assert!(pick(email, none()).is_none(), "then it guesses");
+        assert_eq!(pick(email, microsoft, true).unwrap().source, DiscoverySource::Microsoft);
+        assert!(pick(email, none(), false).is_none(), "then it guesses");
     }
 
     #[test]
@@ -816,5 +823,22 @@ mod tests {
         assert!(split_email("a@evil.example/path").is_err());
         assert!(split_email("a@evil.example:8080").is_err());
         assert!(split_email("a@evil.example?x=1").is_err());
+    }
+    #[test]
+    fn a_tenant_alone_does_not_override_real_mail_servers() {
+        // Microsoft answers the tenant discovery endpoint for nearly any domain that
+        // has an Entra directory. With a generic MX and real SRV records, those SRV
+        // records must win instead of sending the person to Office 365.
+        let email = "mini@example.org";
+        let make = || Answers {
+            autoconfig: None,
+            microsoft: true,
+            mx_provider: Some(found(DiscoverySource::Mx, "imap.provider.example")),
+            srv: Some(found(DiscoverySource::Srv, "mail.example.org")),
+            mail_server: None,
+        };
+        assert_eq!(pick(email, make(), false).unwrap().source, DiscoverySource::Mx);
+        // With a Microsoft MX, the tenant does win.
+        assert_eq!(pick(email, make(), true).unwrap().source, DiscoverySource::Microsoft);
     }
 }
