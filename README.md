@@ -137,7 +137,7 @@ docker compose -f dev/mailserver.compose.yml up -d
 
 - [功能](docs/features.md) — UUMail 能做什么，详细版
 - [AI 助手](docs/ai-assistant.md) — 运行位置、本地模型、估算与费用、隐私
-- [愿景](docs/vision.md) — 我想做成什么样，以及绝不会做什么
+- [愿景](docs/vision.md) — 面向中小企业的自托管邮件与 AI 中枢
 - [安装](docs/install.md) — 各系统安装、Mac 首次启动、更新、卸载
 - [iPhone](docs/ios.md) — 侧载与 iOS 的限制
 - [App Store 与 TestFlight](docs/app-store.md) — 商店构建、CI 签名、还需手动完成的步骤
