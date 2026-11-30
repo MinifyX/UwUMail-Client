@@ -274,17 +274,63 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
       aria-labelledby={headingId}
       className="flex flex-col gap-3 rounded-card border border-hairline bg-surface p-4 focus-visible:shadow-focus focus-visible:outline-hidden"
     >
-      <div className="flex items-start gap-3">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-control bg-canvas text-muted">
           <Icon icon={ICONS.parcel} size="lg" />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 id={headingId} className="truncate text-body font-semibold">
+          <h3 id={headingId} className="line-clamp-2 text-body font-semibold break-words">
             {cardTitle(shipment, t)}
           </h3>
           <p className="truncate text-meta text-muted">{sub.join(" · ")}</p>
         </div>
-        <StatusTag shipment={shipment} />
+        {/* Phone: own line under the title, so a long status never squeezes the name. */}
+        <span className="max-sm:order-last max-sm:basis-full max-sm:pl-[52px]">
+          <StatusTag shipment={shipment} />
+        </span>
+        <Menu
+          align="end"
+          items={[
+            ...(marks.length > 0
+              ? [
+                  { heading: t("shipments.mark") },
+                  ...marks.map((status) => ({
+                    label: t(`shipments.status.${status}`),
+                    onSelect: () => void actions.mark(shipment, status),
+                  })),
+                  "separator" as const,
+                ]
+              : []),
+            { label: t("shipments.rename"), icon: ICONS.edit, onSelect: () => setRenaming(true) },
+            ...(shipment.hidden
+              ? []
+              : [{ label: t("shipments.hide"), icon: ICONS.hide, onSelect: () => void actions.hide(shipment) }]),
+            ...(candidates.length > 0
+              ? [{ label: t("shipments.merge"), icon: ICONS.link, onSelect: () => setMerging(true) }]
+              : []),
+            "separator",
+            {
+              label: t(notParcel ? "shipments.notParcel" : "shipments.delete"),
+              icon: ICONS.delete,
+              danger: true,
+              onSelect: () => {
+                setIgnoreSenders(false);
+                setDeleting(true);
+              },
+            },
+          ]}
+          trigger={(menu) => (
+            <IconButton
+              icon={ICONS.more}
+              size="sm"
+              label={t("shipments.actions", { name: cardTitle(shipment, t) })}
+              onClick={menu.toggle}
+              aria-haspopup={menu["aria-haspopup"]}
+              aria-expanded={menu["aria-expanded"]}
+              aria-controls={menu["aria-controls"]}
+            />
+          )}
+        />
       </div>
 
       {active && shipment.status !== "readyForPickup" && shipment.expected?.from && (
@@ -386,7 +432,7 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
               );
               return (
                 <li key={part.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 basis-56 break-words">
                     <span className="block">
                       {t(`shipments.carrier.${part.carrier}`)}{" "}
                       {part.number &&
@@ -420,7 +466,7 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
         </section>
       )}
 
-      <div className="-mb-1 flex flex-wrap items-center gap-2">
+      <div className="-mb-1 flex flex-wrap items-center gap-2 empty:hidden">
         {shipment.trackingUrl && (
           <Button
             size="sm"
@@ -467,48 +513,6 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
             {t("shipments.unhide")}
           </Button>
         )}
-        <span className="flex-1" />
-        <Menu
-          align="end"
-          items={[
-            ...(marks.length > 0
-              ? [
-                  { heading: t("shipments.mark") },
-                  ...marks.map((status) => ({
-                    label: t(`shipments.status.${status}`),
-                    onSelect: () => void actions.mark(shipment, status),
-                  })),
-                  "separator" as const,
-                ]
-              : []),
-            { label: t("shipments.rename"), icon: ICONS.edit, onSelect: () => setRenaming(true) },
-            ...(shipment.hidden
-              ? []
-              : [{ label: t("shipments.hide"), icon: ICONS.hide, onSelect: () => void actions.hide(shipment) }]),
-            ...(candidates.length > 0 ? [{ label: t("shipments.merge"), onSelect: () => setMerging(true) }] : []),
-            "separator",
-            {
-              label: t(notParcel ? "shipments.notParcel" : "shipments.delete"),
-              icon: ICONS.delete,
-              danger: true,
-              onSelect: () => {
-                setIgnoreSenders(false);
-                setDeleting(true);
-              },
-            },
-          ]}
-          trigger={(menu) => (
-            <IconButton
-              icon={ICONS.more}
-              size="sm"
-              label={t("shipments.actions", { name: cardTitle(shipment, t) })}
-              onClick={menu.toggle}
-              aria-haspopup={menu["aria-haspopup"]}
-              aria-expanded={menu["aria-expanded"]}
-              aria-controls={menu["aria-controls"]}
-            />
-          )}
-        />
       </div>
 
       {renaming && <RenameShipment shipment={shipment} onClose={() => setRenaming(false)} />}
@@ -535,20 +539,22 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
           </>
         }
       >
-        <p className="text-reading">
-          {t(notParcel ? "shipments.notParcelBody" : "shipments.deleteBody", { name: cardTitle(shipment, t) })}
-        </p>
-        {notParcel && (
-          <label className="mt-3 flex gap-2 text-reading">
-            <input
-              type="checkbox"
-              className="mt-1 size-4 shrink-0 accent-pink"
-              checked={ignoreSenders}
-              onChange={(event) => setIgnoreSenders(event.target.checked)}
-            />
-            {t("shipments.ignoreSenders")}
-          </label>
-        )}
+        <div className="px-6 pt-1 pb-5">
+          <p className="text-reading">
+            {t(notParcel ? "shipments.notParcelBody" : "shipments.deleteBody", { name: cardTitle(shipment, t) })}
+          </p>
+          {notParcel && (
+            <label className="mt-3 flex gap-2 text-reading">
+              <input
+                type="checkbox"
+                className="mt-1 size-4 shrink-0 accent-pink"
+                checked={ignoreSenders}
+                onChange={(event) => setIgnoreSenders(event.target.checked)}
+              />
+              {t("shipments.ignoreSenders")}
+            </label>
+          )}
+        </div>
       </Dialog>
       <Dialog
         open={merging}
@@ -561,26 +567,28 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
           </Button>
         }
       >
-        <p className="text-reading text-muted">{t("shipments.mergeBody", { name: cardTitle(shipment, t) })}</p>
-        <ul className="mt-3 flex flex-col gap-1">
-          {candidates.map((other) => (
-            <li key={other.id}>
-              <button
-                type="button"
-                className="w-full rounded-control px-3 py-2 text-left hover:bg-elevated focus-visible:shadow-focus focus-visible:outline-hidden"
-                onClick={() => {
-                  setMerging(false);
-                  void actions.merge(shipment, other);
-                }}
-              >
-                <span className="block truncate font-semibold">{cardTitle(other, t)}</span>
-                <span className="block truncate text-meta text-muted">
-                  {[t(`shipments.carrier.${other.carrier}`), other.number].filter(Boolean).join(" · ")}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="px-6 pt-1 pb-5">
+          <p className="text-reading text-muted">{t("shipments.mergeBody", { name: cardTitle(shipment, t) })}</p>
+          <ul className="mt-3 flex flex-col gap-1">
+            {candidates.map((other) => (
+              <li key={other.id}>
+                <button
+                  type="button"
+                  className="w-full rounded-control px-3 py-2 text-left hover:bg-elevated focus-visible:shadow-focus focus-visible:outline-hidden"
+                  onClick={() => {
+                    setMerging(false);
+                    void actions.merge(shipment, other);
+                  }}
+                >
+                  <span className="block truncate font-semibold">{cardTitle(other, t)}</span>
+                  <span className="block truncate text-meta text-muted">
+                    {[t(`shipments.carrier.${other.carrier}`), other.number].filter(Boolean).join(" · ")}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       </Dialog>
     </article>
   );
@@ -622,7 +630,7 @@ function RenameShipment({ shipment, onClose }: { shipment: Shipment; onClose: ()
         </>
       }
     >
-      <form id={formId} onSubmit={(event) => void submit(event)}>
+      <form id={formId} className="px-6 pt-1 pb-5" onSubmit={(event) => void submit(event)}>
         <Field label={t("shipments.name")} hint={t("shipments.nameHint")}>
           {(id, describedBy) => (
             <TextInput
@@ -688,7 +696,12 @@ function AddShipment({ open, onClose }: { open: boolean; onClose: () => void }) 
         </>
       }
     >
-      <form id={formId} className="flex flex-col gap-4" onSubmit={(event) => void submit(event)} noValidate>
+      <form
+        id={formId}
+        className="flex flex-col gap-4 px-6 pt-1 pb-5"
+        onSubmit={(event) => void submit(event)}
+        noValidate
+      >
         {accounts.length > 1 && (
           <Field label={t("shipments.account")}>
             {(id) => (
