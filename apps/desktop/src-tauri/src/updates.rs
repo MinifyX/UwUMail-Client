@@ -371,11 +371,19 @@ fn install_package(file: &Path, install: Install) -> Result<(), Error> {
         .arg(installer)
         .args(args)
         .arg(file)
-        .stdin(std::process::Stdio::null())
         .status()
         .map_err(|e| Error::internal(format!("Couldn't ask for the administrator password (pkexec): {e}")))?;
     if status.success() {
         return Ok(());
+    }
+    // pkexec exits 127 when no polkit authentication agent is running in the desktop
+    // session (common on minimal WMs such as niri). Say what to do instead of failing quietly.
+    if status.code() == Some(127) {
+        return Err(Error::internal(
+            "The password window didn't appear: this desktop has no polkit authentication agent. \
+             Start one (e.g. polkit-kde-authentication-agent-1) and try again, or install the \
+             downloaded package yourself in a terminal.",
+        ));
     }
     Err(Error::internal(format!(
         "The update wasn't installed. You can also install it yourself: sudo {program} {} '{}'",
