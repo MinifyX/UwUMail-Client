@@ -1,0 +1,5 @@
+{
+  "de": "- Behoben: Beim Anlegen eines KI-Anbieters mit eigener Adresse (Ollama / OpenAI-kompatibel) stürzte UUMail auf älteren Android-WebView-Versionen beim Tippen in das Adressfeld ab.\n- Verbessert: Fehlt unter Linux der Berechtigungsdialog (Polkit-Agent), erklärt UUMail nun deutlich, warum kein Passwortfenster erscheint.",
+  "en": "- Fixed: adding an AI provider with a custom address (Ollama / OpenAI-compatible) crashed UUMail while typing in the address field on older Android WebViews.\n- Improved: on Linux, when no polkit agent is running, UUMail now explains why the update password window does not appear.",
+  "zh": "- 修复：在较旧的 Android WebView 上，添加带自定义地址的 AI 服务提供方（Ollama / OpenAI 兼容）时，往地址框输入内容会导致应用崩溃。\n- 改进：Linux 上如果没有运行 polkit 授权代理，更新时现在会明确提示为何没有弹出密码窗口。"
+}
