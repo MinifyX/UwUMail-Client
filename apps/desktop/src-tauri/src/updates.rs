@@ -37,9 +37,6 @@ const PENDING: &str = "pending.json";
 /// `TMPDIR` as it was before the setup got the updates folder instead; the setup restores it.
 #[cfg(target_os = "linux")]
 const OUTER_TMPDIR: &str = "UUMAIL_OUTER_TMPDIR";
-/// Root-owned helper shipped with the .deb; polkit lets us run it without a prompt.
-#[cfg(target_os = "linux")]
-const UPDATE_HELPER: &str = "/usr/libexec/uumail-update-helper";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -80,28 +77,7 @@ pub struct Updates {
 }
 
 fn updates_dir(app: &AppHandle) -> Option<PathBuf> {
-    #[cfg(target_os = "linux")]
-    {
-        // The signed-update helper may only install a .deb from this user's private
-        // /var/tmp folder (see crates/uumail-update-helper). Keep everything there when
-        // this UUMail came from a package; setup-installed copies keep the old location.
-        if installed_by() == Some(Install::Deb) {
-            if let Some(uid) = unix_uid() {
-                let dir = Path::new("/var/tmp").join(format!("uumail-update-{uid}"));
-                return Some(dir);
-            }
-        }
-    }
     app.path().app_local_data_dir().ok().map(|dir| dir.join("updates"))
-}
-
-#[cfg(target_os = "linux")]
-fn unix_uid() -> Option<String> {
-    // libc getuid without pulling in another crate: `/proc/self/status` carries it.
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    status.lines().find_map(|line| {
-        line.strip_prefix("Uid:").map(|rest| rest.split_whitespace().next().unwrap_or_default().to_string())
-    })
 }
 
 fn current_version(app: &AppHandle) -> semver::Version {
@@ -381,51 +357,31 @@ fn hand_over(update: &ReadyUpdate, relaunch: bool) -> Result<(), Error> {
 /// from a beta to the final version.
 #[cfg(target_os = "linux")]
 fn install_package(file: &Path, install: Install) -> Result<(), Error> {
-    let pkexec = system_program("pkexec")
-        .ok_or_else(|| Error::internal("Couldn't start the update helper: pkexec isn't installed."))?;
-    if install == Install::Deb {
-        // The helper verifies the signature/version again and only accepts a .deb staged
-        // in this user's private folder. Polkit's rule lets it run without a password.
-        let helper = Path::new(UPDATE_HELPER);
-        if !helper.is_file() {
-            return Err(Error::internal("The update helper is missing. Install the .deb again or use sudo dpkg -i."));
-        }
-        let signature = file.with_extension("deb.sig");
-        let status = std::process::Command::new(pkexec)
-            .arg(helper)
-            .arg(file)
-            .arg(&signature)
-            .stdin(std::process::Stdio::null())
-            .status()
-            .map_err(|e| Error::internal(format!("Couldn't start the update helper (pkexec): {e}")))?;
-        return if status.success() {
-            Ok(())
-        } else {
-            Err(Error::internal(format!(
-                "The update helper refused the update. You can also install it yourself: sudo dpkg -i '{}'",
-                file.display()
-            )))
-        };
-    }
     // `--oldpackage`: rpm orders a beta (0.3.0-beta.2) after its final version (0.3.0). That the
     // update is newer, UUMail has checked itself.
-    let installer =
-        system_program("rpm").ok_or_else(|| Error::internal("Couldn't install the update: rpm isn't installed."))?;
+    let (program, args): (&str, &[&str]) =
+        if install == Install::Deb { ("dpkg", &["-i"]) } else { ("rpm", &["-U", "--oldpackage"]) };
+    // By their full paths, not whatever `PATH` finds first; pkexec only takes a program it can
+    // name exactly anyway, and it resolves a bare name with the caller's `PATH`.
+    let pkexec = system_program("pkexec")
+        .ok_or_else(|| Error::internal("Couldn't ask for the administrator password: pkexec isn't installed."))?;
+    let installer = system_program(program)
+        .ok_or_else(|| Error::internal(format!("Couldn't install the update: {program} isn't installed.")))?;
     let status = std::process::Command::new(pkexec)
         .arg(installer)
-        .args(["-U", "--oldpackage"])
+        .args(args)
         .arg(file)
         .stdin(std::process::Stdio::null())
         .status()
         .map_err(|e| Error::internal(format!("Couldn't ask for the administrator password (pkexec): {e}")))?;
     if status.success() {
-        Ok(())
-    } else {
-        Err(Error::internal(format!(
-            "The update wasn't installed. You can also install it yourself: sudo rpm -U --oldpackage '{}'",
-            file.display()
-        )))
+        return Ok(());
     }
+    Err(Error::internal(format!(
+        "The update wasn't installed. You can also install it yourself: sudo {program} {} '{}'",
+        args.join(" "),
+        file.display()
+    )))
 }
 
 /// A system program in the folders only root can write to.
@@ -528,14 +484,6 @@ pub async fn check(app: &AppHandle) -> Result<Option<ReadyUpdate>, Error> {
     create_private_dir(&dir).map_err(|e| Error::internal(format!("Couldn't save the update: {e}")))?;
     let file = setup_file(&dir, &found.version, install);
     write_setup(&file, &bytes).map_err(|e| Error::internal(format!("Couldn't save the update: {e}")))?;
-    #[cfg(target_os = "linux")]
-    if install == Install::Deb {
-        // The root-owned helper reads the signature from this file; pending.json is not
-        // available to it (and lives in a user-writable folder).
-        let sig = file.with_extension("deb.sig");
-        std::fs::write(&sig, found.signature.as_bytes())
-            .map_err(|e| Error::internal(format!("Couldn't save the update signature: {e}")))?;
-    }
     let update = ReadyUpdate {
         version: found.version.clone(),
         notes: found.body.clone(),
