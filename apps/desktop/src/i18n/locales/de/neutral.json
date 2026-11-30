@@ -1443,7 +1443,11 @@
     "offConfirm": "Alle schon gefundenen Pakete von {{email}} werden auf dem Server gelöscht. Neue Versandmails werden nicht mehr erkannt.",
     "failed": "Paketerkennung ließ sich nicht umstellen: {{reason}}",
     "offTitle": "Paketerkennung ausschalten?",
-    "offAction": "Ausschalten und löschen"
+    "offAction": "Ausschalten und löschen",
+    "ignoredTitle": "Ignorierte Absender",
+    "ignoredHint": "Mails von diesen Absendern werden nicht als Paket erkannt.",
+    "ignoredRemove": "{{sender}} wieder als Paket erkennen",
+    "ignoredRemoved": "{{sender}} wird wieder erkannt"
   },
   "cloudSignIn": {
     "hint": "Melde dich erneut an, um Kalender und Kontakte zu sehen. E-Mails funktionieren so oder so weiter.",
@@ -2623,12 +2627,13 @@
       "other": "Anderer Versand"
     },
     "source": {
-      "mail": "Mail",
-      "ai": "KI",
-      "client": "App",
-      "carrier": "Versanddienst"
+      "mail": "Aus E-Mail",
+      "ai": "Vom Assistenten gelesen",
+      "client": "Von Hand",
+      "clientNamed": "Von {{name}}",
+      "carrier": "Beim Paketdienst abgefragt"
     },
-    "via": "über {{source}}",
+    "openMail": "Mail öffnen",
     "finished": {
       "delivered": "Zugestellt: {{date}}",
       "returned": "Zurückgeschickt: {{date}}",
@@ -2653,6 +2658,16 @@
     "delete": "Löschen",
     "deleteTitle": "Paket löschen?",
     "deleteBody": "„{{name}}“ verschwindet aus der Liste und wird nicht mehr verfolgt.",
+    "notParcel": "Kein Paket",
+    "notParcelTitle": "Kein Paket?",
+    "notParcelBody": "„{{name}}“ verschwindet aus der Liste. Mails zu dieser Sendung legen keine neue Karte mehr an.",
+    "ignoreSenders": "Auch nichts mehr von diesem Absender als Paket anzeigen",
+    "merge": "Mit anderem Paket zusammenführen",
+    "mergeTitle": "Zusammenführen mit …",
+    "mergeBody": "Das gewählte Paket wird Teil von „{{name}}“, sein Verlauf kommt mit. Du kannst es jederzeit wieder trennen.",
+    "merged": "Zusammengeführt",
+    "unmerge": "Wieder trennen",
+    "unmergeLabel": "{{name}} wieder trennen",
     "actions": "Aktionen für {{name}}",
     "name": "Name",
     "nameHint": "Leer lassen, dann steht hier wieder der Shop.",
@@ -2664,6 +2679,9 @@
     "toast": {
       "hidden": "Paket ausgeblendet",
       "deleted": "Paket gelöscht",
+      "notParcel": "Als „Kein Paket“ entfernt",
+      "merged": "Pakete zusammengeführt",
+      "unmerged": "Paket wieder getrennt",
       "marked": "Als „{{status}}“ markiert",
       "lookedUp": "Beim Versanddienst nachgefragt"
     },
@@ -2671,7 +2689,8 @@
       "invalid": "Das passt nicht. Prüfe die Sendungsnummer, vielleicht gibt es sie schon.",
       "notFound": "Das Paket gibt es nicht mehr.",
       "connection": "Keine Verbindung zum Server. Versuch es gleich noch mal.",
-      "generic": "Das hat nicht geklappt. Versuch es noch mal."
+      "generic": "Das hat nicht geklappt. Versuch es noch mal.",
+      "mergeRefused": "Dein Server kann diese Pakete nicht zusammenführen."
     },
     "hiddenShow": "Ausgeblendete anzeigen ({{n}})",
     "hiddenHide": "Ausgeblendete verbergen",

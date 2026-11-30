@@ -1,6 +1,6 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, Toggle } from "@uwusuite/design";
+import { Button, IconButton, ICONS, Toggle } from "@uwusuite/design";
 import { backend } from "@/backend/backend";
 import type { Account } from "@/backend/types";
 import { Dialog } from "@/components/ui/Dialog";
@@ -9,7 +9,7 @@ import { queryKeys } from "@/lib/queries";
 import { toast } from "@/state/toasts";
 import { useShipmentAccounts } from "../shipments/useShipments";
 
-/** Settings → Mailboxes, per mailbox whose UwUMail server offers parcels: switching them on or off. */
+/** Settings → Mailboxes, per mailbox whose UwUMail server offers parcels: switching them on or off, and the ignored senders. */
 export function AccountShipments({ account }: { account: Account }) {
   const { t } = useT();
   const client = useQueryClient();
@@ -62,6 +62,45 @@ export function AccountShipments({ account }: { account: Account }) {
       >
         <p className="text-[13px] text-muted">{t("accountShipments.offConfirm", { email: account.email })}</p>
       </Dialog>
+      {entry.on && <IgnoredSenders account={account} />}
+    </div>
+  );
+}
+
+/** Senders whose mail no longer makes a card ("Not a parcel"); servers before 0.40.0 have none, so nothing shows. */
+function IgnoredSenders({ account }: { account: Account }) {
+  const { t } = useT();
+  const client = useQueryClient();
+  const key = ["shipmentIgnored", account.id];
+  const { data = [] } = useQuery({ queryKey: key, queryFn: () => backend().shipmentIgnored(account.id), retry: false });
+  if (data.length === 0) return null;
+
+  const remove = async (id: string, sender: string) => {
+    try {
+      client.setQueryData(key, await backend().shipmentIgnored(account.id, [id]));
+      toast(t("accountShipments.ignoredRemoved", { sender }), "success");
+    } catch (error) {
+      toast(t("accountShipments.failed", { reason: error instanceof Error ? error.message : String(error) }), "error");
+    }
+  };
+
+  return (
+    <div className="mt-2.5 basis-full">
+      <p className="text-[13.5px] font-semibold">{t("accountShipments.ignoredTitle")}</p>
+      <p className="text-[12px] text-muted">{t("accountShipments.ignoredHint")}</p>
+      <ul className="mt-1.5 flex max-h-56 flex-col overflow-y-auto rounded-2xl border border-hairline p-1">
+        {data.map((row) => (
+          <li key={row.id} className="flex items-center gap-3 rounded-xl py-1 pr-1 pl-3 hover:bg-elevated">
+            <span className="selectable min-w-0 flex-1 truncate text-[13.5px]">{row.sender}</span>
+            <IconButton
+              icon={ICONS.close}
+              size="sm"
+              label={t("accountShipments.ignoredRemove", { sender: row.sender })}
+              onClick={() => void remove(row.id, row.sender)}
+            />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

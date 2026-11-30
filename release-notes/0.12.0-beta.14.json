@@ -1,0 +1,4 @@
+{
+  "de": "- Pakete: Zwei Karten zum selben Paket lassen sich im Menü zusammenführen und jederzeit „Wieder trennen“\n- „Kein Paket“ ersetzt „Löschen“: Mails zu dieser Sendung legen keine neue Karte mehr an, auf Wunsch auch nichts mehr vom selben Absender; die ignorierten Absender stehen in den Einstellungen des Postfachs\n- Der Verlauf zeigt, woher jeder Eintrag kommt (E-Mail, Assistent, Paketdienst oder von Hand), mit Link zur Mail (bei UwUMail-Servern ab 0.40.0)",
+  "en": "- Parcels: two cards for the same parcel can be merged from the menu and “Split off” again any time\n- “Not a parcel” replaces “Delete”: mail about this shipment no longer adds a card, and if you like nothing from the same sender either; the ignored senders are listed in the mailbox settings\n- The history shows where each entry came from (email, assistant, carrier or by hand), with a link to the mail (on UwUMail servers from 0.40.0)"
+}

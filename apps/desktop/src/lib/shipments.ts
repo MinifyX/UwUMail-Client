@@ -102,3 +102,9 @@ export function shipmentOfMail(shipments: Shipment[], emailId: string): Shipment
 
 /** Parcels are there when at least one mailbox has them on. */
 export const shipmentsAvailable = (accounts: ShipmentAccount[]) => accounts.some((account) => account.on);
+
+/** The parcels `shipment` can take in: same mailbox, its server merges, not itself. */
+export const mergeCandidates = (shipment: Shipment, all: Shipment[]) =>
+  shipment.merged
+    ? all.filter((other) => other.accountId === shipment.accountId && other.id !== shipment.id && other.merged)
+    : [];

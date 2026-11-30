@@ -93,6 +93,28 @@ pub struct Shipment {
     /// Its server can ask the carrier now (`Shipment/refresh`): the carrier is among the
     /// account's `lookupCarriers`, it has a number and isn't finished.
     pub refreshable: bool,
+    /// The parcels the person put into this one, oldest first. `None` where the server can't
+    /// merge (before UwUMail-Server 0.40.0, or kept on this device).
+    pub merged: Option<Vec<MergedShipment>>,
+}
+
+/// A parcel merged into another (`Shipment/set` `mergeIds`); its events are the other's now.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MergedShipment {
+    pub id: String,
+    pub carrier: String,
+    pub number: Option<String>,
+    pub tracking_url: Option<String>,
+    pub merchant: Option<String>,
+    pub order_ref: Option<String>,
+}
+
+/// A sender whose mail makes no parcel any more (`Shipment/ignored`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IgnoredSender {
+    pub id: String,
+    pub sender: String,
 }
 
 /// Whether an account has parcels (`on`), and whether the person may switch them on and off on

@@ -8,7 +8,7 @@ use uwumail_core::jmap_backups::{BackupFilter, BackupPreview, BackupSearch, Rest
 use uwumail_core::jmap_masked::{MaskedAddress, MaskedInput, MaskedPatch};
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
 use uwumail_core::model::Person;
-use uwumail_core::shipments::{Shipment, ShipmentAccount};
+use uwumail_core::shipments::{IgnoredSender, Shipment, ShipmentAccount};
 use uwumail_core::{Engine, Error};
 
 type CommandResult<T> = Result<T, Error>;
@@ -279,7 +279,34 @@ pub async fn refresh_shipment(
     engine.refresh_shipment(&account_id, &id).await
 }
 
+/// Puts parcel `other` into `id`, or takes it back out (`undo`).
 #[tauri::command]
-pub async fn delete_shipment(engine: State<'_, Engine>, account_id: String, id: String) -> CommandResult<()> {
-    engine.delete_shipment(&account_id, &id).await
+pub async fn merge_shipment(
+    engine: State<'_, Engine>,
+    account_id: String,
+    id: String,
+    other: String,
+    undo: bool,
+) -> CommandResult<()> {
+    engine.merge_shipment(&account_id, &id, &other, undo).await
+}
+
+#[tauri::command]
+pub async fn delete_shipment(
+    engine: State<'_, Engine>,
+    account_id: String,
+    id: String,
+    ignore_senders: Option<bool>,
+) -> CommandResult<()> {
+    engine.delete_shipment(&account_id, &id, ignore_senders.unwrap_or(false)).await
+}
+
+/// The senders whose mail makes no parcel, after taking `remove` off the list.
+#[tauri::command]
+pub async fn shipment_ignored(
+    engine: State<'_, Engine>,
+    account_id: String,
+    remove: Option<Vec<String>>,
+) -> CommandResult<Vec<IgnoredSender>> {
+    engine.ignored_shipment_senders(&account_id, &remove.unwrap_or_default()).await
 }

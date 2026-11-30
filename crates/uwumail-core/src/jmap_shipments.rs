@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::error::{Error, ErrorCode, Result};
 use crate::jmap::Client;
-use crate::shipments::{self, MAX_EVENTS, MAX_PER_ACCOUNT, Shipment};
+use crate::shipments::{self, IgnoredSender, MAX_EVENTS, MAX_PER_ACCOUNT, Shipment};
 use uwumail_labels::ShipmentStatus;
 
 const CARRIERS: [&str; 9] = ["dhl", "deutschePost", "dpd", "hermes", "gls", "ups", "amazonLogistics", "fedex", "other"];
@@ -77,6 +77,19 @@ pub fn parse(value: &Value) -> Option<Shipment> {
     shipment.events.truncate(MAX_EVENTS);
     shipment.email_ids.truncate(MAX_EVENTS);
     shipment.events.sort_by_key(|event| shipments::seconds(&event.at));
+    if let Some(merged) = &mut shipment.merged {
+        merged.retain(|each| valid_id(&each.id).is_ok());
+        merged.truncate(MAX_EVENTS);
+        for each in merged {
+            if !CARRIERS.contains(&each.carrier.as_str()) {
+                each.carrier = "other".into();
+            }
+            each.tracking_url = each.tracking_url.take().and_then(|url| crate::links::external_url(&url).ok());
+            clip(&mut each.number, 40);
+            clip(&mut each.order_ref, 40);
+            clip(&mut each.merchant, shipments::TITLE_MAX_CHARS);
+        }
+    }
     Some(shipment)
 }
 
@@ -212,9 +225,60 @@ pub async fn mark(client: &Client, id: &str, at: &str, status: ShipmentStatus, u
     set(client, json!({ "update": { id: object } }), "notUpdated", id).await.map(|_| ())
 }
 
-pub async fn destroy(client: &Client, id: &str) -> Result<()> {
+/// Puts `other` into `id` (`mergeIds`), or takes it back out (`unmergeIds`, UwUMail-Server 0.40.0
+/// and later; an older one refuses with invalidProperties).
+pub async fn merge(client: &Client, id: &str, other: &str, undo: bool) -> Result<()> {
     valid_id(id)?;
-    set(client, json!({ "destroy": [id] }), "notDestroyed", id).await.map(|_| ())
+    valid_id(other)?;
+    let key = if undo { "unmergeIds" } else { "mergeIds" };
+    set(client, json!({ "update": { id: { key: [other] } } }), "notUpdated", id).await.map(|_| ())
+}
+
+/// Deletes one; with `ignore_senders` the server also stops making parcels from its senders' mail.
+pub async fn destroy(client: &Client, id: &str, ignore_senders: bool) -> Result<()> {
+    valid_id(id)?;
+    set(client, destroy_arguments(id, ignore_senders), "notDestroyed", id).await.map(|_| ())
+}
+
+fn destroy_arguments(id: &str, ignore_senders: bool) -> Value {
+    let mut arguments = json!({ "destroy": [id] });
+    if ignore_senders {
+        arguments["onDestroyIgnoreSenders"] = json!(true);
+    }
+    arguments
+}
+
+/// The senders whose mail makes no parcel (`Shipment/ignored`), after taking `remove` off the list.
+pub async fn ignored(client: &Client, remove: &[String]) -> Result<Vec<IgnoredSender>> {
+    require(client)?;
+    if remove.len() > 500 {
+        return Err(Error::invalid("Too many senders at once."));
+    }
+    for id in remove {
+        valid_id(id)?;
+    }
+    let mut arguments = json!({ "accountId": client.session.account_id });
+    if !remove.is_empty() {
+        arguments["remove"] = json!(remove);
+    }
+    let answer = call(client, vec![("Shipment/ignored", arguments)]).await?.remove(0);
+    Ok(ignored_list(&answer))
+}
+
+fn ignored_list(answer: &Value) -> Vec<IgnoredSender> {
+    answer
+        .get("list")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .take(MAX_PER_ACCOUNT)
+        .filter_map(|entry| {
+            let id = entry.get("id").and_then(Value::as_str).filter(|id| valid_id(id).is_ok())?;
+            let mut sender = entry.get("sender").and_then(Value::as_str).map(String::from);
+            clip(&mut sender, MAX_ID);
+            Some(IgnoredSender { id: id.into(), sender: sender.filter(|s| !s.is_empty())? })
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -290,6 +354,48 @@ mod tests {
         assert_eq!(not_refreshed(&answer, "s7").as_deref(), Some("tooSoon"));
         assert_eq!(not_refreshed(&answer, "a/b").as_deref(), Some("unavailable"));
         assert_eq!(not_refreshed(&json!({}), "s9").as_deref(), Some("unavailable"));
+    }
+
+    #[test]
+    fn reads_merged_parcels_and_does_without_them() {
+        let shipment = parse(&json!({
+            "id": "s7", "carrier": "dhl", "merged": [
+                { "id": "s3", "carrier": "rocket", "number": "1\u{0}2", "trackingUrl": "javascript:alert(1)",
+                  "merchant": "Shop", "orderRef": "A-1" },
+                { "id": "", "carrier": "dhl" },
+                { "id": "s4", "carrier": "ups", "trackingUrl": "https://tracking.example/?n=4" }
+            ]
+        }))
+        .unwrap();
+        let merged = shipment.merged.unwrap();
+        assert_eq!(merged.len(), 2);
+        assert_eq!((merged[0].carrier.as_str(), merged[0].number.as_deref()), ("other", Some("12")));
+        assert_eq!(merged[0].tracking_url, None);
+        assert_eq!(merged[0].order_ref.as_deref(), Some("A-1"));
+        assert_eq!(merged[1].tracking_url.as_deref(), Some("https://tracking.example/?n=4"));
+        // An older server sends no `merged`: it can't merge.
+        assert_eq!(parse(&json!({ "id": "s1" })).unwrap().merged, None);
+        assert_eq!(parse(&json!({ "id": "s1", "merged": [] })).unwrap().merged, Some(vec![]));
+    }
+
+    #[test]
+    fn deleting_ignores_senders_only_when_asked() {
+        assert_eq!(destroy_arguments("s7", false), json!({ "destroy": ["s7"] }));
+        assert_eq!(destroy_arguments("s7", true), json!({ "destroy": ["s7"], "onDestroyIgnoreSenders": true }));
+    }
+
+    #[test]
+    fn reads_the_ignored_senders_with_bounds() {
+        let list = ignored_list(&json!({ "list": [
+            { "id": "i1", "sender": "shop@example.com" },
+            { "id": "i2" },
+            { "id": 3, "sender": "x@example.com" },
+            { "id": "i4", "sender": "a\u{7}b@example.org" }
+        ] }));
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0], IgnoredSender { id: "i1".into(), sender: "shop@example.com".into() });
+        assert_eq!(list[1].sender, "ab@example.org");
+        assert!(ignored_list(&json!({})).is_empty());
     }
 
     #[test]

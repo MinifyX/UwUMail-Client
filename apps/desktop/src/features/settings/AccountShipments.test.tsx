@@ -2,7 +2,7 @@ import "@/test/dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Account, ShipmentAccount } from "@/backend/types";
+import type { Account, IgnoredSender, ShipmentAccount } from "@/backend/types";
 import { i18n } from "@/i18n";
 import { useSettings } from "@/state/settings";
 import { AccountShipments } from "./AccountShipments";
@@ -20,11 +20,16 @@ const account = (id: string): Account => ({
 });
 
 let entries: ShipmentAccount[] = [];
+let ignored: IgnoredSender[] = [];
 const fake = {
   shipmentAccounts: vi.fn(async () => entries),
   saveUserSettings: vi.fn(async (accountId: string, patch: Record<string, unknown>) => {
     entries = entries.map((e) => (e.accountId === accountId ? { ...e, on: patch.shipments === "on" } : e));
     return { ok: true as const };
+  }),
+  shipmentIgnored: vi.fn(async (_accountId: string, remove: string[] = []) => {
+    ignored = ignored.filter((row) => !remove.includes(row.id));
+    return ignored;
   }),
 };
 
@@ -51,6 +56,7 @@ describe("a mailbox's parcel detection", () => {
       { accountId: "uwu", on: true, switchable: true },
       { accountId: "imap", on: true, switchable: false },
     ];
+    ignored = [];
   });
   afterEach(cleanup);
 
@@ -77,5 +83,13 @@ describe("a mailbox's parcel detection", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Turn off and delete" }));
     await waitFor(() => expect(fake.saveUserSettings).toHaveBeenCalledWith("uwu", { shipments: "off" }));
     await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"));
+  });
+
+  it("lists the ignored senders and takes one off", async () => {
+    ignored = [{ id: "i1", sender: "versand@shop.example" }];
+    renderBlock("uwu");
+    fireEvent.click(await screen.findByRole("button", { name: "Recognize parcels from versand@shop.example again" }));
+    await waitFor(() => expect(fake.shipmentIgnored).toHaveBeenCalledWith("uwu", ["i1"]));
+    await waitFor(() => expect(screen.queryByText("versand@shop.example")).toBeNull());
   });
 });

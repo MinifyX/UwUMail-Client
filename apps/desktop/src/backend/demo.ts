@@ -30,6 +30,7 @@ import type {
   ProfilePicture,
   ProfilePicturePatch,
   ServerAccountFeatures,
+  IgnoredSender,
   Shipment,
   ShipmentAccount,
   ShipmentInput,
@@ -1091,11 +1092,46 @@ export class DemoBackend implements Backend {
     return null;
   }
 
-  async deleteShipment(accountId: string, id: string) {
+  /** Merged parcels as they were, to take them back out. */
+  private mergedAway = new Map<string, Shipment>();
+  private ignoredSenders: IgnoredSender[] = [{ id: "demo-ignored", sender: "newsletter@shop.example" }];
+
+  async mergeShipment(accountId: string, id: string, other: string, undo: boolean) {
     await wait(60);
-    this.demoShipment(accountId, id);
-    this.shipmentList = this.shipmentList.filter((s) => !(s.accountId === accountId && s.id === id));
+    const shipment = this.demoShipment(accountId, id);
+    if (!shipment.merged || other === id) throw new BackendError("invalid_input", "That can't be merged.");
+    if (undo) {
+      const back = this.mergedAway.get(other);
+      if (!back) throw new BackendError("invalid_input", "That isn't merged in here.");
+      this.mergedAway.delete(other);
+      shipment.merged = shipment.merged.filter((m) => m.id !== other);
+      this.shipmentList.push(back);
+    } else {
+      const taken = this.demoShipment(accountId, other);
+      if (!taken.merged) throw new BackendError("invalid_input", "That can't be merged.");
+      this.mergedAway.set(other, taken);
+      this.shipmentList = this.shipmentList.filter((s) => s !== taken);
+      const { carrier, number, trackingUrl, merchant, orderRef } = taken;
+      shipment.merged.push({ id: other, carrier, number, trackingUrl, merchant, orderRef });
+    }
+    shipment.updated = new Date().toISOString();
     this.emit({ type: "shipments:changed" });
+  }
+
+  async deleteShipment(accountId: string, id: string, ignoreSenders = false) {
+    await wait(60);
+    const shipment = this.demoShipment(accountId, id);
+    this.shipmentList = this.shipmentList.filter((s) => !(s.accountId === accountId && s.id === id));
+    if (ignoreSenders && shipment.merged)
+      this.ignoredSenders.push({ id: `demo-ignored-${Date.now()}`, sender: "versand@shop.example" });
+    this.emit({ type: "shipments:changed" });
+  }
+
+  async shipmentIgnored(accountId: string, remove: string[] = []) {
+    await wait(60);
+    this.serverOnly(accountId);
+    this.ignoredSenders = this.ignoredSenders.filter((s) => !remove.includes(s.id));
+    return [...this.ignoredSenders];
   }
 
   async maskedAddresses(accountId: string) {

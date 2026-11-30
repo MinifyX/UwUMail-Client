@@ -15,6 +15,7 @@ export function demoShipments(accountId: string, now: Date = new Date()): Shipme
     hidden: false,
     emailIds: [],
     expected: null,
+    merged: [],
   };
   return [
     {

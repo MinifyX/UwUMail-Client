@@ -87,6 +87,7 @@ import type {
   SenderPicture,
   SenderPictureLookup,
   ServerAccountFeatures,
+  IgnoredSender,
   Shipment,
   ShipmentAccount,
   ShipmentInput,
@@ -383,7 +384,12 @@ export interface Backend {
   markShipment(accountId: string, id: string, at: string, status: ShipmentStatus, undo: boolean): Promise<void>;
   /** Asks the server to ask the carrier now; null when it did, else why not. */
   refreshShipment(accountId: string, id: string): Promise<ShipmentRefusal | null>;
-  deleteShipment(accountId: string, id: string): Promise<void>;
+  /** Puts parcel `other` into `id`, or takes it back out (`undo`); UwUMail servers from 0.40.0. */
+  mergeShipment(accountId: string, id: string, other: string, undo: boolean): Promise<void>;
+  /** `ignoreSenders`: its server makes no parcels from the senders' mail any more. */
+  deleteShipment(accountId: string, id: string, ignoreSenders?: boolean): Promise<void>;
+  /** The senders whose mail makes no parcel, after taking `remove` off the list. */
+  shipmentIgnored(accountId: string, remove?: string[]): Promise<IgnoredSender[]>;
   /** Every masked address of the mailbox, deleted ones included, newest first. */
   maskedAddresses(accountId: string): Promise<MaskedAddress[]>;
   /** Makes one by hand; it is `enabled` at once. */

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Shipment } from "@/backend/types";
-import { dayOf, groupShipments, markable, markNow, shipmentOfMail, shipmentsAvailable, stepOf } from "./shipments";
+import {
+  dayOf,
+  groupShipments,
+  markable,
+  markNow,
+  mergeCandidates,
+  shipmentOfMail,
+  shipmentsAvailable,
+  stepOf,
+} from "./shipments";
 
 const now = new Date(2026, 10, 14, 9, 0);
 const at = (days: number) => new Date(now.getTime() + days * 86_400_000).toISOString();
@@ -87,4 +96,14 @@ describe("marking by hand", () => {
     expect(markable("delivered")).toEqual(["readyForPickup", "deliveryFailed", "returned", "cancelled"]);
     expect(markNow()).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
   });
+});
+
+describe("mergeCandidates", () => {
+  it("offers the mailbox's other parcels where its server merges", () => {
+    const one = parcel("a", { merged: [] });
+    const all = [one, parcel("b", { merged: [] }), parcel("c", { accountId: "other", merged: [] }), parcel("d", {})];
+    expect(mergeCandidates(one, all).map((s) => s.id)).toEqual(["b"]);
+  });
+  it("offers nothing where the server can't merge", () =>
+    expect(mergeCandidates(parcel("a", {}), [parcel("b", { merged: [] })])).toEqual([]));
 });

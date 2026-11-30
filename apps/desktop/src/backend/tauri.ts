@@ -103,6 +103,7 @@ import type {
   ProfilePicture,
   ProfilePicturePatch,
   ServerAccountFeatures,
+  IgnoredSender,
   Shipment,
   ShipmentAccount,
   ShipmentInput,
@@ -649,8 +650,16 @@ export class TauriBackend implements Backend {
     return call<ShipmentRefusal | null>("refresh_shipment", { accountId, id });
   }
 
-  deleteShipment(accountId: string, id: string) {
-    return call<void>("delete_shipment", { accountId, id });
+  mergeShipment(accountId: string, id: string, other: string, undo: boolean) {
+    return call<void>("merge_shipment", { accountId, id, other, undo });
+  }
+
+  deleteShipment(accountId: string, id: string, ignoreSenders = false) {
+    return call<void>("delete_shipment", { accountId, id, ignoreSenders });
+  }
+
+  shipmentIgnored(accountId: string, remove: string[] = []) {
+    return call<IgnoredSender[]>("shipment_ignored", { accountId, remove });
   }
 
   maskedAddresses(accountId: string) {
