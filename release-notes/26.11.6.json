@@ -1,5 +1,0 @@
-{
-  "de": "- Linux-Updatesinstallation ohne Passwortabfrage: ein signierter, eng begrenzter polkit-Helfer installiert nur die von UUMail selbst heruntergeladenen und geprüften .deb-Updates.",
-  "en": "- Password-free Linux updates: a signed, narrowly-scoped polkit helper installs only the .deb updates that UUMail downloaded and verified itself.",
-  "zh": "- Linux 自动更新不再弹窗要管理员密码：随 .deb 安装一个受限的 polkit 助手，只安装 UUMail 自己下载并验签过的更新包。"
-}

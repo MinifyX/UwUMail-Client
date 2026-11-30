@@ -52,7 +52,7 @@ sudo apt install ./UUMail-linux-amd64.deb      # ARM：UUMail-linux-arm64.deb
 ```
 
 
-两种方式都会为电脑上的所有账户安装 UUMail，软件包名为 `uumail`（程序为 `/usr/bin/uumail-desktop`，菜单项显示为 UUMail）。它们会自动更新：当新版本就绪后，"立即重启"会通过随包安装的签名校验助手静默安装更新（polkit 规则只允许这个助手安装 UUMail 自己下载并验签过的 `.deb`，不会弹窗要管理员密码）。卸载时使用 `sudo apt remove uumail` 或 `sudo dnf remove uumail`。
+两种方式都会为电脑上的所有账户安装 UUMail，软件包名为 `uumail`（程序为 `/usr/bin/uumail-desktop`，菜单项显示为 UUMail）。它们会自动更新：当新版本就绪后，"立即重启"会通过 `pkexec` 安装更新，此时会要求输入管理员密码。卸载时使用 `sudo apt remove uumail` 或 `sudo dnf remove uumail`。
 
 
 

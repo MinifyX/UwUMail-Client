@@ -199,18 +199,7 @@ const PACKAGE_CONFIG = {
   productName: "uumail",
   bundle: {
     linux: {
-      deb: {
-        desktopTemplate: join(root, "apps/desktop/src-tauri/linux/uumail.desktop"),
-        section: "mail",
-        depends: ["libwebkit2gtk-4.1-0", "libayatana-appindicator3-1", "policykit-1"],
-        files: {
-          "/usr/libexec/uumail-update-helper": join(root, "target/uumail-update-helper"),
-          "/usr/share/polkit-1/actions/uumail-update.rules": join(
-            root,
-            "apps/desktop/src-tauri/linux/uumail-update.rules",
-          ),
-        },
-      },
+      deb: { desktopTemplate: join(root, "apps/desktop/src-tauri/linux/uumail.desktop"), section: "mail" },
       rpm: { desktopTemplate: join(root, "apps/desktop/src-tauri/linux/uumail.desktop") },
     },
   },
@@ -291,14 +280,6 @@ function buildLinux() {
   exec("tar", ["--owner=0", "--group=0", "--numeric-owner", "-czf", portable, "-C", stage, "UUMail"]);
   rmSync(stage, { recursive: true, force: true });
   rmSync(work, { recursive: true, force: true });
-
-  console.log(`\n▸ Building the signed-update helper`);
-  const hostTarget = process.arch === "arm64" ? "aarch64-unknown-linux-gnu" : "x86_64-unknown-linux-gnu";
-  run(`cargo build -p uumail-update-helper --release --target ${hostTarget} --locked`);
-  copyFileSync(
-    join(root, "target", hostTarget, "release", "uumail-update-helper"),
-    join(root, "target", "uumail-update-helper"),
-  );
 
   console.log(`\n▸ Building the .deb and .rpm`);
   exec("pnpm", [
