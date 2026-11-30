@@ -12,7 +12,7 @@ use chrono::{DateTime, Utc};
 use super::*;
 use crate::jmap::ShipmentsBy;
 use crate::jmap_shipments;
-use crate::shipments::{self, NOTIFIED, Shipment, ShipmentAccount, ShipmentNotice};
+use crate::shipments::{self, IgnoredSender, NOTIFIED, Shipment, ShipmentAccount, ShipmentNotice};
 
 /// How long one server may take to list its shipments.
 const LIST_WAIT: Duration = Duration::from_secs(8);
@@ -189,10 +189,22 @@ impl Engine {
         Ok(refused)
     }
 
-    pub async fn delete_shipment(&self, account_id: &str, id: &str) -> Result<()> {
+    /// Puts parcel `other` into `id`, or takes it back out (`undo`); only UwUMail servers can.
+    pub async fn merge_shipment(&self, account_id: &str, id: &str, other: &str, undo: bool) -> Result<()> {
+        let account = self.inner.store.account(account_id)?;
+        let Source::Server(client) = self.inner.shipments_source(account_id, account.protocol).await else {
+            return Err(Error::not_supported("Only a UwUMail server merges parcels."));
+        };
+        jmap_shipments::merge(&client, id, other, undo).await?;
+        self.inner.emit(EngineEvent::ShipmentsChanged { notices: Vec::new() });
+        Ok(())
+    }
+
+    /// Deletes one; `ignore_senders` asks its UwUMail server to make no parcels from its senders.
+    pub async fn delete_shipment(&self, account_id: &str, id: &str, ignore_senders: bool) -> Result<()> {
         let account = self.inner.store.account(account_id)?;
         match self.inner.shipments_source(account_id, account.protocol).await {
-            Source::Server(client) => jmap_shipments::destroy(&client, id).await?,
+            Source::Server(client) => jmap_shipments::destroy(&client, id, ignore_senders).await?,
             Source::Off => return Err(off()),
             Source::Local => self.inner.change_local(account_id, |list| {
                 let before = list.len();
@@ -202,6 +214,16 @@ impl Engine {
         }
         self.inner.emit(EngineEvent::ShipmentsChanged { notices: Vec::new() });
         Ok(())
+    }
+
+    /// The senders whose mail makes no parcel on the mailbox's UwUMail server, after taking
+    /// `remove` off the list. Never for shared mailboxes (the server's list is the owner's).
+    pub async fn ignored_shipment_senders(&self, account_id: &str, remove: &[String]) -> Result<Vec<IgnoredSender>> {
+        let account = self.inner.store.account(account_id)?;
+        let Source::Server(client) = self.inner.shipments_source(account_id, account.protocol).await else {
+            return Err(Error::not_supported("Only a UwUMail server ignores senders."));
+        };
+        jmap_shipments::ignored(&client, remove).await
     }
 
     /// Looks for shipments in new inbox mail of a mailbox whose server keeps none.
@@ -280,7 +302,10 @@ impl Inner {
     fn with_local_email_ids(&self, account_id: &str, mut list: Vec<Shipment>) -> Vec<Shipment> {
         for shipment in &mut list {
             shipment.account_id = account_id.to_owned();
-            let local = self.store.ids_by_remote(account_id, &shipment.email_ids).unwrap_or_default();
+            // An event's mail can be one the shipment's own list doesn't name (a merged parcel's).
+            let mut remote = shipment.email_ids.clone();
+            remote.extend(shipment.events.iter().filter_map(|event| event.email_id.clone()));
+            let local = self.store.ids_by_remote(account_id, &remote).unwrap_or_default();
             shipment.email_ids = shipment.email_ids.iter().filter_map(|remote| local.get(remote).cloned()).collect();
             for event in &mut shipment.events {
                 event.email_id = event.email_id.as_ref().and_then(|remote| local.get(remote).cloned());
@@ -528,8 +553,8 @@ Message-ID: <{uid}@dhl.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r
         assert_eq!(engine.shipments(true).await.unwrap()[0].title.as_deref(), Some("Schuhe"));
         let added = engine.create_shipment("acc", "ups", "1Z 999", None).await.unwrap();
         assert!(engine.create_shipment("acc", "ups", "1z999", None).await.is_err());
-        engine.delete_shipment("acc", &added).await.unwrap();
-        engine.delete_shipment("acc", &id).await.unwrap();
+        engine.delete_shipment("acc", &added, false).await.unwrap();
+        engine.delete_shipment("acc", &id, true).await.unwrap();
         assert!(engine.shipments(true).await.unwrap().is_empty());
     }
 }

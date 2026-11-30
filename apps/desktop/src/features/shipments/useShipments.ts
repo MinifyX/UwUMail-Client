@@ -37,6 +37,12 @@ export function showShipment(shipment: Shipment) {
   useUi.getState().setSection("shipments");
 }
 
+/** Mailboxes whose server refused a merge (older than UwUMail-Server 0.40.0): no more offers. */
+export const useMergeRefused = create<{ accounts: string[]; refuse: (accountId: string) => void }>()((set) => ({
+  accounts: [],
+  refuse: (accountId) => set((s) => ({ accounts: [...s.accounts, accountId] })),
+}));
+
 /** What went wrong, in the reader's language. */
 export function shipmentErrorText(error: unknown): string {
   const code = error instanceof BackendError ? error.code : "internal";
@@ -93,9 +99,29 @@ export function useShipmentActions() {
         toast(shipmentErrorText(error), "error");
       }
     },
-    remove: async (shipment: Shipment) => {
-      if (await run(() => backend().deleteShipment(shipment.accountId, shipment.id))) {
-        toast(translate("shipments.toast.deleted"), "success");
+    /** Puts `other` into `shipment`; a server that can't is asked no more. */
+    merge: async (shipment: Shipment, other: Shipment) => {
+      try {
+        await backend().mergeShipment(shipment.accountId, shipment.id, other.id, false);
+      } catch (error) {
+        if (error instanceof BackendError && error.code === "invalid_input") {
+          useMergeRefused.getState().refuse(shipment.accountId);
+          toast(translate("shipments.error.mergeRefused"), "error");
+        } else toast(shipmentErrorText(error), "error");
+        return;
+      }
+      await refresh();
+      toast(translate("shipments.toast.merged"), "success");
+    },
+    unmerge: async (shipment: Shipment, otherId: string) => {
+      if (await run(() => backend().mergeShipment(shipment.accountId, shipment.id, otherId, true))) {
+        toast(translate("shipments.toast.unmerged"), "success");
+      }
+    },
+    /** `notParcel`: its server won't make a card from this parcel's mail again (0.40.0 and later). */
+    remove: async (shipment: Shipment, notParcel = false, ignoreSenders = false) => {
+      if (await run(() => backend().deleteShipment(shipment.accountId, shipment.id, ignoreSenders))) {
+        toast(translate(notParcel ? "shipments.toast.notParcel" : "shipments.toast.deleted"), "success");
       }
     },
   };

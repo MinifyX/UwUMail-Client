@@ -24,9 +24,25 @@ import { useIsPhone } from "@/lib/device";
 import { sinceText } from "@/lib/format";
 import { openExternal } from "@/lib/platform";
 import { useVisibleAccounts } from "@/lib/queries";
-import { dayOf, finishedAt, groupShipments, isActive, markable, shipmentKey, STEPS, stepOf } from "@/lib/shipments";
+import {
+  dayOf,
+  finishedAt,
+  groupShipments,
+  isActive,
+  markable,
+  mergeCandidates,
+  shipmentKey,
+  STEPS,
+  stepOf,
+} from "@/lib/shipments";
 import { useUi } from "@/state/ui";
-import { useHiddenShipments, useShipmentActions, useShipmentFocus, useShipments } from "./useShipments";
+import {
+  useHiddenShipments,
+  useMergeRefused,
+  useShipmentActions,
+  useShipmentFocus,
+  useShipments,
+} from "./useShipments";
 
 type T = ReturnType<typeof useT>["t"];
 
@@ -63,7 +79,15 @@ function sourceText(event: ShipmentEvent, t: T): string {
   if (event.source === "mail") return t("shipments.source.mail");
   if (event.source === "ai") return t("shipments.source.ai");
   if (event.source === "carrier") return t("shipments.source.carrier");
-  return event.clientName ?? t("shipments.source.client");
+  return event.clientName
+    ? t("shipments.source.clientNamed", { name: event.clientName })
+    : t("shipments.source.client");
+}
+
+function openMail(id: string) {
+  const ui = useUi.getState();
+  ui.setSection("mail");
+  ui.selectThread(`m:${id}`);
 }
 
 const cardTitle = (shipment: Shipment, t: T) =>
@@ -217,6 +241,13 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
   const headingId = useId();
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [ignoreSenders, setIgnoreSenders] = useState(false);
+  const [merging, setMerging] = useState(false);
+  const { data: all = [] } = useShipments();
+  const refused = useMergeRefused((s) => s.accounts.includes(shipment.accountId));
+  const candidates = refused ? [] : mergeCandidates(shipment, all);
+  // Only a server that knows `merged` (0.40.0 and later) remembers "Not a parcel".
+  const notParcel = shipment.merged != null;
   const [lookingUp, setLookingUp] = useState(false);
   const active = isActive(shipment);
   const latest = shipment.events.at(-1);
@@ -324,12 +355,69 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
                   <time dateTime={event.at}>
                     {new Date(event.at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}
                   </time>{" "}
-                  · {t("shipments.via", { source: sourceText(event, t) })}
+                  · {sourceText(event, t)}
+                  {event.emailId && (event.source === "mail" || event.source === "ai") && (
+                    <>
+                      {" · "}
+                      <button
+                        type="button"
+                        className="rounded-control underline hover:text-ink focus-visible:shadow-focus focus-visible:outline-hidden"
+                        onClick={() => openMail(event.emailId!)}
+                      >
+                        {t("shipments.openMail")}
+                      </button>
+                    </>
+                  )}
                 </p>
               </li>
             ))}
           </ol>
         </details>
+      )}
+
+      {shipment.merged && shipment.merged.length > 0 && (
+        <section className="text-meta" aria-label={t("shipments.merged")}>
+          <p className="font-semibold text-muted">{t("shipments.merged")}</p>
+          <ul className="mt-1 flex flex-col gap-1.5 border-l border-hairline pl-3">
+            {shipment.merged.map((part) => {
+              const name = [t(`shipments.carrier.${part.carrier}`), part.number].filter(Boolean).join(" ");
+              const extra = [part.merchant, part.orderRef && t("shipments.order", { ref: part.orderRef })].filter(
+                Boolean,
+              );
+              return (
+                <li key={part.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="min-w-0 flex-1">
+                    <span className="block">
+                      {t(`shipments.carrier.${part.carrier}`)}{" "}
+                      {part.number &&
+                        (part.trackingUrl ? (
+                          <button
+                            type="button"
+                            className="selectable rounded-control font-mono underline hover:text-ink focus-visible:shadow-focus focus-visible:outline-hidden"
+                            onClick={() => void openExternal(part.trackingUrl!)}
+                          >
+                            {part.number}
+                            <span className="sr-only"> {t("shipments.inBrowser")}</span>
+                          </button>
+                        ) : (
+                          <span className="selectable font-mono">{part.number}</span>
+                        ))}
+                    </span>
+                    {extra.length > 0 && <span className="block text-caption text-muted">{extra.join(" · ")}</span>}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={t("shipments.unmergeLabel", { name })}
+                    onClick={() => void actions.unmerge(shipment, part.id)}
+                  >
+                    {t("shipments.unmerge")}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       <div className="-mb-1 flex flex-wrap items-center gap-2">
@@ -370,16 +458,7 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
           </Button>
         )}
         {mail && (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={ICONS.mail}
-            onClick={() => {
-              const ui = useUi.getState();
-              ui.setSection("mail");
-              ui.selectThread(`m:${mail}`);
-            }}
-          >
+          <Button size="sm" variant="ghost" icon={ICONS.mail} onClick={() => openMail(mail)}>
             {t("shipments.toMail")}
           </Button>
         )}
@@ -406,8 +485,17 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
             ...(shipment.hidden
               ? []
               : [{ label: t("shipments.hide"), icon: ICONS.hide, onSelect: () => void actions.hide(shipment) }]),
+            ...(candidates.length > 0 ? [{ label: t("shipments.merge"), onSelect: () => setMerging(true) }] : []),
             "separator",
-            { label: t("shipments.delete"), icon: ICONS.delete, danger: true, onSelect: () => setDeleting(true) },
+            {
+              label: t(notParcel ? "shipments.notParcel" : "shipments.delete"),
+              icon: ICONS.delete,
+              danger: true,
+              onSelect: () => {
+                setIgnoreSenders(false);
+                setDeleting(true);
+              },
+            },
           ]}
           trigger={(menu) => (
             <IconButton
@@ -427,7 +515,7 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
       <Dialog
         open={deleting}
         onClose={() => setDeleting(false)}
-        title={t("shipments.deleteTitle")}
+        title={t(notParcel ? "shipments.notParcelTitle" : "shipments.deleteTitle")}
         width="sm"
         tone="warning"
         footer={
@@ -439,15 +527,60 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
               variant="danger"
               onClick={() => {
                 setDeleting(false);
-                void actions.remove(shipment);
+                void actions.remove(shipment, notParcel, notParcel && ignoreSenders);
               }}
             >
-              {t("shipments.delete")}
+              {t(notParcel ? "shipments.notParcel" : "shipments.delete")}
             </Button>
           </>
         }
       >
-        <p className="text-reading">{t("shipments.deleteBody", { name: cardTitle(shipment, t) })}</p>
+        <p className="text-reading">
+          {t(notParcel ? "shipments.notParcelBody" : "shipments.deleteBody", { name: cardTitle(shipment, t) })}
+        </p>
+        {notParcel && (
+          <label className="mt-3 flex gap-2 text-reading">
+            <input
+              type="checkbox"
+              className="mt-1 size-4 shrink-0 accent-pink"
+              checked={ignoreSenders}
+              onChange={(event) => setIgnoreSenders(event.target.checked)}
+            />
+            {t("shipments.ignoreSenders")}
+          </label>
+        )}
+      </Dialog>
+      <Dialog
+        open={merging}
+        onClose={() => setMerging(false)}
+        title={t("shipments.mergeTitle")}
+        width="sm"
+        footer={
+          <Button variant="ghost" onClick={() => setMerging(false)}>
+            {t("common.cancel")}
+          </Button>
+        }
+      >
+        <p className="text-reading text-muted">{t("shipments.mergeBody", { name: cardTitle(shipment, t) })}</p>
+        <ul className="mt-3 flex flex-col gap-1">
+          {candidates.map((other) => (
+            <li key={other.id}>
+              <button
+                type="button"
+                className="w-full rounded-control px-3 py-2 text-left hover:bg-elevated focus-visible:shadow-focus focus-visible:outline-hidden"
+                onClick={() => {
+                  setMerging(false);
+                  void actions.merge(shipment, other);
+                }}
+              >
+                <span className="block truncate font-semibold">{cardTitle(other, t)}</span>
+                <span className="block truncate text-meta text-muted">
+                  {[t(`shipments.carrier.${other.carrier}`), other.number].filter(Boolean).join(" · ")}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </Dialog>
     </article>
   );

@@ -1443,7 +1443,11 @@
     "offConfirm": "All parcels already found for {{email}} are deleted on the server. New shipping mail is no longer recognized.",
     "failed": "Couldn't change parcel detection: {{reason}}",
     "offTitle": "Turn off parcel detection?",
-    "offAction": "Turn off and delete"
+    "offAction": "Turn off and delete",
+    "ignoredTitle": "Ignored senders",
+    "ignoredHint": "Mail from these senders isn't recognized as a parcel.",
+    "ignoredRemove": "Recognize parcels from {{sender}} again",
+    "ignoredRemoved": "{{sender}} is recognized again"
   },
   "cloudSignIn": {
     "hint": "Sign in again to see calendar and contacts. Mail keeps working either way.",
@@ -2623,12 +2627,13 @@
       "other": "Other carrier"
     },
     "source": {
-      "mail": "Mail",
-      "ai": "AI",
-      "client": "App",
-      "carrier": "Carrier"
+      "mail": "From an email",
+      "ai": "Read by the assistant",
+      "client": "By hand",
+      "clientNamed": "From {{name}}",
+      "carrier": "Checked with the carrier"
     },
-    "via": "via {{source}}",
+    "openMail": "Open mail",
     "finished": {
       "delivered": "Delivered: {{date}}",
       "returned": "Returned: {{date}}",
@@ -2653,6 +2658,16 @@
     "delete": "Delete",
     "deleteTitle": "Delete parcel?",
     "deleteBody": "“{{name}}” leaves the list and is no longer tracked.",
+    "notParcel": "Not a parcel",
+    "notParcelTitle": "Not a parcel?",
+    "notParcelBody": "“{{name}}” leaves the list. Mail about this shipment won't add a card again.",
+    "ignoreSenders": "Don't show anything from this sender as a parcel either",
+    "merge": "Merge with another parcel",
+    "mergeTitle": "Merge with …",
+    "mergeBody": "The parcel you pick becomes part of “{{name}}”, with its history. You can split it off again any time.",
+    "merged": "Merged",
+    "unmerge": "Split off",
+    "unmergeLabel": "Split off {{name}}",
     "actions": "Actions for {{name}}",
     "name": "Name",
     "nameHint": "Leave it empty to show the shop again.",
@@ -2664,6 +2679,9 @@
     "toast": {
       "hidden": "Parcel hidden",
       "deleted": "Parcel deleted",
+      "notParcel": "Removed as “Not a parcel”",
+      "merged": "Parcels merged",
+      "unmerged": "Parcel split off",
       "marked": "Marked as “{{status}}”",
       "lookedUp": "Checked with the carrier"
     },
@@ -2671,7 +2689,8 @@
       "invalid": "That doesn't fit. Check the tracking number, it may already be there.",
       "notFound": "That parcel no longer exists.",
       "connection": "No connection to the server. Try again in a moment.",
-      "generic": "That didn't work. Please try again."
+      "generic": "That didn't work. Please try again.",
+      "mergeRefused": "Your server can't merge these parcels."
     },
     "hiddenShow": "Show hidden ({{n}})",
     "hiddenHide": "Hide hidden parcels",

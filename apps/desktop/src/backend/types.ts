@@ -1812,6 +1812,24 @@ export interface Shipment {
   lookupError?: "notFound" | "unavailable" | "rateLimited" | null;
   /** Its server can ask the carrier now (`refreshShipment`). */
   refreshable?: boolean;
+  /** The parcels put into this one, oldest first; null or missing where its server can't merge. */
+  merged?: MergedShipment[] | null;
+}
+
+/** A parcel merged into another; its events are the other's now. */
+export interface MergedShipment {
+  id: string;
+  carrier: ShipmentCarrier;
+  number: string | null;
+  trackingUrl: string | null;
+  merchant: string | null;
+  orderRef: string | null;
+}
+
+/** A sender whose mail makes no parcel any more. */
+export interface IgnoredSender {
+  id: string;
+  sender: string;
 }
 
 /** Why the server asked no carrier just now. */
