@@ -3,7 +3,7 @@
 每次发布前，对上次发布标签以来的改动做一次安全审查，结果写入本目录：
 
 ```
-docs/security-audit/<version>.md     例如 v0.12.2.md
+docs/security-audit/<version>.md     例如 v26.11.1.md
 ```
 
 ## 谁来审查
@@ -30,5 +30,5 @@ docs/security-audit/<version>.md     例如 v0.12.2.md
 ## 发版流程
 
 1. 版本与 release notes 准备好之后、打 tag 之前完成审查，报告与版本一起提交到 `main`
-2. 报告文件名用完整版本号（含 `v`），例如 `v0.12.2.md`
+2. 报告文件名用完整版本号（含 `v`），例如 `v26.11.1.md`
 3. 若发现 Critical/High，先修复再发版；Medium 尽量修复；Low/Info 可记录为可接受风险
