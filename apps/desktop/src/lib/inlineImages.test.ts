@@ -16,7 +16,7 @@ describe("embedded images", () => {
   });
 
   it("compares ids without brackets and case", () => {
-    expect(normalizeContentId(" <Img1.ABC@uwumail> ")).toBe("img1.abc@uwumail");
+    expect(normalizeContentId(" <Img1.ABC@uumail> ")).toBe("img1.abc@uumail");
   });
 
   it("only swaps addresses that load pictures, never link targets (RD-1)", () => {

@@ -15,7 +15,7 @@ import {
   type LabelOverlap,
   type LabelRules,
 } from "@/backend/types";
-import { NyuThinking } from "@/components/nyu/NyuThinking";
+import { SiaoUThinking } from "@/components/siaou/SiaoUThinking";
 import { useT } from "@/i18n";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
@@ -154,7 +154,7 @@ export function LabelSettings({ options }: { options: AssistOptions }) {
               size="sm"
               icon={ICONS.ai}
               busy={applying}
-              busyIndicator={<NyuThinking size="sm" fallback={<Spinner />} />}
+              busyIndicator={<SiaoUThinking size="sm" fallback={<Spinner />} />}
               onClick={() => void applyNow()}
             >
               {t("assist.labels.apply")}
@@ -628,7 +628,7 @@ function LabelAutomatic({ label }: { label: AssistLabel }) {
   return <p className="mt-0.5 text-[11.5px] break-words text-faint">{[count, ...parts].filter(Boolean).join(" · ")}</p>;
 }
 
-/** Examples the classifier needs before it puts a label on (docs/labels.md of UwUMail Server). */
+/** Examples the classifier needs before it puts a label on (docs/labels.md of UUMail Server). */
 const CLASSIFIER_MIN = 15;
 
 const FIELDS: LabelConditionField[] = ["from", "subject", "text", "hasAttachment"];

@@ -6,16 +6,16 @@
 import type { Anchor } from "../calendar/state";
 
 /** How a found date looks in the mail: a quiet dotted line, a tint when pointed at or focused. */
-export const DATE_STYLE = `.uwu-date{text-decoration:underline dotted 1.5px;text-decoration-color:#ff4d8d;text-underline-offset:3px;cursor:pointer;border-radius:3px}
-.uwu-date:hover,.uwu-date:focus-visible{background:rgba(255,77,141,.16);outline:none}
-.uwu-date:focus-visible{box-shadow:0 0 0 2px #ff4d8d}`;
+export const DATE_STYLE = `.uumail-date{text-decoration:underline dotted 1.5px;text-decoration-color:#ff4d8d;text-underline-offset:3px;cursor:pointer;border-radius:3px}
+.uumail-date:hover,.uumail-date:focus-visible{background:rgba(255,77,141,.16);outline:none}
+.uumail-date:focus-visible{box-shadow:0 0 0 2px #ff4d8d}`;
 
 /** A found date was clicked or pressed (its mark's index), or somewhere else in the mail (null). */
 export type DateReport = (index: number | null, anchor: Anchor) => void;
 
 /**
  * Clicks and Enter/Space on the found dates, reported with where the date sits on the page. Only
- * the marks the app inserted carry `data-uwu-date` (lib/dates strips a mail's own).
+ * the marks the app inserted carry `data-uumail-date` (lib/dates strips a mail's own).
  */
 export function watchDates(frame: HTMLIFrameElement, doc: Document, report: DateReport): void {
   const anchorOf = (element: Element): Anchor => {
@@ -25,10 +25,10 @@ export function watchDates(frame: HTMLIFrameElement, doc: Document, report: Date
   };
   const dateOf = (target: EventTarget | null) =>
     typeof (target as Element | null)?.closest === "function"
-      ? (target as Element).closest<HTMLElement>("[data-uwu-date]")
+      ? (target as Element).closest<HTMLElement>("[data-uumail-date]")
       : null;
   const activate = (date: HTMLElement) => {
-    const index = Number(date.dataset.uwuDate);
+    const index = Number(date.dataset.uumailDate);
     if (Number.isInteger(index)) report(index, anchorOf(date));
   };
   doc.addEventListener("click", (event) => {

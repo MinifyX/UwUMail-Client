@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Button, Icon, IconButton, type IconProps, ICONS, Segmented, Select, Toggle, Wordmark } from "@uwusuite/design";
+import { Button, Icon, IconButton, type IconProps, ICONS, Segmented, Select, Toggle } from "@uwusuite/design";
 import { AssistantSettings } from "../assist/settings/AssistantSettings";
 import { LabelsSettings } from "../labels/LabelsSettings";
 import { useAssistScopes } from "../assist/useAssist";
@@ -12,6 +12,7 @@ import type { Account, Protocol } from "@/backend/types";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { LogoSymbol } from "@/components/ui/Logo";
+import { UUMailWordmark } from "@/components/ui/UUMailMark";
 import { i18n, useT } from "@/i18n";
 import { useIsPhone } from "@/lib/device";
 import { openLinkNow } from "@/state/links";
@@ -39,7 +40,7 @@ import { nestAccounts, takesSharedMailboxes, useSharedMailboxes } from "@/state/
 import { accountAddress, hiddenFromUnified } from "@/lib/arrangement";
 import { moveAccount, setHiddenFromUnified, topLevel } from "@/state/arrangement";
 import { searchSharedMailboxes } from "../accounts/SharedMailboxDialogs";
-import { signInAgain, UwumailSignInAgainHint } from "../accounts/SignInAgain";
+import { signInAgain, UumailSignInAgainHint } from "../accounts/SignInAgain";
 import { AccountName } from "./AccountName";
 import { AccountCalendar } from "./AccountCalendar";
 import { AccountContacts } from "./AccountContacts";
@@ -54,6 +55,8 @@ import { Writing } from "./Writing";
 import { useUi, type SettingsSection } from "@/state/ui";
 import { FontPicker, SenderFontsSetting } from "./FontPicker";
 import { WorkspacePicker, WorkspaceSettings } from "../workspaces/WorkspaceSettings";
+import { PgpKeySettings } from "./PgpKeySettings";
+import { VacationSettings } from "./VacationSettings";
 
 const PROTOCOL_NAMES: Record<Protocol, string> = { imap: "IMAP", jmap: "JMAP" };
 
@@ -63,10 +66,12 @@ const SECTIONS: { id: SettingsSection; icon: IconProps["icon"]; phoneOnly?: bool
   { id: "compose", icon: ICONS.compose },
   { id: "profile", icon: ICONS.profile },
   { id: "rules", icon: ICONS.rules },
+  { id: "vacation", icon: ICONS.travelMode },
   { id: "masked", icon: ICONS.maskedAddress },
   { id: "labels", icon: ICONS.labels },
   { id: "assistant", icon: ICONS.ai },
   { id: "security", icon: ICONS.locked, phoneOnly: true },
+  { id: "pgp", icon: ICONS.locked },
   { id: "accounts", icon: ICONS.account },
   { id: "about", icon: ICONS.info },
 ];
@@ -140,7 +145,7 @@ function Appearance() {
           ]}
         />
       </Row>
-      <Row label={t("settings.nyuAnimations")} description={t("settings.nyuAnimationsDesc")}>
+      <Row label={t("settings.nyuAnimations")} description={t("settings.siaouAnimationsDesc")}>
         <Segmented
           label={t("settings.nyuAnimations")}
           value={settings.nyuAnimations}
@@ -172,6 +177,8 @@ function Appearance() {
           <option value="system">{t("language.system")}</option>
           <option value="de">{t("language.de")}</option>
           <option value="en">{t("language.en")}</option>
+          <option value="zh-CN">简体中文</option>
+          <option value="zh-TW">繁體中文</option>
         </Select>
       </Row>
     </>
@@ -296,7 +303,7 @@ function Reading() {
   const settings = useSettings();
   const phone = useIsPhone();
   const client = useQueryClient();
-  // Shared with the UnifiedPush setting: whether UwUMail still keeps its lasting notification.
+  // Shared with the UnifiedPush setting: whether UUMail still keeps its lasting notification.
   const { data: pushStatus } = useQuery({
     queryKey: PUSH_STATUS_KEY,
     queryFn: () => mobile.pushStatus(),
@@ -551,7 +558,7 @@ function Accounts() {
                 </Button>
               </div>
               {account.auth === "password" && account.status.state === "error" && (
-                <UwumailSignInAgainHint account={account} />
+                <UumailSignInAgainHint account={account} />
               )}
               {accounts.length > 1 && (
                 <div className="basis-full border-t border-hairline pt-2.5">
@@ -716,7 +723,7 @@ function UpdateSettings() {
 }
 
 /** PRIVACY.md, as published on the website. */
-const PRIVACY_POLICY = "https://uwu.minifyx.de/uwumail/privacy";
+const PRIVACY_POLICY = "https://uwu.leisurelinux.cc/uumail/privacy";
 
 function About() {
   const { t } = useT();
@@ -725,11 +732,12 @@ function About() {
   const updates = useUpdatesInApp();
   return (
     <div className="flex flex-col items-center gap-4 py-8 text-center">
-      <LogoSymbol className="h-20 w-auto" title="UwUMail" />
+      <LogoSymbol className="h-20 w-auto" title="UUMail" />
       <div>
         <p className="text-[20px]">
-          <Wordmark product="Mail" />
+          <UUMailWordmark />
         </p>
+        <p className="text-[13px] font-medium text-muted">悠邮 · Leisure Mail</p>
         <p className="text-[13px] text-muted">{t("settings.version", { version: pkg.version })}</p>
       </div>
       <p className="max-w-[360px] text-[13px] text-muted">{t("settings.license")}</p>
@@ -740,7 +748,10 @@ function About() {
       )}
       {updates && <UpdateSettings />}
       <div className="flex flex-wrap justify-center gap-2">
-        <Button icon={ICONS.openExternal} onClick={() => void openLinkNow("https://github.com/MinifyX/UwUMail-Client")}>
+        <Button
+          icon={ICONS.openExternal}
+          onClick={() => void openLinkNow("https://github.com/LeisureLinux/UUMail-Client")}
+        >
           {t("settings.source")}
         </Button>
         <Button icon={ICONS.openExternal} onClick={() => void openLinkNow(PRIVACY_POLICY)}>
@@ -760,7 +771,7 @@ export function useSettingsSections() {
   const { data: rulesAccounts = [] } = useMailRulesAccounts();
   // The AI assistant only where one can be set up: a server's, or this device's for other mailboxes.
   const { data: assistScopes = [] } = useAssistScopes();
-  // Masked addresses and the profile picture only for mailboxes on a UwUMail server that has them.
+  // Masked addresses and the profile picture only for mailboxes on a UUMail server that has them.
   const maskedAccounts = useServerAccounts("masked");
   const profileAccounts = useServerAccounts("profile");
   const sections = SECTIONS.filter(
@@ -781,6 +792,7 @@ export function SettingsSectionBody({ section }: { section: SettingsSection }) {
       {section === "appearance" && <Appearance />}
       {section === "mail" && <Reading />}
       {section === "compose" && <Writing />}
+      {section === "vacation" && <VacationSettings />}
       {section === "rules" && (
         <Suspense fallback={null}>
           <MailRules />
@@ -789,6 +801,7 @@ export function SettingsSectionBody({ section }: { section: SettingsSection }) {
       {section === "labels" && <LabelsSettings />}
       {section === "assistant" && <AssistantSettings />}
       {section === "security" && <Security />}
+      {section === "pgp" && <PgpKeySettings />}
       {section === "accounts" && <Accounts />}
       {section === "profile" && <ProfileSettings />}
       {section === "masked" && <MaskedSettings />}

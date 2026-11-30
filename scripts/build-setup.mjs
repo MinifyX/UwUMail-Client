@@ -1,21 +1,21 @@
-// Builds UwUMail for this system, under the names the release publishes:
+// Builds UUMail for this system, under the names the release publishes:
 //
-//   pnpm build:setup                                  Windows x64: UwUMail-windows-x64-setup.exe
-//   pnpm build:setup --target aarch64-pc-windows-msvc Windows on ARM: UwUMail-windows-arm64-setup.exe
+//   pnpm build:setup                                  Windows x64: UUMail-windows-x64-setup.exe
+//   pnpm build:setup --target aarch64-pc-windows-msvc Windows on ARM: UUMail-windows-arm64-setup.exe
 //   pnpm build:setup                                  macOS: one universal setup (Apple chip and Intel)
 //   pnpm build:setup                                  Linux x64 or arm64: packages, portable folder
 //
 // Without --target, Windows builds for the PC it runs on (an ARM PC makes the ARM setup).
 // Windows writes into target/release, as it always did. macOS and Linux write into target/setup:
 //
-//   UwUMail-macos-universal.dmg              the setup app to download
-//   UwUMail-update-macos-universal           the same setup program on its own, for updates
-//   UwUMail-linux-<x64|arm64>.deb / .rpm     Tauri's packages, installed system-wide
-//   UwUMail-linux-<x64|arm64>-portable.tar.gz  the unpacked AppImage in a folder, runs in place
-//   UwUMail-update-linux-x64.AppImage        the per-user Linux setup (x64 only), which UwUMail
+//   UUMail-macos-universal.dmg              the setup app to download
+//   UUMail-update-macos-universal           the same setup program on its own, for updates
+//   UUMail-linux-<x64|arm64>.deb / .rpm     Tauri's packages, installed system-wide
+//   UUMail-linux-<x64|arm64>-portable.tar.gz  the unpacked AppImage in a folder, runs in place
+//   UUMail-update-linux-x64.AppImage        the per-user Linux setup (x64 only), which UUMail
 //                                            installed by it downloads for its updates
 //
-// On Windows and macOS the download is UwUMail's own setup with the app packed inside. On Linux
+// On Windows and macOS the download is UUMail's own setup with the app packed inside. On Linux
 // new installs come from the .deb/.rpm (or the AUR, built from the .deb); the setup AppImage is
 // only still built so that copies it installed before keep updating.
 //
@@ -90,8 +90,8 @@ function signForUpdater(file, ...platforms) {
     const env = { TAURI_SIGNING_PRIVATE_KEY: signingKey, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: signingPassword };
     try {
       // pnpm is a .cmd on Windows, so it goes through the shell there, as the builds do.
-      if (process.platform === "win32") run(`pnpm --filter @uwumail/desktop exec tauri signer sign "${copy}"`, env);
-      else exec("pnpm", ["--filter", "@uwumail/desktop", "exec", "tauri", "signer", "sign", copy], { env });
+      if (process.platform === "win32") run(`pnpm --filter @uumail/desktop exec tauri signer sign "${copy}"`, env);
+      else exec("pnpm", ["--filter", "@uumail/desktop", "exec", "tauri", "signer", "sign", copy], { env });
     } finally {
       rmSync(copy, { force: true });
     }
@@ -112,19 +112,19 @@ function buildWindows() {
   const built = explicit ? join(targetDir, target, "release") : join(targetDir, "release");
   // pnpm is a .cmd on Windows, so these go through the shell; the target is one of the names above.
   const targetArg = explicit ? ` --target ${target}` : "";
-  console.log(`\n▸ Building UwUMail ${version} for ${target}`);
-  run(`pnpm --filter @uwumail/desktop tauri build --no-bundle${targetArg}`);
-  const app = join(built, "uwumail-desktop.exe");
+  console.log(`\n▸ Building UUMail ${version} for ${target}`);
+  run(`pnpm --filter @uumail/desktop tauri build --no-bundle${targetArg}`);
+  const app = join(built, "uumail-desktop.exe");
   if (!existsSync(app)) throw new Error(`Missing ${app}`);
 
   console.log("\n▸ Packing it into the setup");
-  run(`pnpm --filter @uwumail/setup tauri build --no-bundle${targetArg}`, { UWUMAIL_SETUP_PAYLOAD: app });
+  run(`pnpm --filter @uumail/setup tauri build --no-bundle${targetArg}`, { UUMAIL_SETUP_PAYLOAD: app });
 
   // Every Windows setup lands in target/release, as it always did.
   const release = join(targetDir, "release");
   mkdirSync(release, { recursive: true });
   const setup = join(release, updateAsset(platform));
-  copyFileSync(join(built, "uwumail-setup.exe"), setup);
+  copyFileSync(join(built, "uumail-setup.exe"), setup);
 
   signForUpdater(setup, platform);
   console.log(`\n✧ ${setup}`);
@@ -148,19 +148,19 @@ function buildMac() {
   const out = join(targetDir, "setup");
   mkdirSync(out, { recursive: true });
 
-  console.log(`\n▸ Building UwUMail ${version} for ${target}`);
-  rmSync(join(bundles, "UwUMail.app"), { recursive: true, force: true });
-  exec("pnpm", ["--filter", "@uwumail/desktop", "tauri", "build", "--bundles", "app", "--target", target]);
-  const app = join(bundles, "UwUMail.app");
+  console.log(`\n▸ Building UUMail ${version} for ${target}`);
+  rmSync(join(bundles, "UUMail.app"), { recursive: true, force: true });
+  exec("pnpm", ["--filter", "@uumail/desktop", "tauri", "build", "--bundles", "app", "--target", target]);
+  const app = join(bundles, "UUMail.app");
   if (!existsSync(app)) throw new Error(`Missing ${app}`);
   adHocSign(app);
 
   console.log("\n▸ Packing it into the setup");
-  rmSync(join(bundles, "UwUMail Setup.app"), { recursive: true, force: true });
-  exec("pnpm", ["--filter", "@uwumail/setup", "tauri", "build", "--bundles", "app", "--target", target], {
-    env: { UWUMAIL_SETUP_PAYLOAD: app },
+  rmSync(join(bundles, "UUMail Setup.app"), { recursive: true, force: true });
+  exec("pnpm", ["--filter", "@uumail/setup", "tauri", "build", "--bundles", "app", "--target", target], {
+    env: { UUMAIL_SETUP_PAYLOAD: app },
   });
-  const setupApp = join(bundles, "UwUMail Setup.app");
+  const setupApp = join(bundles, "UUMail Setup.app");
   if (!existsSync(setupApp)) throw new Error(`Missing ${setupApp}`);
   adHocSign(setupApp);
 
@@ -170,16 +170,16 @@ function buildMac() {
   const update = join(out, updateAsset("darwin-aarch64"));
   rmSync(update, { force: true });
   copyFileSync(join(setupApp, "Contents", "MacOS", program), update);
-  adHocSign(update, "app.uwumail.setup");
+  adHocSign(update, "app.uumail.setup");
 
   console.log("\n▸ Making the disk image");
   const stage = join(out, "dmg-universal");
   rmSync(stage, { recursive: true, force: true });
   mkdirSync(stage);
-  exec("ditto", [setupApp, join(stage, "UwUMail Setup.app")]);
-  const dmg = join(out, "UwUMail-macos-universal.dmg");
+  exec("ditto", [setupApp, join(stage, "UUMail Setup.app")]);
+  const dmg = join(out, "UUMail-macos-universal.dmg");
   rmSync(dmg, { force: true });
-  exec("hdiutil", ["create", "-volname", "UwUMail Setup", "-srcfolder", stage, "-format", "UDZO", "-ov", dmg]);
+  exec("hdiutil", ["create", "-volname", "UUMail Setup", "-srcfolder", stage, "-format", "UDZO", "-ov", dmg]);
   rmSync(stage, { recursive: true, force: true });
 
   // Installed apps on Apple chips and on Intel each expect their own name in the signature.
@@ -188,56 +188,56 @@ function buildMac() {
 }
 
 /** Linux processors: the name in the release files and the one Tauri's updater uses. */
-const LINUX_ARCHES = { x64: { label: "x64", arch: "x86_64" }, arm64: { label: "arm64", arch: "aarch64" } };
+const LINUX_ARCHES = { x64: { label: "amd64", arch: "x86_64" }, arm64: { label: "arm64", arch: "aarch64" } };
 
 /**
- * Tauri names the .deb/.rpm package after the product, in kebab case, which would turn "UwUMail"
- * into "uw-u-mail". Built as "uwumail" instead; the menu entry still says UwUMail. The package
- * name is what UwUMail asks dpkg and rpm about before updating itself (`PACKAGE` in updates.rs).
+ * Tauri names the .deb/.rpm package after the product, in kebab case, which would turn "UUMail"
+ * into "uw-u-mail". Built as "uumail" instead; the menu entry still says UUMail. The package
+ * name is what UUMail asks dpkg and rpm about before updating itself (`PACKAGE` in updates.rs).
  */
 const PACKAGE_CONFIG = {
-  productName: "uwumail",
+  productName: "uumail",
   bundle: {
     linux: {
-      deb: { desktopTemplate: join(root, "apps/desktop/src-tauri/linux/uwumail.desktop"), section: "mail" },
-      rpm: { desktopTemplate: join(root, "apps/desktop/src-tauri/linux/uwumail.desktop") },
+      deb: { desktopTemplate: join(root, "apps/desktop/src-tauri/linux/uumail.desktop"), section: "mail" },
+      rpm: { desktopTemplate: join(root, "apps/desktop/src-tauri/linux/uumail.desktop") },
     },
   },
 };
 
 /** How to start the portable folder; it sits next to AppRun. */
 const PORTABLE_LAUNCHER = `#!/bin/sh
-# Starts UwUMail from this folder. AppRun finds the libraries next to itself, so it is started by
+# Starts UUMail from this folder. AppRun finds the libraries next to itself, so it is started by
 # its real path, also when this script is reached through a link.
 here="$(dirname "$(readlink -f "$0")")"
 exec "$here/AppRun" "$@"
 `;
 
-const PORTABLE_README = `UwUMail ${version}, portable
+const PORTABLE_README = `UUMail ${version}, portable
 
 Runs from this folder without installing anything. Start it with
 
-    ./UwUMail/uwumail
+    ./UUMail/uumail
 
-(or ./UwUMail/AppRun). The folder can live anywhere, a USB stick too; mail
-and settings are kept in your home folder like for an installed UwUMail.
+(or ./UUMail/AppRun). The folder can live anywhere, a USB stick too; mail
+and settings are kept in your home folder like for an installed UUMail.
 
 This copy does not update itself. For updates, download the newest
-UwUMail-linux-<x64|arm64>-portable.tar.gz again, or install the .deb/.rpm
-(or uwumail-bin from the AUR), which update themselves:
-https://github.com/MinifyX/UwUMail-Client/releases/latest
+UUMail-linux-<x64|arm64>-portable.tar.gz again, or install the .deb/.rpm
+(or uumail-bin from the AUR), which update themselves:
+https://github.com/LeisureLinux/UUMail-Client/releases/latest
 `;
 
 function buildLinux() {
   const linux = LINUX_ARCHES[process.arch];
-  if (!linux) throw new Error(`There's no UwUMail for Linux on ${process.arch}.`);
+  if (!linux) throw new Error(`There's no UUMail for Linux on ${process.arch}.`);
   const bundleRoot = join(targetDir, "release", "bundle");
   const out = join(targetDir, "setup");
   mkdirSync(out, { recursive: true });
 
-  console.log(`\n▸ Building UwUMail ${version} (AppImage)`);
+  console.log(`\n▸ Building UUMail ${version} (AppImage)`);
   rmSync(bundleRoot, { recursive: true, force: true });
-  exec("pnpm", ["--filter", "@uwumail/desktop", "tauri", "build", "--bundles", "appimage"]);
+  exec("pnpm", ["--filter", "@uumail/desktop", "tauri", "build", "--bundles", "appimage"]);
   const appImageDir = join(bundleRoot, "appimage");
   const appImage = readdirSync(appImageDir).find((name) => name.endsWith(".AppImage"));
   if (!appImage) throw new Error(`No AppImage in ${appImageDir}`);
@@ -251,12 +251,12 @@ function buildLinux() {
   const appDir = join(work, "squashfs-root");
   if (!existsSync(join(appDir, "AppRun"))) throw new Error(`The unpacked AppImage has no AppRun: ${appDir}`);
 
-  if (linux.label === "x64") {
+  if (linux.arch === "x86_64") {
     // Only for the copies the per-user setup installed before: they update through it.
     console.log("\n▸ Packing it into the setup");
     rmSync(appImageDir, { recursive: true, force: true });
-    exec("pnpm", ["--filter", "@uwumail/setup", "tauri", "build", "--bundles", "appimage"], {
-      env: { UWUMAIL_SETUP_PAYLOAD: appDir },
+    exec("pnpm", ["--filter", "@uumail/setup", "tauri", "build", "--bundles", "appimage"], {
+      env: { UUMAIL_SETUP_PAYLOAD: appDir },
     });
     const setupImage = readdirSync(appImageDir).find((name) => name.endsWith(".AppImage"));
     if (!setupImage) throw new Error(`No setup AppImage in ${appImageDir}`);
@@ -266,25 +266,25 @@ function buildLinux() {
     signForUpdater(setup, "linux-x86_64");
   }
 
-  // One folder UwUMail/ that runs in place. tar, not zip, so modes and links stay.
+  // One folder UUMail/ that runs in place. tar, not zip, so modes and links stay.
   console.log("\n▸ Packing the portable folder");
   const stage = join(out, "portable");
   rmSync(stage, { recursive: true, force: true });
   mkdirSync(stage);
-  exec("mv", [appDir, join(stage, "UwUMail")]);
-  writeFileSync(join(stage, "UwUMail", "uwumail"), PORTABLE_LAUNCHER);
-  chmodSync(join(stage, "UwUMail", "uwumail"), 0o755);
-  writeFileSync(join(stage, "UwUMail", "README.txt"), PORTABLE_README);
-  const portable = join(out, `UwUMail-linux-${linux.label}-portable.tar.gz`);
+  exec("mv", [appDir, join(stage, "UUMail")]);
+  writeFileSync(join(stage, "UUMail", "uumail"), PORTABLE_LAUNCHER);
+  chmodSync(join(stage, "UUMail", "uumail"), 0o755);
+  writeFileSync(join(stage, "UUMail", "README.txt"), PORTABLE_README);
+  const portable = join(out, `UUMail-linux-${linux.label}-portable.tar.gz`);
   rmSync(portable, { force: true });
-  exec("tar", ["--owner=0", "--group=0", "--numeric-owner", "-czf", portable, "-C", stage, "UwUMail"]);
+  exec("tar", ["--owner=0", "--group=0", "--numeric-owner", "-czf", portable, "-C", stage, "UUMail"]);
   rmSync(stage, { recursive: true, force: true });
   rmSync(work, { recursive: true, force: true });
 
   console.log(`\n▸ Building the .deb and .rpm`);
   exec("pnpm", [
     "--filter",
-    "@uwumail/desktop",
+    "@uumail/desktop",
     "tauri",
     "build",
     "--bundles",
@@ -297,7 +297,7 @@ function buildLinux() {
     const dir = join(bundleRoot, kind);
     const built = readdirSync(dir).filter((name) => name.endsWith(`.${kind}`));
     if (built.length !== 1) throw new Error(`Expected one .${kind} in ${dir}, found: ${built.join(", ")}`);
-    const file = join(out, `UwUMail-linux-${linux.label}.${kind}`);
+    const file = join(out, `UUMail-linux-${linux.label}.${kind}`);
     rmSync(file, { force: true });
     copyFileSync(join(dir, built[0]), file);
     signForUpdater(file, `linux-${linux.arch}-${kind}`);
@@ -311,6 +311,6 @@ if (process.platform === "win32") buildWindows();
 else if (process.platform === "darwin") buildMac();
 else if (process.platform === "linux") buildLinux();
 else {
-  console.error(`There's no UwUMail setup for ${process.platform}.`);
+  console.error(`There's no UUMail setup for ${process.platform}.`);
   process.exit(1);
 }

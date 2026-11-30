@@ -1,19 +1,19 @@
-//! What a mailbox's UwUMail server keeps for the person (masked addresses, the own profile
+//! What a mailbox's UUMail server keeps for the person (masked addresses, the own profile
 //! picture, sharing calendars), and contact photos at Microsoft and Google. The engine does the
 //! work with the login it holds; these commands only hand it on.
 
 use tauri::State;
-use uwumail_core::engine::ServerAccountFeatures;
-use uwumail_core::jmap_backups::{BackupFilter, BackupPreview, BackupSearch, RestoreOutcome};
-use uwumail_core::jmap_masked::{MaskedAddress, MaskedInput, MaskedPatch};
-use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
-use uwumail_core::model::Person;
-use uwumail_core::shipments::{Shipment, ShipmentAccount};
-use uwumail_core::{Engine, Error};
+use uumail_core::engine::ServerAccountFeatures;
+use uumail_core::jmap_backups::{BackupFilter, BackupPreview, BackupSearch, RestoreOutcome};
+use uumail_core::jmap_masked::{MaskedAddress, MaskedInput, MaskedPatch};
+use uumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
+use uumail_core::model::Person;
+use uumail_core::shipments::{Shipment, ShipmentAccount};
+use uumail_core::{Engine, Error};
 
 type CommandResult<T> = Result<T, Error>;
 
-/// Per mailbox on a UwUMail server: masked addresses and profile picture, where it has them.
+/// Per mailbox on a UUMail server: masked addresses and profile picture, where it has them.
 #[tauri::command]
 pub async fn server_account_features(engine: State<'_, Engine>) -> CommandResult<Vec<ServerAccountFeatures>> {
     engine.server_account_features().await
@@ -124,20 +124,20 @@ pub fn rename_account(engine: State<'_, Engine>, account_id: String, name: Strin
     engine.rename_account(&account_id, &name)
 }
 
-/// Whether a password mailbox's server signs in with UwUMail (for signing in again that way).
+/// Whether a password mailbox's server signs in with UUMail (for signing in again that way).
 #[tauri::command]
-pub async fn uwumail_login_available(engine: State<'_, Engine>, account_id: String) -> CommandResult<bool> {
-    engine.uwumail_login_available(&account_id).await
+pub async fn uumail_login_available(engine: State<'_, Engine>, account_id: String) -> CommandResult<bool> {
+    engine.uumail_login_available(&account_id).await
 }
 
-/// Signs a mailbox in again with UwUMail: a new app password named `name` replaces its password.
+/// Signs a mailbox in again with UUMail: a new app password named `name` replaces its password.
 #[tauri::command]
-pub async fn uwumail_sign_in_again(
+pub async fn uumail_sign_in_again(
     engine: State<'_, Engine>,
     account_id: String,
     name: String,
-) -> CommandResult<uwumail_core::model::Account> {
-    engine.uwumail_sign_in_again(&account_id, &name).await
+) -> CommandResult<uumail_core::model::Account> {
+    engine.uumail_sign_in_again(&account_id, &name).await
 }
 
 /// What this computer is called, for naming its app password. `None` on phones, whose page knows

@@ -1,4 +1,5 @@
-import { Button, Icon, ICONS, Toggle, Wordmark } from "@uwusuite/design";
+import { Button, Icon, ICONS, Toggle } from "@uwusuite/design";
+import { UUMailWordmark } from "./components/UUMailMark";
 import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Info, type Options } from "./api";
@@ -9,7 +10,7 @@ import { fill, texts as t } from "./texts";
 type Screen = "loading" | "welcome" | "running" | "working" | "done" | "error" | "uninstall" | "goodbye";
 type Job = "install" | "update" | "uninstall";
 
-/** Long enough to see Nyu at work, even when copying takes a split second. */
+/** Long enough to see SiaoU at work, even when copying takes a split second. */
 const MIN_WORKING_MS = 1800;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -85,7 +86,7 @@ function Window({
     <div className="setup-sparkles flex h-full flex-col">
       <header data-tauri-drag-region className="flex h-11 shrink-0 items-center gap-1 px-2">
         <span data-tauri-drag-region className="mr-auto pl-3">
-          <Wordmark product="Mail" shell="mail" className="text-body" />
+          <UUMailWordmark className="text-body" />
         </span>
         <button
           type="button"
@@ -457,7 +458,7 @@ export function App() {
             variant="quiet"
             onClick={() =>
               void (async () => {
-                // UwUMail closed itself for the update; bring the installed version back.
+                // UUMail closed itself for the update; bring the installed version back.
                 if (job === "update" && info.relaunch) await api.launchApp().catch(() => undefined);
                 await api.finish();
               })()

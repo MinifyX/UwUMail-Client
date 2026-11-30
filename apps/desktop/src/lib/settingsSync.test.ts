@@ -42,7 +42,7 @@ const base: SyncedSettings = {
   snoozes: {},
 };
 
-const signature = { email: "mini@uwumail.test", name: "Kurz", html: "<p>Mini</p>", forNew: true, forReplies: false };
+const signature = { email: "mini@uumail.test", name: "Kurz", html: "<p>Mini</p>", forNew: true, forReplies: false };
 
 describe("keys the server takes", () => {
   it("knows every choice and its values", () => {
@@ -115,14 +115,14 @@ describe("settings as keys", () => {
       theme: "dark",
       trustedSenders: ["@shop.example", "@localhost"],
       senderAppearance: { "news@shop.example": "light" },
-      linkDomains: ["uwumail.test"],
+      linkDomains: ["uumail.test"],
     });
     expect(values).toMatchObject({
       theme: "dark",
       undoSendSeconds: 10,
       "trustedSenders:@shop.example": true,
       "senderAppearance:news@shop.example": "light",
-      "linkDomains:uwumail.test": true,
+      "linkDomains:uumail.test": true,
     });
     // Nothing the server would refuse, so one odd entry never fails a whole write.
     expect(values).not.toHaveProperty(["trustedSenders:@localhost"]);
@@ -162,7 +162,7 @@ describe("settings as keys", () => {
       "trustedSenders:@b.example": true,
       "trustedSenders:@a.example": null,
       "senderAppearance:x@a.example": null,
-      "linkDomains:uwumail.test": true,
+      "linkDomains:uumail.test": true,
       "signature:abc": signature,
       language: null,
       colour: "pink",
@@ -172,7 +172,7 @@ describe("settings as keys", () => {
       // The entry the server never saw stays.
       trustedSenders: ["@localhost", "@b.example"],
       senderAppearance: {},
-      linkDomains: ["uwumail.test"],
+      linkDomains: ["uumail.test"],
     });
   });
 
@@ -291,30 +291,30 @@ describe("merging with the server", () => {
 });
 
 describe("arrangement of mailboxes and folders", () => {
-  const inbox = { account: "mini@uwumail.test", folder: "INBOX" };
-  const projects = { account: "mini@uwumail.test", folder: "Projekte/Ünïcode" };
+  const inbox = { account: "mini@uumail.test", folder: "INBOX" };
+  const projects = { account: "mini@uumail.test", folder: "Projekte/Ünïcode" };
 
   it("names folders by the start of a SHA-256 of address and path", () => {
-    expect(folderRefId(inbox)).toBe("312f4066a41e0e45");
-    expect(folderRefId(projects)).toBe("256ba3c7a0ede822");
+    expect(folderRefId(inbox)).toBe("794bdf2b42ccf35f");
+    expect(folderRefId(projects)).toBe("d5d2ccfc3424d1bd");
     // Longer than one block of the hash.
-    expect(folderRefId({ account: inbox.account, folder: "Archiv/".repeat(20) })).toBe("6c14943694dd13fa");
+    expect(folderRefId({ account: inbox.account, folder: "Archiv/".repeat(20) })).toBe("3e60bfd6ff090da2");
   });
 
   it("takes the keys in the server's shape", () => {
-    expect(isSyncable("unified.hidden:mini@uwumail.test", true)).toBe(true);
-    expect(isSyncable("unified.hidden:mini@uwumail.test", false)).toBe(false);
-    expect(isSyncable("unified.folders:312f4066a41e0e45", inbox)).toBe(true);
-    expect(isSyncable("folders.favorite:312f4066a41e0e45", { account: "x", folder: "" })).toBe(false);
-    expect(isSyncable("folders.hidden:312f4066a41e0e45", { account: "x", folder: "a\u0007b" })).toBe(false);
+    expect(isSyncable("unified.hidden:mini@uumail.test", true)).toBe(true);
+    expect(isSyncable("unified.hidden:mini@uumail.test", false)).toBe(false);
+    expect(isSyncable("unified.folders:794bdf2b42ccf35f", inbox)).toBe(true);
+    expect(isSyncable("folders.favorite:794bdf2b42ccf35f", { account: "x", folder: "" })).toBe(false);
+    expect(isSyncable("folders.hidden:794bdf2b42ccf35f", { account: "x", folder: "a\u0007b" })).toBe(false);
     expect(isSyncable("folders.hidden:bad id!", inbox)).toBe(false);
-    expect(isSyncable("accounts.order", ["a@uwumail.test", "b@uwumail.test"])).toBe(true);
-    expect(isSyncable("accounts.order", ["a@uwumail.test", "a@uwumail.test"])).toBe(false);
-    expect(isSyncable("accounts.order", ["A@uwumail.test"])).toBe(false);
+    expect(isSyncable("accounts.order", ["a@uumail.test", "b@uumail.test"])).toBe(true);
+    expect(isSyncable("accounts.order", ["a@uumail.test", "a@uumail.test"])).toBe(false);
+    expect(isSyncable("accounts.order", ["A@uumail.test"])).toBe(false);
     expect(
       isSyncable(
         "accounts.order",
-        Array.from({ length: 201 }, (_, i) => `${i}@uwumail.test`),
+        Array.from({ length: 201 }, (_, i) => `${i}@uumail.test`),
       ),
     ).toBe(false);
   });
@@ -322,19 +322,19 @@ describe("arrangement of mailboxes and folders", () => {
   it("writes and reads them back", () => {
     const settings = {
       ...base,
-      unifiedHidden: ["work@uwumail.test"],
+      unifiedHidden: ["work@uumail.test"],
       unifiedFolders: [projects],
-      accountsOrder: ["work@uwumail.test", "mini@uwumail.test"],
+      accountsOrder: ["work@uumail.test", "mini@uumail.test"],
       favoriteFolders: [inbox],
       hiddenFolders: [projects],
     };
     const values = settingsToValues(settings);
     expect(values).toMatchObject({
-      "unified.hidden:work@uwumail.test": true,
-      "unified.folders:256ba3c7a0ede822": projects,
-      "accounts.order": ["work@uwumail.test", "mini@uwumail.test"],
-      "folders.favorite:312f4066a41e0e45": inbox,
-      "folders.hidden:256ba3c7a0ede822": projects,
+      "unified.hidden:work@uumail.test": true,
+      "unified.folders:d5d2ccfc3424d1bd": projects,
+      "accounts.order": ["work@uumail.test", "mini@uumail.test"],
+      "folders.favorite:794bdf2b42ccf35f": inbox,
+      "folders.hidden:d5d2ccfc3424d1bd": projects,
     });
     expect(applyToSettings(base, values)).toMatchObject({
       unifiedHidden: settings.unifiedHidden,
@@ -346,7 +346,7 @@ describe("arrangement of mailboxes and folders", () => {
   });
 
   it("goes back to the usual order when the order is gone", () => {
-    const ordered = { ...base, accountsOrder: ["work@uwumail.test"] };
+    const ordered = { ...base, accountsOrder: ["work@uumail.test"] };
     expect(applyToSettings(ordered, { "accounts.order": null })).toMatchObject({ accountsOrder: [] });
   });
 });
@@ -354,16 +354,16 @@ describe("arrangement of mailboxes and folders", () => {
 describe("notifications and snooze", () => {
   const quiet = { enabled: true, from: "22:00", to: "07:00", days: [0, 6] };
   const snooze = {
-    account: "mini@uwumail.test",
-    messageId: "abc@uwumail.test",
+    account: "mini@uumail.test",
+    messageId: "abc@uumail.test",
     folder: "INBOX",
     until: "2026-10-21T07:00:00Z",
   };
 
   it("takes muted mailboxes, quiet hours and snoozes in their shape only", () => {
-    expect(isSyncable("notify.muted:mini@uwumail.test", true)).toBe(true);
-    expect(isSyncable("notify.muted:Mini@uwumail.test", true)).toBe(false);
-    expect(isSyncable("notify.muted:mini@uwumail.test", false)).toBe(false);
+    expect(isSyncable("notify.muted:mini@uumail.test", true)).toBe(true);
+    expect(isSyncable("notify.muted:Mini@uumail.test", true)).toBe(false);
+    expect(isSyncable("notify.muted:mini@uumail.test", false)).toBe(false);
     expect(isSyncable("notify.quietHours", quiet)).toBe(true);
     expect(isSyncable("notify.quietHours", { ...quiet, enabled: false })).toBe(true);
     expect(isSyncable("notify.quietHours", { ...quiet, from: "24:00" })).toBe(false);
@@ -373,8 +373,8 @@ describe("notifications and snooze", () => {
     expect(isSyncable("notify.quietHours", { ...quiet, extra: 1 })).toBe(false);
     expect(isSyncable("snooze:Ab_-0123456789xy", snooze)).toBe(true);
     expect(isSyncable("snooze:a b", snooze)).toBe(false);
-    expect(isSyncable("snooze:a", { ...snooze, account: "Mini@uwumail.test" })).toBe(false);
-    expect(isSyncable("snooze:a", { ...snooze, messageId: "<abc@uwumail.test>" })).toBe(false);
+    expect(isSyncable("snooze:a", { ...snooze, account: "Mini@uumail.test" })).toBe(false);
+    expect(isSyncable("snooze:a", { ...snooze, messageId: "<abc@uumail.test>" })).toBe(false);
     expect(isSyncable("snooze:a", { ...snooze, messageId: "a b" })).toBe(false);
     expect(isSyncable("snooze:a", { ...snooze, messageId: "" })).toBe(false);
     expect(isSyncable("snooze:a", { ...snooze, messageId: "a".repeat(999) })).toBe(false);
@@ -398,29 +398,29 @@ describe("notifications and snooze", () => {
     expect(settingsToValues(base)).not.toHaveProperty(["notify.quietHours"]);
     const values = settingsToValues({
       ...base,
-      notifyMuted: ["mini@uwumail.test"],
+      notifyMuted: ["mini@uumail.test"],
       quietHours: quiet,
       snoozes: { s1: snooze },
     });
     expect(values).toMatchObject({
-      "notify.muted:mini@uwumail.test": true,
+      "notify.muted:mini@uumail.test": true,
       "notify.quietHours": quiet,
       "snooze:s1": snooze,
     });
   });
 
   it("applies them, and a removed key switches quiet hours off but keeps the times", () => {
-    const current = { ...base, notifyMuted: ["a@uwumail.test"], quietHours: quiet, snoozes: { s1: snooze } };
+    const current = { ...base, notifyMuted: ["a@uumail.test"], quietHours: quiet, snoozes: { s1: snooze } };
     expect(
       applyToSettings(current, {
-        "notify.muted:a@uwumail.test": null,
-        "notify.muted:b@uwumail.test": true,
+        "notify.muted:a@uumail.test": null,
+        "notify.muted:b@uumail.test": true,
         "notify.quietHours": null,
         "snooze:s1": null,
         "snooze:s2": { ...snooze, until: "2026-10-22T07:00:00Z" },
       }),
     ).toEqual({
-      notifyMuted: ["b@uwumail.test"],
+      notifyMuted: ["b@uumail.test"],
       quietHours: { ...quiet, enabled: false },
       snoozes: { s2: { ...snooze, until: "2026-10-22T07:00:00Z" } },
     });
@@ -443,14 +443,14 @@ describe("notifications and snooze", () => {
 describe("entry ids", () => {
   const template = { name: "Thanks", subject: "", html: "<p>Hi</p>" };
   const snooze = {
-    account: "mini@uwumail.test",
-    messageId: "abc@uwumail.test",
+    account: "mini@uumail.test",
+    messageId: "abc@uumail.test",
     folder: "INBOX",
     until: "2026-10-21T07:00:00Z",
   };
 
   it("never takes __proto__ as the id of an entry", () => {
-    const folder = { account: "mini@uwumail.test", folder: "INBOX" };
+    const folder = { account: "mini@uumail.test", folder: "INBOX" };
     const lists: [string, unknown][] = [
       ["template", template],
       ["snooze", snooze],

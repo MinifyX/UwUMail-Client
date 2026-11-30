@@ -1,12 +1,12 @@
-//! Installing, updating and removing UwUMail for the current Windows user.
+//! Installing, updating and removing UUMail for the current Windows user.
 //!
 //! Everything lives under the user's profile: the app in
-//! `%LOCALAPPDATA%\Programs\UwUMail`, shortcuts in the Start menu (and on the
+//! `%LOCALAPPDATA%\Programs\UUMail`, shortcuts in the Start menu (and on the
 //! desktop if wanted), and registry entries under `HKEY_CURRENT_USER`. No
 //! administrator rights are needed.
 //!
-//! `UWUMAIL_SETUP_SANDBOX=<folder>` redirects all of it (files, shortcuts,
-//! registry under `HKCU\Software\UwUMail-Setup-Sandbox`) for testing.
+//! `UUMAIL_SETUP_SANDBOX=<folder>` redirects all of it (files, shortcuts,
+//! registry under `HKCU\Software\UUMail-Setup-Sandbox`) for testing.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -19,19 +19,19 @@ pub use crate::common::{Installed, Options, Progress, Step, check_not_older, has
 use crate::common::{PAYLOAD, PAYLOAD_SIZE};
 use crate::system;
 
-pub const APP_EXE: &str = "UwUMail.exe";
+pub const APP_EXE: &str = "UUMail.exe";
 pub const UNINSTALL_EXE: &str = "uninstall.exe";
-pub const APP_ID: &str = "app.uwumail.desktop";
-const SHORTCUT: &str = "UwUMail.lnk";
-const HOMEPAGE: &str = "https://github.com/MinifyX/UwUMail-Client";
-const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\UwUMail";
+pub const APP_ID: &str = "app.uumail.desktop";
+const SHORTCUT: &str = "UUMail.lnk";
+const HOMEPAGE: &str = "https://github.com/LeisureLinux/UUMail-Client";
+const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\UUMail";
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const SETUP_KEY: &str = r"Software\UwUMail\Setup";
-const CAPABILITIES_KEY: &str = r"Software\UwUMail\Capabilities";
-const MAILTO_CLASS: &str = r"Software\Classes\UwUMail.mailto";
+const SETUP_KEY: &str = r"Software\UUMail\Setup";
+const CAPABILITIES_KEY: &str = r"Software\UUMail\Capabilities";
+const MAILTO_CLASS: &str = r"Software\Classes\UUMail.mailto";
 const REGISTERED_APPS: &str = r"Software\RegisteredApplications";
-/// Where Tauri's standard NSIS installer put UwUMail 0.1.0.
-const LEGACY_PRODUCT_KEY: &str = r"Software\UwUMail contributors\UwUMail";
+/// Where Tauri's standard NSIS installer put UUMail 0.1.0.
+const LEGACY_PRODUCT_KEY: &str = r"Software\UUMail contributors\UUMail";
 
 /// Where things go on this machine.
 pub struct Layout {
@@ -47,17 +47,17 @@ pub struct Layout {
 
 impl Layout {
     pub fn detect() -> Self {
-        match std::env::var_os("UWUMAIL_SETUP_SANDBOX").filter(|dir| !dir.is_empty()) {
+        match std::env::var_os("UUMAIL_SETUP_SANDBOX").filter(|dir| !dir.is_empty()) {
             Some(dir) => Self::sandbox(Path::new(&dir)),
             None => {
                 let folders = system::folders();
                 Self {
-                    default_dir: folders.user_programs.join("UwUMail"),
+                    default_dir: folders.user_programs.join("UUMail"),
                     start_menu: folders.start_menu,
                     desktop: folders.desktop,
                     roaming_data: folders.roaming.join(APP_ID),
                     local_data: folders.local.join(APP_ID),
-                    legacy_dir: folders.local.join("UwUMail"),
+                    legacy_dir: folders.local.join("UUMail"),
                     registry_prefix: String::new(),
                     sandbox: false,
                 }
@@ -67,14 +67,14 @@ impl Layout {
 
     pub fn sandbox(root: &Path) -> Self {
         Self {
-            default_dir: root.join(r"Programs\UwUMail"),
+            default_dir: root.join(r"Programs\UUMail"),
             start_menu: root.join("StartMenu"),
             desktop: root.join("Desktop"),
             roaming_data: root.join(r"Roaming").join(APP_ID),
             local_data: root.join(r"Local").join(APP_ID),
-            legacy_dir: root.join(r"Local\UwUMail"),
+            legacy_dir: root.join(r"Local\UUMail"),
             registry_prefix: format!(
-                r"Software\UwUMail-Setup-Sandbox\{}\",
+                r"Software\UUMail-Setup-Sandbox\{}\",
                 root.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
             ),
             sandbox: true,
@@ -161,7 +161,7 @@ fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
 
 fn extract(target: &Path, progress: Progress) -> Result<(), String> {
     if PAYLOAD.is_empty() {
-        return Err("This setup was built without UwUMail inside (a development build).".into());
+        return Err("This setup was built without UUMail inside (a development build).".into());
     }
     let total: u64 = PAYLOAD_SIZE.parse().unwrap_or(1).max(1);
     let mut decoder = zstd::Decoder::new(PAYLOAD).map_err(|e| format!("The packed app is damaged: {e}"))?;
@@ -198,7 +198,7 @@ fn dir_size_kb(dir: &Path) -> u32 {
     (bytes / 1024).min(u32::MAX as u64) as u32
 }
 
-/// Stops UwUMail if it runs from `dir`. Skipped in the sandbox, which must never touch real processes.
+/// Stops UUMail if it runs from `dir`. Skipped in the sandbox, which must never touch real processes.
 pub fn stop_app(layout: &Layout, dir: &Path) -> Result<(), String> {
     if layout.sandbox {
         return Ok(());
@@ -225,7 +225,7 @@ fn remove_legacy(layout: &Layout, new_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Starts the installed UwUMail. Skipped in the sandbox.
+/// Starts the installed UUMail. Skipped in the sandbox.
 pub fn launch(layout: &Layout, dir: &Path) -> Result<(), String> {
     if layout.sandbox {
         return Ok(());
@@ -243,14 +243,14 @@ pub fn install(layout: &Layout, options: &Options, version: &str, progress: Prog
     // Changes nothing in the profile, which is private anyway; elsewhere it closes the folder to
     // other accounts. Best effort: FAT drives and some network shares have no permissions at all.
     if let Err(error) = system::restrict_to_user(&dir) {
-        eprintln!("UwUMail Setup: {error}");
+        eprintln!("UUMail Setup: {error}");
     }
     stop_app(layout, &dir)?;
     remove_legacy(layout, &dir)?;
     progress(Step::Prepare, 1.0);
 
     let app = dir.join(APP_EXE);
-    let incoming = dir.join("UwUMail.exe.new");
+    let incoming = dir.join("UUMail.exe.new");
     extract(&incoming, progress)?;
     replace_file(&incoming, &app)?;
 
@@ -263,7 +263,7 @@ pub fn install(layout: &Layout, options: &Options, version: &str, progress: Prog
     }
 
     progress(Step::Shortcuts, 0.0);
-    let shortcut = system::Shortcut { target: &app, arguments: "", description: "UwUMail", app_id: APP_ID };
+    let shortcut = system::Shortcut { target: &app, arguments: "", description: "UUMail", app_id: APP_ID };
     system::create_shortcut(&layout.start_menu.join(SHORTCUT), &shortcut)?;
     let on_desktop = layout.desktop.join(SHORTCUT);
     if options.desktop_shortcut {
@@ -291,9 +291,9 @@ fn register(layout: &Layout, dir: &Path, options: &Options, version: &str) -> Re
     };
 
     let entry = layout.create(UNINSTALL_KEY)?;
-    write(&entry, "DisplayName", "UwUMail")?;
+    write(&entry, "DisplayName", "UUMail")?;
     write(&entry, "DisplayVersion", version)?;
-    write(&entry, "Publisher", "UwUMail")?;
+    write(&entry, "Publisher", "UUMail")?;
     write(&entry, "DisplayIcon", &format!("{},0", app.display()))?;
     write(&entry, "InstallLocation", &dir.display().to_string())?;
     write(&entry, "UninstallString", &format!("{} --uninstall", quoted(&uninstaller)))?;
@@ -305,14 +305,14 @@ fn register(layout: &Layout, dir: &Path, options: &Options, version: &str) -> Re
 
     let run = layout.create(RUN_KEY)?;
     if options.autostart {
-        write(&run, "UwUMail", &format!("{} --autostart", quoted(&app)))?;
+        write(&run, "UUMail", &format!("{} --autostart", quoted(&app)))?;
     } else {
-        let _ = run.delete_value("UwUMail");
+        let _ = run.delete_value("UUMail");
     }
 
     if options.default_mail_app {
         let class = layout.create(MAILTO_CLASS)?;
-        write(&class, "", "UwUMail mailto link")?;
+        write(&class, "", "UUMail mailto link")?;
         write(&class, "URL Protocol", "")?;
         write(&layout.create(&format!(r"{MAILTO_CLASS}\DefaultIcon"))?, "", &format!("{},0", app.display()))?;
         write(
@@ -321,11 +321,11 @@ fn register(layout: &Layout, dir: &Path, options: &Options, version: &str) -> Re
             &format!("{} \"%1\"", quoted(&app)),
         )?;
         let capabilities = layout.create(CAPABILITIES_KEY)?;
-        write(&capabilities, "ApplicationName", "UwUMail")?;
+        write(&capabilities, "ApplicationName", "UUMail")?;
         write(&capabilities, "ApplicationDescription", "A cute, modern mail client, built just for fun")?;
         write(&capabilities, "ApplicationIcon", &format!("{},0", app.display()))?;
-        write(&layout.create(&format!(r"{CAPABILITIES_KEY}\URLAssociations"))?, "mailto", "UwUMail.mailto")?;
-        write(&layout.create(REGISTERED_APPS)?, "UwUMail", &layout.key(CAPABILITIES_KEY))?;
+        write(&layout.create(&format!(r"{CAPABILITIES_KEY}\URLAssociations"))?, "mailto", "UUMail.mailto")?;
+        write(&layout.create(REGISTERED_APPS)?, "UUMail", &layout.key(CAPABILITIES_KEY))?;
     } else {
         unregister_mailto(layout);
     }
@@ -342,13 +342,13 @@ fn register(layout: &Layout, dir: &Path, options: &Options, version: &str) -> Re
 fn unregister_mailto(layout: &Layout) {
     layout.remove_tree(MAILTO_CLASS);
     layout.remove_tree(CAPABILITIES_KEY);
-    layout.remove_value(REGISTERED_APPS, "UwUMail");
+    layout.remove_value(REGISTERED_APPS, "UUMail");
 }
 
-/// Asks Windows to show its default apps page for UwUMail.
+/// Asks Windows to show its default apps page for UUMail.
 pub fn open_default_apps(layout: &Layout) {
     if !layout.sandbox {
-        system::open_uri("ms-settings:defaultapps?registeredAppUser=UwUMail");
+        system::open_uri("ms-settings:defaultapps?registeredAppUser=UUMail");
     }
 }
 
@@ -364,18 +364,18 @@ pub fn uninstall(layout: &Layout, dir: &Path, keep_data: bool, progress: Progres
 
     progress(Step::Register, 0.0);
     layout.remove_tree(UNINSTALL_KEY);
-    layout.remove_value(RUN_KEY, "UwUMail");
+    layout.remove_value(RUN_KEY, "UUMail");
     unregister_mailto(layout);
     layout.remove_tree(SETUP_KEY);
-    layout.remove_tree(r"Software\UwUMail");
+    layout.remove_tree(r"Software\UUMail");
     layout.remove_tree(LEGACY_PRODUCT_KEY);
     progress(Step::Register, 1.0);
 
     progress(Step::Copy, 0.0);
-    for file in [APP_EXE, UNINSTALL_EXE, "UwUMail.exe.new", "uninstall.exe.new"] {
+    for file in [APP_EXE, UNINSTALL_EXE, "UUMail.exe.new", "uninstall.exe.new"] {
         let path = dir.join(file);
         if path.exists() && std::fs::remove_file(&path).is_err() && file == APP_EXE {
-            return Err(format!("Couldn't remove {}. Is UwUMail still open?", path.display()));
+            return Err(format!("Couldn't remove {}. Is UUMail still open?", path.display()));
         }
     }
     let _ = std::fs::remove_dir(dir);
@@ -427,7 +427,7 @@ mod tests {
         let sandbox = Sandbox::new();
         assert!(sandbox.layout.installed().is_none());
         let options = sandbox.layout.remembered_options();
-        assert!(options.dir.ends_with(r"Programs\UwUMail"));
+        assert!(options.dir.ends_with(r"Programs\UUMail"));
         assert!(options.desktop_shortcut && !options.autostart && !options.default_mail_app);
     }
 
@@ -476,20 +476,20 @@ mod tests {
         assert_eq!((installed.version.as_deref(), installed.legacy), (Some("0.2.0"), false));
         let remembered = layout.remembered_options();
         assert!(remembered.autostart && remembered.default_mail_app);
-        let run: String = layout.open(RUN_KEY).unwrap().get_value("UwUMail").unwrap();
+        let run: String = layout.open(RUN_KEY).unwrap().get_value("UUMail").unwrap();
         assert!(run.ends_with("--autostart"));
         let command: String =
             layout.open(&format!(r"{MAILTO_CLASS}\shell\open\command")).unwrap().get_value("").unwrap();
         assert!(command.ends_with("\"%1\""));
 
         std::fs::create_dir_all(&layout.roaming_data).unwrap();
-        std::fs::write(layout.roaming_data.join("uwumail.db"), b"mail").unwrap();
+        std::fs::write(layout.roaming_data.join("uumail.db"), b"mail").unwrap();
         uninstall(layout, &dir, true, &mut |_, _| {}).unwrap();
         assert!(!dir.exists());
-        assert!(layout.roaming_data.join("uwumail.db").exists(), "mail data is kept");
+        assert!(layout.roaming_data.join("uumail.db").exists(), "mail data is kept");
         assert!(layout.open(UNINSTALL_KEY).is_none());
         assert!(layout.open(MAILTO_CLASS).is_none());
-        assert!(layout.open(RUN_KEY).and_then(|k| k.get_value::<String, _>("UwUMail").ok()).is_none());
+        assert!(layout.open(RUN_KEY).and_then(|k| k.get_value::<String, _>("UUMail").ok()).is_none());
 
         std::fs::create_dir_all(&dir).unwrap();
         uninstall(layout, &dir, false, &mut |_, _| {}).unwrap();

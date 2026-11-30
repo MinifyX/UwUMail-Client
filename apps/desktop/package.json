@@ -1,6 +1,6 @@
 {
-  "name": "@uwumail/desktop",
-  "version": "0.12.0-beta.13",
+  "name": "@uumail/desktop",
+  "version": "26.11.6",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-only",
@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "icons": "uwu-icons --brand ../../brand --name uwumail --tray --mobile && node -e \"fs.rmSync('src-tauri/icons/android', { recursive: true, force: true })\"",
+    "icons": "uwu-icons --brand ../../brand --name uumail --tray --mobile && node -e \"fs.rmSync('src-tauri/icons/android', { recursive: true, force: true })\"",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run"

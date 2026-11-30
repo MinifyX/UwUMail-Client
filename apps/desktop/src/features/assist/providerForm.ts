@@ -102,6 +102,15 @@ export function isPrivateHost(host: string): boolean {
   return name === "::1" || /^f[cd][0-9a-f]{2}:/.test(name) || /^fe80:/.test(name);
 }
 
+/** Parse a URL without `URL.canParse`, which older Android WebViews lack. */
+function parseUrl(value: string): URL | null {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
+
 /** What is wrong with the form, per field; empty when it can go to the server. */
 export function providerProblems(
   form: ProviderForm,
@@ -116,7 +125,9 @@ export function providerProblems(
     const url = form.baseUrl.trim();
     if (!url) problems.baseUrl = "urlMissing";
     else {
-      const parsed = URL.canParse(url) ? new URL(url) : null;
+      // `URL.canParse` needs WebView 120+; older Android WebViews still in use throw here.
+      // A plain constructor in try/catch expresses the same check everywhere.
+      const parsed = parseUrl(url);
       if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:") || !parsed.hostname) {
         problems.baseUrl = "urlScheme";
       } else if (parsed.username || parsed.password) problems.baseUrl = "urlLogin";

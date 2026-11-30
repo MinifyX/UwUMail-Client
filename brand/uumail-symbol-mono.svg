@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 40 400 388" width="400" height="388" role="img" aria-label="UUMail 悠邮">
+  <g transform="translate(256 265) scale(0.94) translate(-256 -265)" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M104 206 L104 354 Q104 378 128 378 H384 Q408 378 408 354 V206 L278 300 Q256 315 234 300 Z"/>
+    <path d="M142 168 H370 Q382 168 382 180 V282 Q382 294 370 294 H142 Q130 294 130 282 V180 Q130 168 142 168 Z"/>
+    <path d="M150 234 H250 M274 234 H362 M150 264 H330"/>
+    <path d="M104 206 L234 300 Q256 315 278 300 L408 206"/>
+    <circle cx="404" cy="120" r="30"/>
+  </g>
+</svg>

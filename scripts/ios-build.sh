@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds UwUMail for the simulator and for the iPhone, and packs the iPhone app
+# Builds UUMail for the simulator and for the iPhone, and packs the iPhone app
 # into an .ipa.
 #
 # Nothing here is signed, and the build holds no secret: signing is switched off
@@ -105,7 +105,7 @@ rm -rf "$RUNNER_TEMP/Payload"
 mkdir -p "$RUNNER_TEMP/Payload"
 cp -R "$app" "$RUNNER_TEMP/Payload/"
 (cd "$RUNNER_TEMP" && zip -qry "unsigned.ipa" Payload)
-mv "$RUNNER_TEMP/unsigned.ipa" "$out/UwUMail-$version-unsigned.ipa"
+mv "$RUNNER_TEMP/unsigned.ipa" "$out/UUMail-$version-unsigned.ipa"
 rm -rf "$RUNNER_TEMP/Payload"
 
 # What ended up inside, so a missing Info.plist key shows in the log.

@@ -18,7 +18,7 @@ function decode(value: string): string {
 }
 
 /**
- * Reads a `mailto:` link into a draft, like the engine does (crates/uwumail-core/src/mailto.rs):
+ * Reads a `mailto:` link into a draft, like the engine does (crates/uumail-core/src/mailto.rs):
  * when a link in a mail is followed, and in the webmail when the server hands one over as `?mailto=…`.
  */
 export function parseMailto(link: string): MailtoDraft | null {

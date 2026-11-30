@@ -40,3 +40,6 @@ pnpm-debug.log*
 
 # Private security-test notes (repro steps, PoCs) — never commit
 security-test-notes.local.md
+
+# Local release keys (stored as GitHub Actions secrets, never in git)
+signing/

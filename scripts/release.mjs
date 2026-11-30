@@ -1,4 +1,4 @@
-// Publishes the UwUMail version in tauri.conf.json for Windows, from this PC. Normally
+// Publishes the UUMail version in tauri.conf.json for Windows, from this PC. Normally
 // the release workflow does this for a pushed tag; this is the way when GitHub can't.
 //
 //   pnpm release              build and sign the setup, check it, publish it
@@ -7,13 +7,13 @@
 // Needs a clean tree whose HEAD carries the pushed tag v<version>,
 // release-notes/<version>.json, the GitHub CLI signed in with write access and the
 // update signing key: TAURI_SIGNING_PRIVATE_KEY + TAURI_SIGNING_PRIVATE_KEY_PASSWORD,
-// or a folder with uwumail-update.key and PASSWORT.txt in UWUMAIL_UPDATE_KEY_DIR
-// (default: Documents\UwUMail-Update-Schluessel).
+// or a folder with uumail-update.key and PASSWORT.txt in UUMAIL_UPDATE_KEY_DIR
+// (default: Documents\UUMail-Update-Schluessel).
 //
-// Creates the GitHub release with the setup under its release name, UwUMail-windows-x64-setup.exe,
+// Creates the GitHub release with the setup under its release name, UUMail-windows-x64-setup.exe,
 // and SHA256SUMS.txt (no APK: that only comes from the Android workflow; no Linux packages, so no
 // AUR update either, see scripts/aur.mjs), and updates the Windows feeds on the `updates` branch.
-// The signature is made for the versioned name installed apps expect (UwUMail-Setup-<version>.exe,
+// The signature is made for the versioned name installed apps expect (UUMail-Setup-<version>.exe,
 // see scripts/release-feeds.mjs).
 
 import { execFileSync } from "node:child_process";
@@ -41,7 +41,7 @@ const setupName = updateAsset("windows-x86_64");
 const setup = join(root, "target", "release", setupName);
 const signatureFile = join(root, "target", "release", `${signedName("windows-x86_64", version)}.sig`);
 
-console.log(`\n▸ Checking UwUMail ${version}`);
+console.log(`\n▸ Checking UUMail ${version}`);
 if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(version)) fail(`Unexpected version ${version}`);
 if (git(["status", "--porcelain", "--untracked-files=no"])) fail("The working tree has uncommitted changes.");
 const head = git(["rev-parse", "HEAD"]);
@@ -81,7 +81,7 @@ try {
 }
 console.log("  ✓ matches tauri.conf.json");
 
-const work = mkdtempSync(join(tmpdir(), "uwumail-release-"));
+const work = mkdtempSync(join(tmpdir(), "uumail-release-"));
 try {
   console.log(`\n▸ Creating the release on ${REPOSITORY}`);
   const notesPath = join(work, "notes.md");
@@ -101,7 +101,7 @@ try {
       REPOSITORY,
       "--verify-tag",
       "--title",
-      `UwUMail ${version}`,
+      `UUMail ${version}`,
       "--notes-file",
       notesPath,
       channel,
@@ -117,11 +117,11 @@ try {
       writeFileSync(join(dir, name), `${JSON.stringify(feed, null, 2)}\n`);
     }
     git(["add", "--", ...Object.keys(feeds)], dir);
-    git(["-c", "user.name=UwUMail Release", "commit", "-qm", message], dir);
+    git(["-c", "user.name=UUMail Release", "commit", "-qm", message], dir);
     execFileSync("git", ["push", "-q", "origin", `HEAD:${branch}`], { cwd: dir, stdio: "inherit" });
   };
   console.log(`\n▸ Updating ${Object.keys(feeds).join(", ")} on ${FEED_BRANCH}`);
-  publishFeeds(REPOSITORY, FEED_BRANCH, `UwUMail ${version}`);
+  publishFeeds(REPOSITORY, FEED_BRANCH, `UUMail ${version}`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
@@ -137,16 +137,16 @@ const update = file && JSON.parse(Buffer.from(file.content, "base64").toString("
 const platform = update?.platforms?.["windows-x86_64"];
 if (update?.version !== version || platform?.signature !== signature) fail(`${feedName} wasn't updated.`);
 if (platform.url !== asset.browser_download_url) fail(`${feedName} points elsewhere.`);
-console.log(`\n✧ UwUMail ${version} is out: ${asset.browser_download_url}`);
+console.log(`\n✧ UUMail ${version} is out: ${asset.browser_download_url}`);
 console.log(`  ${feedName} updated${version.includes("-") ? " (Beta channel)" : ""}; no APK in this release`);
 
 /** The update signing key from the environment or the key folder. */
 function signingKey() {
   if (process.env.TAURI_SIGNING_PRIVATE_KEY) return {};
-  const folder = process.env.UWUMAIL_UPDATE_KEY_DIR || join(homedir(), "Documents", "UwUMail-Update-Schluessel");
-  const key = join(folder, "uwumail-update.key");
+  const folder = process.env.UUMAIL_UPDATE_KEY_DIR || join(homedir(), "Documents", "UUMail-Update-Schluessel");
+  const key = join(folder, "uumail-update.key");
   if (!existsSync(key)) {
-    fail("No signing key: set TAURI_SIGNING_PRIVATE_KEY(_PASSWORD) or UWUMAIL_UPDATE_KEY_DIR.");
+    fail("No signing key: set TAURI_SIGNING_PRIVATE_KEY(_PASSWORD) or UUMAIL_UPDATE_KEY_DIR.");
   }
   const password = join(folder, "PASSWORT.txt");
   return {
@@ -156,7 +156,7 @@ function signingKey() {
 }
 
 async function github(path) {
-  const headers = { accept: "application/vnd.github+json", "user-agent": "uwumail-release" };
+  const headers = { accept: "application/vnd.github+json", "user-agent": "uumail-release" };
   token ??= process.env.GH_TOKEN || process.env.GITHUB_TOKEN || ghToken();
   if (token) headers.authorization = `Bearer ${token}`;
   const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/${path}`, { headers });

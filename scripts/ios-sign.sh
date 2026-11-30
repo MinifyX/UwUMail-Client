@@ -11,7 +11,7 @@
 # and the privacy manifest is put in if the build left it out.
 #
 # Usage: scripts/ios-sign.sh <unsigned.ipa> <profiles folder> <signed.ipa>
-#   The profiles folder holds app.uwumail.mobileprovision
+#   The profiles folder holds app.uumail.mobileprovision
 #   (node scripts/asc.mjs profiles ios …).
 # Environment: APPLE_TEAM_ID, APPLE_SIGNING_IDENTITY (the "Apple Distribution"
 # certificate, in a keychain codesign can reach), BUILD_NUMBER.
@@ -24,7 +24,7 @@ team="${APPLE_TEAM_ID:?APPLE_TEAM_ID is not set}"
 identity="${APPLE_SIGNING_IDENTITY:?APPLE_SIGNING_IDENTITY is not set}"
 build="${BUILD_NUMBER:?BUILD_NUMBER is not set}"
 src="$(cd "$(dirname "$0")/.." && pwd)/apps/desktop/src-tauri"
-id="app.uwumail"
+id="app.uumail"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

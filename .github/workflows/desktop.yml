@@ -1,15 +1,15 @@
 name: Desktop setups
 
-# Builds UwUMail for macOS (one universal setup for Apple chip and Intel),
+# Builds UUMail for macOS (one universal setup for Apple chip and Intel),
 # Windows (x64 and ARM, each natively on its own runner) and Linux (x64 and
 # arm64, natively too: .deb, .rpm, portable folder, and on x64 the per-user
 # setup AppImage that older installs update through), then tries each on a real
 # runner. Every push to main builds all of them; the release workflow publishes
 # what the push of the tagged commit built. scripts/desktop-smoke.sh puts the setups through their paces in a
-# throwaway home folder: install, start UwUMail, update over the running app,
+# throwaway home folder: install, start UUMail, update over the running app,
 # refuse an older version, uninstall; the universal Mac setup on both an Apple
 # chip and an Intel Mac. scripts/linux-packages-smoke.sh installs the .deb,
-# starts UwUMail from it and from the portable folder, and checks the .rpm. The
+# starts UUMail from it and from the portable folder, and checks the .rpm. The
 # Windows setups go through the same with scripts/windows-smoke.ps1.
 #
 # Caches: each build restores the Rust cache main saved last; only pushes to main
@@ -98,10 +98,10 @@ jobs:
         env:
           # Tauri's AppImage tools are AppImages themselves; they unpack instead of needing FUSE.
           APPIMAGE_EXTRACT_AND_RUN: 1
-          UWUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_CLIENT_ID }}
-          UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_SECRET }}
+          UUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_CLIENT_ID }}
+          UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UUMAIL_GOOGLE_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UUMAIL_GOOGLE_CLIENT_SECRET }}
       - name: What was built
         run: ls -la target/setup
 
@@ -255,10 +255,10 @@ jobs:
         run: node scripts/build-setup.mjs --target "$TARGET"
         env:
           TARGET: ${{ matrix.target }}
-          UWUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_CLIENT_ID }}
-          UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_SECRET }}
+          UUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_CLIENT_ID }}
+          UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UUMAIL_GOOGLE_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UUMAIL_GOOGLE_CLIENT_SECRET }}
 
       # The same install, start, update, refuse-older and uninstall as for the other systems.
       - name: Smoke test
@@ -266,7 +266,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           ARCH: ${{ matrix.id }}
-        run: ./scripts/windows-smoke.ps1 "target/release/UwUMail-windows-$env:ARCH-setup.exe" "$env:VERSION" "$env:ARCH" smoke
+        run: ./scripts/windows-smoke.ps1 "target/release/UUMail-windows-$env:ARCH-setup.exe" "$env:VERSION" "$env:ARCH" smoke
 
       - name: Digest for the release
         id: digest
@@ -274,7 +274,7 @@ jobs:
         env:
           ARCH: ${{ matrix.id }}
         run: |
-          digest=$(node scripts/artifact-digest.mjs "target/release/UwUMail-windows-$ARCH-setup.exe")
+          digest=$(node scripts/artifact-digest.mjs "target/release/UUMail-windows-$ARCH-setup.exe")
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -282,7 +282,7 @@ jobs:
           name: desktop-windows-${{ matrix.id }}
           retention-days: 14
           if-no-files-found: error
-          path: target/release/UwUMail-windows-${{ matrix.id }}-setup.exe
+          path: target/release/UUMail-windows-${{ matrix.id }}-setup.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

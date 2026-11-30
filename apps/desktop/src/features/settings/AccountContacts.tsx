@@ -13,8 +13,8 @@ import { caldavUrlProblem } from "./AccountCalendar";
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * Settings → Mailboxes, per mailbox: where its address books come from (the UwUMail server,
- * CardDAV, or why there are none), and a CardDAV address for servers UwUMail doesn't find by itself.
+ * Settings → Mailboxes, per mailbox: where its address books come from (the UUMail server,
+ * CardDAV, or why there are none), and a CardDAV address for servers UUMail doesn't find by itself.
  */
 export function AccountContacts({ account }: { account: Account }) {
   const { t } = useT();
@@ -39,7 +39,7 @@ export function AccountContacts({ account }: { account: Account }) {
         source.source === null &&
         source.problem && <p className="text-[12.5px] break-words text-muted">{source.problem}</p>
       )}
-      {/* Microsoft and Google sign-ins can't log in to CardDAV; the UwUMail server has its own address books. */}
+      {/* Microsoft and Google sign-ins can't log in to CardDAV; the UUMail server has its own address books. */}
       {account.auth === "password" && source && source.source !== "jmap" && (
         <CardDavUrl key={source.carddavUrl ?? ""} account={account} source={source} />
       )}

@@ -18,28 +18,23 @@ import { APK_ASSET, PLATFORMS, signedName, updateAsset } from "./release-feeds.m
 
 /** The files each macOS and Linux build packs into its artifact (a tar), under their release names. */
 export const DESKTOP_BUILD_FILES = {
-  "desktop-macos-universal": ["UwUMail-macos-universal.dmg", updateAsset("darwin-aarch64")],
+  "desktop-macos-universal": ["UUMail-macos-universal.dmg", updateAsset("darwin-aarch64")],
   "desktop-linux-x64": [
     updateAsset("linux-x86_64-deb"),
-    updateAsset("linux-x86_64-rpm"),
-    "UwUMail-linux-x64-portable.tar.gz",
+    "UUMail-linux-amd64-portable.tar.gz",
     updateAsset("linux-x86_64"),
   ],
-  "desktop-linux-arm64": [
-    updateAsset("linux-aarch64-deb"),
-    updateAsset("linux-aarch64-rpm"),
-    "UwUMail-linux-arm64-portable.tar.gz",
-  ],
+  "desktop-linux-arm64": ["UUMail-linux-arm64.deb", "UUMail-linux-arm64-portable.tar.gz"],
 };
 
 /** Every artifact a release takes files from, with the files each one carries. */
 export const releaseArtifacts = (version) => ({
   "desktop-windows-x64": [updateAsset("windows-x86_64")],
-  "desktop-windows-arm64": [updateAsset("windows-aarch64")],
+  "desktop-windows-arm64": ["UUMail-windows-arm64-setup.exe"],
   ...DESKTOP_BUILD_FILES,
   "release-signatures": PLATFORMS.map((platform) => `${signedName(platform, version)}.sig`),
   "release-android": [APK_ASSET],
-  "release-ios": ["UwUMail-ios.ipa"],
+  "release-ios": ["UUMail-ios.ipa"],
 });
 
 /** Copies the files of `artifacts` from `<unpacked>/<artifact>/` into `files`, checking everything first. */

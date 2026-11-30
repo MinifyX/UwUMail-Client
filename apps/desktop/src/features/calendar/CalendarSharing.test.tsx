@@ -27,13 +27,13 @@ let calendars: CalendarInfo[] = [];
 const SOURCES: CalendarAccount[] = [{ accountId: "a", source: "jmap", caldavUrl: null, problem: null, checked: true }];
 
 const fake = {
-  listAccounts: vi.fn(async () => [{ id: "a", name: "Private", email: "mini@uwumail.example" }]),
+  listAccounts: vi.fn(async () => [{ id: "a", name: "Private", email: "mini@uumail.example" }]),
   calendars: vi.fn(async () => calendars.map((c) => ({ ...c }))),
   calendarAccounts: vi.fn(async () => SOURCES),
   calendarEvents: vi.fn(async () => []),
   calendarPeople: vi.fn(async (_accountId: string) => [
-    { id: "p-kai", name: "Kai Kralle", email: "kai@uwumail.example" },
-    { id: "p-leni", name: "Leni", email: "leni@uwumail.example" },
+    { id: "p-kai", name: "Kai Kralle", email: "kai@uumail.example" },
+    { id: "p-leni", name: "Leni", email: "leni@uumail.example" },
   ]),
   shareCalendar: vi.fn(async (id: string, personId: string, level: ShareLevel | null) => {
     calendars = calendars.map((c) => {
@@ -67,7 +67,7 @@ async function openMenu(name: string) {
   fireEvent.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
 }
 
-describe("sharing calendars on a UwUMail server", () => {
+describe("sharing calendars on a UUMail server", () => {
   beforeAll(async () => {
     await i18n.changeLanguage("en");
     useSettings.getState().update({ tone: "neutral" });
@@ -76,7 +76,7 @@ describe("sharing calendars on a UwUMail server", () => {
     vi.clearAllMocks();
     calendars = [
       calendar("a:home", "Home", { isDefault: true, mayShare: true, sharedWith: { "p-kai": "read" } }),
-      calendar("a:band", "Band", { sharedBy: { email: "leni@uwumail.example", name: "Leni" } }),
+      calendar("a:band", "Band", { sharedBy: { email: "leni@uumail.example", name: "Leni" } }),
     ];
   });
   afterEach(cleanup);

@@ -3,7 +3,7 @@
  * extension (`urn:uwumail:jmap:settings`), which values the server takes, and how its copy and
  * this device's copy come together.
  *
- * The same file lives in UwUMail-Webmail and in the UwUMail app. Keep both identical.
+ * The same file lives in UUMail-Webmail and in the UUMail app. Keep both identical.
  *
  * The server keeps a flat map of keys to JSON values. Choices are one key each (`theme`); lists
  * are one key per entry (`trustedSenders:@shop.example`), so two devices adding to a list at the
@@ -117,7 +117,7 @@ const isBoolean = (value: unknown) => typeof value === "boolean";
 const CHOICES: Record<SyncedChoice | (typeof KEYED_CHOICES)[KeyedChoice], (value: unknown) => boolean> = {
   theme: oneOf("system", "light", "dark"),
   tone: oneOf("playful", "neutral"),
-  language: oneOf("system", "de", "en"),
+  language: oneOf("system", "de", "en", "zh-CN", "zh-TW"),
   conversations: isBoolean,
   remoteImages: oneOf("ask", "always"),
   mailAppearance: oneOf("auto", "light", "dark"),

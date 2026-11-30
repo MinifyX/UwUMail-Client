@@ -132,6 +132,9 @@ import type {
   ThreadPage,
   ThreadQuery,
   UnsubscribeOutcome,
+  PgpKey,
+  PgpVerifyStatus,
+  VacationResponse,
   UpdateInfo,
 } from "./types";
 import type { ImageProxy } from "@/lib/remoteImages";
@@ -365,6 +368,14 @@ export class TauriBackend implements Backend {
     return outcome;
   }
 
+  vacationResponse(accountId: string) {
+    return call<VacationResponse>("vacation_response", { accountId });
+  }
+
+  saveVacationResponse(accountId: string, vacation: VacationResponse) {
+    return call<void>("save_vacation_response", { accountId, vacation });
+  }
+
   ruleAccounts() {
     this.askingRuleAccounts ??= call<string[]>("rule_accounts").finally(() => {
       this.askingRuleAccounts = null;
@@ -431,12 +442,12 @@ export class TauriBackend implements Backend {
     return call<string | null>("device_name");
   }
 
-  uwumailLoginAvailable(accountId: string) {
-    return call<boolean>("uwumail_login_available", { accountId });
+  uumailLoginAvailable(accountId: string) {
+    return call<boolean>("uumail_login_available", { accountId });
   }
 
-  uwumailSignInAgain(accountId: string, name: string) {
-    return call<Account>("uwumail_sign_in_again", { accountId, name });
+  uumailSignInAgain(accountId: string, name: string) {
+    return call<Account>("uumail_sign_in_again", { accountId, name });
   }
 
   syncNow(accountId?: string) {
@@ -762,6 +773,26 @@ export class TauriBackend implements Backend {
     return call<UnsubscribeOutcome>("unsubscribe", { messageId, oneClick: options?.oneClick ?? true });
   }
 
+  pgpImportKey(armor: string) {
+    return call<PgpKey>("pgp_import_key", { armor });
+  }
+
+  pgpKeys() {
+    return call<PgpKey[]>("pgp_keys");
+  }
+
+  pgpRemoveKey(fingerprint: string) {
+    return call<void>("pgp_remove_key", { fingerprint });
+  }
+
+  pgpVerify(messageId: string) {
+    return call<PgpVerifyStatus>("pgp_verify", { messageId });
+  }
+
+  pgpFetchKey(fingerprint: string) {
+    return call<string>("pgp_fetch_key", { fingerprint });
+  }
+
   inboxMessagesFrom(email: string) {
     return call<string[]>("inbox_messages_from", { email });
   }
@@ -852,9 +883,13 @@ export class TauriBackend implements Backend {
     return call<boolean>("open_attachment", { attachmentId });
   }
 
-  // On Android this saves to Downloads/UwUMail, elsewhere a native dialog asks where.
+  // On Android this saves to Downloads/UUMail, elsewhere a native dialog asks where.
   saveMessage(messageId: string) {
     return call<boolean>("save_message", { messageId });
+  }
+
+  messageHeaders(messageId: string) {
+    return call<string>("message_headers", { messageId });
   }
 
   saveAttachment(attachmentId: string) {

@@ -1,15 +1,15 @@
-// Builds UwUMail for the Mac App Store: one universal app (Apple chip and Intel)
+// Builds UUMail for the Mac App Store: one universal app (Apple chip and Intel)
 // in the sandbox, signed into the installer package App Store Connect takes.
 // docs/app-store.md.
 //
 //   node scripts/build-mas.mjs            build, unsigned, and check it
-//   node scripts/build-mas.mjs --sign <UwUMail.app>
+//   node scripts/build-mas.mjs --sign <UUMail.app>
 //                                         sign an app this script built
 //                                         (elsewhere) and package it
 //
 // The build is the app without its updater (`--no-default-features --features
 // store`, src-tauri/Cargo.toml) with tauri.mas.conf.json merged over
-// tauri.conf.json: bundle ID app.uwumail — the iPhone app's, so both are one
+// tauri.conf.json: bundle ID app.uumail — the iPhone app's, so both are one
 // app in App Store Connect —, the privacy manifest, the Info.plist keys of
 // Info.mas.plist, no update feed. Tauri builds both halves and joins them, the
 // way scripts/build-setup.mjs builds the disk image's app (in the same folders,
@@ -20,12 +20,12 @@
 //   APPLE_SIGNING_IDENTITY     the "Apple Distribution" certificate (name or SHA-1)
 //   APPLE_INSTALLER_IDENTITY   the "Mac Installer Distribution" certificate
 //   APPLE_TEAM_ID              the team ID
-//   MAS_PROFILES               folder with app.uwumail.provisionprofile
+//   MAS_PROFILES               folder with app.uumail.provisionprofile
 //                              (node scripts/asc.mjs profiles macos …)
 //   MAS_BUILD_NUMBER           CFBundleVersion; must grow with every upload
 //
-// What comes out: target/universal-apple-darwin/release/bundle/macos/UwUMail.app,
-// and with --sign target/release/UwUMail-<version>-<build>-mas-universal.pkg.
+// What comes out: target/universal-apple-darwin/release/bundle/macos/UUMail.app,
+// and with --sign target/release/UUMail-<version>-<build>-mas-universal.pkg.
 
 import { execFileSync } from "node:child_process";
 import {
@@ -45,7 +45,7 @@ import { parseArgs } from "node:util";
 
 const root = join(fileURLToPath(import.meta.url), "..", "..");
 const tauriDir = join(root, "apps/desktop/src-tauri");
-const BUNDLE_ID = "app.uwumail";
+const BUNDLE_ID = "app.uumail";
 const TARGET = "universal-apple-darwin";
 
 function fail(message) {
@@ -61,7 +61,7 @@ let options;
 try {
   ({ values: options } = parseArgs({ options: { sign: { type: "string" } } }));
 } catch (error) {
-  fail(`${error.message}\n  Usage: node scripts/build-mas.mjs [--sign <UwUMail.app>]`);
+  fail(`${error.message}\n  Usage: node scripts/build-mas.mjs [--sign <UUMail.app>]`);
 }
 if (process.platform !== "darwin") fail("The Mac App Store build needs a Mac.");
 
@@ -74,7 +74,7 @@ const conf = JSON.parse(readFileSync(join(tauriDir, "tauri.conf.json"), "utf8"))
 /** App Store Connect wants three numbers: 0.10.0-beta.2 goes up as 0.10.0. */
 const marketingVersion = conf.version.replace(/[-+].*$/, "");
 const env = process.env;
-const scratch = mkdtempSync(join(tmpdir(), "uwumail-mas-"));
+const scratch = mkdtempSync(join(tmpdir(), "uumail-mas-"));
 
 try {
   if (options.sign) sign(resolve(options.sign));
@@ -90,10 +90,10 @@ function build() {
   const bundle = join(root, "target", TARGET, "release", "bundle", "macos", `${conf.productName}.app`);
   rmSync(bundle, { recursive: true, force: true });
 
-  console.log(`\n▸ UwUMail ${marketingVersion} for the Mac App Store (${TARGET})`);
+  console.log(`\n▸ UUMail ${marketingVersion} for the Mac App Store (${TARGET})`);
   run("pnpm", [
     "--filter",
-    "@uwumail/desktop",
+    "@uumail/desktop",
     "tauri",
     "build",
     "--bundles",
@@ -151,7 +151,7 @@ function check(app) {
   // The updater must be gone, not merely unused: its feed in the program would be a way to
   // update outside the store as far as App Review can tell (guideline 2.5.2).
   const binary = readFileSync(join(contents, "MacOS", exe));
-  for (const leftover of ["raw.githubusercontent.com/MinifyX/UwUMail-Client/updates", "pkexec"]) {
+  for (const leftover of ["raw.githubusercontent.com/LeisureLinux/UUMail-Client/updates", "pkexec"]) {
     if (binary.includes(leftover))
       fail(`"${leftover}" is still in the program: was it built with --no-default-features?`);
   }
@@ -207,7 +207,7 @@ function sign(app) {
   console.log("\n▸ Packaging");
   const out = join(root, "target", "release");
   mkdirSync(out, { recursive: true });
-  const pkg = join(out, `UwUMail-${marketingVersion}-${env.MAS_BUILD_NUMBER}-mas-universal.pkg`);
+  const pkg = join(out, `UUMail-${marketingVersion}-${env.MAS_BUILD_NUMBER}-mas-universal.pkg`);
   rmSync(pkg, { force: true });
   run("productbuild", ["--component", app, "/Applications", "--sign", env.APPLE_INSTALLER_IDENTITY, pkg]);
   run("pkgutil", ["--check-signature", pkg]);

@@ -1,7 +1,7 @@
 /**
- * Mail rules as a Sieve script (RFC 5228), shared with the UwUMail app.
+ * Mail rules as a Sieve script (RFC 5228), shared with the UUMail app.
  *
- * The rules live on the server as one script named "UwUMail". Its second line carries the
+ * The rules live on the server as one script named "UUMail". Its second line carries the
  * rules as JSON, so the editor can read them back; the Sieve below it is generated from that
  * JSON. When the Sieve no longer matches what the JSON would generate, somebody edited the
  * script elsewhere (ManageSieve, another client), and the interface switches to showing the
@@ -73,9 +73,8 @@ export function isLabelKeyword(keyword: string): boolean {
 }
 export const RULE_OPS: readonly RuleOp[] = ["contains", "notContains", "is", "isNot", "startsWith", "endsWith"];
 
-const HEADER =
-  "# Mail rules managed by UwUMail. Edit them in UwUMail; edits made elsewhere switch UwUMail to text mode.";
-const DATA_PREFIX = "# uwumail-rules: ";
+const HEADER = "# Mail rules managed by UUMail. Edit them in UUMail; edits made elsewhere switch UUMail to text mode.";
+const DATA_PREFIX = "# uumail-rules: ";
 
 const HEADER_NAMES: Record<RuleField, string> = {
   from: '"from"',
@@ -171,9 +170,9 @@ function test(condition: RuleCondition): string {
   const header = HEADER_NAMES[condition.field];
   const value = condition.value.trim();
   if (condition.field === "label") {
-    // Labels the server set without AI before the rules ran come as X-UwUMail-Label headers (the
+    // Labels the server set without AI before the rules ran come as X-UUMail-Label headers (the
     // server removes such headers that came with the mail); ones an earlier rule set are flags.
-    const has = `anyof (header :is "X-UwUMail-Label" ${quote(value)}, hasflag ${quote(value)})`;
+    const has = `anyof (header :is "X-UUMail-Label" ${quote(value)}, hasflag ${quote(value)})`;
     return condition.op === "isNot" ? `not ${has}` : has;
   }
   let positive: string;

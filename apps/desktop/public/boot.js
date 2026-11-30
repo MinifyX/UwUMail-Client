@@ -4,7 +4,7 @@
 // inline script.
 (function () {
   try {
-    var stored = JSON.parse(localStorage.getItem("uwumail.settings") || "{}");
+    var stored = JSON.parse(localStorage.getItem("uumail.settings") || "{}");
     var s = (stored && stored.state) || {};
     var m = function (q) {
       return matchMedia(q).matches;

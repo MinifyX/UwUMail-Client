@@ -88,7 +88,7 @@ function LabelItem({ entry, unread }: { entry: LabelEntry; unread: number }) {
 
 /**
  * The sidebar's labels, like folders: a click shows the label's mail from every folder, mail
- * dropped on one gets the label. Labels of several places (UwUMail accounts, this device) are
+ * dropped on one gets the label. Labels of several places (UUMail accounts, this device) are
  * shown per place.
  */
 export function LabelNav() {

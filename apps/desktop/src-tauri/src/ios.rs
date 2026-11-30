@@ -1,10 +1,10 @@
 //! iPhone and iPad: one process, the engine starts with the window.
 //!
 //! iOS gives no app a service that keeps running, so mail arrives while
-//! UwUMail is open and whenever iOS wakes it up in the background for a
+//! UUMail is open and whenever iOS wakes it up in the background for a
 //! moment to look (ios_refresh.rs). Notifications, Face ID
 //! and haptics come from Tauri's own plugins. Attachments are saved into
-//! UwUMail's folder in the Files app, because iOS has no "save as" of its own.
+//! UUMail's folder in the Files app, because iOS has no "save as" of its own.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -16,14 +16,14 @@ use tauri::{App, AppHandle, Manager, RunEvent, Runtime, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
-use uwumail_core::attachments::AttachmentFile;
-use uwumail_core::mailto::MailtoDraft;
-use uwumail_core::model::EngineEvent;
-use uwumail_core::notify;
-use uwumail_core::secrets::KeyringSecrets;
-use uwumail_core::{Engine, EngineOptions, Error};
+use uumail_core::attachments::AttachmentFile;
+use uumail_core::mailto::MailtoDraft;
+use uumail_core::model::EngineEvent;
+use uumail_core::notify;
+use uumail_core::secrets::KeyringSecrets;
+use uumail_core::{Engine, EngineOptions, Error};
 
-/// UwUMail doesn't update itself on iOS: a new version comes from wherever the
+/// UUMail doesn't update itself on iOS: a new version comes from wherever the
 /// app was installed from. The types stay, so the same UI code works everywhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -56,7 +56,7 @@ pub fn start_engine(app: &mut App) -> Result<Engine, Box<dyn std::error::Error>>
     let opener = app.handle().clone();
     // Only ever sign-in pages; anything but a web address stays unopened.
     let open_url = Arc::new(move |url: &str| {
-        if let Ok(url) = uwumail_core::links::external_url(url) {
+        if let Ok(url) = uumail_core::links::external_url(url) {
             let _ = opener.opener().open_url(url, None::<&str>);
         }
     });
@@ -68,12 +68,12 @@ pub fn start_engine(app: &mut App) -> Result<Engine, Box<dyn std::error::Error>>
             recognizer: crate::ocr::recognizer(),
         })
     })?;
-    // Signing in with Microsoft comes back through `app.uwumail://oauth` (CFBundleURLTypes in
+    // Signing in with Microsoft comes back through `app.uumail://oauth` (CFBundleURLTypes in
     // Info.ios.plist): iOS pauses the app while Safari is in front, so no loopback listener would answer.
-    engine.use_oauth_app_link(uwumail_core::oauth::APP_LINK);
+    engine.use_oauth_app_link(uumail_core::oauth::APP_LINK);
     engine.start()?;
     // Shows up in Xcode's console when the app is run from there.
-    println!("UwUMail: engine running");
+    println!("UUMail: engine running");
     Ok(engine)
 }
 
@@ -108,7 +108,7 @@ fn disable_pinch_zoom(app: &App) {
     }
 }
 
-/// Rings for new mail that arrived while UwUMail wasn't the app in front — also when iOS woke it
+/// Rings for new mail that arrived while UUMail wasn't the app in front — also when iOS woke it
 /// up in the background to look (ios_refresh.rs). Nothing rings while it is in front, so a banner
 /// never lands on top of the mail itself.
 pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
@@ -126,7 +126,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     }
     let EngineEvent::MailReceived { account_id, message_ids } = event else { return };
     // Muted accounts and quiet hours (Settings → Notifications) keep the mail silent. All of
-    // UwUMail's notifications on iOS are local ones from here, so this covers them all.
+    // UUMail's notifications on iOS are local ones from here, so this covers them all.
     let prefs = crate::notify_prefs::get();
     if !prefs.rings_now(account_id) {
         return;
@@ -134,7 +134,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     // A mail with a sign-in code gets a notification of its own. iOS can't tell a banner from the
     // lock screen here, so the body is what may show locked: only where the code is for, unless
     // Settings let the code show there. There is no "Copy code" button (the notification plugin
-    // registers no action types); a tap opens UwUMail, whose code bar copies it.
+    // registers no action types); a tap opens UUMail, whose code bar copies it.
     let mut plain = Vec::with_capacity(message_ids.len());
     for id in message_ids {
         match engine.code_notification(&prefs, id, notify::NotifyPlatform::Ios) {
@@ -157,7 +157,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
                 snippet: &message.snippet,
             })
             .collect();
-        // Written by whoever sent the mail: plain, on one line and short (see uwumail_core::notify).
+        // Written by whoever sent the mail: plain, on one line and short (see uumail_core::notify).
         if let Some((title, body)) = {
             let (count, newest) = notify::lines(&mails);
             notify::mail_notification(&prefs, count, &newest)
@@ -167,7 +167,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     }
 }
 
-/// Links UwUMail was opened with. Only the sign-in link counts: the engine hands it to the sign-in
+/// Links UUMail was opened with. Only the sign-in link counts: the engine hands it to the sign-in
 /// that is waiting, which checks `state` and its PKCE verifier, so a link from anywhere else changes
 /// nothing. The link itself is never logged, it carries the authorization code.
 pub fn on_run_event<R: Runtime>(app: &AppHandle<R>, event: RunEvent) {
@@ -175,28 +175,28 @@ pub fn on_run_event<R: Runtime>(app: &AppHandle<R>, event: RunEvent) {
     let Some(engine) = app.try_state::<Engine>() else { return };
     for url in urls {
         let accepted = engine.finish_sign_in(url.as_str());
-        println!("UwUMail: {}", if accepted { "sign-in link handed over" } else { "link ignored" });
+        println!("UUMail: {}", if accepted { "sign-in link handed over" } else { "link ignored" });
     }
 }
 
 /// Profiles, apps and shortcuts from a mail never reach iOS, whatever the mail
 /// claims the file is. Saving them to the Files app still works.
 pub fn check_openable(file: &AttachmentFile) -> Result<(), Error> {
-    if uwumail_core::attachments::is_ios_installable(&file.filename)
+    if uumail_core::attachments::is_ios_installable(&file.filename)
         || file.mime_type.eq_ignore_ascii_case("application/x-apple-aspen-config")
     {
         return Err(Error::invalid(
-            "UwUMail doesn't open profiles or apps from mails. Save the file if you expected it and trust the sender.",
+            "UUMail doesn't open profiles or apps from mails. Save the file if you expected it and trust the sender.",
         ));
     }
     Ok(())
 }
 
-/// Handing a file to another app needs iOS' share sheet, which UwUMail doesn't
-/// have yet. Pictures, PDFs and text open in UwUMail itself; the rest is saved.
+/// Handing a file to another app needs iOS' share sheet, which UUMail doesn't
+/// have yet. Pictures, PDFs and text open in UUMail itself; the rest is saved.
 pub fn open_file(_app: &AppHandle, _file: &AttachmentFile) -> Result<(), Error> {
     Err(Error::invalid(
-        "UwUMail can't hand this file to another app on the iPhone yet. Save it — it lands in the Files app under UwUMail.",
+        "UUMail can't hand this file to another app on the iPhone yet. Save it — it lands in the Files app under UUMail.",
     ))
 }
 
@@ -214,13 +214,13 @@ pub async fn confirm(app: &AppHandle, title: &str, text: String, ok: &str, cance
     Ok(matches!(result, tauri_plugin_dialog::MessageDialogResult::Custom(label) if label == ok))
 }
 
-/// Saves into UwUMail's folder in the Files app; iOS has no save dialog that
+/// Saves into UUMail's folder in the Files app; iOS has no save dialog that
 /// picks a folder for us. An existing file is never overwritten.
 pub async fn save_file(app: &AppHandle, file: &AttachmentFile) -> Result<bool, Error> {
     let folder =
         app.path().document_dir().map_err(|e| Error::internal(format!("Couldn't find the Files folder: {e}")))?;
     std::fs::create_dir_all(&folder).map_err(|e| Error::internal(format!("Couldn't open the Files folder: {e}")))?;
-    let destination = free_name(&folder, &uwumail_core::attachments::safe_filename(&file.filename));
+    let destination = free_name(&folder, &uumail_core::attachments::safe_filename(&file.filename));
     let source = file.path.clone();
     // A big file would hold an async worker for the whole copy.
     tauri::async_runtime::spawn_blocking(move || {
@@ -272,7 +272,7 @@ pub fn take_launch_action() -> Option<serde_json::Value> {
     None
 }
 
-/// Notifications only go out while UwUMail itself runs, so iOS needs no copy
+/// Notifications only go out while UUMail itself runs, so iOS needs no copy
 /// of the language, the tone or the app lock.
 pub fn set_notification_prefs(prefs: notify::NotifyPrefs) -> Result<(), Error> {
     crate::notify_prefs::set(prefs);
@@ -290,7 +290,7 @@ pub fn set_system_bars(_dark: bool, _background: String) -> Result<(), Error> {
 
 pub fn mobile_action(app: &AppHandle, action: &str) -> Result<(), Error> {
     match action {
-        // iOS asks once, the first time UwUMail has a mailbox to watch.
+        // iOS asks once, the first time UUMail has a mailbox to watch.
         "requestNotifications" => {
             app.notification()
                 .request_permission()
@@ -299,7 +299,7 @@ pub fn mobile_action(app: &AppHandle, action: &str) -> Result<(), Error> {
         }
         // The web view drew its first screen and reached the engine through IPC.
         "uiReady" => {
-            println!("UwUMail: ui ready");
+            println!("UUMail: ui ready");
             Ok(())
         }
         "watchSettings" => Ok(()),
@@ -329,5 +329,5 @@ pub async fn check_for_updates(_app: &AppHandle) -> Result<Option<ReadyUpdate>, 
 }
 
 pub async fn install_update(_app: &AppHandle) -> Result<(), Error> {
-    Err(Error::invalid("On the iPhone a new UwUMail comes from where you installed it."))
+    Err(Error::invalid("On the iPhone a new UUMail comes from where you installed it."))
 }

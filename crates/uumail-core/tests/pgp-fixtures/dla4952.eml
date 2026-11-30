@@ -1,0 +1,203 @@
+Return-Path: <bounce-debian-lts-announce=albertxu=freelamp.com@lists.debian.org>
+Delivered-To: albertxu@freelamp.com
+X-Spam-Status: No
+X-Spam-Result: RCVD_IN_DNSWL_HI (-0.50),
+	MAILLIST (-0.20),
+	HAS_LIST_UNSUB (-0.01),
+	ARC_NA (0.00),
+	ARC_SIGNED (0.00),
+	DKIM2_NA (0.00),
+	DKIM_SIGNED (0.00),
+	DMARC_NA (0.00),
+	FORGED_SENDER_MAILLIST (0.00),
+	FROM_HAS_DN (0.00),
+	FROM_NEQ_ENV_FROM (0.00),
+	HAS_REPLYTO (0.00),
+	HELO_BAREIP (0.00),
+	HELO_IP_A (0.00),
+	PREVIOUSLY_DELIVERED (0.00),
+	RCPT_COUNT_ONE (0.00),
+	RCPT_DOMAIN_IN_BODY (0.00),
+	RCVD_COUNT_SEVEN (0.00),
+	RCVD_IN_DNSWL_NONE (0.00),
+	REPLYTO_DOM_NEQ_FROM_DOM (0.00),
+	SPF_NA (0.00),
+	TO_DN_NONE (0.00),
+	RCVD_NO_TLS_LAST (0.10),
+	FORGED_SENDER (0.30),
+	DKIM_REJECT (1.00),
+	MID_RHS_MATCH_FROM (1.00)
+X-Spam-Score: ham, score=1.69
+Received: from bendel.debian.org (82.195.75.100)
+        by cloudflare-email.net (cloudflare) id kIrIYgdmUU07
+        for <albertxu@freelamp.com>; Sun, 29 Nov 2026 18:30:20 +0000
+ARC-Seal: i=1; a=rsa-sha256; s=cf2024-1; d=cloudflare-email.net; cv=none;
+	b=cORaNrPhXcwUmZ4QwjrE+uaIn9FXWDlGvCm2vY2PQZz782Ey4p2Pf48X30yc3z6labo5owFOn
+	TplghNVk1dgb3P308/NM/wZpVVvHxphteHYmcHDJ/AZ6fP8bHbdCZAUE73YxLvskmgzPNTHMerA
+	hWZay5BRRpNWTfCDvbqZ/N7iRDa3VlOMrc5F/o7xAjR2pPQR4OuCjgwR6TA9roB8OzRS7AU2BMe
+	qW1Wkx5FOoTK8RP0Z5HlJFkmPPyO4iBVYat07fbQ3uUVvteljBfUuBKfdhuLpCt9uiz+OQXA43G
+	elLo5GVRtTrxPg6VNx4RnlmQOWsoFFNO9yVBGZefBbtQ==;
+ARC-Message-Signature: i=1; a=rsa-sha256; s=cf2024-1; d=cloudflare-email.net; c=relaxed/relaxed;
+	h=Resent-Date:List-Archive:List-Subscribe:List-Help:List-Post:List-Id
+	:Resent-From:Reply-To:Subject:To:From:Date:from:cc:resent-to:resent-cc
+	:in-reply-to:references:list-owner:otp-token:otp-token; t=1795977020;
+	x=1796581820; bh=Eca0X7yKNH/9XOZt9FEDMMfJf0rvtMdyTJwGuvXlrtU=; b=G3PbQsTc+z
+	uHXIpaVD9BOIK/Socax39Ms5DxBywE9vhW1mUHUdbCq94+hxeZZOpyEakaHzq3iFectsaCk4eQl
+	62JFKnm7/GqWMLMkV8zkjf0Tv4fFSa65YP0XXgNu7sAeTryQRmmPFnSsuEz5bLZhBA6um2i9QPj
+	GVE0p+hNEi/mToEslf9E2fsFSMvEG8/nSNFDtdhT2YrWLy3w/PVBiJx7hDSRLLaQlipo9AuTqq0
+	BfAAPaj9HCuYp4rQ6y8rAFIZc3f1cQBW18eFqff81mefnEQjwfr5F6USSsXSBbQGcu1V82XlZPA
+	x355cwVoN1G2WVJzzIDBGRrIAu94inbA==;
+ARC-Authentication-Results: i=1; mx.cloudflare.net;
+	dkim=fail (verification failed) header.d=alteholz.de header.s=202105 header.b=MYIc2JUF;
+	dmarc=none header.from=alteholz.de policy.dmarc=none;
+	spf=pass (mx.cloudflare.net: domain of postmaster@bendel.debian.org designates 82.195.75.100 as permitted sender) smtp.helo=bendel.debian.org;
+	spf=pass (mx.cloudflare.net: domain of bounce-debian-lts-announcealbertxufreelamp.com@lists.debian.org designates 82.195.75.100 as permitted sender) smtp.mailfrom="bounce-debian-lts-announce=albertxu=freelamp.com@lists.debian.org";
+	arc=none smtp.remote-ip=82.195.75.100
+Received-SPF: pass (mx.cloudflare.net: domain of bounce-debian-lts-announcealbertxufreelamp.com@lists.debian.org designates 82.195.75.100 as permitted sender)
+	receiver=mx.cloudflare.net; client-ip=82.195.75.100; envelope-from="bounce-debian-lts-announce=albertxu=freelamp.com@lists.debian.org"; helo=bendel.debian.org;
+Authentication-Results: mx.cloudflare.net;
+	dkim=fail (verification failed) header.d=alteholz.de header.s=202105 header.b=MYIc2JUF;
+	dmarc=none header.from=alteholz.de policy.dmarc=none;
+	spf=pass (mx.cloudflare.net: domain of postmaster@bendel.debian.org designates 82.195.75.100 as permitted sender) smtp.helo=bendel.debian.org;
+	spf=pass (mx.cloudflare.net: domain of bounce-debian-lts-announcealbertxufreelamp.com@lists.debian.org designates 82.195.75.100 as permitted sender) smtp.mailfrom="bounce-debian-lts-announce=albertxu=freelamp.com@lists.debian.org";
+	arc=none smtp.remote-ip=82.195.75.100
+X-CF-SpamH-Score: 0
+Received: from localhost (localhost [127.0.0.1])
+	by bendel.debian.org (Postfix) with QMQP
+	id 3B2C020F2F; Sun, 29 Nov 2026 18:30:19 +0000 (UTC)
+X-Mailbox-Line: From debian-lts-announce-request@lists.debian.org  Sun Nov 29 18:30:19 2026
+Old-Return-Path: <debian@alteholz.de>
+X-Spam-Checker-Version: SpamAssassin 4.0.1 (2024-03-25) on bendel.debian.org
+X-Spam-Level: 
+X-Spam-Status: No, score=-25.8 required=4.0 tests=DKIM_INVALID,DKIM_SIGNED,
+	FOURLA,FVGT_m_MULTI_ODD,LDOSUBSCRIBER,LDO_WHITELIST,
+	MURPHY_DEBIAN_MESSAGE,PGPSIGNATURE,RCVD_IN_DNSWL_NONE
+	autolearn=unavailable autolearn_force=no version=4.0.1
+X-Original-To: lists-debian-lts-announce@bendel.debian.org
+Delivered-To: lists-debian-lts-announce@bendel.debian.org
+Received: from localhost (localhost [127.0.0.1])
+	by bendel.debian.org (Postfix) with ESMTP id 2107220F46
+	for <lists-debian-lts-announce@bendel.debian.org>; Sun, 29 Nov 2026 18:30:11 +0000 (UTC)
+X-Virus-Scanned: at lists.debian.org with policy bank en-lt
+X-Amavis-Spam-Status: No, score=-2.1 tagged_above=-10000 required=5.3
+ tests=[BAYES_00=-1.9, DKIM_SIGNED=0.1, DKIM_VALID=-0.1, DKIM_VALID_AU=-0.1,
+ DKIM_VALID_EF=-0.1, RCVD_IN_DNSWL_NONE=-0.0001]
+ autolearn=ham autolearn_force=no
+Received: from bendel.debian.org ([127.0.0.1])
+ by localhost (lists.debian.org [127.0.0.1]) (amavis, port 2525) with ESMTP
+ id RcOTky90zgXF for <lists-debian-lts-announce@bendel.debian.org>;
+ Sun, 29 Nov 2026 18:30:08 +0000 (UTC)
+X-policyd-weight: using cached result; rate: -5.5
+Received: from he006.server.alteholz.net (he006.server.alteholz.net [IPv6:2a01:4f8:1c1c:4223::1])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange ECDHE (prime256v1) server-signature RSA-PSS (2048 bits) server-digest SHA256)
+	(Client did not present a certificate)
+	by bendel.debian.org (Postfix) with ESMTPS id 6C64E20F2F
+	for <debian-lts-announce@lists.debian.org>; Sun, 29 Nov 2026 18:30:08 +0000 (UTC)
+DKIM-Signature: v=1; a=rsa-sha256; q=dns/txt; c=relaxed/relaxed; d=alteholz.de
+	; s=202105; h=Content-Type:MIME-Version:Message-ID:Subject:To:From:Date:
+	Sender:Reply-To:Cc:Content-Transfer-Encoding:Content-ID:Content-Description:
+	Resent-Date:Resent-From:Resent-Sender:Resent-To:Resent-Cc:Resent-Message-ID:
+	In-Reply-To:References:List-Id:List-Help:List-Unsubscribe:List-Subscribe:
+	List-Post:List-Owner:List-Archive;
+	bh=Eca0X7yKNH/9XOZt9FEDMMfJf0rvtMdyTJwGuvXlrtU=; b=MYIc2JUF+RsMGBQ0reGRnj7Tfy
+	6M28NXsytJIFAqvrg8jdTmwKigz/VIFsQ/ltIn+54WOXldKmPnQoUf6l5uEoVFLfbmGvNdatbS59H
+	TkPYo25p1enUu0We/pko+1+bVOLKrxx2Alkxm1IJNCAHzTVPqqE7u4GU9G8C5KooHBbA=;
+Received: from uucp by he006.server.alteholz.net with local-rmail (Exim 4.92)
+	(envelope-from <debian@alteholz.de>)
+	id 1xXjf3-0000vM-RO
+	for debian-lts-announce@lists.debian.org; Sun, 29 Nov 2026 19:30:05 +0100
+Received: from debian (helo=localhost)
+	by postfach.intern.alteholz.me with local-esmtp (Exim 4.96)
+	(envelope-from <debian@alteholz.de>)
+	id 1xXja1-009PDs-29
+	for debian-lts-announce@lists.debian.org;
+	Sun, 29 Nov 2026 18:24:53 +0000
+Date: Sun, 29 Nov 2026 18:24:50 +0000 (UTC)
+From: Thorsten Alteholz <debian@alteholz.de>
+To: debian-lts-announce@lists.debian.org
+Subject: [SECURITY] [DLA 4952-1] cups security update
+Message-ID: <2df6ad5a-cc9d-fb1c-6b31-6a5bc5e6e03e@alteholz.de>
+MIME-Version: 1.0
+Content-Type: text/plain; format=flowed; charset=US-ASCII
+X-Debian-Message: Signature check passed for Debian member
+Mail-Followup-To: debian-lts@lists.debian.org
+Priority: urgent
+Reply-To: debian-lts@lists.debian.org
+X-Rc-Virus: 2007-09-13_01
+X-Rc-Spam: 2008-11-04_01
+Resent-Message-ID: <tr-ttI5mDOJ.A.EijL.78GDrB@bendel>
+Resent-From: debian-lts-announce@lists.debian.org
+X-Mailing-List: <debian-lts-announce@lists.debian.org> archive/latest/5175
+X-Loop: debian-lts-announce@lists.debian.org
+List-Id: <debian-lts-announce.lists.debian.org>
+List-URL: <https://lists.debian.org/debian-lts-announce/>
+List-Post: <mailto:debian-lts-announce@lists.debian.org>
+List-Help: <mailto:debian-lts-announce-request@lists.debian.org?subject=help>
+List-Subscribe: <mailto:debian-lts-announce-request@lists.debian.org?subject=subscribe>
+List-Unsubscribe: <mailto:debian-lts-announce-request@lists.debian.org?subject=unsubscribe>
+Precedence: list
+Resent-Sender: debian-lts-announce-request@lists.debian.org
+List-Archive: https://lists.debian.org/msgid-search/2df6ad5a-cc9d-fb1c-6b31-6a5bc5e6e03e@alteholz.de
+Resent-Date: Sun, 29 Nov 2026 18:30:19 +0000 (UTC)
+
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+- -------------------------------------------------------------------------
+Debian LTS Advisory DLA-4952-1                debian-lts@lists.debian.org
+https://www.debian.org/lts/security/                    Thorsten Alteholz
+November 29, 2026                             https://wiki.debian.org/LTS
+- -------------------------------------------------------------------------
+
+Package        : cups
+Version        : 2.4.2-3+deb12u10
+CVE ID         : CVE-2025-58436 CVE-2025-61915 CVE-2026-27447
+                  CVE-2026-34978 CVE-2026-34979 CVE-2026-34980
+                  CVE-2026-39314 CVE-2026-39316 CVE-2026-41079
+                  CVE-2026-55453 CVE-2026-55480 CVE-2026-61702
+                  CVE-2026-87875 CVE-2026-105326 CVE-2026-107655
+                  CVE-2026-107885 CVE-2026-107886 CVE-2026-107888
+                  CVE-2026-107890
+
+
+Several issues have been found in cups, the Common UNIX Printing 
+System(tm). The issues are spread all over the code and are related to 
+out-of-bounds read/write, authorization bypass, path traversal, integer 
+underflow, use after free, remote code execution under user lp, 
+predictable tempfile, argument injection in mailto, unhandled null pointer 
+dereference, handling of slow clients which might result in DoS.
+
+
+For Debian 12 bookworm, these problems have been fixed in version
+2.4.2-3+deb12u10.
+
+We recommend that you upgrade your cups packages.
+
+For the detailed security status of cups please refer to
+its security tracker page at:
+https://security-tracker.debian.org/tracker/cups
+
+Further information about Debian LTS security advisories, how to apply
+these updates to your system and frequently asked questions can be
+found at: https://wiki.debian.org/LTS
+
+-----BEGIN PGP SIGNATURE-----
+
+iQKTBAEBCgB9FiEEYgH7/9u94Hgi6ruWlvysDTh7WEcFAmsMbfNfFIAAAAAALgAo
+aXNzdWVyLWZwckBub3RhdGlvbnMub3BlbnBncC5maWZ0aGhvcnNlbWFuLm5ldDYy
+MDFGQkZGREJCREUwNzgyMkVBQkI5Njk2RkNBQzBEMzg3QjU4NDcACgkQlvysDTh7
+WEfRuw/+KYUM3MC/FeGkMCnmMr9htHgNps5PnUGb6PdgkIyolujpK0ttkKkZ/Bzh
+Xtami9jzuvol03elR0SJTyBdFisEFGXwR56qWijQHeZiOoV6zPZVCRpR7tOymwg3
+Y/BBc2grasK39AzldbcaJ7bgipmZsL450SmRCJBHuGNuF4PJ74RLjhbwb97lnunS
+5vvVn4zX+nF9J9dPE16xd5XfW/wnhbbDe48dYwB1cpvSMeAoOiUy2uKX5fUFQWtO
+GGIltM3mz2DgadIyjk1vc85nak3fcHAi2S7F1ru9NzJoNcGIaJNL+xG4urUMc0r9
+ZczsA2qZoRcWLEPvWNa8Sd1PNBkQ3lRZyjQZLNrVXC23Xh8VgTAsgUN6ipxHL/8/
+MIKavZppS0mWJ7fLAUzs+RyrKW3NnmwhF7UFsNzWzkW2xEd1r0G8yCHmKKil+Jxy
+UVnAIJQR9APKj+na0On5vXo0V4atAXpnQjpRkvkFLRIw0p0Zq3cAKviHL/1eMKnR
+AvdmNnp9I4lxURiYothI/EBQO05OvaMkIUtRMefprdecSL7sbPCqMd/Qi0EUFuCI
+7ztJshGOaX+rBdGLc4625gyvQDjXfPeL2m6C2l69U3H6be9kzoqX/8aP8wvELaJ2
+hwXxQALcTto4thXaFyM3x7NdRna9DgQekzSTEPKSu69HqbAoQPo=
+=FnLn
+-----END PGP SIGNATURE-----
+

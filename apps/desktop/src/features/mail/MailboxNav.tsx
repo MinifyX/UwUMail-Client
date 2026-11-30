@@ -1,20 +1,11 @@
 import clsx from "clsx";
-import {
-  Badge,
-  Button,
-  Icon,
-  IconButton,
-  type IconProps,
-  ICONS,
-  Menu,
-  type MenuEntry,
-  Wordmark,
-} from "@uwusuite/design";
+import { Badge, Button, Icon, IconButton, type IconProps, ICONS, Menu, type MenuEntry } from "@uwusuite/design";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type CSSProperties } from "react";
 import { backend } from "@/backend/backend";
 import type { Account, Folder, MailboxView } from "@/backend/types";
 import { AccountDot } from "@/components/ui/Avatar";
+import { UUMailWordmark } from "@/components/ui/UUMailMark";
 import { useT } from "@/i18n";
 import { accountAddress, folderRefOf, hasRef, hiddenFromUnified, resolveRefs } from "@/lib/arrangement";
 import { useAccounts, useFolders, useMessageActions, useVisibleAccounts } from "@/lib/queries";
@@ -357,7 +348,7 @@ function accountMenuItems(
 }
 
 /** What a dragged mailbox heading carries: the mailbox's id. */
-const ACCOUNT_DRAG = "application/x-uwumail-account";
+const ACCOUNT_DRAG = "application/x-uumail-account";
 
 function AccountSection({
   account,
@@ -496,7 +487,7 @@ function AccountSection({
   );
 }
 
-/** Counts arriving mail so Nyu in the logo hops once each time. Syncs without new mail don't count. */
+/** Counts arriving mail so SiaoU in the logo hops once each time. Syncs without new mail don't count. */
 function useNewMailHops() {
   const [hops, setHops] = useState(0);
   useEffect(
@@ -557,7 +548,7 @@ export function MailboxNav({
   return (
     <nav className={clsx("flex h-full flex-col gap-4 px-3 pt-4 pb-3", className)} style={style}>
       <div className="flex items-center justify-between px-2">
-        <Wordmark product="Mail" shell="mail" className="text-[19px]" hop={hops} />
+        <UUMailWordmark className="text-[19px]" hop={hops} />
       </div>
 
       {workspaceSwitch && <WorkspaceSwitch onCanvas className="-mt-1" />}

@@ -1,6 +1,6 @@
 [package]
-name = "uwumail-desktop"
-description = "UwUMail app for desktop and Android"
+name = "uumail-desktop"
+description = "UUMail app for desktop and Android"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,7 +8,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [lib]
-name = "uwumail_desktop_lib"
+name = "uumail_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
@@ -17,8 +17,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # (scripts/build-mas.mjs): no updater plugin, no feed, no hand-over to the setup. docs/app-store.md.
 # So does the Google Play build (play.yml, docs/play-store.md).
 default = ["self-update"]
-self-update = ["dep:minisign-verify", "dep:semver", "dep:tauri-plugin-updater", "uwumail-android/self-update"]
-# A build for a store: the page says new versions come from there, and on the Mac UwUMail
+self-update = ["dep:minisign-verify", "dep:semver", "dep:tauri-plugin-updater", "uumail-android/self-update"]
+# A build for a store: the page says new versions come from there, and on the Mac UUMail
 # opens at login through the system's login items instead of the setup's LaunchAgent.
 store = []
 
@@ -33,7 +33,7 @@ tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png"]
 tauri-plugin-opener = "2"
 tokio.workspace = true
 tracing.workspace = true
-uwumail-core.workspace = true
+uumail-core.workspace = true
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 base64.workspace = true
@@ -41,7 +41,7 @@ minisign-verify = { version = "0.2", optional = true }
 # The "can run programs" question (desktop.rs `confirm`); the same rfd tauri-plugin-dialog uses.
 rfd = { version = "0.16", default-features = false, features = ["common-controls-v6", "gtk3"] }
 semver = { version = "1", optional = true }
-# Without `zip`: UwUMail only uses `download()` and runs the checked setup itself, never the
+# Without `zip`: UUMail only uses `download()` and runs the checked setup itself, never the
 # plugin's extraction (zip 4 has open advisories, see .cargo/audit.toml).
 tauri-plugin-updater = { version = "2", optional = true, default-features = false, features = ["rustls-tls", "system-proxy"] }
 
@@ -67,17 +67,17 @@ objc2-foundation = { workspace = true, features = ["NSBundle", "NSUserNotificati
 uwu-macos = { git = "https://github.com/MinifyX/UwUSuite-Design", tag = "v1.6.2" }
 
 # Android shows dialogs and notifications from Kotlin; desktop and iOS use the plugins. Android
-# also reads the text in pictures with ML Kit from Kotlin (uwumail-android); the others ask the system.
+# also reads the text in pictures with ML Kit from Kotlin (uumail-android); the others ask the system.
 [target.'cfg(not(target_os = "android"))'.dependencies]
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
-uwumail-ocr.workspace = true
+uumail-ocr.workspace = true
 
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-biometric = "2"
 tauri-plugin-haptics = "2"
 
-# Looking for new mail while UwUMail rests in the background (BGAppRefreshTask), ios_refresh.rs.
+# Looking for new mail while UUMail rests in the background (BGAppRefreshTask), ios_refresh.rs.
 [target.'cfg(target_os = "ios")'.dependencies]
 block2 = "0.6"
 objc2.workspace = true
@@ -85,4 +85,4 @@ objc2-background-tasks = { version = "0.3", default-features = false, features =
 objc2-foundation = { workspace = true, features = ["block2", "NSDate", "NSNotification", "NSOperation"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-uwumail-android.workspace = true
+uumail-android.workspace = true

@@ -8,8 +8,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
-      // Nyu is shared with the app.
-      "@nyu": fileURLToPath(new URL("../desktop/src/components/nyu", import.meta.url)),
+      // SiaoU is shared with the app.
+      "@siaou": fileURLToPath(new URL("../desktop/src/components/siaou", import.meta.url)),
     },
     dedupe: ["react", "react-dom", "clsx"],
   },

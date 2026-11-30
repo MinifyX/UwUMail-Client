@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500" role="img" aria-label="UUMail 悠邮 feature graphic">
+  <defs>
+    <linearGradient id="fg-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#053B30"/>
+      <stop offset="1" stop-color="#0E6B54"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="500" fill="url(#fg-bg)"/>
+  <circle cx="960" cy="90" r="120" fill="#ffffff" opacity="0.05"/>
+  <circle cx="60" cy="450" r="90" fill="#ffffff" opacity="0.04"/>
+  <!-- UUMail app icon, inlined -->
+  <g transform="translate(88 92) scale(0.617)">
+    <rect width="512" height="512" rx="116" fill="#F2FBF7"/>
+    <circle cx="404" cy="120" r="30" fill="#FFD98A" stroke="#0E6B54" stroke-width="10"/>
+    <g stroke-linecap="round" stroke-linejoin="round">
+      <path d="M104 206 L104 354 Q104 378 128 378 H384 Q408 378 408 354 V206 L278 300 Q256 315 234 300 Z"
+            fill="#D7F0E6" stroke="#0E6B54" stroke-width="15"/>
+      <path d="M142 168 H370 Q382 168 382 180 V282 Q382 294 370 294 H142 Q130 294 130 282 V180 Q130 168 142 168 Z"
+            fill="#FFFFFF" stroke="#0E6B54" stroke-width="15"/>
+      <path d="M150 234 H250 M274 234 H362" stroke="#F2A93B" stroke-width="13"/>
+      <path d="M150 264 H330" stroke="#1E9B75" stroke-width="13"/>
+      <path d="M104 206 L234 300 Q256 315 278 300 L408 206" fill="none" stroke="#0E6B54" stroke-width="15"/>
+    </g>
+  </g>
+  <text x="448" y="252" font-family="'Noto Sans', 'DejaVu Sans', sans-serif" font-size="104" font-weight="700" fill="#FFFFFF">UUMail</text>
+  <text x="452" y="322" font-family="'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif" font-size="52" font-weight="500" fill="#CFEFE4">悠邮 · Leisure Mail</text>
+  <text x="452" y="378" font-family="'DejaVu Sans', sans-serif" font-size="27" fill="#BFE3D4">Mail, the way I want it.</text>
+</svg>

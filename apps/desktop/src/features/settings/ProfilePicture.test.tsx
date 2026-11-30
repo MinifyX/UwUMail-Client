@@ -16,7 +16,7 @@ let profile: ProfilePicture = { url: null, visibility: "server", sendFace: false
 
 const fake = {
   kind: "jmap",
-  listAccounts: vi.fn(async () => [{ id: "acc", email: "mini@uwumail.example", displayName: "Mini" }]),
+  listAccounts: vi.fn(async () => [{ id: "acc", email: "mini@uumail.example", displayName: "Mini" }]),
   mailRulesAvailable: vi.fn(async () => false),
   ruleAccounts: vi.fn(async () => []),
   assistScopes: vi.fn(async () => []),

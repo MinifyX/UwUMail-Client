@@ -8,12 +8,12 @@ use std::sync::Arc;
 use tauri::{App, AppHandle, Manager, RunEvent, Wry};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
-use uwumail_core::attachments::AttachmentFile;
-use uwumail_core::mailto::MailtoDraft;
-use uwumail_core::model::EngineEvent;
-use uwumail_core::notify;
-use uwumail_core::secrets::KeyringSecrets;
-use uwumail_core::{Engine, EngineOptions, Error};
+use uumail_core::attachments::AttachmentFile;
+use uumail_core::mailto::MailtoDraft;
+use uumail_core::model::EngineEvent;
+use uumail_core::notify;
+use uumail_core::secrets::KeyringSecrets;
+use uumail_core::{Engine, EngineOptions, Error};
 
 use crate::background;
 #[cfg(self_update)]
@@ -75,7 +75,7 @@ pub fn plugins(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
 pub fn start_engine(app: &mut App) -> Result<Engine, Box<dyn std::error::Error>> {
     #[cfg(self_update)]
     if updates::apply_pending_on_start(app.handle()) {
-        // The downloaded setup replaces this version and starts UwUMail again.
+        // The downloaded setup replaces this version and starts UUMail again.
         std::process::exit(0);
     }
     let data_dir = app.path().app_data_dir()?;
@@ -83,7 +83,7 @@ pub fn start_engine(app: &mut App) -> Result<Engine, Box<dyn std::error::Error>>
     crate::notify_prefs::init(&data_dir);
     let opener = app.handle().clone();
     // Only ever sign-in pages; anything but a web address stays unopened.
-    let open_url = Arc::new(move |url: &str| match uwumail_core::links::external_url(url) {
+    let open_url = Arc::new(move |url: &str| match uumail_core::links::external_url(url) {
         Ok(url) => {
             let _ = opener.opener().open_url(url, None::<&str>);
         }
@@ -114,7 +114,7 @@ pub fn after_start(app: &mut App) -> tauri::Result<()> {
     updates::start(app.handle());
     // macOS ends an app on ⌘Q, from the Dock or the menu bar icon and when logging out without
     // asking the window. The guard asks the page first (`onMacQuit` in useMacShell.ts), which saves
-    // the open draft and answers through `finish_quit`. Without it UwUMail still quits, as before.
+    // the open draft and answers through `finish_quit`. Without it UUMail still quits, as before.
     #[cfg(target_os = "macos")]
     {
         use tauri::Emitter;
@@ -126,7 +126,7 @@ pub fn after_start(app: &mut App) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Rings for new mail while UwUMail is in the background.
+/// Rings for new mail while UUMail is in the background.
 pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     let focused = app.get_webview_window("main").and_then(|window| window.is_focused().ok()).unwrap_or(false);
     if focused {
@@ -154,7 +154,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     // A mail with a sign-in code gets a notification of its own (in its own place, so the next
     // mail doesn't replace it). Its body is what may show on a locked screen: only where the code
     // is for, unless Settings let the code show there. The desktop systems have no "Copy code"
-    // button here (the notification plugin has no desktop actions); a click opens UwUMail, whose
+    // button here (the notification plugin has no desktop actions); a click opens UUMail, whose
     // code bar copies it.
     let mut plain = Vec::with_capacity(message_ids.len());
     for id in message_ids {
@@ -182,9 +182,9 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
                 snippet: &message.snippet,
             })
             .collect();
-        // One notification per account until UwUMail is looked at again (mail_notifications.rs).
+        // One notification per account until UUMail is looked at again (mail_notifications.rs).
         let (count, newest) = crate::mail_notifications::add(account_id, &mails);
-        // Written by whoever sent the mail: plain, on one line and short (see uwumail_core::notify).
+        // Written by whoever sent the mail: plain, on one line and short (see uumail_core::notify).
         if let Some((title, body)) = notify::mail_notification(&prefs, count, &newest) {
             // Linux notification servers may read the body as markup (security review 0.10 NT-1).
             // The title (summary) is plain text by the freedesktop spec; escaping it would show `&amp;`.
@@ -256,7 +256,7 @@ fn is_yes(result: &rfd::MessageDialogResult, ok: &str) -> bool {
 
 /// Asks where to save in the native save dialog and copies the attachment there.
 pub async fn save_file(app: &AppHandle, file: &AttachmentFile) -> Result<bool, Error> {
-    let dialog = app.dialog().file().set_file_name(uwumail_core::attachments::safe_filename(&file.filename));
+    let dialog = app.dialog().file().set_file_name(uumail_core::attachments::safe_filename(&file.filename));
     let destination = tauri::async_runtime::spawn_blocking(move || dialog.blocking_save_file())
         .await
         .map_err(|e| Error::internal(format!("The dialog failed: {e}")))?;
@@ -268,7 +268,7 @@ pub async fn save_file(app: &AppHandle, file: &AttachmentFile) -> Result<bool, E
         std::fs::copy(&source, &destination)
             .map_err(|e| Error::invalid(format!("Couldn't save to {}: {e}", destination.display())))?;
         // A saved attachment stays marked as downloaded, whatever the copy took along.
-        uwumail_core::attachments::mark_from_internet(&destination);
+        uumail_core::attachments::mark_from_internet(&destination);
         Ok::<_, Error>(())
     })
     .await
@@ -364,7 +364,7 @@ pub async fn check_for_updates(_app: &AppHandle) -> Result<Option<ReadyUpdate>, 
 
 #[cfg(not(self_update))]
 pub async fn install_update(_app: &AppHandle) -> Result<(), Error> {
-    Err(Error::invalid("This UwUMail gets new versions from the App Store."))
+    Err(Error::invalid("This UUMail gets new versions from the App Store."))
 }
 
 #[cfg(test)]

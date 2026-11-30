@@ -9,7 +9,7 @@ import { queryKeys } from "@/lib/queries";
 import { toast } from "@/state/toasts";
 import { useShipmentAccounts } from "../shipments/useShipments";
 
-/** Settings → Mailboxes, per mailbox whose UwUMail server offers parcels: switching them on or off. */
+/** Settings → Mailboxes, per mailbox whose UUMail server offers parcels: switching them on or off. */
 export function AccountShipments({ account }: { account: Account }) {
   const { t } = useT();
   const client = useQueryClient();

@@ -73,10 +73,10 @@ test("--check passes only for the right digest and refuses an empty one", () => 
 });
 
 test("for one file it is what `sha256sum <name> | sha256sum` prints", (t) => {
-  const file = write("dir/UwUMail-android.apk", "apk bytes");
+  const file = write("dir/UUMail-android.apk", "apk bytes");
   let expected;
   try {
-    expected = execFileSync("sh", ["-c", "sha256sum UwUMail-android.apk | sha256sum"], {
+    expected = execFileSync("sh", ["-c", "sha256sum UUMail-android.apk | sha256sum"], {
       cwd: join(root, "dir"),
       encoding: "utf8",
     }).split(" ")[0];

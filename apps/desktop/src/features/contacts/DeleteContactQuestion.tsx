@@ -1,4 +1,4 @@
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { ArmedButton } from "@/components/ui/ArmedButton";
 import { Button } from "@uwusuite/design";
 import { Dialog } from "@/components/ui/Dialog";
@@ -16,7 +16,7 @@ export function DeleteContactQuestion() {
     <Dialog open={contact !== null} onClose={() => askDelete(null)} width="sm">
       {contact && (
         <div className="flex flex-col items-center gap-3 px-6 pt-2 pb-6 text-center">
-          <NyuScene name="goodbye" className="w-36" />
+          <SiaoUScene name="goodbye" className="w-36" />
           <h2 className="text-[18px] font-extrabold text-balance">
             {t("contacts.deleteTitle", { name: contact.displayName || t("contacts.nameless") })}
           </h2>

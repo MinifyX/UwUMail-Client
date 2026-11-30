@@ -1,6 +1,6 @@
 name: Mac App Store
 
-# UwUMail for the Mac App Store, to TestFlight: a tag starts it beside the
+# UUMail for the Mac App Store, to TestFlight: a tag starts it beside the
 # release (neither waits for the other), and so does Actions → Mac App Store →
 # Run workflow. Pull requests that touch what only this build uses build it
 # unsigned, so a change that breaks it shows before a tag does.
@@ -10,7 +10,7 @@ name: Mac App Store
 # `build` compiles the universal sandboxed app without the updater and checks it
 # (scripts/build-mas.mjs). It reads the Cargo cache the disk image's build saves
 # from main (desktop.yml: same job name, same key, same folders), so only
-# UwUMail itself builds again. `testflight` runs on a fresh runner that has built
+# UUMail itself builds again. `testflight` runs on a fresh runner that has built
 # and installed nothing — the certificates and the App Store Connect key never
 # share a machine with a few hundred build scripts. Nothing is submitted for
 # review: the build lands in TestFlight, and only there. docs/app-store.md.
@@ -75,24 +75,24 @@ jobs:
       - name: Build the store app, unsigned
         env:
           # Compiled in, as in every other build (docs/oauth.md); not signing material.
-          UWUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_CLIENT_ID }}
-          UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_SECRET }}
+          UUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_CLIENT_ID }}
+          UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UUMAIL_GOOGLE_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UUMAIL_GOOGLE_CLIENT_SECRET }}
         run: node scripts/build-mas.mjs
 
       # `ditto` keeps what an app bundle is made of — links, modes, extended attributes.
       - name: Pack the app
         run: |
           mkdir -p dist
-          ditto -c -k --keepParent target/universal-apple-darwin/release/bundle/macos/UwUMail.app dist/UwUMail-mas.app.zip
+          ditto -c -k --keepParent target/universal-apple-darwin/release/bundle/macos/UUMail.app dist/UUMail-mas.app.zip
           ls -l dist
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: UwUMail-mas-unsigned-${{ github.sha }}
+          name: UUMail-mas-unsigned-${{ github.sha }}
           retention-days: 7
-          path: dist/UwUMail-mas.app.zip
+          path: dist/UUMail-mas.app.zip
           if-no-files-found: error
 
   testflight:
@@ -114,7 +114,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: UwUMail-mas-unsigned-${{ github.sha }}
+          name: UUMail-mas-unsigned-${{ github.sha }}
           path: unsigned
 
       - name: Certificates and the App Store Connect key
@@ -141,20 +141,20 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           MAS_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
         run: |
-          ditto -x -k unsigned/UwUMail-mas.app.zip app
-          MAS_PROFILES="$RUNNER_TEMP/profiles" node scripts/build-mas.mjs --sign app/UwUMail.app
+          ditto -x -k unsigned/UUMail-mas.app.zip app
+          MAS_PROFILES="$RUNNER_TEMP/profiles" node scripts/build-mas.mjs --sign app/UUMail.app
 
       - name: Upload to App Store Connect
         env:
           ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
-        run: bash scripts/apple-ci.sh upload target/release/UwUMail-*-mas-universal.pkg macos
+        run: bash scripts/apple-ci.sh upload target/release/UUMail-*-mas-universal.pkg macos
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: UwUMail-mas-${{ github.sha }}
+          name: UUMail-mas-${{ github.sha }}
           retention-days: 14
-          path: target/release/UwUMail-*-mas-universal.pkg
+          path: target/release/UUMail-*-mas-universal.pkg
           if-no-files-found: error
 
       - name: Remove the keychain and the key

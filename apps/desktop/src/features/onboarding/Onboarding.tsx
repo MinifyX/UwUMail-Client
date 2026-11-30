@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Button, Icon, ICONS } from "@uwusuite/design";
 import { useState, type ReactNode } from "react";
 import { backend } from "@/backend/backend";
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { i18n, useT } from "@/i18n";
 import { toast } from "@/state/toasts";
 import { layoutChoice, useSettings, type LayoutMode, type Tone } from "@/state/settings";
@@ -166,7 +166,7 @@ export function Onboarding() {
 
           {step === "welcome" && (
             <div className="flex flex-col items-center gap-5 py-6 text-center">
-              <NyuScene name="welcome" className="h-auto w-[260px] animate-pop" />
+              <SiaoUScene name="welcome" className="h-auto w-[260px] animate-pop" />
               <div className="flex flex-col gap-2">
                 <h1 className="text-[28px] leading-tight font-extrabold tracking-[-0.02em]">
                   {t("onboarding.welcomeTitle")}
@@ -251,7 +251,7 @@ export function Onboarding() {
 
           {step === "done" && (
             <div className="flex flex-col items-center gap-5 py-6 text-center">
-              <NyuScene name="done" className="h-auto w-[260px] animate-pop" />
+              <SiaoUScene name="done" className="h-auto w-[260px] animate-pop" />
               <div className="flex flex-col gap-2">
                 <h1 className="text-[26px] font-extrabold tracking-[-0.02em]">{t("onboarding.doneTitle")}</h1>
                 <p className="text-[15px] text-muted">{t("onboarding.doneBody")}</p>

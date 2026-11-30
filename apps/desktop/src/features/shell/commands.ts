@@ -1,6 +1,6 @@
 import { type IconProps, ICONS } from "@uwusuite/design";
 import { backend } from "@/backend/backend";
-import { playNyu } from "@/components/nyu/cameo";
+import { playSiaoU } from "@/components/siaou/cameo";
 import { i18n } from "@/i18n";
 import { leaveThread, queryKeys, trashMail } from "@/lib/queries";
 import { WORKSPACES } from "@/lib/workspaces";
@@ -109,7 +109,7 @@ export function buildCommands(
       run: withThread(async (thread) => {
         leaveThread(thread.thread.id);
         announceMove(await backend().archive(ids(thread)), t("toast.archived"), () => afterChange(client));
-        playNyu("archived");
+        playSiaoU("archived");
         await afterChange(client);
       }),
     },
@@ -119,7 +119,7 @@ export function buildCommands(
       icon: ICONS.delete,
       keys: ["#", "Delete"],
       needsThread: true,
-      // In the trash this deletes for good, after Nyu asked.
+      // In the trash this deletes for good, after SiaoU asked.
       run: withThread(async (thread) => {
         await trashMail(client, thread.messages, () => leaveThread(thread.thread.id));
       }),
@@ -333,7 +333,7 @@ export function buildCommands(
     {
       id: "tone",
       title: `${t("settings.tone")}: ${i18n.t(`tone.${settings.tone === "playful" ? "neutral" : "playful"}.name`)}`,
-      icon: ICONS.nyu,
+      icon: ICONS.appearance,
       run: () => settings.update({ tone: settings.tone === "playful" ? "neutral" : "playful" }),
     },
     {

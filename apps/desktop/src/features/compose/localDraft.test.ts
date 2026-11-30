@@ -5,7 +5,7 @@ import { useUi } from "@/state/ui";
 import { loadLocalDraft, markLocalDraftSaved, saveLocalDraft } from "./localDraft";
 import { reopenSavedDraft } from "./openDraft";
 
-const KEY = "uwumail.phoneDraft";
+const KEY = "uumail.phoneDraft";
 
 const fake = { openDraft: vi.fn<(messageId: string) => Promise<DraftContent>>() };
 

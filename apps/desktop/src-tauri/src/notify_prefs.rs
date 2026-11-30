@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Value, json};
-use uwumail_core::notify::{NotifyPrefs, QuietHours};
+use uumail_core::notify::{NotifyPrefs, QuietHours};
 
 const FILE: &str = "notification-prefs.json";
 /// The file holds two switches, six short lines, account ids and quiet hours.
@@ -102,7 +102,7 @@ mod tests {
     use super::*;
 
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("uwumail-notify-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("uumail-notify-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -113,7 +113,7 @@ mod tests {
         let dir = temp_dir("keep");
         let file = dir.join(FILE);
         assert_eq!(read(&file), None);
-        let hidden = NotifyPrefs::new(false, "Neue Mail", "Öffne UwUMail, um sie zu lesen.", "{n} neue Mails");
+        let hidden = NotifyPrefs::new(false, "Neue Mail", "Öffne UUMail, um sie zu lesen.", "{n} neue Mails");
         write(&file, &hidden).unwrap();
         assert_eq!(read(&file), Some(hidden));
         // Another shape, or a huge file, counts as never stored.

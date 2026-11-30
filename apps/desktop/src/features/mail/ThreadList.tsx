@@ -2,8 +2,8 @@ import clsx from "clsx";
 import { Button, EmptyState, Icon, IconButton, ICONS, Menu as PopupMenu, type MenuItem, Pill } from "@uwusuite/design";
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { LabelRef, ListFilter, ThreadSummary } from "@/backend/types";
-import type { SceneName } from "@/components/nyu/scenes";
-import { NyuScene } from "@/components/nyu/scenes";
+import type { SceneName } from "@/components/siaou/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { useT } from "@/i18n";
 import {
   flattenThreads,
@@ -382,7 +382,7 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
           <p className="px-6 py-10 text-center text-[13px] text-muted">{t("list.loading")}</p>
         ) : threads.length === 0 ? (
           <EmptyState
-            art={<NyuScene name={EMPTY_SCENES[empty]} />}
+            art={<SiaoUScene name={EMPTY_SCENES[empty]} />}
             compact={variant === "pro"}
             title={t(`list.empty.${empty}.title`, { name: workspaceName(activeWorkspace) })}
             body={t(`list.empty.${empty}.body`)}

@@ -9,14 +9,9 @@ import { afterEach, beforeEach, test } from "node:test";
 import { collectReleaseFiles, releaseArtifacts } from "./release-files.mjs";
 
 const VERSION = "1.2.3";
-/** What the signing job takes. */
-const SIGNED = [
-  "desktop-windows-x64",
-  "desktop-windows-arm64",
-  "desktop-macos-universal",
-  "desktop-linux-x64",
-  "desktop-linux-arm64",
-];
+/** What the signing job takes: Windows x64, macOS universal, Linux x64 .deb only. */
+const SIGNED = ["desktop-windows-x64", "desktop-macos-universal", "desktop-linux-x64"];
+const DEB = "UUMail-linux-amd64.deb";
 
 let root;
 let unpacked;
@@ -43,29 +38,33 @@ test("takes each artifact's own files", () => {
   const all = SIGNED.flatMap((artifact) => releaseArtifacts(VERSION)[artifact]);
   assert.deepEqual(readdirSync(files).sort(), all.sort());
   assert.equal(
-    readFileSync(join(files, "UwUMail-windows-x64-setup.exe"), "utf8"),
-    "desktop-windows-x64/UwUMail-windows-x64-setup.exe",
+    readFileSync(join(files, "UUMail-windows-x64-setup.exe"), "utf8"),
+    "desktop-windows-x64/UUMail-windows-x64-setup.exe",
   );
 });
 
+test("the Debian package uses the canonical amd64 asset name", () => {
+  assert.ok(releaseArtifacts(VERSION)["desktop-linux-x64"].includes(DEB));
+});
+
 test("a Linux build can't bring along a Windows setup", () => {
-  writeFileSync(join(unpacked, "desktop-linux-x64", "UwUMail-windows-x64-setup.exe"), "swapped");
+  writeFileSync(join(unpacked, "desktop-linux-x64", "UUMail-windows-x64-setup.exe"), "swapped");
   assert.throws(() => collect(), /desktop-linux-x64 carries files it shouldn't/);
   assert.deepEqual(readdirSync(files), [], "nothing copied");
 });
 
 test("one build can't bring along another one's files or a signature", () => {
-  writeFileSync(join(unpacked, "desktop-macos-universal", "UwUMail-linux-x64.deb"), "swapped");
+  writeFileSync(join(unpacked, "desktop-macos-universal", DEB), "swapped");
   assert.throws(() => collect(), /carries files it shouldn't/);
-  rmSync(join(unpacked, "desktop-macos-universal", "UwUMail-linux-x64.deb"));
-  writeFileSync(join(unpacked, "desktop-linux-arm64", `UwUMail-Setup-${VERSION}.exe.sig`), "forged");
+  rmSync(join(unpacked, "desktop-macos-universal", DEB));
+  writeFileSync(join(unpacked, "desktop-linux-x64", `UUMail-Setup-${VERSION}.exe.sig`), "forged");
   assert.throws(() => collect(), /carries files it shouldn't/);
 });
 
 test("a name that is already there stays as it is", () => {
-  writeFileSync(join(files, "UwUMail-linux-x64.rpm"), "first");
+  writeFileSync(join(files, DEB), "first");
   assert.throws(() => collect(), /already in the release/);
-  assert.equal(readFileSync(join(files, "UwUMail-linux-x64.rpm"), "utf8"), "first");
+  assert.equal(readFileSync(join(files, DEB), "utf8"), "first");
 });
 
 test("only the named artifacts, all of their files, and plain files", () => {
@@ -74,28 +73,28 @@ test("only the named artifacts, all of their files, and plain files", () => {
   assert.throws(() => collect([...SIGNED, "release-evil"]), /Unknown artifacts: release-evil/);
   rmSync(join(unpacked, "release-evil"), { recursive: true });
 
-  rmSync(join(unpacked, "desktop-linux-arm64", "UwUMail-linux-arm64.rpm"));
-  assert.throws(() => collect(), /lacks UwUMail-linux-arm64.rpm/);
-  mkdirSync(join(unpacked, "desktop-linux-arm64", "UwUMail-linux-arm64.rpm"));
+  rmSync(join(unpacked, "desktop-linux-x64", DEB));
+  assert.throws(() => collect(), new RegExp(`lacks ${DEB}`));
+  mkdirSync(join(unpacked, "desktop-linux-x64", DEB));
   assert.throws(() => collect(), /isn't a plain file/);
 });
 
-test("the published release takes signatures, APK and IPA from their own artifacts", () => {
-  const all = [...SIGNED, "release-signatures", "release-android", "release-ios"];
+test("the published release takes signatures and APK from their own artifacts", () => {
+  const all = [...SIGNED, "release-signatures", "release-android"];
   for (const artifact of all.slice(SIGNED.length)) {
     mkdirSync(join(unpacked, artifact));
     for (const name of releaseArtifacts(VERSION)[artifact]) writeFileSync(join(unpacked, artifact, name), name);
   }
-  assert.ok(releaseArtifacts(VERSION)["release-signatures"].includes(`UwUMail-Setup-${VERSION}.exe.sig`));
+  assert.ok(releaseArtifacts(VERSION)["release-signatures"].includes(`UUMail-Setup-${VERSION}.exe.sig`));
   collect(all);
-  assert.ok(readdirSync(files).includes("UwUMail-android.apk"));
+  assert.ok(readdirSync(files).includes("UUMail-android.apk"));
 });
 
 test("a link instead of a file fails", (t) => {
-  const deb = join(unpacked, "desktop-linux-x64", "UwUMail-linux-x64.deb");
+  const deb = join(unpacked, "desktop-linux-x64", DEB);
   rmSync(deb);
   try {
-    symlinkSync(join(unpacked, "desktop-windows-x64", "UwUMail-windows-x64-setup.exe"), deb);
+    symlinkSync(join(unpacked, "desktop-windows-x64", "UUMail-windows-x64-setup.exe"), deb);
   } catch {
     t.skip("no symbolic links here");
     return;

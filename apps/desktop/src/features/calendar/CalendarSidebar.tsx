@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { Button, Icon, type IconProps, ICONS, Wordmark } from "@uwusuite/design";
+import { Button, Icon, type IconProps, ICONS } from "@uwusuite/design";
+import { UUMailWordmark } from "@/components/ui/UUMailMark";
 import { useT } from "@/i18n";
 import { addMinutes, localWall, withClock } from "@/lib/calendarDates";
 import { useUi } from "@/state/ui";
@@ -38,7 +39,7 @@ export function CalendarSidebar({ className, onNavigate }: { className?: string;
   return (
     <nav className={clsx("flex h-full flex-col gap-4 px-3 pt-4 pb-3", className)} aria-label={t("calendar.title")}>
       <div className="flex items-center justify-between px-2">
-        <Wordmark product="Mail" shell="mail" className="text-[19px]" />
+        <UUMailWordmark className="text-[19px]" />
       </div>
       <Button
         variant="primary"

@@ -1,61 +1,33 @@
-# Vision
+# 愿景
 
-**UwUMail is the mail client I want to use.** Every mail client I tried
-annoyed me in one way or another, and so did the self-hosted mail servers, so
-I started building my own. It isn't trying to be the mail client for
-everyone. If it happens to fit you too, great.
+UUMail 的目标不是做一个"更好看的邮件客户端"，而是和 UUMail Server 一起，为中小企业提供一套可以自己掌控、安全可靠、并且以 AI 为中枢的现代邮件系统。
 
-## What to expect
+## 三个方向
 
-- **Actively developed.** It started as my own project and is now developed
-  together with UwUMail Server, which runs my mail in production. Reported bugs
-  get fixed; no company behind it, so no guaranteed response times, but best
-  effort and security first.
-- **Written with AI.** I decide what UwUMail should do and how it should look
-  and feel; almost all of the code is written with Claude. Automated tests and
-  written-down security reviews back every release. If
-  that's a dealbreaker, that's completely fine, there are plenty of other mail
-  clients.
-- **Free to take.** Anyone may use it, fork it and turn it into something else
-  under the GPL-3.0.
+### 1. 面向中小企业的邮件自托管
 
-## Principles
+为中小企业提供邮件自托管、自部署能力，并配套一个完整的邮件客户端，兼容现代邮件系统（包括微软 Exchange 的协议与工作方式）。
 
-These are the rules I build by.
+- 自建、自部署，数据留在自己的服务器上，不依赖某个云厂商的账号体系。
+- 客户端覆盖桌面与手机，提供 IMAP / SMTP / JMAP，以及与 Exchange 兼容的 MAPI over HTTP、EWS、EAS、Autodiscover。
+- 用户得到的是一套完整可用的邮件、日历、联系人体验，而不是只能收发的"极简客户端"。
 
-1. **Simple first, powerful on request.** A new user adds a mailbox with an
-   address and a password and reads mail. Power lives one switch away (Pro
-   layout, shortcuts), never in the way.
-2. **A focused core.** The app does mail, calendars and contacts really well.
-   It only grows when something clearly belongs in it.
-3. **Private by default.** No telemetry, no tracking pixels, no remote content
-   without consent, no cloud account required. Everything works offline with
-   the local cache.
-4. **Cute, not childish.** The playful tone is the default and part of the
-   brand, but it never hides information, and one setting makes it neutral.
-5. **Open.** GPL-3.0 for the whole app. Documentation and code
-   are in English so anyone can read, fork and change them; the UI speaks
-   German and English.
+### 2. 安全使用邮件
 
-## Who it's for
+提供完整的 Anti-Spamming、Anti-Virus、Anti-Phishing 与 DLP 能力，让中小企业可以安全地用邮件。
 
-Me, first of all. These are the kinds of mail days I had in mind; if you
-recognize yourself, UwUMail might suit you too.
+- 反垃圾、反病毒、反钓鱼与数据防泄漏（DLP）是系统的一部分，不是事后加装的插件。
+- 收到邮件时阻止恶意内容与钓鱼链接；发出邮件时防止敏感数据外泄。
+- 与客户端配合：链接警告、远程图片默认拦截、附件保护、签名验证、密钥管理，把安全能力延伸到用户眼前。
 
-| Person | What they get from UwUMail |
-| --- | --- |
-| "I just want my mail" | One inbox, big readable rows, no settings to understand |
-| "I have five mailboxes" | Unified inbox, fast switching, per-account identities |
-| "Keyboard all day" | Pro layout, shortcuts, command palette, instant search |
-| "I want it my way" | Themes, tone packs and layouts that bend to how they work |
+### 3. AI 驱动的邮件中枢
 
-## Non-goals
+利用 AI 提升版本迭代与功能迭代，并在邮件系统内置 AI 能力，让邮件成为中小企业正式沟通的中枢神经。
 
-- Pleasing everyone. Features land when I need them or feel like building
-  them, not because they are popular.
-- A mail provider or cloud service. The app talks straight to your mail
-  server, whether that's a big provider or your own
-  [UwUMail Server](https://github.com/MinifyX/UwUMail-Server).
-- Proprietary protocols (Exchange EWS, Graph mail). IMAP/SMTP and JMAP only,
-  with OAuth where providers require it.
-- Ads, sponsored content, or selling any data.
+- 用 AI 加速开发与迭代：自动化测试、安全审查、文档与多语言，保持小团队也能持续交付。
+- 在系统内置 AI：写作与改写、摘要、垃圾判断、约会识别、自动标签，且默认关闭、由用户显式开启。
+- 邮件不只是收发，而是把沟通、日程、联系人、任务与信息串联起来的中枢；AI 帮人从邮件里提取可用的信息与行动。
+
+---
+
+这份愿景是方向，不是时间表。具体进展见 [路线图](roadmap.md)。

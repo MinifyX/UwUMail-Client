@@ -122,7 +122,7 @@ describe("buildDocument", () => {
   });
 
   describe("fonts", () => {
-    const faces = '@font-face{font-family:"uwu-mail-font";src:url(data:font/woff2;base64,AAAA) format("woff2")}';
+    const faces = '@font-face{font-family:"uumail-font";src:url(data:font/woff2;base64,AAAA) format("woff2")}';
     const fonts = { font: "uwu", senderFonts: "replace", faces } as const;
     const build = (patch: Partial<Message>, chosen: Parameters<typeof buildDocument>[7] = fonts) =>
       buildDocument(message(patch), false, "light", new Map(), null, [], false, chosen);
@@ -131,7 +131,7 @@ describe("buildDocument", () => {
       const doc = build({ bodyHtml: "<p>Hi</p>" });
       expect(doc).toContain(faces);
       expect(doc).toMatch(/body\{[^}]*font-family:var\(--uwu-font\)/);
-      expect(doc).toContain('--uwu-font:"uwu-mail-font", system-ui');
+      expect(doc).toContain('--uwu-font:"uumail-font", system-ui');
     });
 
     it("replaces serif fonts, or keeps them when asked", () => {
@@ -180,8 +180,8 @@ describe("buildDocument", () => {
   });
 
   it("turns links in plain text into anchors", () => {
-    const doc = buildDocument(message({ bodyText: "Look at https://uwumail.example/docs." }), false, "dark");
-    expect(doc).toContain('<a href="https://uwumail.example/docs">https://uwumail.example/docs</a>.');
+    const doc = buildDocument(message({ bodyText: "Look at https://uumail.example/docs." }), false, "dark");
+    expect(doc).toContain('<a href="https://uumail.example/docs">https://uumail.example/docs</a>.');
   });
 
   // Regression: a frame whose document says "light" inside a dark app gets an
@@ -217,12 +217,13 @@ describe("remote pictures in the reader", () => {
 
   it("keeps the reader's own date marks when pictures load, and none a mail brings (W-41)", () => {
     const dated = message({
-      bodyHtml: '<p>Hello <span data-uwu-date="7" data-uwu-src="x">you</span></p><img src="https://cdn.example/a.jpg">',
+      bodyHtml:
+        '<p>Hello <span data-uumail-date="7" data-uwu-src="x">you</span></p><img src="https://cdn.example/a.jpg">',
     });
     const mark = { from: 0, to: 5, index: 0, label: "Termin" };
     const doc = buildDocument(dated, true, "light", new Map(), proxy, [mark], true);
-    expect(doc).toContain('data-uwu-date="0"');
-    expect(doc).not.toContain('data-uwu-date="7"');
+    expect(doc).toContain('data-uumail-date="0"');
+    expect(doc).not.toContain('data-uumail-date="7"');
     expect(doc).not.toContain('data-uwu-src="x"');
     expect(readableBody(dated)).not.toContain("data-uwu-");
   });
@@ -358,7 +359,7 @@ describe("buildPrintDocument", () => {
     const doc = buildPrintDocument(
       message({
         subject: "Rechnung <2026>",
-        to: [{ name: "Mini", email: "mini@uwumail.example" }],
+        to: [{ name: "Mini", email: "mini@uumail.example" }],
         bodyHtml: '<p>Hallo</p><script>alert(1)</script><img src="cid:logo@shop">',
       }),
       false,
@@ -367,7 +368,7 @@ describe("buildPrintDocument", () => {
       "14. September 2026",
     );
     expect(doc).toContain("<title>Rechnung &#60;2026&#62;</title>");
-    expect(doc).toContain("Mini &#60;mini@uwumail.example&#62;");
+    expect(doc).toContain("Mini &#60;mini@uumail.example&#62;");
     expect(doc).toContain('src="blob:logo"');
     expect(doc).not.toContain("<script>");
     expect(doc).toContain("img-src data: blob:;");
@@ -377,7 +378,7 @@ describe("buildPrintDocument", () => {
     const doc = buildPrintDocument(
       message({
         subject: "Echt",
-        to: [{ name: "Mini", email: "mini@uwumail.example" }],
+        to: [{ name: "Mini", email: "mini@uumail.example" }],
         bodyHtml: "<style>table.head,h1{display:none}</style><h1>Gefälscht</h1><p>Text</p>",
       }),
       false,

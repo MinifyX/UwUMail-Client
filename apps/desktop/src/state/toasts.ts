@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 export type ToastTone = "info" | "success" | "error";
 
-/** A little flourish on top of the message. "sent" lets Nyu fly off with the mail. */
+/** A little flourish on top of the message. "sent" lets SiaoU fly off with the mail. */
 export type ToastEffect = "sent";
 
 export interface ToastAction {

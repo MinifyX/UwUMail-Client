@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Starts the simulator build and checks the basics: UwUMail comes up, the mail
+# Starts the simulator build and checks the basics: UUMail comes up, the mail
 # engine starts, the web view draws its first screen and nothing crashes. Then
 # once more for the background refresh: it is registered at launch (iOS ends an
 # app whose task identifier isn't declared) and a round of it runs through.
 # Screenshots and logs land in $2.
 #
-# Usage: scripts/ios-smoke.sh <UwUMail.app> [output folder]
+# Usage: scripts/ios-smoke.sh <UUMail.app> [output folder]
 set -uo pipefail
 
 app="$1"
 out="${2:-smoke}"
-bundle="app.uwumail"
+bundle="app.uumail"
 mkdir -p "$out"
 failed=0
 
@@ -45,28 +45,28 @@ xcrun simctl bootstatus "$device" -b > /dev/null
 xcrun simctl install "$device" "$app" || { fail "Install failed"; exit 1; }
 trap 'xcrun simctl shutdown "$device" 2>/dev/null' EXIT
 
-# Everything UwUMail prints goes to the system log; there is no terminal to
+# Everything UUMail prints goes to the system log; there is no terminal to
 # hand it to (--console-pty needs a TTY, which CI has not).
-xcrun simctl spawn "$device" log stream --style compact --predicate 'processImagePath CONTAINS "UwUMail"' \
+xcrun simctl spawn "$device" log stream --style compact --predicate 'processImagePath CONTAINS "UUMail"' \
   > "$out/console.txt" 2>&1 &
 logger=$!
 trap 'kill "$logger" 2>/dev/null; xcrun simctl shutdown "$device" 2>/dev/null' EXIT
 
-xcrun simctl launch "$device" "$bundle" > "$out/launch.txt" 2>&1 || { fail "UwUMail didn't start"; exit 1; }
+xcrun simctl launch "$device" "$bundle" > "$out/launch.txt" 2>&1 || { fail "UUMail didn't start"; exit 1; }
 
 # The first start unpacks the web view, sets up the database and draws Nyu.
 container=$(xcrun simctl get_app_container "$device" "$bundle" data 2>/dev/null)
 for _ in $(seq 1 30); do
   sleep 2
-  [ -n "$container" ] && [ -n "$(find "$container" -name uwumail.db 2>/dev/null)" ] && break
+  [ -n "$container" ] && [ -n "$(find "$container" -name uumail.db 2>/dev/null)" ] && break
 done
 xcrun simctl io "$device" screenshot "$out/1-start.png" > /dev/null 2>&1
 
 # The engine opened its database: it is running, not just linked in.
-if [ -n "$container" ] && [ -n "$(find "$container" -name uwumail.db 2>/dev/null)" ]; then
+if [ -n "$container" ] && [ -n "$(find "$container" -name uumail.db 2>/dev/null)" ]; then
   echo "The mail engine opened its database"
 else
-  fail "The mail engine didn't start (no uwumail.db in the app's data)"
+  fail "The mail engine didn't start (no uumail.db in the app's data)"
 fi
 
 [ -s "$out/1-start.png" ] || fail "No screenshot of the running app"
@@ -84,9 +84,9 @@ fi
 # simulator's launchctl any more, so either place counts.
 if xcrun simctl spawn "$device" launchctl list 2>/dev/null | grep -q "$bundle" \
   || pgrep -f "/$(basename "$app")/" > /dev/null; then
-  echo "UwUMail is still running"
+  echo "UUMail is still running"
 else
-  fail "UwUMail isn't running any more"
+  fail "UUMail isn't running any more"
 fi
 
 if grep -Ei "panicked at|fatal error|Abort trap" "$out/console.txt" > "$out/crashes.txt" 2>/dev/null; then
@@ -100,12 +100,12 @@ sleep 4
 xcrun simctl io "$device" screenshot "$out/2-dark.png" > /dev/null 2>&1
 
 # The background refresh. The simulator never starts background tasks itself, so the same round
-# is started at launch (UWUMAIL_REFRESH_NOW, src-tauri/src/ios_refresh.rs); it leaves
+# is started at launch (UUMAIL_REFRESH_NOW, src-tauri/src/ios_refresh.rs); it leaves
 # background-refresh.json behind. What the app prints goes to --stdout.
 find "$container" -name background-refresh.json -delete 2>/dev/null
-SIMCTL_CHILD_UWUMAIL_REFRESH_NOW=1 xcrun simctl launch --terminate-running-process \
+SIMCTL_CHILD_UUMAIL_REFRESH_NOW=1 xcrun simctl launch --terminate-running-process \
   --stdout="$PWD/$out/stdout.txt" --stderr="$PWD/$out/stderr.txt" "$device" "$bundle" > "$out/launch-refresh.txt" 2>&1 ||
-  fail "UwUMail didn't start again"
+  fail "UUMail didn't start again"
 refresh=""
 for _ in $(seq 1 30); do
   sleep 1
@@ -122,9 +122,9 @@ if [ -n "$refresh" ] && grep -q '"registered":true' "$refresh"; then
 else
   fail "The background refresh task isn't registered (BGTaskSchedulerPermittedIdentifiers?)"
 fi
-grep "UwUMail:" "$out/stdout.txt" 2>/dev/null || true
+grep "UUMail:" "$out/stdout.txt" 2>/dev/null || true
 
 cp ~/Library/Logs/DiagnosticReports/*.ips "$out/" 2>/dev/null
-tail -n 200 "$out/console.txt" > "$out/uwumail-log.txt" 2>/dev/null
+tail -n 200 "$out/console.txt" > "$out/uumail-log.txt" 2>/dev/null
 
 exit $failed

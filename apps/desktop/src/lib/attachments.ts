@@ -1,4 +1,4 @@
-// What UwUMail knows about attachment files, independent of where they come from.
+// What UUMail knows about attachment files, independent of where they come from.
 
 export type AttachmentKind =
   "image" | "pdf" | "text" | "csv" | "json" | "audio" | "video" | "calendar" | "contact" | "other";
@@ -56,7 +56,7 @@ const EXTENSION_KINDS: Record<string, AttachmentKind> = {
 };
 
 /**
- * Same list as the engine (crates/uwumail-core/src/attachments.rs): files that run code when opened,
+ * Same list as the engine (crates/uumail-core/src/attachments.rs): files that run code when opened,
  * plus web pages, a common way to deliver fake login pages.
  */
 const DANGEROUS = new Set(

@@ -8,13 +8,13 @@ use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
-use uwumail_core::Engine;
-use uwumail_core::mailto::{self, MailtoDraft};
+use uumail_core::Engine;
+use uumail_core::mailto::{self, MailtoDraft};
 
 /// Started by Windows at sign-in: stay in the tray until someone asks.
 pub const AUTOSTART_FLAG: &str = "--autostart";
 
-/// Whether closing the window keeps UwUMail running in the tray. The UI sets
+/// Whether closing the window keeps UUMail running in the tray. The UI sets
 /// this from its settings on start.
 static RUN_IN_BACKGROUND: AtomicBool = AtomicBool::new(true);
 
@@ -45,11 +45,11 @@ fn deliver_mailto(app: &AppHandle, draft: MailtoDraft) {
     let _ = app.emit("compose:mailto", ());
 }
 
-/// A link macOS handed over before the window was set up, e.g. the one UwUMail was started for.
+/// A link macOS handed over before the window was set up, e.g. the one UUMail was started for.
 #[cfg(target_os = "macos")]
 static EARLY_MAILTO: Mutex<Option<MailtoDraft>> = Mutex::new(None);
 
-/// macOS: links opened with UwUMail, such as a clicked `mailto:` link.
+/// macOS: links opened with UUMail, such as a clicked `mailto:` link.
 #[cfg(target_os = "macos")]
 pub fn on_opened<'a>(app: &AppHandle, urls: impl IntoIterator<Item = &'a str>) {
     let Some(draft) = mailto::from_args(urls) else { return };
@@ -60,7 +60,7 @@ pub fn on_opened<'a>(app: &AppHandle, urls: impl IntoIterator<Item = &'a str>) {
     }
 }
 
-/// Called in the first instance when UwUMail is started again, e.g. from a
+/// Called in the first instance when UUMail is started again, e.g. from a
 /// shortcut or by clicking a `mailto:` link.
 pub fn on_second_instance(app: &AppHandle, args: Vec<String>) {
     match mailto::from_args(&args) {
@@ -70,8 +70,8 @@ pub fn on_second_instance(app: &AppHandle, args: Vec<String>) {
     }
 }
 
-/// macOS: one UwUMail at a time. tauri-plugin-single-instance keeps its socket in the shared
-/// `/tmp`, where another account on the Mac could put a socket of its own first: UwUMail would
+/// macOS: one UUMail at a time. tauri-plugin-single-instance keeps its socket in the shared
+/// `/tmp`, where another account on the Mac could put a socket of its own first: UUMail would
 /// then quit on start and hand that account its start arguments, `mailto:` links included. This
 /// works the same way, with the socket in the user's own temporary folder that only they reach.
 #[cfg(target_os = "macos")]
@@ -84,7 +84,7 @@ pub mod single_instance {
     use tauri::plugin::{Builder, TauriPlugin};
     use tauri::{RunEvent, Wry};
 
-    const SOCKET: &str = "app.uwumail.desktop.sock";
+    const SOCKET: &str = "app.uumail.desktop.sock";
     /// Far more than any start arguments; a stuck or chatty peer can't hold the listener.
     const MAX_MESSAGE: u64 = 64 * 1024;
 
@@ -111,9 +111,9 @@ pub mod single_instance {
     }
 
     pub fn init() -> TauriPlugin<Wry> {
-        Builder::new("uwumail-single-instance")
+        Builder::new("uumail-single-instance")
             .setup(|app, _api| {
-                // Without a private folder UwUMail rather runs twice than listens in a shared place.
+                // Without a private folder UUMail rather runs twice than listens in a shared place.
                 let Some(socket) = socket_path() else { return Ok(()) };
                 if let Ok(mut stream) = UnixStream::connect(&socket) {
                     let args = std::env::args().collect::<Vec<_>>().join("\0");
@@ -125,7 +125,7 @@ pub mod single_instance {
                 let listener = match UnixListener::bind(&socket) {
                     Ok(listener) => listener,
                     Err(error) => {
-                        tracing::warn!("Couldn't listen for a second start of UwUMail: {error}");
+                        tracing::warn!("Couldn't listen for a second start of UUMail: {error}");
                         return Ok(());
                     }
                 };
@@ -161,9 +161,9 @@ struct Labels {
 fn labels() -> Labels {
     let german = sys_locale::get_locale().is_some_and(|locale| locale.to_ascii_lowercase().starts_with("de"));
     if german {
-        Labels { open: "UwUMail öffnen", sync: "Nach neuen Mails sehen", quit: "UwUMail beenden" }
+        Labels { open: "UUMail öffnen", sync: "Nach neuen Mails sehen", quit: "UUMail beenden" }
     } else {
-        Labels { open: "Open UwUMail", sync: "Check for new mail", quit: "Quit UwUMail" }
+        Labels { open: "Open UUMail", sync: "Check for new mail", quit: "Quit UUMail" }
     }
 }
 
@@ -191,7 +191,7 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", labels.quit, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &sync, &PredefinedMenuItem::separator(app)?, &quit])?;
     let mut tray = TrayIconBuilder::with_id("main")
-        .tooltip("UwUMail")
+        .tooltip("UUMail")
         .menu(&menu)
         // A menu bar icon opens its menu on a click, as every other one on the Mac does; on Windows
         // and Linux a click brings the window and the right button opens the menu.

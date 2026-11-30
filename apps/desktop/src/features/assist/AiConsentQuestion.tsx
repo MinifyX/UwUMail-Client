@@ -1,6 +1,6 @@
 import { Button } from "@uwusuite/design";
 import type { AssistFeature } from "@/backend/types";
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
 import { answerAiConsent, useAiConsent } from "@/state/aiConsent";
@@ -19,7 +19,7 @@ export function sentItems(features: AssistFeature[]): SentItem[] {
 }
 
 /**
- * Asks before the assistant first sends mail to a provider or a UwUMail server (App Review
+ * Asks before the assistant first sends mail to a provider or a UUMail server (App Review
  * 5.1.2(i)): names where it goes, what is sent and what for, and that it can be taken back.
  * "Not now" is the safe default (also on Escape); see state/aiConsent and `withAiConsent`.
  */
@@ -27,7 +27,7 @@ export function AiConsentQuestion() {
   const { t, i18n } = useT();
   const pending = useAiConsent((s) => s.pending);
   const notNow = () => answerAiConsent(false);
-  const server = pending?.destination.kind === "uwumailServer";
+  const server = pending?.destination.kind === "uumailServer";
   const features = (() => {
     if (!pending) return "";
     const names = pending.features.map((feature) => t(`assist.feature.${feature}`));
@@ -42,7 +42,7 @@ export function AiConsentQuestion() {
     <Dialog open={pending !== null} onClose={notNow} width="sm">
       {pending && (
         <div className="flex flex-col gap-3 px-6 pt-2 pb-6">
-          <NyuScene name="search" className="w-36 self-center" />
+          <SiaoUScene name="search" className="w-36 self-center" />
           <h2 className="text-center text-[18px] font-extrabold text-balance">
             {t("assist.consent.title", { name: pending.destination.name })}
           </h2>

@@ -56,7 +56,7 @@ function StatusLine({ status, email }: { status: SyncStatus | null; email: strin
   );
 }
 
-/** Settings → Accounts: which UwUMail account carries the settings that follow the account. */
+/** Settings → Accounts: which UUMail account carries the settings that follow the account. */
 export function SettingsSyncRow() {
   const { t } = useT();
   const { data: accounts = [] } = useAccounts();

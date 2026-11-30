@@ -64,7 +64,7 @@ export function hasOwnPictures(message: Message): boolean {
 
 /**
  * The appointments in one mail: found by rules in its text right away, by the same rules in the
- * text of its pictures once they were read (`backend.imageText`: the UwUMail server's
+ * text of its pictures once they were read (`backend.imageText`: the UUMail server's
  * `Email/imageText`, or the system's OCR; nothing where neither can), and refined by the assistant
  * only when the person asks, by click or by their `assist.refineEvents` setting. Every call names
  * the message; its account decides who answers.

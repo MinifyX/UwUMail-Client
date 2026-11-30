@@ -31,7 +31,7 @@ const MaskedAccount = createContext("");
  * Settings → Masked addresses: random addresses for single websites that deliver here, so a site
  * never learns the real one and one that starts to spam is switched off. The server keeps them
  * (Fastmail's JMAP MaskedEmail), the same ones the portal and password managers make. Only for
- * mailboxes on a UwUMail server; `options` are what that server allows.
+ * mailboxes on a UUMail server; `options` are what that server allows.
  */
 export function MaskedAddresses({ accountId, options }: { accountId: string; options: MaskedOptions }) {
   const { t } = useT();

@@ -152,7 +152,7 @@ export function MailShell() {
   useSnoozeRunner();
   useWorkspaceGuard();
 
-  // A draft that never reached the Drafts folder (offline, or UwUMail was closed) comes back.
+  // A draft that never reached the Drafts folder (offline, or UUMail was closed) comes back.
   // The phone brings back every kept draft as its bar (MobileShell).
   useEffect(() => {
     if (phone) return;

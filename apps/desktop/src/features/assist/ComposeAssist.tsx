@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { Button, Icon, IconButton, type IconProps, ICONS, Menu } from "@uwusuite/design";
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { NyuThinking } from "@/components/nyu/NyuThinking";
+import { SiaoUThinking } from "@/components/siaou/SiaoUThinking";
 import { backend } from "@/backend/backend";
 import { withAiConsent } from "./consent";
 import { ASSIST_PRESETS, type AssistComposeRequest, type AssistPreset } from "@/backend/types";
@@ -501,7 +501,7 @@ function Note({ tone, children }: { tone: "warning" | "danger"; children: ReactN
   );
 }
 
-/** The model is thinking: Nyu ponders, or three soft dots while Nyu's animations are off. */
+/** The model is thinking: SiaoU ponders, or three soft dots while SiaoU's animations are off. */
 export function Thinking() {
   const { t } = useT();
   const dots = (
@@ -517,7 +517,7 @@ export function Thinking() {
   );
   return (
     <span className="inline-flex items-center gap-2 text-[13px] text-muted">
-      <NyuThinking fallback={dots} className="-my-1.5" />
+      <SiaoUThinking fallback={dots} className="-my-1.5" />
       {t("assist.thinking")}
     </span>
   );

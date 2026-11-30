@@ -1,4 +1,4 @@
-//! Windows, macOS and Linux: one new-mail notification per account. Until UwUMail is looked at
+//! Windows, macOS and Linux: one new-mail notification per account. Until UUMail is looked at
 //! again, every new mail replaces it with one about all of them ("3 new mails"), so mail that came
 //! while the computer was locked doesn't pile up as one notification each. Each system gets the
 //! replacing its own way: a toast tag on Windows, the delivered notification's identifier on
@@ -9,7 +9,7 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 
 use tauri::AppHandle;
 use tauri_plugin_notification::NotificationExt;
-use uwumail_core::notify::{MailLine, NotifiedMail, Unseen};
+use uumail_core::notify::{MailLine, NotifiedMail, Unseen};
 
 static UNSEEN: LazyLock<Mutex<Unseen>> = LazyLock::new(Mutex::default);
 
@@ -18,7 +18,7 @@ pub fn add(account_id: &str, mails: &[NotifiedMail<'_>]) -> (usize, Vec<MailLine
     UNSEEN.lock().unwrap_or_else(PoisonError::into_inner).add(account_id, mails)
 }
 
-/// UwUMail came on screen: the next mail starts counting anew (and, on Windows and macOS, takes
+/// UUMail came on screen: the next mail starts counting anew (and, on Windows and macOS, takes
 /// the place of the notification already read).
 pub fn looked_at() {
     UNSEEN.lock().unwrap_or_else(PoisonError::into_inner).clear();
@@ -81,11 +81,11 @@ mod toast {
     use windows::core::HSTRING;
 
     /// What the plugin (notify-rust) uses for a copy that wasn't installed: there is no app id
-    /// of UwUMail's own then, and Windows only shows toasts of a known one.
+    /// of UUMail's own then, and Windows only shows toasts of a known one.
     const POWERSHELL_APP_ID: &str = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe";
     const GROUP: &str = "mail";
 
-    /// The app id as the plugin picks it: UwUMail's own when installed, else PowerShell's.
+    /// The app id as the plugin picks it: UUMail's own when installed, else PowerShell's.
     fn app_id(identifier: &str) -> String {
         let installed = tauri::utils::platform::current_exe()
             .ok()
@@ -114,7 +114,7 @@ mod toast {
 
     /// The toast is XML: a stranger's subject stays text.
     fn escape(text: &str) -> String {
-        uwumail_core::notify::markup_escape(text)
+        uumail_core::notify::markup_escape(text)
     }
 }
 
@@ -127,7 +127,7 @@ mod linux {
 
     /// The id the notification server gave each account's notification, to replace it.
     static SHOWN: Mutex<Option<HashMap<String, u32>>> = Mutex::new(None);
-    /// One connection for as long as UwUMail runs: GNOME takes all of an app's notifications away
+    /// One connection for as long as UUMail runs: GNOME takes all of an app's notifications away
     /// once the connection that sent its first one is gone, and a connection per notification (as
     /// notify-rust, and so the plugin, opens one) is gone right after.
     static BUS: Mutex<Option<zbus::Connection>> = Mutex::new(None);
@@ -155,7 +155,7 @@ mod linux {
         let app = std::env::current_exe()
             .ok()
             .and_then(|exe| exe.file_stem().map(|name| name.to_string_lossy().into_owned()))
-            .unwrap_or_else(|| "uwumail".to_string());
+            .unwrap_or_else(|| "uumail".to_string());
         let id: u32 = zbus::block_on(connection.call_method(
             Some("org.freedesktop.Notifications"),
             "/org/freedesktop/Notifications",

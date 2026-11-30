@@ -3,7 +3,7 @@ import { isTauri } from "@/backend/backend";
 import { isAndroid, isIos } from "./device";
 
 /**
- * Opens a web link in the user's browser, never inside UwUMail. The engine accepts only http(s)
+ * Opens a web link in the user's browser, never inside UUMail. The engine accepts only http(s)
  * and hands the browser the normalized address (`open_link` in src-tauri/src/lib.rs).
  */
 export async function openExternal(url: string) {
@@ -20,7 +20,7 @@ export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(
 export const modKey = isMac ? "⌘" : "Ctrl";
 
 /**
- * Which window chrome UwUMail draws (docs/design.md): `"windows"`/`"linux"` get the suite's title
+ * Which window chrome UUMail draws (docs/design.md): `"windows"`/`"linux"` get the suite's title
  * bar (the window has no system frame there), `"mac"` keeps the native title bar and fills the menu
  * bar. `null` on Android and iOS, which have neither, and in a plain browser (the demo), which has
  * its own frame.

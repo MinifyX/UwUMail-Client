@@ -103,9 +103,15 @@ import type {
   ThreadQuery,
   ThreadSummary,
   UnsubscribeOutcome,
+  PgpKey,
+  PgpVerifyStatus,
+  VacationResponse,
   UpdateInfo,
 } from "./types";
 import { matchesSearch, parseSearch } from "@/lib/searchQuery";
+
+/** Demo-only in-memory store for imported PGP keys. */
+const demoPgpKeys = new Map<string, PgpKey>();
 
 const OAUTH_DOMAINS: Record<string, "microsoft" | "google"> = {
   "gmail.com": "google",
@@ -117,14 +123,14 @@ const OAUTH_DOMAINS: Record<string, "microsoft" | "google"> = {
 };
 
 /** Demo domains that pretend to offer JMAP. */
-const JMAP_DOMAINS = ["fastmail.com", "fastmail.fm", "uwumail.example", "stalwart.example"];
-/** Domains whose UwUMail server makes app passwords through a browser sign-in. */
-const UWUMAIL_LOGIN_DOMAINS = ["uwumail.example"];
+const JMAP_DOMAINS = ["fastmail.com", "fastmail.fm", "uumail.example", "stalwart.example"];
+/** Domains whose UUMail server makes app passwords through a browser sign-in. */
+const UUMAIL_LOGIN_DOMAINS = ["uumail.example"];
 /**
  * Domains found only through their MX host, which then shows (like a split-horizon DNS without SRV
- * records and an autoconfig proxy answering 502): domain → MX host, a UwUMail server.
+ * records and an autoconfig proxy answering 502): domain → MX host, a UUMail server.
  */
-const MX_ONLY_DOMAINS: Record<string, string> = { "minifyx.example": "mail.bitlynx.example" };
+const MX_ONLY_DOMAINS: Record<string, string> = { "leisurelinux.example": "mail.bitlynx.example" };
 
 const DEMO_FREEMAIL = new Set(["gmail.com", "gmx.de", "web.de", "outlook.com", "icloud.com", "posteo.de", "proton.me"]);
 
@@ -196,15 +202,15 @@ export class DemoBackend implements Backend {
       id: DEMO_ACCOUNTS[0]!.id,
       html:
         lang() === "de"
-          ? "<p>Liebe Grüße<br><b>Mini</b> · UwUMail-Team</p>"
-          : "<p>Kind regards<br><b>Mini</b> · UwUMail team</p>",
+          ? "<p>Liebe Grüße<br><b>Mini</b> · UUMail-Team</p>"
+          : "<p>Kind regards<br><b>Mini</b> · UUMail team</p>",
     },
   ]);
   private identities: Identity[] = [
     {
       id: "id-studio",
       accountId: DEMO_ACCOUNTS[0]!.id,
-      email: "hallo@uwumail.example",
+      email: "hallo@uumail.example",
       name: "Mini vom Studio",
       primary: false,
       fromServer: true,
@@ -310,7 +316,7 @@ export class DemoBackend implements Backend {
     return structuredClone(signature);
   }
 
-  /** The JMAP demo mailbox plays a UwUMail server with signatures per domain. */
+  /** The JMAP demo mailbox plays a UUMail server with signatures per domain. */
   private async serverIdentities(): Promise<Identity[]> {
     const jmap = new Set(this.accounts.filter((a) => a.protocol === "jmap").map((a) => a.id));
     return (await this.listIdentities()).filter((identity) => jmap.has(identity.accountId));
@@ -333,7 +339,7 @@ export class DemoBackend implements Backend {
     return { accountId, overview: this.serverSignatures.change(identities, change) };
   }
 
-  /** The JMAP demo mailbox plays a UwUMail server with the settings extension, in memory. */
+  /** The JMAP demo mailbox plays a UUMail server with the settings extension, in memory. */
   private userSettings = new Map<string, { state: number; values: Record<string, unknown> }>();
 
   async settingsSyncAccounts() {
@@ -367,10 +373,32 @@ export class DemoBackend implements Backend {
     return { ok: true, state: String(state) };
   }
 
-  /** The JMAP demo mailbox plays a UwUMail server with Sieve: one rules script per account, in memory. */
+  /** The JMAP demo mailbox plays a UUMail server with Sieve: one rules script per account, in memory. */
   private rules = new Map<string, { script: string | null; active: boolean }>([
     ["acc-private", { script: demoRulesScript(lang()), active: true }],
   ]);
+
+  private vacations = new Map<string, VacationResponse>();
+
+  async vacationResponse(accountId: string) {
+    await wait(100);
+    const account = this.accounts.find((a) => a.id === accountId);
+    if (!account || account.protocol !== "jmap") return null;
+    return structuredClone(
+      this.vacations.get(accountId) ?? {
+        enabled: false,
+        fromDate: null,
+        toDate: null,
+        subject: "",
+        textBody: "",
+      },
+    );
+  }
+
+  async saveVacationResponse(accountId: string, vacation: VacationResponse) {
+    await wait(150);
+    this.vacations.set(accountId, structuredClone(vacation));
+  }
 
   async ruleAccounts() {
     await wait(100);
@@ -388,7 +416,7 @@ export class DemoBackend implements Backend {
       : this.accounts.find((a) => a.protocol === "jmap");
     if (!account) throw new BackendError("not_supported", "None of your mailboxes can keep mail rules.");
     if (account.protocol !== "jmap") {
-      throw new BackendError("not_supported", "Mail rules need a mailbox on a UwUMail server.");
+      throw new BackendError("not_supported", "Mail rules need a mailbox on a UUMail server.");
     }
     return account.id;
   }
@@ -454,7 +482,7 @@ export class DemoBackend implements Backend {
         source: "mailserver",
         jmap: `https://${mx}/.well-known/jmap`,
         viaMx: mx,
-        uwumailLogin: true,
+        uumailLogin: true,
       };
     }
     if (JMAP_DOMAINS.includes(domain)) {
@@ -468,7 +496,7 @@ export class DemoBackend implements Backend {
         jmap: domain.startsWith("fastmail")
           ? "https://api.fastmail.com/jmap/session"
           : `https://${domain}/.well-known/jmap`,
-        uwumailLogin: UWUMAIL_LOGIN_DOMAINS.includes(domain) || undefined,
+        uumailLogin: UUMAIL_LOGIN_DOMAINS.includes(domain) || undefined,
       };
     }
     return {
@@ -596,7 +624,7 @@ export class DemoBackend implements Backend {
       throw new BackendError("invalid_input", "That isn't a mail address.");
     }
     if (this.accounts.some((a) => a.email.toLowerCase() === address.toLowerCase())) {
-      throw new BackendError("invalid_input", "This mailbox is already in UwUMail.");
+      throw new BackendError("invalid_input", "This mailbox is already in UUMail.");
     }
     this.dismissedShared.delete(`${parent.id}:${address.toLowerCase()}`);
     const account = this.addShared(parent, address, displayName?.trim() || address.split("@")[0]!);
@@ -621,13 +649,13 @@ export class DemoBackend implements Backend {
     return null;
   }
 
-  async uwumailLoginAvailable(accountId: string) {
+  async uumailLoginAvailable(accountId: string) {
     const account = this.accounts.find((a) => a.id === accountId);
     const domain = account?.email.split("@")[1] ?? "";
-    return account?.auth === "password" && UWUMAIL_LOGIN_DOMAINS.includes(domain);
+    return account?.auth === "password" && UUMAIL_LOGIN_DOMAINS.includes(domain);
   }
 
-  async uwumailSignInAgain(accountId: string, _name: string): Promise<Account> {
+  async uumailSignInAgain(accountId: string, _name: string): Promise<Account> {
     await wait(900);
     const account = this.accounts.find((a) => a.id === accountId);
     if (!account) throw new BackendError("not_found", "This mailbox no longer exists.");
@@ -761,7 +789,7 @@ export class DemoBackend implements Backend {
 
   async birthdayFeatures(): Promise<BirthdayFeatures[]> {
     await wait(40);
-    // The first mailbox plays a UwUMail server with the birthdays calendar and the import.
+    // The first mailbox plays a UUMail server with the birthdays calendar and the import.
     const first = DEMO_ACCOUNTS[0]!.id;
     return this.accounts.map((account) => ({
       accountId: account.id,
@@ -896,7 +924,7 @@ export class DemoBackend implements Backend {
     return companyLogoFrom(demoSenderPicture(email));
   }
 
-  /** The private mailbox is the one on a UwUMail server (JMAP). */
+  /** The private mailbox is the one on a UUMail server (JMAP). */
   private readonly serverAccount = "acc-private";
   private masked = new DemoMasked(lang(), () => {});
   /** The demo's own profile picture, kept in memory; it starts without one. */
@@ -904,7 +932,7 @@ export class DemoBackend implements Backend {
 
   private serverOnly(accountId: string) {
     if (accountId !== this.serverAccount || !this.accounts.some((account) => account.id === accountId)) {
-      throw new BackendError("not_supported", "This needs a mailbox on a UwUMail server.");
+      throw new BackendError("not_supported", "This needs a mailbox on a UUMail server.");
     }
   }
 
@@ -1002,7 +1030,7 @@ export class DemoBackend implements Backend {
     return this.accounts.map((account) => ({
       accountId: account.id,
       on: this.shipmentsOn(account.id),
-      // Only the demo's UwUMail server lets the user switch them.
+      // Only the demo's UUMail server lets the user switch them.
       switchable: account.id === this.serverAccount,
     }));
   }
@@ -1432,6 +1460,38 @@ export class DemoBackend implements Backend {
     return { kind: "done" };
   }
 
+  async pgpImportKey(armor: string): Promise<PgpKey> {
+    await wait(80);
+    const fingerprint =
+      armor
+        .replace(/[^A-Fa-f0-9]/g, "")
+        .slice(0, 40)
+        .toUpperCase() || "DEMO";
+    const key: PgpKey = { fingerprint, userId: "Demo Key <demo@example.com>", armor };
+    demoPgpKeys.set(fingerprint, key);
+    return key;
+  }
+
+  async pgpKeys(): Promise<PgpKey[]> {
+    await wait(30);
+    return [...demoPgpKeys.values()];
+  }
+
+  async pgpRemoveKey(fingerprint: string): Promise<void> {
+    await wait(30);
+    demoPgpKeys.delete(fingerprint);
+  }
+
+  async pgpVerify(): Promise<PgpVerifyStatus> {
+    await wait(120);
+    return { status: "notSigned" };
+  }
+
+  async pgpFetchKey(): Promise<string> {
+    await wait(120);
+    throw new Error("Demo mode has no public key server.");
+  }
+
   async inboxMessagesFrom(email: string) {
     await wait(60);
     return this.messages
@@ -1450,7 +1510,7 @@ export class DemoBackend implements Backend {
     if (!/^(@[^@\s]+\.[^@\s]+|[^@\s]+@[^@\s]+\.[^@\s]+)$/.test(normalized)) {
       throw new BackendError("invalid_input", `"${entry}" isn't an address or @domain.`);
     }
-    // The demo's JMAP mailbox plays a UwUMail server that keeps the list itself.
+    // The demo's JMAP mailbox plays a UUMail server that keeps the list itself.
     const onServer = this.accounts.find((account) => account.id === accountId)?.protocol === "jmap";
     const existing = this.blocked.find(
       (sender) => sender.entry === normalized && sender.accountId === (onServer ? accountId : null),
@@ -1506,7 +1566,7 @@ export class DemoBackend implements Backend {
   async sendLaterInfo(accountId: string): Promise<SendLaterInfo> {
     const account = this.accounts.find((a) => a.id === accountId);
     if (!account) throw new BackendError("not_found", "Account not found");
-    // The JMAP mailbox stands for one on a UwUMail server, which holds mail for 30 days.
+    // The JMAP mailbox stands for one on a UUMail server, which holds mail for 30 days.
     return account.protocol === "jmap"
       ? { kind: "server", maxDelaySeconds: 30 * 86_400 }
       : { kind: "local", maxDelaySeconds: 365 * 86_400 };
@@ -1621,7 +1681,7 @@ export class DemoBackend implements Backend {
     await wait(350);
     const account = this.accounts.find((a) => a.id === draft.accountId);
     if (!account) throw new BackendError("not_found", "Account not found");
-    const draftKey = draft.draftKey ?? `demo-${this.nextId++}@${account.email.split("@")[1] ?? "uwumail.example"}`;
+    const draftKey = draft.draftKey ?? `demo-${this.nextId++}@${account.email.split("@")[1] ?? "uumail.example"}`;
     this.removeDraftMessage(draftKey);
     const original = draft.inReplyTo ? this.messages.find((m) => m.id === draft.inReplyTo) : undefined;
     const id = `msg-${this.nextId++}`;
@@ -1802,6 +1862,19 @@ export class DemoBackend implements Backend {
     return true;
   }
 
+  async messageHeaders(messageId: string) {
+    const message = this.messages.find((m) => m.id === messageId);
+    if (!message) throw new BackendError("not_found", "This message no longer exists.");
+    return [
+      `From: ${message.from.name ?? ""} <${message.from.email}>`,
+      `To: ${message.to.map((a) => a.email).join(", ")}`,
+      `Subject: ${message.subject}`,
+      `Date: ${new Date(message.date).toUTCString()}`,
+      `Message-ID: <${message.id}@uumail.demo>`,
+      "Content-Type: text/html; charset=utf-8",
+    ].join("\r\n");
+  }
+
   async saveAttachment(attachmentId: string) {
     const file = await this.getAttachment(attachmentId);
     // Stands in for the engine's native warning dialog, as when opening.
@@ -1813,7 +1886,7 @@ export class DemoBackend implements Backend {
     return true;
   }
 
-  /** Like a UwUMail server's lookup: a contact's photo, a person's own picture there, then logos. */
+  /** Like a UUMail server's lookup: a contact's photo, a person's own picture there, then logos. */
   async getSenderPicture(email: string, lookup: SenderPictureLookup = {}): Promise<SenderPicture | null> {
     await wait(150);
     const address = email.trim().toLowerCase();
@@ -1904,13 +1977,13 @@ export class DemoBackend implements Backend {
   private consents = new Map<string, AiConsent>();
 
   /**
-   * Where a demo assistant sends mail: the "server" of the UwUMail account. This device's Ollama
+   * Where a demo assistant sends mail: the "server" of the UUMail account. This device's Ollama
    * runs on this computer, so its mail stays here and needs no consent.
    */
   private destinationOf(assist: DemoAssist): AiDestination | null {
     if (assist !== this.assistServer) return null;
     const account = DEMO_ACCOUNTS[0]!;
-    return { destination: `server:${account.id}`, kind: "uwumailServer", name: account.email, host: "uwumail.example" };
+    return { destination: `server:${account.id}`, kind: "uumailServer", name: account.email, host: "uumail.example" };
   }
 
   /** Like the engine: nothing goes to a destination the person hasn't agreed to. */
@@ -2274,8 +2347,8 @@ export class DemoBackend implements Backend {
     const update: UpdateInfo = {
       version: "0.2.0",
       notes: JSON.stringify({
-        de: "- Eigener Installer mit Nyu\n- Updates kommen jetzt von selbst\n- UwUMail kann im Infobereich weiterlaufen",
-        en: "- UwUMail's own installer with Nyu\n- Updates now arrive by themselves\n- UwUMail can keep running in the notification area",
+        de: "- Eigener Installer mit SiaoU\n- Updates kommen jetzt von selbst\n- UUMail kann im Infobereich weiterlaufen",
+        en: "- UUMail's own installer with SiaoU\n- Updates now arrive by themselves\n- UUMail can keep running in the notification area",
       }),
     };
     this.emit({ type: "update:ready", ...update });
@@ -2413,5 +2486,5 @@ export class DemoBackend implements Backend {
 
 /** The demo's mail has no headers; a Message-ID made from its id stands in. */
 function demoHeaderId(message: Message): string {
-  return `${message.id.replace(/[^A-Za-z0-9.-]/g, "-")}@demo.uwumail.example`;
+  return `${message.id.replace(/[^A-Za-z0-9.-]/g, "-")}@demo.uumail.example`;
 }

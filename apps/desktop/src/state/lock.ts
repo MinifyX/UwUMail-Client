@@ -3,11 +3,11 @@ import { mobile, nativeMobile } from "@/backend/mobile";
 import { useSettings } from "./settings";
 
 interface LockState {
-  /** The app lock covers UwUMail. Dialogs stay closed meanwhile: a modal <dialog> would sit above the lock. */
+  /** The app lock covers UUMail. Dialogs stay closed meanwhile: a modal <dialog> would sit above the lock. */
   locked: boolean;
-  /** The phone's own unlock screen is up; UwUMail being hidden then isn't "leaving". */
+  /** The phone's own unlock screen is up; UUMail being hidden then isn't "leaving". */
   prompting: boolean;
-  /** When UwUMail went into the background, if it is there (or just came back). */
+  /** When UUMail went into the background, if it is there (or just came back). */
   leftAt: number | null;
   setLocked: (locked: boolean) => void;
 }
@@ -20,7 +20,7 @@ export const useAppLock = create<LockState>((set) => ({
   setLocked: (locked) => set({ locked }),
 }));
 
-/** Whether the lock covers UwUMail right now: it is on, on a phone, and not yet unlocked. */
+/** Whether the lock covers UUMail right now: it is on, on a phone, and not yet unlocked. */
 export function isLocked(): boolean {
   return nativeMobile && useSettings.getState().appLock && useAppLock.getState().locked;
 }
@@ -33,8 +33,8 @@ export function useLocked(): boolean {
 }
 
 /**
- * UwUMail went into the background or came back. Answers whether the lock is due: it was away for
- * at least `afterMinutes`. The phone's unlock screen hides UwUMail too; coming back from it doesn't
+ * UUMail went into the background or came back. Answers whether the lock is due: it was away for
+ * at least `afterMinutes`. The phone's unlock screen hides UUMail too; coming back from it doesn't
  * count until the question is answered (see confirmIdentity).
  */
 export function noteVisibility(visible: boolean, afterMinutes: number, now = Date.now()): boolean {
@@ -49,7 +49,7 @@ export function noteVisibility(visible: boolean, afterMinutes: number, now = Dat
 }
 
 /**
- * A question answered after this long was left open: someone went away from UwUMail while it was
+ * A question answered after this long was left open: someone went away from UUMail while it was
  * up and came back later, rather than looking at the phone's unlock screen.
  */
 const LEFT_OPEN_MS = 60_000;
@@ -69,10 +69,10 @@ export async function confirmIdentity(
     const { leftAt } = useAppLock.getState();
     if (!isVisible()) {
       // Still in the background: the question went away because someone left during it. That
-      // time counts; the lock decides when UwUMail comes back (noteVisibility).
+      // time counts; the lock decides when UUMail comes back (noteVisibility).
       useAppLock.setState({ prompting: false });
     } else {
-      // Back in UwUMail: the time behind the unlock screen wasn't leaving, unless the question
+      // Back in UUMail: the time behind the unlock screen wasn't leaving, unless the question
       // stayed unanswered so long that someone must have left during it.
       useAppLock.setState({ prompting: false, leftAt: null });
       const { appLock, appLockAfter } = useSettings.getState();

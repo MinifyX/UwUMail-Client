@@ -4,7 +4,7 @@ import { translate } from "@/i18n";
 import { queryKeys } from "@/lib/queries";
 
 /**
- * Per mailbox on a UwUMail server, whether it makes masked addresses and keeps a profile picture;
+ * Per mailbox on a UUMail server, whether it makes masked addresses and keeps a profile picture;
  * the settings show their pages only for those.
  */
 export function useServerAccountFeatures() {

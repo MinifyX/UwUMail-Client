@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
  * Android's back gesture (and the browser's back button) closes the top-most
  * open layer: the reader, the drawer, the composer or a dialog.
  *
- * While any layer is open, exactly one history entry marked `uwuLayer` sits on
+ * While any layer is open, exactly one history entry marked `uumailLayer` sits on
  * top of the page. Back leaves it, which closes the top layer; if more layers
  * are still open, the marker comes back. When the UI closes the last layer on
  * its own, the marker is removed again, so back never needs two presses.
@@ -20,13 +20,13 @@ const stack: Layer[] = [];
 let leaving = false;
 let scheduled = false;
 
-const onMarker = () => (window.history.state as { uwuLayer?: boolean } | null)?.uwuLayer === true;
+const onMarker = () => (window.history.state as { uumailLayer?: boolean } | null)?.uumailLayer === true;
 
 function settle() {
   scheduled = false;
   if (leaving) return;
   if (stack.length > 0 && !onMarker()) {
-    window.history.pushState({ uwuLayer: true }, "");
+    window.history.pushState({ uumailLayer: true }, "");
   } else if (stack.length === 0 && onMarker()) {
     leaving = true;
     window.history.back();

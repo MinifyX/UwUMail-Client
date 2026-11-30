@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 /// program itself; on macOS and Linux a tar of the app's folder.
 pub static PAYLOAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/payload.zst"));
 /// Unpacked size of [`PAYLOAD`], for the progress bar.
-pub const PAYLOAD_SIZE: &str = env!("UWUMAIL_SETUP_PAYLOAD_SIZE");
+pub const PAYLOAD_SIZE: &str = env!("UUMAIL_SETUP_PAYLOAD_SIZE");
 
 pub fn has_payload() -> bool {
     !PAYLOAD.is_empty()
@@ -45,13 +45,13 @@ pub enum Step {
 pub type Progress<'a> = &'a mut dyn FnMut(Step, f64);
 
 /// The version in an update feed isn't signed, only the setup is. So an update may carry an
-/// older (validly signed) setup; it must not replace a newer UwUMail.
+/// older (validly signed) setup; it must not replace a newer UUMail.
 pub fn check_not_older(installed: Option<&str>, update: &str) -> Result<(), String> {
     let parse = |version: &str| semver::Version::parse(version.trim()).ok();
     match (installed.and_then(parse), parse(update)) {
-        (Some(installed), Some(update)) if update < installed => Err(format!(
-            "UwUMail {installed} is already installed. This update is older ({update}), so it was skipped."
-        )),
+        (Some(installed), Some(update)) if update < installed => {
+            Err(format!("UUMail {installed} is already installed. This update is older ({update}), so it was skipped."))
+        }
         _ => Ok(()),
     }
 }

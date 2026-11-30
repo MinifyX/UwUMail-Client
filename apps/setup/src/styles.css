@@ -1,15 +1,15 @@
 /*
- * The installer, from @uwusuite/design: tokens, UwU Sans, the base layer, the keyframes and Nyu's
+ * The installer, from @uwusuite/design: tokens, UUMail Sans, the base layer, the keyframes and SiaoU's
  * CSS. It is always light (main.tsx), on the app tile's gradient with plum text, a translucent card
  * and a striped pink bar (the package's docs/window.md, "Installers"). What is here is only what the
- * installer adds: the card, the sparkles, the header buttons and Nyu's hop, toss and the stripes.
+ * installer adds: the card, the sparkles, the header buttons and SiaoU's hop, toss and the stripes.
  */
 @import "tailwindcss";
 @import "@uwusuite/design/tailwind.css";
-@import "../../desktop/src/components/nyu/nyu.css";
+@import "../../desktop/src/components/siaou/siaou.css";
 
-/* The app's Nyu scenes it shows. */
-@source "../../desktop/src/components/nyu";
+/* The app's SiaoU scenes it shows. */
+@source "../../desktop/src/components/siaou";
 
 body {
   overflow: hidden;
@@ -169,7 +169,7 @@ body {
   }
 }
 
-/* Animations off (the system's reduced motion, through data-motion): Nyu and the bar hold still. */
+/* Animations off (the system's reduced motion, through data-motion): SiaoU and the bar hold still. */
 :root[data-motion="reduced"] :is(.setup-bar, .setup-pop, .setup-fade, .setup-hop) {
   animation: none !important;
 }

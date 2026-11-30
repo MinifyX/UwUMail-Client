@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, useSettings } from "./settings";
 
-const KEY = "uwumail.settings";
+const KEY = "uumail.settings";
 
 afterEach(() => {
   useSettings.setState({ nyuAnimations: DEFAULT_SETTINGS.nyuAnimations });
   localStorage.removeItem(KEY);
 });
 
-describe("Nyu animations setting", () => {
+describe("SiaoU animations setting", () => {
   it("is on by default", () => {
     expect(DEFAULT_SETTINGS.nyuAnimations).toBe("on");
   });
@@ -36,7 +36,7 @@ describe("font settings", () => {
     useSettings.setState({ font: DEFAULT_SETTINGS.font, senderFonts: DEFAULT_SETTINGS.senderFonts });
   });
 
-  it("start with UwU Sans and serif fonts replaced", () => {
+  it("start with UUMail Sans and serif fonts replaced", () => {
     expect(DEFAULT_SETTINGS.font).toBe("uwu");
     expect(DEFAULT_SETTINGS.senderFonts).toBe("replace");
   });
@@ -104,8 +104,8 @@ describe("settings kept on this device", () => {
 
   it("drop snoozes that are not whole", async () => {
     const snooze = {
-      account: "mini@uwumail.test",
-      messageId: "a@uwumail.test",
+      account: "mini@uumail.test",
+      messageId: "a@uumail.test",
       folder: "INBOX",
       until: "2026-10-21T07:00:00Z",
     };

@@ -16,7 +16,7 @@ useSettings.setState({ expandedAccounts: ["a1"] });
 const account: Account = {
   id: "a1",
   name: "Test",
-  email: "mini@uwumail.test",
+  email: "mini@uumail.test",
   displayName: "Mini",
   color: "pink",
   auth: "password",
@@ -148,7 +148,7 @@ describe("folder management", () => {
     fireEvent.click(await screen.findByRole("button", { name: "More for Receipts" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
     const input = await screen.findByLabelText("Name");
-    // A JMAP (UwUMail) mailbox separates folder levels with "/".
+    // A JMAP (UUMail) mailbox separates folder levels with "/".
     fireEvent.change(input, { target: { value: "Bills/2026" } });
     expect((await screen.findByRole("alert")).textContent).toBe("A folder name can't contain “/”.");
     fireEvent.change(input, { target: { value: "trash" } });

@@ -1,18 +1,18 @@
-//! Android: the engine already runs for the whole process (crates/uwumail-android),
+//! Android: the engine already runs for the whole process (crates/uumail-android),
 //! the window borrows it. Notifications, files and updates go through Kotlin.
 
 use serde_json::json;
 use tauri::{App, AppHandle, Emitter, Manager, RunEvent, Runtime, Wry};
-use uwumail_android::jni::JNIEnv;
-use uwumail_android::jni::objects::{JClass, JObject, JString};
-use uwumail_android::jni::sys::jstring;
-use uwumail_core::attachments::AttachmentFile;
-use uwumail_core::mailto::MailtoDraft;
-use uwumail_core::model::EngineEvent;
-use uwumail_core::{Engine, Error};
+use uumail_android::jni::JNIEnv;
+use uumail_android::jni::objects::{JClass, JObject, JString};
+use uumail_android::jni::sys::jstring;
+use uumail_core::attachments::AttachmentFile;
+use uumail_core::mailto::MailtoDraft;
+use uumail_core::model::EngineEvent;
+use uumail_core::{Engine, Error};
 
 #[cfg(feature = "self-update")]
-pub use uwumail_android::updates::{self, Channel, ReadyUpdate};
+pub use uumail_android::updates::{self, Channel, ReadyUpdate};
 
 /// Without an updater (the Google Play build) the types stay, so the same UI code works everywhere.
 #[cfg(not(feature = "self-update"))]
@@ -33,7 +33,7 @@ pub struct ReadyUpdate {
 
 /// `UwuNative.start`, called from `UwuApplication.onCreate`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_uwumail_UwuNative_start(
+pub extern "system" fn Java_app_uumail_UwuNative_start(
     env: JNIEnv,
     _class: JClass,
     context: JObject,
@@ -41,23 +41,23 @@ pub extern "system" fn Java_app_uwumail_UwuNative_start(
     data_dir: JString,
     cache_dir: JString,
 ) {
-    uwumail_android::native::start(env, context, bridge, data_dir, cache_dir);
+    uumail_android::native::start(env, context, bridge, data_dir, cache_dir);
 }
 
 /// `UwuNative.call`, from notifications, shares and the network watcher.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_uwumail_UwuNative_call(
+pub extern "system" fn Java_app_uumail_UwuNative_call(
     env: JNIEnv,
     _class: JClass,
     method: JString,
     payload: JString,
 ) -> jstring {
-    uwumail_android::native::call(env, method, payload)
+    uumail_android::native::call(env, method, payload)
 }
 
 pub fn before_start() {
     // Tauri joins the runtime the engine already uses.
-    tauri::async_runtime::set(uwumail_android::runtime().handle().clone());
+    tauri::async_runtime::set(uumail_android::runtime().handle().clone());
 }
 
 pub fn plugins(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
@@ -66,7 +66,7 @@ pub fn plugins(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
 
 pub fn start_engine(app: &mut App) -> Result<Engine, Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
-    uwumail_android::launch::on_action(move || {
+    uumail_android::launch::on_action(move || {
         let _ = handle.emit("launch:action", ());
     });
     #[cfg(feature = "self-update")]
@@ -78,7 +78,7 @@ pub fn start_engine(app: &mut App) -> Result<Engine, Box<dyn std::error::Error>>
     }
     let data_dir = app.path().app_data_dir()?;
     let cache_dir = app.path().app_cache_dir()?;
-    Ok(uwumail_android::engine_for_window(data_dir, cache_dir)?)
+    Ok(uumail_android::engine_for_window(data_dir, cache_dir)?)
 }
 
 pub fn after_start(_app: &mut App) -> tauri::Result<()> {
@@ -97,17 +97,17 @@ pub fn on_run_event<R: Runtime>(_app: &AppHandle<R>, event: RunEvent) {
 }
 
 fn call(method: &str, payload: serde_json::Value) -> Result<Option<String>, Error> {
-    uwumail_android::call(method, &payload)
+    uumail_android::call(method, &payload)
 }
 
 /// App packages from mail never go to Android's installer, whatever the mail
 /// claims the file is. Saving them to Downloads still works.
 pub fn check_openable(file: &AttachmentFile) -> Result<(), Error> {
-    if uwumail_core::attachments::is_app_package(&file.filename)
+    if uumail_core::attachments::is_app_package(&file.filename)
         || file.mime_type.eq_ignore_ascii_case("application/vnd.android.package-archive")
     {
         return Err(Error::invalid(
-            "UwUMail doesn't open app packages from mails. Save the file if you expected it and trust the sender.",
+            "UUMail doesn't open app packages from mails. Save the file if you expected it and trust the sender.",
         ));
     }
     Ok(())
@@ -128,7 +128,7 @@ pub async fn confirm(_app: &AppHandle, title: &str, text: String, ok: &str, canc
     Ok(answer.as_deref() == Some("true"))
 }
 
-/// Saves into Downloads/UwUMail; there is no save dialog on Android.
+/// Saves into Downloads/UUMail; there is no save dialog on Android.
 pub async fn save_file(_app: &AppHandle, file: &AttachmentFile) -> Result<bool, Error> {
     call("saveToDownloads", json!({ "path": file.path, "filename": file.filename, "mimeType": file.mime_type }))?;
     Ok(true)
@@ -150,14 +150,14 @@ pub fn take_mailto(_app: &AppHandle) -> Option<MailtoDraft> {
 }
 
 pub fn take_launch_action() -> Option<serde_json::Value> {
-    uwumail_android::launch::take().and_then(|action| serde_json::to_value(action).ok())
+    uumail_android::launch::take().and_then(|action| serde_json::to_value(action).ok())
 }
 
 /// Kotlin builds the notifications, also while no window is open, so it keeps the choice; its
 /// texts come from the app's own resources. Muted accounts and quiet hours go along, so mail the
 /// background watch finds keeps quiet too. The texts of sign-in code notifications stay with the
-/// engine, which builds them (`uwumail_android::set_notify_prefs`).
-pub fn set_notification_prefs(prefs: uwumail_core::notify::NotifyPrefs) -> Result<(), Error> {
+/// engine, which builds them (`uumail_android::set_notify_prefs`).
+pub fn set_notification_prefs(prefs: uumail_core::notify::NotifyPrefs) -> Result<(), Error> {
     let quiet = prefs.quiet.map(|quiet| {
         json!({
             "from": quiet.from,
@@ -166,7 +166,7 @@ pub fn set_notification_prefs(prefs: uwumail_core::notify::NotifyPrefs) -> Resul
         })
     });
     call("setPrefs", json!({ "showContent": prefs.show_content, "mutedAccounts": prefs.muted, "quietHours": quiet }))?;
-    uwumail_android::set_notify_prefs(prefs);
+    uumail_android::set_notify_prefs(prefs);
     Ok(())
 }
 
@@ -191,13 +191,13 @@ pub fn mobile_action(_app: &AppHandle, action: &str) -> Result<(), Error> {
 /// UnifiedPush for JMAP accounts: the distributors on the phone, the one in use and how many
 /// accounts get new mail through it (see Push.kt).
 pub fn push_status() -> Result<Option<serde_json::Value>, Error> {
-    uwumail_android::call_json("pushStatus", &json!({}))
+    uumail_android::call_json("pushStatus", &json!({}))
 }
 
 /// Switches UnifiedPush on or off, with the distributor picked in the settings. Registering runs in
 /// the background; the answer is the status right after the switch.
 pub fn set_unified_push(enabled: bool, distributor: Option<String>) -> Result<Option<serde_json::Value>, Error> {
-    uwumail_android::call_json("setUnifiedPush", &json!({ "enabled": enabled, "distributor": distributor }))
+    uumail_android::call_json("setUnifiedPush", &json!({ "enabled": enabled, "distributor": distributor }))
 }
 
 #[cfg(feature = "self-update")]
@@ -244,5 +244,5 @@ pub async fn check_for_updates(_app: &AppHandle) -> Result<Option<ReadyUpdate>, 
 
 #[cfg(not(feature = "self-update"))]
 pub async fn install_update(_app: &AppHandle) -> Result<(), Error> {
-    Err(Error::invalid("This UwUMail gets new versions from Google Play."))
+    Err(Error::invalid("This UUMail gets new versions from Google Play."))
 }

@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # Starts a Stalwart mail server for the JMAP integration test, with the domain
-# uwumail.test and two users:
+# uumail.test and two users:
 #
-#   mini@uwumail.test  Kirschbluete-Tastatur-42!
-#   leni@uwumail.test  Seifenblase-Wanderweg-17!
+#   mini@uumail.test  Kirschbluete-Tastatur-42!
+#   leni@uumail.test  Seifenblase-Wanderweg-17!
 #
 #   dev/stalwart.sh
-#   UWUMAIL_TEST_JMAP=http://127.0.0.1:8080 cargo test -p uwumail-core --test integration stalwart::
+#   UUMAIL_TEST_JMAP=http://127.0.0.1:8080 cargo test -p uumail-core --test integration stalwart::
 #
-# Stalwart announces https://mail.uwumail.test as its public address; the
+# Stalwart announces https://mail.uumail.test as its public address; the
 # client falls back to the address it was given when that isn't reachable.
 set -euo pipefail
 
-NAME=${STALWART_CONTAINER:-uwumail-stalwart}
+NAME=${STALWART_CONTAINER:-uumail-stalwart}
 PORT=${STALWART_PORT:-8080}
 IMAGE=${STALWART_IMAGE:-stalwartlabs/stalwart:v0.16}
-BOOTSTRAP_ADMIN="admin:uwumail-test"
+BOOTSTRAP_ADMIN="admin:uumail-test"
 BASE="http://127.0.0.1:$PORT"
 
 call() {
@@ -39,18 +39,18 @@ docker run -d --name "$NAME" -e "STALWART_RECOVERY_ADMIN=$BOOTSTRAP_ADMIN" -p "$
 wait_for_login "$BOOTSTRAP_ADMIN"
 
 # Finish the setup wizard: this creates the permanent administrator.
-answer=$(call "$BOOTSTRAP_ADMIN" '{"using":["urn:ietf:params:jmap:core","urn:stalwart:jmap"],"methodCalls":[["x:Bootstrap/set",{"accountId":"d333333","update":{"singleton":{"serverHostname":"mail.uwumail.test","defaultDomain":"uwumail.test","requestTlsCertificate":false,"generateDkimKeys":false}}},"0"]]}')
+answer=$(call "$BOOTSTRAP_ADMIN" '{"using":["urn:ietf:params:jmap:core","urn:stalwart:jmap"],"methodCalls":[["x:Bootstrap/set",{"accountId":"d333333","update":{"singleton":{"serverHostname":"mail.uumail.test","defaultDomain":"uumail.test","requestTlsCertificate":false,"generateDkimKeys":false}}},"0"]]}')
 secret=$(printf '%s' "$answer" | sed -n 's/.*"secret":"\([^"]*\)".*/\1/p')
 if [ -z "$secret" ]; then
   echo "Stalwart setup failed: $answer" >&2
   exit 1
 fi
 docker restart "$NAME" >/dev/null
-ADMIN="admin@uwumail.test:$secret"
+ADMIN="admin@uumail.test:$secret"
 wait_for_login "$ADMIN"
 
 domain=$(call "$ADMIN" '{"using":["urn:ietf:params:jmap:core","urn:stalwart:jmap"],"methodCalls":[["x:Domain/get",{"accountId":"b","ids":null,"properties":["id","name"]},"0"]]}' |
-  sed -n 's/.*"name":"uwumail.test","id":"\([^"]*\)".*/\1/p')
+  sed -n 's/.*"name":"uumail.test","id":"\([^"]*\)".*/\1/p')
 domain=${domain:-b}
 
 users=$(call "$ADMIN" "{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:stalwart:jmap\"],\"methodCalls\":[[\"x:Account/set\",{\"accountId\":\"b\",\"create\":{
@@ -63,5 +63,5 @@ case "$users" in
     exit 1
     ;;
 esac
-wait_for_login "mini@uwumail.test:Kirschbluete-Tastatur-42!"
+wait_for_login "mini@uumail.test:Kirschbluete-Tastatur-42!"
 echo "Stalwart is ready on $BASE"

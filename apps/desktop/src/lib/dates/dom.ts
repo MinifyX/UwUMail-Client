@@ -227,7 +227,7 @@ function nodeOffset(piece: TextPiece, local: number): number {
 }
 
 /**
- * Wraps each hit in `<span class="uwu-date" data-uwu-date="index">`; the first piece of each can
+ * Wraps each hit in `<span class="uumail-date" data-uumail-date="index">`; the first piece of each can
  * take the focus and is announced as a button. Nothing inside a link: that click is the link's.
  */
 export function markText(root: ParentNode, collected: CollectedText, marks: readonly Mark[]): void {
@@ -253,14 +253,14 @@ export function markText(root: ParentNode, collected: CollectedText, marks: read
       node.splitText(end);
       const middle = node.splitText(start);
       const span = doc.createElement("span");
-      span.className = "uwu-date";
-      span.setAttribute("data-uwu-date", String(mark.index));
+      span.className = "uumail-date";
+      span.setAttribute("data-uumail-date", String(mark.index));
       middle.replaceWith(span);
       span.append(middle);
     }
   }
   for (const mark of marks) {
-    const first = root.querySelector(`[data-uwu-date="${mark.index}"]`);
+    const first = root.querySelector(`[data-uumail-date="${mark.index}"]`);
     if (!first) continue;
     first.setAttribute("tabindex", "0");
     first.setAttribute("role", "button");

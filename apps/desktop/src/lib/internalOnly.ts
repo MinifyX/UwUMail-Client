@@ -1,7 +1,7 @@
-// Mailboxes their UwUMail server lets send only to addresses it hosts itself (UwUMail-Server 0.27:
+// Mailboxes their UUMail server lets send only to addresses it hosts itself (UUMail-Server 0.27:
 // `uwuInternalOnly` and `uwuInternalDomains` in the session). The server refuses other recipients;
 // the composer shows them beforehand and doesn't send while there are any. The engine checks the
-// same again before anything goes out (crates/uwumail-core/src/internal_only.rs).
+// same again before anything goes out (crates/uumail-core/src/internal_only.rs).
 
 import type { Address } from "@/backend/types";
 

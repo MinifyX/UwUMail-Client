@@ -1,5 +1,5 @@
 {
-  "name": "uwumail",
+  "name": "uumail",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.3.0",
@@ -7,8 +7,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --filter @uwumail/desktop dev",
-    "tauri": "pnpm --filter @uwumail/desktop tauri",
+    "dev": "pnpm --filter @uumail/desktop dev",
+    "tauri": "pnpm --filter @uumail/desktop tauri",
     "build": "pnpm -r build",
     "build:setup": "node scripts/build-setup.mjs",
     "release": "node scripts/release.mjs",

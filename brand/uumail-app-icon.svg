@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="UUMail 悠邮">
+  <defs>
+    <linearGradient id="uu-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F2FBF7"/>
+      <stop offset="1" stop-color="#CFEFE4"/>
+    </linearGradient>
+    <linearGradient id="uu-paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E9F7F1"/>
+    </linearGradient>
+    <filter id="uu-shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#0E6B54" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#uu-bg)"/>
+  <g filter="url(#uu-shadow)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- open envelope: the back fold -->
+    <path d="M104 206 L104 354 Q104 378 128 378 H384 Q408 378 408 354 V206 L278 300 Q256 315 234 300 Z"
+          fill="#D7F0E6" stroke="#0E6B54" stroke-width="15"/>
+    <!-- the letter, resting inside -->
+    <path d="M142 168 H370 Q382 168 382 180 V282 Q382 294 370 294 H142 Q130 294 130 282 V180 Q130 168 142 168 Z"
+          fill="url(#uu-paper)" stroke="#0E6B54" stroke-width="15"/>
+    <!-- A calm, unhurried horizon on the letter -->
+    <path d="M150 234 H250" stroke="#F2A93B" stroke-width="13"/>
+    <path d="M274 234 H362" stroke="#F2A93B" stroke-width="13"/>
+    <path d="M150 264 H330" stroke="#1E9B75" stroke-width="13"/>
+    <!-- front flap, leaning back like a lounging envelope -->
+    <path d="M104 206 L234 300 Q256 315 278 300 L408 206" fill="none" stroke="#0E6B54" stroke-width="15"/>
+  </g>
+  <!-- a small sun above the letter: leisure, not urgency -->
+  <circle cx="404" cy="120" r="30" fill="#FFD98A" stroke="#0E6B54" stroke-width="10"/>
+</svg>

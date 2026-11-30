@@ -8,7 +8,7 @@ import { useT } from "@/i18n";
 import { toast } from "@/state/toasts";
 import { notesFor, useUpdates } from "@/state/updates";
 
-/** Nyu's quiet note that a new version is downloaded and ready. */
+/** SiaoU's quiet note that a new version is downloaded and ready. */
 export function UpdateHint() {
   const { t, i18n } = useT();
   const { ready, dismissed, dismiss } = useUpdates();

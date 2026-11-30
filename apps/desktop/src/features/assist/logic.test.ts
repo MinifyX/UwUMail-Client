@@ -239,6 +239,20 @@ describe("the provider form", () => {
     expect(providerProblems({ ...form, name: "n".repeat(61) }, null).name).toBe("nameTooLong");
   });
 
+  it("validates the address even where URL.canParse is missing (older Android WebViews)", () => {
+    // Older WebViews don't have URL.canParse; validation must not crash while typing.
+    const canParse = URL.canParse;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    delete (URL as any).canParse;
+    try {
+      const form = emptyProviderForm("openaiCompatible");
+      expect(providerProblems({ ...form, baseUrl: "https://llm.example.com/v1" }, null)).toEqual({});
+      expect(providerProblems({ ...form, baseUrl: "not a url" }, null)).toEqual({ baseUrl: "urlScheme" });
+    } finally {
+      URL.canParse = canParse;
+    }
+  });
+
   it("warns about keys over plain http outside the local network", () => {
     const form = emptyProviderForm("openaiCompatible");
     expect(insecureUrl({ ...form, baseUrl: "http://llm.example.com/v1" })).toBe(true);

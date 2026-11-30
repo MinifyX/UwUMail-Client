@@ -2,7 +2,7 @@
  * "≈ 1,250 tokens · ≈ 0.02 € (max 0.05 €) · 48,000 left today" on the assistant's buttons, with a
  * small breakdown below: what a call would take, asked
  * for the first time the pointer rests on the button (or a finger holds it), then kept per call
- * and arguments. A UwUMail server answers with `Assist/estimate`; other mailboxes count on this
+ * and arguments. A UUMail server answers with `Assist/estimate`; other mailboxes count on this
  * device. An older server, or any error, simply means no tooltip.
  */
 

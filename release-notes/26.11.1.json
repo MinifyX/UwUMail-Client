@@ -1,0 +1,5 @@
+{
+  "de": "- Neues Versionsschema YY.MM.xx, passend zum Server (26.11.1)\n- JMAP-Autoerkennung für selbst gehostete Freelamp-Server\n- UUMail 悠邮 mit ruhigem Umschlag-Logo und 小悠 (SiaoU)",
+  "en": "- New YY.MM.xx version scheme aligned with the server (26.11.1)\n- JMAP autodiscovery for the self-hosted Freelamp server\n- UUMail 悠邮 with a calm envelope logo and 小悠 (SiaoU)",
+  "zh": "- 版本号改为与服务端的 YY.MM.xx 格式对齐（26.11.1）\n- 修复自建 Freelamp 服务器的 JMAP 自动发现\n- UUMail 悠邮：绿色信封 Logo 与吉祥物小悠 (SiaoU)"
+}

@@ -3,16 +3,16 @@
 //   node scripts/release-feeds.mjs <version> <out-dir> [--desktop <dir>] [--apk <apk>]
 //   node scripts/release-feeds.mjs --names <version>
 //
-// Release files carry stable names without the version (UwUMail-windows-x64-setup.exe), so the
+// Release files carry stable names without the version (UUMail-windows-x64-setup.exe), so the
 // website can link to the latest one forever. Installed apps, however, only take an update whose
-// signature names the versioned file they expect (`file:UwUMail-Setup-0.4.0.exe`, see
+// signature names the versioned file they expect (`file:UUMail-Setup-0.4.0.exe`, see
 // `release_file_name` in apps/desktop/src-tauri/src/updates.rs), which is what keeps an altered feed
 // from passing off an older setup as a newer one. The signature covers the bytes and that name, not
 // the download address, so each file is signed as a copy under its versioned name and published
 // under its stable one; the feed points at the stable one.
 //
 // --desktop is a folder with every desktop update file under its release name and, next to them,
-// the signature of each under its versioned name (`UwUMail-Setup-<version>.exe.sig`, ...). --names
+// the signature of each under its versioned name (`UUMail-Setup-<version>.exe.sig`, ...). --names
 // prints `<platform key> <release file> <versioned name>` per line, for the job that signs.
 // Versions with a suffix (-beta.1) only go into the Beta feeds, plain versions into Stable and
 // Beta. Every signature is checked against the updater key in tauri.conf.json and must name the
@@ -23,59 +23,49 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const REPOSITORY = "MinifyX/UwUMail-Client";
+export const REPOSITORY = "LeisureLinux/UUMail-Client";
 export const FEED_BRANCH = "updates";
 /**
- * The platform keys Tauri's updater looks up, as UwUMail builds them. It tries
- * `<os>-<arch>-<bundle>` first and then `<os>-<arch>`: a UwUMail from the .deb or .rpm finds its
+ * The platform keys Tauri's updater looks up, as UUMail builds them. It tries
+ * `<os>-<arch>-<bundle>` first and then `<os>-<arch>`: a UUMail from the .deb or .rpm finds its
  * package, the one the setup installed (an unpacked AppImage on Linux) the setup.
  */
-export const PLATFORMS = [
-  "windows-x86_64",
-  "windows-aarch64",
-  "darwin-aarch64",
-  "darwin-x86_64",
-  "linux-x86_64",
-  "linux-x86_64-deb",
-  "linux-aarch64-deb",
-  "linux-x86_64-rpm",
-  "linux-aarch64-rpm",
-];
+export const PLATFORMS = ["windows-x86_64", "darwin-aarch64", "darwin-x86_64", "linux-x86_64", "linux-x86_64-deb"];
 
 /** The release file each platform's updater downloads. Both Mac keys get the one universal program. */
 export const updateAsset = (platform) =>
   ({
-    "windows-x86_64": "UwUMail-windows-x64-setup.exe",
-    "windows-aarch64": "UwUMail-windows-arm64-setup.exe",
-    "darwin-aarch64": "UwUMail-update-macos-universal",
-    "darwin-x86_64": "UwUMail-update-macos-universal",
-    "linux-x86_64": "UwUMail-update-linux-x64.AppImage",
-    "linux-x86_64-deb": "UwUMail-linux-x64.deb",
-    "linux-aarch64-deb": "UwUMail-linux-arm64.deb",
-    "linux-x86_64-rpm": "UwUMail-linux-x64.rpm",
-    "linux-aarch64-rpm": "UwUMail-linux-arm64.rpm",
+    "windows-x86_64": "UUMail-windows-x64-setup.exe",
+    "windows-aarch64": "UUMail-windows-arm64-setup.exe",
+    "darwin-aarch64": "UUMail-update-macos-universal",
+    "darwin-x86_64": "UUMail-update-macos-universal",
+    "linux-x86_64": "UUMail-update-linux-x64.AppImage",
+    "linux-x86_64-deb": "UUMail-linux-amd64.deb",
+    "linux-aarch64-deb": "UUMail-linux-arm64.deb",
+    "linux-x86_64-rpm": "UUMail-linux-x64.rpm",
+    "linux-aarch64-rpm": "UUMail-linux-arm64.rpm",
   })[platform];
 
 /**
  * The name the signature of `version`'s update file must carry, as installed apps expect it
  * (`release_file_name` in apps/desktop/src-tauri/src/updates.rs). The first five are what every
- * released UwUMail expects and must never change.
+ * released UUMail expects and must never change.
  */
 export const signedName = (platform, version) =>
   ({
-    "windows-x86_64": `UwUMail-Setup-${version}.exe`,
-    "windows-aarch64": `UwUMail-Setup-${version}-arm64.exe`,
-    "darwin-aarch64": `UwUMail-Update-${version}-macos-apple-silicon`,
-    "darwin-x86_64": `UwUMail-Update-${version}-macos-intel`,
-    "linux-x86_64": `UwUMail-Setup-${version}-x86_64.AppImage`,
-    "linux-x86_64-deb": `UwUMail-${version}-linux-x86_64.deb`,
-    "linux-aarch64-deb": `UwUMail-${version}-linux-aarch64.deb`,
-    "linux-x86_64-rpm": `UwUMail-${version}-linux-x86_64.rpm`,
-    "linux-aarch64-rpm": `UwUMail-${version}-linux-aarch64.rpm`,
+    "windows-x86_64": `UUMail-Setup-${version}.exe`,
+    "windows-aarch64": `UUMail-Setup-${version}-arm64.exe`,
+    "darwin-aarch64": `UUMail-Update-${version}-macos-apple-silicon`,
+    "darwin-x86_64": `UUMail-Update-${version}-macos-intel`,
+    "linux-x86_64": `UUMail-Setup-${version}-x86_64.AppImage`,
+    "linux-x86_64-deb": `UUMail-${version}-linux-x86_64.deb`,
+    "linux-aarch64-deb": `UUMail-${version}-linux-aarch64.deb`,
+    "linux-x86_64-rpm": `UUMail-${version}-linux-x86_64.rpm`,
+    "linux-aarch64-rpm": `UUMail-${version}-linux-aarch64.rpm`,
   })[platform];
 
 /** The APK's release file; the Android app checks it by its SHA-256 from the feed, not by name. */
-export const APK_ASSET = "UwUMail-android.apk";
+export const APK_ASSET = "UUMail-android.apk";
 
 export const downloadUrl = (version, name) => `https://github.com/${REPOSITORY}/releases/download/v${version}/${name}`;
 

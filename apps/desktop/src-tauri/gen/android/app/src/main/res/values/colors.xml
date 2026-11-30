@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Same as the canvas color in apps/desktop/src/styles/tokens.css -->
-    <color name="uwu_canvas">#F8F4F6</color>
-    <color name="uwu_pink">#FF4D8D</color>
-    <color name="splash_background">#FFEAF2</color>
+    <color name="uumail_canvas">#F8F4F6</color>
+    <color name="uumail_brand">#0E6B54</color>
+    <color name="splash_background">#F2FBF7</color>
 </resources>

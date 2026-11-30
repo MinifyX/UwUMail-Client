@@ -5,7 +5,7 @@
  */
 
 /** Drag data type of mail list rows (the thread ids as JSON, for the looks of the drag only). */
-export const THREAD_DRAG_TYPE = "application/x-uwumail-threads";
+export const THREAD_DRAG_TYPE = "application/x-uumail-threads";
 
 let dragged: readonly string[] | null = null;
 

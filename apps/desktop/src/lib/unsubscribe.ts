@@ -17,7 +17,7 @@ export interface UnsubscribeMail {
  * going out under somebody's own name should not carry text a stranger wrote.
  *
  * The engine sends the mail and applies the same rules itself (`unsubscribe_mail` in
- * crates/uwumail-core/src/engine.rs); this copy lets the dialog name the address beforehand.
+ * crates/uumail-core/src/engine.rs); this copy lets the dialog name the address beforehand.
  */
 export function unsubscribeMail(mailto: string): UnsubscribeMail | null {
   let target: URL;

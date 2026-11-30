@@ -1,32 +1,32 @@
 [workspace]
 resolver = "3"
-members = ["crates/uwumail-core", "crates/uwumail-android", "crates/uwumail-ocr", "crates/uwumail-tnef", "crates/uwumail-labels", "apps/desktop/src-tauri", "apps/setup/src-tauri"]
+members = ["crates/uumail-core", "crates/uumail-android", "crates/uumail-ocr", "crates/uumail-tnef", "crates/uumail-labels", "apps/desktop/src-tauri", "apps/setup/src-tauri"]
 
 [workspace.package]
-version = "0.12.0-beta.13"
+version = "26.11.6"
 edition = "2024"
 license = "GPL-3.0-only"
-repository = "https://github.com/MinifyX/UwUMail-Client"
+repository = "https://github.com/LeisureLinux/UUMail-Client"
 rust-version = "1.89"
 
 [workspace.dependencies]
-uwumail-core = { path = "crates/uwumail-core" }
-uwumail-android = { path = "crates/uwumail-android" }
-uwumail-ocr = { path = "crates/uwumail-ocr" }
-# Decoder for winmail.dat, copied as it is from UwUMail Server (crates/uwumail-tnef there).
-uwumail-tnef = { path = "crates/uwumail-tnef" }
+uumail-core = { path = "crates/uumail-core" }
+uumail-android = { path = "crates/uumail-android" }
+uumail-ocr = { path = "crates/uumail-ocr" }
+# Decoder for winmail.dat, copied as it is from UUMail Server (crates/uumail-tnef there).
+uumail-tnef = { path = "crates/uumail-tnef" }
 # Labels without a model (rules, detectors, learned senders, classifier), copied as it is from
-# UwUMail Server (crates/uwumail-labels there), so device labels decide like the server.
-uwumail-labels = { path = "crates/uwumail-labels" }
+# UUMail Server (crates/uumail-labels there), so device labels decide like the server.
+uumail-labels = { path = "crates/uumail-labels" }
 
 ammonia = "4"
 async-imap = { version = "0.11", default-features = false, features = ["runtime-tokio"] }
 base64 = "0.23"
-# iCalendar and JSCalendar (the `jmap` feature converts between them), like the UwUMail server.
+# iCalendar and JSCalendar (the `jmap` feature converts between them), like the UUMail server.
 calcard = "0.3"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"
-# Text in Windows code pages (uwumail-tnef).
+# Text in Windows code pages (uumail-tnef).
 encoding_rs = "0.8"
 futures = "0.3"
 hickory-resolver = "0.26"
@@ -34,16 +34,17 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "linux-
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "pool", "tokio1-rustls", "aws-lc-rs"] }
 mail-builder = "1"
 mail-parser = "0.11"
-# The system's text recognition (crates/uwumail-ocr): Vision on macOS and iOS, Windows.Media.Ocr on
+# The system's text recognition (crates/uumail-ocr): Vision on macOS and iOS, Windows.Media.Ocr on
 # Windows. Same versions as Tauri's, so nothing is built twice.
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSDictionary", "NSError", "NSString"] }
 objc2-vision = { version = "0.3", default-features = false, features = ["std", "VNObservation", "VNRecognizeTextRequest", "VNRequest", "VNRequestHandler"] }
 percent-encoding = "2"
 quick-xml = { version = "0.42", features = ["serialize"] }
-# Tests only: a certificate for the local HTTPS stub servers (crates/uwumail-core/tests/support).
+# Tests only: a certificate for the local HTTPS stub servers (crates/uumail-core/tests/support).
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
 getrandom = "0.4"
+pgp = { version = "0.14", default-features = false, features = [] }
 psl = "2"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "form", "http2", "charset", "socks"] }
 rusqlite = { version = "0.41", features = ["bundled"] }

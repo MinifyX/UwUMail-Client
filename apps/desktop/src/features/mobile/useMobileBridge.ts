@@ -9,7 +9,7 @@ import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
 import { revealWorkspaceOf } from "../workspaces/workspaces";
 
-const ASKED_FOR_NOTIFICATIONS = "uwumail.askedNotifications";
+const ASKED_FOR_NOTIFICATIONS = "uumail.askedNotifications";
 
 /** Keeps the phone side in step with the UI. Mount once, inside the app. Does nothing elsewhere. */
 export function useMobileBridge() {
@@ -45,7 +45,7 @@ export function useMobileBridge() {
     void mobile.setOfflineDays(offlineDays);
   }, [offlineDays]);
 
-  // The first screen is drawn: Nyu's splash can go.
+  // The first screen is drawn: SiaoU's splash can go.
   useEffect(() => {
     if (told.current) return;
     told.current = true;

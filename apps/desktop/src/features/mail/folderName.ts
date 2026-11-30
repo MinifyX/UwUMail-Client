@@ -2,7 +2,7 @@ import type { Folder, Protocol } from "@/backend/types";
 
 /**
  * What's wrong with a folder name, said before the engine says it (in English) after a round trip.
- * The engine checks the same again (crates/uwumail-core/src/folders.rs `clean_name`).
+ * The engine checks the same again (crates/uumail-core/src/folders.rs `clean_name`).
  */
 export type FolderNameProblem =
   { kind: "empty" | "slash" | "control" | "tooLong" | "dots" | "taken" } | { kind: "character"; character: string };
@@ -23,7 +23,7 @@ export interface FolderNameRules {
 }
 
 /**
- * The rules for a new name of a folder in this mailbox. JMAP (UwUMail) addresses folders by their
+ * The rules for a new name of a folder in this mailbox. JMAP (UUMail) addresses folders by their
  * "/"-separated path; an IMAP server's separator shows in a nested folder's path.
  */
 export function folderNameRules(protocol: Protocol, folders: readonly Folder[]): FolderNameRules {

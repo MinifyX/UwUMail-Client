@@ -1,6 +1,6 @@
 /**
  * Turning contact cards (JSContact, RFC 9553) into the shapes the contacts view works with, and
- * back. The engine hands out every card as JSContact: as a UwUMail server sends it over JMAP
+ * back. The engine hands out every card as JSContact: as a UUMail server sends it over JMAP
  * Contacts (RFC 9610), or converted from a CardDAV vCard. Kept like the webmail's
  * src/backend/jmap/contacts.ts, without the JMAP address book parts the engine does itself.
  *
@@ -121,7 +121,7 @@ function birthdayOf(card: Json): { key: string; date: string } | null {
   return dateOf(card, "birth");
 }
 
-/** The card's birthday reminders (a UwUMail server's `uwuReminders`), the ones that make sense. */
+/** The card's birthday reminders (a UUMail server's `uwuReminders`), the ones that make sense. */
 function remindersOf(card: Json): BirthdayReminder[] {
   if (!Array.isArray(card.uwuReminders)) return [];
   return normalizeReminders(

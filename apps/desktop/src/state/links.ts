@@ -39,7 +39,7 @@ export async function openLinkNow(url: string) {
   }
 }
 
-/** Opens a checked link: web links in the browser, mail links in UwUMail's own composer. */
+/** Opens a checked link: web links in the browser, mail links in UUMail's own composer. */
 export function openCheckedLink(check: LinkCheck) {
   if (check.kind === "mail") {
     if (check.mailto) useUi.getState().openCompose({ mode: "new", ...check.mailto });

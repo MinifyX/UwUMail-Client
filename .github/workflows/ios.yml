@@ -1,6 +1,6 @@
 name: iOS
 
-# Builds UwUMail for the iPhone and starts it in a simulator.
+# Builds UUMail for the iPhone and starts it in a simulator.
 #
 # The IPA is unsigned and the build holds no certificate. A sideloading tool
 # signs it with your own Apple ID on the way to the phone — see docs/ios.md.
@@ -14,7 +14,7 @@ name: iOS
 #
 # The iPhone build and the simulator build (with its smoke test) run side by side
 # on runners of their own. The release takes the IPA of this workflow's run for
-# the commit's push to main (artifact UwUMail-iOS-<sha>), so it runs for every
+# the commit's push to main (artifact UUMail-iOS-<sha>), so it runs for every
 # push to main. Pull requests that touch the app only build for the simulator
 # and smoke-test it: the iPhone build is the same code for another target.
 
@@ -92,7 +92,7 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
 
       # The web view's files have to exist before Xcode builds the app around them.
-      - run: pnpm --filter @uwumail/desktop exec vite build
+      - run: pnpm --filter @uumail/desktop exec vite build
 
       - name: Xcode project
         env:
@@ -101,7 +101,7 @@ jobs:
         run: |
           config=$(jq -nc --arg v "$SHORT" --arg b "$BUILD" '{version: $v, bundle: {iOS: {bundleVersion: $b}}}')
           pnpm tauri ios init --ci --skip-targets-install --config "$config"
-          # The app icon (pnpm --filter @uwumail/desktop icons), over the template's.
+          # The app icon (pnpm --filter @uumail/desktop icons), over the template's.
           cp apps/desktop/src-tauri/icons/ios/*.png apps/desktop/src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/
           # Without an alpha channel: App Store Connect refuses an app icon that has one (ITMS-90717).
           node scripts/opaque-png.mjs apps/desktop/src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/*.png
@@ -109,10 +109,10 @@ jobs:
 
       - name: Build
         env:
-          UWUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_CLIENT_ID }}
-          UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UWUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_ID }}
-          UWUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UWUMAIL_GOOGLE_CLIENT_SECRET }}
+          UUMAIL_MICROSOFT_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_CLIENT_ID }}
+          UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID: ${{ secrets.UUMAIL_MICROSOFT_BUSINESS_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_ID: ${{ secrets.UUMAIL_GOOGLE_CLIENT_ID }}
+          UUMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.UUMAIL_GOOGLE_CLIENT_SECRET }}
           BUILD_VERSION: ${{ steps.version.outputs.version }}-${{ steps.version.outputs.build }}
           WHAT: ${{ matrix.build }}
         run: bash scripts/ios-build.sh "$BUILD_VERSION" out "$WHAT"
@@ -124,13 +124,13 @@ jobs:
       # The .app keeps its executable bit inside the tar; a plain artifact zip wouldn't.
       - name: Pack the simulator app
         if: always() && matrix.build == 'simulator'
-        run: tar -czf "out/UwUMail-simulator.tar.gz" -C out simulator && rm -rf out/simulator
+        run: tar -czf "out/UUMail-simulator.tar.gz" -C out simulator && rm -rf out/simulator
 
       # The release takes the IPA from this artifact (only the IPA is in it).
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always() && matrix.build == 'iphone'
         with:
-          name: UwUMail-iOS-${{ github.sha }}
+          name: UUMail-iOS-${{ github.sha }}
           retention-days: 14
           if-no-files-found: warn
           path: out/*
@@ -138,7 +138,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always() && matrix.build == 'simulator'
         with:
-          name: UwUMail-iOS-simulator-${{ github.sha }}
+          name: UUMail-iOS-simulator-${{ github.sha }}
           retention-days: 14
           if-no-files-found: warn
           path: out/*
@@ -146,7 +146,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always() && matrix.build == 'simulator'
         with:
-          name: UwUMail-iOS-smoke-${{ github.sha }}
+          name: UUMail-iOS-smoke-${{ github.sha }}
           retention-days: 7
           path: smoke/
 
@@ -154,7 +154,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
-          name: UwUMail-iOS-project-${{ matrix.build }}-${{ github.sha }}
+          name: UUMail-iOS-project-${{ matrix.build }}-${{ github.sha }}
           retention-days: 7
           path: |
             apps/desktop/src-tauri/gen/apple
@@ -181,7 +181,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: UwUMail-iOS-${{ github.sha }}
+          name: UUMail-iOS-${{ github.sha }}
           path: unsigned
 
       - name: Certificate and the App Store Connect key
@@ -207,18 +207,18 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
         run: |
-          ipa=$(ls unsigned/UwUMail-*-unsigned.ipa)
-          bash scripts/ios-sign.sh "$ipa" "$RUNNER_TEMP/profiles" "signed/UwUMail-$BUILD_NUMBER.ipa"
+          ipa=$(ls unsigned/UUMail-*-unsigned.ipa)
+          bash scripts/ios-sign.sh "$ipa" "$RUNNER_TEMP/profiles" "signed/UUMail-$BUILD_NUMBER.ipa"
 
       - name: Upload to App Store Connect
         env:
           ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
-        run: bash scripts/apple-ci.sh upload signed/UwUMail-*.ipa ios
+        run: bash scripts/apple-ci.sh upload signed/UUMail-*.ipa ios
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: UwUMail-iOS-appstore-${{ github.sha }}
+          name: UUMail-iOS-appstore-${{ github.sha }}
           retention-days: 14
           path: signed/*.ipa
           if-no-files-found: error

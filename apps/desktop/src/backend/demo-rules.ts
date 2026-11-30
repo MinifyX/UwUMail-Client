@@ -1,4 +1,4 @@
-// A mail rules script for the demo's UwUMail server account, made by lib/sieveRules.ts like the
+// A mail rules script for the demo's UUMail server account, made by lib/sieveRules.ts like the
 // app makes it, so the rules page opens it as rules and not as text edited elsewhere.
 
 import { rulesToSieve, type MailRule } from "@/lib/sieveRules";
@@ -29,14 +29,14 @@ export function demoRulesScript(lang: Lang): string {
       match: "any",
       conditions: [
         { field: "subject", op: "startsWith", value: "[Bug]" },
-        { field: "listId", op: "contains", value: "bugs.uwumail.example" },
+        { field: "listId", op: "contains", value: "bugs.uumail.example" },
       ],
       actions: [
         { type: "flag" },
         {
           type: "move",
-          mailboxId: "acc-private:projects-uwumail-bugs",
-          mailboxName: de ? "Projekte/UwUMail/Bugs" : "Projects/UwUMail/Bugs",
+          mailboxId: "acc-private:projects-uumail-bugs",
+          mailboxName: de ? "Projekte/UUMail/Bugs" : "Projects/UUMail/Bugs",
         },
       ],
       stop: false,
@@ -45,7 +45,7 @@ export function demoRulesScript(lang: Lang): string {
   return rulesToSieve({ v: 1, rules });
 }
 
-/** Rough stand-in for the server's check: what the UwUMail server doesn't run, and broken blocks. */
+/** Rough stand-in for the server's check: what the UUMail server doesn't run, and broken blocks. */
 export function demoValidateSieve(script: string): string | null {
   const code = script
     .split("\n")

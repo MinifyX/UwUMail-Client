@@ -18,7 +18,7 @@ function progress(status: PushStatus, t: ReturnType<typeof useT>["t"]): string |
 }
 
 /**
- * Android: new mail for JMAP accounts through a UnifiedPush distributor app, so UwUMail doesn't
+ * Android: new mail for JMAP accounts through a UnifiedPush distributor app, so UUMail doesn't
  * have to keep its own connection (and its lasting notification) for them. Shown when a
  * distributor is installed, or while it is switched on.
  */

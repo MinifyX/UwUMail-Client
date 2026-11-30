@@ -1,0 +1,5 @@
+{
+  "de": "- Behoben: Der Einstellungseintrag für Abwesenheitsnotizen zeigte nur den Übersetzungsschlüssel\n- Die Signaturprüfung wird nach dem Import eines öffentlichen Schlüssels sofort aktualisiert",
+  "en": "- Fixed: the out-of-office settings entry showed only the translation key\n- Signature verification now refreshes immediately after importing a public key",
+  "zh": "- 修复：设置里的“自动回复”入口显示为翻译键 settings.vacation\n- 导入公钥后立即刷新签名验证结果"
+}

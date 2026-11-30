@@ -123,7 +123,7 @@ function sanitize(html: string, alsoForbid: string[] = []) {
   });
 }
 
-export const ROOT_ID = "uwu-mail-root";
+export const ROOT_ID = "uumail-root";
 
 /**
  * The sandbox of every frame that shows a mail. `allow-same-origin` lets the app measure the
@@ -168,7 +168,7 @@ export function readableBody(message: Message): string {
   return html;
 }
 
-/** The frame height UwUMail pretends to have when a mail sizes things by the viewport. */
+/** The frame height UUMail pretends to have when a mail sizes things by the viewport. */
 const NOMINAL_VIEWPORT_HEIGHT = 900;
 
 /**

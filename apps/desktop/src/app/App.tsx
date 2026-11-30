@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { UwuLabels } from "@uwusuite/design";
-import { useApplyNyuLevel } from "@/components/nyu/level";
-import { NyuStage } from "@/components/nyu/NyuStage";
+import { useApplySiaoULevel } from "@/components/siaou/level";
+import { SiaoUStage } from "@/components/siaou/SiaoUStage";
 import { Toaster } from "@/components/ui/Toaster";
 import { MailShell } from "@/features/shell/MailShell";
 import { useMacLifecycle, useMacMenu } from "@/features/shell/useMacShell";
@@ -27,7 +27,7 @@ export function App() {
   const onboarded = useSettings((s) => s.onboarded);
   const language = useSettings((s) => s.language);
   useApplyTheme();
-  useApplyNyuLevel();
+  useApplySiaoULevel();
   useMobileBridge();
   useUpdateSettings();
   useMacLifecycle();
@@ -42,7 +42,7 @@ export function App() {
 
   return (
     // The words the package's components say themselves (the dialogs' close button, the title bar).
-    <UwuLabels labels={resolveLanguage(language)}>
+    <UwuLabels labels={resolveLanguage(language) === "de" ? "de" : "en"}>
       <div className="flex h-full flex-col">
         <WindowTitleBar />
         <div className="relative min-h-0 flex-1">
@@ -58,7 +58,7 @@ export function App() {
             <DangerousFileQuestion />
             <AiConsentQuestion />
             <SharedMailboxDialogs />
-            <NyuStage />
+            <SiaoUStage />
             <Toaster />
           </BehindLock>
           <AppLock />

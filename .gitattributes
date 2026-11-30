@@ -3,3 +3,5 @@
 *.ico binary
 *.icns binary
 *.woff2 binary
+# Signed-mail fixtures are byte-exact: CRLF and armor bytes must not be normalized.
+crates/uumail-core/tests/pgp-fixtures/* binary

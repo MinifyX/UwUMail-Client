@@ -293,7 +293,7 @@ export class DemoAssist {
     /** The demo's mail, as it is now. */
     private readonly messages: () => Message[],
     private readonly changed: (mail: boolean) => void,
-    /** The providers set up on this device, not a UwUMail server's assistant. */
+    /** The providers set up on this device, not a UUMail server's assistant. */
     private readonly device = false,
     /** Mail of the app's other mailboxes this server's assistant may read (their `foreignMail`). */
     private readonly foreign: () => Message[] = () => [],
@@ -1309,7 +1309,7 @@ export class DemoAssist {
 
   /**
    * "Label again" for one mail: a verdict per label, and a new label when none fits. `via` answers
-   * instead of this device's providers (its UwUMail server, for other mailboxes).
+   * instead of this device's providers (its UUMail server, for other mailboxes).
    */
   async suggest(emailId: string, suggestNew = true, via: DemoAssist = this): Promise<AssistLabelSuggestion> {
     const message = this.message(emailId);

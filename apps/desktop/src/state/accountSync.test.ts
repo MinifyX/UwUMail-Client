@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from "./settings";
 
 const signature = (html: string): Signature => ({
   id: "0f8a1c2e-5b7d-4e3f-9a61-2c4b8d0e7f13",
-  email: "mini@uwumail.test",
+  email: "mini@uumail.test",
   name: "Kurz",
   html,
   forNew: true,
@@ -20,7 +20,7 @@ describe("signatures in the settings sync", () => {
   });
 
   it("keeps back what the server can't take", () => {
-    expect(signatureTravels(signature('<img src="cid:logo@uwumail.test">'))).toBe(false);
+    expect(signatureTravels(signature('<img src="cid:logo@uumail.test">'))).toBe(false);
     const picture = `<img src="data:image/png;base64,${"A".repeat(MAX_VALUE_BYTES)}">`;
     expect(signatureTravels(signature(picture))).toBe(false);
   });
@@ -69,7 +69,7 @@ describe("protections from the server", () => {
 });
 
 describe("the settings sync's bookkeeping on this device", () => {
-  const KEY = "uwumail.settingsSync";
+  const KEY = "uumail.settingsSync";
   afterEach(() => localStorage.removeItem(KEY));
 
   it("comes back when it has the expected shape", () => {

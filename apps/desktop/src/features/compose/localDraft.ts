@@ -1,10 +1,10 @@
 import type { SavedDraft } from "@/state/ui";
 
 // The composer keeps a copy of the open draft on this device, next to the server draft: the
-// server copy can fail (offline) and Android may end UwUMail while a draft waits as a bar.
+// server copy can fail (offline) and Android may end UUMail while a draft waits as a bar.
 // Attachments are left out: they can be too big for local storage.
 
-const KEY = "uwumail.phoneDraft";
+const KEY = "uumail.phoneDraft";
 
 export function saveLocalDraft(draft: SavedDraft) {
   try {

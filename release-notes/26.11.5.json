@@ -1,0 +1,5 @@
+{
+  "de": "- Behoben: Konten auf selbst gehosteten Servern wurden fälschlich als Microsoft 365 erkannt, wenn die Domain nur ein Entra-Verzeichnis hat. Der Microsoft-365-Login wurde dadurch übersprungen und die JMAP-Autoerkennung funktioniert wieder.",
+  "en": "- Fixed: accounts on self-hosted servers were misdetected as Microsoft 365 when the domain merely had an Entra directory. The false Office 365 login is gone and JMAP autodiscovery works again.",
+  "zh": "- 修复：当域名仅存在 Entra 目录时，自建服务器邮箱被误判为 Microsoft 365，导致跳转到 Office 登录且 JMAP 自动发现失败。现在只有 MX 真正指向 Microsoft 时才走 M365。"
+}

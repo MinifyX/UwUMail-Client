@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Button, EmptyState, IconButton, ICONS } from "@uwusuite/design";
 import { useEffect, useMemo, useState } from "react";
 import type { Message } from "@/backend/types";
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { useT } from "@/i18n";
 import { inTrash, useAccounts, useFolders, useMessageActions, useThread } from "@/lib/queries";
 import { isReadOnly } from "@/state/sharedMailboxes";
@@ -14,7 +14,7 @@ import { requestMove } from "./selection";
 import { requestSnooze, someSnoozed, useSnooze } from "./snooze";
 import { useVerificationCodes } from "../verification/useVerificationCodes";
 import { ReaderCodeHint } from "../verification/VerificationCodeBar";
-import { useNyuOnOpen } from "./nyuOnOpen";
+import { useSiaoUOnOpen } from "./siaouOnOpen";
 
 interface ThreadReaderProps {
   variant: "simple" | "pro";
@@ -42,7 +42,7 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
   const messages = data?.messages;
   const codes = useVerificationCodes();
   const loadedThreadId = data?.thread.id;
-  useNyuOnOpen(data);
+  useSiaoUOnOpen(data);
 
   // Snapshot per thread: marking messages as read must not collapse them again.
   const initial = useMemo(
@@ -69,7 +69,7 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
     return (
       <section className={clsx("flex h-full items-center justify-center bg-canvas", className)}>
         <EmptyState
-          art={<NyuScene name="pick" />}
+          art={<SiaoUScene name="pick" />}
           compact={variant === "pro"}
           title={t("reader.empty.title")}
           body={t("reader.empty.body")}
@@ -82,7 +82,7 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
     return (
       <section className={clsx("flex h-full items-center justify-center bg-canvas", className)}>
         <EmptyState
-          art={<NyuScene name="loadError" />}
+          art={<SiaoUScene name="loadError" />}
           compact={variant === "pro"}
           title={t("reader.error.title")}
           body={t("reader.error.body")}

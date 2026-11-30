@@ -7,7 +7,7 @@ const svg = (body: string) =>
   )}`;
 
 const PICTURES: Record<string, SenderPicture> = {
-  "uwumail.example": {
+  "uumail.example": {
     kind: "logo",
     url: svg(
       `<rect width="64" height="64" fill="#ff5c96"/><rect x="11" y="17" width="42" height="30" rx="6" fill="#fff"/>` +
@@ -69,11 +69,11 @@ function demoPortrait(background: string, hair: string, shirt: string): string {
 
 /** The profile pictures people on the demo's "server" chose to show there. */
 export const DEMO_PROFILE_PICTURES: Record<string, string> = {
-  "kai@uwumail.example": demoPortrait("#ffe1c2", "#1f1a24", "#ff7a59"),
+  "kai@uumail.example": demoPortrait("#ffe1c2", "#1f1a24", "#ff7a59"),
 };
 
 /** The demo's own domains, whose logo the "server" has without asking anyone. */
-const LOCAL_DOMAINS = new Set(["uwumail.example"]);
+const LOCAL_DOMAINS = new Set(["uumail.example"]);
 
 /** A company's logo for the address; with `local`, only those of the demo's own domains. */
 export function demoSenderPicture(email: string, local = false): SenderPicture | null {

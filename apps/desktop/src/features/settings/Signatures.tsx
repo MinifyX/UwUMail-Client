@@ -75,7 +75,7 @@ interface DomainEntry {
 
 /**
  * Signatures per domain: pick a domain, write one signature for all its addresses; a single
- * address may differ. Domains of a UwUMail server with signatures per domain keep them on the
+ * address may differ. Domains of a UUMail server with signatures per domain keep them on the
  * server (the webmail's and the portal's too); every other domain keeps them on this device,
  * next to the signatures of single addresses (lib/localSignatures).
  */
@@ -245,7 +245,7 @@ function DomainEditor({
   );
 }
 
-/** A domain on a UwUMail server with signatures per domain. */
+/** A domain on a UUMail server with signatures per domain. */
 function ServerDomain({
   server,
   domain,

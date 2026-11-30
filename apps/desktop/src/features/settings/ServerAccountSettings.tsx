@@ -9,7 +9,7 @@ import { ProfilePictureSettings } from "./ProfilePicture";
 
 type Feature = "masked" | "profile";
 
-/** The mailboxes whose UwUMail server has a feature, in the order of the accounts. */
+/** The mailboxes whose UUMail server has a feature, in the order of the accounts. */
 export function useServerAccounts(feature: Feature): { account: Account; features: ServerAccountFeatures }[] {
   const { data: accounts = [] } = useAccounts();
   const { data: features = [] } = useServerAccountFeatures();
@@ -53,7 +53,7 @@ function ServerAccountSection({
   );
 }
 
-/** Settings → Masked addresses, per mailbox on a UwUMail server that makes them. */
+/** Settings → Masked addresses, per mailbox on a UUMail server that makes them. */
 export function MaskedSettings() {
   return (
     <ServerAccountSection feature="masked">
@@ -62,7 +62,7 @@ export function MaskedSettings() {
   );
 }
 
-/** Settings → Profile picture, per mailbox on a UwUMail server that keeps one. */
+/** Settings → Profile picture, per mailbox on a UUMail server that keeps one. */
 export function ProfileSettings() {
   return (
     <ServerAccountSection feature="profile">

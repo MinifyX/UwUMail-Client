@@ -34,7 +34,7 @@ if (blocksZoom) blockPinchZoom(document);
 keepMenusInView();
 
 await loadBackend();
-// The settings that follow the account come from its UwUMail server, see state/accountSync.
+// The settings that follow the account come from its UUMail server, see state/accountSync.
 void startAccountSync();
 watchSyncAccountChoice();
 

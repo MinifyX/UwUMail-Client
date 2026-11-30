@@ -17,13 +17,13 @@ import { SettingsSyncQueue, type SyncMeta, type SyncStatus } from "@/lib/setting
 import { useSettings } from "./settings";
 
 /**
- * The app's end of the settings sync. One UwUMail account (the "Sync-Konto", see Settings →
+ * The app's end of the settings sync. One UUMail account (the "Sync-Konto", see Settings →
  * Accounts) carries the settings that follow the account (lib/settingsSync), signatures
  * included: read when the app starts and whenever its server says they changed, and changes
  * made here go back, queued while offline. Everything else stays on this device.
  */
 
-const STORAGE_KEY = "uwumail.settingsSync";
+const STORAGE_KEY = "uumail.settingsSync";
 
 export interface AccountSyncState {
   /** The account whose server carries the settings, or null when nothing syncs. */
@@ -213,7 +213,7 @@ function stop(): void {
   unsubscribers = [];
 }
 
-/** Sends the settings changed here right away, e.g. before UwUMail quits. */
+/** Sends the settings changed here right away, e.g. before UUMail quits. */
 export function flushAccountSync(): Promise<void> {
   return queue?.flush() ?? Promise.resolve();
 }

@@ -1,4 +1,4 @@
-// The demo's birthdays calendar and birthday import, doing in the browser what the UwUMail server
+// The demo's birthdays calendar and birthday import, doing in the browser what the UUMail server
 // does (docs/birthdays.md there) closely enough to show it: titles with the age, names read from
 // event titles and matched to the demo's made-up contacts. Ported from the webmail's demo.
 

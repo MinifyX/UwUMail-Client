@@ -122,7 +122,7 @@ const CANDIDATES = [
 
 const fake = {
   listAccounts: vi.fn(async () => [
-    { id: "acc", name: "UwUMail", email: "me@example.com" },
+    { id: "acc", name: "UUMail", email: "me@example.com" },
     { id: "dav", name: "Elsewhere", email: "me@example.org" },
   ]),
   calendarAccounts: vi.fn(async () => []),
@@ -207,7 +207,7 @@ describe("birthdays", () => {
   it("keeps the birthdays calendar out of default and delete, and hints at birthdays elsewhere", async () => {
     renderWith(<CalendarList />);
     const hint = await screen.findByRole("complementary", { name: "4 birthdays found in your calendars" });
-    // The UwUMail account's birthdays calendar comes first, the local one of the other account second.
+    // The UUMail account's birthdays calendar comes first, the local one of the other account second.
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Actions for Birthdays" })).toHaveLength(2));
     fireEvent.click(screen.getAllByRole("button", { name: "Actions for Birthdays" })[0]!);
     const menu = await screen.findByRole("menu");

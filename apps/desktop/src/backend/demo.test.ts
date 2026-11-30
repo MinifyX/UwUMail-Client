@@ -11,7 +11,7 @@ function day(days: number, time = "00:00:00") {
 }
 
 describe("DemoBackend calendar", () => {
-  it("has calendars for the UwUMail server account and the Microsoft sign-in", async () => {
+  it("has calendars for the UUMail server account and the Microsoft sign-in", async () => {
     const demo = new DemoBackend();
     const calendars = await demo.calendars();
     expect(calendars.map((c) => c.accountId)).toEqual([
@@ -170,19 +170,19 @@ describe("DemoBackend calendar", () => {
 });
 
 describe("DemoBackend mail rules", () => {
-  it("keeps one script for the UwUMail server account", async () => {
+  it("keeps one script for the UUMail server account", async () => {
     const demo = new DemoBackend();
     expect(await demo.ruleAccounts()).toEqual(["acc-private"]);
     const rules = await demo.mailRules();
     expect(rules.active).toBe(true);
-    expect(rules.script).toContain("# uwumail-rules: ");
+    expect(rules.script).toContain("# uumail-rules: ");
     expect(rules.script).toContain('fileinto :mailboxid "acc-private:receipts"');
-    const json = rules.script!.split("\n").find((line) => line.startsWith("# uwumail-rules: "))!;
-    expect(JSON.parse(json.slice("# uwumail-rules: ".length)).rules).toHaveLength(2);
+    const json = rules.script!.split("\n").find((line) => line.startsWith("# uumail-rules: "))!;
+    expect(JSON.parse(json.slice("# uumail-rules: ".length)).rules).toHaveLength(2);
 
     await demo.saveMailRules('require ["fileinto"];\nif true {\n    stop;\n}\n', "acc-private");
     expect((await demo.mailRules("acc-private")).script).toContain("if true");
-    await expect(demo.mailRules("acc-studio")).rejects.toThrow(/UwUMail server/);
+    await expect(demo.mailRules("acc-studio")).rejects.toThrow(/UUMail server/);
   });
 
   it("opens as rules in the rules editor, not as a script edited elsewhere", () => {
@@ -237,7 +237,7 @@ describe("DemoBackend folders", () => {
   it("moves a deleted folder's mail into the trash", async () => {
     const demo = new DemoBackend();
     const before = await demo.listFolders("acc-private");
-    const receipts = before.find((f) => f.id === "acc-private:projects-uwumail-bugs")!;
+    const receipts = before.find((f) => f.id === "acc-private:projects-uumail-bugs")!;
     const trashBefore = before.find((f) => f.role === "trash")!.total;
     expect(receipts.total).toBeGreaterThan(0);
 
@@ -273,7 +273,7 @@ const inbox = (accountId: string) => ({
 });
 
 describe("DemoBackend assistant", () => {
-  it("has the server's assistant for the UwUMail account and this device's for the other", async () => {
+  it("has the server's assistant for the UUMail account and this device's for the other", async () => {
     const demo = new DemoBackend();
     const scopes = await demo.assistScopes();
     expect(scopes.map((scope) => [scope.id, scope.accountIds])).toEqual([
@@ -290,11 +290,11 @@ describe("DemoBackend assistant", () => {
     const demo = new DemoBackend();
     const { threads } = await demo.listThreads(inbox("acc-private"));
     const { messages } = await demo.getThread(threads[0]!.id, false);
-    // The UwUMail account's server gets the mail only once the person agreed.
+    // The UUMail account's server gets the mail only once the person agreed.
     const refused = await demo.extractEvents(messages[0]!.id, false).catch((error: unknown) => error);
     expect(refused).toMatchObject({ code: "consent_required", consent: { destination: "server:acc-private" } });
     expect(await demo.assistDestination("acc-private", "extractEvents")).toMatchObject({ granted: false });
-    await demo.grantAssistConsent("server:acc-private", "uwumail.example");
+    await demo.grantAssistConsent("server:acc-private", "uumail.example");
     const result = await demo.extractEvents(messages[0]!.id, false);
     expect(Array.isArray(result.events)).toBe(true);
     expect((await demo.assistConsents()).map((consent) => consent.destination)).toEqual(["server:acc-private"]);

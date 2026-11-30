@@ -1,12 +1,12 @@
-//! macOS: what the DMG's setup does for UwUMail, from inside the app — for the Mac App Store
+//! macOS: what the DMG's setup does for UUMail, from inside the app — for the Mac App Store
 //! build, which has no setup (docs/app-store.md).
 //!
 //! - The default mail app: Launch Services' handler for `mailto:`, set for this app's own bundle
-//!   ID (`app.uwumail` from the store, `app.uwumail.desktop` from the DMG). Works in the sandbox.
+//!   ID (`app.uumail` from the store, `app.uumail.desktop` from the DMG). Works in the sandbox.
 //! - Opening at login: the app as a login item of the system (`SMAppService.mainAppService`,
 //!   macOS 13 and later), listed under System Settings → General → Login Items. Only the store
 //!   build manages it: the DMG's setup has its LaunchAgent (`--autostart`, hidden in the tray),
-//!   and two would start UwUMail twice.
+//!   and two would start UUMail twice.
 
 use std::ffi::c_void;
 
@@ -15,7 +15,7 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2_foundation::NSError;
 use serde_json::json;
-use uwumail_core::Error;
+use uumail_core::Error;
 
 type CFTypeRef = *const c_void;
 type OSStatus = i32;
@@ -91,11 +91,11 @@ fn is_default_mail() -> bool {
 }
 
 pub fn make_default_mail() -> Result<(), Error> {
-    let own = own_bundle_id().ok_or_else(|| Error::invalid("UwUMail isn't running as an app."))?;
+    let own = own_bundle_id().ok_or_else(|| Error::invalid("UUMail isn't running as an app."))?;
     let (scheme, id) = (cf_string("mailto"), cf_string(&own));
     match unsafe { LSSetDefaultHandlerForURLScheme(scheme.0, id.0) } {
         0 => Ok(()),
-        status => Err(Error::internal(format!("macOS didn't make UwUMail the default mail app ({status})."))),
+        status => Err(Error::internal(format!("macOS didn't make UUMail the default mail app ({status})."))),
     }
 }
 
@@ -133,7 +133,7 @@ pub fn set_login_item(enabled: bool) -> Result<(), Error> {
     Err(Error::internal(format!("macOS didn't change the login item: {reason}")))
 }
 
-/// What the settings show: `{ defaultMail, loginItem }`, `loginItem` null where UwUMail doesn't
+/// What the settings show: `{ defaultMail, loginItem }`, `loginItem` null where UUMail doesn't
 /// manage it.
 pub fn status() -> serde_json::Value {
     json!({ "defaultMail": is_default_mail(), "loginItem": login_item() })

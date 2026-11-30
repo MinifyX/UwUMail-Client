@@ -1,6 +1,6 @@
 /**
- * UwUMail on macOS (docs/design.md, and docs/macos.md in @uwusuite/design): the window keeps the
- * system's title bar, the app's actions live in the menu bar, ⌘W hides the window while UwUMail
+ * UUMail on macOS (docs/design.md, and docs/macos.md in @uwusuite/design): the window keeps the
+ * system's title bar, the app's actions live in the menu bar, ⌘W hides the window while UUMail
  * stays in the Dock, and quitting saves the open draft first.
  *
  * **Keys.** Every accelerator here carries ⌘. The in-app keys (lib/hotkeys.ts) are single letters
@@ -27,7 +27,7 @@ import { toast } from "@/state/toasts";
 import { useUi, type AppSection } from "@/state/ui";
 import type { Command } from "./commands";
 
-const REPOSITORY = "https://github.com/MinifyX/UwUMail-Client";
+const REPOSITORY = "https://github.com/LeisureLinux/UUMail-Client";
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -40,7 +40,7 @@ export interface MailMenuState {
   hasThread: boolean;
   /** Runs a command or another action from the menu, see `guard`. */
   run: (action: () => void | Promise<void>, always?: boolean) => void;
-  /** UwUMail updates itself (not in the App Store build), so the app menu offers a check. */
+  /** UUMail updates itself (not in the App Store build), so the app menu offers a check. */
   updates?: boolean;
 }
 
@@ -236,12 +236,13 @@ export function useMacMenu(commands: Command[] | null, enabled = true) {
       return;
     }
     const options = mailMenu({ t, commands, section, hasThread, run: guard, updates });
-    const lang = resolveLanguage(language);
-    const key = `${lang}${fingerprint(options)}`;
+    const fullLang = resolveLanguage(language);
+    const lang = fullLang === "de" ? "de" : "en";
+    const key = `${fullLang}${fingerprint(options)}`;
     if (shown.current?.key === key) return;
     // Moving through the list changes the open conversation many times a second.
     const timer = setTimeout(() => {
-      void setMacMenu({ appName: "UwUMail", lang, ...options }, "mac")
+      void setMacMenu({ appName: "UUMail", lang, ...options }, "mac")
         .then((menu) => {
           const previous = shown.current?.menu;
           shown.current = { key, menu };

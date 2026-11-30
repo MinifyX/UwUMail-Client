@@ -74,7 +74,7 @@ function previewApi(): SetupApi {
       const step = steps[Math.min(steps.length - 1, Math.floor((i / 40) * steps.length))]!;
       for (const listener of listeners) listener({ step, overall: i / 40 });
     }
-    if (params.has("fail")) throw "Couldn't write C:\\Users\\Mini\\AppData\\Local\\Programs\\UwUMail\\UwUMail.exe";
+    if (params.has("fail")) throw "Couldn't write C:\\Users\\Mini\\AppData\\Local\\Programs\\UUMail\\UUMail.exe";
   };
   return {
     info: async () => ({
@@ -82,10 +82,10 @@ function previewApi(): SetupApi {
       platform: (params.get("platform") as Platform | null) ?? "windows",
       version: "0.2.0",
       installed: params.get("mode")
-        ? { dir: "C:\\Users\\Mini\\AppData\\Local\\Programs\\UwUMail", version: "0.1.0", legacy: false }
+        ? { dir: "C:\\Users\\Mini\\AppData\\Local\\Programs\\UUMail", version: "0.1.0", legacy: false }
         : null,
       options: {
-        dir: "C:\\Users\\Mini\\AppData\\Local\\Programs\\UwUMail",
+        dir: "C:\\Users\\Mini\\AppData\\Local\\Programs\\UUMail",
         desktopShortcut: true,
         autostart: false,
         defaultMailApp: false,
@@ -95,7 +95,7 @@ function previewApi(): SetupApi {
       sandbox: false,
       relaunch: true,
     }),
-    pickFolder: async () => "D:\\Apps\\UwUMail",
+    pickFolder: async () => "D:\\Apps\\UUMail",
     closeApp: async () => {
       running = false;
     },

@@ -133,6 +133,7 @@
     "blockSender": "{{email}} blockieren",
     "blockDomain": "Alles von @{{domain}} blockieren",
     "unsubscribe": "Abmelden",
+    "reportAbuse": "Missbrauch melden",
     "print": "Drucken",
     "saveMessage": "Als Datei speichern (.eml)",
     "date": "Datum",
@@ -143,7 +144,11 @@
     "addressCopied": "Adresse kopiert",
     "teamsMeeting": "Teams-Besprechung",
     "teamsJoin": "Teilnehmen",
-    "replyAllShort": "Allen"
+    "replyAllShort": "Allen",
+    "viewHeaders": "Nachrichtenkopf anzeigen",
+    "headersLoading": "Kopfzeilen werden geladen…",
+    "copyHeaders": "Kopfzeilen kopieren",
+    "headersCopied": "Kopfzeilen kopiert"
   },
   "compose": {
     "new": "Neue Mail",
@@ -202,11 +207,11 @@
         "invalid": "Wähle ein Datum und eine Uhrzeit.",
         "tooSoon": "Wähle eine Zeit, die mindestens ein paar Minuten entfernt ist.",
         "tooFar": "Dein Server hält Mails höchstens {{days}} Tage zurück.",
-        "tooFarLocal": "UwUMail hält Mails höchstens {{days}} Tage zurück."
+        "tooFarLocal": "UUMail hält Mails höchstens {{days}} Tage zurück."
       },
-      "server": "Dein UwUMail-Server sendet die Mail zur gewählten Zeit, auch wenn UwUMail dann zu ist.",
-      "local": "Dieses Postfach kann Mails nicht auf dem Server zurückhalten. Die Mail wartet auf diesem Gerät und geht raus, wenn UwUMail zu der Zeit läuft, auch im Hintergrund. Ist UwUMail dann zu, geht sie beim nächsten Start raus.",
-      "localIos": "Dieses Postfach kann Mails nicht auf dem Server zurückhalten. Die Mail wartet auf diesem iPhone und geht raus, sobald du UwUMail zu oder nach dieser Zeit öffnest."
+      "server": "Dein UUMail-Server sendet die Mail zur gewählten Zeit, auch wenn UUMail dann zu ist.",
+      "local": "Dieses Postfach kann Mails nicht auf dem Server zurückhalten. Die Mail wartet auf diesem Gerät und geht raus, wenn UUMail zu der Zeit läuft, auch im Hintergrund. Ist UUMail dann zu, geht sie beim nächsten Start raus.",
+      "localIos": "Dieses Postfach kann Mails nicht auf dem Server zurückhalten. Die Mail wartet auf diesem iPhone und geht raus, sobald du UUMail zu oder nach dieser Zeit öffnest."
     }
   },
   "toast": {
@@ -218,7 +223,7 @@
     "newMail_other": "{{count}} neue Mails",
     "accountAdded": "{{email}} ist bereit",
     "draftSaved": "Entwurf gespeichert",
-    "draftLocal": "Der Entwurf ist nur auf diesem Gerät gespeichert. UwUMail versucht es später erneut.",
+    "draftLocal": "Der Entwurf ist nur auf diesem Gerät gespeichert. UUMail versucht es später erneut.",
     "draftDiscarded": "Entwurf verworfen",
     "draftOpenFailed": "Der Entwurf konnte nicht geöffnet werden. {{reason}}",
     "forwardFilesFailed": "Die Dateien der ursprünglichen Mail konnten nicht angehängt werden. {{reason}}",
@@ -235,7 +240,7 @@
     "markedNotSpam": "Zurück im Posteingang",
     "moveUndone": "Rückgängig gemacht",
     "blocked": "{{entry}} ist blockiert. Neue Mails von dort landen im Spam-Ordner.",
-    "blockedOnServer": "{{entry}} ist auf deinem UwUMail-Server blockiert. Neue Mails von dort landen im Spam-Ordner.",
+    "blockedOnServer": "{{entry}} ist auf deinem UUMail-Server blockiert. Neue Mails von dort landen im Spam-Ordner.",
     "unblocked": "{{entry}} ist nicht mehr blockiert",
     "unsubscribed": "Von {{name}} abgemeldet",
     "unsubscribePage": "Die Abmeldeseite von {{name}} ist im Browser geöffnet",
@@ -246,7 +251,10 @@
     "deletedForever_one": "{{count}} Mail endgültig gelöscht",
     "deletedForever_other": "{{count}} Mails endgültig gelöscht",
     "scheduled": "Wird gesendet: {{time}}",
-    "sendFailedHeld": "Die Mail konnte nicht gesendet werden: {{reason}} Sie wartet unter Geplant."
+    "sendFailedHeld": "Die Mail konnte nicht gesendet werden: {{reason}} Sie wartet unter Geplant.",
+    "reportAbusePage": "Die Melde-Seite ist im Browser geöffnet",
+    "reportAbuseCopied": "Beschwerdeadresse kopiert",
+    "reportAbuseSpammed": "Als Spam markiert"
   },
   "status": {
     "syncing": "Suche nach neuen Mails",
@@ -255,7 +263,7 @@
     "offline": "Offline, gespeicherte Mails werden angezeigt"
   },
   "onboarding": {
-    "welcomeTitle": "Willkommen bei UwUMail",
+    "welcomeTitle": "Willkommen bei UUMail",
     "welcomeBody": "Drei kurze Schritte, dann geht's los.",
     "welcomeBodyPhone": "Zwei kurze Schritte, dann geht's los.",
     "start": "Los geht's",
@@ -264,7 +272,7 @@
     "toneTitle": "Wähle einen Ton",
     "toneBody": "Ändert die Worte, nie die Funktionen.",
     "accountTitle": "Füge dein erstes Postfach hinzu",
-    "accountBody": "Gib deine Adresse ein. UwUMail findet die Servereinstellungen für dich.",
+    "accountBody": "Gib deine Adresse ein. UUMail findet die Servereinstellungen für dich.",
     "skip": "Später",
     "skipDemo": "Mit Beispieldaten umsehen",
     "doneTitle": "Fertig",
@@ -319,7 +327,7 @@
     "color": "Farbe",
     "oauthMicrosoft": "Weiter mit Microsoft",
     "oauthGoogle": "Weiter mit Google",
-    "oauthHint": "{{provider}} möchte, dass du dich auf deren Website anmeldest. Dein Passwort geht nie durch UwUMail.",
+    "oauthHint": "{{provider}} möchte, dass du dich auf deren Website anmeldest. Dein Passwort geht nie durch UUMail.",
     "appPasswordHint": "Nutzt du Zwei-Faktor-Anmeldung? Viele Anbieter brauchen hier ein App-Passwort.",
     "errorAuth": "Der Server hat Benutzername oder Passwort abgelehnt.",
     "errorConnection": "Keine Verbindung zum Server. Prüf die Adresse und deine Internetverbindung.",
@@ -333,11 +341,11 @@
     "errorSmtpDisabled": "Dieses Postfach darf nicht über SMTP senden. Eure Administration schaltet es frei mit: Set-CASMailbox -Identity ADRESSE -SmtpClientAuthenticationDisabled $false — sind die Sicherheitsstandards in Entra aktiv, muss das zusätzlich dort erlaubt werden.",
     "errorAdminConsent": "Deine Organisation lässt Apps erst zu, wenn eure Administration zugestimmt hat.",
     "adminConsentTitle": "Braucht ihr eine Freigabe?",
-    "adminConsentBody": "Microsoft lässt Firmenpostfächer oft erst zu, wenn die IT UwUMail einmal erlaubt hat. Schick diesen Link an eure Administration — danach funktioniert die Anmeldung für alle im Unternehmen.",
+    "adminConsentBody": "Microsoft lässt Firmenpostfächer oft erst zu, wenn die IT UUMail einmal erlaubt hat. Schick diesen Link an eure Administration — danach funktioniert die Anmeldung für alle im Unternehmen.",
     "consentLinkCopy": "Link kopieren",
     "consentLinkCopied": "Kopiert",
     "errorOauthDemo": "Die Anmeldung mit {{provider}} braucht die Desktop-App.",
-    "errorOauthMissing": "Dieser Version von UwUMail fehlen die Zugangsdaten für die Anmeldung bei {{provider}}. Das lässt sich nur beim Bauen der App hinterlegen.",
+    "errorOauthMissing": "Dieser Version von UUMail fehlen die Zugangsdaten für die Anmeldung bei {{provider}}. Das lässt sich nur beim Bauen der App hinterlegen.",
     "changeAddress": "Andere Adresse verwenden",
     "protocol": "Verbindung",
     "protocolJmap": "JMAP (empfohlen)",
@@ -350,16 +358,16 @@
     "cleartextTitle": "Diese Verbindung ist nicht verschlüsselt",
     "cleartextBody": "Passwort und Mails gehen lesbar durchs Netz. Nutze das nur für einen Server in deinem eigenen Netzwerk.",
     "accountName": "Kontoname",
-    "accountNameHint": "So heißt das Postfach in UwUMail. Das sieht nur du.",
+    "accountNameHint": "So heißt das Postfach in UUMail. Das sieht nur du.",
     "server": "Server: {{host}}",
     "serverViaMx": "Gefunden über den MX-Eintrag deiner Domain. Prüf, ob das wirklich dein Mailserver ist, bevor du dich anmeldest.",
-    "uwumailLogin": "Mit UwUMail anmelden",
-    "uwumailLoginHint": "Du meldest dich im Browser bei deinem UwUMail-Server an. Der legt ein App-Passwort nur für dieses Gerät an – dein Passwort geht nie durch die App.",
+    "uumailLogin": "Mit UUMail anmelden",
+    "uumailLoginHint": "Du meldest dich im Browser bei deinem UUMail-Server an. Der legt ein App-Passwort nur für dieses Gerät an – dein Passwort geht nie durch die App.",
     "appPasswordName": "Name des App-Passworts",
-    "appPasswordNameHint": "So steht dieses Gerät unter Sicherheit in deinem UwUMail-Konto, wo du es jederzeit abmelden kannst.",
+    "appPasswordNameHint": "So steht dieses Gerät unter Sicherheit in deinem UUMail-Konto, wo du es jederzeit abmelden kannst.",
     "useAppPassword": "Stattdessen App-Passwort eingeben",
-    "useUwumailLogin": "Doch lieber mit UwUMail anmelden",
-    "uwumailWaiting": "Warte auf die Anmeldung im Browser"
+    "useUumailLogin": "Doch lieber mit UUMail anmelden",
+    "uumailWaiting": "Warte auf die Anmeldung im Browser"
   },
   "security": {
     "tls": "SSL/TLS",
@@ -380,7 +388,7 @@
     "contrastDesc": "„Hoch“ zeigt Schrift und Ränder kräftiger. „System“ richtet sich nach deinem Betriebssystem.",
     "motion": "Animationen",
     "motionDesc": "„Wie System“ richtet sich nach der Einstellung für reduzierte Bewegung in deinem Betriebssystem.",
-    "nyuAnimations": "Nyu-Animationen",
+    "nyuAnimations": "SiaoU-Animationen",
     "nyuAnimationsDesc": "Kurze Szenen beim Senden, Archivieren und Öffnen von Mails und während der Assistent nachdenkt, für alle Postfächer. „Reduziert“ zeigt sie als Standbild, genau wie reduzierte Bewegung.",
     "tone": "Ton",
     "language": "Sprache",
@@ -393,10 +401,10 @@
     "trustedSenders": "Bilder immer laden von",
     "trustedSendersDesc": "Eine Firma wie @shop.example schließt alle ihre Adressen ein, auch news@ oder noreply@.",
     "trustedSendersEmpty": "Noch niemand. Du fügst Absender direkt im Bilder-Hinweis einer Mail hinzu.",
-    "trustedSendersInactive": "Wirkt erst mit „Jedes Mal fragen“. Gerade lädt UwUMail alle Bilder.",
+    "trustedSendersInactive": "Wirkt erst mit „Jedes Mal fragen“. Gerade lädt UUMail alle Bilder.",
     "untrustSender": "{{sender}} entfernen",
     "removeAccount": "Entfernen",
-    "removeAccountConfirm": "{{email}} aus UwUMail entfernen? Die Mails auf dem Server bleiben unberührt.",
+    "removeAccountConfirm": "{{email}} aus UUMail entfernen? Die Mails auf dem Server bleiben unberührt.",
     "version": "Version {{version}}",
     "license": "Freie Software unter der GNU GPL v3.0.",
     "source": "Quellcode",
@@ -411,44 +419,45 @@
     "forgetAppearances": "Gemerkte Absender zurücksetzen ({{count}})",
     "appearancesForgotten": "Gemerkte Absender zurückgesetzt",
     "senderPictures": "Absenderbilder",
-    "senderPicturesDesc": "Zeigt Bilder von Leuten und Logos von Firmen statt Initialen. Hast du ein Konto auf einem UwUMail-Server, fragt der Server statt dieses Geräts; sonst fragt UwUMail höchstens einmal im Monat bei der Website einer Firma an, nie pro Mail. Ausgeschaltet siehst du trotzdem die Fotos deiner Kontakte und die Bilder der Leute auf deinem UwUMail-Server.",
+    "senderPicturesDesc": "Zeigt Bilder von Leuten und Logos von Firmen statt Initialen. Hast du ein Konto auf einem UUMail-Server, fragt der Server statt dieses Geräts; sonst fragt UUMail höchstens einmal im Monat bei der Website einer Firma an, nie pro Mail. Ausgeschaltet siehst du trotzdem die Fotos deiner Kontakte und die Bilder der Leute auf deinem UUMail-Server.",
     "clearSenderPictures": "Gespeicherte Bilder löschen",
     "senderPicturesCleared": "Gespeicherte Bilder gelöscht",
     "detectEvents": "Termine in Mails erkennen",
-    "detectEventsDesc": "Angaben wie „Fr., 17.10. um 19:30 Uhr“ oder „6.–9. Okt.“ werden unterstrichen und für deinen Kalender angeboten, auch aus dem Text in Bildern (gelesen von deinem UwUMail-Server oder der Texterkennung des Geräts). Das passiert nach festen Regeln, ohne KI; der KI-Assistent liest eine Mail nur, wenn du ihn darum bittest.",
+    "detectEventsDesc": "Angaben wie „Fr., 17.10. um 19:30 Uhr“ oder „6.–9. Okt.“ werden unterstrichen und für deinen Kalender angeboten, auch aus dem Text in Bildern (gelesen von deinem UUMail-Server oder der Texterkennung des Geräts). Das passiert nach festen Regeln, ohne KI; der KI-Assistent liest eine Mail nur, wenn du ihn darum bittest.",
     "proxy": "Proxy für Bilder",
-    "proxyDesc": "Bilder in Mails, Absenderbilder und Abmeldungen per Klick gehen über diesen Proxy, etwa den SOCKS5-Proxy deines VPN (socks5://…, http://…). Liegt ein Konto auf einem UwUMail-Server, holt dieser die Bilder. Mails selbst nehmen den Proxy nie. Leer lassen für keinen.",
+    "proxyDesc": "Bilder in Mails, Absenderbilder und Abmeldungen per Klick gehen über diesen Proxy, etwa den SOCKS5-Proxy deines VPN (socks5://…, http://…). Liegt ein Konto auf einem UUMail-Server, holt dieser die Bilder. Mails selbst nehmen den Proxy nie. Leer lassen für keinen.",
     "proxyInvalid": "Das ist keine Proxy-Adresse. Sie beginnt mit socks5://, socks5h:// oder http://.",
     "proxySaved": "Bilder gehen jetzt über den Proxy",
     "proxyRemoved": "Bilder kommen wieder direkt",
     "protocolSwitchTo": "Zu {{protocol}} wechseln",
-    "protocolSwitchConfirm": "{{email}} auf {{protocol}} umstellen? UwUMail lädt die Mails dafür neu herunter.",
+    "protocolSwitchConfirm": "{{email}} auf {{protocol}} umstellen? UUMail lädt die Mails dafür neu herunter.",
     "protocolSwitched": "{{email}} nutzt jetzt {{protocol}}",
     "runInBackground": "Im Infobereich weiterlaufen",
-    "runInBackgroundDesc": "Beim Schließen bleibt UwUMail neben der Uhr und meldet weiter neue Mails. Beenden über das Symbol dort.",
+    "runInBackgroundDesc": "Beim Schließen bleibt UUMail neben der Uhr und meldet weiter neue Mails. Beenden über das Symbol dort.",
     "updates": "Updates",
-    "updatesDesc": "UwUMail lädt neue Versionen still herunter und installiert sie beim nächsten Start.",
+    "updatesDesc": "UUMail lädt neue Versionen still herunter und installiert sie beim nächsten Start.",
     "privacyPolicy": "Datenschutzerklärung",
     "mac": {
       "defaultMail": "Standard-Mail-App",
       "defaultMailDesc": "Mail-Links (mailto:) auf deinem Mac öffnen sich in der Standard-Mail-App.",
-      "isDefaultMail": "UwUMail ist deine Standard-Mail-App.",
-      "makeDefaultMail": "UwUMail als Standard festlegen",
-      "madeDefaultMail": "UwUMail öffnet jetzt deine Mail-Links.",
+      "isDefaultMail": "UUMail ist deine Standard-Mail-App.",
+      "makeDefaultMail": "UUMail als Standard festlegen",
+      "madeDefaultMail": "UUMail öffnet jetzt deine Mail-Links.",
       "loginItem": "Beim Anmelden öffnen",
-      "loginItemDesc": "UwUMail startet, wenn du dich am Mac anmeldest, damit neue Mails gleich ankommen.",
-      "loginItemApproval": "Wartet auf dein OK: Erlaube UwUMail unter Systemeinstellungen → Allgemein → Anmeldeobjekte."
+      "loginItemDesc": "UUMail startet, wenn du dich am Mac anmeldest, damit neue Mails gleich ankommen.",
+      "loginItemApproval": "Wartet auf dein OK: Erlaube UUMail unter Systemeinstellungen → Allgemein → Anmeldeobjekte."
     },
     "channelStable": "Stabil",
     "channelBeta": "Beta",
     "channelBetaDesc": "Beta bekommt neue Funktionen früher, manchmal noch mit kleinen Ecken.",
     "checkUpdates": "Nach Updates suchen",
     "updateChecks": "Automatisch nach Updates suchen",
-    "updateChecksDesc": "Beim Start und alle sechs Stunden. Aus: UwUMail fragt nur, wenn du auf „Nach Updates suchen“ tippst.",
-    "upToDate": "UwUMail ist aktuell",
+    "updateChecksDesc": "Beim Start und alle sechs Stunden. Aus: UUMail fragt nur, wenn du auf „Nach Updates suchen“ tippst.",
+    "upToDate": "UUMail ist aktuell",
     "updateFound": "Version {{version}} ist bereit",
     "updateCheckFailed": "Konnte nicht nach Updates suchen. {{reason}}",
     "security": "Sicherheit",
+    "pgp": "PGP-Schlüssel",
     "swipeRight": "Nach rechts wischen",
     "swipeLeft": "Nach links wischen",
     "swipeDesc": "Was passiert, wenn du eine Mail in der Liste zur Seite wischst.",
@@ -460,19 +469,19 @@
     "lockMinutes_other": "{{count}} Minuten",
     "appLockUnavailable": "Richte zuerst eine Displaysperre auf deinem Handy ein.",
     "backgroundPush": "Sofort über neue Mails informieren",
-    "backgroundPushDesc": "UwUMail bleibt im Hintergrund verbunden. Android zeigt dafür eine stille, dauerhafte Mitteilung, die du ausblenden kannst.",
+    "backgroundPushDesc": "UUMail bleibt im Hintergrund verbunden. Android zeigt dafür eine stille, dauerhafte Mitteilung, die du ausblenden kannst.",
     "hideWatchNotification": "Mitteilung ausblenden",
     "unifiedPush": "Sofort-Mails über UnifiedPush",
-    "unifiedPushDesc": "Deine UnifiedPush-App bringt neue Mails für JMAP-Postfächer, deren Server das kann, damit UwUMail für sie nicht verbunden bleiben muss. Andere Postfächer behalten ihre eigene Verbindung.",
+    "unifiedPushDesc": "Deine UnifiedPush-App bringt neue Mails für JMAP-Postfächer, deren Server das kann, damit UUMail für sie nicht verbunden bleiben muss. Andere Postfächer behalten ihre eigene Verbindung.",
     "unifiedPushApp": "Push-App",
     "unifiedPushPick": "Push-App auswählen",
     "unifiedPushWaiting": "Deine Postfächer werden mit {{app}} eingerichtet …",
     "unifiedPushAll": "Alle Postfächer bekommen neue Mails über {{app}}. Die dauerhafte Mitteilung braucht es nicht mehr.",
     "unifiedPushPartly_one": "{{count}} Postfach bekommt neue Mails über {{app}}. Die anderen bleiben mit der dauerhaften Mitteilung verbunden.",
     "unifiedPushPartly_other": "{{count}} Postfächer bekommen neue Mails über {{app}}. Die anderen bleiben mit der dauerhaften Mitteilung verbunden.",
-    "unifiedPushNone": "Noch kann keins deiner Postfächer das nutzen. Dafür braucht es einen JMAP-Server mit Web Push, etwa UwUMail Server ab 0.14.",
+    "unifiedPushNone": "Noch kann keins deiner Postfächer das nutzen. Dafür braucht es einen JMAP-Server mit Web Push, etwa UUMail Server ab 0.14.",
     "unifiedPushFailed": "Manche Postfächer ließen sich nicht einrichten. Sie bleiben mit der dauerhaften Mitteilung verbunden.",
-    "unifiedPushGone": "Deine Push-App ist weg, deshalb bleibt UwUMail wieder selbst verbunden.",
+    "unifiedPushGone": "Deine Push-App ist weg, deshalb bleibt UUMail wieder selbst verbunden.",
     "offlineDays": "Auf dem Handy speichern",
     "offlineDaysDesc": "Neuere Mails liegen komplett auf dem Handy und lassen sich offline lesen und durchsuchen. Ältere nur mit Absender, Betreff und Vorschau; ihr Inhalt lädt beim Öffnen.",
     "offlineDays30": "30 Tage",
@@ -515,8 +524,8 @@
     "signatureChangedElsewhere": "Die Signaturen wurden inzwischen woanders geändert. Sie sind neu geladen, bitte prüfe sie und speichere noch einmal.",
     "signatureUntitled": "Signatur",
     "blockedSenders": "Blockierte Absender",
-    "blockedSendersDesc": "Neue Mails von diesen Absendern landen im Spam-Ordner. Bei Konten auf einem UwUMail-Server sortiert der Server selbst, auch wenn die App geschlossen ist. Blockieren kannst du über „Mehr“ in einer Mail.",
-    "blockedOnServer": "Auf dem UwUMail-Server · {{email}}",
+    "blockedSendersDesc": "Neue Mails von diesen Absendern landen im Spam-Ordner. Bei Konten auf einem UUMail-Server sortiert der Server selbst, auch wenn die App geschlossen ist. Blockieren kannst du über „Mehr“ in einer Mail.",
+    "blockedOnServer": "Auf dem UUMail-Server · {{email}}",
     "blockedInApp": "In dieser App",
     "blockedSendersEmpty": "Niemand ist blockiert.",
     "unblockSender": "{{entry}} freigeben",
@@ -528,10 +537,10 @@
     "linkDomainsInactive": "Gerade öffnen alle Links ohne Nachfrage.",
     "forgetLinkDomain": "{{domain}} entfernen",
     "syncAccount": "Einstellungen synchronisieren",
-    "syncAccountDesc": "Aussehen, Sprache, Bilder, Links und Signaturen folgen deinem UwUMail-Konto: in der App auf jedem Gerät und im Webmail. Layout, Dichte, Wischgesten, App-Sperre und Updates bleiben auf diesem Gerät. Schaltest du die Nachfrage vor Links oder das Blockieren von Bildern aus, gilt das nur auf dem Gerät, auf dem du es tust.",
+    "syncAccountDesc": "Aussehen, Sprache, Bilder, Links und Signaturen folgen deinem UUMail-Konto: in der App auf jedem Gerät und im Webmail. Layout, Dichte, Wischgesten, App-Sperre und Updates bleiben auf diesem Gerät. Schaltest du die Nachfrage vor Links oder das Blockieren von Bildern aus, gilt das nur auf dem Gerät, auf dem du es tust.",
     "syncAuto": "Automatisch",
     "syncOff": "Aus",
-    "syncNone": "Keins deiner Konten liegt auf einem UwUMail-Server, der Einstellungen aufbewahrt. Sie bleiben auf diesem Gerät.",
+    "syncNone": "Keins deiner Konten liegt auf einem UUMail-Server, der Einstellungen aufbewahrt. Sie bleiben auf diesem Gerät.",
     "syncSyncing": "Synchronisiere mit {{email}} …",
     "syncDone": "Synchronisiert mit {{email}} · {{when}}",
     "syncOffline": "{{email}} ist gerade nicht erreichbar. Änderungen warten und gehen raus, sobald es wieder geht.",
@@ -554,8 +563,8 @@
     "signatureDomainOption_one": "{{domain}} (1 Adresse)",
     "signatureDomainOption_other": "{{domain}} ({{count}} Adressen)",
     "signatureOnDevice": "auf diesem Gerät",
-    "signatureOnServerDesc": "Liegt auf deinem UwUMail-Server: Webmail, Portal und deine anderen Mail-Apps nutzen dieselbe.",
-    "signatureOnDeviceDesc": "Bleibt auf diesem Gerät. Signaturen einzelner Adressen synchronisieren wie bisher mit deinem UwUMail-Konto.",
+    "signatureOnServerDesc": "Liegt auf deinem UUMail-Server: Webmail, Portal und deine anderen Mail-Apps nutzen dieselbe.",
+    "signatureOnDeviceDesc": "Bleibt auf diesem Gerät. Signaturen einzelner Adressen synchronisieren wie bisher mit deinem UUMail-Konto.",
     "signatureAppliesTo": "Gilt für",
     "signatureAllDomains": "Alle Domains (auch künftige)",
     "signatureReplaces": "Ersetzt die eigenen Signaturen von {{domains}}.",
@@ -581,7 +590,8 @@
     "inUnified": "Unter „Alle Postfächer“",
     "inUnifiedDesc": "Die Mails erscheinen in Posteingang, Ungelesen, Markiert, Entwürfe und Gesendet von „Alle Postfächer“ und zählen zu deren Zahlen.",
     "showHiddenFolders": "Ausgeblendete Ordner zeigen",
-    "showHiddenFoldersDesc": "Ausgeblendete Ordner erscheinen abgeblendet in der Seitenleiste."
+    "showHiddenFoldersDesc": "Ausgeblendete Ordner erscheinen abgeblendet in der Seitenleiste.",
+    "vacation": "Abwesenheitsnotiz"
   },
   "theme": {
     "system": "System",
@@ -703,8 +713,8 @@
     "notPdf": "Diese Datei gibt sich als PDF aus, ist aber keins, deshalb wird sie hier nicht angezeigt. Speichere sie oder öffne sie mit einer App, wenn du ihr vertraust.",
     "dangerOpen": "Trotzdem öffnen",
     "dangerCancel": "Nicht öffnen",
-    "packageBlocked": "App-Pakete aus Mails öffnet UwUMail nicht. Speichere die Datei in Downloads, wenn du sie erwartet hast und dem Absender vertraust.",
-    "tnef": "Outlook hat diese Mail verpackt, und sie ließ sich nicht auspacken. Bei einem UwUMail-Konto hilft ein Update des Servers.",
+    "packageBlocked": "App-Pakete aus Mails öffnet UUMail nicht. Speichere die Datei in Downloads, wenn du sie erwartet hast und dem Absender vertraust.",
+    "tnef": "Outlook hat diese Mail verpackt, und sie ließ sich nicht auspacken. Bei einem UUMail-Konto hilft ein Update des Servers.",
     "dangerSave": "Trotzdem speichern",
     "dangerous": {
       "titleOpen": "Diese Datei öffnen?",
@@ -715,7 +725,7 @@
   },
   "update": {
     "readyTitle": "Neue Version bereit",
-    "version": "UwUMail {{version}}",
+    "version": "UUMail {{version}}",
     "whatsNew": "Was ist neu",
     "restart": "Jetzt neu starten",
     "later": "Später",
@@ -752,7 +762,7 @@
     "statusRedirect": "leitet weiter zu {{target}}",
     "safeLink": "Microsoft-Safe-Link entfernt",
     "safeLinkBody": "Microsoft hatte diesen Link in eine Prüfadresse verpackt. Du siehst und öffnest stattdessen die echte Adresse.",
-    "unsupported": "Diese Art Link öffnet UwUMail nicht.",
+    "unsupported": "Diese Art Link öffnet UUMail nicht.",
     "sheetTitle": "Link",
     "safeLinkRemoved": "Microsoft-Safe-Link entfernt"
   },
@@ -819,11 +829,11 @@
     "actions": "Aktionen",
     "replyAllShort": "Allen",
     "lock": {
-      "title": "UwUMail ist gesperrt",
+      "title": "UUMail ist gesperrt",
       "body": "Entsperre mit Fingerabdruck, Gesicht oder der PIN deines Handys.",
       "unlock": "Entsperren",
-      "reason": "UwUMail entsperren",
-      "prompt": "UwUMail entsperren"
+      "reason": "UUMail entsperren",
+      "prompt": "UUMail entsperren"
     },
     "share": {
       "tooBig": "{{names}} ist zu groß für eine Mail und wurde nicht angehängt."
@@ -846,9 +856,9 @@
     "title": "Von {{name}} abmelden?",
     "mailTo": "Dafür geht eine Mail von dir an {{address}}.",
     "mailToFallback": "Klappt das nicht direkt, geht eine Mail von dir an {{address}}.",
-    "body": "UwUMail meldet dich direkt beim Absender ab. Danach sollten keine Mails mehr von dort kommen.",
-    "bodyPage": "Der Absender hat dafür eine eigene Seite. UwUMail öffnet sie für dich, dort bestätigst du die Abmeldung.",
-    "bodyOneClick": "UwUMail bittet den Server des Absenders in einem Schritt, dich aus der Liste zu nehmen. Danach sollten keine Mails mehr von dort kommen.",
+    "body": "UUMail meldet dich direkt beim Absender ab. Danach sollten keine Mails mehr von dort kommen.",
+    "bodyPage": "Der Absender hat dafür eine eigene Seite. UUMail öffnet sie für dich, dort bestätigst du die Abmeldung.",
+    "bodyOneClick": "UUMail bittet den Server des Absenders in einem Schritt, dich aus der Liste zu nehmen. Danach sollten keine Mails mehr von dort kommen.",
     "orPage": "Klappt das so nicht, öffnet sich die Seite des Absenders.",
     "archive": "Bisherige Mails von dort archivieren",
     "failedTitle": "Das hat nicht geklappt",
@@ -859,6 +869,47 @@
     "noOtherWay": "Diese Mail bietet keinen anderen Weg. Versuch es später noch mal.",
     "sendMail": "Mail senden",
     "openPage": "Seite öffnen"
+  },
+  "pgp": {
+    "title": "PGP-Signatur",
+    "body": "Diese Mail enthielt eine Inline-PGP-Signatur. Die Prüfung verwendet nur Schlüssel, die du auf diesem Gerät importiert hast.",
+    "signer": "Signiert von",
+    "checking": "Signatur wird geprüft",
+    "error": "Prüfung fehlgeschlagen",
+    "verified": "Signatur gültig",
+    "unknown": "Unbekannter Schlüssel",
+    "invalid": "Ungültige Signatur",
+    "none": "Nicht signiert",
+    "unknownHint": "Die Signatur ist gültig, aber der Schlüssel ist nicht in deinem Schlüsselbund. Fingerabdruck:",
+    "invalidHint": "Die Signatur passt nicht zur Nachricht. Der Inhalt wurde möglicherweise verändert.",
+    "importKey": "Öffentlichen Schlüssel importieren…",
+    "imported": "{{id}} importiert ({{name}})",
+    "importFailed": "Import fehlgeschlagen: {{reason}}",
+    "fingerprint": "Fingerabdruck",
+    "keyId": "Schlüssel-ID",
+    "signerEmail": "Signierer-Adresse",
+    "noKeyId": "Diese Signatur enthält keine Schlüssel-ID; importiere den Schlüssel manuell.",
+    "fetchKey": "Vom Schlüsselserver laden",
+    "fetchHint": "Nur der Fingerabdruck wird an keys.openpgp.org gesendet. Funktioniert online; offline Datei-Import nutzen.",
+    "importKeyFile": "Aus Datei importieren…"
+  },
+  "pgpSettings": {
+    "title": "PGP-öffentliche Schlüssel",
+    "hint": "Importiere öffentliche Schlüssel, um Inline-PGP-Signaturen zu prüfen (z. B. Debian-Sicherheitshinweise). Die Schlüssel bleiben auf diesem Gerät; nichts wird automatisch geladen.",
+    "import": "Schlüssel importieren (.asc)",
+    "imported": "{{id}} importiert ({{name}})",
+    "importFailed": "Import fehlgeschlagen: {{reason}}",
+    "remove": "Schlüssel entfernen",
+    "noUserId": "(keine User-ID)"
+  },
+  "reportAbuse": {
+    "title": "Missbrauch melden",
+    "body": "Diese Mail nennt eine Stelle für Missbrauchsmeldungen. Beide Angaben stammen aus der Nachricht selbst – prüfe das Ziel, bevor du fortfährst.",
+    "page": "Melde-Seite (aus der Mail)",
+    "address": "Beschwerdeadresse (aus der Mail)",
+    "open": "Melde-Seite öffnen",
+    "copy": "Adresse kopieren",
+    "markSpam": "Auch als Spam markieren und in den Spam-Ordner verschieben"
   },
   "deleteForever": {
     "title_one": "Diese Mail endgültig löschen?",
@@ -891,7 +942,7 @@
   },
   "crash": {
     "title": "Da ist etwas schiefgegangen",
-    "body": "Ein Teil von UwUMail ist beim Anzeigen abgestürzt. Neu laden bringt dich zurück.",
+    "body": "Ein Teil von UUMail ist beim Anzeigen abgestürzt. Neu laden bringt dich zurück.",
     "reload": "Neu laden"
   },
   "backups": {
@@ -1179,7 +1230,7 @@
   },
   "rules": {
     "title": "Mail-Regeln",
-    "description": "Dein Server sortiert ankommende Mails mit diesen Regeln, von oben nach unten, auch wenn UwUMail zu ist. UwUMail im Browser zeigt dieselben Regeln.",
+    "description": "Dein Server sortiert ankommende Mails mit diesen Regeln, von oben nach unten, auch wenn UUMail zu ist. UUMail im Browser zeigt dieselben Regeln.",
     "account": "Postfach",
     "loading": "Regeln werden geladen …",
     "loadFailed": "Die Regeln konnten nicht geladen werden. {{reason}}",
@@ -1216,7 +1267,7 @@
     "forwardTo": "Weiterleiten an",
     "forwardPlaceholder": "name@example.org",
     "keepCopy": "Auch hier eine Kopie behalten",
-    "forwardHint": "Klappt an Adressen auf diesem Server und an Adressen, die du in deinem UwUMail-Portal unter Weiterleitung bestätigt hast. Sonst bleibt die Mail einfach hier.",
+    "forwardHint": "Klappt an Adressen auf diesem Server und an Adressen, die du in deinem UUMail-Portal unter Weiterleitung bestätigt hast. Sonst bleibt die Mail einfach hier.",
     "stop": "Hier aufhören",
     "stopDesc": "Weiter unten stehende Regeln laufen für Mails, die diese Regel erwischt hat, nicht mehr.",
     "and": "und",
@@ -1268,11 +1319,11 @@
       "noLabel": "Wähle ein Label."
     },
     "foreignTitle": "Diese Regeln wurden woanders bearbeitet",
-    "foreignBody": "Ein anderes Programm hat das Regel-Skript geändert, deshalb zeigt UwUMail es als Text. Du kannst es hier bearbeiten oder durch Regeln ersetzen, die du in UwUMail verwaltest.",
+    "foreignBody": "Ein anderes Programm hat das Regel-Skript geändert, deshalb zeigt UUMail es als Text. Du kannst es hier bearbeiten oder durch Regeln ersetzen, die du in UUMail verwaltest.",
     "scriptLabel": "Sieve-Skript",
     "saveScript": "Speichern",
     "check": "Prüfen",
-    "replace": "Durch UwUMail-Regeln ersetzen",
+    "replace": "Durch UUMail-Regeln ersetzen",
     "replaceConfirm": "Skript ersetzen",
     "replaceBody": "Das Skript oben wird gelöscht und du fängst mit einer leeren Regelliste an.",
     "labelOp": {
@@ -1286,14 +1337,14 @@
     "title": "Kalender",
     "checking": "Suche Kalender …",
     "source": {
-      "jmap": "UwUMail-Server",
+      "jmap": "UUMail-Server",
       "caldav": "CalDAV",
       "microsoft": "Microsoft 365 / Outlook.com",
       "google": "Google"
     },
     "unavailable": "Nicht verfügbar",
     "url": "CalDAV-Adresse",
-    "urlHint": "Nur nötig, wenn UwUMail die Kalender nicht von selbst findet.",
+    "urlHint": "Nur nötig, wenn UUMail die Kalender nicht von selbst findet.",
     "check": "Erneut prüfen",
     "clear": "Adresse entfernen",
     "problem": {
@@ -1301,7 +1352,7 @@
       "invalid": "Das ist keine Webadresse."
     },
     "found": "Kalender gefunden",
-    "cleared": "Adresse entfernt. UwUMail sucht die Kalender wieder von selbst.",
+    "cleared": "Adresse entfernt. UUMail sucht die Kalender wieder von selbst.",
     "notFound": "Keine Kalender gefunden: {{reason}}",
     "failed": "Das hat nicht geklappt: {{reason}}"
   },
@@ -1422,18 +1473,18 @@
     "title": "Kontakte",
     "checking": "Suche Adressbücher …",
     "source": {
-      "jmap": "UwUMail-Server",
+      "jmap": "UUMail-Server",
       "carddav": "CardDAV",
       "microsoft": "Microsoft 365 / Outlook.com",
       "google": "Google"
     },
     "unavailable": "Nicht verfügbar",
     "url": "CardDAV-Adresse",
-    "urlHint": "Nur nötig, wenn UwUMail die Adressbücher nicht von selbst findet.",
+    "urlHint": "Nur nötig, wenn UUMail die Adressbücher nicht von selbst findet.",
     "check": "Erneut prüfen",
     "clear": "Adresse entfernen",
     "found": "Adressbücher gefunden",
-    "cleared": "Adresse entfernt. UwUMail sucht die Adressbücher wieder von selbst.",
+    "cleared": "Adresse entfernt. UUMail sucht die Adressbücher wieder von selbst.",
     "notFound": "Keine Adressbücher gefunden: {{reason}}",
     "failed": "Das hat nicht geklappt: {{reason}}"
   },
@@ -1449,7 +1500,7 @@
     "hint": "Melde dich erneut an, um Kalender und Kontakte zu sehen. E-Mails funktionieren so oder so weiter.",
     "hintFor": "Melde dich bei {{name}} erneut an, um Kalender und Kontakte zu sehen.",
     "button": "Erneut anmelden",
-    "adminConsent": "Deine Organisation lässt Apps diese Berechtigungen erst nach Zustimmung eines Administrators nutzen. Bitte ihn, UwUMail erneut zu erlauben; deine E-Mails funktionieren in der Zwischenzeit weiter.",
+    "adminConsent": "Deine Organisation lässt Apps diese Berechtigungen erst nach Zustimmung eines Administrators nutzen. Bitte ihn, UUMail erneut zu erlauben; deine E-Mails funktionieren in der Zwischenzeit weiter.",
     "failed": "Die erneute Anmeldung hat nicht geklappt: {{reason}}"
   },
   "assist": {
@@ -1719,7 +1770,7 @@
       "refineEventsDesc": "Das Modell liest jede Mail, die du öffnest, auf Termine – das zählt gegen dein Tageslimit. Aus: nur, wenn du danach fragst.",
       "device": "Dieses Gerät",
       "deviceDescription": "Die hier eingerichteten Anbieter, für jedes Postfach ohne Assistent auf seinem Server. Schlüssel bleiben im Schlüsselbund des Systems; Mails gehen direkt von diesem Gerät zum Anbieter.",
-      "serverDescription": "Der Assistent des Servers dieses UwUMail-Kontos.",
+      "serverDescription": "Der Assistent des Servers dieses UUMail-Kontos.",
       "deviceNoneTitle": "Noch kein Anbieter eingerichtet",
       "deviceNoneBody": "Füge unten einen Anbieter hinzu, etwa deinen eigenen Schlüssel für OpenAI, Anthropic, Gemini oder Mistral, oder ein lokales Modell mit Ollama.",
       "costsTitle": "Kosten",
@@ -1730,8 +1781,8 @@
         "USD": "US-Dollar ($)"
       },
       "serverAssist": {
-        "title": "KI von deinem UwUMail-Server",
-        "use": "KI eines UwUMail-Servers für diese Postfächer nutzen",
+        "title": "KI von deinem UUMail-Server",
+        "use": "KI eines UUMail-Servers für diese Postfächer nutzen",
         "useOne": "KI von {{server}} für diese Postfächer nutzen",
         "description": "Zusammenfassungen, Spam-Prüfungen, Termine und Labels für deine anderen Postfächer kommen dann von diesem Server statt von den hier eingerichteten Anbietern. Dafür wird der Inhalt der Mails (Absender, Betreff und Text) an diesen Server geschickt.",
         "which": "Server",
@@ -1915,7 +1966,7 @@
     "consent": {
       "title": "Diese Mail an {{name}} senden?",
       "intro": "Dafür schickt der KI-Assistent personenbezogene Daten aus deiner Mail an {{name}} ({{host}}). Bisher wurde nichts gesendet.",
-      "introServer": "Dafür schickt der KI-Assistent personenbezogene Daten aus deiner Mail an den UwUMail-Server von {{name}} ({{host}}). Der Server gibt sie an den KI-Anbieter weiter, den seine Administration gewählt hat. Bisher wurde nichts gesendet.",
+      "introServer": "Dafür schickt der KI-Assistent personenbezogene Daten aus deiner Mail an den UUMail-Server von {{name}} ({{host}}). Der Server gibt sie an den KI-Anbieter weiter, den seine Administration gewählt hat. Bisher wurde nichts gesendet.",
       "sentTitle": "Was gesendet wird",
       "sent": {
         "people": "Namen und Adressen von Absender und Empfängern",
@@ -1936,7 +1987,7 @@
         "title": "Datenweitergabe",
         "description": "Wohin der Assistent deine Mails schicken darf. Nach einem Widerruf geht nichts mehr dorthin, bis du es wieder erlaubst. Ein Modell auf diesem Computer braucht keine Erlaubnis.",
         "none": "Du hast noch nirgendwohin das Senden von Mails erlaubt.",
-        "server": "UwUMail-Server von {{name}}",
+        "server": "UUMail-Server von {{name}}",
         "grantedAt": "{{host}} · erlaubt am {{date}}",
         "revoke": "Widerrufen",
         "revokeLabel": "Für {{name}} widerrufen",
@@ -1974,8 +2025,8 @@
       "title": "Labels",
       "intro": "Deine eigenen Wörter für Arten von Mails, in der Liste und in anderen Mail-Apps (als Schlagwörter). Sie kommen über ihre Bedingungen, Erkennungen und das, was sie von dir gelernt haben, auf neue Mails, ganz ohne KI; der Assistent kann weitere setzen, wenn du ihn einschaltest.",
       "device": "Andere Postfächer (dieses Gerät)",
-      "deviceDesc": "Labels aller Postfächer, die kein UwUMail-Konto sind. Sie bleiben auf diesem Gerät und werden hier gesetzt.",
-      "serverDesc": "Auf deinem UwUMail-Server gespeichert und dort gesetzt, auch wenn diese App geschlossen ist.",
+      "deviceDesc": "Labels aller Postfächer, die kein UUMail-Konto sind. Sie bleiben auf diesem Gerät und werden hier gesetzt.",
+      "serverDesc": "Auf deinem UUMail-Server gespeichert und dort gesetzt, auch wenn diese App geschlossen ist.",
       "listTitle": "Deine eigenen Labels",
       "description": "Neue Mails bekommen Labels zuerst über Bedingungen, Erkennungen und Gelerntes; wo die unsicher sind, hilft das Modell mit. Eine Mail bekommt höchstens zwei Labels, und keins, wenn es unklar ist. Es verschiebt, löscht oder beantwortet nie eine Mail.",
       "descriptionManual": "Neue Mails bekommen Labels über Bedingungen, Erkennungen und Gelerntes. Von Hand setzt du sie in der Leseansicht, per Rechtsklick in der Liste oder mit L.",
@@ -2140,7 +2191,7 @@
     "title": "Gemeinsame Postfächer",
     "add": "Gemeinsames Postfach hinzufügen",
     "addTitle": "Gemeinsames Postfach hinzufügen",
-    "addIntro": "Ein gemeinsames Postfach öffnet sich mit der Anmeldung von {{email}}. Gib seine Adresse ein; UwUMail prüft, ob du Zugriff hast.",
+    "addIntro": "Ein gemeinsames Postfach öffnet sich mit der Anmeldung von {{email}}. Gib seine Adresse ein; UUMail prüft, ob du Zugriff hast.",
     "address": "Adresse des gemeinsamen Postfachs",
     "addressPlaceholder": "team@firma.example",
     "displayName": "Name (optional)",
@@ -2152,7 +2203,7 @@
     "found_one": "{{count}} neues gemeinsames Postfach gefunden.",
     "found_other": "{{count}} neue gemeinsame Postfächer gefunden.",
     "foundNone": "Keine neuen gemeinsamen Postfächer gefunden.",
-    "statePending": "UwUMail sucht gleich nach deinen gemeinsamen Postfächern.",
+    "statePending": "UUMail sucht gleich nach deinen gemeinsamen Postfächern.",
     "stateDone": "Gemeinsame Postfächer, auf die du Zugriff hast, kommen automatisch dazu.",
     "stateNeedsSignIn": "Melde dich erneut an, damit gemeinsame Postfächer automatisch gefunden werden.",
     "stateUnavailable": "Microsoft hat nicht verraten, welche gemeinsamen Postfächer du hast. Du kannst sie weiterhin per Adresse hinzufügen.",
@@ -2173,7 +2224,7 @@
   },
   "scheduled": {
     "title": "Geplante Mails",
-    "desc": "Mails von Postfächern auf einem UwUMail-Server sendet dein Server zur gewählten Zeit, auch wenn UwUMail zu ist. Alle anderen warten auf diesem Gerät und gehen raus, wenn UwUMail zu der Zeit läuft, sonst beim nächsten Start.",
+    "desc": "Mails von Postfächern auf einem UUMail-Server sendet dein Server zur gewählten Zeit, auch wenn UUMail zu ist. Alle anderen warten auf diesem Gerät und gehen raus, wenn UUMail zu der Zeit läuft, sonst beim nächsten Start.",
     "empty": "Nichts wartet aufs Senden.",
     "to": "An {{names}}",
     "edit": "Bearbeiten",
@@ -2395,11 +2446,11 @@
     "commentPlaceholder": "Geht mit deiner Antwort mit",
     "senderUnconfirmed": "Der empfangende Mailserver hat die Absenderadresse nicht bestätigt. Antworte nur, wenn du diese Einladung erwartet hast.",
     "place": {
-      "server": "Dein UwUMail-Server sagt der einladenden Person Bescheid.",
+      "server": "Dein UUMail-Server sagt der einladenden Person Bescheid.",
       "microsoft": "Microsoft sagt der einladenden Person Bescheid.",
       "google": "Google sagt der einladenden Person Bescheid.",
-      "calendar": "UwUMail trägt den Termin in deinen Kalender ein und schickt der einladenden Person deine Antwort per Mail.",
-      "device": "UwUMail behält den Termin im Kalender „Einladungen“ auf diesem Gerät und schickt der einladenden Person deine Antwort per Mail."
+      "calendar": "UUMail trägt den Termin in deinen Kalender ein und schickt der einladenden Person deine Antwort per Mail.",
+      "device": "UUMail behält den Termin im Kalender „Einladungen“ auf diesem Gerät und schickt der einladenden Person deine Antwort per Mail."
     },
     "attendeeStatus": {
       "needs-action": "noch keine Antwort",
@@ -2414,7 +2465,7 @@
     "showContentDesc": "Ist das aus, sagt eine Benachrichtigung nur, dass neue Post da ist. Was auf dem Sperrbildschirm steht, bestimmen die Einstellungen des Systems.",
     "notification": {
       "newMail": "Neue Mail",
-      "hidden": "Öffne UwUMail, um sie zu lesen.",
+      "hidden": "Öffne UUMail, um sie zu lesen.",
       "many": "{{n}} neue Mails"
     }
   },
@@ -2431,13 +2482,13 @@
     "label": "Label vergeben …",
     "checkUpdates": "Nach Updates suchen …",
     "shortcuts": "Tastenkürzel",
-    "website": "UwUMail auf GitHub",
+    "website": "UUMail auf GitHub",
     "releaseNotes": "Was ist neu",
     "report": "Problem melden …"
   },
-  "uwumailSignIn": {
-    "hint": "Der Server lässt {{name}} nicht mehr rein. Melde dich neu mit UwUMail an, dann bekommt dieses Gerät ein frisches App-Passwort.",
-    "button": "Mit UwUMail neu anmelden",
+  "uumailSignIn": {
+    "hint": "Der Server lässt {{name}} nicht mehr rein. Melde dich neu mit UUMail an, dann bekommt dieses Gerät ein frisches App-Passwort.",
+    "button": "Mit UUMail neu anmelden",
     "done": "{{email}} ist wieder angemeldet."
   },
   "markAllRead": {
@@ -2584,7 +2635,7 @@
     "addButton": "Hinzufügen",
     "empty": {
       "title": "Gerade keine Pakete",
-      "body": "Versandmails erkennt UwUMail von selbst. Eine Sendungsnummer kannst du auch selbst hinzufügen."
+      "body": "Versandmails erkennt UUMail von selbst. Eine Sendungsnummer kannst du auch selbst hinzufügen."
     },
     "group": {
       "today": "Heute",
@@ -2697,5 +2748,23 @@
       "unavailable": "Der Versanddienst antwortet gerade nicht.",
       "notFound": "Der Versanddienst kennt diese Nummer nicht."
     }
+  },
+  "vacation": {
+    "title": "Abwesenheitsnotiz",
+    "hint": "Automatische Antworten in einem Zeitraum. Braucht einen JMAP-Server mit Vacation Response.",
+    "account": "Postfach",
+    "enabled": "Automatische Antworten",
+    "enabledHint": "Wenn aktiviert, erhält neue Mail in diesem Zeitraum diese Antwort.",
+    "from": "Von",
+    "to": "Bis",
+    "subject": "Betreff",
+    "body": "Antwort",
+    "save": "Speichern",
+    "noServer": "Kein JMAP-Postfach unterstützt automatische Antworten.",
+    "loadFailed": "Die Abwesenheitsnotiz konnte nicht gelesen werden.",
+    "loading": "Lädt…",
+    "badRange": "Der Anfang muss vor dem Ende liegen.",
+    "saved": "Abwesenheitsnotiz gespeichert.",
+    "failed": "Speichern fehlgeschlagen: {{reason}}"
   }
 }

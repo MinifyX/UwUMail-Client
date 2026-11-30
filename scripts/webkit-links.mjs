@@ -2,7 +2,7 @@
 // app's link question opens while the mail's frame stays on the mail. WebKit (macOS, iOS, Linux)
 // never calls the app's listeners in a frame without `allow-scripts`, which jsdom can't show.
 //
-// Needs a built demo (`pnpm --filter @uwumail/desktop build`), then, from the repo root:
+// Needs a built demo (`pnpm --filter @uumail/desktop build`), then, from the repo root:
 //   scripts/webkit-links.sh
 // Runs in the Playwright image; no Playwright in the repo's dependencies.
 
@@ -50,7 +50,7 @@ for (const browserType of [webkit, chromium]) {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
   // Past the welcome, straight into the demo mailbox.
   await page.addInitScript(() =>
-    localStorage.setItem("uwumail.settings", JSON.stringify({ state: { onboarded: true }, version: 1 })),
+    localStorage.setItem("uumail.settings", JSON.stringify({ state: { onboarded: true }, version: 1 })),
   );
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));

@@ -7,7 +7,7 @@ import { translate, useT } from "@/i18n";
 import { accountLabel } from "@/lib/accountLabel";
 import { queryKeys } from "@/lib/queries";
 import { toast } from "@/state/toasts";
-import { AppPasswordNameField, useAppPasswordName } from "./UwumailLogin";
+import { AppPasswordNameField, useAppPasswordName } from "./UumailLogin";
 
 /** Mailboxes, calendars and contacts look again once the new sign-in is stored. */
 function refreshAfterSignIn(client: QueryClient) {
@@ -29,7 +29,7 @@ function refreshAfterSignIn(client: QueryClient) {
 }
 
 /**
- * Signs in again in the browser (for a shared mailbox: with its account), for a permission UwUMail
+ * Signs in again in the browser (for a shared mailbox: with its account), for a permission UUMail
  * asks for now: finding shared mailboxes, calendars, contacts. Says what came of it; mail keeps
  * working whatever it was.
  */
@@ -96,17 +96,17 @@ export function SignInAgainHint({
 }
 
 /**
- * A password mailbox on a UwUMail server whose login stopped working: signing in again with UwUMail
+ * A password mailbox on a UUMail server whose login stopped working: signing in again with UUMail
  * in the browser gives this device a fresh app password, without typing one in.
  */
-export function UwumailSignInAgainHint({ account }: { account: Account }) {
+export function UumailSignInAgainHint({ account }: { account: Account }) {
   const { t } = useT();
   const client = useQueryClient();
   const { name, setName } = useAppPasswordName();
   const [busy, setBusy] = useState(false);
   const { data: available } = useQuery({
-    queryKey: ["uwumailLogin", account.id],
-    queryFn: () => backend().uwumailLoginAvailable(account.id),
+    queryKey: ["uumailLogin", account.id],
+    queryFn: () => backend().uumailLoginAvailable(account.id),
     staleTime: 5 * 60_000,
   });
   if (!available) return null;
@@ -114,8 +114,8 @@ export function UwumailSignInAgainHint({ account }: { account: Account }) {
   const signIn = async () => {
     setBusy(true);
     try {
-      const renewed = await backend().uwumailSignInAgain(account.id, name.trim());
-      toast(translate("uwumailSignIn.done", { email: renewed.email }), "success");
+      const renewed = await backend().uumailSignInAgain(account.id, name.trim());
+      toast(translate("uumailSignIn.done", { email: renewed.email }), "success");
     } catch (error) {
       toast(
         translate("cloudSignIn.failed", { reason: error instanceof Error ? error.message : String(error) }),
@@ -134,7 +134,7 @@ export function UwumailSignInAgainHint({ account }: { account: Account }) {
     >
       <p className="flex items-start gap-2 text-[12.5px] break-words text-muted">
         <Icon icon={ICONS.signIn} size="xs" className="mt-0.5 shrink-0" />
-        {t("uwumailSignIn.hint", { name: accountLabel(account) })}
+        {t("uumailSignIn.hint", { name: accountLabel(account) })}
       </p>
       <AppPasswordNameField value={name} onChange={setName} />
       <Button
@@ -145,7 +145,7 @@ export function UwumailSignInAgainHint({ account }: { account: Account }) {
         onClick={() => void signIn()}
         className="max-w-full self-start"
       >
-        {busy ? t("account.uwumailWaiting") : t("uwumailSignIn.button")}
+        {busy ? t("account.uumailWaiting") : t("uumailSignIn.button")}
       </Button>
     </div>
   );

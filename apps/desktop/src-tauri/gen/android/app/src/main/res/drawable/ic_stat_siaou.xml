@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon: the UUMail envelope, bold enough for 24dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.044"
+        android:scaleY="0.044"
+        android:translateX="12"
+        android:translateY="12">
+        <group
+            android:translateX="-256"
+            android:translateY="-256">
+            <path
+                android:pathData="M104,206 L104,354 Q104,378 128,378 H384 Q408,378 408,354 V206 L278,300 Q256,315 234,300 Z"
+                android:strokeWidth="34"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <path
+                android:pathData="M142,168 H370 Q382,168 382,180 V282 Q382,294 370,294 H142 Q130,294 130,282 V180 Q130,168 142,168 Z"
+                android:strokeWidth="30"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineJoin="round" />
+            <path
+                android:pathData="M104,206 L234,300 Q256,315 278,300 L408,206"
+                android:strokeWidth="34"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+        </group>
+    </group>
+</vector>

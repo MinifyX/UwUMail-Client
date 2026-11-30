@@ -1,11 +1,11 @@
 import type { AssistLabel, LabelRef, Message } from "@/backend/types";
 
 /**
- * A label with where it lives: a UwUMail account's server keeps that account's labels, this
+ * A label with where it lives: a UUMail account's server keeps that account's labels, this
  * device the labels of every other mailbox. The same name elsewhere is another label.
  */
 export interface LabelEntry {
-  /** The assistant scope: the UwUMail account's id, or "device". */
+  /** The assistant scope: the UUMail account's id, or "device". */
   scope: string;
   /** The mailboxes whose mail it can be on. */
   accountIds: string[];

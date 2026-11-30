@@ -1,137 +1,90 @@
-# UwUMail Privacy Policy
+# UUMail 隐私政策
 
-*Last updated: 2026-10-07* · [Deutsche Fassung weiter unten](#datenschutzerklärung-für-uwumail)
+*最后更新：2026-10-07* · [Deutsche Fassung weiter unten](#datenschutzerklärung-für-uumail)
 
-UwUMail is an open-source mail, calendar and contacts app for Windows, macOS, Linux, Android, iPhone and iPad,
-developed by Lorin (MinifyX) as a hobby project. This policy covers the UwUMail app. It does not cover the mail
-servers, AI providers or other services you connect to it; their own privacy policies apply.
+UUMail 是一款开源的邮件、日历和联系人应用，适用于 Windows、macOS、Linux、Android、iPhone 和 iPad，由 Lorin（LeisureLinux）作为业余项目开发。本政策涵盖 UUMail 应用本身，不涵盖您连接的邮件服务器、AI 服务提供商或其他服务；这些服务适用其各自的隐私政策。
 
-## The short version
+## 简要说明
 
-- **The developer receives no data from you.** UwUMail has no account with the developer, no telemetry, no
-  analytics, no crash reporting, no advertising and no tracking.
-- Your mail, contacts, calendars and settings are stored **on your device**. The app talks only to the services
-  you set up and to the few services listed below, each for a stated purpose.
-- The source code is public at <https://github.com/MinifyX/UwUMail-Client>, so every statement here can be checked.
+- **开发者不会收到您的任何数据。** UUMail 没有与开发者相关的账户，没有遥测、没有分析、没有崩溃报告、没有广告，也没有任何追踪。
+- 您的邮件、联系人、日历和设置都**存储在您的设备上**。应用只与您设置的服务以及下列少数服务通信，且每项都有明确的用途。
+- 源代码公开于 <https://github.com/LeisureLinux/UUMail-Client>，因此此处的每一项声明都可以核实。
 
-## Data stored on your device
+## 存储在您设备上的数据
 
-- **Mailbox data** in a local database in the app's private data folder: account settings, folders, mail
-  (headers, and bodies within the offline period you choose, 90 days by default), contacts, calendars,
-  signatures, blocked senders, your labels and the examples you taught them, and AI assistant settings and usage
-  counters. Attachments you open and sender pictures are cached in the same folder.
-- **Passwords, sign-in tokens** (Microsoft, Google) and **AI provider API keys** are kept in the system's secure
-  storage: the Keychain on macOS and iOS, Credential Manager on Windows, the Secret Service keyring on Linux, and
-  on Android encrypted with a key held in the Android Keystore. They are never written to the database or logs.
-- **Display preferences** (theme, font, layout and similar) are kept in the app's local web storage.
-- **Removing a mailbox** in the app deletes its stored mail, cached attachments and saved password or token. On
-  desktop, the UwUMail setup offers to delete all mail, settings and saved passwords when uninstalling; on phones,
-  uninstalling the app removes its data.
+- **邮箱数据**存放在应用私有数据文件夹中的本地数据库里：账户设置、文件夹、邮件（邮件头，以及您选择的离线保存期限内的正文，默认 90 天）、联系人、日历、签名、已屏蔽的发件人、您的标签及您为其提供的示例，以及 AI 助手设置和用量计数器。您打开的附件和发件人头像也缓存在同一文件夹中。
+- **密码、登录令牌**（Microsoft、Google）以及 **AI 服务提供商的 API 密钥**保存在系统的安全存储中：macOS 和 iOS 上为钥匙串，Windows 上为凭据管理器，Linux 上为 Secret Service 密钥环，Android 上则使用由 Android Keystore 持有的密钥加密。它们绝不会写入数据库或日志。
+- **显示偏好**（主题、字体、布局等类似设置）保存在应用的本地 Web 存储中。
+- 在应用中**删除邮箱**会删除其存储的邮件、缓存的附件以及保存的密码或令牌。在桌面端，卸载 UUMail 时安装程序会提供删除所有邮件、设置和已保存密码的选项；在手机上，卸载应用即会删除其数据。
 
-## Network connections
+## 网络连接
 
-UwUMail connects to:
+UUMail 会连接到：
 
-- **Your mail providers**: the IMAP, SMTP, JMAP, CalDAV and CardDAV servers of the accounts you add. For accounts
-  you sign in with Microsoft or Google, their sign-in pages and APIs (Microsoft Graph and Exchange Online; Google
-  Gmail, Calendar and People) are used to read and change your mail, calendars, contacts and contact photos.
-- **Account setup lookups**, only while you add an account: the configuration files of your mail domain (the
-  domain's autoconfig file receives your address, as is customary), Mozilla's Thunderbird provider database
-  (autoconfig.thunderbird.net, receives the domain only), Microsoft's sign-in discovery for the domain, DNS
-  records (MX, SRV) and the usual server names of the domain.
-- **Sender pictures** (switchable under Settings, on by default): if one of your accounts is on a UwUMail server,
-  that server is asked for the picture of a sender's address. Otherwise, for company senders only, UwUMail looks
-  up the domain's BIMI logo (DNS) and the icon of the domain's website. Only the domain is contacted (never the
-  address), once per domain, and the result is cached for 30 days, so a sender cannot tell which mail you read.
-  Addresses at mail providers (such as Gmail or GMX) never get a picture this way.
-- **Remote images in mail** are blocked by default and load only when you allow them. They are then fetched by
-  your UwUMail server (for its accounts) or by the app, through a privacy proxy if you set one, never by the mail
-  view directly. The privacy proxy is also used for sender pictures.
-- **Unsubscribe**: one-click unsubscribe requests are sent only when you click "Unsubscribe".
-- **Settings sync** (optional): if you choose a UwUMail account as sync account, some settings and your
-  signatures are stored on that UwUMail server so they follow you to other devices.
-- **Updates**: the desktop and Android versions downloaded from GitHub check
-  `raw.githubusercontent.com/MinifyX/UwUMail-Client` for new versions (shortly after start and every six hours)
-  and download signed updates from GitHub. This can be switched off. Apps from the App Store are updated by the
-  App Store and make no such checks.
-- **Push on Android** (optional): for JMAP servers that support it, your mail server sends encrypted change
-  notifications through the UnifiedPush distributor you chose on your device.
-- **AI cost estimates**, only when an AI provider is set up and costs are shown: public price lists
-  (LiteLLM's list on GitHub, OpenRouter's model list) and the European Central Bank's exchange rates. No personal
-  data is sent with these requests.
+- **您的邮件服务商**：您所添加账户的 IMAP、SMTP、JMAP、CalDAV 和 CardDAV 服务器。对于您使用 Microsoft 或 Google 登录的账户，其登录页面和 API（Microsoft Graph 和 Exchange Online；Google Gmail、Calendar 和 People）用于读取和更改您的邮件、日历、联系人及联系人照片。
+- **账户设置查询**，仅在您添加账户时进行：您邮件域名的配置文件（按惯例，域名的 autoconfig 文件会接收您的邮箱地址）、Mozilla 的 Thunderbird 服务商数据库（autoconfig.thunderbird.net，仅接收域名）、Microsoft 针对该域名的登录发现、DNS 记录（MX、SRV），以及该域名常用的服务器名称。
+- **发件人头像**（可在设置中开关，默认开启）：如果您的某个账户位于 UUMail 服务器上，则会向该服务器请求发件人地址的头像。否则，仅针对企业发件人，UUMail 会查询该域名的 BIMI 标志（DNS）以及该域名网站的图标。只会联系域名（绝不会联系地址），每个域名一次，结果缓存 30 天，因此发件人无法得知您阅读了哪些邮件。邮件服务商的地址（如 Gmail 或 GMX）永远不会通过此方式获得头像。
+- **邮件中的远程图片**默认被屏蔽，只有在您允许时才会加载。随后，它们由您的 UUMail 服务器（针对其账户）或应用获取；如果您设置了隐私代理，则通过该代理获取，绝不会由邮件视图直接获取。隐私代理同样用于发件人头像。
+- **退订**：仅当您点击"退订"时，才会发送一键退订请求。
+- **设置同步**（可选）：如果您选择某个 UUMail 账户作为同步账户，部分设置和您的签名会存储在该 UUMail 服务器上，以便在您的其他设备上同步。
+- **更新**：从 GitHub 下载的桌面版和 Android 版会检查 `raw.githubusercontent.com/LeisureLinux/UUMail-Client` 是否有新版本（启动后不久，以及每六小时一次），并从 GitHub 下载经过签名的更新。此功能可以关闭。从 App Store 安装的应用由 App Store 更新，不进行此类检查。
+- **Android 上的推送**（可选）：对于支持该功能的 JMAP 服务器，您的邮件服务器会通过您在设备上选择的 UnifiedPush 分发器发送经过加密的变更通知。
+- **AI 费用估算**，仅在设置了 AI 服务提供商并显示费用时进行：公开的价格列表（GitHub 上的 LiteLLM 列表、OpenRouter 的模型列表）以及欧洲中央银行的汇率。这些请求不包含任何个人数据。
 
-Like any network request, these connections reveal your IP address to the server contacted.
+与任何网络请求一样，这些连接会向所联系的服务器暴露您的 IP 地址。
 
-## Text recognition in pictures
+## 图片中的文字识别
 
-To find appointments in pictures (for example a poster in a mail), text is recognized on your device with the
-operating system's own engine: Apple Vision on macOS and iOS, Windows OCR on Windows, and Google's ML Kit on
-Android (via Google Play services, which downloads the recognition model; the recognition itself runs on the
-device). For accounts on a UwUMail server, that server reads the pictures instead. Not available on Linux.
+为了在图片中查找日程（例如邮件中的海报），文字会通过操作系统自带的引擎在您的设备上识别：macOS 和 iOS 使用 Apple Vision，Windows 使用 Windows OCR，Android 使用 Google 的 ML Kit（通过 Google Play 服务，它会下载识别模型；识别本身在设备上运行）。对于 UUMail 服务器上的账户，则由该服务器读取图片。Linux 上不提供此功能。
+## AI 助手（可选）
 
-## AI assistant (optional)
+在你设置服务提供商之前，AI 助手**保持关闭**。在首次请求发往某个提供商之前，UUMail 会就该提供商征求你的同意；你可以随时在 设置 → AI 助手 中撤回。
 
-The AI assistant is **off until you set up a provider**. Before the first request goes to a provider, UwUMail asks
-for your consent for that provider; you can withdraw it at any time under Settings → AI assistant.
+- **请求发往何处**：对于位于 UUMail 服务器上且该服务器配有助手的账户，请求发往该服务器，由其管理员选定的提供商（或你在该服务器上自行设置的提供商）处理。对于所有其他账户，请求从你的设备直接发往你添加的提供商：OpenAI、Anthropic、Google Gemini、Mistral、OpenRouter，或你自己电脑或网络中的模型（Ollama 或其他兼容 OpenAI 的服务器）。如果你让 UUMail 服务器为你的其他邮箱处理 AI，那么每次请求都会将所需的邮件内容发送到该服务器。
+- **发送的内容**：仅限你所使用功能所需的部分，并经过裁剪；不包括附件、图片或其他邮件：
+  - *撰写、改写、翻译*：你的指令、草稿、主题、你正在回复的邮件、你的姓名、地址和日期。
+  - *摘要*：邮件或会话中至多 20 封邮件的正文、主题、日期、姓名和地址。
+  - *垃圾邮件检查*：邮件的正文、主题、链接和标头行，以及身份验证结果等事实信息。
+  - *日程*：邮件正文，以及从其图片中识别出的文字（不包括图片本身）。
+  - *标签*：邮件开头部分，以及你的标签名称和描述。*自动标签*（默认关闭）会在后台为新邮件执行此操作。
+- API 密钥保存在系统的安全存储中，且仅发送给其对应的提供商。
+- 提供商如何处理数据，取决于其自身的条款和隐私政策。对于不得离开你网络的邮件，请使用本地模型。
 
-- **Where requests go**: for accounts on a UwUMail server with an assistant, to that server, which uses the
-  provider its administrator chose (or your own provider there). For all other accounts, from your device directly
-  to the provider you added: OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, or a model on your own computer
-  or network (Ollama or another OpenAI-compatible server). If you let a UwUMail server handle the AI for your
-  other mailboxes, the needed mail content is sent to that server for each request.
-- **What is sent**, only for the feature you use and cut to size; no attachments, no pictures, no other mail:
-  - *Write, rewrite, translate*: your instruction, the draft, the subject, the mail you are replying to, your name
-    and address and the date.
-  - *Summaries*: text, subject, date, names and addresses of the mail or of up to 20 mails of a conversation.
-  - *Spam check*: the mail's text, subject, links and header lines, plus facts such as authentication results.
-  - *Appointments*: the mail's text, plus text recognized from its pictures (not the pictures).
-  - *Labels*: the start of the mail plus the names and descriptions of your labels. *Auto-labels* (off by
-    default) do this for new mail in the background.
-- API keys stay in your system's secure storage and are sent only to their provider.
-- What the provider does with the data is governed by its own terms and privacy policy. For mail that must not
-  leave your network, use a local model.
+## 手机和平板上的权限
 
-## Permissions on phones and tablets
+- **通知**：用于提醒你新邮件和待办事项。通知在设备上生成。
+- **后台活动**：Android 通过后台服务持续检查邮件；iOS 允许应用在后台不定时检查邮件并显示本地通知。iOS 上不使用推送服务。
+- **相机**（iOS）：仅当你为联系人或个人资料头像拍照时使用。
+- **面容 ID / 生物识别**：用于可选的应用锁。验证由操作系统完成，UUMail 从不接触生物识别数据。
 
-- **Notifications**: to tell you about new mail and reminders. They are created on the device.
-- **Background activity**: Android keeps checking for mail in a background service; iOS lets the app check for
-  mail from time to time in the background and shows local notifications. On iOS no push service is used.
-- **Camera** (iOS): only when you take a photo for a contact or your profile picture.
-- **Face ID / biometrics**: for the optional app lock. The check is done by the operating system; UwUMail never
-  sees biometric data.
+## Apple 与 Google
 
-## Apple and Google
+如果你从 Apple App Store 安装 UUMail，只有当你在设备设置中同意与应用开发者共享数据时，Apple 才可能向开发者提供崩溃报告和使用统计。这是 Apple 的功能，受 Apple 隐私政策约束；UUMail 本身不发送任何内容。
 
-If you install UwUMail from Apple's App Store, Apple may share crash reports and usage statistics with the
-developer only if you agreed to share them with app developers in your device settings. That is Apple's feature
-and governed by Apple's privacy policy; UwUMail itself sends nothing.
+## 儿童
 
-## Children
+UUMail 是一款通用邮件应用。它并非面向儿童，也不收集任何人的数据。
 
-UwUMail is a general-purpose mail app. It is not directed at children and collects no data about anyone.
+## 你的权利
 
-## Your rights
+开发者不存储关于你的任何个人数据，因此开发者无法提供、更正或删除任何内容。你的数据保存在你的设备上，你可以随时删除；对于你选择的邮件、AI 及其他服务提供商所持有的数据，请直接向它们提出请求。
 
-The developer stores no personal data about you, so there is nothing the developer could hand out, correct or
-delete. Your data lives on your device, where you can delete it at any time, and with the mail, AI and other
-providers you chose; requests about the data they hold go to them.
+## 变更与联系方式
 
-## Changes and contact
+本政策的变更会在仓库及本页面上以新的日期发布。
 
-Changes to this policy are published in the repository and on this page with a new date.
-
-Questions and privacy requests: **<privacy@minifyx.de>**. Public questions can also go to
-<https://github.com/MinifyX/UwUMail-Client/issues>; security problems as described in
-<https://github.com/MinifyX/UwUMail-Client/blob/main/SECURITY.md>.
+隐私问题与请求：**<privacy@leisurelinux.cc>**。公开问题也可提交至 <https://github.com/LeisureLinux/UUMail-Client/issues>；安全问题请按 <https://github.com/LeisureLinux/UUMail-Client/blob/main/SECURITY.md> 中所述报告。
 
 ---
 
-# Datenschutzerklärung für UwUMail
+---
+
+# Datenschutzerklärung für UUMail
 
 *Stand: 07.10.2026*
 
-UwUMail ist eine quelloffene App für Mail, Kalender und Kontakte für Windows, macOS, Linux, Android, iPhone und
-iPad, entwickelt von Lorin (MinifyX) als Hobbyprojekt. Diese Erklärung gilt für die App UwUMail. Sie gilt nicht für
+UUMail ist eine quelloffene App für Mail, Kalender und Kontakte für Windows, macOS, Linux, Android, iPhone und
+iPad, entwickelt von Lorin (LeisureLinux) als Hobbyprojekt. Diese Erklärung gilt für die App UUMail. Sie gilt nicht für
 die Mailserver, KI-Anbieter und anderen Dienste, die du damit verbindest; dafür gelten deren eigene
 Datenschutzerklärungen.
 
@@ -141,7 +94,7 @@ Datenschutzerklärungen.
   Nutzungsstatistik, keine Absturzberichte, keine Werbung und kein Tracking.
 - Deine Mails, Kontakte, Kalender und Einstellungen liegen **auf deinem Gerät**. Die App spricht nur mit den
   Diensten, die du einrichtest, und mit den wenigen unten genannten Diensten, jeweils für den genannten Zweck.
-- Der Quellcode ist öffentlich unter <https://github.com/MinifyX/UwUMail-Client>, jede Aussage hier lässt sich
+- Der Quellcode ist öffentlich unter <https://github.com/LeisureLinux/UUMail-Client>, jede Aussage hier lässt sich
   also nachprüfen.
 
 ## Was auf deinem Gerät gespeichert wird
@@ -157,13 +110,13 @@ Datenschutzerklärungen.
   Keystore. In der Datenbank oder in Logs stehen sie nie.
 - **Darstellungseinstellungen** (Design, Schrift, Layout und Ähnliches) liegen im lokalen Webspeicher der App.
 - **Entfernst du ein Postfach** in der App, werden seine gespeicherten Mails, zwischengespeicherten Anhänge und das
-  gespeicherte Passwort bzw. Token gelöscht. Auf dem Computer bietet das UwUMail-Setup beim Deinstallieren an,
+  gespeicherte Passwort bzw. Token gelöscht. Auf dem Computer bietet das UUMail-Setup beim Deinstallieren an,
   alle Mails, Einstellungen und gespeicherten Passwörter zu löschen; auf Handys entfernt das Deinstallieren die
   Daten der App.
 
 ## Netzwerkverbindungen
 
-UwUMail verbindet sich mit:
+UUMail verbindet sich mit:
 
 - **Deinen Mail-Anbietern**: den IMAP-, SMTP-, JMAP-, CalDAV- und CardDAV-Servern der Konten, die du hinzufügst.
   Bei Konten, mit denen du dich bei Microsoft oder Google anmeldest, werden deren Anmeldeseiten und Schnittstellen
@@ -174,19 +127,19 @@ UwUMail verbindet sich mit:
   Mozilla Thunderbird (autoconfig.thunderbird.net, bekommt nur die Domain), Microsofts Anmelde-Erkennung für die
   Domain, DNS-Einträge (MX, SRV) und die üblichen Servernamen der Domain.
 - **Absenderbilder** (in den Einstellungen abschaltbar, standardmäßig an): Liegt eines deiner Konten auf einem
-  UwUMail-Server, wird dieser Server nach dem Bild zur Absenderadresse gefragt. Sonst sucht UwUMail, nur bei
+  UUMail-Server, wird dieser Server nach dem Bild zur Absenderadresse gefragt. Sonst sucht UUMail, nur bei
   Firmenabsendern, das BIMI-Logo der Domain (DNS) und das Icon der Website der Domain. Kontaktiert wird nur die
   Domain (nie die Adresse), einmal pro Domain, und das Ergebnis wird 30 Tage zwischengespeichert, damit ein
   Absender nicht erkennen kann, welche Mail du liest. Adressen bei Mail-Anbietern (etwa Gmail oder GMX) bekommen
   auf diesem Weg nie ein Bild.
 - **Externe Bilder in Mails** sind standardmäßig blockiert und laden erst, wenn du es erlaubst. Dann holt sie dein
-  UwUMail-Server (für seine Konten) oder die App, über einen Datenschutz-Proxy, falls du einen eingestellt hast,
+  UUMail-Server (für seine Konten) oder die App, über einen Datenschutz-Proxy, falls du einen eingestellt hast,
   nie die Mailansicht selbst. Der Datenschutz-Proxy gilt auch für Absenderbilder.
 - **Abmelden von Newslettern**: Abmeldungen per Ein-Klick werden nur gesendet, wenn du auf „Abmelden“ klickst.
-- **Einstellungs-Sync** (optional): Wählst du ein UwUMail-Konto als Sync-Konto, werden einige Einstellungen und
-  deine Signaturen auf diesem UwUMail-Server gespeichert, damit sie dir auf andere Geräte folgen.
+- **Einstellungs-Sync** (optional): Wählst du ein UUMail-Konto als Sync-Konto, werden einige Einstellungen und
+  deine Signaturen auf diesem UUMail-Server gespeichert, damit sie dir auf andere Geräte folgen.
 - **Updates**: Die Versionen für Computer und Android, die von GitHub geladen wurden, fragen
-  `raw.githubusercontent.com/MinifyX/UwUMail-Client` nach neuen Versionen (kurz nach dem Start und alle sechs
+  `raw.githubusercontent.com/LeisureLinux/UUMail-Client` nach neuen Versionen (kurz nach dem Start und alle sechs
   Stunden) und laden signierte Updates von GitHub. Das lässt sich abschalten. Apps aus dem App Store werden über
   den App Store aktualisiert und fragen nicht selbst nach.
 - **Push unter Android** (optional): Bei JMAP-Servern, die es unterstützen, schickt dein Mailserver
@@ -202,20 +155,20 @@ Wie bei jeder Netzwerkverbindung sieht der jeweilige Server deine IP-Adresse.
 Um Termine in Bildern zu finden (etwa ein Plakat in einer Mail), wird Text auf deinem Gerät mit der Erkennung des
 Betriebssystems gelesen: Apple Vision unter macOS und iOS, Windows-Texterkennung unter Windows und Googles ML Kit
 unter Android (über die Google-Play-Dienste, die das Erkennungsmodell herunterladen; die Erkennung selbst läuft auf
-dem Gerät). Bei Konten auf einem UwUMail-Server liest stattdessen dieser Server die Bilder. Unter Linux nicht
+dem Gerät). Bei Konten auf einem UUMail-Server liest stattdessen dieser Server die Bilder. Unter Linux nicht
 verfügbar.
 
 ## KI-Assistent (optional)
 
 Der KI-Assistent ist **aus, bis du einen Anbieter einrichtest**. Bevor die erste Anfrage an einen Anbieter geht,
-fragt UwUMail dich nach deiner Einwilligung für diesen Anbieter; du kannst sie jederzeit unter Einstellungen →
+fragt UUMail dich nach deiner Einwilligung für diesen Anbieter; du kannst sie jederzeit unter Einstellungen →
 KI-Assistent widerrufen.
 
-- **Wohin Anfragen gehen**: Bei Konten auf einem UwUMail-Server mit Assistent an diesen Server, der den Anbieter
+- **Wohin Anfragen gehen**: Bei Konten auf einem UUMail-Server mit Assistent an diesen Server, der den Anbieter
   nutzt, den sein Administrator gewählt hat (oder deinen eigenen Anbieter dort). Bei allen anderen Konten direkt von
   deinem Gerät an den Anbieter, den du hinzugefügt hast: OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter
   oder ein Modell auf deinem eigenen Rechner oder in deinem Netz (Ollama oder ein anderer OpenAI-kompatibler
-  Server). Lässt du einen UwUMail-Server die KI für deine anderen Postfächer übernehmen, wird der nötige
+  Server). Lässt du einen UUMail-Server die KI für deine anderen Postfächer übernehmen, wird der nötige
   Mailinhalt bei jeder Anfrage an diesen Server geschickt.
 - **Was gesendet wird**, nur für die Funktion, die du nutzt, und gekürzt; keine Anhänge, keine Bilder, keine
   anderen Mails:
@@ -238,18 +191,18 @@ KI-Assistent widerrufen.
 - **Hintergrundaktivität**: Android prüft in einem Hintergrunddienst weiter auf neue Mails; iOS lässt die App ab
   und zu im Hintergrund nach Mails sehen und zeigt lokale Mitteilungen. Unter iOS wird kein Push-Dienst genutzt.
 - **Kamera** (iOS): nur wenn du ein Foto für einen Kontakt oder dein Profilbild aufnimmst.
-- **Face ID / Biometrie**: für die optionale App-Sperre. Die Prüfung übernimmt das Betriebssystem; UwUMail
+- **Face ID / Biometrie**: für die optionale App-Sperre. Die Prüfung übernimmt das Betriebssystem; UUMail
   bekommt keine biometrischen Daten.
 
 ## Apple und Google
 
-Installierst du UwUMail aus Apples App Store, kann Apple dem Entwickler Absturzberichte und Nutzungsstatistiken
+Installierst du UUMail aus Apples App Store, kann Apple dem Entwickler Absturzberichte und Nutzungsstatistiken
 nur dann bereitstellen, wenn du in den Geräteeinstellungen zugestimmt hast, sie mit App-Entwicklern zu teilen. Das
-ist eine Funktion von Apple und unterliegt Apples Datenschutzerklärung; UwUMail selbst sendet nichts.
+ist eine Funktion von Apple und unterliegt Apples Datenschutzerklärung; UUMail selbst sendet nichts.
 
 ## Kinder
 
-UwUMail ist eine allgemeine Mail-App. Sie richtet sich nicht an Kinder und sammelt über niemanden Daten.
+UUMail ist eine allgemeine Mail-App. Sie richtet sich nicht an Kinder und sammelt über niemanden Daten.
 
 ## Deine Rechte
 
@@ -261,6 +214,6 @@ den Mail-, KI- und sonstigen Anbietern, die du gewählt hast; Anfragen zu den Da
 
 Änderungen dieser Erklärung werden im Repository und auf dieser Seite mit neuem Datum veröffentlicht.
 
-Fragen und Anliegen zum Datenschutz: **<privacy@minifyx.de>**. Öffentliche Fragen gehen auch als Issue unter
-<https://github.com/MinifyX/UwUMail-Client/issues>; Sicherheitsprobleme wie in
-<https://github.com/MinifyX/UwUMail-Client/blob/main/SECURITY.md> beschrieben.
+Fragen und Anliegen zum Datenschutz: **<privacy@leisurelinux.cc>**. Öffentliche Fragen gehen auch als Issue unter
+<https://github.com/LeisureLinux/UUMail-Client/issues>; Sicherheitsprobleme wie in
+<https://github.com/LeisureLinux/UUMail-Client/blob/main/SECURITY.md> beschrieben.

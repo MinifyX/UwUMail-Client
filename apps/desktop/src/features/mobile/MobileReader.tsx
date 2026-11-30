@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Button, EmptyState, Icon, IconButton, type IconProps, ICONS } from "@uwusuite/design";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Message } from "@/backend/types";
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { useT } from "@/i18n";
 import { useAccounts, useFolders, useMessageActions, useThread } from "@/lib/queries";
 import { isReadOnly } from "@/state/sharedMailboxes";
@@ -12,7 +12,7 @@ import { AssistForAccount } from "../assist/useAssist";
 import { MessageView } from "../mail/MessageView";
 import { requestMove } from "../mail/selection";
 import { requestSnooze, someSnoozed, useSnooze } from "../mail/snooze";
-import { useNyuOnOpen } from "../mail/nyuOnOpen";
+import { useSiaoUOnOpen } from "../mail/siaouOnOpen";
 
 /** Messages that start expanded: the newest one plus every unread one. */
 function initiallyExpanded(messages: Message[]) {
@@ -49,7 +49,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
   const lastScroll = useRef(0);
   const messages = data?.messages;
   const loadedThreadId = data?.thread.id;
-  useNyuOnOpen(data);
+  useSiaoUOnOpen(data);
 
   const initial = useMemo(
     () => (messages ? initiallyExpanded(messages) : new Set<string>()),
@@ -80,7 +80,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
           <IconButton icon={ICONS.back} label={t("reader.back")} onClick={back} />
         </header>
         <EmptyState
-          art={<NyuScene name="loadError" />}
+          art={<SiaoUScene name="loadError" />}
           title={t("reader.error.title")}
           body={t("reader.error.body")}
           action={

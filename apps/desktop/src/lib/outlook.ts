@@ -4,7 +4,7 @@ import type { Attachment } from "@/backend/types";
 
 /**
  * Outlook's own container for a mail's formatting, attachments and meeting requests (TNEF).
- * UwUMail unpacks it (crates/uwumail-core/src/tnef.rs), and so does a current UwUMail server; what
+ * UUMail unpacks it (crates/uumail-core/src/tnef.rs), and so does a current UUMail server; what
  * still arrives as one file is one that couldn't be unpacked, or came from an older server.
  */
 export function isTnefAttachment(attachment: Pick<Attachment, "filename" | "mimeType">): boolean {

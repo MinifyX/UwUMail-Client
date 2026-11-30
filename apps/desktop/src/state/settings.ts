@@ -17,10 +17,10 @@ export const layoutChoice = !isPhoneDevice;
 /** Mail list rows: roomy cards with three lines, or two lines with a small picture. */
 export type ListDensity = "relaxed" | "compact";
 export type Tone = "playful" | "neutral";
-/** Nyu's little scenes (sending, archiving, occasions, the AI thinking): see components/nyu/level. */
+/** SiaoU's little scenes (sending, archiving, occasions, the AI thinking): see components/siaou/level. */
 export const NYU_ANIMATIONS = ["on", "reduced", "off"] as const;
-export type NyuAnimations = (typeof NYU_ANIMATIONS)[number];
-export type LanguageSetting = "system" | "de" | "en";
+export type SiaoUAnimations = (typeof NYU_ANIMATIONS)[number];
+export type LanguageSetting = "system" | "de" | "en" | "zh-CN" | "zh-TW";
 export type RemoteImages = "ask" | "always";
 /** Beta gets pre-releases (tags like v0.2.0-beta.1) before everyone else. */
 export type UpdateChannel = "stable" | "beta";
@@ -93,9 +93,9 @@ export interface Settings {
   motion: MotionSetting;
   /**
    * Capped at "reduced" while motion is reduced (setting or operating system). App-wide, for every
-   * mailbox; follows the account that keeps the settings as `nyu.animations`.
+   * mailbox; follows the account that keeps the settings as `siaou.animations`.
    */
-  nyuAnimations: NyuAnimations;
+  nyuAnimations: SiaoUAnimations;
   language: LanguageSetting;
   conversations: boolean;
   remoteImages: RemoteImages;
@@ -108,7 +108,7 @@ export interface Settings {
   /** The message header shows every address in full. Kept on this device only. */
   showAddressDetails: boolean;
   /**
-   * Which UwUMail account's server keeps the settings that follow the account (see
+   * Which UUMail account's server keeps the settings that follow the account (see
    * state/accountSync): an account id, "" for the first one that can, or "off".
    */
   settingsSyncAccount: string;
@@ -123,7 +123,7 @@ export interface Settings {
   expandedAccounts: string[];
   /**
    * Sender pictures from elsewhere: people's pictures and company logos. Off, only contacts'
-   * photos and people on a UwUMail server.
+   * photos and people on a UUMail server.
    */
   senderPictures: boolean;
   /**
@@ -131,7 +131,7 @@ export interface Settings {
    * `http://…`); empty for none. Stays on this device.
    */
   privacyProxy: string;
-  /** Closing the window keeps UwUMail running in the tray. */
+  /** Closing the window keeps UUMail running in the tray. */
   runInBackground: boolean;
   /** New-mail notifications name sender and subject; off, they only say that new mail came. */
   notifyShowContent: boolean;
@@ -145,13 +145,13 @@ export interface Settings {
   /** Snoozed mail by its random id. Follows the account as `snooze:<id>`. */
   snoozes: Record<string, SnoozeEntry>;
   updateChannel: UpdateChannel;
-  /** UwUMail looks for new versions by itself. */
+  /** UUMail looks for new versions by itself. */
   updateChecks: boolean;
   undoSendSeconds: UndoSendSeconds;
   /** Phone list: swiping right and left. */
   swipeRight: SwipeAction;
   swipeLeft: SwipeAction;
-  /** Android: ask for fingerprint, face or PIN when UwUMail opens. */
+  /** Android: ask for fingerprint, face or PIN when UUMail opens. */
   appLock: boolean;
   appLockAfter: LockAfter;
   offlineDays: OfflineDays;
@@ -324,7 +324,7 @@ export const useSettings = create<Settings & SettingsActions>()(
         }),
     }),
     {
-      name: "uwumail.settings",
+      name: "uumail.settings",
       version: 1,
       // A value this version doesn't know (left by a newer one) falls back to the default.
       // Only the settings this version knows, each of the type it has here: a stored key can't

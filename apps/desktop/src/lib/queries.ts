@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "@/backend/backend";
-import { playNyu, type CameoName } from "@/components/nyu/cameo";
+import { playSiaoU, type CameoName } from "@/components/siaou/cameo";
 import type {
   Account,
   Signature,
@@ -43,7 +43,7 @@ export const queryKeys = {
   addressBooks: ["addressBooks"] as const,
   contacts: ["contacts"] as const,
   contactsAccounts: ["contactsAccounts"] as const,
-  /** The AI assistant: where its settings live, and per scope (a UwUMail account or "device"). */
+  /** The AI assistant: where its settings live, and per scope (a UUMail account or "device"). */
   assistScopes: ["assistScopes"] as const,
   assistFeatures: ["assistFeatures"] as const,
   assistProviders: ["assistProviders"] as const,
@@ -57,7 +57,7 @@ export const queryKeys = {
   assistEstimate: ["assistEstimate"] as const,
   /** Ollama and LM Studio found on this computer. */
   assistLocalModels: ["assistLocalModels"] as const,
-  /** Per mailbox on a UwUMail server: masked addresses and profile picture. */
+  /** Per mailbox on a UUMail server: masked addresses and profile picture. */
   serverAccountFeatures: ["serverAccountFeatures"] as const,
   shipments: ["shipments"] as const,
   hiddenShipments: ["shipments", "hidden"] as const,
@@ -139,7 +139,7 @@ export function useSignatures() {
   return useQuery({ queryKey: queryKeys.signatures, queryFn: () => backend().listSignatures() });
 }
 
-/** Signatures per domain of the accounts whose UwUMail server has them (lib/localSignatures). */
+/** Signatures per domain of the accounts whose UUMail server has them (lib/localSignatures). */
 export function useDomainSignatures() {
   return useQuery({ queryKey: queryKeys.domainSignatures, queryFn: () => backend().domainSignatures() });
 }
@@ -276,7 +276,7 @@ export function contactPhotoFor(contacts: readonly ContactRecord[] | undefined, 
 /**
  * The picture for an address, asked once per address per session however many avatars show it:
  * the photo of a contact already loaded (no address book is loaded just for this), else what the
- * engine finds (with a UwUMail server a person's own picture first, then a company's logo). With
+ * engine finds (with a UUMail server a person's own picture first, then a company's logo). With
  * pictures for company senders off, only people's pictures that need no other server.
  */
 export function useSenderPicture(email: string): SenderPicture | null {
@@ -351,7 +351,7 @@ export function leaveThread(threadId: string) {
 
 /**
  * Moves mail into the trash, with undo. Mail that already lies there goes for good, but only
- * after Nyu asked. `leave` runs right before either happens. Resolves whether the mail went.
+ * after SiaoU asked. `leave` runs right before either happens. Resolves whether the mail went.
  */
 export async function trashMail(client: QueryClient, messages: Message[], leave?: () => void) {
   const ids = messages.map((message) => message.id);
@@ -376,10 +376,10 @@ export async function trashMail(client: QueryClient, messages: Message[], leave?
     if (forever) {
       const count = await backend().deleteForever(ids);
       toast(translate("toast.deletedForever", { count }), "success");
-      playNyu("deleted");
+      playSiaoU("deleted");
     } else {
       announceMove(await backend().trash(ids), translate("toast.trashed"), refresh);
-      playNyu("trashed");
+      playSiaoU("trashed");
     }
     return true;
   } catch (error) {
@@ -410,7 +410,7 @@ export function useMessageActions() {
   const moveWithUndo = async (move: () => Promise<MovedMessage[]>, success: string, cameo?: CameoName) => {
     try {
       announceMove(await move(), success, invalidate);
-      if (cameo) playNyu(cameo);
+      if (cameo) playSiaoU(cameo);
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), "error");
     } finally {
@@ -572,7 +572,7 @@ export function useBackendEvents() {
   }, []);
 
   useEffect(() => {
-    // A mailto: link opened UwUMail, now or while it was already running.
+    // A mailto: link opened UUMail, now or while it was already running.
     const openMailto = async () => {
       const draft = await backend().takeMailto();
       if (draft) useUi.getState().openCompose({ mode: "new", ...draft });

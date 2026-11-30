@@ -1,4 +1,4 @@
-// The demo's calendars: the JMAP mailbox plays a UwUMail server with JMAP calendars, the
+// The demo's calendars: the JMAP mailbox plays a UUMail server with JMAP calendars, the
 // Microsoft one has none (like the real engine). Everything is relative to today and kept in
 // memory. Demo events are floating: their wall times are the same in every zone.
 
@@ -128,10 +128,10 @@ function check(input: EventInput) {
   return { start: format(start), end: format(end), timeZone: input.timeZone };
 }
 
-/** The other people on the demo's UwUMail server, fictional like the rest. */
+/** The other people on the demo's UUMail server, fictional like the rest. */
 export const DEMO_PEOPLE: Person[] = [
-  { id: "p-kai", name: "Kai Kralle", email: "kai@uwumail.example" },
-  { id: "p-leni", name: "Leni", email: "leni@uwumail.example" },
+  { id: "p-kai", name: "Kai Kralle", email: "kai@uumail.example" },
+  { id: "p-leni", name: "Leni", email: "leni@uumail.example" },
 ];
 
 export class DemoCalendar {
@@ -142,7 +142,7 @@ export class DemoCalendar {
   constructor(
     private readonly lang: Lang,
     private readonly changed: () => void,
-    /** The contacts whose dates fill the birthdays calendar, as a UwUMail server does it. */
+    /** The contacts whose dates fill the birthdays calendar, as a UUMail server does it. */
     private readonly contacts: () => ContactRecord[] = () => [],
   ) {
     const de = lang === "de";
@@ -176,10 +176,10 @@ export class DemoCalendar {
         mayDelete: false,
         isBirthdays: true,
       }),
-      // Leni of the same UwUMail server shares her band calendar; leaving it is deleting it here.
+      // Leni of the same UUMail server shares her band calendar; leaving it is deleting it here.
       calendar("shared-leni-band", de ? "Bandproben" : "Band practice", "#0ea5e9", {
         sortOrder: 4,
-        sharedBy: { email: "leni@uwumail.example", name: "Leni" },
+        sharedBy: { email: "leni@uumail.example", name: "Leni" },
       }),
       // The Studio mailbox signs in with Microsoft: its calendar comes over Microsoft Graph.
       {
@@ -236,9 +236,9 @@ export class DemoCalendar {
         timeZone: zone,
         recurrence: null,
         participants: [
-          { name: "Mini", email: "mini@uwumail.example", status: "accepted", organizer: true },
+          { name: "Mini", email: "mini@uumail.example", status: "accepted", organizer: true },
           { name: "Emma Vogt", email: "emma.vogt@brightlabs.example", status: "accepted", organizer: false },
-          { name: "Leni", email: "leni@uwumail.example", status: "needs-action", organizer: false },
+          { name: "Leni", email: "leni@uumail.example", status: "needs-action", organizer: false },
         ],
       }),
       event({
@@ -409,10 +409,10 @@ export class DemoCalendar {
     this.changed();
   }
 
-  /** The demo's UwUMail server has two other people to share with. */
+  /** The demo's UUMail server has two other people to share with. */
   people(accountId: string): Person[] {
     if (accountId !== "acc-private")
-      throw new BackendError("not_supported", "This needs a mailbox on a UwUMail server.");
+      throw new BackendError("not_supported", "This needs a mailbox on a UUMail server.");
     return structuredClone(DEMO_PEOPLE);
   }
 

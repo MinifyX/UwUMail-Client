@@ -30,7 +30,7 @@ const signature = (id: string, email: string, html: string, extra: Partial<Signa
 
 const labels = { domain: (domain: string) => `for ${domain}`, allDomains: "for all" };
 
-/** A UwUMail account "u" whose server knows info@shop.example, with a mandatory footer there. */
+/** A UUMail account "u" whose server knows info@shop.example, with a mandatory footer there. */
 const server: AccountDomainSignatures = {
   accountId: "u",
   overview: {
@@ -159,7 +159,7 @@ describe("what the composer offers", () => {
     expect(forAddress("mini@work.example")).toEqual([
       expect.objectContaining({ name: "for all", html: "<p>Alle mini@work.example</p>" }),
     ]);
-    // The hand-typed address of the UwUMail account isn't the server's: the device's apply.
+    // The hand-typed address of the UUMail account isn't the server's: the device's apply.
     expect(forAddress("extra@shop.example")).toEqual([expect.objectContaining({ name: "for all" })]);
     expect(new Set(offered.map((entry) => entry.id)).size).toBe(offered.length);
   });

@@ -1,5 +1,5 @@
 /**
- * What has to be written before UwUMail ends: the open draft, settings waiting to sync. Whoever
+ * What has to be written before UUMail ends: the open draft, settings waiting to sync. Whoever
  * holds such state registers here; `flushBeforeQuit` runs them all when the app is about to quit
  * (on macOS through `onMacQuit`, see features/shell/useMacShell.ts).
  *

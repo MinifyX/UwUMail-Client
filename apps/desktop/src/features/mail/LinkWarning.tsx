@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Button, Icon, type IconProps, ICONS } from "@uwusuite/design";
 import { useState } from "react";
 import type { Address } from "@/backend/types";
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { armedActivation } from "@/components/ui/armed";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
@@ -232,7 +232,7 @@ function LinkQuestion({ check, onDone }: { check: LinkCheck; onDone: () => void 
 
   return (
     <div className="flex flex-col items-center gap-3 px-6 pt-2 pb-6 text-center">
-      <NyuScene name="search" className="w-36" />
+      <SiaoUScene name="search" className="w-36" />
       <h2 className="text-[18px] font-extrabold text-balance break-keep">
         {check.misleading ? t("link.warningTitle") : mail ? t("link.mailTitle") : t("link.confirmTitle")}
       </h2>

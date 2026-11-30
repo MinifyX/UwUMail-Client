@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Button, EmptyState, Icon, IconButton, type IconProps, ICONS } from "@uwusuite/design";
 import type { ReactNode } from "react";
 import type { ContactRecord } from "@/backend/types";
-import { NyuScene } from "@/components/nyu/scenes";
+import { SiaoUScene } from "@/components/siaou/scenes";
 import { useT } from "@/i18n";
 import { useUi } from "@/state/ui";
 import { ContactAvatar } from "./ContactAvatar";
@@ -58,7 +58,7 @@ export function ContactDetail({
   if (!contact) {
     return (
       <section className={clsx("flex items-center justify-center bg-surface", className)}>
-        <EmptyState art={<NyuScene name="pick" />} title={t("contacts.pick")} />
+        <EmptyState art={<SiaoUScene name="pick" />} title={t("contacts.pick")} />
       </section>
     );
   }

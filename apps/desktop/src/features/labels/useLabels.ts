@@ -7,7 +7,7 @@ import { queryKeys, useVisibleAccounts } from "@/lib/queries";
 import { useAssistScopes } from "../assist/useAssist";
 
 /**
- * Every label the person has, with the mailboxes it belongs to: each UwUMail account's (kept on
+ * Every label the person has, with the mailboxes it belongs to: each UUMail account's (kept on
  * its server) and this device's for the other mailboxes. Only scopes with a mailbox on screen
  * (the active workspace) count. The queries are the settings' own, so both stay in step.
  */
@@ -51,7 +51,7 @@ export function useLabelCounts(entries: readonly LabelEntry[]) {
   });
 }
 
-/** The labels a UwUMail account's server keeps, for its mail rules; none for other mailboxes. */
+/** The labels a UUMail account's server keeps, for its mail rules; none for other mailboxes. */
 export function useAccountLabels(accountId: string) {
   const { data: scopes = [] } = useAssistScopes();
   const scope = scopes.find((each) => each.kind === "server" && each.accountIds.includes(accountId));

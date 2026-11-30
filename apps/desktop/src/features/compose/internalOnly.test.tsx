@@ -10,7 +10,7 @@ import { useInternalDomains } from "./internalOnly";
 import { RecipientInput } from "./RecipientInput";
 
 const features: ServerAccountFeatures[] = [
-  { accountId: "inside", internalDomains: ["team.example", "uwumail.test"] } as ServerAccountFeatures,
+  { accountId: "inside", internalDomains: ["team.example", "uumail.test"] } as ServerAccountFeatures,
   { accountId: "older" } as ServerAccountFeatures,
 ];
 
@@ -37,7 +37,7 @@ describe("internal-only mailboxes in compose", () => {
 
   it("reads the allowed domains per account; none means no restriction", async () => {
     const inside = renderHook(() => useInternalDomains("inside"), { wrapper });
-    await waitFor(() => expect(inside.result.current).toEqual(["team.example", "uwumail.test"]));
+    await waitFor(() => expect(inside.result.current).toEqual(["team.example", "uumail.test"]));
     const older = renderHook(() => useInternalDomains("older"), { wrapper });
     const unknown = renderHook(() => useInternalDomains("imap-account"), { wrapper });
     await waitFor(() => expect(older.result.current).toBeNull());

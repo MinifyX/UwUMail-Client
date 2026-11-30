@@ -1,192 +1,87 @@
-# Design
+# 设计
 
-Clean, bright, soft — with a wink. Big rounded cards, hairline borders, pill
-filters, generous whitespace, and one confident bubblegum pink.
+清爽、明亮、柔和，而且从容不迫。大圆角卡片、发丝般细的边框、药丸形筛选器、充足的留白，以及沉稳的深绿色作为品牌主色。
 
-UwUMail is built on the suite's design package
-[@uwusuite/design](https://github.com/MinifyX/UwUSuite-Design): tokens and the
-Tailwind theme, UwU Sans and the font picker, the components, the icon
-vocabulary (`Icon` + `ICONS`), Nyu's parts, the title bar, the macOS menu bar
-and the app icon tool. Its `docs/` are the rules (colors, type, components,
-icons, window, macOS, app icons). This page only covers what is UwUMail's own.
+UUMail 基于套件的设计包 [@uwusuite/design](https://github.com/MinifyX/UwUSuite-Design) 构建：包括设计令牌和 Tailwind 主题、其无衬线字体及字体选择器、组件、图标体系（`Icon` + `ICONS`）、标题栏、macOS 菜单栏以及应用图标工具。其 `docs/` 目录包含相关规范（颜色、字体、组件、图标、窗口、macOS、应用图标）。本页仅涵盖 UUMail 自身的内容。
 
-## Colors and type
+## 颜色与字体
 
-- Colors come from the package's tokens; components never use raw hex values.
-  Account colors (for the unified inbox) come from a fixed, contrast-checked
-  set: pink, violet, sky, mint, amber, coral.
-- UwU Sans and the font picker come from the package. The choice also applies
-  to mails, as a `data:` font inside the mail frame (`lib/mailFonts.ts`): a
-  mail without a font gets ours, never the engine's Times. By default serif
-  fonts are replaced with ours (Settings → Reading → Sender fonts); fonts that
-  may be missing (Calibri, Aptos) fall back to ours. Monospace is never
-  touched.
-- Counts, dates and times in lists use tabular figures (`tabular-nums`).
-- Mail list rows are rounded cards with a little gap and no dividers; hover and
-  selection tint the whole card pink.
+- 颜色来自设计包的令牌；组件从不直接使用十六进制色值。账户颜色（用于统一收件箱）取自一组固定的、经过对比度检验的颜色：粉、紫、天蓝、薄荷、琥珀、珊瑚。
+- UUMail Sans 及字体选择器来自设计包。所选字体同样适用于邮件，以 `data:` 字体的形式嵌入邮件框架中（`lib/mailFonts.ts`）：未指定字体的邮件使用我们的字体，而不是引擎默认的 Times。默认情况下，衬线字体会被替换为我们的字体（设置 → 阅读 → 发件人字体）；可能缺失的字体（Calibri、Aptos）则回退到我们的字体。等宽字体从不改动。
+- 列表中的数字、日期和时间使用等宽数字（`tabular-nums`）。
+- 邮件列表行是带有少许间距、无分隔线的圆角卡片；悬停和选中时，整张卡片会染上粉色。
 
-## Window
+## 窗口
 
-| | Windows, Linux | macOS | Android, iOS |
+| | Windows、Linux | macOS | Android、iOS |
 | --- | --- | --- | --- |
-| Frame | None (`decorations: false`), the package's `TitleBar` | The system's title bar (`tauri.macos.conf.json`) | – |
-| App actions | In the app (sidebar, command palette) | Also in the menu bar | In the app |
-| Closing the window | Hides it into the tray with Settings → "Keep running in the background", otherwise quits | Hides it, UwUMail stays in the Dock | – |
+| 边框 | 无（`decorations: false`），使用设计包的 `TitleBar` | 系统标题栏（`tauri.macos.conf.json`） | – |
+| 应用操作 | 在应用内（侧边栏、命令面板） | 同时在菜单栏中 | 在应用内 |
+| 关闭窗口 | 若在设置中开启"在后台保持运行"，则隐藏到托盘，否则退出 | 隐藏窗口，UUMail 保留在 Dock 中 | – |
 
-- **Title bar** (`features/shell/WindowTitleBar.tsx`): Nyu and the word mark,
-  a drag region, minimize, maximize and close. A double-click on the empty bar
-  maximizes; Tauri's drag script does that, so the React handler is kept away
-  (from UwUNotes). The close button calls `close()`, which reaches Rust's close
-  handler (`src-tauri/src/background.rs`) like the system's button: with
-  "keep running in the background" on, the window hides and the tray stays.
-- **macOS** (`features/shell/useMacShell.ts`, the package's `docs/macos.md`):
-  - The menu bar holds the same commands as the keys and the command palette
-    (`features/shell/commands.ts`): UwUMail → Einstellungen … ⌘, and Nach
-    Updates suchen …; Ablage → Neue E-Mail ⌘N, Neuer Termin, Neuer Kontakt;
-    Bearbeiten → the system's items, Mails durchsuchen ⌘F, the last action
-    undone; Darstellung → Mail ⌘1, Kalender ⌘2, Kontakte ⌘3, layout, theme,
-    tone, Befehle … ⌘K; Postfach → Neue E-Mails abrufen ⇧⌘N, the unified
-    folders; E-Mail → Antworten ⌘R, Allen antworten ⇧⌘R, Weiterleiten ⇧⌘F,
-    archive, delete, move, label, spam, flag, unread; Fenster; Hilfe →
-    shortcuts and links. Entries that need an open conversation are greyed out
-    without one. German or English, as the app.
-  - Every menu shortcut carries ⌘, and the in-app keys are single letters plus
-    ⌘K, ⌘, and ⌘A, which do the same from either side. So a key never runs
-    twice, and the menu never takes a plain key from a text field. Like the
-    keys, the menu does nothing behind the app lock or while a dialog is open
-    (except settings and the command palette).
-  - ⌘W and the red light hide the window; a click on the Dock icon brings it
-    back (`RunEvent::Reopen` in `desktop.rs`).
-  - ⌘Q, Dock → Beenden, the menu bar icon's Beenden and logging out first save
-    the open draft into the Drafts folder and send waiting settings
-    (`lib/quit.ts`), then quit. The `uwu-macos` crate holds the quit meanwhile,
-    ten seconds at most; the draft is also kept on the device every half
-    second, so nothing typed is lost even then.
-  - The menu bar icon is `tray-template.png`, a template macOS tints itself; a
-    click opens its menu.
-- **Shortcuts in tooltips** go through `withShortcut()` (`shortcutHint` in
-  `lib/platform.ts`): `Senden (⌘↩)` on a Mac, `Senden (Strg+Enter)` elsewhere.
+- **标题栏**（`features/shell/WindowTitleBar.tsx`）：UUMail 标志和字标、拖动区域、最小化、最大化和关闭按钮。双击空白标题栏即可最大化；这由 Tauri 的拖动脚本完成，因此 React 的处理程序被排除在外（来自 UUMailNotes）。关闭按钮调用 `close()`，它会像系统按钮一样进入 Rust 的关闭处理程序（`src-tauri/src/background.rs`）：若开启了"在后台保持运行"，窗口会隐藏，托盘保留。
+- **macOS**（`features/shell/useMacShell.ts`，设计包的 `docs/macos.md`）：
+  - 菜单栏包含与快捷键和命令面板相同的命令（`features/shell/commands.ts`）：UUMail → Einstellungen … ⌘, 以及 Nach Updates suchen …；Ablage → Neue E-Mail ⌘N、Neuer Termin、Neuer Kontakt；Bearbeiten → 系统的常用项、Mails durchsuchen ⌘F、撤销上一步操作；Darstellung → Mail ⌘1、Kalender ⌘2、Kontakte ⌘3、布局、主题、语气、Befehle … ⌘K；Postfach → Neue E-Mails abrufen ⇧⌘N，以及统一文件夹；E-Mail → Antworten ⌘R、Allen antworten ⇧⌘R、Weiterleiten ⇧⌘F、归档、删除、移动、标签、垃圾邮件、标记、未读；Fenster；Hilfe → 快捷键和链接。需要打开会话的菜单项在没有会话时显示为灰色。菜单语言为德语或英语，与应用一致。
+  - 每个菜单快捷键都带有 ⌘；应用内的按键则是单个字母，外加 ⌘K、⌘, 和 ⌘A，无论从哪一侧触发，效果都相同。因此同一按键不会执行两次，菜单也绝不会从文本框中抢走普通按键。与按键一样，在应用锁之后或对话框打开时（设置和命令面板除外），菜单不会有任何作用。
+  - ⌘W 和红色按钮会隐藏窗口；点击 Dock 图标可将其重新显示（`desktop.rs` 中的 `RunEvent::Reopen`）。
+  - ⌘Q、Dock → 退出、菜单栏图标的退出以及注销，都会先将打开的草稿保存到草稿文件夹，并发送待处理的设置（`lib/quit.ts`），然后退出。在此期间，`uwu-macos` 模块会最多暂停退出十秒；草稿也会每半秒在设备上保存一次，因此即使在这种情况下，输入的内容也不会丢失。
+  - 菜单栏图标是 `tray-template.png`，一个由 macOS 自动着色的模板图标；点击即可打开其菜单。
+- **工具提示中的快捷键**通过 `withShortcut()`（`lib/platform.ts` 中的 `shortcutHint`）生成：在 Mac 上显示 `Senden (⌘↩)`，其他平台显示 `Senden (Strg+Enter)`。
 
-## Layouts
+## 布局
 
-| | Simple | Pro |
+| | 简洁 | Pro |
 | --- | --- | --- |
-| Columns | List · Reader | Folders · List · Reader |
-| Folders | Behind the menu button, pill filters on top | Always visible tree with accounts |
-| Rows | Picture (40px), sender, subject, two-line preview | Picture (36px), sender, subject, one-line preview |
-| Keyboard | Basics (`c`, `/`, `Esc`) | Everything, plus command palette `Mod+K` |
+| 列 | 列表 · 阅读区 | 文件夹 · 列表 · 阅读区 |
+| 文件夹 | 位于菜单按钮之后，顶部为药丸形筛选器 | 始终可见的树形结构，包含账户 |
+| 行 | 图片（40px）、发件人、主题、两行预览 | 图片（36px）、发件人、主题、单行预览 |
+| 键盘 | 基础（`c`、`/`、`Esc`） | 全部功能，外加命令面板 `Mod+K` |
 
-The first start asks which layout to use; Settings → Appearance switches it.
+首次启动时会询问使用哪种布局；设置 → 外观 可切换。
 
-Both layouts share the same row. Unread mail has a pink dot left of the picture,
-bold sender and subject and a pink date. Hovering a row swaps the date for
-quick actions (archive, delete, read/unread, flag); they are mouse-only because
-the keyboard has `e`, `#`, `u` and `s`. Settings → Appearance → Mail list
-switches between **Relaxed** (default, three lines) and **Compact** (28px
-picture, subject and preview on one line).
-Phones use the same row and density inside their swipe rows; a long press selects
-and covers the picture with a pink check.
+两种布局共用同一种行样式。未读邮件在图片左侧有一个粉色圆点，发件人和主题加粗，日期为粉色。悬停在某一行上时，日期会被快捷操作（归档、删除、已读/未读、标记）取代；这些操作仅支持鼠标，因为键盘已分配给 `e`、`#`、`u` 和 `s`。设置 → 外观 → 邮件列表可在**宽松**（默认，三行）和**紧凑**（28px 图片，主题与预览位于同一行）之间切换。手机使用相同的行样式和密度，显示在滑动行中；长按可选中，并以粉色勾选标记覆盖图片。
 
-Sender pictures that don't cover their circle sit padded on white, or on dark
-grey when the logo itself is white or very light (`lib/pictureLook.ts`).
+未能完整填满圆形区域的发件人图片，会在白色底上留出边距显示；如果标志本身为白色或非常浅的颜色，则在深灰色底上显示（`lib/pictureLook.ts`）。
 
-## Mail in dark mode
+## 深色模式下的邮件
 
-HTML mail is designed for white paper, so dark mode needs care
-(`apps/desktop/src/features/mail/darkMode.ts`):
+HTML 邮件是为白色纸张设计的，因此深色模式需要细致处理（`apps/desktop/src/features/mail/darkMode.ts`）：
 
-1. **The mail's own dark design wins.** If its CSS uses
-   `prefers-color-scheme: dark` or `color-scheme`, UwUMail renders that and
-   forces the media queries to match, independent of the web engine.
-2. **Automatic** (default): after rendering, UwUMail measures the mail.
-   Mails that are mostly background images (>15 %), images (>45 %) or
-   colorful blocks (>30 % or three hue families) stay light as designed.
-   Everything else is recolored.
-3. **Recoloring** works in OKLCH: light backgrounds become dark, dark text
-   becomes light, hues stay (a pink button stays pink), every text keeps
-   at least 4.5:1 contrast, and blocks stay distinguishable from their
-   background. Images are untouched; transparent PNG/GIF/SVG logos get a
-   light backdrop so dark ink stays visible. Content on background images
-   or gradients is left alone.
-4. **The toggle** "☀ Light / ☾ Dark" in each message header (dark app theme
-   only) overrides the result and is remembered per sender address.
-   Settings → Reading sets the default (Automatic / Always light / Always
-   dark) and resets remembered senders.
+1. **邮件自身的深色设计优先。** 如果其 CSS 使用了 `prefers-color-scheme: dark` 或 `color-scheme`，UUMail 会按其呈现，并强制媒体查询与之匹配，与网页引擎无关。
+2. **自动**（默认）：渲染后，UUMail 会对邮件进行测量。以背景图片为主的邮件（>15%）、以图片为主的邮件（>45%），或色块丰富的邮件（>30%，或三个色相族）保持其设计的浅色外观。其他邮件会重新着色。
+3. **重新着色**在 OKLCH 色彩空间中进行：浅色背景变为深色，深色文字变为浅色，色相保持不变（粉色按钮仍为粉色），每段文字的对比度至少为 4.5:1，色块与其背景保持可区分。图片保持不变；透明的 PNG/GIF/SVG 标志会添加浅色底板，使深色线条仍然可见。位于背景图片或渐变之上的内容不做改动。
+4. **切换开关**"☀ 浅色 / ☾ 深色"位于每条邮件的头部（仅在深色应用主题下显示），可覆盖结果，并按发件人地址记住选择。设置 → 阅读可设定默认值（自动 / 始终浅色 / 始终深色），并可重置已记住的发件人。
 
-Plain-text mail always follows the app theme unless light is chosen. The
-mail frame's `color-scheme` must always match its document, otherwise the
-engine paints an opaque white canvas behind dark content.
+纯文本邮件始终跟随应用主题，除非选择了浅色。邮件框架的 `color-scheme` 必须始终与其文档匹配，否则引擎会在深色内容后面绘制一个不透明的白色画布。
+## UUMail 标志
 
-## Nyu, the mascot
+UUMail 自己的标志是一只安静躺着的信封，旁边有一个小太阳：悠闲，而非紧迫。它是各处通用的品牌标识：应用图标、字标、更新提示、空状态、Windows 和 Linux 任务栏以及 macOS 菜单栏。源文件位于 `brand/`（`uumail-app-icon.svg`、`uumail-symbol.svg`、`uumail-symbol-mono.svg`，以及两个任务栏版本），React 版本为 `components/ui/UUMailMark.tsx`（旁边的 `UUMailWordmark` 为名称字标）。
 
-Nyu is an envelope cat: the flap is the face (UwU eyes, `w` mouth, blush),
-two ears poke out on top. The app icon, the logo next to the wordmark and
-every empty or error state use it. Sources live in `brand/` (icon, symbol,
-mono symbol) and `apps/desktop/src/components/nyu/` (React).
+- **调色板。** 深绿色描边 `#0E6B54`，薄荷色纸张 `#D7F0E6`，暖黄色太阳 `#FFD98A`，蜂蜜色线条 `#F2A93B`。应用图标后方是一块淡薄荷色底块（`#F2FBF7` → `#CFEFE4`）。这些都是固定的美术素材，而非主题令牌，因此标志在深色模式下也能保持其识别度。
+- **应用图标。** 薄荷色底块上的信封，太阳位于右上角。它仍是网站、GitHub、Windows 商店磁贴和 iOS 的图标；macOS Dock 则会将其放入 Apple 的图标网格中（824 × 1024 px，超椭圆形，可参见 `icons/macos/icon-1024.png`）。
+- **任务栏图标。** 在 Windows 任务栏、托盘和 Linux 菜单中，信封独立出现：直立，无底块，带白色模切边缘，使其在深色和浅色任务栏上都清晰可辨（`brand/uumail-taskbar-icon.svg`）。在最大 24 px 时，以及在托盘中，会改用简化版模切图（`uumail-taskbar-icon-small.svg`），其描边更粗。
+- **菜单栏图标（macOS）。** 单色符号，黑色透明底，描边加粗至 1.5 倍，由 `uwu-icons` 从 `brand/uumail-symbol-mono.svg` 生成（该工具会将不完全正方形的符号居中放在正方形画布中）。
+- **生成图标。** `pnpm --filter @uumail/desktop icons` 运行包中的 `uwu-icons --tray --mobile`，并将所有内容写入 `src-tauri/icons`：`icon.ico`、桌面 PNG、`tray.png`、`tray-template.png`、商店磁贴、`icon.icns`，以及 iOS 的 `AppIcon` 图标集（CI 会将其覆盖到 Xcode 模板上，参见 `.github/workflows/ios.yml`）。Android 的自适应图标以矢量 drawable 的形式保存，并带有用于主题图标的单色层（`gen/android/app/src/main/res/drawable/ic_launcher_*.xml`，根据品牌 SVG 手工绘制），因此该脚本还会删除 `uwu-icons` 生成的 PNG mipmap。
+- **场景**（`小悠 (SiaoU)Scene`，320 × 220）：套件中的装饰性吉祥物场景用于空状态和错误状态（收件箱清空、无搜索结果、文件夹为空、未选中任何内容、无预览、欢迎、设置完成、邮件加载失败、离线、尚无账户）。`EmptyState` 以 240 px 显示它们，若使用 `compact`（Pro 布局、对话框）则为 150 px。它们只是装饰，绝不是品牌标志。
+- **动效。** 新邮件到达时字标会跳动一次（而非每次同步都跳），"已发送"提示中标志会飞出。设置 → 外观 → 动画（系统 / 开 / 关）在 `lib/theme.ts` 中解析为 `<html data-motion="full|reduced">`；在 `reduced` 下，所有应用动画都会缩短为 1 ms，标志保持静止。
+- **名称。** 吉祥物仅以名字出现在从设计包继承的俏皮文案中。品牌本身始终只是 "UUMail"。
 
-- **Sticker style.** Plum outlines `#4B1D3F`, pink body `#FF6FA6`, light
-  flap `#FFB8D3`, pastel props, a white die-cut edge. The colors are fixed
-  artwork (`NYU` in `Nyu.tsx`) and stay the same in dark mode; the white
-  edge keeps the outlines visible on dark backgrounds.
-- **App icon.** Nyu slightly tilted on a pastel pink tile with two yellow
-  sparkles and a heart. Never on a saturated pink tile, which reads as a
-  telecom app. It stays the icon for the website, GitHub, the Windows Store
-  tiles and iOS; the macOS Dock gets it set into Apple's icon grid (824 of
-  1024 px, superellipse, `icons/macos/icon-1024.png` to look at).
-- **Taskbar icon.** On the Windows taskbar, in the tray and in Linux menus
-  Nyu stands alone: upright, no tile, with the white die-cut edge so it reads
-  on dark and light taskbars (`brand/uwumail-taskbar-icon.svg`). Up to 24 px,
-  and in the tray, a simplified cut takes over with thicker outlines and no
-  blush or inner ears (`uwumail-taskbar-icon-small.svg`).
-- **Menu bar icon (macOS).** The mono symbol, black on transparent, outlines
-  1.5 times as thick, derived by `uwu-icons` from `brand/uwumail-symbol-mono.svg`
-  (the tool centres the not quite square symbol in a square canvas).
-- **Generating the icons.** `pnpm --filter @uwumail/desktop icons` runs the
-  package's `uwu-icons --tray --mobile` and writes everything into
-  `src-tauri/icons`: `icon.ico`, the desktop PNGs, `tray.png`,
-  `tray-template.png`, the Store tiles, `icon.icns` and the iOS `AppIcon` set
-  (CI copies it over the Xcode template, `.github/workflows/ios.yml`). Android
-  keeps its adaptive icon as vector drawables with a monochrome layer for
-  themed icons (`gen/android/app/src/main/res/drawable/ic_launcher_*.xml`,
-  drawn by hand from the brand SVGs), so the script drops the PNG mipmaps
-  `uwu-icons` writes as well.
-- **Scenes** (`NyuScene`, 320 × 220): inbox zero, no search results, empty
-  folder, nothing selected, no preview, welcome, setup done,
-  message failed to load, offline, no account yet. `EmptyState` shows them at
-  240 px, or 150 px with `compact` (Pro layout, dialogs). New scenes reuse
-  `Nyu`, `Sticker` and the props in `scenes.tsx`, with a 6 px outline at
-  0.4 scale.
-- **Motion.** Nyu blinks in scenes, twitches its ears on hover, hops in the
-  sidebar logo when new mail arrives (not on every sync) and flies off from
-  the "sent" toast. Settings → Appearance → Animations (System / On / Off)
-  resolves to `<html data-motion="full|reduced">` in `lib/theme.ts`; with
-  `reduced`, all app animations collapse to 1 ms and Nyu stays still.
-- **Name.** Nyu only appears by name in the playful tone ("Hi! I'm Nyu").
-  The neutral tone keeps the pictures and says "UwUMail".
+## 语气 <a id="tone-of-voice"></a>
 
-## Tone of voice
+UUMail **默认俏皮**：颜文字、温暖的小玩笑、柔和的动画。设置 → 语气 → **中性**会替换文字，但不改变布局或颜色。
 
-UwUMail is **playful by default**: kaomoji, warm little jokes, soft animations.
-Settings → Tone → **Neutral** replaces the words, never the layout or colors.
+俏皮文案的规则：
 
-Rules for playful copy:
+1. **信息优先。** 玩笑绝不取代发生了什么或该做什么。例如："发送失败 (╥﹏╥) 服务器说密码有误。"——而不只是一个伤心的表情。
+2. **简短。** 每条消息最多一个颜文字，且绝不出现在对数据执行操作的按钮上（删除、发送）——这些按钮保持简单的动词。
+3. **友善。** 绝不取笑用户；应用可以自嘲。
+4. **两者并存。** 每个字符串都位于 `locales/<lang>/neutral.json` 中。俏皮版本位于 `locales/<lang>/playful.json` 中的同一键下，且是可选的——缺失的键回退到中性版本。一项测试确保德语和英语在两个文件中定义的键相同。
 
-1. **Information first.** The joke never replaces what happened or what to do.
-   "Couldn't send (╥﹏╥) The server said the password is wrong." — not just a
-   sad face.
-2. **Short.** One kaomoji at most per message, never in buttons that act on
-   data (Delete, Send) — those stay plain verbs.
-3. **Kind.** Never mock the user; the app laughs at itself.
-4. **Always both.** Every string lives in `locales/<lang>/neutral.json`. The
-   playful variant goes under the same key in `locales/<lang>/playful.json`
-   and is optional — missing keys fall back to neutral. A test makes sure
-   German and English define the same keys in both files.
-
-| Situation | Neutral | Playful |
+| 情境 | 中性 | 俏皮 |
 | --- | --- | --- |
-| Empty inbox | You're all caught up | Inbox zero! Time for tea (っ˘ω˘ς) |
-| Sent | Message sent | Off it goes ✉︎ ~ |
-| Offline | You're offline. Showing saved mail | No internet (・_・;) Showing what I saved for you |
-| Deleted | Moved to trash | Bye bye (｡•́︿•̀｡) |
+| 收件箱为空 | 你已全部处理完毕 | 收件箱清空！该喝茶啦 (っ˘ω˘ς) |
+| 已发送 | 邮件已发送 | 出发啦 ✉︎ ~ |
+| 离线 | 你已离线，正在显示已保存的邮件 | 没有网络 (・_・;) 正在显示我为你保存的内容 |
+| 已删除 | 已移入回收站 | 拜拜 (｡•́︿•̀｡) |
 
-German strings follow the same rules and use "du".
+德语文案遵循相同的规则，并使用"du"。

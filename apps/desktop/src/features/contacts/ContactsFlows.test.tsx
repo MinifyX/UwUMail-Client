@@ -46,7 +46,7 @@ const CONTACTS = [
     displayName: "Otto Beispiel",
     given: "Otto",
     surname: "Beispiel",
-    organization: "Nyu & Co",
+    organization: "SiaoU & Co",
     emails: [{ id: "e1", address: "otto@example.com", kind: "work" }],
     phones: [{ id: "p1", number: "+49 30 5550199", kind: "work" }],
   }),
@@ -84,7 +84,7 @@ const fake = {
   createContact: vi.fn(async () => "k3"),
   updateContact: vi.fn(async () => {}),
   deleteContact: vi.fn(async () => {}),
-  // Only the UwUMail account ("acc") sends birthday reminders.
+  // Only the UUMail account ("acc") sends birthday reminders.
   birthdayFeatures: vi.fn(async () => [
     { accountId: "acc", server: true, import: true },
     { accountId: "club", server: false, import: false },
@@ -140,7 +140,7 @@ describe("contacts flows", () => {
     );
     expect(within(list).getByText("Mina Sommer")).toBeTruthy();
 
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search contacts" }), { target: { value: "nyu" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search contacts" }), { target: { value: "siaou" } });
     await waitFor(() => expect(within(list).queryByText("Mina Sommer")).toBeNull());
     expect(within(list).getByText("Otto Beispiel")).toBeTruthy();
 
@@ -208,13 +208,18 @@ describe("contacts flows", () => {
     const dialog = await findDialog("Edit contact");
     await waitFor(() => expect(within(dialog).getByLabelText<HTMLSelectElement>("Address book").value).toBe("b1"));
     fireEvent.change(within(dialog).getByLabelText("Address book"), { target: { value: "b2" } });
-    fireEvent.change(within(dialog).getByLabelText("Company"), { target: { value: "Nyu & Co" } });
+    fireEvent.change(within(dialog).getByLabelText("Company"), { target: { value: "SiaoU & Co" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(fake.updateContact).toHaveBeenCalledTimes(1));
     expect(fake.updateContact).toHaveBeenCalledWith(
       "k1",
-      expect.objectContaining({ addressBookId: "b2", organization: "Nyu & Co", given: "Mina", birthdayChanged: false }),
+      expect.objectContaining({
+        addressBookId: "b2",
+        organization: "SiaoU & Co",
+        given: "Mina",
+        birthdayChanged: false,
+      }),
     );
   });
 
@@ -301,7 +306,7 @@ describe("contacts flows", () => {
     }
   });
 
-  it("offers reminders only where the UwUMail server sends them", async () => {
+  it("offers reminders only where the UUMail server sends them", async () => {
     renderContacts({ shell: false });
     act(() => useContactsUi.getState().openEditor({ contact: { ...CONTACTS[0]!, accountId: "club" } }));
     const dialog = await findDialog("Edit contact");

@@ -14,7 +14,7 @@ function menu(overrides: Partial<MailMenuState> = {}) {
 type Item = { id?: string; text?: string; accelerator?: string; enabled?: boolean; action?: () => void };
 
 function items(options = menu()) {
-  return macMenuSpec({ appName: "UwUMail", lang: "de", ...options }).flatMap((submenu) => submenu.items as Item[]);
+  return macMenuSpec({ appName: "UUMail", lang: "de", ...options }).flatMap((submenu) => submenu.items as Item[]);
 }
 
 describe("the macOS menu bar", () => {
@@ -36,7 +36,7 @@ describe("the macOS menu bar", () => {
     }
   });
 
-  it("offers an update check only where UwUMail updates itself, not in the App Store build", () => {
+  it("offers an update check only where UUMail updates itself, not in the App Store build", () => {
     const ids = (state: Partial<MailMenuState>) => items(menu(state)).map((item) => item.id);
     expect(ids({})).toContain("app.updates");
     expect(ids({ updates: false })).not.toContain("app.updates");

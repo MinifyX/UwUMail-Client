@@ -1,5 +1,5 @@
 /** The wrapper inside the mail root that is scaled; see buildDocument. */
-export const FIT_ID = "uwu-mail-fit";
+export const FIT_ID = "uumail-fit";
 
 /** Below this a fitted mail is unreadable anyway; it scrolls sideways instead. */
 const MIN_FIT = 0.25;
