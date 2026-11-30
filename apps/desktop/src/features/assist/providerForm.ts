@@ -116,7 +116,14 @@ export function providerProblems(
     const url = form.baseUrl.trim();
     if (!url) problems.baseUrl = "urlMissing";
     else {
-      const parsed = URL.canParse(url) ? new URL(url) : null;
+      // `URL.canParse` needs WebView 120+; older Android WebViews still in use throw here.
+      // A plain constructor in try/catch expresses the same check everywhere.
+      let parsed: URL | null = null;
+      try {
+        parsed = new URL(url);
+      } catch {
+        parsed = null;
+      }
       if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:") || !parsed.hostname) {
         problems.baseUrl = "urlScheme";
       } else if (parsed.username || parsed.password) problems.baseUrl = "urlLogin";
