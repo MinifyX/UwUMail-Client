@@ -1,0 +1,5 @@
+{
+  "de": "- Abwesenheitsnotizen (Out of Office) über JMAP VacationResponse: Zeitraum, Betreff und Antwort pro Postfach\n- Behoben: Öffentlicher Schlüssel wurde nicht importiert, wenn die Signatur von einem Signier-Unterschlüssel stammt (Debian DLA)",
+  "en": "- Out-of-office replies through JMAP VacationResponse: time range, subject and reply per mailbox\n- Fixed: public key import failed when a message was signed by a signing subkey (Debian DLA)",
+  "zh": "- 新增自动回复（外出）：通过 JMAP VacationResponse 按邮箱设置时间区间、主题和回复内容\n- 修复：DLA 等邮件由签名子密钥签署时，公钥导入失败的问题"
+}
