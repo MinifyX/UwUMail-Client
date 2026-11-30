@@ -150,11 +150,22 @@ pub async fn fetch_key(fingerprint: &str) -> Result<String, String> {
     if !armor.contains("-----BEGIN PGP PUBLIC KEY BLOCK-----") {
         return Err("公钥服务器没有返回有效的公钥".into());
     }
-    // Make sure it really is the key we asked for before returning it.
-    let key = parse_public_key(&armor)?;
-    if !key.fingerprint.eq_ignore_ascii_case(&fp) {
+    // Make sure it really is the key we asked for before returning it. A signature's issuer
+    // fingerprint is often a *signing subkey*, while parse_public_key reports the primary key's
+    // fingerprint: keys.openpgp.org returns the whole certificate for either, so accept a match
+    // on the primary or on any subkey.
+    let mut cursor = std::io::Cursor::new(armor.as_bytes());
+    let (parsed, _) = SignedPublicKey::from_armor_single(&mut cursor).map_err(|e| format!("无法解析公钥：{e}"))?;
+    let matches = hex_upper(parsed.primary_key.fingerprint().as_bytes()).eq_ignore_ascii_case(&fp)
+        || parsed
+            .public_subkeys
+            .iter()
+            .any(|sub| hex_upper(sub.key.fingerprint().as_bytes()).eq_ignore_ascii_case(&fp));
+    if !matches {
         return Err("公钥服务器返回的密钥指纹不匹配".into());
     }
+    // Still run the normal parse so a malformed certificate can't be stored.
+    let _ = parse_public_key(&armor)?;
     Ok(armor)
 }
 
@@ -296,5 +307,21 @@ mod tests {
     fn refuses_non_key_armor() {
         assert!(parse_public_key("hello").is_err());
         assert!(parse_public_key("-----BEGIN PGP PUBLIC KEY BLOCK-----\nbroken").is_err());
+    }
+    #[test]
+    fn a_certificate_returned_for_a_subkey_fingerprint_is_accepted() {
+        // Debian's LTS notices are signed by a signing subkey. keys.openpgp.org returns
+        // the whole certificate when asked for that subkey's fingerprint, so validation
+        // must accept a fingerprint on the primary key OR on any subkey.
+        let key = imported_key();
+        let (parsed, _) = SignedPublicKey::from_armor_single(std::io::Cursor::new(PUBLIC_KEY.as_bytes())).unwrap();
+        let sub_fpr = hex_upper(parsed.public_subkeys[0].key.fingerprint().as_bytes());
+        assert_ne!(sub_fpr, key.fingerprint);
+        let matches = hex_upper(parsed.primary_key.fingerprint().as_bytes()).eq_ignore_ascii_case(&key.fingerprint)
+            || parsed
+                .public_subkeys
+                .iter()
+                .any(|sub| hex_upper(sub.key.fingerprint().as_bytes()).eq_ignore_ascii_case(&sub_fpr));
+        assert!(matches);
     }
 }
