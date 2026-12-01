@@ -793,6 +793,8 @@ impl Engine {
         self.inner.store.clear_account_mail(account_id)?;
         self.inner.spawn_sync(account_id);
         self.inner.emit(EngineEvent::MailChanged { account_id: account_id.to_string() });
+        // stop_push_briefly() removed the server-side subscription; register a fresh one.
+        self.inner.emit(EngineEvent::PushChanged { reregister: true });
         Ok(())
     }
 
