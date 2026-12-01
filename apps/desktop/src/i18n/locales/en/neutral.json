@@ -2489,7 +2489,8 @@
   "uumailSignIn": {
     "hint": "The server doesn’t let {{name}} in any more. Sign in again with UUMail and this device gets a fresh app password.",
     "button": "Sign in again with UUMail",
-    "done": "{{email}} is signed in again."
+    "done": "{{email}} is signed in again.",
+    "hintAlways": "Changed your UUMail password? Sign in again with UUMail to give this device a fresh app password."
   },
   "markAllRead": {
     "view": "Mark all as read",

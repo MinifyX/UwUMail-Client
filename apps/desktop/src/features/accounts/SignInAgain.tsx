@@ -99,7 +99,7 @@ export function SignInAgainHint({
  * A password mailbox on a UUMail server whose login stopped working: signing in again with UUMail
  * in the browser gives this device a fresh app password, without typing one in.
  */
-export function UumailSignInAgainHint({ account }: { account: Account }) {
+export function UumailSignInAgainHint({ account, error = true }: { account: Account; error?: boolean }) {
   const { t } = useT();
   const client = useQueryClient();
   const { name, setName } = useAppPasswordName();
@@ -134,7 +134,7 @@ export function UumailSignInAgainHint({ account }: { account: Account }) {
     >
       <p className="flex items-start gap-2 text-[12.5px] break-words text-muted">
         <Icon icon={ICONS.signIn} size="xs" className="mt-0.5 shrink-0" />
-        {t("uumailSignIn.hint", { name: accountLabel(account) })}
+        {t(error ? "uumailSignIn.hint" : "uumailSignIn.hintAlways", { name: accountLabel(account) })}
       </p>
       <AppPasswordNameField value={name} onChange={setName} />
       <Button

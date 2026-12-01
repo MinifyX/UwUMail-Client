@@ -557,8 +557,8 @@ function Accounts() {
                   {t("settings.removeAccount")}
                 </Button>
               </div>
-              {account.auth === "password" && account.status.state === "error" && (
-                <UumailSignInAgainHint account={account} />
+              {account.auth === "password" && (
+                <UumailSignInAgainHint account={account} error={account.status.state === "error"} />
               )}
               {accounts.length > 1 && (
                 <div className="basis-full border-t border-hairline pt-2.5">

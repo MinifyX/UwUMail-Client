@@ -2489,7 +2489,8 @@
   "uumailSignIn": {
     "hint": "Der Server lässt {{name}} nicht mehr rein. Melde dich neu mit UUMail an, dann bekommt dieses Gerät ein frisches App-Passwort.",
     "button": "Mit UUMail neu anmelden",
-    "done": "{{email}} ist wieder angemeldet."
+    "done": "{{email}} ist wieder angemeldet.",
+    "hintAlways": "UUMail-Passwort geändert? Melde dich neu mit UUMail an, damit dieses Gerät ein frisches App-Passwort bekommt."
   },
   "markAllRead": {
     "view": "Alle als gelesen markieren",

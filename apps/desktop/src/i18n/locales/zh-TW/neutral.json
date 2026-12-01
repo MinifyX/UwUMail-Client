@@ -2489,7 +2489,8 @@
   "uumailSignIn": {
     "hint": "服务器已不再允许 {{name}} 登录。请使用 UUMail 重新登录，此设备将获得新的应用密码。",
     "button": "使用 UUMail 重新登录",
-    "done": "{{email}} 已重新登录。"
+    "done": "{{email}} 已重新登录。",
+    "hintAlways": "改過 UUMail 密碼？使用 UUMail 重新登入，為此裝置換發新的應用程式密碼。"
   },
   "markAllRead": {
     "view": "全部标为已读",
