@@ -55,10 +55,6 @@ jobs:
             id: linux-x64
             os: ubuntu-22.04
             targets: x86_64-unknown-linux-gnu
-          - name: Linux arm64
-            id: linux-arm64
-            os: ubuntu-22.04-arm
-            targets: aarch64-unknown-linux-gnu
     runs-on: ${{ matrix.os }}
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -66,7 +62,6 @@ jobs:
       # matrix.id here, so no build can set another one's digest whatever its steps write.
       digest_macos_universal: ${{ matrix.id == 'macos-universal' && steps.digest.outputs.digest || '' }}
       digest_linux_x64: ${{ matrix.id == 'linux-x64' && steps.digest.outputs.digest || '' }}
-      digest_linux_arm64: ${{ matrix.id == 'linux-arm64' && steps.digest.outputs.digest || '' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -152,8 +147,6 @@ jobs:
         include:
           - { os: ubuntu-22.04, arch: x64 }
           - { os: ubuntu-24.04, arch: x64 }
-          - { os: ubuntu-22.04-arm, arch: arm64 }
-          - { os: ubuntu-24.04-arm, arch: arm64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -220,12 +213,10 @@ jobs:
       matrix:
         include:
           - { name: x64, id: x64, os: windows-latest, target: x86_64-pc-windows-msvc }
-          - { name: on ARM, id: arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
     outputs:
       # Keyed by matrix.id, as for the other builds.
       digest_windows_x64: ${{ matrix.id == 'x64' && steps.digest.outputs.digest || '' }}
-      digest_windows_arm64: ${{ matrix.id == 'arm64' && steps.digest.outputs.digest || '' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -303,13 +294,10 @@ jobs:
       - env:
           MACOS_UNIVERSAL: ${{ needs.build.outputs.digest_macos_universal }}
           LINUX_X64: ${{ needs.build.outputs.digest_linux_x64 }}
-          LINUX_ARM64: ${{ needs.build.outputs.digest_linux_arm64 }}
           WINDOWS_X64: ${{ needs.windows.outputs.digest_windows_x64 }}
-          WINDOWS_ARM64: ${{ needs.windows.outputs.digest_windows_arm64 }}
         run: |
           printf '%s\n' "digest_macos_universal=$MACOS_UNIVERSAL" "digest_linux_x64=$LINUX_X64" \
-            "digest_linux_arm64=$LINUX_ARM64" "digest_windows_x64=$WINDOWS_X64" \
-            "digest_windows_arm64=$WINDOWS_ARM64" > desktop-digests.txt
+            "digest_windows_x64=$WINDOWS_X64" > desktop-digests.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-digests

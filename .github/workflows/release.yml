@@ -108,8 +108,8 @@ jobs:
                 exit 1
               fi
               gh run download "$id" --repo "$GITHUB_REPOSITORY" --name desktop-digests --dir digests
-              if [ "$(grep -cxE 'digest_(macos_universal|linux_x64|linux_arm64|windows_x64|windows_arm64)=[0-9a-f]{64}' digests/desktop-digests.txt)" != 5 ] \
-                || [ "$(sort -u digests/desktop-digests.txt | wc -l)" != 5 ]; then
+              if [ "$(grep -cxE 'digest_(macos_universal|linux_x64|windows_x64)=[0-9a-f]{64}' digests/desktop-digests.txt)" != 3 ] \
+                || [ "$(sort -u digests/desktop-digests.txt | wc -l)" != 3 ]; then
                 echo "::error::Unexpected desktop-digests.txt in run $id"
                 exit 1
               fi
