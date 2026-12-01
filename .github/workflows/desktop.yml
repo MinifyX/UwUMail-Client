@@ -144,20 +144,14 @@ jobs:
       - name: A desktop's basics
         run: |
           sudo apt-get update
-          # Graphics drivers never come inside an AppImage; every desktop has them.
-          sudo apt-get install -y xvfb dbus-x11 desktop-file-utils xdg-utils libegl1 libgl1 libgles2 libgl1-mesa-dri rpm
+          # Every desktop has graphics drivers; the .deb doesn't bring them along.
+          sudo apt-get install -y xvfb dbus-x11 desktop-file-utils xdg-utils libegl1 libgl1 libgles2 libgl1-mesa-dri
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: desktop-linux-${{ matrix.arch }}
           path: ${{ runner.temp }}
       - run: mkdir setup && tar -xf "$RUNNER_TEMP/desktop-linux-${{ matrix.arch }}.tar" -C setup
-      # The per-user setup only exists for x64, for the copies it installed before.
-      - name: Setup
-        if: matrix.arch == 'x64'
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
-        run: bash scripts/desktop-smoke.sh setup "$VERSION" smoke/setup
-      - name: Packages and portable folder
+      - name: The .deb
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: bash scripts/linux-packages-smoke.sh setup "$VERSION" smoke/packages
