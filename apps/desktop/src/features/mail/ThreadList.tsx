@@ -145,6 +145,10 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
     const ruleAccountId = single?.accountIds.find((id) => rulesAccounts.some((account) => account.id === id));
     const sourceMail = (thread: (typeof threads)[number]): RuleSourceMail => ({
       threadId: thread.id,
+      accountId:
+        thread.accountIds.find((id) => rulesAccounts.some((account) => account.id === id)) ??
+        thread.accountIds[0] ??
+        "",
       subject: thread.subject,
       from: thread.participants[0]?.email ?? "",
       keywords: thread.keywords ?? [],

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/uumail-core", "crates/uumail-android", "crates/uumail-ocr", "crates/uumail-tnef", "crates/uumail-labels", "apps/desktop/src-tauri", "apps/setup/src-tauri"]
 
 [workspace.package]
-version = "26.11.6"
+version = "26.12.1"
 edition = "2024"
 license = "GPL-3.0-only"
 repository = "https://github.com/LeisureLinux/UUMail-Client"

@@ -60,7 +60,9 @@ function CreateRuleForm({ request, onDone }: { request: CreateRuleRequest; onDon
     listId: "",
     keywords: mail.keywords ?? [],
   });
-  const matches = request.mails.filter((mail) => ruleMatchesMessage(rule, matchable(mail)));
+  // A rule belongs to one account: never touch mail from another one, even in a unified view.
+  const scoped = scopeToAccount(request.mails, request.accountId);
+  const matches = scoped.filter((mail) => ruleMatchesMessage(rule, matchable(mail)));
   const runnable = rule.actions.some((action) => action.type !== "forward") ? matches : [];
 
   const saveAndRun = async () => {
@@ -71,6 +73,7 @@ function CreateRuleForm({ request, onDone }: { request: CreateRuleRequest; onDon
       try {
         await applyActions(
           runnable.map((mail) => mail.threadId),
+          request.accountId,
           full,
           selection,
           client,
@@ -151,6 +154,11 @@ function CreateRuleForm({ request, onDone }: { request: CreateRuleRequest; onDon
   );
 }
 
+/** Only the rows of the account the rule belongs to may take part in a retroactive run. */
+export function scopeToAccount<T extends { accountId: string }>(mails: readonly T[], accountId: string): T[] {
+  return mails.filter((mail) => mail.accountId === accountId);
+}
+
 /** Start from the clicked mail: sender is the address, subject the whole line. */
 export function prefill(request: CreateRuleRequest): MailRule {
   const rule = newRule();
@@ -174,11 +182,12 @@ export function prefill(request: CreateRuleRequest): MailRule {
  */
 async function applyActions(
   threadIds: string[],
+  accountId: string,
   rule: MailRule,
   selection: ReturnType<typeof useSelectionActions>,
   client: ReturnType<typeof useQueryClient>,
 ): Promise<void> {
-  const messages: Message[] = await selection.messagesOf(threadIds);
+  const messages: Message[] = scopeToAccount(await selection.messagesOf(threadIds), accountId);
   if (messages.length === 0) return;
   const ids = messages.map((message) => message.id);
   for (const action of rule.actions) {

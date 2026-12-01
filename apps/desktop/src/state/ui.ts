@@ -72,6 +72,8 @@ export interface SnoozeRequest {
 /** One row of the current list, as far as a retroactive rule needs it. */
 export interface RuleSourceMail {
   threadId: string;
+  /** The account this row's mail belongs to; retroactive actions must stay on this account. */
+  accountId: string;
   subject: string;
   /** The sender of the conversation, best effort: the first participant. */
   from: string;
