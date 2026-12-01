@@ -114,6 +114,26 @@ describe("rulesToSieve", () => {
     );
   });
 
+  it("files into the server mailbox id when one is known, not the local folder id", () => {
+    // A JMAP account's Folder.path is the mailbox id; the local folder id means nothing to the server
+    // and the rule is dropped without an error.
+    const script = rulesToSieve(
+      set(
+        rule({
+          conditions: [{ field: "from", op: "endsWith", value: "@github.com" }],
+          actions: [{ type: "move", mailboxId: "9f1c2b4e-0000-4000-8000-000000000001", mailboxName: "i", remoteId: "i" }],
+          stop: true,
+        }),
+      ),
+    );
+    expect(body(script)).toContain('fileinto :mailboxid "i" "i";');
+    expect(body(script)).not.toContain("9f1c2b4e");
+    expect(JSON.parse(script.split("\n")[1]!.slice("# uumail-rules: ".length)).rules[0].actions[0]).toMatchObject({
+      mailboxId: "9f1c2b4e-0000-4000-8000-000000000001",
+      remoteId: "i",
+    });
+  });
+
   it("requires only the extensions that are used, and nothing for an empty set", () => {
     expect(body(rulesToSieve(emptyRuleSet()))).toBe("");
     expect(body(rulesToSieve(set(rule({ actions: [{ type: "flag" }] }))))).toMatch(/^require \["imap4flags"\];\n/);

@@ -98,9 +98,9 @@ export function RuleEditor({
   const newAction = (type: ActionType): RuleAction => {
     switch (type) {
       case "move":
-        return { type: "move", mailboxId: "", mailboxName: "" };
+        return { type: "move", mailboxId: "", mailboxName: "", remoteId: "" };
       case "trash":
-        return { type: "trash", mailboxId: trash?.id ?? "", mailboxName: trash?.path ?? "" };
+        return { type: "trash", mailboxId: trash?.id ?? "", mailboxName: trash?.path ?? "", remoteId: trash?.path ?? "" };
       case "forward":
         return { type: "forward", address: "", keepCopy: true };
       case "label": {
@@ -304,7 +304,14 @@ export function RuleEditor({
         accountId={accountId}
         onClose={() => setPicking(null)}
         onPick={(folder) => {
-          if (picking !== null) setAction(picking, { type: "move", mailboxId: folder.id, mailboxName: folder.path });
+          if (picking !== null)
+            setAction(picking, {
+              type: "move",
+              mailboxId: folder.id,
+              mailboxName: folder.path,
+              // The server needs its own mailbox id, which for a JMAP account is the folder path.
+              remoteId: folder.path,
+            });
           setPicking(null);
         }}
       />
@@ -329,8 +336,9 @@ function ActionRow({
 }) {
   const { t } = useT();
   const { data: folders = [] } = useFolders();
-  const folderLabel = (id: string, fallback: string) => {
-    const folder = folders.find((f) => f.id === id);
+  const folderLabel = (id: string, fallback: string, remoteId?: string) => {
+    // Rules read back from the server carry the mailbox id in `mailboxId`, so match on the path too.
+    const folder = folders.find((f) => f.id === id) ?? (remoteId ? folders.find((f) => f.id === remoteId) : undefined);
     if (!folder) return fallback;
     return folderDisplayPath(folder, folders, (f) => (f.role ? t(`folder.${f.role}`) : f.name));
   };
@@ -342,7 +350,9 @@ function ActionRow({
         {action.type === "move" && (
           <Button size="sm" icon={ICONS.move} onClick={onPickFolder} className="max-w-full min-w-0">
             <span className="truncate">
-              {action.mailboxId ? folderLabel(action.mailboxId, action.mailboxName) : t("rules.chooseFolder")}
+              {action.mailboxId
+                ? folderLabel(action.mailboxId, action.mailboxName, action.remoteId)
+                : t("rules.chooseFolder")}
             </span>
           </Button>
         )}

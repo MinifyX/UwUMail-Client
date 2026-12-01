@@ -37,11 +37,16 @@ export interface RuleCondition {
 }
 
 export type RuleAction =
-  /** `mailboxName` is the full path, "/"-separated. */
-  | { type: "move"; mailboxId: string; mailboxName: string }
+  /**
+   * `mailboxId` is the folder id the UI resolves against (`Folder.id`), `mailboxName` is what the
+   * user sees. `remoteId` is the *server* mailbox id: JMAP servers name mailboxes by id (a JMAP
+   * account's `Folder.path` **is** its mailbox id), and `fileinto :mailboxid` only accepts that.
+   * Emitting the local id instead makes the server drop the rule without an error.
+   */
+  | { type: "move"; mailboxId: string; mailboxName: string; remoteId?: string }
   | { type: "markRead" }
   | { type: "flag" }
-  | { type: "trash"; mailboxId: string; mailboxName: string }
+  | { type: "trash"; mailboxId: string; mailboxName: string; remoteId?: string }
   | { type: "forward"; address: string; keepCopy: boolean }
   /** Puts a label on: its keyword as a flag; `name` is only shown. */
   | { type: "label"; keyword: string; name: string };
@@ -279,7 +284,8 @@ function ruleToSieve(rule: MailRule): string {
   }
   for (const action of rule.actions) {
     if (action.type === "move" || action.type === "trash") {
-      lines.push(`fileinto :mailboxid ${quote(action.mailboxId)} ${quote(action.mailboxName)};`);
+      // The server files by its own mailbox id; a local folder id means nothing to it.
+      lines.push(`fileinto :mailboxid ${quote(action.remoteId || action.mailboxId)} ${quote(action.mailboxName)};`);
     }
   }
   if (rule.stop) lines.push("stop;");
@@ -304,7 +310,12 @@ function normalize(set: RuleSet): RuleSet {
         switch (action.type) {
           case "move":
           case "trash":
-            return { type: action.type, mailboxId: clean(action.mailboxId), mailboxName: clean(action.mailboxName) };
+            return {
+              type: action.type,
+              mailboxId: clean(action.mailboxId),
+              mailboxName: clean(action.mailboxName),
+              ...(action.remoteId ? { remoteId: clean(action.remoteId) } : {}),
+            };
           case "forward":
             return { type: "forward", address: clean(action.address), keepCopy: action.keepCopy };
           case "label":
@@ -359,7 +370,12 @@ function readAction(value: unknown): RuleAction | null {
     case "move":
     case "trash":
       return typeof value.mailboxId === "string" && typeof value.mailboxName === "string"
-        ? { type: value.type, mailboxId: value.mailboxId, mailboxName: value.mailboxName }
+        ? {
+            type: value.type,
+            mailboxId: value.mailboxId,
+            mailboxName: value.mailboxName,
+            ...(typeof value.remoteId === "string" && value.remoteId ? { remoteId: value.remoteId } : {}),
+          }
         : null;
     case "forward":
       return typeof value.address === "string" && typeof value.keepCopy === "boolean"

@@ -258,7 +258,9 @@ function RuleSummary({ accountId, rule }: { accountId: string; rule: MailRule })
   const actions = rule.actions
     .map((action) => {
       if (action.type === "move") {
-        const folder = folders.find((f) => f.id === action.mailboxId);
+        const folder = folders.find(
+          (f) => f.id === action.remoteId || f.id === action.mailboxId || f.path === action.mailboxId,
+        );
         const name = folder
           ? folderDisplayPath(folder, folders, (f) => (f.role ? t(`folder.${f.role}`) : f.name))
           : action.mailboxName;
