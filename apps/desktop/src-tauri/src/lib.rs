@@ -1494,6 +1494,7 @@ pub fn run() {
             create_contact_card,
             update_contact_card,
             delete_contact_card,
+            account::resync_account,
             account::server_account_features,
             account::masked_addresses,
             account::create_masked_address,

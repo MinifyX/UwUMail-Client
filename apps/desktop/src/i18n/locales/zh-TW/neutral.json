@@ -591,7 +591,10 @@
     "inUnifiedDesc": "其郵件會顯示在「所有信箱」的收件匣、未讀、已標示、草稿和已寄出中，並計入其數字標示。",
     "showHiddenFolders": "顯示隱藏的資料夾",
     "showHiddenFoldersDesc": "隱藏的資料夾會在側邊欄中以淡色顯示。",
-    "vacation": "自動回覆"
+    "vacation": "自動回覆",
+    "resyncAccount": "重新下載郵件",
+    "resyncConfirm": "刪除 {{email}} 的本機郵件快取並從伺服器重新下載全部郵件？伺服器上的資料不受影響；郵箱較大時可能需要一點時間。",
+    "resyncStarted": "正在重新下載 {{email}} …"
   },
   "theme": {
     "system": "系統",

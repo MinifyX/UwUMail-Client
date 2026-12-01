@@ -591,7 +591,10 @@
     "inUnifiedDesc": "Die Mails erscheinen in Posteingang, Ungelesen, Markiert, Entwürfe und Gesendet von „Alle Postfächer“ und zählen zu deren Zahlen.",
     "showHiddenFolders": "Ausgeblendete Ordner zeigen",
     "showHiddenFoldersDesc": "Ausgeblendete Ordner erscheinen abgeblendet in der Seitenleiste.",
-    "vacation": "Abwesenheitsnotiz"
+    "vacation": "Abwesenheitsnotiz",
+    "resyncAccount": "E-Mails neu laden",
+    "resyncConfirm": "Lokalen E-Mail-Cache von {{email}} löschen und alles erneut vom Server laden? Auf dem Server ändert sich nichts; bei großen Postfächern dauert es einen Moment.",
+    "resyncStarted": "{{email}} wird neu geladen …"
   },
   "theme": {
     "system": "System",

@@ -269,6 +269,8 @@ export interface Backend {
   signInAgain(accountId: string): Promise<Account>;
   /** Switches between IMAP/SMTP and JMAP; the mailbox syncs again from scratch. */
   setAccountProtocol(accountId: string, protocol: Protocol): Promise<Account>;
+  /** Drops the local mail cache and downloads everything again from the server. */
+  resyncAccount(accountId: string): Promise<void>;
   /** Renames a mailbox; an empty name calls it by its address again. */
   renameAccount(accountId: string, name: string): Promise<void>;
   /** What this computer is called (for naming its app password); null on phones and in the browser. */

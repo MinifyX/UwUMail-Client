@@ -124,6 +124,12 @@ pub fn rename_account(engine: State<'_, Engine>, account_id: String, name: Strin
     engine.rename_account(&account_id, &name)
 }
 
+/// Drops a mailbox's local mail cache and fetches everything again (e.g. after a server rebuild).
+#[tauri::command]
+pub async fn resync_account(engine: State<'_, Engine>, account_id: String) -> CommandResult<()> {
+    engine.resync_account(&account_id).await
+}
+
 /// Whether a password mailbox's server signs in with UUMail (for signing in again that way).
 #[tauri::command]
 pub async fn uumail_login_available(engine: State<'_, Engine>, account_id: String) -> CommandResult<bool> {

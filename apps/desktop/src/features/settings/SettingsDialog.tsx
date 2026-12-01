@@ -467,6 +467,7 @@ function Accounts() {
   const businessAccounts = useSettings((s) => s.businessAccounts);
   const setAccountWorkspace = useSettings((s) => s.setAccountWorkspace);
   const [switching, setSwitching] = useState<string | null>(null);
+  const [resyncing, setResyncing] = useState<string | null>(null);
   const openShared = useSharedMailboxes((s) => s.open);
   const order = useSettings((s) => s.accountsOrder);
   const unifiedHidden = useSettings((s) => s.unifiedHidden);
@@ -488,6 +489,20 @@ function Accounts() {
       toast(reason instanceof Error ? reason.message : String(reason), "error");
     } finally {
       setSwitching(null);
+    }
+  };
+
+  const resync = async (account: Account) => {
+    if (!window.confirm(t("settings.resyncConfirm", { email: account.email }))) return;
+    setResyncing(account.id);
+    try {
+      await backend().resyncAccount(account.id);
+      await client.invalidateQueries();
+      toast(t("settings.resyncStarted", { email: account.email }), "success");
+    } catch (reason) {
+      toast(reason instanceof Error ? reason.message : String(reason), "error");
+    } finally {
+      setResyncing(null);
     }
   };
 
@@ -553,6 +568,9 @@ function Accounts() {
                     {t("settings.protocolSwitchTo", { protocol: PROTOCOL_NAMES[other] })}
                   </Button>
                 )}
+                <Button size="sm" variant="ghost" busy={resyncing === account.id} onClick={() => void resync(account)}>
+                  {t("settings.resyncAccount")}
+                </Button>
                 <Button size="sm" variant="danger" onClick={() => openShared({ kind: "remove", account })}>
                   {t("settings.removeAccount")}
                 </Button>

@@ -769,6 +769,33 @@ impl Engine {
         }
     }
 
+    /// Drop this mailbox's local mail cache and fetch everything again from the server.
+    ///
+    /// Useful when a server was rebuilt: old rows then point at ids/blobs the server no longer has,
+    /// and an incremental sync won't fix them. The account, its password and its settings stay.
+    pub async fn resync_account(&self, account_id: &str) -> Result<()> {
+        if self.inner.store.account(account_id).is_err() {
+            return Err(Error::not_found("This mailbox no longer exists."));
+        }
+        self.stop_push_briefly(account_id).await;
+        let runtime = self.inner.accounts.lock().unwrap().remove(account_id);
+        if let Some(runtime) = runtime {
+            if let Some(task) = runtime.task {
+                task.abort();
+            }
+            if let Ok(mut session) = runtime.commands.try_lock()
+                && let Some(mut session) = session.take()
+            {
+                tokio::task::spawn(async move { session.logout().await });
+            }
+        }
+        self.remove_cached_attachments(account_id)?;
+        self.inner.store.clear_account_mail(account_id)?;
+        self.inner.spawn_sync(account_id);
+        self.inner.emit(EngineEvent::MailChanged { account_id: account_id.to_string() });
+        Ok(())
+    }
+
     pub fn list_folders(&self, account_id: Option<&str>) -> Result<Vec<Folder>> {
         self.inner.store.folders(account_id)
     }

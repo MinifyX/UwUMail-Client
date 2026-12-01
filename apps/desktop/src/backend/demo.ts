@@ -536,6 +536,10 @@ export class DemoBackend implements Backend {
     return structuredClone(account);
   }
 
+  async resyncAccount(_accountId: string): Promise<void> {
+    await wait(900);
+  }
+
   async setAccountProtocol(accountId: string, protocol: Protocol) {
     await wait(900);
     const account = this.accounts.find((a) => a.id === accountId);

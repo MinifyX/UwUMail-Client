@@ -434,6 +434,10 @@ export class TauriBackend implements Backend {
     return call<Account>("set_account_protocol", { accountId, protocol });
   }
 
+  resyncAccount(accountId: string) {
+    return call<void>("resync_account", { accountId });
+  }
+
   renameAccount(accountId: string, name: string) {
     return call<void>("rename_account", { accountId, name });
   }

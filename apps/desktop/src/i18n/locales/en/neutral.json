@@ -591,7 +591,10 @@
     "inUnifiedDesc": "Its mail shows in the inbox, unread, flagged, drafts and sent of All mailboxes and counts towards their badges.",
     "showHiddenFolders": "Show hidden folders",
     "showHiddenFoldersDesc": "Hidden folders show dimmed in the sidebar.",
-    "vacation": "Out of office"
+    "vacation": "Out of office",
+    "resyncAccount": "Re-download mail",
+    "resyncConfirm": "Delete {{email}}’s local mail cache and download everything again from the server? Nothing on the server is changed; this takes a moment for a large mailbox.",
+    "resyncStarted": "Re-downloading {{email}} …"
   },
   "theme": {
     "system": "System",
