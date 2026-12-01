@@ -1031,6 +1031,44 @@ impl Store {
             return Ok(None);
         }
 
+        // A rebuilt mail server gives every email a new id and blob. The old rows would still be
+        // here under their stale remote_id, with blobs the server no longer has (headers then fail
+        // to load). For JMAP mail the RFC Message-ID survives the rebuild, so adopt the old row:
+        // point it at the new remote id/blob and reindex it instead of inserting a duplicate.
+        if let (Some((remote_id, blob_id)), Some(message_id)) = (remote, &parsed.message_id) {
+            let old: Option<(String, i64)> = tx
+                .query_row(
+                    "SELECT id, rowid FROM messages WHERE account_id = ?1 AND message_id = ?2 AND remote_id IS NOT NULL LIMIT 1",
+                    params![account_id, message_id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?;
+            if let Some((old_id, old_rowid)) = old {
+                tx.execute("DELETE FROM messages_fts WHERE rowid = ?1", params![old_rowid])?;
+                tx.execute(
+                    "UPDATE messages SET folder_id = ?1, uid = ?2, remote_id = ?3, blob_id = ?4,
+                        size = ?5, has_body = ?6, body_html = ?7, body_text = ?8, snippet = ?9
+                     WHERE id = ?10",
+                    params![
+                        folder_id,
+                        uid,
+                        remote_id,
+                        blob_id,
+                        i64::try_from(size).unwrap_or(i64::MAX),
+                        parsed.has_body,
+                        parsed.html,
+                        parsed.text,
+                        parsed.snippet,
+                        old_id,
+                    ],
+                )?;
+                let from = parsed.from.clone().unwrap_or(Address { name: None, email: String::new() });
+                Self::index(&tx, old_rowid, parsed, &from)?;
+                tx.commit()?;
+                return Ok(Some(old_id));
+            }
+        }
+
         // A local IMAP move leaves a placeholder with a negative uid until the target folder syncs.
         if remote.is_none()
             && let Some(message_id) = &parsed.message_id
@@ -3084,6 +3122,41 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nPsst\r\n";
         store.clear_account_mail("acc").unwrap();
         assert!(store.sync_state("acc", "Email").unwrap().is_none());
         assert!(store.folders(Some("acc")).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_rebuilt_server_adopts_the_old_row_instead_of_duplicating_it() {
+        let (store, _, inbox, _) = store_with_account();
+        // Same RFC Message-ID, new server ids/blobs: what happens after an account is rebuilt.
+        let bytes = raw("a@x", "Rebuild", "leni@x.example", None, "Hallo", "Mon, 14 Sep 2026 09:00:00 +0000");
+        let parsed = parse(&bytes);
+        let flags = MessageFlags::default();
+        let first = store
+            .insert_jmap_message("acc", &inbox, "old-remote", "old-blob", flags, 42, None, &parsed)
+            .unwrap()
+            .unwrap();
+
+        let adopted = store
+            .insert_jmap_message("acc", &inbox, "new-remote", "new-blob", flags, 42, None, &parsed)
+            .unwrap()
+            .unwrap();
+        assert_eq!(adopted, first, "the existing row is updated, not replaced by a duplicate");
+
+        let location = store.locations(std::slice::from_ref(&first)).unwrap().pop().unwrap();
+        assert_eq!(
+            (location.remote_id.as_deref(), location.blob_id.as_deref()),
+            (Some("new-remote"), Some("new-blob")),
+            "the row now points at the blob the server actually has",
+        );
+        let count: i64 = store
+            .conn()
+            .query_row(
+                "SELECT count(*) FROM messages WHERE account_id = 'acc' AND message_id = ?1",
+                [parsed.message_id.as_deref().unwrap_or("")],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 1, "only one row for that Message-ID");
     }
 
     #[test]
