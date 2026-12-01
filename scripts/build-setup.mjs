@@ -206,28 +206,6 @@ const PACKAGE_CONFIG = {
 };
 
 /** How to start the portable folder; it sits next to AppRun. */
-const PORTABLE_LAUNCHER = `#!/bin/sh
-# Starts UUMail from this folder. AppRun finds the libraries next to itself, so it is started by
-# its real path, also when this script is reached through a link.
-here="$(dirname "$(readlink -f "$0")")"
-exec "$here/AppRun" "$@"
-`;
-
-const PORTABLE_README = `UUMail ${version}, portable
-
-Runs from this folder without installing anything. Start it with
-
-    ./UUMail/uumail
-
-(or ./UUMail/AppRun). The folder can live anywhere, a USB stick too; mail
-and settings are kept in your home folder like for an installed UUMail.
-
-This copy does not update itself. For updates, download the newest
-UUMail-linux-<x64|arm64>-portable.tar.gz again, or install the .deb/.rpm
-(or uumail-bin from the AUR), which update themselves:
-https://github.com/LeisureLinux/UUMail-Client/releases/latest
-`;
-
 function buildLinux() {
   const linux = LINUX_ARCHES[process.arch];
   if (!linux) throw new Error(`There's no UUMail for Linux on ${process.arch}.`);
@@ -235,76 +213,28 @@ function buildLinux() {
   const out = join(targetDir, "setup");
   mkdirSync(out, { recursive: true });
 
-  console.log(`\n▸ Building UUMail ${version} (AppImage)`);
+  // Only the .deb is published: no rpm, no AppImage setup, no portable folder.
+  console.log(`\n▸ Building the .deb`);
   rmSync(bundleRoot, { recursive: true, force: true });
-  exec("pnpm", ["--filter", "@uumail/desktop", "tauri", "build", "--bundles", "appimage"]);
-  const appImageDir = join(bundleRoot, "appimage");
-  const appImage = readdirSync(appImageDir).find((name) => name.endsWith(".AppImage"));
-  if (!appImage) throw new Error(`No AppImage in ${appImageDir}`);
-
-  // Unpacked, so the app runs without FUSE, for the setup and the portable folder alike.
-  console.log("\n▸ Unpacking the AppImage");
-  const work = join(out, "appdir");
-  rmSync(work, { recursive: true, force: true });
-  mkdirSync(work);
-  exec(join(appImageDir, appImage), ["--appimage-extract"], { cwd: work, stdio: ["ignore", "ignore", "inherit"] });
-  const appDir = join(work, "squashfs-root");
-  if (!existsSync(join(appDir, "AppRun"))) throw new Error(`The unpacked AppImage has no AppRun: ${appDir}`);
-
-  if (linux.arch === "x86_64") {
-    // Only for the copies the per-user setup installed before: they update through it.
-    console.log("\n▸ Packing it into the setup");
-    rmSync(appImageDir, { recursive: true, force: true });
-    exec("pnpm", ["--filter", "@uumail/setup", "tauri", "build", "--bundles", "appimage"], {
-      env: { UUMAIL_SETUP_PAYLOAD: appDir },
-    });
-    const setupImage = readdirSync(appImageDir).find((name) => name.endsWith(".AppImage"));
-    if (!setupImage) throw new Error(`No setup AppImage in ${appImageDir}`);
-    const setup = join(out, updateAsset("linux-x86_64"));
-    rmSync(setup, { force: true });
-    copyFileSync(join(appImageDir, setupImage), setup);
-    signForUpdater(setup, "linux-x86_64");
-  }
-
-  // One folder UUMail/ that runs in place. tar, not zip, so modes and links stay.
-  console.log("\n▸ Packing the portable folder");
-  const stage = join(out, "portable");
-  rmSync(stage, { recursive: true, force: true });
-  mkdirSync(stage);
-  exec("mv", [appDir, join(stage, "UUMail")]);
-  writeFileSync(join(stage, "UUMail", "uumail"), PORTABLE_LAUNCHER);
-  chmodSync(join(stage, "UUMail", "uumail"), 0o755);
-  writeFileSync(join(stage, "UUMail", "README.txt"), PORTABLE_README);
-  const portable = join(out, `UUMail-linux-${linux.label}-portable.tar.gz`);
-  rmSync(portable, { force: true });
-  exec("tar", ["--owner=0", "--group=0", "--numeric-owner", "-czf", portable, "-C", stage, "UUMail"]);
-  rmSync(stage, { recursive: true, force: true });
-  rmSync(work, { recursive: true, force: true });
-
-  console.log(`\n▸ Building the .deb and .rpm`);
   exec("pnpm", [
     "--filter",
     "@uumail/desktop",
     "tauri",
     "build",
     "--bundles",
-    "deb,rpm",
+    "deb",
     "--config",
     JSON.stringify(PACKAGE_CONFIG),
   ]);
-  const packages = [];
-  for (const kind of ["deb", "rpm"]) {
-    const dir = join(bundleRoot, kind);
-    const built = readdirSync(dir).filter((name) => name.endsWith(`.${kind}`));
-    if (built.length !== 1) throw new Error(`Expected one .${kind} in ${dir}, found: ${built.join(", ")}`);
-    const file = join(out, `UUMail-linux-${linux.label}.${kind}`);
-    rmSync(file, { force: true });
-    copyFileSync(join(dir, built[0]), file);
-    signForUpdater(file, `linux-${linux.arch}-${kind}`);
-    packages.push(file);
-  }
+  const dir = join(bundleRoot, "deb");
+  const built = readdirSync(dir).filter((name) => name.endsWith(".deb"));
+  if (built.length !== 1) throw new Error(`Expected one .deb in ${dir}, found: ${built.join(", ")}`);
+  const file = join(out, `UUMail-linux-${linux.label}.deb`);
+  rmSync(file, { force: true });
+  copyFileSync(join(dir, built[0]), file);
+  signForUpdater(file, `linux-${linux.arch}-deb`);
 
-  console.log(`\n✧ ${[...packages, portable].join("\n✧ ")}`);
+  console.log(`\n✧ ${file}`);
 }
 
 if (process.platform === "win32") buildWindows();

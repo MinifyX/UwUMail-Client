@@ -30,7 +30,7 @@ export const FEED_BRANCH = "updates";
  * `<os>-<arch>-<bundle>` first and then `<os>-<arch>`: a UUMail from the .deb or .rpm finds its
  * package, the one the setup installed (an unpacked AppImage on Linux) the setup.
  */
-export const PLATFORMS = ["windows-x86_64", "darwin-aarch64", "darwin-x86_64", "linux-x86_64", "linux-x86_64-deb"];
+export const PLATFORMS = ["windows-x86_64", "linux-x86_64-deb"];
 
 /** The release file each platform's updater downloads. Both Mac keys get the one universal program. */
 export const updateAsset = (platform) =>

@@ -18,12 +18,7 @@ import { APK_ASSET, PLATFORMS, signedName, updateAsset } from "./release-feeds.m
 
 /** The files each macOS and Linux build packs into its artifact (a tar), under their release names. */
 export const DESKTOP_BUILD_FILES = {
-  "desktop-macos-universal": ["UUMail-macos-universal.dmg", updateAsset("darwin-aarch64")],
-  "desktop-linux-x64": [
-    updateAsset("linux-x86_64-deb"),
-    "UUMail-linux-amd64-portable.tar.gz",
-    updateAsset("linux-x86_64"),
-  ],
+  "desktop-linux-x64": [updateAsset("linux-x86_64-deb")],
 };
 
 /** Every artifact a release takes files from, with the files each one carries. */

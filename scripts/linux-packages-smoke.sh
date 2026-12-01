@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Tries the Linux packages on a throwaway Ubuntu runner: installs the .deb system-wide with apt,
-# starts UUMail from it and removes it again; unpacks the portable folder and starts UUMail from
-# it. The per-user setup AppImage has
-# scripts/desktop-smoke.sh.
+# Tries the Linux .deb on a throwaway Ubuntu runner: installs it system-wide with apt, starts
+# UUMail from it and removes it again.
 #
 # Usage: scripts/linux-packages-smoke.sh <folder with the release files> <version> <evidence folder>
 #
-# Wants UUMail-linux-<amd64|arm64>.deb and -portable.tar.gz for this runner's processor.
+# Wants UUMail-linux-amd64.deb for this runner's processor.
 # Installs into /usr with sudo: only run it on a runner that is thrown away.
 set -euo pipefail
 
@@ -21,12 +19,10 @@ check() { if ! eval "$1"; then fail "$2"; fi; echo "  ✓ $2"; }
 
 case "$(uname -m)" in
   x86_64) label=amd64 deb_arch=amd64 ;;
-  aarch64) label=arm64 deb_arch=arm64 ;;
-  *) fail "No UUMail packages for $(uname -m)" ;;
+  *) fail "No UUMail package for $(uname -m)" ;;
 esac
 deb="$files/UUMail-linux-$label.deb"
-portable="$files/UUMail-linux-$label-portable.tar.gz"
-for file in "$deb" "$portable"; do test -f "$file" || fail "Missing $file"; done
+test -f "$deb" || fail "Missing $deb"
 
 # A home folder of our own for starting UUMail, so nothing of the runner's user is touched.
 export HOME="$(mktemp -d "${RUNNER_TEMP:-/tmp}/uumail-home.XXXXXX")"
@@ -75,18 +71,5 @@ step "The .deb comes off again"
 sudo apt-get remove -y uumail > "$evidence/apt-remove.log"
 check '[ ! -e /usr/bin/uumail-desktop ] && [ ! -e "$entry" ]' "UUMail is gone"
 
-step "The portable folder"
-check '[ -z "$(tar -tzf "$portable" | grep -v "^UUMail/")" ]' "everything is inside one folder UUMail/"
-mkdir "$HOME/portable"
-tar -xzf "$portable" -C "$HOME/portable"
-app="$HOME/portable/UUMail"
-check '[ -x "$app/AppRun" ] && [ -x "$app/uumail" ] && [ -f "$app/README.txt" ]' "AppRun, the uumail launcher and README.txt are there"
-check '[ -z "$(find "$app" -perm -o+w -not -type l)" ]' "nothing in it is writable for others"
-rm -rf "$data"
-still_running_after 25 "UUMail from the portable folder" "$evidence/portable-app.log" gui "$app/uumail"
-check 'running_from "$app/"' "UUMail runs from the folder"
-check '[ -d "$data" ]' "UUMail created its data folder"
-stop_from "$app/"
-
 echo
-echo "✧ The Linux packages work on $(uname -m)"
+echo "✧ The Linux package works on $(uname -m)"

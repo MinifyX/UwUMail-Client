@@ -9,8 +9,8 @@ import { afterEach, beforeEach, test } from "node:test";
 import { collectReleaseFiles, releaseArtifacts } from "./release-files.mjs";
 
 const VERSION = "1.2.3";
-/** What the signing job takes: Windows x64, macOS universal, Linux x64 .deb only. */
-const SIGNED = ["desktop-windows-x64", "desktop-macos-universal", "desktop-linux-x64"];
+/** What the signing job takes: Windows x64 and the Linux x64 .deb only. */
+const SIGNED = ["desktop-windows-x64", "desktop-linux-x64"];
 const DEB = "UUMail-linux-amd64.deb";
 
 let root;
@@ -54,9 +54,9 @@ test("a Linux build can't bring along a Windows setup", () => {
 });
 
 test("one build can't bring along another one's files or a signature", () => {
-  writeFileSync(join(unpacked, "desktop-macos-universal", DEB), "swapped");
+  writeFileSync(join(unpacked, "desktop-windows-x64", DEB), "swapped");
   assert.throws(() => collect(), /carries files it shouldn't/);
-  rmSync(join(unpacked, "desktop-macos-universal", DEB));
+  rmSync(join(unpacked, "desktop-windows-x64", DEB));
   writeFileSync(join(unpacked, "desktop-linux-x64", `UUMail-Setup-${VERSION}.exe.sig`), "forged");
   assert.throws(() => collect(), /carries files it shouldn't/);
 });

@@ -7,9 +7,8 @@ name: Release
 # Publishes a GitHub release here, every file under a stable name without the
 # version (so https://github.com/<repo>/releases/latest/download/<file> always
 # works), with
-#   - the Windows x64 setup, the universal macOS setup, and the Linux amd64 .deb,
-#     built and
-#     smoke-tested by the desktop workflow for the commit's push to main,
+#   - the Windows x64 setup and the Linux amd64 .deb, built and smoke-tested
+#     by the desktop workflow for the commit's push to main,
 #   - the files only the in-app updater downloads (UUMail-update-…),
 #   - the Android APK the Android workflow built, signed and smoke-tested for
 #     the push of this tag with the release key,
@@ -73,7 +72,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   desktop:
-    name: Release (Windows, macOS, Linux)
+    name: Release (Windows, Linux)
     needs: check
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -81,7 +80,6 @@ jobs:
       actions: read
     outputs:
       run_id: ${{ steps.wait.outputs.run_id }}
-      digest_macos_universal: ${{ steps.wait.outputs.digest_macos_universal }}
       digest_linux_x64: ${{ steps.wait.outputs.digest_linux_x64 }}
       digest_windows_x64: ${{ steps.wait.outputs.digest_windows_x64 }}
     steps:
@@ -108,8 +106,8 @@ jobs:
                 exit 1
               fi
               gh run download "$id" --repo "$GITHUB_REPOSITORY" --name desktop-digests --dir digests
-              if [ "$(grep -cxE 'digest_(macos_universal|linux_x64|windows_x64)=[0-9a-f]{64}' digests/desktop-digests.txt)" != 3 ] \
-                || [ "$(sort -u digests/desktop-digests.txt | wc -l)" != 3 ]; then
+              if [ "$(grep -cxE 'digest_(linux_x64|windows_x64)=[0-9a-f]{64}' digests/desktop-digests.txt)" != 2 ] \
+                || [ "$(sort -u digests/desktop-digests.txt | wc -l)" != 2 ]; then
                 echo "::error::Unexpected desktop-digests.txt in run $id"
                 exit 1
               fi
@@ -158,12 +156,6 @@ jobs:
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: desktop-macos-universal
-          path: ${{ runner.temp }}/desktop/desktop-macos-universal
-          run-id: ${{ needs.desktop.outputs.run_id }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
           name: desktop-linux-x64
           path: ${{ runner.temp }}/desktop/desktop-linux-x64
           run-id: ${{ needs.desktop.outputs.run_id }}
@@ -174,24 +166,22 @@ jobs:
       - name: Check that no job replaced another one's artifact
         env:
           WINDOWS_X64: ${{ needs.desktop.outputs.digest_windows_x64 }}
-          MACOS_UNIVERSAL: ${{ needs.desktop.outputs.digest_macos_universal }}
           LINUX_X64: ${{ needs.desktop.outputs.digest_linux_x64 }}
         run: |
           node scripts/artifact-digest.mjs --check "$WINDOWS_X64" "$RUNNER_TEMP/unpacked/desktop-windows-x64"
-          node scripts/artifact-digest.mjs --check "$MACOS_UNIVERSAL" "$RUNNER_TEMP/desktop/desktop-macos-universal"
           node scripts/artifact-digest.mjs --check "$LINUX_X64" "$RUNNER_TEMP/desktop/desktop-linux-x64"
       - name: Take each build's own files
         run: |
-          for build in desktop-macos-universal desktop-linux-x64; do
+          for build in desktop-linux-x64; do
             mkdir "$RUNNER_TEMP/unpacked/$build"
             tar -xf "$RUNNER_TEMP/desktop/$build/$build.tar" -C "$RUNNER_TEMP/unpacked/$build"
           done
           mkdir files
           node scripts/release-files.mjs "$RUNNER_TEMP/unpacked" files "$VERSION" \
-            desktop-windows-x64 desktop-macos-universal desktop-linux-x64
+            desktop-windows-x64 desktop-linux-x64
           ls -la files
       # Each update file as a copy under the versioned name installed apps expect in the signature
-      # (the universal Mac program twice, once per name), which leaves <versioned name>.sig behind.
+      # which leaves <versioned name>.sig behind.
       - name: Sign
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -322,12 +312,6 @@ jobs:
           path: ${{ runner.temp }}/unpacked/release-android
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: desktop-macos-universal
-          path: ${{ runner.temp }}/desktop/desktop-macos-universal
-          run-id: ${{ needs.desktop.outputs.run_id }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
           name: desktop-linux-x64
           path: ${{ runner.temp }}/desktop/desktop-linux-x64
           run-id: ${{ needs.desktop.outputs.run_id }}
@@ -337,25 +321,23 @@ jobs:
       - name: Check that no job replaced another one's artifact
         env:
           WINDOWS_X64: ${{ needs.desktop.outputs.digest_windows_x64 }}
-          MACOS_UNIVERSAL: ${{ needs.desktop.outputs.digest_macos_universal }}
           LINUX_X64: ${{ needs.desktop.outputs.digest_linux_x64 }}
           SIGNATURES: ${{ needs.sign.outputs.digest }}
           ANDROID: ${{ needs.android.outputs.digest }}
         run: |
           node scripts/artifact-digest.mjs --check "$WINDOWS_X64" "$RUNNER_TEMP/unpacked/desktop-windows-x64"
-          node scripts/artifact-digest.mjs --check "$MACOS_UNIVERSAL" "$RUNNER_TEMP/desktop/desktop-macos-universal"
           node scripts/artifact-digest.mjs --check "$LINUX_X64" "$RUNNER_TEMP/desktop/desktop-linux-x64"
           node scripts/artifact-digest.mjs --check "$SIGNATURES" "$RUNNER_TEMP/unpacked/release-signatures"
           node scripts/artifact-digest.mjs --check "$ANDROID" "$RUNNER_TEMP/unpacked/release-android"
       - name: Take each artifact's own files
         run: |
-          for build in desktop-macos-universal desktop-linux-x64; do
+          for build in desktop-linux-x64; do
             mkdir "$RUNNER_TEMP/unpacked/$build"
             tar -xf "$RUNNER_TEMP/desktop/$build/$build.tar" -C "$RUNNER_TEMP/unpacked/$build"
           done
           mkdir files
           node scripts/release-files.mjs "$RUNNER_TEMP/unpacked" files "$VERSION" \
-            desktop-windows-x64 desktop-macos-universal desktop-linux-x64 \
+            desktop-windows-x64 desktop-linux-x64 \
             release-signatures release-android
           ls -la files
       # Once more right before publishing, on top of the digest: the certificate is what counts.
@@ -375,12 +357,8 @@ jobs:
         run: |
           files=(
             UUMail-windows-x64-setup.exe
-            UUMail-macos-universal.dmg
             UUMail-linux-amd64.deb
             UUMail-android.apk
-            # 仅用于应用内更新。
-            UUMail-update-macos-universal
-            UUMail-update-linux-x64.AppImage
           )
           # Checksums for everyone who downloads a file by hand.
           (cd files && sha256sum "${files[@]}" > SHA256SUMS.txt)
@@ -393,16 +371,10 @@ jobs:
           | 系统 | 文件 |
           | --- | --- |
           | Windows (x64) | `UUMail-windows-x64-setup.exe` |
-          | macOS（Intel 与 Apple 芯片） | `UUMail-macos-universal.dmg` |
           | Ubuntu / Debian (amd64) | `UUMail-linux-amd64.deb` |
           | Android | `UUMail-android.apk` |
 
-          **macOS：** UUMail 没有 Apple 开发者签名，macOS 首次启动会拦截安装程序。打开一次后，
-          前往 *系统设置 → 隐私与安全性 → 仍要打开*。
-
           **Linux：** `.deb` 会自行更新（会询问管理员密码）。
-
-          `UUMail-update-…` 文件仅供 UUMail 内置更新器使用，你无需下载。
 
           `SHA256SUMS.txt` 列出了每个文件的校验和。
           EOF

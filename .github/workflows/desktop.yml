@@ -1,16 +1,12 @@
 name: Desktop setups
 
-# Builds UUMail for macOS (one universal setup for Apple chip and Intel),
-# Windows (x64 and ARM, each natively on its own runner) and Linux (x64 and
-# arm64, natively too: .deb, .rpm, portable folder, and on x64 the per-user
-# setup AppImage that older installs update through), then tries each on a real
-# runner. Every push to main builds all of them; the release workflow publishes
-# what the push of the tagged commit built. scripts/desktop-smoke.sh puts the setups through their paces in a
-# throwaway home folder: install, start UUMail, update over the running app,
-# refuse an older version, uninstall; the universal Mac setup on both an Apple
-# chip and an Intel Mac. scripts/linux-packages-smoke.sh installs the .deb,
-# starts UUMail from it and from the portable folder, and checks the .rpm. The
-# Windows setups go through the same with scripts/windows-smoke.ps1.
+# Builds UUMail for Windows (x64) and Linux (amd64 .deb), then tries each on a
+# real runner. Every push to main builds both; the release workflow publishes
+# what the push of the tagged commit built. scripts/windows-smoke.ps1 puts the
+# Windows setup through its paces in a throwaway home folder: install, start
+# UUMail, update over the running app, refuse an older version, uninstall.
+# scripts/linux-packages-smoke.sh installs the .deb, starts UUMail from it and
+# removes it again.
 #
 # Caches: each build restores the Rust cache main saved last; only pushes to main
 # save one (pull requests and tags only read), so the repository's 10 GB hold one
@@ -44,13 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: macOS universal
-            id: macos-universal
-            os: macos-15
-            # Tauri builds both and joins them into one universal app.
-            targets: aarch64-apple-darwin,x86_64-apple-darwin
-          # The oldest supported Ubuntu, so the packages run on newer systems too. arm64 is built
-          # natively on GitHub's ARM runner.
+          # The oldest supported Ubuntu, so the package runs on newer systems too.
           - name: Linux x64
             id: linux-x64
             os: ubuntu-22.04
@@ -60,7 +50,6 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       # One output per build: the others leave theirs empty, which doesn't overwrite it. Keyed by
       # matrix.id here, so no build can set another one's digest whatever its steps write.
-      digest_macos_universal: ${{ matrix.id == 'macos-universal' && steps.digest.outputs.digest || '' }}
       digest_linux_x64: ${{ matrix.id == 'linux-x64' && steps.digest.outputs.digest || '' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -180,31 +169,6 @@ jobs:
           if-no-files-found: ignore
           path: smoke/
 
-  # The universal setup was tried on an Apple chip right after the build; this tries it on Intel.
-  macos-intel-smoke:
-    name: Smoke test (macOS Intel)
-    needs: build
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: desktop-macos-universal
-          path: ${{ runner.temp }}
-      - run: mkdir setup && tar -xf "$RUNNER_TEMP/desktop-macos-universal.tar" -C setup
-      - run: bash scripts/desktop-smoke.sh setup "$VERSION" smoke
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
-        with:
-          name: desktop-smoke-macos-intel
-          retention-days: 7
-          if-no-files-found: ignore
-          path: smoke/
-
   # Windows x64 and Windows on ARM, each built natively on its own runner and tried there.
   windows:
     name: Build and smoke test (Windows ${{ matrix.name }})
@@ -288,16 +252,14 @@ jobs:
   # replace the artifact, and an artifact of this name that is already there fails the upload.
   digests:
     name: Digests for the release
-    needs: [build, linux-smoke, macos-intel-smoke, windows]
+    needs: [build, linux-smoke, windows]
     runs-on: ubuntu-latest
     steps:
       - env:
-          MACOS_UNIVERSAL: ${{ needs.build.outputs.digest_macos_universal }}
           LINUX_X64: ${{ needs.build.outputs.digest_linux_x64 }}
           WINDOWS_X64: ${{ needs.windows.outputs.digest_windows_x64 }}
         run: |
-          printf '%s\n' "digest_macos_universal=$MACOS_UNIVERSAL" "digest_linux_x64=$LINUX_X64" \
-            "digest_windows_x64=$WINDOWS_X64" > desktop-digests.txt
+          printf '%s\n' "digest_linux_x64=$LINUX_X64" "digest_windows_x64=$WINDOWS_X64" > desktop-digests.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-digests
