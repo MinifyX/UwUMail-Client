@@ -1,0 +1,5 @@
+{
+  "de": "- Behoben: Eine per Rechtsklick erstellte Regel ersetzte versehentlich alle zuvor gespeicherten Regeln. Neue Regeln werden jetzt angehängt; bestehende Regeln bleiben erhalten.\n- Als zusätzliche Sicherheit wird das Erstellen einer Regel verweigert, wenn auf dem Server ein fremdes Skript Regeln verwaltet.",
+  "en": "- Fixed: a rule created from the right-click menu replaced all previously saved rules. New rules are now appended, so existing rules are kept.\n- As a safety net, creating a rule is refused when an unrelated script manages rules on the server.",
+  "zh": "- 修复：右键创建的规则会覆盖服务器上已有的全部规则。现在改为追加保存，已有规则不再丢失。\n- 增加保护：当服务器上有其它脚本在管理规则时，拒绝在此创建规则，避免覆盖。"
+}

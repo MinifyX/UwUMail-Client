@@ -71,7 +71,11 @@ function CreateRuleForm({ request, onDone }: { request: CreateRuleRequest; onDon
       toast(t("ruleFromMail.loading"), "error");
       return;
     }
-    if (current?.kind !== "rules" || (query.data?.otherActive ?? null) !== null) return;
+    if (query.isError || current?.kind !== "rules") {
+      toast(t("ruleFromMail.loadFailed"), "error");
+      return;
+    }
+    if ((query.data?.otherActive ?? null) !== null) return;
     const full: MailRule = { ...rule, enabled: true };
     // Append to the rules already on the server. Replacing the whole set here would silently
     // delete every rule the person made in Settings (or in an earlier right-click).

@@ -2779,6 +2779,7 @@
     "applied": "Applied to {{count}} messages.",
     "applyFailed": "The rule was saved, but applying it failed: {{reason}}",
     "conflict": "This mailbox already has a rule script that UUMail does not manage (or another script is filtering mail). Creating a rule here would overwrite it — please remove or adopt that script in Settings → Rules first.",
-    "loading": "The existing rules are still loading. Try saving in a moment."
+    "loading": "The existing rules are still loading. Try saving in a moment.",
+    "loadFailed": "The existing rules could not be loaded, so nothing was saved. Please try again."
   }
 }
