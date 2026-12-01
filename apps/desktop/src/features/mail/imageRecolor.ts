@@ -7,10 +7,11 @@
 // turns light, colors keep their hue. Photos stay as they are.
 //
 // The image is split into connected areas of light paper and of ink. Ink that
-// is small or thin (letters, lines, icons) turns light. Paper turns dark where
-// it reaches the image's edge or surrounds such ink. Large solid shapes, photos
-// and light text on colored buttons stay as they are. A few linear passes over
-// the pixels, colors are cached: a typical newsletter image takes milliseconds.
+// is small or thin (letters, lines, icons) or black/dark gray turns light.
+// Paper turns dark where it reaches the image's edge or surrounds such ink.
+// Large colored shapes, photos and light text on colored buttons stay as they
+// are. A few linear passes over the pixels, colors are cached: a typical
+// newsletter image takes milliseconds.
 
 import { darkenBackground, fromOklch, lightenText, toOklch } from "./darkMode";
 import type { Rgba } from "./darkMode";
@@ -29,6 +30,8 @@ const SMALL_INK_MIN = 1500;
 const THIN_INK = 0.3;
 /** Lightness of ink after recoloring, like `lightenText` makes dark text. */
 const INK_LIGHTNESS = 0.94;
+/** Neutral ink darker than this (OKLCH lightness) can't be read on dark paper, however large. */
+const DARK_INK = 0.5;
 
 export type ImageVerdict =
   /** The pixels were recolored in place. */
@@ -109,6 +112,12 @@ function photoTiles(data: Uint8ClampedArray, width: number, height: number): Uin
   return photo;
 }
 
+/** Black or dark gray: what `recolor` flips to light ink. */
+function darkNeutral(r: number, g: number, b: number): boolean {
+  const o = toOklch({ r, g, b, a: 1 });
+  return o.c < 0.035 && o.l < DARK_INK;
+}
+
 const LIGHT = 1;
 const RECOLOR = 2;
 
@@ -172,7 +181,7 @@ export function recolorMask(data: Uint8ClampedArray, width: number, height: numb
     return tail;
   };
 
-  // Small or thin ink is text or line art; the rest is shapes and photos.
+  // Small or thin ink is text or line art; the rest is shapes and photos, of which black ones turn.
   const small = Math.max(SMALL_INK_MIN, total * SMALL_INK);
   const inkTurns: boolean[] = [false];
   for (let p = 0; p < total; p += 1) {
@@ -184,6 +193,10 @@ export function recolorMask(data: Uint8ClampedArray, width: number, height: numb
       let right = 0;
       let top = height;
       let bottom = 0;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let inPhoto = 0;
       for (let k = 0; k < area; k += 1) {
         const q = queue[k]!;
         const x = q % width;
@@ -192,8 +205,16 @@ export function recolorMask(data: Uint8ClampedArray, width: number, height: numb
         if (x > right) right = x;
         if (y < top) top = y;
         if (y > bottom) bottom = y;
+        r += data[q << 2]!;
+        g += data[(q << 2) + 1]!;
+        b += data[(q << 2) + 2]!;
+        inPhoto += photo[((y / TILE) | 0) * cols + ((x / TILE) | 0)]!;
       }
-      turns = area <= (right - left + 1) * (bottom - top + 1) * THIN_INK;
+      turns =
+        area <= (right - left + 1) * (bottom - top + 1) * THIN_INK ||
+        // Black and dark gray shapes (a bold letter in a logo, a black box) would vanish on dark
+        // paper; colored shapes and photos keep their look.
+        (inPhoto * 2 < area && darkNeutral(r / area, g / area, b / area));
     }
     inkTurns.push(turns);
   }
