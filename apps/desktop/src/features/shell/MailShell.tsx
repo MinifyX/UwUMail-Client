@@ -25,6 +25,7 @@ import { LabelPicker } from "../labels/LabelPicker";
 import { MailboxNav } from "../mail/MailboxNav";
 import { scrollReader, wantsTextSelectAll } from "../mail/readerKeys";
 import { MoveDialog } from "../mail/MoveDialog";
+import { CreateRuleDialog } from "../rules/CreateRuleDialog";
 import { useSnoozeRunner } from "../mail/snooze";
 import { SnoozeDialog } from "../mail/SnoozeDialog";
 import { MobileShell } from "../mobile/MobileShell";
@@ -325,6 +326,7 @@ export function MailShell() {
       <MoveDialog />
       <SnoozeDialog />
       <LabelPicker />
+      <CreateRuleDialog />
     </div>
   );
 }

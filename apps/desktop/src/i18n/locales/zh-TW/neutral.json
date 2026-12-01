@@ -2766,5 +2766,17 @@
     "badRange": "開始時間必須早於結束時間。",
     "saved": "自動回覆已儲存。",
     "failed": "儲存失敗：{{reason}}"
+  },
+  "ruleFromMail": {
+    "title": "根據這則郵件建立規則",
+    "menu": "建立規則…",
+    "unsupported": "這個信箱的伺服器不支援規則，無法為它儲存規則。",
+    "retroactive": "同時套用到已有的郵件",
+    "retroactiveDesc": "對目前資料夾中符合的 {{count}} 則郵件執行一次。",
+    "confirm": "現在就把「{{name}}」套用到目前資料夾裡已有的 {{count}} 則郵件嗎？",
+    "confirmHint": "這會真正移動、標記或為這些郵件加上標籤；只處理目前清單裡已載入的郵件，舊郵件不會執行轉寄。",
+    "forwardOnly": "這條規則只有轉寄動作，舊郵件會略過；它仍會對新郵件生效。",
+    "applied": "已套用到 {{count}} 則郵件。",
+    "applyFailed": "規則已儲存，但套用失敗：{{reason}}"
   }
 }

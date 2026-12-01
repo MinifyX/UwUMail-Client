@@ -2766,5 +2766,17 @@
     "badRange": "开始时间必须早于结束时间。",
     "saved": "自动回复已保存。",
     "failed": "保存失败：{{reason}}"
+  },
+  "ruleFromMail": {
+    "title": "根据这封邮件创建规则",
+    "menu": "创建规则…",
+    "unsupported": "这个邮箱的服务器不支持规则，无法为它保存规则。",
+    "retroactive": "同时应用到已有的邮件",
+    "retroactiveDesc": "对当前文件夹中匹配的 {{count}} 封邮件执行一次。",
+    "confirm": "现在就把「{{name}}」应用到当前文件夹里已有的 {{count}} 封邮件吗？",
+    "confirmHint": "这会真正移动、标记或给这些邮件加标签；只处理当前列表里已加载的邮件，旧邮件不会执行转发。",
+    "forwardOnly": "这条规则只有转发动作，旧邮件会跳过；它仍会对新邮件生效。",
+    "applied": "已应用到 {{count}} 封邮件。",
+    "applyFailed": "规则已保存，但应用失败：{{reason}}"
   }
 }

@@ -4,6 +4,7 @@ import {
   isForwardAddress,
   newRule,
   parseRulesScript,
+  ruleMatchesMessage,
   rulesToSieve,
   validateRule,
   type MailRule,
@@ -376,5 +377,56 @@ describe("isForwardAddress", () => {
 describe("newRule", () => {
   it("hands out a fresh id every time", () => {
     expect(newRule().id).not.toBe(newRule().id);
+  });
+});
+
+describe("ruleMatchesMessage (retroactive run)", () => {
+  const message = {
+    from: ["sender@example.com"],
+    to: ["me@freelamp.com"],
+    cc: [],
+    subject: "Invoice 1234 is ready",
+    listId: "",
+    keywords: ["invoices"],
+  };
+  const match = (conditions: MailRule["conditions"], match: MailRule["match"] = "all") =>
+    ruleMatchesMessage(rule({ conditions, match }), message);
+
+  it("matches sender and subject with the same operations as Sieve", () => {
+    expect(match([{ field: "from", op: "is", value: "sender@example.com" }])).toBe(true);
+    expect(match([{ field: "from", op: "is", value: "SENDER@example.com" }])).toBe(true);
+    expect(match([{ field: "from", op: "isNot", value: "other@example.com" }])).toBe(true);
+    expect(match([{ field: "from", op: "contains", value: "example.com" }])).toBe(true);
+    expect(match([{ field: "subject", op: "startsWith", value: "invoice" }])).toBe(true);
+    expect(match([{ field: "subject", op: "endsWith", value: "ready" }])).toBe(true);
+    expect(match([{ field: "subject", op: "notContains", value: "spam" }])).toBe(true);
+    expect(match([{ field: "subject", op: "contains", value: "missing" }])).toBe(false);
+  });
+
+  it("honours match-any and disabled rules", () => {
+    expect(
+      match(
+        [
+          { field: "from", op: "is", value: "nobody@example.com" },
+          { field: "subject", op: "contains", value: "Invoice" },
+        ],
+        "any",
+      ),
+    ).toBe(true);
+    expect(
+      ruleMatchesMessage(
+        rule({ enabled: false, conditions: [{ field: "from", op: "is", value: "sender@example.com" }] }),
+        message,
+      ),
+    ).toBe(false);
+  });
+
+  it("matches a label keyword for rules that use one", () => {
+    expect(match([{ field: "label", op: "is", value: "invoices" }])).toBe(true);
+    expect(match([{ field: "label", op: "isNot", value: "invoices" }])).toBe(false);
+  });
+
+  it("an empty condition set matches every message", () => {
+    expect(match([])).toBe(true);
   });
 });

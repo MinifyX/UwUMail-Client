@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { Button, Field, IconButton, ICONS, Menu, Segmented, Select, TextInput, Toggle } from "@uwusuite/design";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useT } from "@/i18n";
 import { useFolders } from "@/lib/queries";
 import {
@@ -11,6 +11,7 @@ import {
   type MailRule,
   type RuleAction,
   type RuleCondition,
+  type RuleField,
   type RuleProblem,
 } from "@/lib/sieveRules";
 import type { AssistLabel } from "@/backend/types";
@@ -27,13 +28,27 @@ interface RuleEditorProps {
   onCancel: () => void;
   /** Tells whether there is unsaved input. */
   onDirty?: (dirty: boolean) => void;
+  /** Extra controls above the Cancel/Save row, e.g. the retroactive-run option. */
+  extraBeforeActions?: ReactNode;
+  /** Restrict which condition fields are offered (e.g. sender/subject when building from a mail). */
+  fields?: readonly RuleField[];
 }
 
 type ActionType = RuleAction["type"];
 const ACTION_TYPES: ActionType[] = ["move", "trash", "markRead", "flag", "label", "forward"];
 
 /** Name, conditions and actions of one rule. Problems show once saving was tried. */
-export function RuleEditor({ accountId, rule, isNew, busy, onSave, onCancel, onDirty }: RuleEditorProps) {
+export function RuleEditor({
+  accountId,
+  rule,
+  isNew,
+  busy,
+  onSave,
+  onCancel,
+  onDirty,
+  extraBeforeActions,
+  fields = RULE_FIELDS,
+}: RuleEditorProps) {
   const { t } = useT();
   const { data: folders = [] } = useFolders();
   const { data: labels = [] } = useAccountLabels(accountId);
@@ -69,8 +84,10 @@ export function RuleEditor({ accountId, rule, isNew, busy, onSave, onCancel, onD
         : !present.has(type),
   );
   // Only the fields there is something for: labels where the account has some (or a rule asks for one).
-  const fields = RULE_FIELDS.filter(
-    (field) => field !== "label" || labels.length > 0 || draft.conditions.some((c) => c.field === "label"),
+  const shownFields = RULE_FIELDS.filter(
+    (field) =>
+      fields.includes(field) &&
+      (field !== "label" || labels.length > 0 || draft.conditions.some((c) => c.field === "label")),
   );
   const changeField = (index: number, field: RuleCondition["field"]) => {
     const before = draft.conditions[index]!;
@@ -149,7 +166,7 @@ export function RuleEditor({ accountId, rule, isNew, busy, onSave, onCancel, onD
                   onChange={(event) => changeField(index, event.target.value as RuleCondition["field"])}
                   className="w-full sm:w-40 sm:shrink-0"
                 >
-                  {fields.map((field) => (
+                  {shownFields.map((field) => (
                     <option key={field} value={field}>
                       {/* `rules.field.label` names the select itself. */}
                       {field === "label" ? t("rules.field.hasLabel") : t(`rules.field.${field}`)}
@@ -272,6 +289,7 @@ export function RuleEditor({ accountId, rule, isNew, busy, onSave, onCancel, onD
         description={t("rules.stopDesc")}
       />
 
+      {extraBeforeActions}
       <div className="flex justify-end gap-2 border-t border-hairline pt-4">
         <Button variant="ghost" onClick={onCancel}>
           {t("common.cancel")}

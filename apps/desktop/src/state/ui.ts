@@ -69,6 +69,24 @@ export interface SnoozeRequest {
   onSnoozed?: () => void;
 }
 
+/** One row of the current list, as far as a retroactive rule needs it. */
+export interface RuleSourceMail {
+  threadId: string;
+  subject: string;
+  /** The sender of the conversation, best effort: the first participant. */
+  from: string;
+  keywords: string[];
+}
+
+/** A right-clicked message that a new rule should be built from. */
+export interface CreateRuleRequest {
+  accountId: string;
+  /** The right-clicked mail, to prefill the condition. */
+  source: RuleSourceMail;
+  /** Every loaded row of the current folder, for the optional retroactive run. */
+  mails: RuleSourceMail[];
+}
+
 export type SettingsSection =
   | "appearance"
   | "mail"
@@ -115,6 +133,8 @@ interface UiState {
   /** The label chip the list is filtered by, if any. */
   labelFilter: LabelChoice | null;
   labeling: LabelRequest | null;
+  /** A right-clicked mail to build a rule from; opens the create-rule dialog. */
+  creatingRule: CreateRuleRequest | null;
 
   setSection: (section: AppSection) => void;
   /** Also switches back to the mail. */
@@ -147,6 +167,8 @@ interface UiState {
   setLabelFilter: (choice: LabelChoice | null) => void;
   openLabeling: (request: LabelRequest) => void;
   closeLabeling: () => void;
+  openCreateRule: (request: CreateRuleRequest) => void;
+  closeCreateRule: () => void;
 }
 
 export const useUi = create<UiState>()((set, get) => ({
@@ -171,6 +193,7 @@ export const useUi = create<UiState>()((set, get) => ({
   snoozing: null,
   labelFilter: null,
   labeling: null,
+  creatingRule: null,
 
   setSection: (section) => set({ section, folderDrawerOpen: false, paletteOpen: false }),
   setView: (view) =>
@@ -237,4 +260,6 @@ export const useUi = create<UiState>()((set, get) => ({
     }),
   openLabeling: (request) => set({ labeling: request.threadIds.length > 0 ? request : null }),
   closeLabeling: () => set({ labeling: null }),
+  openCreateRule: (request) => set({ creatingRule: request }),
+  closeCreateRule: () => set({ creatingRule: null }),
 }));

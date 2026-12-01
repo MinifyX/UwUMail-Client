@@ -2766,5 +2766,17 @@
     "badRange": "Der Anfang muss vor dem Ende liegen.",
     "saved": "Abwesenheitsnotiz gespeichert.",
     "failed": "Speichern fehlgeschlagen: {{reason}}"
+  },
+  "ruleFromMail": {
+    "title": "Regel aus dieser Nachricht erstellen",
+    "menu": "Regel erstellen…",
+    "unsupported": "Dieses Postfach unterstützt keine Regeln auf dem Server, daher kann dafür keine Regel gespeichert werden.",
+    "retroactive": "Auch auf bereits vorhandene Nachrichten anwenden",
+    "retroactiveDesc": "Einmal auf die {{count}} passenden Nachrichten in diesem Ordner anwenden.",
+    "confirm": "„{{name}}“ jetzt auf {{count}} Nachrichten in diesem Ordner anwenden?",
+    "confirmHint": "Diese Nachrichten werden wirklich verschoben, markiert oder beschriftet. Erfasst werden nur die in dieser Liste geladenen Nachrichten; Weiterleitung wird für alte Nachrichten übersprungen.",
+    "forwardOnly": "Diese Regel leitet nur weiter; das wird für alte Nachrichten übersprungen. Für neue Nachrichten gilt sie trotzdem.",
+    "applied": "Auf {{count}} Nachrichten angewendet.",
+    "applyFailed": "Die Regel wurde gespeichert, aber das Anwenden schlug fehl: {{reason}}"
   }
 }

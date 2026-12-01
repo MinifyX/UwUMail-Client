@@ -16,6 +16,8 @@ import {
 } from "@/lib/queries";
 import { canEmpty, useFolderEdit } from "@/state/folderEdit";
 import { useBackupSearch, useBackupsFor } from "../backups/BackupSearch";
+import { useMailRulesAccounts } from "../rules/useMailRules";
+import type { RuleSourceMail } from "@/state/ui";
 import { groupByDay } from "@/lib/dayGroups";
 import { groupByLabel, labelGroups, labelRef, splitLabelSearch, type LabelEntry } from "@/lib/labelFilter";
 import { useSettings } from "@/state/settings";
@@ -79,6 +81,7 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
   const checked = useUi((s) => s.checkedThreadIds);
   const setChecked = useUi((s) => s.setCheckedThreadIds);
   const selection = useSelectionActions();
+  const { data: rulesAccounts = [] } = useMailRulesAccounts();
   // Where a Shift+click range starts, and where Shift+↑/↓ last got to.
   const cursor = useUi((s) => s.selectionCursor);
   const setAnchor = useUi((s) => s.setSelectionAnchor);
@@ -137,9 +140,31 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
     const rows = threads.filter((thread) => threadIds.includes(thread.id));
     const unread = rows.some((thread) => thread.unreadCount > 0);
     const done = () => setChecked([]);
+    // A rule comes from one mail; the folder it belongs to must be one the server can store rules on.
+    const single = rows.length === 1 ? rows[0]! : null;
+    const ruleAccountId = single?.accountIds.find((id) => rulesAccounts.some((account) => account.id === id));
+    const sourceMail = (thread: (typeof threads)[number]): RuleSourceMail => ({
+      threadId: thread.id,
+      subject: thread.subject,
+      from: thread.participants[0]?.email ?? "",
+      keywords: thread.keywords ?? [],
+    });
     return [
       ...(labelEntries.length > 0 || labelsLoaded
         ? [{ label: t("labels.pick"), onSelect: () => useUi.getState().openLabeling({ threadIds }) }]
+        : []),
+      ...(single && ruleAccountId
+        ? [
+            {
+              label: t("ruleFromMail.menu"),
+              onSelect: () =>
+                useUi.getState().openCreateRule({
+                  accountId: ruleAccountId,
+                  source: sourceMail(single),
+                  mails: threads.map(sourceMail),
+                }),
+            },
+          ]
         : []),
       { label: t("reader.archive"), onSelect: () => void selection.archive(threadIds).then(done) },
       {

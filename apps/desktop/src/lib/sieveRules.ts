@@ -137,6 +137,68 @@ export function isForwardAddress(address: string): boolean {
   return trimmed.length <= 254 && /^[^\s@"\\<>(),;:[\]]+@[^\s@"\\<>(),;:[\]]+\.[^\s@"\\<>(),;:[\]]+$/.test(trimmed);
 }
 
+/**
+ * The fields a stored message can be matched against when a rule is run on mail already here.
+ * Addresses are bare emails (like Sieve's `:address :all`); headers keep their display text.
+ */
+export interface MatchableMessage {
+  from: string[];
+  to: string[];
+  cc: string[];
+  subject: string;
+  listId: string;
+  keywords: string[];
+}
+
+function conditionMatches(condition: RuleCondition, message: MatchableMessage): boolean {
+  const value = condition.value.trim().toLowerCase();
+  if (!value) return false;
+  if (condition.field === "label") {
+    const has = message.keywords.some((keyword) => keyword.toLowerCase() === value);
+    return condition.op === "isNot" ? !has : has;
+  }
+  const fields =
+    condition.field === "from"
+      ? message.from
+      : condition.field === "to"
+        ? message.to
+        : condition.field === "cc"
+          ? message.cc
+          : condition.field === "toOrCc"
+            ? [...message.to, ...message.cc]
+            : condition.field === "subject"
+              ? [message.subject]
+              : [message.listId];
+  const hit = fields.some((field) => {
+    const text = field.toLowerCase();
+    switch (condition.op) {
+      case "contains":
+      case "notContains":
+        return text.includes(value);
+      case "is":
+      case "isNot":
+        return text === value;
+      case "startsWith":
+        return text.startsWith(value);
+      case "endsWith":
+        return text.endsWith(value);
+    }
+  });
+  return condition.op === "notContains" || condition.op === "isNot" ? !hit : hit;
+}
+
+/**
+ * Whether a rule matches a message already in the mailbox (used for Retroactive "Run now" in the
+ * client). Mirrors `test()` closely enough for the fields a stored message exposes; the server's
+ * Sieve stays authoritative for new mail.
+ */
+export function ruleMatchesMessage(rule: MailRule, message: MatchableMessage): boolean {
+  if (!rule.enabled) return false;
+  if (rule.conditions.length === 0) return true;
+  const results = rule.conditions.map((condition) => conditionMatches(condition, message));
+  return rule.match === "any" ? results.some(Boolean) : results.every(Boolean);
+}
+
 export function validateRule(rule: MailRule): RuleProblem[] {
   const problems: RuleProblem[] = [];
   if (!clean(rule.name).trim()) problems.push({ kind: "noName" });
