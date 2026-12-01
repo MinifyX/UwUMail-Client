@@ -2777,6 +2777,8 @@
     "confirmHint": "Diese Nachrichten werden wirklich verschoben, markiert oder beschriftet. Erfasst werden nur die in dieser Liste geladenen Nachrichten; Weiterleitung wird für alte Nachrichten übersprungen.",
     "forwardOnly": "Diese Regel leitet nur weiter; das wird für alte Nachrichten übersprungen. Für neue Nachrichten gilt sie trotzdem.",
     "applied": "Auf {{count}} Nachrichten angewendet.",
-    "applyFailed": "Die Regel wurde gespeichert, aber das Anwenden schlug fehl: {{reason}}"
+    "applyFailed": "Die Regel wurde gespeichert, aber das Anwenden schlug fehl: {{reason}}",
+    "conflict": "Für dieses Postfach existiert bereits ein Regelwerk, das UUMail nicht verwaltet (oder ein anderes Skript filtert die Nachrichten). Eine Regel hier zu erstellen würde es überschreiben — bitte entferne oder übernehme das Skript zuerst unter Einstellungen → Regeln.",
+    "loading": "Die vorhandenen Regeln werden noch geladen. Bitte in einem Moment erneut speichern."
   }
 }

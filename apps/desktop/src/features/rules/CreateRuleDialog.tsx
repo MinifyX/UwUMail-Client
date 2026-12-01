@@ -45,7 +45,7 @@ function CreateRuleForm({ request, onDone }: { request: CreateRuleRequest; onDon
   const client = useQueryClient();
   const { data: accounts = [] } = useMailRulesAccounts();
   const account = accounts.find((account) => account.id === request.accountId);
-  const { save, saving } = useMailRules(request.accountId);
+  const { query, save, saving } = useMailRules(request.accountId);
   const selection = useSelectionActions();
   const [stage, setStage] = useState<Stage>("edit");
   const [retroactive, setRetroactive] = useState(true);
@@ -66,8 +66,16 @@ function CreateRuleForm({ request, onDone }: { request: CreateRuleRequest; onDon
   const runnable = rule.actions.some((action) => action.type !== "forward") ? matches : [];
 
   const saveAndRun = async () => {
+    const current = query.data?.parsed;
+    if (query.isPending) {
+      toast(t("ruleFromMail.loading"), "error");
+      return;
+    }
+    if (current?.kind !== "rules" || (query.data?.otherActive ?? null) !== null) return;
     const full: MailRule = { ...rule, enabled: true };
-    const next: RuleSet = { v: 1, rules: [full] };
+    // Append to the rules already on the server. Replacing the whole set here would silently
+    // delete every rule the person made in Settings (or in an earlier right-click).
+    const next = appendRule(current.set, full);
     if (!(await save(next))) return;
     if (retroactive && runnable.length > 0) {
       try {
@@ -94,6 +102,22 @@ function CreateRuleForm({ request, onDone }: { request: CreateRuleRequest; onDon
     return (
       <div className="flex flex-col gap-3 px-6 py-4">
         <p className="text-[13.5px] text-muted">{t("ruleFromMail.unsupported")}</p>
+        <div className="flex justify-end">
+          <Button variant="ghost" onClick={onDone}>
+            {t("common.close")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Never replace a script UUMail doesn't manage (or one another app currently filters with).
+  const parsed = query.data?.parsed;
+  const blocked = parsed?.kind === "foreign" || (query.data?.otherActive ?? null) !== null;
+  if (blocked) {
+    return (
+      <div className="flex flex-col gap-3 px-6 py-4">
+        <p className="text-[13.5px] text-muted">{t("ruleFromMail.conflict")}</p>
         <div className="flex justify-end">
           <Button variant="ghost" onClick={onDone}>
             {t("common.close")}
@@ -152,6 +176,11 @@ function CreateRuleForm({ request, onDone }: { request: CreateRuleRequest; onDon
       />
     </div>
   );
+}
+
+/** Add a new rule to the set already on the server; never replace the existing rules. */
+export function appendRule(set: RuleSet, rule: MailRule): RuleSet {
+  return { v: 1, rules: [...set.rules, rule] };
 }
 
 /** Only the rows of the account the rule belongs to may take part in a retroactive run. */

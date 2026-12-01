@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type CreateRuleRequest } from "@/state/ui";
-import { prefill, scopeToAccount } from "./CreateRuleDialog";
+import type { MailRule, RuleSet } from "@/lib/sieveRules";
+import { appendRule, prefill, scopeToAccount } from "./CreateRuleDialog";
 
 const request = (source: Partial<CreateRuleRequest["source"]> = {}): CreateRuleRequest => ({
   accountId: "acc",
@@ -36,6 +37,29 @@ describe("prefill a rule from a right-clicked mail", () => {
   it("keeps the editor's default condition when the mail has neither", () => {
     const rule = prefill(request({ from: "", subject: "" }));
     expect(rule.conditions).toEqual([{ field: "from", op: "contains", value: "" }]);
+  });
+});
+
+describe("appendRule (never overwrite existing rules)", () => {
+  const existing: MailRule = {
+    id: "old",
+    name: "Old rule",
+    enabled: true,
+    match: "all",
+    conditions: [{ field: "from", op: "contains", value: "old@example.com" }],
+    actions: [{ type: "flag" }],
+    stop: false,
+  };
+  const added: MailRule = { ...existing, id: "new", name: "New rule" };
+
+  it("keeps every existing rule and adds the new one at the end", () => {
+    const set: RuleSet = { v: 1, rules: [existing] };
+    expect(appendRule(set, added).rules.map((rule) => rule.id)).toEqual(["old", "new"]);
+    expect(set.rules).toHaveLength(1); // original not mutated
+  });
+
+  it("starts from an empty set when the server has no script yet", () => {
+    expect(appendRule({ v: 1, rules: [] }, added).rules).toEqual([added]);
   });
 });
 
