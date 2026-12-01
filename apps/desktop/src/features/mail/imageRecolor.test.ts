@@ -101,7 +101,7 @@ describe("recolorPixels", () => {
     expect(dark[3]).toBe(0);
   });
 
-  it("keeps light text on a colored button and large shapes as they are", () => {
+  it("keeps light text on a colored button and large colored shapes as they are", () => {
     const GREEN: [number, number, number, number] = [5, 206, 120, 255];
     const paint: Paint = (x, y) => {
       if (x >= 20 && x < 120 && y >= 20 && y < 60) return y >= 36 && y < 40 && x >= 40 && x < 100 ? WHITE : GREEN;
@@ -113,10 +113,26 @@ describe("recolorPixels", () => {
     const at = (x: number, y: number) => Array.from(data.slice((y * 256 + x) * 4, (y * 256 + x) * 4 + 4));
     expect(at(50, 37)).toEqual(WHITE);
     expect(at(25, 25)).toEqual(GREEN);
-    expect(at(190, 70)).toEqual(BLACK);
+    // A large black shape would vanish on dark paper, so it turns like text.
+    expect(contrast(pixel(data, 256, 190, 70), DARK_SURFACE)).toBeGreaterThan(7);
     // The line of text and the paper around everything turn.
     expect(contrast(pixel(data, 256, 50, 80), DARK_SURFACE)).toBeGreaterThan(7);
     expect(contrast(pixel(data, 256, 10, 10), DARK_SURFACE)).toBeLessThan(1.2);
+  });
+
+  it("flips a bold black letter in a cut-out logo and keeps the red ones", () => {
+    // Like the nutella logo: a large solid black "n" next to red letters, on transparency.
+    const RED: [number, number, number, number] = [210, 10, 20, 255];
+    const paint: Paint = (x, y) => {
+      if (y < 10 || y >= 70) return [0, 0, 0, 0];
+      if (x >= 10 && x < 60) return BLACK;
+      if (x >= 70 && x < 230) return RED;
+      return [0, 0, 0, 0];
+    };
+    const data = image(240, 80, paint);
+    expect(recolorPixels(data, 240, 80, DARK_SURFACE)).toBe("recolored");
+    expect(contrast(pixel(data, 240, 30, 40), DARK_SURFACE)).toBeGreaterThan(7);
+    expect(Array.from(data.slice((40 * 240 + 100) * 4, (40 * 240 + 100) * 4 + 4))).toEqual(RED);
   });
 
   it("skips tiny images", () => {
