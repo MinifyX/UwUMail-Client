@@ -974,6 +974,31 @@ impl Engine {
         let before = self.inner.store.flag_state(message_ids)?;
         self.inner.store.apply_flag_change(message_ids, change)?;
         self.inner.emit_changed(&locations);
+        // Local mail has no server: mirror the flag change into the vault index and
+        // keep it out of the JMAP/IMAP push loops below.
+        let local_ids: Vec<String> =
+            locations.iter().filter(|l| crate::local::is_local(&l.account_id)).map(|l| l.id.clone()).collect();
+        if !local_ids.is_empty() {
+            let mut guard = self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(store) = guard.as_mut() {
+                for id in &local_ids {
+                    if let Some(seen) = change.seen {
+                        let _ = store.index().execute(
+                            "UPDATE messages SET seen=? WHERE source_id=? OR id=?",
+                            rusqlite::params![seen as i32, id, id],
+                        );
+                    }
+                    if let Some(flagged) = change.flagged {
+                        let _ = store.index().execute(
+                            "UPDATE messages SET flagged=? WHERE source_id=? OR id=?",
+                            rusqlite::params![flagged as i32, id, id],
+                        );
+                    }
+                }
+                let _ = store.save();
+            }
+            locations.retain(|l| !crate::local::is_local(&l.account_id));
+        }
         let mut pushed: HashSet<String> = HashSet::new();
         let result: Result<()> = async {
             self.inner.resolve_placeholders(&mut locations).await?;
@@ -1996,8 +2021,13 @@ impl Inner {
         Ok(())
     }
 
-    /// The complete message from the server.
+    /// The complete message from the server, or from the encrypted vault for local mail.
     async fn raw_message(&self, location: &MessageLocation) -> Result<Vec<u8>> {
+        if crate::local::is_local(&location.account_id) {
+            let guard = self.local_vault.lock().unwrap_or_else(|e| e.into_inner());
+            let store = guard.as_ref().ok_or_else(|| Error::auth("The local vault is locked."))?;
+            return store.get_raw(location.uid as u64).map_err(|e| Error::new(ErrorCode::Internal, e.to_string()));
+        }
         if let Some(blob) = &location.blob_id {
             let client = self.jmap_client(&location.account_id).await?;
             return client.download(blob, "message.eml", "message/rfc822").await;

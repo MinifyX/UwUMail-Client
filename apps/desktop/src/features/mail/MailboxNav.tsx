@@ -149,21 +149,26 @@ function folderMenuItems(
       onSelect: () => setFolderListed("hiddenFolders", ref, !place.hidden),
     });
   }
-  items.push("separator", {
-    label: t("folders.newInside"),
-    onSelect: () => edit.open({ kind: "create", accountId: folder.accountId, parent: folder }),
-  });
-  if (!folder.role) {
-    items.push(
-      { label: t("folders.rename"), onSelect: () => edit.open({ kind: "rename", folder }) },
-      { label: t("folders.delete"), danger: true, onSelect: () => edit.open({ kind: "delete", folder }) },
-    );
-  }
-  if (canEmpty(folder)) {
-    items.push({
-      label: folder.role === "junk" ? t("folders.emptyJunk") : t("folders.emptyTrash"),
-      onSelect: () => edit.open({ kind: "empty", folder }),
+  // Local folders are managed from the encrypted vault; server-side folder
+  // operations would try to open an IMAP session to a mailbox that has no server.
+  const isLocal = folder.accountId === "__local__";
+  if (!isLocal) {
+    items.push("separator", {
+      label: t("folders.newInside"),
+      onSelect: () => edit.open({ kind: "create", accountId: folder.accountId, parent: folder }),
     });
+    if (!folder.role) {
+      items.push(
+        { label: t("folders.rename"), onSelect: () => edit.open({ kind: "rename", folder }) },
+        { label: t("folders.delete"), danger: true, onSelect: () => edit.open({ kind: "delete", folder }) },
+      );
+    }
+    if (canEmpty(folder)) {
+      items.push({
+        label: folder.role === "junk" ? t("folders.emptyJunk") : t("folders.emptyTrash"),
+        onSelect: () => edit.open({ kind: "empty", folder }),
+      });
+    }
   }
   return items;
 }
