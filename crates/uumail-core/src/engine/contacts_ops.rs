@@ -719,7 +719,11 @@ impl Engine {
                         let moved = target_url
                             .join(&name)
                             .map_err(|_| Error::internal("The contact's address couldn't be built."))?;
-                        carddav::put_card(&client, &moved, &text, None).await?;
+                        // A retry after a lost answer finds the copy already there (same name, same
+                        // card UID); then only the source is left to delete.
+                        if !super::calendar_ops::dav_copy_present(&client, &moved, &text, "UID", "text/vcard").await? {
+                            carddav::put_card(&client, &moved, &text, None).await?;
+                        }
                         dav::delete(&client, &read.url, read.etag.as_deref()).await?;
                     }
                 }

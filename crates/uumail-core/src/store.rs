@@ -246,6 +246,18 @@ CREATE TABLE pgp_keys (
     created_at INTEGER NOT NULL
 );
 "#,
+    r#"
+-- The reply status this device last sent the organizer for an event, so a retried
+-- accept/decline/tentative doesn't send a second REPLY mail.
+CREATE TABLE invitation_replies (
+    account_id TEXT NOT NULL,
+    uid TEXT NOT NULL,
+    participant TEXT NOT NULL,
+    status TEXT NOT NULL,
+    sent_at INTEGER NOT NULL,
+    PRIMARY KEY (account_id, uid, participant)
+);
+"#,
 ];
 
 /// What this device remembers about one calendar.

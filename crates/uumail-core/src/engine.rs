@@ -2233,7 +2233,17 @@ impl Inner {
         if !to_move.is_empty() {
             let client = self.jmap_client(account_id).await?;
             jmap_sync::move_emails(&client, &remote_ids(to_move), &target.path).await?;
-            self.store.set_folder(&local_ids(to_move), &target.id)?;
+            let ids = local_ids(to_move);
+            if let Err(error) = self.store.set_folder(&ids, &target.id) {
+                // The server has moved the mail; only our copy still says the old folder. A row
+                // that keeps the old folder would make the next move skip this mail (`move_to`
+                // filters by `folder_id`) and stay wrong for good. Drop it and let the next sync
+                // put it back where the server has it.
+                if let Err(drop_error) = self.store.delete_messages(&ids) {
+                    tracing::warn!("Couldn't update or drop moved mail after a JMAP move: {drop_error}");
+                }
+                return Err(error);
+            }
         }
         self.wake(account_id);
         Ok(())

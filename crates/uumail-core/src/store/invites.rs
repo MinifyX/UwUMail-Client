@@ -73,6 +73,37 @@ impl Store {
             .optional()?
             .is_some())
     }
+
+    /// The PARTSTAT this device last told the organizer, if it did.
+    pub fn invitation_reply(&self, account_id: &str, uid: &str, participant: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT status FROM invitation_replies WHERE account_id = ?1 AND uid = ?2 AND participant = ?3",
+                params![account_id, uid, participant],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Remembers the PARTSTAT just told to the organizer, so a retry of the same answer doesn't
+    /// send the REPLY a second time.
+    pub fn set_invitation_reply(
+        &self,
+        account_id: &str,
+        uid: &str,
+        participant: &str,
+        status: &str,
+        now: i64,
+    ) -> Result<()> {
+        self.conn().execute(
+            "INSERT INTO invitation_replies (account_id, uid, participant, status, sent_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (account_id, uid, participant) DO UPDATE SET status = excluded.status, sent_at = excluded.sent_at",
+            params![account_id, uid, participant, status, now],
+        )?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -111,5 +142,44 @@ mod tests {
         assert!(store.local_invite("b", "u1").unwrap().is_none());
         store.delete_account("a").unwrap();
         assert!(!store.has_local_invites("a").unwrap(), "they go with their mailbox");
+    }
+
+    #[test]
+    fn remembers_the_answer_told_to_the_organizer() {
+        let store = Store::open_in_memory().unwrap();
+        let server = ServerSettings { host: "mail.example.com".into(), port: 993, security: Security::Tls };
+        store
+            .insert_account(&AccountRecord {
+                id: "a".into(),
+                name: "A".into(),
+                email: "mini@example.com".into(),
+                display_name: "Mini".into(),
+                color: AccountColor::Sky,
+                auth: AuthKind::Password,
+                username: "mini".into(),
+                imap: server.clone(),
+                smtp: server,
+                protocol: Protocol::Imap,
+                jmap_url: None,
+            })
+            .unwrap();
+        assert_eq!(store.invitation_reply("a", "event-1", "mini@example.com").unwrap(), None);
+        store.set_invitation_reply("a", "event-1", "mini@example.com", "ACCEPTED", 10).unwrap();
+        assert_eq!(
+            store.invitation_reply("a", "event-1", "mini@example.com").unwrap().as_deref(),
+            Some("ACCEPTED"),
+            "a retry with the same answer is recognised"
+        );
+        store.set_invitation_reply("a", "event-1", "mini@example.com", "DECLINED", 20).unwrap();
+        assert_eq!(
+            store.invitation_reply("a", "event-1", "mini@example.com").unwrap().as_deref(),
+            Some("DECLINED"),
+            "a changed answer replaces the old one"
+        );
+        assert_eq!(
+            store.invitation_reply("a", "event-2", "mini@example.com").unwrap(),
+            None,
+            "another event has its own answer"
+        );
     }
 }

@@ -389,6 +389,35 @@ async fn read_dav_event(client: &dav::DavClient, home: &Url, path: &str) -> Resu
     Ok(DavEvent { url, etag: object.etag, group })
 }
 
+/// Whether `url` already holds this object. A retried move between calendars or address books
+/// finds its own earlier copy there: then only the source is left to delete. Compares `uid_prop`
+/// (the UID of the event or card) so a different object under the same name is still written.
+/// A missing object, or one without that property, counts as absent.
+pub(super) async fn dav_copy_present(
+    client: &dav::DavClient,
+    url: &Url,
+    text: &str,
+    uid_prop: &str,
+    content_type: &str,
+) -> Result<bool> {
+    let ours = uid_of(text, uid_prop);
+    let Some(ours) = ours else { return Ok(false) };
+    match dav::get_object_as(client, url, content_type).await {
+        Ok(existing) => Ok(uid_of(&existing.data, uid_prop).as_deref() == Some(ours.as_str())),
+        Err(error) if error.code == ErrorCode::NotFound => Ok(false),
+        Err(_) => Ok(false),
+    }
+}
+
+/// The value of a `UID:` line in an iCalendar or vCard object.
+pub(super) fn uid_of(text: &str, uid_prop: &str) -> Option<String> {
+    let prefix = format!("{uid_prop}:");
+    text.lines()
+        .map(str::trim)
+        .find_map(|line| line.strip_prefix(&prefix).map(str::trim).filter(|value| !value.is_empty()))
+        .map(String::from)
+}
+
 /// The series event of an object: the one with a rule, else the first.
 fn main_event(group: &mut Value) -> Option<&mut Value> {
     let index = ical::events(group)
@@ -800,7 +829,12 @@ impl Engine {
                     let moved = target_url
                         .join(&name)
                         .map_err(|_| Error::internal("The event's address couldn't be built."))?;
-                    dav::put_object(&client, &moved, &text, None).await?;
+                    // A retry after a lost answer finds the copy already there (same name, same
+                    // event UID). Then only the source is left to delete; putting it again would
+                    // fail with a precondition and never converge.
+                    if !dav_copy_present(&client, &moved, &text, "UID", "text/calendar").await? {
+                        dav::put_object(&client, &moved, &text, None).await?;
+                    }
                     dav::delete(&client, &object.url, object.etag.as_deref()).await?;
                 }
             }

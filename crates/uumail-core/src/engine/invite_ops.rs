@@ -534,7 +534,18 @@ impl Engine {
             }
         }
         inner.calendar_changed(Some(&account.id));
-        self.send_invitation_reply(&ctx, status, comment.as_deref(), Language::of(language), now).await
+        // The copy now says what the organizer is about to be told. Skip the REPLY when this
+        // device already sent exactly this answer: a retried accept/decline after a lost response
+        // must not mail the organizer a second time. A changed answer has a different status and
+        // goes out normally.
+        let uid = ctx.invite.uid.as_str();
+        let participant = ctx.me.as_str();
+        let sent = status.ical();
+        if inner.store.invitation_reply(&account.id, uid, participant)?.as_deref() == Some(sent) {
+            return Ok(());
+        }
+        self.send_invitation_reply(&ctx, status, comment.as_deref(), Language::of(language), now).await?;
+        inner.store.set_invitation_reply(&account.id, uid, participant, sent, now)
     }
 
     /// Sends the REPLY to the organizer by mail, from the address the event invites.
