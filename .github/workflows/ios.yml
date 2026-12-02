@@ -19,11 +19,8 @@ name: iOS
 # and smoke-test it: the iPhone build is the same code for another target.
 
 on:
-  push:
-    branches: [main]
-    # Path filters don't apply to tags: every release tag goes to TestFlight.
-    tags: ["v*"]
-    paths-ignore: ["**/*.md", "docs/**", "brand/**", "release-notes/**", "LICENSE"]
+  # Not on a push: iOS builds are paused until the app is tested on devices.
+  # Start it by hand (Actions → iOS → Run workflow) or through a pull request.
   pull_request:
     paths:
       - "apps/desktop/**"

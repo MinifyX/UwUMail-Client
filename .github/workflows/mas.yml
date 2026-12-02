@@ -15,8 +15,8 @@ name: Mac App Store
 # share a machine with a few hundred build scripts. Nothing is submitted for
 # review: the build lands in TestFlight, and only there. docs/app-store.md.
 on:
-  push:
-    tags: ["v*"]
+  # Not on a tag: the Mac App Store build is paused until tested on devices.
+  # Start it by hand (Actions → Run workflow) or through a pull request.
   workflow_dispatch:
   pull_request:
     paths:

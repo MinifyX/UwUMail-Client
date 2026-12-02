@@ -17,8 +17,8 @@ name: Google Play
 # checks that in the finished bundle. Nothing goes beyond the internal track.
 # docs/play-store.md.
 on:
-  push:
-    tags: ["v*"]
+  # Not on a tag: the Google Play build is paused until tested on devices.
+  # Start it by hand (Actions → Run workflow) or through a pull request.
   workflow_dispatch:
   pull_request:
     paths:
