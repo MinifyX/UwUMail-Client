@@ -333,7 +333,7 @@ impl Engine {
         let links = self.inner.store.account_links()?;
         let records = shared_ops::nested_order(self.inner.store.accounts()?, &links);
         let accounts = self.inner.accounts.lock().unwrap();
-        Ok(records
+        let mut list: Vec<Account> = records
             .into_iter()
             .map(|record| {
                 let link = links.get(&record.id).cloned().unwrap_or_default();
@@ -366,7 +366,29 @@ impl Engine {
                     shared_search,
                 }
             })
-            .collect())
+            .collect();
+        // The local folders pseudo-account is hidden from Store::accounts() so no
+        // sync/push loop sees it; surface it here only when the vault is ready.
+        if self.local_vault_ready()
+            && let Some(local) = self.inner.store.local_account()?
+        {
+            list.push(Account {
+                id: local.id,
+                name: local.name,
+                email: local.email,
+                display_name: local.display_name,
+                color: local.color,
+                auth: local.auth,
+                status: AccountStatus::Idle,
+                protocol: local.protocol,
+                protocols: Vec::new(),
+                server_shared: false,
+                read_only: false,
+                parent_id: None,
+                shared_search: None,
+            });
+        }
+        Ok(list)
     }
 
     /// Every address UUMail can send from: each mailbox's own, then its aliases.

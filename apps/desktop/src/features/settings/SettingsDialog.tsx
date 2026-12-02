@@ -71,6 +71,7 @@ const SECTIONS: { id: SettingsSection; icon: IconProps["icon"]; phoneOnly?: bool
   { id: "labels", icon: ICONS.labels },
   { id: "assistant", icon: ICONS.ai },
   { id: "security", icon: ICONS.locked, phoneOnly: true },
+  { id: "localFolders", icon: ICONS.locked, phoneOnly: true },
   { id: "pgp", icon: ICONS.locked },
   { id: "accounts", icon: ICONS.account },
   { id: "about", icon: ICONS.info },
@@ -78,6 +79,9 @@ const SECTIONS: { id: SettingsSection; icon: IconProps["icon"]; phoneOnly?: bool
 
 // The rules editor loads when the section is first opened.
 const MailRules = lazy(() => import("../rules/MailRules").then((module) => ({ default: module.MailRules })));
+const LocalFoldersSettings = lazy(() =>
+  import("./LocalFoldersSettings").then((module) => ({ default: module.LocalFoldersSettings })),
+);
 
 function Appearance() {
   const { t } = useT();
@@ -819,6 +823,7 @@ export function SettingsSectionBody({ section }: { section: SettingsSection }) {
       {section === "labels" && <LabelsSettings />}
       {section === "assistant" && <AssistantSettings />}
       {section === "security" && <Security />}
+      {section === "localFolders" && <LocalFoldersSettings />}
       {section === "pgp" && <PgpKeySettings />}
       {section === "accounts" && <Accounts />}
       {section === "profile" && <ProfileSettings />}

@@ -594,7 +594,8 @@
     "vacation": "Out of office",
     "resyncAccount": "Re-download mail",
     "resyncConfirm": "Delete {{email}}’s local mail cache and download everything again from the server? Nothing on the server is changed; this takes a moment for a large mailbox.",
-    "resyncStarted": "Re-downloading {{email}} …"
+    "resyncStarted": "Re-downloading {{email}} …",
+    "localFolders": "Local folders"
   },
   "theme": {
     "system": "System",

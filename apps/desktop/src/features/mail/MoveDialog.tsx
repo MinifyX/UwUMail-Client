@@ -1,6 +1,8 @@
 import clsx from "clsx";
 import { Icon, ICONS } from "@uwusuite/design";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { backend } from "@/backend/backend";
 import type { Folder } from "@/backend/types";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
@@ -28,6 +30,17 @@ function MoveChoices({ request, onDone }: { request: MoveRequest; onDone: () => 
   const { t } = useT();
   const { data: folders = [] } = useFolders();
   const actions = useMessageActions();
+  const localReady = useQuery({
+    queryKey: ["localVault", "ready"],
+    queryFn: () => backend().localVaultReady(),
+    retry: false,
+  });
+  const localFolders = useQuery({
+    queryKey: ["localVault", "folders"],
+    queryFn: () => backend().listLocalFolders(),
+    enabled: localReady.data === true,
+    retry: false,
+  });
   const [search, setSearch] = useState("");
   const accountId = request.accountIds.length === 1 ? request.accountIds[0] : null;
 
@@ -74,6 +87,29 @@ function MoveChoices({ request, onDone }: { request: MoveRequest; onDone: () => 
           className="h-10 w-full rounded-full border border-transparent bg-canvas pr-4 pl-10 text-[13.5px] placeholder:text-muted focus:border-pink focus:bg-surface focus:shadow-focus focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
       </div>
+      {localReady.data === true && (localFolders.data ?? []).length > 0 && (
+        <div className="border-t border-hairline pt-2">
+          <p className="px-3 pb-1 text-[11.5px] font-semibold text-muted">
+            {t("settings.localFolders")} — {t("copy.local", { defaultValue: "copy" })}
+          </p>
+          {(localFolders.data ?? []).map((folder) => (
+            <button
+              key={folder.id}
+              type="button"
+              onClick={() => {
+                onDone();
+                void backend()
+                  .copyToLocal(request.messageIds, folder.id)
+                  .then(() => request.onMoved?.());
+              }}
+              className="flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13.5px] hover:bg-pink-tint/60"
+            >
+              <Icon icon={ICONS.locked} className="shrink-0 text-muted" />
+              <span className="min-w-0 flex-1 truncate">{folder.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <ul className="flex max-h-[min(420px,60vh)] flex-col gap-0.5 overflow-y-auto">
         {shown.length === 0 ? (
           <li className="px-3 py-6 text-center text-[13px] text-muted">{t("move.empty")}</li>

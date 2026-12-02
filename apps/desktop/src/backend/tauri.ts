@@ -1232,6 +1232,38 @@ export class TauriBackend implements Backend {
     return call<Distribution>("distribution");
   }
 
+  localVaultReady() {
+    return call<boolean>("local_vault_ready");
+  }
+
+  localVaultPath() {
+    return call<string>("local_vault_path").catch(() => null);
+  }
+
+  async setupLocalVault(password: string, license: string) {
+    await call<void>("setup_local_vault", { password, license });
+  }
+
+  async unlockLocalVault(password: string) {
+    await call<void>("unlock_local_vault", { password });
+  }
+
+  async lockLocalVault() {
+    await call<void>("lock_local_vault");
+  }
+
+  listLocalFolders() {
+    return call<Folder[]>("list_local_folders");
+  }
+
+  copyToLocal(messageIds: string[], folderId: string) {
+    return call<string[]>("copy_to_local", { messageIds, folderId });
+  }
+
+  importMigrationManifest(path: string) {
+    return call<number>("import_migration_manifest", { path });
+  }
+
   macIntegration() {
     return call<MacIntegration | null>("mac_integration");
   }

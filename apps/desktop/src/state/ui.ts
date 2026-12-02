@@ -98,6 +98,7 @@ export type SettingsSection =
   | "labels"
   | "assistant"
   | "security"
+  | "localFolders"
   | "pgp"
   | "accounts"
   | "profile"

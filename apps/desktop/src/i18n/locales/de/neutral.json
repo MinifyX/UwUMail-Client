@@ -594,7 +594,8 @@
     "vacation": "Abwesenheitsnotiz",
     "resyncAccount": "E-Mails neu laden",
     "resyncConfirm": "Lokalen E-Mail-Cache von {{email}} löschen und alles erneut vom Server laden? Auf dem Server ändert sich nichts; bei großen Postfächern dauert es einen Moment.",
-    "resyncStarted": "{{email}} wird neu geladen …"
+    "resyncStarted": "{{email}} wird neu geladen …",
+    "localFolders": "Lokale Ordner"
   },
   "theme": {
     "system": "System",

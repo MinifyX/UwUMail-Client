@@ -2333,6 +2333,36 @@ export class DemoBackend implements Backend {
     return "direct";
   }
 
+  async localVaultReady(): Promise<boolean> {
+    return false;
+  }
+
+  async localVaultPath(): Promise<string | null> {
+    return null;
+  }
+
+  async setupLocalVault(_password: string, _license: string): Promise<void> {
+    throw new Error("Local folders are only available in the desktop app.");
+  }
+
+  async unlockLocalVault(_password: string): Promise<void> {
+    throw new Error("Local folders are only available in the desktop app.");
+  }
+
+  async lockLocalVault(): Promise<void> {}
+
+  async listLocalFolders(): Promise<Folder[]> {
+    return [];
+  }
+
+  async copyToLocal(_messageIds: string[], _folderId: string): Promise<string[]> {
+    return [];
+  }
+
+  async importMigrationManifest(_path: string): Promise<number> {
+    return 0;
+  }
+
   async macIntegration(): Promise<MacIntegration | null> {
     return null;
   }

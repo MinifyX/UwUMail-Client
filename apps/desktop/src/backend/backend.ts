@@ -703,6 +703,19 @@ export interface Backend {
   /** Where this copy came from: "store" gets new versions from its store, never from UUMail. */
   distribution(): Promise<Distribution>;
   /** macOS: default mail app and opening at login; null elsewhere. */
+  /** PC only: encrypted local folders. Ready = the vault exists and is unlocked. */
+  localVaultReady(): Promise<boolean>;
+  /** Path of the vault file, or null where local folders are unavailable. */
+  localVaultPath(): Promise<string | null>;
+  /** Create the vault with a signed license file's contents; only on desktop. */
+  setupLocalVault(password: string, license: string): Promise<void>;
+  unlockLocalVault(password: string): Promise<void>;
+  lockLocalVault(): Promise<void>;
+  listLocalFolders(): Promise<Folder[]>;
+  copyToLocal(messageIds: string[], folderId: string): Promise<string[]>;
+  /** Mirror a CLI migration manifest into the normal mail list. Returns the count. */
+  importMigrationManifest(path: string): Promise<number>;
+
   macIntegration(): Promise<MacIntegration | null>;
   macMakeDefaultMail(): Promise<MacIntegration | null>;
   macSetLoginItem(enabled: boolean): Promise<MacIntegration | null>;
