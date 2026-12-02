@@ -1,0 +1,5 @@
+{
+  "de": "- Behoben: Regeln konnten nach einer Änderung durch den Server nicht mehr angezeigt werden. Eine umformulierte Kopfzeile im Sieve-Skript ließ UUMail alle Regeln als fremd ansehen.\n- Behoben: „In ein Verzeichnis verschieben“ nutzte die lokale Ordner-ID statt der mailbox-ID des Servers, wodurch Regeln wirkungslos waren.",
+  "en": "- Fixed: rules could no longer be read after the server reworded a comment in the Sieve script; UUMail treated all of them as foreign and showed none.\n- Fixed: \"move to folder\" used the local folder id instead of the server's mailbox id, so rules silently did nothing.",
+  "zh": "- 修复：服务端调整 Sieve 脚本注释后，客户端把所有规则误判为外部脚本，导致规则列表读不出来。\n- 修复：“移动到文件夹”动作误用本地文件夹 ID 而非服务器 mailbox ID，导致规则静默失效。"
+}

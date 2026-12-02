@@ -5,18 +5,17 @@ name: iOS
 # The IPA is unsigned and the build holds no certificate. A sideloading tool
 # signs it with your own Apple ID on the way to the phone — see docs/ios.md.
 #
-# On a tag and when started by hand (Actions → iOS → Run workflow), `testflight`
-# then signs that same IPA for the App Store on a fresh runner and uploads it to
-# TestFlight — never for review (docs/app-store.md).
+# When started by hand (Actions → iOS → Run workflow), `testflight` signs that
+# same IPA for the App Store on a fresh runner and uploads it to TestFlight —
+# never for review (docs/app-store.md). It is not started by a push or a tag.
 #
 # The Xcode project isn't in the repository; `tauri ios init` writes a fresh one
 # on the runner every time, so nothing generated has to be kept in sync by hand.
 #
 # The iPhone build and the simulator build (with its smoke test) run side by side
-# on runners of their own. The release takes the IPA of this workflow's run for
-# the commit's push to main (artifact UUMail-iOS-<sha>), so it runs for every
-# push to main. Pull requests that touch the app only build for the simulator
-# and smoke-test it: the iPhone build is the same code for another target.
+# on runners of their own. Pull requests that touch the app only build for the
+# simulator and smoke-test it: the iPhone build is the same code for another
+# target.
 
 on:
   # Not on a push: iOS builds are paused until the app is tested on devices.
@@ -164,7 +163,7 @@ jobs:
   testflight:
     name: TestFlight (iOS)
     needs: app
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0

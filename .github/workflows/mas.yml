@@ -1,11 +1,11 @@
 name: Mac App Store
 
-# UUMail for the Mac App Store, to TestFlight: a tag starts it beside the
-# release (neither waits for the other), and so does Actions → Mac App Store →
-# Run workflow. Pull requests that touch what only this build uses build it
-# unsigned, so a change that breaks it shows before a tag does.
+# UUMail for the Mac App Store, to TestFlight: started by hand (Actions → Mac
+# App Store → Run workflow), not by a push or a tag. Pull requests that touch
+# what only this build uses build it unsigned, so a change that breaks it shows
+# before someone starts the real run.
 #
-#   build (no signing secret) ── testflight (signs, packages, uploads; tags and by hand)
+#   build (no signing secret) ── testflight (signs, packages, uploads; by hand)
 #
 # `build` compiles the universal sandboxed app without the updater and checks it
 # (scripts/build-mas.mjs). It reads the Cargo cache the disk image's build saves
@@ -98,7 +98,7 @@ jobs:
   testflight:
     name: TestFlight (macOS)
     needs: build
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       # Only the scripts, not the workspace: nothing here installs or builds.

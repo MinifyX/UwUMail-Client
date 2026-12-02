@@ -1,10 +1,9 @@
 name: Google Play
 
-# UUMail for Google Play, into the internal test track: a tag starts it beside
-# the release (neither waits for the other, so Play can't hold up a GitHub
-# release), and so does Actions → Google Play → Run workflow. Pull requests that
-# touch this workflow or its script build the bundle unsigned, so a change that
-# breaks it shows before a tag does.
+# UUMail for Google Play, into the internal test track: started by hand
+# (Actions → Google Play → Run workflow), not by a push or a tag. Pull requests
+# that touch this workflow or its script build the bundle unsigned, so a change
+# that breaks it shows before someone starts the real run.
 #
 #   apk (builds the App Bundle, no signing secret) ── play (signs, checks, uploads)
 #
@@ -142,7 +141,7 @@ jobs:
     needs: apk
     # The release key only for tags and main (docs/play-store.md), also when started by hand: a run
     # from another branch builds the bundle and stops here.
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       # Only what the upload reads, not the workspace: nothing here installs or builds.
