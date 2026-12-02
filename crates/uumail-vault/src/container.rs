@@ -90,7 +90,7 @@ impl Vault {
         let data_start = file.stream_position()?;
 
         let block_key = crypto::block_key(&vault_key.0, &salt)?;
-        Ok(Self { file, key: vault_key, block_key, index: HashMap::new(), data_start, next_id: 1, dirty: false })
+        Ok(Self { file, key: vault_key, block_key, index: HashMap::new(), data_start, next_id: 2, dirty: false })
     }
 
     /// Unlock an existing container with a password.
@@ -131,7 +131,7 @@ impl Vault {
         let vault_key = VaultKey(key_bytes);
         let block_key = crypto::block_key(&vault_key.0, &header.salt)?;
         let mut vault =
-            Self { file, key: vault_key, block_key, index: HashMap::new(), data_start, next_id: 1, dirty: false };
+            Self { file, key: vault_key, block_key, index: HashMap::new(), data_start, next_id: 2, dirty: false };
         vault.scan_blocks()?;
         Ok(vault)
     }
@@ -171,9 +171,44 @@ impl Vault {
         Ok(())
     }
 
+    /// The reserved block id holding the root record (index block id, etc.).
+    pub const ROOT_BLOCK: u64 = 1;
+
+    /// Read the root record. Returns 0 if the vault has no index yet.
+    pub fn root_index_block(&self) -> Result<u64> {
+        match self.read_block(Self::ROOT_BLOCK) {
+            Ok(bytes) => {
+                let v: serde_json::Value =
+                    serde_json::from_slice(&bytes).map_err(|e| Error::new(ErrorKind::Corrupt, e.to_string()))?;
+                Ok(v.get("index_block").and_then(|x| x.as_u64()).unwrap_or(0))
+            }
+            Err(e) if e.kind == ErrorKind::NotFound => Ok(0),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// (Re)write the root record.
+    pub fn set_root_index_block(&mut self, block: u64) -> Result<()> {
+        let json = serde_json::json!({ "index_block": block });
+        let bytes = serde_json::to_vec(&json).map_err(|e| Error::new(ErrorKind::Crypto("json"), e.to_string()))?;
+        // Append a new record with the reserved root id. The index keeps the latest
+        // offset for id 1; older records are unreachable (and zeroized-equivalent when
+        // the block is eventually compacted). A crash mid-write leaves the old root
+        // intact, so the vault always opens with the previous index state.
+        self.write_block_with_id(Self::ROOT_BLOCK, &bytes)?;
+        Ok(())
+    }
+
     /// Write a logical block. Returns its id. Compresses then encrypts; if compression
     /// doesn't help, stores the raw bytes.
     pub fn write_block(&mut self, plaintext: &[u8]) -> Result<u64> {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.write_block_with_id(id, plaintext)?;
+        Ok(id)
+    }
+
+    fn write_block_with_id(&mut self, id: u64, plaintext: &[u8]) -> Result<()> {
         let (payload, compressed) = {
             let enc = zstd::encode_all(plaintext, ZSTD_LEVEL)
                 .map_err(|e| Error::new(ErrorKind::Crypto("zstd"), e.to_string()))?;
@@ -184,8 +219,6 @@ impl Vault {
             }
         };
         let (nonce, ciphertext) = crypto::encrypt_block(&self.block_key, &payload)?;
-        let id = self.next_id;
-        self.next_id += 1;
 
         self.file.seek(SeekFrom::End(0))?;
         let offset = self.file.stream_position()?;
@@ -204,7 +237,7 @@ impl Vault {
 
         self.index.insert(id, offset);
         self.dirty = true;
-        Ok(id)
+        Ok(())
     }
 
     /// Read a logical block by id.
@@ -359,7 +392,8 @@ mod tests {
         {
             let v = Vault::unlock(&path, b"pw").unwrap();
             assert_eq!(v.list_blocks().len(), 1);
-            assert_eq!(v.read_block(1).unwrap(), b"keep");
+            let only = v.list_blocks()[0];
+            assert_eq!(v.read_block(only).unwrap(), b"keep");
         }
     }
 
@@ -500,6 +534,7 @@ mod license_tests {
         }
         // Now "time" is past expiry: unlock must still work (no license is consulted).
         let v = Vault::unlock(&path, b"pw").unwrap();
-        assert_eq!(v.read_block(1).unwrap(), b"my mail");
+        let only = v.list_blocks()[0];
+        assert_eq!(v.read_block(only).unwrap(), b"my mail");
     }
 }
