@@ -215,6 +215,14 @@ async fn without_a_calendar_the_copy_stays_here_and_the_organizer_gets_a_reply()
     assert_eq!(itip::partstats(&reply, OWN), vec![(None, "ACCEPTED".to_string())]);
     assert_eq!(itip::unescape(reply.main_event().unwrap().value("COMMENT").unwrap()), "Gern, ich bringe Kuchen mit.");
 
+    // Answering the same way again (a retry after a lost response) must not mail the organizer a
+    // second time; the copy is already right.
+    engine
+        .respond_to_invitation(&id, Partstat::Accepted, Some("Gern, ich bringe Kuchen mit."), Some("de"))
+        .await
+        .unwrap();
+    assert_eq!(sent.lock().unwrap().len(), 1, "the same answer is sent once");
+
     // The event is in the calendar "Invitations" on this device, answered.
     let calendars = engine.calendars().await.unwrap();
     let local = calendars.iter().find(|c| c.id == format!("m:{LOCAL_INVITES}")).expect("the invitations calendar");

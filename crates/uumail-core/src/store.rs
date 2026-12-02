@@ -765,6 +765,9 @@ impl Store {
         conn.execute("DELETE FROM assist_settings WHERE key = 'serverAssist' AND value = ?1", [id])?;
         // The consent to send mail to its server's AI (assist::consent) goes too.
         conn.execute("DELETE FROM assist_settings WHERE key = ?1", [format!("consent/server:{id}")])?;
+        // The invitation answers told to organizers go with the mailbox. This table was created
+        // without ON DELETE CASCADE, so remove its rows here for databases that already migrated.
+        conn.execute("DELETE FROM invitation_replies WHERE account_id = ?1", [id])?;
         Ok(())
     }
 

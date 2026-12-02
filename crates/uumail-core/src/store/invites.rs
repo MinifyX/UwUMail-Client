@@ -164,16 +164,16 @@ mod tests {
             })
             .unwrap();
         assert_eq!(store.invitation_reply("a", "event-1", "mini@example.com").unwrap(), None);
-        store.set_invitation_reply("a", "event-1", "mini@example.com", "ACCEPTED", 10).unwrap();
+        store.set_invitation_reply("a", "event-1", "mini@example.com", "ACCEPTED:2", 10).unwrap();
         assert_eq!(
             store.invitation_reply("a", "event-1", "mini@example.com").unwrap().as_deref(),
-            Some("ACCEPTED"),
+            Some("ACCEPTED:2"),
             "a retry with the same answer is recognised"
         );
-        store.set_invitation_reply("a", "event-1", "mini@example.com", "DECLINED", 20).unwrap();
+        store.set_invitation_reply("a", "event-1", "mini@example.com", "DECLINED:2", 20).unwrap();
         assert_eq!(
             store.invitation_reply("a", "event-1", "mini@example.com").unwrap().as_deref(),
-            Some("DECLINED"),
+            Some("DECLINED:2"),
             "a changed answer replaces the old one"
         );
         assert_eq!(

@@ -1,0 +1,5 @@
+{
+  "de": "- Behoben: Beim Verschieben einer Nachricht in den Spam-Ordner konnte es passieren, dass sie in UUMail weiter im Posteingang blieb, obwohl Server und Telefon sie schon unter Spam hatten.\n- Behoben: Eine erneut gesendete Zu- oder Absage einer Einladung schickte dem Organisator eine zweite Antwort. Dieselbe Antwort wird jetzt nur einmal gesendet.\n- Behoben: Ein zwischen Kalendern oder Adressbüchern verschobener Termin bzw. Kontakt konnte doppelt erscheinen, wenn das Löschen der alten Kopie fehlschlug; ein erneuter Versuch räumt das jetzt auf.",
+  "en": "- Fixed: marking a message as spam could leave it in UUMail's inbox while the server and phone already showed it under spam.\n- Fixed: retrying an invitation reply could mail the organizer a second answer. The same answer is now sent only once.\n- Fixed: an event or contact moved between calendars or address books could appear twice when removing the old copy failed; a retry now cleans it up.",
+  "zh": "- 修复：把邮件标为垃圾后，服务器和手机已在垃圾箱，UUMail 本地却仍留在收件箱。\n- 修复：重试邀请回复会向组织者重复发送同一封答复；现在同一答复只发一次。\n- 修复：事件或联系人在日历/地址簿之间移动时，若删除旧副本失败会留下两份；现在重试可自动清理。"
+}

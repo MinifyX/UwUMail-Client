@@ -410,11 +410,19 @@ pub(super) async fn dav_copy_present(
 }
 
 /// The value of a `UID:` line in an iCalendar or vCard object.
+///
+/// Only a real property line counts. An RFC 5545/6350 folded continuation starts with a space or
+/// tab; trimming it would let a crafted object in the target container pose as this one (a folded
+/// ` UID:<ours>` before its real UID), and we would then delete the source without writing it.
 pub(super) fn uid_of(text: &str, uid_prop: &str) -> Option<String> {
     let prefix = format!("{uid_prop}:");
     text.lines()
-        .map(str::trim)
-        .find_map(|line| line.strip_prefix(&prefix).map(str::trim).filter(|value| !value.is_empty()))
+        .filter(|line| !line.starts_with(' ') && !line.starts_with('\t'))
+        .find_map(|line| {
+            line.strip_prefix(&prefix)
+                .map(str::trim)
+                .filter(|value| !value.is_empty() && !value.contains(char::is_whitespace))
+        })
         .map(String::from)
 }
 
@@ -1077,5 +1085,20 @@ END:VCALENDAR
         // Only HTTPS addresses can be typed in.
         assert!(engine.set_caldav_url("m", Some("http://dav.example-company.de/")).await.is_err());
         assert!(engine.set_caldav_url("m", Some("https://dav.example-company.de/")).await.is_ok());
+    }
+
+    #[test]
+    fn uid_of_ignores_folded_continuation_lines() {
+        // A real UID line is found.
+        assert_eq!(uid_of("BEGIN:VCALENDAR\r\nUID:abc-123\r\nEND:VCALENDAR", "UID").as_deref(), Some("abc-123"));
+        // A folded continuation (leading space) that names our UID must not pose as one, so a
+        // crafted object in the target container cannot make us skip the write and delete ours.
+        let hostile = "BEGIN:VCALENDAR\r\n UID:ours\r\nUID:theirs\r\nEND:VCALENDAR";
+        assert_eq!(uid_of(hostile, "UID").as_deref(), Some("theirs"));
+        // A folded real UID (split across lines) is not matched either, so it isn't mistaken for
+        // an identical one; the move then writes and reports a conflict instead of deleting.
+        assert_eq!(uid_of("BEGIN:VCALENDAR\r\nUID:abc\r\n -123\r\nEND:VCALENDAR", "UID").as_deref(), Some("abc"));
+        // No UID at all.
+        assert_eq!(uid_of("BEGIN:VCALENDAR\r\nEND:VCALENDAR", "UID"), None);
     }
 }

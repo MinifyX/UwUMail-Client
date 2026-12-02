@@ -1044,14 +1044,7 @@ impl Engine {
         let locations = self.inner.store.locations(message_ids)?;
         self.inner.refuse_read_only(&locations)?;
         let role = if spam { FolderRole::Junk } else { FolderRole::Inbox };
-        // Move first: the local folder is updated here, and a JMAP server may also file the mail
-        // into Junk as soon as $junk is set. Doing the keyword first raced with that and could
-        // leave our copy stuck in Inbox while the server and other devices already had it in Junk.
-        let moved = self.inner.move_to(message_ids, MoveTarget::Role(role)).await?;
-        for (account_id, remote_ids) in group_remote(&locations) {
-            let client = self.inner.jmap_client(&account_id).await?;
-            let _ = jmap_sync::set_keywords(&client, &remote_ids, &[("$junk", spam), ("$notjunk", !spam)]).await;
-        }
+        // IMAP flags first: its uids belong to the source folder and are gone after the move.
         for ((account_id, path), uids) in group_by_folder(&locations) {
             let (add, remove) = if spam { ("$Junk", "$NotJunk") } else { ("$NotJunk", "$Junk") };
             // Servers without custom keywords refuse this; moving still works.
@@ -1067,6 +1060,14 @@ impl Engine {
                 &uids,
                 &format!("-FLAGS.SILENT ({remove})")
             ));
+        }
+        // Then move. The local folder is updated here, and a JMAP server may file the mail into
+        // Junk on its own once $junk is set, so the keyword goes last.
+        let moved = self.inner.move_to(message_ids, MoveTarget::Role(role)).await?;
+        // A JMAP email id survives the move, so its keyword can follow it into the junk folder.
+        for (account_id, remote_ids) in group_remote(&locations) {
+            let client = self.inner.jmap_client(&account_id).await?;
+            let _ = jmap_sync::set_keywords(&client, &remote_ids, &[("$junk", spam), ("$notjunk", !spam)]).await;
         }
         Ok(moved)
     }
