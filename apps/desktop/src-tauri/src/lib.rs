@@ -1412,7 +1412,22 @@ fn finish_quit(proceed: bool) {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// 日志写到 stderr，桌面 wrapper 会把它存进 ~/.local/state/uumail/uumail-desktop.log。
+/// 默认只开本项目的 info，第三方依赖保持 warn；用 UUMAIL_LOG 覆盖。
+fn init_logging() {
+    let filter = tracing_subscriber::EnvFilter::try_from_env("UUMAIL_LOG").unwrap_or_else(|_| {
+        tracing_subscriber::EnvFilter::new("warn,uumail_core=info,uumail_desktop_lib=info")
+    });
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(std::io::stderr)
+        .with_target(true)
+        .try_init();
+}
+
 pub fn run() {
+    init_logging();
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "uumail-desktop starting");
     platform::before_start();
 
     let app = platform::plugins(tauri::Builder::default())

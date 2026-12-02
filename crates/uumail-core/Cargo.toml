@@ -40,6 +40,7 @@ tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
 uumail-labels.workspace = true
+uumail-vault = { path = "../uumail-vault" }
 uumail-tnef.workspace = true
 
 # Desktop systems check certificates themselves. On Android that needs Java
@@ -54,6 +55,8 @@ lettre = { workspace = true, features = ["webpki-roots"] }
 webpki-roots.workspace = true
 
 [dev-dependencies]
+ed25519-dalek = "2"
+uumail-license = { path = "../uumail-license" }
 rcgen.workspace = true
 # Its TNEF writer, for winmail.dat fixtures.
 uumail-tnef = { workspace = true, features = ["builder"] }

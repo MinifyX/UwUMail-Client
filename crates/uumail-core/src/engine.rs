@@ -157,6 +157,10 @@ struct Inner {
     cloud: cloud_ops::CloudState,
     /// One search for shared mailboxes at a time (see `shared_ops`).
     shared_lock: AsyncMutex<()>,
+    /// The encrypted local-folders vault (PC only). None until set up / unlocked.
+    local_vault: Mutex<Option<uumail_vault::VaultStore>>,
+    /// Path of the local vault file (under data_dir).
+    vault_path: std::path::PathBuf,
     /// Where shared mailboxes are asked for; a local fake in tests.
     autodiscover_url: Mutex<String>,
     /// Whether accounts sync in the background; tests that must not reach any server switch it off.
@@ -209,6 +213,7 @@ mod cloud_ops;
 mod contacts_ops;
 mod folder_ops;
 mod invite_ops;
+mod local_ops;
 mod login_ops;
 mod ocr_ops;
 mod photo_ops;
@@ -272,6 +277,8 @@ impl Engine {
                 assist: assist_ops::AssistState::new(),
                 cloud: cloud_ops::CloudState::default(),
                 shared_lock: AsyncMutex::new(()),
+                local_vault: Mutex::new(None),
+                vault_path: options.data_dir.join("local-vault.uumailvault"),
                 autodiscover_url: Mutex::new(crate::shared::AUTODISCOVER_URL.to_string()),
                 background_sync: std::sync::atomic::AtomicBool::new(true),
                 send_later: Default::default(),
@@ -3132,5 +3139,39 @@ mod tests {
         // The address a JMAP mailbox signs in with is its own choice.
         let chosen = record(Protocol::Jmap, "https://collector.example.net/.well-known/jmap");
         assert!(trusted_jmap_url(&chosen).is_some());
+    }
+
+
+    #[tokio::test]
+    async fn local_vault_lifecycle_and_l过滤() {
+        use ed25519_dalek::SigningKey;
+        use uumail_license::{self, Payload};
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        }).unwrap();
+        let seed = [55u8; 32];
+        let signing = SigningKey::from_bytes(&seed);
+        let public = signing.verifying_key().to_bytes();
+        let payload = Payload {
+            v: 1, id: "T".into(), customer: "C".into(), edition: "pro".into(),
+            features: vec![uumail_license::FEATURE_LOCAL_VAULT.into()],
+            issued_at: 1000, expires_at: 2000, machine: String::new(),
+        };
+        let license = uumail_license::to_bytes(&uumail_license::sign(&payload, &seed).unwrap()).unwrap();
+        assert!(!engine.local_vault_ready());
+        engine.setup_local_vault(b"pw", &license, &public, None, 1500).unwrap();
+        assert!(engine.local_vault_ready());
+        // The local account is hidden from normal account loops but the folders exist.
+        assert!(engine.inner.store.accounts().unwrap().is_empty());
+        assert_eq!(engine.list_local_folders().unwrap().len(), 4);
+        engine.lock_local_vault();
+        assert!(!engine.local_vault_ready());
+        engine.unlock_local_vault(b"pw").unwrap();
+        assert!(engine.local_vault_ready());
+        engine.unlock_local_vault(b"wrong").unwrap_err();
     }
 }

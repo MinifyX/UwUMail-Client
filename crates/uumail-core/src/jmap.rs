@@ -1037,8 +1037,10 @@ impl Client {
             .send()
             .await?;
         if !response.status().is_success() {
+            tracing::warn!(account = %self.session.account_id, status = %response.status(), "push connection refused");
             return Err(Error::connection(format!("Push failed with {}.", response.status())));
         }
+        tracing::info!(account = %self.session.account_id, "push connected (EventSource; state changes arrive without polling)");
         Ok(Some(Push { response, buffer: String::new(), account_id: self.session.account_id.clone() }))
     }
 }

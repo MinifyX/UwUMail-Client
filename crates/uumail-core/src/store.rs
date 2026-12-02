@@ -718,11 +718,46 @@ impl Store {
         })
     }
 
+    /// Normal mail accounts. The reserved local-folders pseudo-account is hidden:
+    /// none of the ~37 account loops (sync, push, calendar, contacts, …) should
+    /// ever see it, so it can never be treated as an IMAP/JMAP server account.
     pub fn accounts(&self) -> Result<Vec<AccountRecord>> {
         let conn = self.conn();
-        let mut stmt = conn.prepare("SELECT * FROM accounts ORDER BY created_at")?;
-        let rows = stmt.query_map([], Self::account_from_row)?;
+        let mut stmt = conn.prepare("SELECT * FROM accounts WHERE id <> ?1 ORDER BY created_at")?;
+        let rows = stmt.query_map([crate::local::LOCAL_ACCOUNT_ID], Self::account_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The local-folders pseudo-account, if it has been set up on this device.
+    pub fn local_account(&self) -> Result<Option<AccountRecord>> {
+        Ok(self.conn().query_row(
+            "SELECT * FROM accounts WHERE id = ?1",
+            [crate::local::LOCAL_ACCOUNT_ID],
+            Self::account_from_row,
+        ).optional()?)
+    }
+
+    /// Ensure the local-folders pseudo-account row exists. It has no server and
+    /// no credentials; all its data lives in the encrypted vault on this device.
+    pub fn ensure_local_account(&self) -> Result<AccountRecord> {
+        if let Some(account) = self.local_account()? {
+            return Ok(account);
+        }
+        let account = AccountRecord {
+            id: crate::local::LOCAL_ACCOUNT_ID.to_string(),
+            name: "Local Folders".to_string(),
+            email: String::new(),
+            display_name: "Local Folders".to_string(),
+            color: AccountColor::Violet,
+            auth: AuthKind::Password,
+            username: String::new(),
+            imap: ServerSettings { host: String::new(), port: 0, security: Security::None },
+            smtp: ServerSettings { host: String::new(), port: 0, security: Security::None },
+            protocol: Protocol::Imap,
+            jmap_url: None,
+        };
+        self.insert_account(&account)?;
+        Ok(account)
     }
 
     pub fn account(&self, id: &str) -> Result<AccountRecord> {
