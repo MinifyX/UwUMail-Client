@@ -100,7 +100,12 @@ export function RuleEditor({
       case "move":
         return { type: "move", mailboxId: "", mailboxName: "", remoteId: "" };
       case "trash":
-        return { type: "trash", mailboxId: trash?.id ?? "", mailboxName: trash?.path ?? "", remoteId: trash?.path ?? "" };
+        return {
+          type: "trash",
+          mailboxId: trash?.id ?? "",
+          mailboxName: trash?.path ?? "",
+          remoteId: trash?.path ?? "",
+        };
       case "forward":
         return { type: "forward", address: "", keepCopy: true };
       case "label": {

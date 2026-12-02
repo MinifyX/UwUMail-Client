@@ -121,7 +121,9 @@ describe("rulesToSieve", () => {
       set(
         rule({
           conditions: [{ field: "from", op: "endsWith", value: "@github.com" }],
-          actions: [{ type: "move", mailboxId: "9f1c2b4e-0000-4000-8000-000000000001", mailboxName: "i", remoteId: "i" }],
+          actions: [
+            { type: "move", mailboxId: "9f1c2b4e-0000-4000-8000-000000000001", mailboxName: "i", remoteId: "i" },
+          ],
           stop: true,
         }),
       ),
