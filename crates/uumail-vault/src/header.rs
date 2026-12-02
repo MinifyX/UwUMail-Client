@@ -63,6 +63,22 @@ pub struct Header {
 }
 
 impl Header {
+    /// Reject headers whose KDF parameters would let a hostile file exhaust memory
+    /// or stall unlock (each password lock runs a full Argon2id).
+    pub fn validate(&self) -> Result<()> {
+        let p = &self.kdf;
+        if !(8..=1_048_576).contains(&p.memory_kib)
+            || !(1..=16).contains(&p.time_cost)
+            || !(1..=16).contains(&p.parallelism)
+        {
+            return Err(Error::new(ErrorKind::InvalidContainer, "out-of-range KDF parameters"));
+        }
+        if self.locks.len() > 8 {
+            return Err(Error::new(ErrorKind::InvalidContainer, "too many key locks"));
+        }
+        Ok(())
+    }
+
     pub fn new(salt: Vec<u8>) -> Self {
         Self { version: 1, salt, kdf: KdfParams::default(), locks: Vec::new() }
     }
@@ -137,6 +153,19 @@ impl VaultKey {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hostile_kdf_params_rejected() {
+        let mut header = Header::new(vec![1u8; 32]);
+        header.kdf.memory_kib = 3_000_000;
+        assert!(header.validate().is_err());
+        let mut header = Header::new(vec![1u8; 32]);
+        header.kdf.time_cost = 100;
+        assert!(header.validate().is_err());
+        let mut header = Header::new(vec![1u8; 32]);
+        header.locks = (0..9).map(|_| KeyLock::Keyring { nonce: vec![0; 24], ciphertext: vec![0; 32] }).collect();
+        assert!(header.validate().is_err());
+    }
 
     #[test]
     fn mac_roundtrip_with_recovered_key() {

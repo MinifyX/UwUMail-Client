@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
+use std::sync::Mutex;
 
 use rand::RngCore;
 use rand::rngs::OsRng;
@@ -44,6 +45,8 @@ pub struct Vault {
     data_start: u64,
     next_id: u64,
     dirty: bool,
+    /// Serializes seek+read/write on the shared file handle.
+    io_lock: Mutex<()>,
 }
 
 impl Vault {
@@ -68,7 +71,7 @@ impl Vault {
 
     /// Create without a license check. For tests and the license-signing tool only;
     /// the desktop app must call `create_authorized`.
-    pub fn create_unchecked(path: &Path, password: &[u8]) -> Result<Self> {
+    pub(crate) fn create_unchecked(path: &Path, password: &[u8]) -> Result<Self> {
         if path.exists() {
             return Err(Error::new(ErrorKind::Conflict, "container already exists"));
         }
@@ -90,7 +93,16 @@ impl Vault {
         let data_start = file.stream_position()?;
 
         let block_key = crypto::block_key(&vault_key.0, &salt)?;
-        Ok(Self { file, key: vault_key, block_key, index: HashMap::new(), data_start, next_id: 2, dirty: false })
+        Ok(Self {
+            file,
+            key: vault_key,
+            block_key,
+            index: HashMap::new(),
+            data_start,
+            next_id: 2,
+            dirty: false,
+            io_lock: Mutex::new(()),
+        })
     }
 
     /// Unlock an existing container with a password.
@@ -114,6 +126,10 @@ impl Vault {
         let data_start = file.stream_position()?;
 
         let header = header::header_from_json(&json)?;
+        if header.version != 1 {
+            return Err(Error::new(ErrorKind::InvalidContainer, "unsupported container version"));
+        }
+        header.validate()?;
         // Try each password lock.
         let mut unwrapped: Option<[u8; 32]> = None;
         for lock in &header.locks {
@@ -130,14 +146,23 @@ impl Vault {
 
         let vault_key = VaultKey(key_bytes);
         let block_key = crypto::block_key(&vault_key.0, &header.salt)?;
-        let mut vault =
-            Self { file, key: vault_key, block_key, index: HashMap::new(), data_start, next_id: 2, dirty: false };
+        let mut vault = Self {
+            file,
+            key: vault_key,
+            block_key,
+            index: HashMap::new(),
+            data_start,
+            next_id: 2,
+            dirty: false,
+            io_lock: Mutex::new(()),
+        };
         vault.scan_blocks()?;
         Ok(vault)
     }
 
     /// Scan the block area once to build the id -> offset index. Skips tombstones.
     fn scan_blocks(&mut self) -> Result<()> {
+        let _io = self.io_lock.lock().unwrap_or_else(|e| e.into_inner());
         self.file.seek(SeekFrom::Start(self.data_start))?;
         let file_len = self.file.metadata()?.len();
         while self.file.stream_position()? + BLOCK_OVERHEAD as u64 <= file_len {
@@ -209,6 +234,7 @@ impl Vault {
     }
 
     fn write_block_with_id(&mut self, id: u64, plaintext: &[u8]) -> Result<()> {
+        let _io = self.io_lock.lock().unwrap_or_else(|e| e.into_inner());
         let (payload, compressed) = {
             let enc = zstd::encode_all(plaintext, ZSTD_LEVEL)
                 .map_err(|e| Error::new(ErrorKind::Crypto("zstd"), e.to_string()))?;
@@ -242,6 +268,7 @@ impl Vault {
 
     /// Read a logical block by id.
     pub fn read_block(&self, id: u64) -> Result<Vec<u8>> {
+        let _io = self.io_lock.lock().unwrap_or_else(|e| e.into_inner());
         let &offset = self.index.get(&id).ok_or_else(|| Error::new(ErrorKind::NotFound, "no such block"))?;
         let mut file = &self.file;
         file.seek(SeekFrom::Start(offset))?;
@@ -292,6 +319,7 @@ impl Vault {
     /// present). P1/P2 will add secure erasure / compaction for deleted blocks if the
     /// enterprise threat model requires it.
     pub fn remove_block(&mut self, id: u64) -> Result<()> {
+        let _io = self.io_lock.lock().unwrap_or_else(|e| e.into_inner());
         let &offset = self.index.get(&id).ok_or_else(|| Error::new(ErrorKind::NotFound, "no such block"))?;
         self.file.seek(SeekFrom::Start(offset + 4 + 8 + 24))?; // id + nonce
         self.file.write_all(&[FLAG_TOMBSTONE])?;
@@ -303,6 +331,8 @@ impl Vault {
 
     pub fn flush(&mut self) -> Result<()> {
         self.file.flush()?;
+        // Durability: a crash must not lose a committed root/index block.
+        self.file.sync_all()?;
         self.dirty = false;
         Ok(())
     }

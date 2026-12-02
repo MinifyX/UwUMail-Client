@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS messages (
     answered INTEGER NOT NULL DEFAULT 0,
     keywords TEXT NOT NULL DEFAULT '',
     message_id TEXT,
+    source_id TEXT,
     size INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS messages_by_folder ON messages(folder_id, date DESC);

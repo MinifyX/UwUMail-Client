@@ -7210,6 +7210,7 @@ dependencies = [
  "tracing-subscriber",
  "uumail-android",
  "uumail-core",
+ "uumail-license",
  "uumail-ocr",
  "uwu-macos",
  "windows",

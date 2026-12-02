@@ -148,6 +148,34 @@ pub fn to_bytes(file: &LicenseFile) -> Result<Vec<u8>> {
     serde_json::to_vec_pretty(file).map_err(|e| Error::new(ErrorKind::Malformed, e.to_string()))
 }
 
+/// Public key compiled into the shipping product at build time. `None` means the
+/// build has no license key configured (local-folder creation is then disabled).
+/// Inject with `UUMAIL_LICENSE_PUBLIC_KEY=<64 hex chars>` in the release build env.
+pub fn built_in_public_key() -> Option<[u8; 32]> {
+    const HEX: Option<&str> = option_env!("UUMAIL_LICENSE_PUBLIC_KEY");
+    let hex = HEX?;
+    if hex.len() != 64 {
+        return None;
+    }
+    let mut key = [0u8; 32];
+    for (i, chunk) in (0..hex.len()).step_by(2).enumerate() {
+        key[i] = u8::from_str_radix(&hex[chunk..chunk + 2], 16).ok()?;
+    }
+    Some(key)
+}
+
+/// The machine id used for hardware-bound licenses on this device (PC only).
+pub fn machine_id() -> String {
+    #[cfg(target_os = "linux")]
+    {
+        std::fs::read_to_string("/etc/hostname").map(|s| s.trim().to_string()).unwrap_or_default()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        String::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

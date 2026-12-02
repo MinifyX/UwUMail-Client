@@ -20,7 +20,7 @@ impl Engine {
     }
 
     pub fn local_vault_ready(&self) -> bool {
-        self.inner.local_vault.lock().unwrap().is_some()
+        self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner()).is_some()
     }
 
     /// Create the local vault, gated by a signed license. Also ensures the reserved
@@ -42,7 +42,7 @@ impl Engine {
 
         // Install the store first so the folder loop can write into its index.
         {
-            let mut guard = self.inner.local_vault.lock().unwrap();
+            let mut guard = self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner());
             *guard = Some(store);
         }
         // Reserve the local account and default folders in the main store.
@@ -54,7 +54,7 @@ impl Engine {
             ("Drafts", Some(FolderRole::Drafts)),
             ("Trash", Some(FolderRole::Trash)),
         ] {
-            let id = self.inner.store.upsert_folder(
+            let _id = self.inner.store.upsert_folder(
                 acc,
                 &FolderInfo {
                     path: path_name,
@@ -66,14 +66,14 @@ impl Engine {
                 },
             )?;
             // Mirror the folder into the vault index too.
-            let mut guard = self.inner.local_vault.lock().unwrap();
+            let mut guard = self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner());
             guard
                 .as_mut()
                 .unwrap()
                 .index_mut()
                 .execute(
                     "INSERT OR IGNORE INTO folders(id,name,parent_id,path) VALUES(?1,?2,NULL,?3)",
-                    rusqlite_reparam(&id, path_name),
+                    rusqlite_reparam(path_name, path_name),
                 )
                 .map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?;
             drop(guard);
@@ -90,13 +90,13 @@ impl Engine {
         let store = uumail_vault::VaultStore::open(&path, password)
             .map_err(|e| Error::new(ErrorCode::AuthFailed, e.to_string()))?;
         self.inner.store.ensure_local_account()?;
-        *self.inner.local_vault.lock().unwrap() = Some(store);
+        *self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner()) = Some(store);
         Ok(())
     }
 
     /// Lock the vault: drop the store so its key is zeroized.
     pub fn lock_local_vault(&self) {
-        *self.inner.local_vault.lock().unwrap() = None;
+        *self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     /// List local folders from the main store (only when the vault exists).
@@ -118,6 +118,9 @@ impl Engine {
         if folder.account_id != local::LOCAL_ACCOUNT_ID {
             return Err(Error::new(ErrorCode::InvalidInput, "Destination is not a local folder."));
         }
+        // The vault index keys folders by path (same as the CLI migrator); the main
+        // store uses a uuid. Convert once here.
+        let vault_folder = folder.path.clone();
         let locations = self.inner.store.locations(message_ids)?;
         let mut out = Vec::with_capacity(locations.len());
         for loc in locations {
@@ -130,7 +133,7 @@ impl Engine {
 
             // Write raw into the vault; use the block id as the local uid.
             let block = {
-                let mut guard = self.inner.local_vault.lock().unwrap();
+                let mut guard = self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner());
                 let store = guard.as_mut().unwrap();
                 let b = store.put_raw(&raw).map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?;
                 // Mirror metadata into the vault's portable index.
@@ -138,11 +141,12 @@ impl Engine {
                 let sender = parsed.from.as_ref().map(|a| a.email.clone()).unwrap_or_default();
                 store.index_mut()
                     .execute(
-                        "INSERT INTO messages(id,folder_id,raw_block,subject,sender,snippet,date,seen,flagged,message_id,size)
-                         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+                        "INSERT INTO messages(id,folder_id,raw_block,subject,sender,snippet,date,seen,flagged,message_id,source_id,size)
+                         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
                         rusqlite::params![
-                            loc.id, folder_id, b as i64, subject, sender, parsed.text.clone().unwrap_or_default().chars().take(200).collect::<String>(),
-                            parsed.date.unwrap_or_default(), 1i32, 0i32, parsed.message_id.clone(), raw.len() as i64
+                            uuid::Uuid::new_v4().to_string(), vault_folder.as_str(), b as i64, subject, sender,
+                            parsed.text.clone().unwrap_or_default().chars().take(200).collect::<String>(),
+                            parsed.date.unwrap_or_default(), 1i32, 0i32, parsed.message_id.clone(), loc.id, raw.len() as i64
                         ],
                     )
                     .map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?;
@@ -166,7 +170,7 @@ impl Engine {
         }
         // Persist the vault index once after the batch.
         {
-            let mut guard = self.inner.local_vault.lock().unwrap();
+            let mut guard = self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(store) = guard.as_mut() {
                 let _ = store.save();
             }

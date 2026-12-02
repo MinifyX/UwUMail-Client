@@ -431,21 +431,18 @@ fn setup_local_vault(
     engine: State<'_, Engine>,
     password: String,
     license: String,
-    public_key: String,
-    machine_id: Option<String>,
 ) -> CommandResult<()> {
-    // public_key is hex (64 chars), license is the license file's UTF-8 bytes.
-    let decode_hex = |s: &str| -> Result<Vec<u8>, String> {
-        if s.len() % 2 != 0 { return Err("odd hex".into()); }
-        (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i+2], 16).map_err(|e| e.to_string())).collect()
-    };
-    let bytes = decode_hex(&public_key).map_err(Error::invalid)?;
-    let key: [u8; 32] = bytes.try_into().map_err(|_| Error::invalid("public key must be 32 bytes"))?;
+    // The verifying key is compiled into this binary (never accepted from the UI),
+    // and the machine id is computed here, so a license file alone cannot be used
+    // with a caller-supplied key to bypass the gate.
+    let key = uumail_license::built_in_public_key()
+        .ok_or_else(|| Error::not_supported("This build has no license key configured."))?;
+    let machine = uumail_license::machine_id();
     engine.setup_local_vault(
         password.as_bytes(),
         license.as_bytes(),
         &key,
-        machine_id.as_deref(),
+        if machine.is_empty() { None } else { Some(machine.as_str()) },
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64,
     )
 }
@@ -1469,7 +1466,6 @@ fn finish_quit(proceed: bool) {
     let _ = proceed;
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// 日志写到 stderr，桌面 wrapper 会把它存进 ~/.local/state/uumail/uumail-desktop.log。
 /// 默认只开本项目的 info，第三方依赖保持 warn；用 UUMAIL_LOG 覆盖。
 fn init_logging() {
@@ -1483,6 +1479,7 @@ fn init_logging() {
         .try_init();
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     init_logging();
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "uumail-desktop starting");

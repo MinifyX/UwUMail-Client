@@ -62,30 +62,53 @@ fn split_mbox(bytes: &[u8]) -> Vec<Vec<u8>> {
     messages
 }
 
-/// Parse status/flags from the header block of a raw message.
-fn mozilla_status(raw: &[u8]) -> (u32, String) {
-    let head_end = raw
-        .windows(4)
+/// Byte offset where the header block ends (right after the blank line).
+fn header_end(raw: &[u8]) -> usize {
+    raw.windows(4)
         .position(|w| w == b"\r\n\r\n")
         .map(|i| i + 4)
         .or_else(|| raw.windows(2).position(|w| w == b"\n\n").map(|i| i + 2))
-        .unwrap_or(raw.len());
-    let head = &raw[..head_end];
-    let text = String::from_utf8_lossy(head);
+        .unwrap_or(raw.len())
+}
+
+/// Iterate the header block line by line as raw bytes (no UTF-8 conversion).
+fn trim_eol(line: &[u8]) -> &[u8] {
+    let line = line.strip_suffix(b"\n").unwrap_or(line);
+    line.strip_suffix(b"\r").unwrap_or(line)
+}
+
+fn header_lines(head: &[u8]) -> impl Iterator<Item = &[u8]> {
+    head.split_inclusive(|&b| b == b'\n').map(trim_eol)
+}
+
+fn ascii_lower(bytes: &[u8]) -> Vec<u8> {
+    bytes.iter().map(|b| b.to_ascii_lowercase()).collect()
+}
+
+fn header_is(line: &[u8], name: &[u8]) -> bool {
+    let n = name.len();
+    line.len() > n && line[..n].eq_ignore_ascii_case(name) && line[n] == b':'
+}
+
+/// Parse status/flags from the header block, without decoding the header bytes.
+fn mozilla_status(raw: &[u8]) -> (u32, String) {
+    let head = &raw[..header_end(raw)];
     let mut status = 0u32;
     let mut keys = String::new();
-    for line in text.lines() {
-        if let Some(v) = line.strip_prefix("X-Mozilla-Status:") {
-            status = u32::from_str_radix(v.trim(), 16).unwrap_or(0);
-        } else if let Some(v) = line.strip_prefix("X-Mozilla-Keys:") {
-            keys = v.trim().to_string();
-        } else if let Some(v) = line.strip_prefix("Status:") {
-            // Some messages carry RFC 822 Status: "RO" = read+replied.
-            let v = v.trim();
-            if v.contains('R') {
+    for line in header_lines(head) {
+        if line.len() > "X-Mozilla-Status:".len() && line[..17].eq_ignore_ascii_case(b"X-Mozilla-Status:") {
+            let digits: Vec<u8> = line[17..].iter().copied().filter(|b| !b.is_ascii_whitespace()).collect();
+            let v = std::str::from_utf8(&digits).unwrap_or("");
+            status = u32::from_str_radix(v, 16).unwrap_or(0);
+        } else if line.len() > "X-Mozilla-Keys:".len() && line[..15].eq_ignore_ascii_case(b"X-Mozilla-Keys:") {
+            let k: Vec<u8> = line[15..].iter().copied().filter(|b| !b.is_ascii_whitespace()).collect();
+            keys = String::from_utf8_lossy(&k).into_owned();
+        } else if header_is(line, b"Status") {
+            let upper = ascii_lower(line.get(7..).unwrap_or_default());
+            if upper.contains(&b'r') {
                 status |= MOZ_READ;
             }
-            if v.contains('A') {
+            if upper.contains(&b'a') {
                 status |= MOZ_REPLIED;
             }
         }
@@ -94,43 +117,55 @@ fn mozilla_status(raw: &[u8]) -> (u32, String) {
 }
 
 /// Strip Thunderbird's internal headers from a raw message before storing it.
+/// All bytes are preserved verbatim except the removed header lines.
 fn strip_mozilla_headers(raw: &[u8]) -> Vec<u8> {
-    let head_end = raw
-        .windows(4)
-        .position(|w| w == b"\r\n\r\n")
-        .map(|i| i + 4)
-        .or_else(|| raw.windows(2).position(|w| w == b"\n\n").map(|i| i + 2))
-        .unwrap_or(raw.len());
-    let head = &raw[..head_end];
-    let body = &raw[head_end..];
-    let text = String::from_utf8_lossy(head);
-    let mut out = String::with_capacity(head.len());
-    for line in text.split_inclusive('\n') {
-        let l = line.trim_end_matches(['\r', '\n']);
-        if l.starts_with("X-Mozilla-Status:")
-            || l.starts_with("X-Mozilla-Status2:")
-            || l.starts_with("X-Mozilla-Keys:")
-            || l.starts_with("X-Account-Key:")
-            || l.starts_with("X-UIDL:")
+    let end = header_end(raw);
+    let head = &raw[..end];
+    let body = &raw[end..];
+    let mut out = Vec::with_capacity(raw.len());
+    for line in head.split_inclusive(|&b| b == b'\n') {
+        let trimmed = trim_eol(line);
+        if header_is(trimmed, b"X-Mozilla-Status")
+            || header_is(trimmed, b"X-Mozilla-Status2")
+            || header_is(trimmed, b"X-Mozilla-Keys")
+            || header_is(trimmed, b"X-Account-Key")
+            || header_is(trimmed, b"X-UIDL")
         {
             continue;
         }
-        out.push_str(line);
+        out.extend_from_slice(line);
     }
-    let mut result = out.into_bytes();
-    result.extend_from_slice(body);
-    result
+    out.extend_from_slice(body);
+    out
 }
 
+/// Return a header value as a display string. Only the extracted value is decoded
+/// (lossy is fine here: it is never written back into the raw message). Handles
+/// RFC 5322 folded continuation lines.
 fn header_value(raw: &[u8], name: &str) -> String {
-    let text = String::from_utf8_lossy(raw);
-    let prefix = format!("{name}:");
-    for line in text.lines() {
-        if let Some(v) = line.strip_prefix(&prefix) {
-            return v.trim().to_string();
+    let head = &raw[..header_end(raw)];
+    let name_bytes = name.as_bytes();
+    let mut found: Vec<u8> = Vec::new();
+    let mut collecting = false;
+    for line in header_lines(head) {
+        if collecting && (line.first() == Some(&b' ') || line.first() == Some(&b'\t')) {
+            found.push(b' ');
+            let part: Vec<u8> = line.iter().copied().filter(|b| !b.is_ascii_whitespace()).collect();
+            found.extend_from_slice(&part);
+            continue;
+        }
+        collecting = false;
+        if line.len() > name_bytes.len()
+            && line[..name_bytes.len()].eq_ignore_ascii_case(name_bytes)
+            && line[name_bytes.len()] == b':'
+        {
+            let part: Vec<u8> =
+                line[name_bytes.len() + 1..].iter().copied().filter(|b| !b.is_ascii_whitespace()).collect();
+            found.extend_from_slice(&part);
+            collecting = true;
         }
     }
-    String::new()
+    String::from_utf8_lossy(&found).into_owned()
 }
 
 fn date_to_unix(raw: &[u8]) -> i64 {
@@ -272,6 +307,22 @@ mod tests {
         std::fs::write(&mbox, &data).unwrap();
         let mut store = vault(dir.path());
         assert_eq!(import_mbox(&mut store, &mbox, "Inbox").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn non_utf8_bytes_survive_roundtrip() {
+        let dir = tempdir().unwrap();
+        let mbox = dir.path().join("Inbox");
+        // latin-1 Subject and body: bytes must survive import + export unchanged.
+        let raw = b"From - Sat Jun 27 07:37:28 2026\nX-Mozilla-Status: 0001\nMessage-ID: <latin1@x>\nSubject: Caf\xe9 cr\xe8me\nFrom: Ren\xe9 <r@x>\nDate: Sat, 27 Jun 2026 07:37:28 +0800\n\nbody \xe9\n";
+        std::fs::write(&mbox, raw).unwrap();
+        let mut store = vault(dir.path());
+        let rows = import_mbox(&mut store, &mbox, "Inbox").unwrap();
+        assert_eq!(rows.len(), 1);
+        let exported = store.get_raw(rows[0].raw_block).unwrap();
+        assert!(exported.windows(7).any(|w| w == b"Caf\xe9 cr"), "latin-1 subject bytes preserved");
+        assert!(exported.windows(7).any(|w| w == b"body \xe9\n"), "latin-1 body bytes preserved");
+        assert!(!exported.windows(3).any(|w| w == b"\xef\xbf\xbd"), "no U+FFFD replacement");
     }
 
     #[test]
