@@ -7156,6 +7156,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "uumail-license"
+version = "26.12.6"
+dependencies = [
+ "base64 0.22.1",
+ "ed25519-dalek",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "uumail-ocr"
 version = "26.12.6"
 dependencies = [
@@ -7197,6 +7207,7 @@ version = "26.12.6"
 dependencies = [
  "argon2",
  "chacha20poly1305",
+ "ed25519-dalek",
  "hkdf",
  "hmac",
  "rand 0.8.8",
@@ -7205,6 +7216,7 @@ dependencies = [
  "sha2 0.10.9",
  "subtle",
  "tempfile",
+ "uumail-license",
  "zeroize",
  "zstd",
 ]

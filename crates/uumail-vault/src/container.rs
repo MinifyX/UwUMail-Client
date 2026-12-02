@@ -47,8 +47,28 @@ pub struct Vault {
 }
 
 impl Vault {
-    /// Create a new container at `path`, protected by `password`. Fails if the file exists.
-    pub fn create(path: &Path, password: &[u8]) -> Result<Self> {
+    /// Create a new container at `path`, protected by `password`, only when a valid
+    /// license grants `local_vault`. This is the ONLY public creation path used by
+    /// the app: without authorization no encrypted folder can be made.
+    pub fn create_authorized(
+        path: &Path,
+        password: &[u8],
+        license_bytes: &[u8],
+        public_key: &[u8; 32],
+        machine_id: Option<&str>,
+        now: i64,
+    ) -> Result<Self> {
+        let license = uumail_license::verify(license_bytes, public_key, machine_id, now)
+            .map_err(|e| Error::new(ErrorKind::Conflict, format!("license: {}", e.message)))?;
+        if !license.allows(uumail_license::FEATURE_LOCAL_VAULT, now) {
+            return Err(Error::new(ErrorKind::Conflict, "license does not allow local_vault"));
+        }
+        Self::create_unchecked(path, password)
+    }
+
+    /// Create without a license check. For tests and the license-signing tool only;
+    /// the desktop app must call `create_authorized`.
+    pub fn create_unchecked(path: &Path, password: &[u8]) -> Result<Self> {
         if path.exists() {
             return Err(Error::new(ErrorKind::Conflict, "container already exists"));
         }
@@ -275,7 +295,7 @@ mod tests {
         let path = dir.path().join("vault.uumailvault");
         let pw = b"correct horse battery staple";
         {
-            let mut v = Vault::create(&path, pw).unwrap();
+            let mut v = Vault::create_unchecked(&path, pw).unwrap();
             let id = v.write_block(b"hello world").unwrap();
             assert_eq!(v.read_block(id).unwrap(), b"hello world");
             v.flush().unwrap();
@@ -292,7 +312,7 @@ mod tests {
     fn wrong_password_rejected() {
         let dir = tempdir().unwrap();
         let path = dir.path().join("vault");
-        let mut v = Vault::create(&path, b"right").unwrap();
+        let mut v = Vault::create_unchecked(&path, b"right").unwrap();
         v.write_block(b"secret").unwrap();
         v.flush().unwrap();
         drop(v);
@@ -306,7 +326,7 @@ mod tests {
     fn compression_transparent_for_large_text() {
         let dir = tempdir().unwrap();
         let path = dir.path().join("vault");
-        let mut v = Vault::create(&path, b"pw").unwrap();
+        let mut v = Vault::create_unchecked(&path, b"pw").unwrap();
         let text = "The quick brown fox jumps over the lazy dog. ".repeat(200);
         let id = v.write_block(text.as_bytes()).unwrap();
         assert_eq!(v.read_block(id).unwrap(), text.as_bytes());
@@ -316,7 +336,7 @@ mod tests {
     fn random_binary_not_compressed_but_roundtrips() {
         let dir = tempdir().unwrap();
         let path = dir.path().join("vault");
-        let mut v = Vault::create(&path, b"pw").unwrap();
+        let mut v = Vault::create_unchecked(&path, b"pw").unwrap();
         let mut data = vec![0u8; 4096];
         OsRng.fill_bytes(&mut data);
         let id = v.write_block(&data).unwrap();
@@ -328,7 +348,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let path = dir.path().join("vault");
         {
-            let mut v = Vault::create(&path, b"pw").unwrap();
+            let mut v = Vault::create_unchecked(&path, b"pw").unwrap();
             let a = v.write_block(b"keep").unwrap();
             let b = v.write_block(b"remove").unwrap();
             v.remove_block(b).unwrap();
@@ -348,7 +368,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let path = dir.path().join("vault");
         {
-            let mut v = Vault::create(&path, b"pw").unwrap();
+            let mut v = Vault::create_unchecked(&path, b"pw").unwrap();
             v.write_block(b"data").unwrap();
             v.flush().unwrap();
         }
@@ -367,7 +387,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let path = dir.path().join("vault");
         {
-            let mut v = Vault::create(&path, b"pw").unwrap();
+            let mut v = Vault::create_unchecked(&path, b"pw").unwrap();
             v.write_block(b"important").unwrap();
             v.flush().unwrap();
         }
@@ -390,7 +410,96 @@ mod tests {
     fn duplicate_create_fails() {
         let dir = tempdir().unwrap();
         let path = dir.path().join("vault");
-        Vault::create(&path, b"pw").unwrap();
-        assert!(matches!(Vault::create(&path, b"pw"), Err(e) if e.kind == ErrorKind::Conflict));
+        Vault::create_unchecked(&path, b"pw").unwrap();
+        assert!(matches!(Vault::create_unchecked(&path, b"pw"), Err(e) if e.kind == ErrorKind::Conflict));
+    }
+}
+#[cfg(test)]
+mod license_tests {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+    use uumail_license::{self, Payload};
+
+    fn fixture() -> ([u8; 32], [u8; 32], Vec<u8>) {
+        let seed = [11u8; 32];
+        let signing = SigningKey::from_bytes(&seed);
+        let public = signing.verifying_key().to_bytes();
+        let payload = Payload {
+            v: 1,
+            id: "T".into(),
+            customer: "C".into(),
+            edition: "pro".into(),
+            features: vec![uumail_license::FEATURE_LOCAL_VAULT.into()],
+            issued_at: 1000,
+            expires_at: 2000,
+            machine: String::new(),
+        };
+        let file = uumail_license::sign(&payload, &seed).unwrap();
+        (seed, public, uumail_license::to_bytes(&file).unwrap())
+    }
+
+    #[test]
+    fn authorized_creation_succeeds() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vault");
+        let (_, public, license) = fixture();
+        assert!(Vault::create_authorized(&path, b"pw", &license, &public, None, 1500).is_ok());
+    }
+
+    #[test]
+    fn creation_without_license_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vault");
+        let (_, public, _) = fixture();
+        assert!(Vault::create_authorized(&path, b"pw", b"garbage", &public, None, 1500).is_err());
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn creation_with_expired_license_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vault");
+        let (_, public, license) = fixture();
+        assert!(Vault::create_authorized(&path, b"pw", &license, &public, None, 2500).is_err());
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn creation_with_wrong_machine_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vault");
+        let seed = [11u8; 32];
+        let signing = SigningKey::from_bytes(&seed);
+        let public = signing.verifying_key().to_bytes();
+        let payload = Payload {
+            v: 1,
+            id: "T".into(),
+            customer: "C".into(),
+            edition: "pro".into(),
+            features: vec![uumail_license::FEATURE_LOCAL_VAULT.into()],
+            issued_at: 1000,
+            expires_at: 2000,
+            machine: "MACHINE-A".into(),
+        };
+        let license = uumail_license::to_bytes(&uumail_license::sign(&payload, &seed).unwrap()).unwrap();
+        assert!(Vault::create_authorized(&path, b"pw", &license, &public, Some("MACHINE-B"), 1500).is_err());
+        assert!(Vault::create_authorized(&path, b"pw", &license, &public, Some("MACHINE-A"), 1500).is_ok());
+    }
+
+    #[test]
+    fn expired_license_still_unlocks_existing_vault() {
+        // Red line: an expired license must never lock the user out of their data.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vault");
+        let (_, public, license) = fixture();
+        {
+            let mut v = Vault::create_authorized(&path, b"pw", &license, &public, None, 1500).unwrap();
+            let id = v.write_block(b"my mail").unwrap();
+            v.flush().unwrap();
+            assert_eq!(v.read_block(id).unwrap(), b"my mail");
+        }
+        // Now "time" is past expiry: unlock must still work (no license is consulted).
+        let v = Vault::unlock(&path, b"pw").unwrap();
+        assert_eq!(v.read_block(1).unwrap(), b"my mail");
     }
 }

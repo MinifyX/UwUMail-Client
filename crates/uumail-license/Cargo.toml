@@ -1,0 +1,14 @@
+[package]
+name = "uumail-license"
+description = "Offline-verifiable signed licenses for UUMail enterprise features"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base64 = "0.22"
+ed25519-dalek = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

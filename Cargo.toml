@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/uumail-vault", "crates/uumail-core", "crates/uumail-android", "crates/uumail-ocr", "crates/uumail-tnef", "crates/uumail-labels", "apps/desktop/src-tauri", "apps/setup/src-tauri"]
+members = ["crates/uumail-vault", "crates/uumail-license", "crates/uumail-core", "crates/uumail-android", "crates/uumail-ocr", "crates/uumail-tnef", "crates/uumail-labels", "apps/desktop/src-tauri", "apps/setup/src-tauri"]
 
 [workspace.package]
 version = "26.12.6"
