@@ -7282,6 +7282,7 @@ dependencies = [
  "ed25519-dalek",
  "hkdf",
  "hmac",
+ "mail-parser",
  "rand 0.8.8",
  "rusqlite",
  "serde",

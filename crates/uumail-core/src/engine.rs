@@ -3214,4 +3214,54 @@ mod tests {
         // A non-local folder id is refused.
         assert!(engine.copy_to_local(&["x".into()], "not-local").await.is_err());
     }
+
+    #[tokio::test]
+    async fn migration_manifest_mirrors_into_main_store() {
+        use ed25519_dalek::SigningKey;
+        use uumail_license::{self, Payload};
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        let seed = [77u8; 32];
+        let signing = SigningKey::from_bytes(&seed);
+        let public = signing.verifying_key().to_bytes();
+        let payload = Payload {
+            v: 1,
+            id: "T".into(),
+            customer: "C".into(),
+            edition: "pro".into(),
+            features: vec![uumail_license::FEATURE_LOCAL_VAULT.into()],
+            issued_at: 1000,
+            expires_at: 2000,
+            machine: String::new(),
+        };
+        let license = uumail_license::to_bytes(&uumail_license::sign(&payload, &seed).unwrap()).unwrap();
+        engine.setup_local_vault(b"pw", &license, &public, None, 1500).unwrap();
+        // Put one raw block in the vault and write a manifest line for it.
+        let raw = b"From: a@b.c\r\nSubject: Migrated\r\nMessage-ID: <mig@x>\r\nDate: Sat, 27 Jun 2026 07:37:28 +0800\r\n\r\nbody";
+        let block = {
+            let mut guard = engine.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner());
+            guard.as_mut().unwrap().put_raw(raw).unwrap()
+        };
+        let manifest = dir.path().join("manifest.jsonl");
+        let line = serde_json::json!({
+            "local_id": "vault-1", "raw_block": block, "folder": "INBOX",
+            "subject": "Migrated", "sender": "a@b.c", "date": 1782512248i64,
+            "message_id": "mig@x", "seen": true, "flagged": false, "answered": false
+        });
+        std::fs::write(&manifest, format!("{line}\n")).unwrap();
+        let n = engine.import_migration_manifest(&manifest).unwrap();
+        assert_eq!(n, 1);
+        // The mirrored message is visible through normal store queries.
+        let folders = engine.list_local_folders().unwrap();
+        let inbox = folders.iter().find(|f| f.name == "INBOX").unwrap();
+        let ids = engine.inner.store.account_message_ids(crate::local::LOCAL_ACCOUNT_ID).unwrap();
+        assert_eq!(ids.len(), 1);
+        let _ = inbox;
+    }
 }

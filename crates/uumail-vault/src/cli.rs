@@ -111,6 +111,10 @@ fn migrate_cmd(args: &[String]) {
     let var = arg(args, "--password-env").unwrap_or_else(|| "UUMAIL_VAULT_PASSWORD".into());
     let pw = password(&var);
     let mut store = open(&vault, &pw);
+    let manifest_path = arg(args, "--manifest").map(PathBuf::from);
+    let mut manifest = manifest_path
+        .as_ref()
+        .map(|p| std::fs::File::create(p).unwrap_or_else(|e| fail(format!("cannot create manifest: {e}"))));
 
     let entries = std::fs::read_dir(&dir).unwrap_or_else(|e| fail(e));
     for entry in entries.flatten() {
@@ -124,9 +128,21 @@ fn migrate_cmd(args: &[String]) {
         }
         // Folder name = file name. The mbox splitter safely ignores non-mbox content.
         match migrate::import_mbox(&mut store, &path, &name) {
-            Ok(rows) => println!("{}: migrated {} messages", name, rows.len()),
+            Ok(rows) => {
+                println!("{}: migrated {} messages", name, rows.len());
+                if let Some(file) = manifest.as_mut() {
+                    for row in &rows {
+                        let line = serde_json::to_string(row).unwrap_or_else(|e| fail(e));
+                        use std::io::Write;
+                        writeln!(file, "{line}").unwrap_or_else(|e| fail(e));
+                    }
+                }
+            }
             Err(e) => eprintln!("{}: skipped ({e})", name),
         }
+    }
+    if let Some(path) = manifest_path {
+        println!("manifest written to {}", path.display());
     }
 }
 

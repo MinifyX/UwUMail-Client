@@ -7,12 +7,30 @@
 
 use std::path::PathBuf;
 
+use serde::Deserialize;
+
 use crate::error::{Error, ErrorCode, Result};
 use crate::mime;
 use crate::model::{Folder, FolderRole, MessageFlags};
 use crate::{local, store::FolderInfo};
 
 use super::Engine;
+
+/// One line of the CLI migration manifest (`uumail-vault-cli migrate --manifest`).
+#[allow(dead_code)]
+#[derive(Debug, Deserialize)]
+pub struct MigrationEntry {
+    pub local_id: String,
+    pub raw_block: u64,
+    pub folder: String,
+    pub subject: String,
+    pub sender: String,
+    pub date: i64,
+    pub message_id: String,
+    pub seen: bool,
+    pub flagged: bool,
+    pub answered: bool,
+}
 
 impl Engine {
     pub fn local_vault_path(&self) -> PathBuf {
@@ -97,6 +115,64 @@ impl Engine {
     /// Lock the vault: drop the store so its key is zeroized.
     pub fn lock_local_vault(&self) {
         *self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
+    /// Import a CLI migration manifest into the main store so migrated mail shows
+    /// up in the normal folder list / search. Raw bytes stay in the vault; this
+    /// only rebuilds the runtime mirror. Returns the number of messages mirrored.
+    pub fn import_migration_manifest(&self, path: &std::path::Path) -> Result<usize> {
+        if !self.local_vault_ready() {
+            return Err(Error::new(ErrorCode::AuthFailed, "The local vault is locked."));
+        }
+        let text = std::fs::read_to_string(path).map_err(|e| Error::new(ErrorCode::InvalidInput, e.to_string()))?;
+        self.inner.store.ensure_local_account()?;
+        let acc = local::LOCAL_ACCOUNT_ID;
+        let mut count = 0usize;
+        for line in text.lines().filter(|l| !l.trim().is_empty()) {
+            let entry: MigrationEntry = serde_json::from_str(line)
+                .map_err(|e| Error::new(ErrorCode::InvalidInput, format!("bad manifest line: {e}")))?;
+            // Ensure a main-store folder exists for this vault folder name.
+            let folder_id = self.inner.store.upsert_folder(
+                acc,
+                &FolderInfo {
+                    path: entry.folder.as_str(),
+                    name: entry.folder.as_str(),
+                    role: None,
+                    delimiter: None,
+                    selectable: true,
+                    parent_ref: None,
+                },
+            )?;
+            // Avoid double import.
+            if self.inner.store.id_by_uid(&folder_id, entry.raw_block as u32)?.is_some() {
+                continue; // already mirrored
+            }
+
+            let raw = {
+                let guard = self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner());
+                guard
+                    .as_ref()
+                    .ok_or_else(|| Error::new(ErrorCode::AuthFailed, "vault locked"))?
+                    .get_raw(entry.raw_block)
+                    .map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?
+            };
+            let parsed = mime::parse(&raw);
+            let flags =
+                MessageFlags { seen: entry.seen, flagged: entry.flagged, answered: entry.answered, draft: false };
+            let inserted = self.inner.store.insert_message(
+                acc,
+                &folder_id,
+                entry.raw_block as u32,
+                flags,
+                raw.len() as u64,
+                Some(entry.date),
+                &parsed,
+            )?;
+            if inserted.is_some() {
+                count += 1;
+            }
+        }
+        Ok(count)
     }
 
     /// List local folders from the main store (only when the vault exists).

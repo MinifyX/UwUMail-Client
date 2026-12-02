@@ -7,6 +7,8 @@
 
 use std::path::Path;
 
+use serde::Serialize;
+
 use crate::error::{Error, ErrorKind, Result};
 use crate::store::VaultStore;
 
@@ -17,11 +19,15 @@ const MOZ_FLAGGED: u32 = 0x0004;
 const MOZ_EXPUNGED: u32 = 0x0008;
 
 /// One migrated message's outcome.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Migrated {
     pub local_id: String,
     pub raw_block: u64,
+    pub folder: String,
     pub subject: String,
+    pub sender: String,
+    pub date: i64,
+    pub message_id: String,
     pub seen: bool,
     pub flagged: bool,
     pub answered: bool,
@@ -169,22 +175,13 @@ fn header_value(raw: &[u8], name: &str) -> String {
 }
 
 fn date_to_unix(raw: &[u8]) -> i64 {
-    // Minimal RFC 2822 date parse: use the mail-parser if available later; for the
-    // index we accept a coarse parse (fallback 0). P1b will use mail_parser.
-    let value = header_value(raw, "Date");
-    if value.is_empty() {
-        return 0;
+    // Use the same RFC 5322 parser as the mail engine: handles comments, 2-digit
+    // years, named zones and the other oddities found in old mail.
+    let parsed = mail_parser::MessageParser::default().parse(raw);
+    match &parsed {
+        Some(m) => m.date().map(|d| d.to_timestamp()).unwrap_or(0),
+        None => 0,
     }
-    // Try a few common formats via a tiny hand parser: RFC3339 and "dd Mon yyyy".
-    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(&value) {
-        return dt.timestamp();
-    }
-    for fmt in ["%a, %d %b %Y %H:%M:%S %z", "%d %b %Y %H:%M:%S %z"] {
-        if let Ok(dt) = chrono::DateTime::parse_from_str(&value, fmt) {
-            return dt.timestamp();
-        }
-    }
-    0
 }
 
 /// Import one Thunderbird mbox file into `folder_name` in the vault.
@@ -244,7 +241,18 @@ pub fn import_mbox(store: &mut VaultStore, mbox_path: &Path, folder_name: &str) 
             )
             .map_err(|e| Error::new(ErrorKind::Crypto("index"), e.to_string()))?;
 
-        out.push(Migrated { local_id: id, raw_block, subject, seen, flagged, answered });
+        out.push(Migrated {
+            local_id: id,
+            raw_block,
+            folder: folder_id.clone(),
+            subject,
+            sender,
+            date,
+            message_id,
+            seen,
+            flagged,
+            answered,
+        });
     }
     store.save()?;
     Ok(out)

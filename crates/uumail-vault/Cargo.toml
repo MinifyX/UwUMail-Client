@@ -25,6 +25,7 @@ zstd = "0.14"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 uuid = { version = "1", features = ["v4"] }
 ed25519-dalek = "2"
+mail-parser = "0.11"
 
 [[bin]]
 name = "uumail-vault-cli"

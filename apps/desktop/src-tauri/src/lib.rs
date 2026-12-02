@@ -463,6 +463,11 @@ fn list_local_folders(engine: State<'_, Engine>) -> CommandResult<Vec<Folder>> {
 }
 
 #[tauri::command]
+fn import_migration_manifest(engine: State<'_, Engine>, path: String) -> CommandResult<usize> {
+    engine.import_migration_manifest(std::path::Path::new(&path))
+}
+
+#[tauri::command]
 async fn copy_to_local(
     engine: State<'_, Engine>,
     message_ids: Vec<String>,
@@ -1608,6 +1613,7 @@ pub fn run() {
             lock_local_vault,
             list_local_folders,
             copy_to_local,
+            import_migration_manifest,
             list_folders,
             create_folder,
             rename_folder,

@@ -18,6 +18,11 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::error::{Error, ErrorKind, Result};
 
+// FORMAT NOTE (P2-4): block ciphertext is not bound to its id/offset via AEAD AAD,
+// and old root/index blocks remain on disk. Both need a v2 container format; do
+// AAD and compaction together in one upgrade (header.version is the hook). Never
+// add AAD to v1 in isolation.
+
 pub const MAGIC: &[u8; 8] = b"UUVAULT1";
 pub const HEADER_MAC_LEN: usize = 16;
 

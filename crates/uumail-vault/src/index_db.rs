@@ -39,11 +39,9 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS messages_by_folder ON messages(folder_id, date DESC);
 CREATE INDEX IF NOT EXISTS messages_by_msgid ON messages(message_id);
-CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
-    subject, sender, recipients, snippet,
-    content='messages', content_rowid='rowid',
-    tokenize='unicode61 remove_diacritics 2'
-);
+-- NOTE: no FTS table here on purpose. Runtime search uses the main store mirror;
+-- this index is a portable copy. A future rebuild feature will create FTS in the
+-- main store. An empty FTS in every serialized block only wastes space.
 ";
 
 /// An in-memory SQLite index backed by one encrypted block in the vault.
