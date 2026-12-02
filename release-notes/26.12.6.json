@@ -1,0 +1,5 @@
+{
+  "de": "- Behoben: Wenn die Terminerkennung scheitert, steht die eigentliche Ursache jetzt im Protokoll statt nur einer allgemeinen Meldung.",
+  "en": "- Fixed: when finding appointments fails, the real reason is now written to the log instead of only a generic message.",
+  "zh": "- 修复：查找日程失败时，日志现在会记下真实原因，而不只是显示一句通用提示。"
+}
