@@ -427,11 +427,7 @@ fn local_vault_path(engine: State<'_, Engine>) -> String {
 }
 
 #[tauri::command]
-fn setup_local_vault(
-    engine: State<'_, Engine>,
-    password: String,
-    license: String,
-) -> CommandResult<()> {
+fn setup_local_vault(engine: State<'_, Engine>, password: String, license: String) -> CommandResult<()> {
     // The verifying key is compiled into this binary (never accepted from the UI),
     // and the machine id is computed here, so a license file alone cannot be used
     // with a caller-supplied key to bypass the gate.
@@ -1474,14 +1470,9 @@ fn finish_quit(proceed: bool) {
 /// 日志写到 stderr，桌面 wrapper 会把它存进 ~/.local/state/uumail/uumail-desktop.log。
 /// 默认只开本项目的 info，第三方依赖保持 warn；用 UUMAIL_LOG 覆盖。
 fn init_logging() {
-    let filter = tracing_subscriber::EnvFilter::try_from_env("UUMAIL_LOG").unwrap_or_else(|_| {
-        tracing_subscriber::EnvFilter::new("warn,uumail_core=info,uumail_desktop_lib=info")
-    });
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_writer(std::io::stderr)
-        .with_target(true)
-        .try_init();
+    let filter = tracing_subscriber::EnvFilter::try_from_env("UUMAIL_LOG")
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn,uumail_core=info,uumail_desktop_lib=info"));
+    let _ = tracing_subscriber::fmt().with_env_filter(filter).with_writer(std::io::stderr).with_target(true).try_init();
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
