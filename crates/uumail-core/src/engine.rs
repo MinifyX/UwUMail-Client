@@ -1043,6 +1043,11 @@ impl Engine {
     pub async fn mark_spam(&self, message_ids: &[String], spam: bool) -> Result<Vec<MovedMessage>> {
         let locations = self.inner.store.locations(message_ids)?;
         self.inner.refuse_read_only(&locations)?;
+        let role = if spam { FolderRole::Junk } else { FolderRole::Inbox };
+        // Move first: the local folder is updated here, and a JMAP server may also file the mail
+        // into Junk as soon as $junk is set. Doing the keyword first raced with that and could
+        // leave our copy stuck in Inbox while the server and other devices already had it in Junk.
+        let moved = self.inner.move_to(message_ids, MoveTarget::Role(role)).await?;
         for (account_id, remote_ids) in group_remote(&locations) {
             let client = self.inner.jmap_client(&account_id).await?;
             let _ = jmap_sync::set_keywords(&client, &remote_ids, &[("$junk", spam), ("$notjunk", !spam)]).await;
@@ -1063,8 +1068,7 @@ impl Engine {
                 &format!("-FLAGS.SILENT ({remove})")
             ));
         }
-        let role = if spam { FolderRole::Junk } else { FolderRole::Inbox };
-        self.inner.move_to(message_ids, MoveTarget::Role(role)).await
+        Ok(moved)
     }
 
     /// Unsubscribes from the list a mail came from: with one click where the sender allows it (and
