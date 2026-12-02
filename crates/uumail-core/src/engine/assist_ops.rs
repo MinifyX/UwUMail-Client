@@ -1188,6 +1188,23 @@ impl Engine {
 
     /// Appointments, deadlines and trips in a mail, for "add to calendar".
     pub async fn assist_extract_events(&self, message_id: &str, include_images: bool) -> Result<Value> {
+        let result = self.extract_events_inner(message_id, include_images).await;
+        // The reader shows one generic line when this fails ("AI can't read this mail"), so put
+        // the real reason on stderr: the desktop wrapper sends it to the rotating log. There is
+        // no tracing subscriber in this app, so a tracing event would go nowhere. Only the local
+        // id and the error's own fields are printed, never the mail's text or a provider key.
+        if let Err(error) = &result {
+            eprintln!(
+                "[uumail:assist:events] id={message_id} code={:?} kind={} message={}",
+                error.code,
+                error.assist_kind().unwrap_or("-"),
+                error.message
+            );
+        }
+        result
+    }
+
+    async fn extract_events_inner(&self, message_id: &str, include_images: bool) -> Result<Value> {
         let message = self
             .inner
             .store
