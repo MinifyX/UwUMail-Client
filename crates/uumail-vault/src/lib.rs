@@ -8,6 +8,7 @@ pub mod crypto;
 pub mod error;
 pub mod header;
 pub mod index_db;
+pub mod migrate;
 pub mod store;
 
 pub use error::{Error, ErrorKind, Result};

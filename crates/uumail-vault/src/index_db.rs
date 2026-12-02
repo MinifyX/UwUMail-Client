@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS messages (
     date INTEGER NOT NULL,
     seen INTEGER NOT NULL DEFAULT 0,
     flagged INTEGER NOT NULL DEFAULT 0,
+    answered INTEGER NOT NULL DEFAULT 0,
+    keywords TEXT NOT NULL DEFAULT '',
     message_id TEXT,
     size INTEGER NOT NULL DEFAULT 0
 );
