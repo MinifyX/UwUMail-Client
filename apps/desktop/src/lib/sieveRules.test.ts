@@ -94,9 +94,8 @@ describe("rulesToSieve", () => {
       ),
     );
     const lines = script.split("\n");
-    expect(lines[0]).toBe(
-      "# Mail rules managed by UUMail. Edit them in UUMail; edits made elsewhere switch UUMail to text mode.",
-    );
+    // The header is human-readable only; its exact wording may change with the server.
+    expect(lines[0]).toMatch(/^# Mail rules managed by UUMail/);
     expect(lines[1]!.startsWith('# uumail-rules: {"v":1,"rules":[')).toBe(true);
     expect(body(script)).toBe(
       [
@@ -450,5 +449,29 @@ describe("ruleMatchesMessage (retroactive run)", () => {
 
   it("an empty condition set matches every message", () => {
     expect(match([])).toBe(true);
+  });
+});
+
+describe("parseRulesScript with a reworded header", () => {
+  it("still reads the rules when the server changes the human-readable header line", () => {
+    const set: RuleSet = {
+      v: 1,
+      rules: [
+        {
+          id: "r1",
+          name: "LinkedIn",
+          enabled: true,
+          match: "all",
+          conditions: [{ field: "from", op: "endsWith", value: "@linkedin.com" }],
+          actions: [{ type: "move", mailboxId: "h", mailboxName: "LinkedIn" }],
+          stop: true,
+        },
+      ],
+    };
+    const script = rulesToSieve(set).replace(
+      /^# Mail rules managed by UUMail.*$/m,
+      "# Mail rules managed by UUMail. Edits made outside UUMail switch it to text mode.",
+    );
+    expect(parseRulesScript(script)).toEqual({ kind: "rules", set });
   });
 });

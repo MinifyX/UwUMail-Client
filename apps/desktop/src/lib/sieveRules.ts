@@ -78,7 +78,7 @@ export function isLabelKeyword(keyword: string): boolean {
 }
 export const RULE_OPS: readonly RuleOp[] = ["contains", "notContains", "is", "isNot", "startsWith", "endsWith"];
 
-const HEADER = "# Mail rules managed by UUMail. Edit them in UUMail; edits made elsewhere switch UUMail to text mode.";
+const HEADER = "# Mail rules managed by UUMail. Edit them in UUMail; edits made outside switch UUMail to text mode.";
 const DATA_PREFIX = "# uumail-rules: ";
 
 const HEADER_NAMES: Record<RuleField, string> = {
@@ -351,14 +351,18 @@ export function rulesToSieve(input: RuleSet): string {
   return [head.join("\n"), ...active.map(ruleToSieve)].join("\n\n") + "\n";
 }
 
-/** Line endings and trailing whitespace don't count as an edit. */
+/**
+ * Line endings and trailing whitespace don't count as an edit. The first line is a human-readable
+ * header that may be reworded by the server; skip it so a comment change can't make real rules look
+ * foreign. Everything from the data line on is still compared byte for byte.
+ */
 function canonical(text: string): string {
-  return text
+  const lines = text
     .replace(/\r\n?/g, "\n")
     .split("\n")
-    .map((line) => line.trimEnd())
-    .join("\n")
-    .trim();
+    .map((line) => line.trimEnd());
+  if (lines[0]?.startsWith("# Mail rules managed by UUMail")) lines.shift();
+  return lines.join("\n").trim();
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
