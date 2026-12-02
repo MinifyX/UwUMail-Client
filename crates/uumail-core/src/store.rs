@@ -730,11 +730,10 @@ impl Store {
 
     /// The local-folders pseudo-account, if it has been set up on this device.
     pub fn local_account(&self) -> Result<Option<AccountRecord>> {
-        Ok(self.conn().query_row(
-            "SELECT * FROM accounts WHERE id = ?1",
-            [crate::local::LOCAL_ACCOUNT_ID],
-            Self::account_from_row,
-        ).optional()?)
+        Ok(self
+            .conn()
+            .query_row("SELECT * FROM accounts WHERE id = ?1", [crate::local::LOCAL_ACCOUNT_ID], Self::account_from_row)
+            .optional()?)
     }
 
     /// Ensure the local-folders pseudo-account row exists. It has no server and

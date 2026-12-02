@@ -417,6 +417,64 @@ fn sync_now(engine: State<'_, Engine>, account_id: Option<String>) -> CommandRes
 }
 
 #[tauri::command]
+fn local_vault_ready(engine: State<'_, Engine>) -> bool {
+    engine.local_vault_ready()
+}
+
+#[tauri::command]
+fn local_vault_path(engine: State<'_, Engine>) -> String {
+    engine.local_vault_path().to_string_lossy().to_string()
+}
+
+#[tauri::command]
+fn setup_local_vault(
+    engine: State<'_, Engine>,
+    password: String,
+    license: String,
+    public_key: String,
+    machine_id: Option<String>,
+) -> CommandResult<()> {
+    // public_key is hex (64 chars), license is the license file's UTF-8 bytes.
+    let decode_hex = |s: &str| -> Result<Vec<u8>, String> {
+        if s.len() % 2 != 0 { return Err("odd hex".into()); }
+        (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i+2], 16).map_err(|e| e.to_string())).collect()
+    };
+    let bytes = decode_hex(&public_key).map_err(Error::invalid)?;
+    let key: [u8; 32] = bytes.try_into().map_err(|_| Error::invalid("public key must be 32 bytes"))?;
+    engine.setup_local_vault(
+        password.as_bytes(),
+        license.as_bytes(),
+        &key,
+        machine_id.as_deref(),
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64,
+    )
+}
+
+#[tauri::command]
+fn unlock_local_vault(engine: State<'_, Engine>, password: String) -> CommandResult<()> {
+    engine.unlock_local_vault(password.as_bytes())
+}
+
+#[tauri::command]
+fn lock_local_vault(engine: State<'_, Engine>) {
+    engine.lock_local_vault();
+}
+
+#[tauri::command]
+fn list_local_folders(engine: State<'_, Engine>) -> CommandResult<Vec<Folder>> {
+    engine.list_local_folders()
+}
+
+#[tauri::command]
+async fn copy_to_local(
+    engine: State<'_, Engine>,
+    message_ids: Vec<String>,
+    folder_id: String,
+) -> CommandResult<Vec<String>> {
+    engine.copy_to_local(&message_ids, &folder_id).await
+}
+
+#[tauri::command]
 fn list_folders(engine: State<'_, Engine>, account_id: Option<String>) -> CommandResult<Vec<Folder>> {
     engine.list_folders(account_id.as_deref())
 }
@@ -1546,6 +1604,13 @@ pub fn run() {
             sign_in_again,
             set_account_protocol,
             sync_now,
+            local_vault_ready,
+            local_vault_path,
+            setup_local_vault,
+            unlock_local_vault,
+            lock_local_vault,
+            list_local_folders,
+            copy_to_local,
             list_folders,
             create_folder,
             rename_folder,

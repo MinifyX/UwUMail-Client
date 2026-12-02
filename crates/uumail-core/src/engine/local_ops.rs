@@ -8,7 +8,8 @@
 use std::path::PathBuf;
 
 use crate::error::{Error, ErrorCode, Result};
-use crate::model::{Folder, FolderRole};
+use crate::mime;
+use crate::model::{Folder, FolderRole, MessageFlags};
 use crate::{local, store::FolderInfo};
 
 use super::Engine;
@@ -55,11 +56,21 @@ impl Engine {
         ] {
             let id = self.inner.store.upsert_folder(
                 acc,
-                &FolderInfo { path: path_name, name: path_name, role, delimiter: None, selectable: true, parent_ref: None },
+                &FolderInfo {
+                    path: path_name,
+                    name: path_name,
+                    role,
+                    delimiter: None,
+                    selectable: true,
+                    parent_ref: None,
+                },
             )?;
             // Mirror the folder into the vault index too.
             let mut guard = self.inner.local_vault.lock().unwrap();
-            guard.as_mut().unwrap().index_mut()
+            guard
+                .as_mut()
+                .unwrap()
+                .index_mut()
                 .execute(
                     "INSERT OR IGNORE INTO folders(id,name,parent_id,path) VALUES(?1,?2,NULL,?3)",
                     rusqlite_reparam(&id, path_name),
@@ -94,6 +105,73 @@ impl Engine {
             return Ok(Vec::new());
         }
         self.inner.store.folders(Some(local::LOCAL_ACCOUNT_ID))
+    }
+
+    /// Copy messages from any account into a local folder, fully offline in the vault.
+    /// Returns the new local message ids.
+    pub async fn copy_to_local(&self, message_ids: &[String], folder_id: &str) -> Result<Vec<String>> {
+        if !self.local_vault_ready() {
+            return Err(Error::new(ErrorCode::AuthFailed, "The local vault is locked."));
+        }
+        // The destination must be a local folder.
+        let folder = self.inner.store.folder(folder_id)?;
+        if folder.account_id != local::LOCAL_ACCOUNT_ID {
+            return Err(Error::new(ErrorCode::InvalidInput, "Destination is not a local folder."));
+        }
+        let locations = self.inner.store.locations(message_ids)?;
+        let mut out = Vec::with_capacity(locations.len());
+        for loc in locations {
+            if local::is_local(&loc.account_id) {
+                continue; // already local; copying within the vault is not done here
+            }
+            // Download the full raw from the server (JMAP blob / IMAP fetch).
+            let raw = self.inner.raw_message(&loc).await?;
+            let parsed = mime::parse(&raw);
+
+            // Write raw into the vault; use the block id as the local uid.
+            let block = {
+                let mut guard = self.inner.local_vault.lock().unwrap();
+                let store = guard.as_mut().unwrap();
+                let b = store.put_raw(&raw).map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?;
+                // Mirror metadata into the vault's portable index.
+                let subject = parsed.subject.clone();
+                let sender = parsed.from.as_ref().map(|a| a.email.clone()).unwrap_or_default();
+                store.index_mut()
+                    .execute(
+                        "INSERT INTO messages(id,folder_id,raw_block,subject,sender,snippet,date,seen,flagged,message_id,size)
+                         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+                        rusqlite::params![
+                            loc.id, folder_id, b as i64, subject, sender, parsed.text.clone().unwrap_or_default().chars().take(200).collect::<String>(),
+                            parsed.date.unwrap_or_default(), 1i32, 0i32, parsed.message_id.clone(), raw.len() as i64
+                        ],
+                    )
+                    .map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?;
+                b
+            };
+
+            // Mirror into the main store's messages table so list/search work unchanged.
+            let flags = MessageFlags { seen: true, flagged: false, answered: false, draft: false };
+            let id = self.inner.store.insert_message(
+                local::LOCAL_ACCOUNT_ID,
+                folder_id,
+                block as u32,
+                flags,
+                raw.len() as u64,
+                parsed.date,
+                &parsed,
+            )?;
+            if let Some(id) = id {
+                out.push(id);
+            }
+        }
+        // Persist the vault index once after the batch.
+        {
+            let mut guard = self.inner.local_vault.lock().unwrap();
+            if let Some(store) = guard.as_mut() {
+                let _ = store.save();
+            }
+        }
+        Ok(out)
     }
 }
 

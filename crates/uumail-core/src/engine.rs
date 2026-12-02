@@ -3141,9 +3141,8 @@ mod tests {
         assert!(trusted_jmap_url(&chosen).is_some());
     }
 
-
     #[tokio::test]
-    async fn local_vault_lifecycle_and_l过滤() {
+    async fn local_vault_lifecycle() {
         use ed25519_dalek::SigningKey;
         use uumail_license::{self, Payload};
         let dir = tempfile::tempdir().unwrap();
@@ -3152,14 +3151,20 @@ mod tests {
             secrets: Arc::new(crate::secrets::MemorySecrets::default()),
             open_url: Arc::new(|_| {}),
             recognizer: None,
-        }).unwrap();
+        })
+        .unwrap();
         let seed = [55u8; 32];
         let signing = SigningKey::from_bytes(&seed);
         let public = signing.verifying_key().to_bytes();
         let payload = Payload {
-            v: 1, id: "T".into(), customer: "C".into(), edition: "pro".into(),
+            v: 1,
+            id: "T".into(),
+            customer: "C".into(),
+            edition: "pro".into(),
             features: vec![uumail_license::FEATURE_LOCAL_VAULT.into()],
-            issued_at: 1000, expires_at: 2000, machine: String::new(),
+            issued_at: 1000,
+            expires_at: 2000,
+            machine: String::new(),
         };
         let license = uumail_license::to_bytes(&uumail_license::sign(&payload, &seed).unwrap()).unwrap();
         assert!(!engine.local_vault_ready());
@@ -3172,6 +3177,41 @@ mod tests {
         assert!(!engine.local_vault_ready());
         engine.unlock_local_vault(b"pw").unwrap();
         assert!(engine.local_vault_ready());
+        engine.lock_local_vault();
         engine.unlock_local_vault(b"wrong").unwrap_err();
+        assert!(!engine.local_vault_ready());
+    }
+
+    #[tokio::test]
+    async fn copy_to_local_requires_unlocked_vault_and_local_folder() {
+        use ed25519_dalek::SigningKey;
+        use uumail_license::{self, Payload};
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        // Locked: refuse before touching anything.
+        assert!(engine.copy_to_local(&["x".into()], "f").await.is_err());
+        let seed = [66u8; 32];
+        let signing = SigningKey::from_bytes(&seed);
+        let public = signing.verifying_key().to_bytes();
+        let payload = Payload {
+            v: 1,
+            id: "T".into(),
+            customer: "C".into(),
+            edition: "pro".into(),
+            features: vec![uumail_license::FEATURE_LOCAL_VAULT.into()],
+            issued_at: 1000,
+            expires_at: 2000,
+            machine: String::new(),
+        };
+        let license = uumail_license::to_bytes(&uumail_license::sign(&payload, &seed).unwrap()).unwrap();
+        engine.setup_local_vault(b"pw", &license, &public, None, 1500).unwrap();
+        // A non-local folder id is refused.
+        assert!(engine.copy_to_local(&["x".into()], "not-local").await.is_err());
     }
 }
