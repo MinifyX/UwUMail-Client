@@ -10,5 +10,6 @@ pub mod header;
 pub mod index_db;
 pub mod migrate;
 pub mod store;
+pub use store::VaultStore;
 
 pub use error::{Error, ErrorKind, Result};

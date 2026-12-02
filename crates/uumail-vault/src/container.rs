@@ -451,7 +451,7 @@ mod tests {
 #[cfg(test)]
 mod license_tests {
     use super::*;
-    use ed25519_dalek::{Signer, SigningKey};
+    use ed25519_dalek::SigningKey;
     use uumail_license::{self, Payload};
 
     fn fixture() -> ([u8; 32], [u8; 32], Vec<u8>) {

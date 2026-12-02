@@ -129,7 +129,7 @@ mod tests {
             store.save().unwrap();
             b
         };
-        drop(block);
+        let _ = block;
         let store = VaultStore::open(&path, b"pw").unwrap();
         assert_eq!(store.get_raw(block).unwrap(), raw);
         let subject: String =

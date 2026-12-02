@@ -113,9 +113,7 @@ impl IndexDb {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::header::VaultKey;
     use ed25519_dalek::SigningKey;
-    use std::fs;
     use tempfile::tempdir;
     use uumail_license::{self, Payload};
 
