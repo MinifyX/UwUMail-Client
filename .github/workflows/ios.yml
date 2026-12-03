@@ -33,6 +33,13 @@ on:
       - "scripts/asc.mjs"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
+    inputs:
+      # A TestFlight release needs the iPhone build only; the simulator smoke test is a second
+      # macOS runner, and those are often not available at the same time (two jobs, one waits).
+      simulator:
+        description: "Also build and smoke-test the simulator"
+        type: boolean
+        default: true
 
 concurrency:
   group: ios-${{ github.event_name }}-${{ github.ref }}
@@ -49,8 +56,17 @@ jobs:
     name: App (${{ matrix.name }})
     strategy:
       fail-fast: false
+      # One macOS runner at a time: asking for two at once is what kept failing on capacity.
+      max-parallel: 1
       matrix:
-        include: ${{ github.event_name == 'pull_request' && fromJSON('[{"name":"simulator","build":"simulator"}]') || fromJSON('[{"name":"iPhone","build":"iphone"},{"name":"simulator","build":"simulator"}]') }}
+        include: >-
+          ${{
+            github.event_name == 'pull_request'
+              && fromJSON('[{"name":"simulator","build":"simulator"}]')
+              || (inputs.simulator == false
+                    && fromJSON('[{"name":"iPhone","build":"iphone"}]')
+                    || fromJSON('[{"name":"iPhone","build":"iphone"},{"name":"simulator","build":"simulator"}]'))
+          }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
