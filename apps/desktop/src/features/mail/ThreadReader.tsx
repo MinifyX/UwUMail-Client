@@ -5,6 +5,7 @@ import type { Message } from "@/backend/types";
 import { SiaoUScene } from "@/components/siaou/scenes";
 import { useT } from "@/i18n";
 import { inTrash, useAccounts, useFolders, useMessageActions, useThread } from "@/lib/queries";
+import { isLocalAccount } from "@/lib/localAccount";
 import { isReadOnly } from "@/state/sharedMailboxes";
 import { useUi } from "@/state/ui";
 import { ThreadAssistButton, ThreadSummary } from "../assist/ReaderAssist";
@@ -188,11 +189,13 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
               label={t("reader.move")}
               onClick={() => requestMove(all, () => selectThread(null))}
             />
-            <IconButton
-              icon={ICONS.reminder}
-              label={t("snooze.action")}
-              onClick={() => requestSnooze(all, () => selectThread(null))}
-            />
+            {!isLocalAccount(latest.accountId) && (
+              <IconButton
+                icon={ICONS.reminder}
+                label={t("snooze.action")}
+                onClick={() => requestSnooze(all, () => selectThread(null))}
+              />
+            )}
             {snoozed && (
               <IconButton
                 icon={ICONS.inbox}

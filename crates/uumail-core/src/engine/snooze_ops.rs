@@ -64,6 +64,10 @@ impl Engine {
         let store = &self.inner.store;
         let locations = store.locations(message_ids)?;
         self.inner.refuse_read_only(&locations)?;
+        // Waking a snoozed mail again is asked of the mail server; local folders have none.
+        if locations.iter().any(|location| crate::local::is_local(&location.account_id)) {
+            return Err(Error::not_supported("Snoozing works on mail that is on a server, not on local folders."));
+        }
         if locations.iter().any(|location| !location.message_id.as_deref().is_some_and(valid_header_id)) {
             return Err(Error::invalid("This mail has no Message-ID, so it can't be snoozed."));
         }
