@@ -1490,7 +1490,11 @@
     "picture": {
       "logo": "Firmenlogo",
       "noLogo": "Für {{domain}} gibt es kein Logo."
-    }
+    },
+    "revealEmail": "Zum Anzeigen der Adresse klicken",
+    "revealPhone": "Zum Anzeigen der Nummer klicken",
+    "revealBirthday": "Zum Anzeigen des Datums klicken",
+    "hide": "Verbergen"
   },
   "accountContacts": {
     "title": "Kontakte",

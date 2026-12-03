@@ -8,6 +8,8 @@ import { useUi } from "@/state/ui";
 import { ContactAvatar } from "./ContactAvatar";
 import { describeDay, reminderLabel } from "./DateFields";
 import { addressLines, formatBirthday } from "./format";
+import { MASKED_DATE, maskEmail, maskPhone } from "./mask";
+import { Revealed } from "./Revealed";
 import { useContactsUi } from "./state";
 import { useAddressBooks, useContacts } from "./useContactsData";
 
@@ -116,13 +118,20 @@ export function ContactDetail({
               label={t("contacts.email")}
               kind={t(`contacts.kinds.${email.kind}`)}
             >
-              <button
-                type="button"
-                onClick={() => writeTo(contact, email.address)}
-                className="text-left break-all text-pink-ink hover:underline"
-              >
-                {email.address}
-              </button>
+              <Revealed
+                masked={maskEmail(email.address)}
+                plain={email.address}
+                label={t("contacts.revealEmail")}
+                as={(address) => (
+                  <button
+                    type="button"
+                    onClick={() => writeTo(contact, address)}
+                    className="text-left break-all text-pink-ink hover:underline"
+                  >
+                    {address}
+                  </button>
+                )}
+              />
             </Row>
           ))}
           {contact.phones.map((phone) => (
@@ -132,9 +141,16 @@ export function ContactDetail({
               label={t("contacts.phone")}
               kind={t(`contacts.kinds.${phone.kind}`)}
             >
-              <a href={`tel:${phone.number.replace(/[^\d+]/g, "")}`} className="text-pink-ink hover:underline">
-                {phone.number}
-              </a>
+              <Revealed
+                masked={maskPhone(phone.number)}
+                plain={phone.number}
+                label={t("contacts.revealPhone")}
+                as={(number) => (
+                  <a href={`tel:${number.replace(/[^\d+]/g, "")}`} className="text-pink-ink hover:underline">
+                    {number}
+                  </a>
+                )}
+              />
             </Row>
           ))}
           {contact.addresses.map((postal) => (
@@ -153,18 +169,20 @@ export function ContactDetail({
           ))}
           {contact.birthday && (
             <Row icon={ICONS.birthday} label={t("contacts.birthday")} kind={t("contacts.birthday")}>
-              {formatBirthday(contact.birthday, i18n.language)}
-              <span className="block text-[12.5px] text-muted">
-                {describeDay(contact.birthday, "birth", i18n.language, t)}
-              </span>
+              <Revealed
+                masked={MASKED_DATE}
+                plain={`${formatBirthday(contact.birthday, i18n.language)} · ${describeDay(contact.birthday, "birth", i18n.language, t)}`}
+                label={t("contacts.revealBirthday")}
+              />
             </Row>
           )}
           {contact.anniversary && (
             <Row icon={ICONS.anniversary} label={t("contacts.anniversary")} kind={t("contacts.anniversary")}>
-              {formatBirthday(contact.anniversary, i18n.language)}
-              <span className="block text-[12.5px] text-muted">
-                {describeDay(contact.anniversary, "wedding", i18n.language, t)}
-              </span>
+              <Revealed
+                masked={MASKED_DATE}
+                plain={`${formatBirthday(contact.anniversary, i18n.language)} · ${describeDay(contact.anniversary, "wedding", i18n.language, t)}`}
+                label={t("contacts.revealBirthday")}
+              />
             </Row>
           )}
           {(contact.reminders?.length ?? 0) > 0 && (contact.birthday || contact.anniversary) && (

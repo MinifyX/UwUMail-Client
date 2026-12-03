@@ -4,7 +4,7 @@ import { Fragment, useMemo, type ReactNode } from "react";
 import type { ContactRecord } from "@/backend/types";
 import { SiaoUScene } from "@/components/siaou/scenes";
 import { useT } from "@/i18n";
-import { ageOn, nextTime, parseDay } from "@/lib/birthdays";
+import { nextTime, parseDay } from "@/lib/birthdays";
 import { todayKey } from "@/lib/calendarDates";
 import { ContactAvatar } from "./ContactAvatar";
 import { letterOf, matchesSearch, sortContacts, subtitleOf } from "./format";
@@ -112,7 +112,6 @@ export function ContactList({ className, header }: { className?: string; header?
               const newLetter = index === 0 || letterOf(contacts[index - 1]!) !== letter;
               const subtitle = subtitleOf(contact);
               const born = parseDay(contact.birthday);
-              const age = born ? ageOn(born, today) : null;
               const birthdayToday = born !== null && nextTime(born, today).inDays === 0;
               return (
                 <Fragment key={contact.id}>
@@ -141,16 +140,13 @@ export function ContactList({ className, header }: { className?: string; header?
                         </span>
                         {subtitle && <span className="truncate text-[12.5px] text-muted">{subtitle}</span>}
                       </span>
-                      {(age !== null || birthdayToday) && (
+                      {/* The age says as much as the birthday, so only the day itself shows. */}
+                      {birthdayToday && (
                         <span
-                          className={clsx(
-                            "flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold tabular-nums",
-                            birthdayToday ? "bg-pink-tint text-pink-ink" : "bg-canvas text-muted",
-                          )}
-                          title={age !== null ? t("contacts.yearsOld", { count: age }) : t("contacts.isToday")}
+                          className="flex shrink-0 items-center gap-1 rounded-full bg-pink-tint px-2 py-0.5 text-[11.5px] font-semibold text-pink-ink"
+                          title={t("contacts.isToday")}
                         >
-                          {birthdayToday && <Icon icon={ICONS.birthday} size="xs" />}
-                          {age !== null && <span aria-label={t("contacts.yearsOld", { count: age })}>{age}</span>}
+                          <Icon icon={ICONS.birthday} size="xs" />
                         </span>
                       )}
                     </button>

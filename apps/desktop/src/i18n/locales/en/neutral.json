@@ -1490,7 +1490,11 @@
     "picture": {
       "logo": "Company logo",
       "noLogo": "No logo found for {{domain}}."
-    }
+    },
+    "revealEmail": "Click to show the address",
+    "revealPhone": "Click to show the number",
+    "revealBirthday": "Click to show the date",
+    "hide": "Hide"
   },
   "accountContacts": {
     "title": "Contacts",

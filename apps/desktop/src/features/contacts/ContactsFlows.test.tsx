@@ -152,6 +152,9 @@ describe("contacts flows", () => {
     renderContacts();
     fireEvent.click(await screen.findByText("Otto Beispiel"));
     const detail = await screen.findByRole("region", { name: "Otto Beispiel" });
+    // Personal data stays hidden until the person asks to see it.
+    const masked = within(detail).getByRole("button", { name: /o\*\*\*\*\*@\*\*\*\*\*\.com/ });
+    fireEvent.click(masked);
     expect(within(detail).getByText("otto@example.com")).toBeTruthy();
 
     fireEvent.click(within(detail).getByRole("button", { name: "Delete" }));
@@ -289,18 +292,21 @@ describe("contacts flows", () => {
       ]);
       renderContacts();
       const list = await screen.findByRole("list", { name: "Contacts" });
-      expect((await within(list).findByLabelText("30 years old")).textContent).toBe("30");
-      expect(within(list).getByLabelText("55 years old")).toBeTruthy();
+      // The age says as much as the birthday, so the list no longer shows it — only the day.
+      expect(within(list).queryByLabelText("30 years old")).toBeNull();
+      expect(within(list).getByTitle("today!")).toBeTruthy();
 
       fireEvent.click(within(list).getByText("Mina Sommer"));
       const mina = await screen.findByRole("region", { name: "Mina Sommer" });
-      expect(within(mina).getByText("turns 30 · today!")).toBeTruthy();
+      // The birthday is hidden as a whole until asked for.
+      fireEvent.click(within(mina).getAllByText("****-**-**")[0]!);
+      expect(await within(mina).findByText(/1996/)).toBeTruthy();
       expect(within(mina).getByText("1 day before")).toBeTruthy();
 
       fireEvent.click(within(list).getByText("Otto Beispiel"));
       const otto = await screen.findByRole("region", { name: "Otto Beispiel" });
-      expect(within(otto).getByText("55 years old · turns 56 on December 24, 2026")).toBeTruthy();
-      expect(within(otto).getByText("next on June 12, 2026")).toBeTruthy();
+      fireEvent.click(within(otto).getAllByText("****-**-**")[0]!);
+      expect(await within(otto).findByText(/1970/)).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

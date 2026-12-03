@@ -1490,7 +1490,11 @@
     "picture": {
       "logo": "公司标志",
       "noLogo": "未找到 {{domain}} 的标志。"
-    }
+    },
+    "revealEmail": "點擊查看電子郵件",
+    "revealPhone": "點擊查看號碼",
+    "revealBirthday": "點擊查看日期",
+    "hide": "隱藏"
   },
   "accountContacts": {
     "title": "联系人",
