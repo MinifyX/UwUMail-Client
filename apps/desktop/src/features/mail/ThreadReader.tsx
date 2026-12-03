@@ -55,6 +55,17 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
   const expand = (ids: string[]) => {
     if (loadedThreadId) setOpened({ threadId: loadedThreadId, ids: new Set([...expanded, ...ids]) });
   };
+  // Whether every mail of the conversation is open, for the all-or-nothing toggle.
+  const allExpanded = messages !== undefined && messages.length > 0 && messages.every((m) => expanded.has(m.id));
+  const toggleAll = () => {
+    if (!loadedThreadId || !messages || messages.length === 0) return;
+    const ids = allExpanded
+      ? // Fold everything but the newest, so the conversation never looks empty.
+        new Set([messages[messages.length - 1]!.id])
+      : new Set(messages.map((message) => message.id));
+    setOpened({ threadId: loadedThreadId, ids });
+  };
+
   /** Puts mail back into its one-line form; the conversation keeps at least one open. */
   const collapse = (ids: string[]) => {
     if (!loadedThreadId) return;
@@ -220,9 +231,22 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
       <div data-reader-scroll className="min-h-0 flex-1 overflow-y-auto">
         {/* The mail fills the pane; only very wide windows get a cap, so lines stay readable. */}
         <div className={clsx("mx-auto flex w-full max-w-[1400px] flex-col gap-3", variant === "pro" ? "p-4" : "p-3")}>
-          <h2 className="selectable px-1 pt-1 pb-2 text-[22px] leading-tight font-extrabold tracking-[-0.01em]">
-            {data.thread.subject || t("reader.noSubject")}
-          </h2>
+          <div className="flex items-start gap-3 px-1 pt-1 pb-2">
+            <h2 className="selectable min-w-0 flex-1 text-[22px] leading-tight font-extrabold tracking-[-0.01em]">
+              {data.thread.subject || t("reader.noSubject")}
+            </h2>
+            {all.length > 1 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={allExpanded ? ICONS.collapseAll : ICONS.expand}
+                onClick={toggleAll}
+                className="mt-1 shrink-0"
+              >
+                {allExpanded ? t("reader.collapseAll") : t("reader.expandAll")}
+              </Button>
+            )}
+          </div>
           {code && <ReaderCodeHint code={code} />}
           <AssistForAccount accountId={latest.accountId}>
             <ThreadSummary threadId={latest.threadId} count={all.length} />

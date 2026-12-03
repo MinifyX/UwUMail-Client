@@ -181,7 +181,7 @@ export function ThreadRow({
                 title={t("list.conversationCount", { count: thread.messageCount })}
                 className="ml-1.5 inline-flex min-w-[1.35rem] items-center justify-center rounded-full bg-pink-tint px-1.5 align-middle text-[11.5px] leading-[1.35rem] font-bold text-pink-ink tabular-nums"
               >
-                {thread.messageCount}
+                {t("list.conversationBadge", { count: thread.messageCount })}
               </span>
             )}
           </span>

@@ -73,7 +73,8 @@
       "week": "This week",
       "older": "Older"
     },
-    "conversationCount": "{{count}} messages"
+    "conversationCount": "{{count}} messages",
+    "conversationBadge": "{{count}}"
   },
   "reader": {
     "empty": {
@@ -150,7 +151,9 @@
     "headersLoading": "Loading headers…",
     "copyHeaders": "Copy headers",
     "headersCopied": "Headers copied",
-    "collapse": "Collapse this mail"
+    "collapse": "Collapse this mail",
+    "collapseAll": "Collapse all",
+    "expandAll": "Expand all"
   },
   "compose": {
     "new": "New message",
