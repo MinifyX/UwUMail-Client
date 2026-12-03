@@ -594,7 +594,7 @@ export interface EventParticipant {
   organizer: boolean;
 }
 
-/** What a birthdays calendar event is for (the server's `uwuBirthday`, or the app's own). */
+/** What a birthdays calendar event is for (the server's `uumailBirthday`, or the app's own). */
 export interface OccurrenceBirthday {
   contactId: string;
   kind: "birth" | "wedding" | "other";
@@ -936,7 +936,7 @@ export interface ImageText {
 }
 
 // ---------------------------------------------------------------------------------------------
-// AI assistant (UUMail Server's `urn:uwumail:jmap:assist`, see the server's docs/jmap-assist.md).
+// AI assistant (UUMail Server's `urn:uumail:jmap:assist`, see the server's docs/jmap-assist.md).
 // UUMail accounts ask their server; every other mailbox asks the providers set up on this device,
 // from the Rust side (never from this page).
 
@@ -945,7 +945,7 @@ export const DEVICE_ASSIST_SCOPE = "device";
 
 /**
  * Where the assistant's providers, settings, labels and usage live: a UUMail account's server
- * (its `urn:uwumail:jmap:assist`), or this device for every other mailbox.
+ * (its `urn:uumail:jmap:assist`), or this device for every other mailbox.
  */
 export interface AssistScope {
   /** The UUMail account's id, or `DEVICE_ASSIST_SCOPE`. */

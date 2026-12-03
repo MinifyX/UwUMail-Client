@@ -42,7 +42,7 @@
 | `threading` | 会话分组（Message-ID / In-Reply-To / References，存在时使用 Gmail 会话 ID） |
 | `store` | 带迁移的 SQLite（WAL），以及用于即时搜索的 FTS5 索引 |
 | `contacts` | 基于 JMAP Contacts 或 CardDAV 的通讯录；收件人建议也会从已发送和已接收的邮件中学习 |
-| `mail_images`、`image_size` | 邮件阅读器中的远程图片（`uwuimg:`）：公平、快速的获取，小型内存缓存，并在显示前确定其尺寸 |
+| `mail_images`、`image_size` | 邮件阅读器中的远程图片（`uumailimg:`）：公平、快速的获取，小型内存缓存，并在显示前确定其尺寸 |
 | `ocr` | 邮件图片中的文字：限制、图片尺寸、将 UUMail 服务器的 `Email/imageText` 回答映射到应用的 ID，以及平台提供的 `TextRecognizer`（参见 [图片中的文字](#text-in-pictures)） |
 | `birthdays` | 联系人的生日和纪念日：服务器的生日日历、其他邮箱的本地日历，以及将生日事件移入联系人 |
 | `assist` | AI 助手：UUMail 服务器的助手（`server`），或从本设备调用的提供商（`provider`、`local`），以及它们共享的提示词、回答检查、垃圾邮件信号和流式解析器（参见 [AI 助手](#ai-assistant)） |
@@ -61,7 +61,7 @@
 - **测试：** `dev/stalwart.sh` 启动带有两个用户的 Stalwart；`tests/stalwart.rs` 覆盖设置、嵌套邮箱、带附件的发送、推送、双向标志同步、回复会话和垃圾箱。
 ### 设置同步
 
-UUMail 服务器为每个登录账户保存一份设置文档（`urn:uwumail:jmap:settings`，参见 UUMail-Server 的 `docs/jmap-settings.md`），网页邮件端和各应用共用这一份。引擎只负责传递它（`jmap_settings.rs`，命令 `settings_sync_accounts`、`load_user_settings`、`save_user_settings`），并在推送提到 `UserSettings` 时，以及推送连接建立后，报告 `settings:changed`。其余工作都在页面中完成，由两个文件完成，这两个文件在 UUMail-Webmail 中完全相同：
+UUMail 服务器为每个登录账户保存一份设置文档（`urn:uumail:jmap:settings`，参见 UUMail-Server 的 `docs/jmap-settings.md`），网页邮件端和各应用共用这一份。引擎只负责传递它（`jmap_settings.rs`，命令 `settings_sync_accounts`、`load_user_settings`、`save_user_settings`），并在推送提到 `UserSettings` 时，以及推送连接建立后，报告 `settings:changed`。其余工作都在页面中完成，由两个文件完成，这两个文件在 UUMail-Webmail 中完全相同：
 
 - `lib/settingsSync.ts` 将设置映射到各个键（选项各占一个键，部分位于某项功能的命名空间下，例如 `mail.detectEvents` 和 `assist.refineEvents`；列表则每个条目占一个键，签名使用 `signature:<id>`），按服务器的方式检查取值，并进行合并：首次同步时，列表取两端的并集，并以服务器的选择为准；之后，除非此处的更改仍在等待发送，否则以服务器为准。
 - `lib/settingsSyncQueue.ts` 会在短暂停顿后分批发送更改，并附带 `ifInState`；若收到 `stateMismatch`，则读取、合并并重新发送。离线时的更改会保存在 `localStorage` 中，并在下一次推送、重新连接或重试时发出。服务器拒绝的键会保留在本设备上。
@@ -91,7 +91,7 @@ UUMAIL_TEST_PASSWORD=[REDACTED_PASSWORD] cargo test -p uumail-core --test integr
 
 生日遵循 UUMail-Server 的 `docs/birthdays.md`（0.18.0），外观与网页邮件端的生日功能相同（`birthdays/`、`engine/birthday_ops.rs`、`features/calendar/BirthdayImport.tsx`）。
 
-- **UUMail 服务器：** 服务器保留一个只读日历，其中每个生日和纪念日对应一个每年重复的事件（日历上的 `uwuBirthdays`）。这些事件带有 `uwuBirthday`（联系人、类型、标签、年份），应用据此计算每年的年龄，并以应用的语言生成"Mia Mood (27)"这样的标题。启用 `urn:uwumail:jmap:birthdays` 后，`Birthdays/scan` 会在其他日历中查找生日事件，`Birthdays/import` 则把它们移入通讯录；服务器会在同一事务中删除该事件。导入按每批 200 个分批进行。每位联系人的提醒（`uwuReminders`）由服务器以邮件形式发送，因此编辑器只为这些账户提供提醒选项。
+- **UUMail 服务器：** 服务器保留一个只读日历，其中每个生日和纪念日对应一个每年重复的事件（日历上的 `uumailBirthdays`；旧服务器用 `uwuBirthdays`）。这些事件带有 `uumailBirthday`（联系人、类型、标签、年份），应用据此计算每年的年龄，并以应用的语言生成"Mia Mood (27)"这样的标题。启用 `urn:uumail:jmap:birthdays` 后，`Birthdays/scan` 会在其他日历中查找生日事件，`Birthdays/import` 则把它们移入通讯录；服务器会在同一事务中删除该事件。导入按每批 200 个分批进行。每位联系人的提醒（`uumailReminders`，旧服务器用 `uwuReminders`）由服务器以邮件形式发送，因此编辑器只为这些账户提供提醒选项。
 - **其他邮箱（CardDAV）：** 应用会根据账户的名片生成一个只读日历 `account:uwu-birthdays`，且仅在其中至少有一张名片带有日期时才生成。其颜色及是否显示保存在本设备上（`calendar_prefs.color` 和 `hidden`）；其名称由应用决定。扫描时，应用自己按照服务器的规则读取 CalDAV 日历（全天事件，且为每年重复或标记为生日；最多 20,000 个事件、每次查找 1,000 个结果、每次查找 10 位联系人）。导入时先写入名片，再通过 ETag 删除事件，因此即使删除失败，事件会残留，但日期绝不会丢失。这些账户没有提醒：应用关闭时没有任何东西会发送它们。
 
 日期来自 JSContact 的 `anniversaries`（出生和婚礼），以及 Apple 的 `X-ABDATE`；年份为 0、1604 或 `X-APPLE-OMIT-YEAR` 时表示"无年份"。2 月 29 日的生日在其他年份显示为 2 月 28 日。所有显示生日的位置都会显示年龄：日历视图中带有蛋糕图标，事件弹窗中有一个指向联系人的按钮，联系人列表和联系人页面也会显示年龄。
@@ -136,9 +136,9 @@ React 19、Vite、Tailwind CSS 4、TypeScript。
 
 邮件的 HTML 先在 Rust 中清理，然后显示在一个 `<iframe sandbox>` 中：该框架没有脚本权限，并带有阻止所有远程内容的 CSP。"加载远程图片"会为该邮件重新渲染，并允许其图片加载。"始终加载"会记住该地址或企业域名（来自公共后缀列表的可注册域名，绝不会是邮件服务商），保存在设置中，并列在 设置 → 阅读 下。
 
-即使已被允许，网页视图也绝不会直接从发件人处加载远程图片：阅读器会将每个图片地址改写为应用的 `uwuimg:` 协议（并附带邮件所属的账户），而应用的 CSP 不允许其他远程图片。随后由 Rust 获取图片（`Engine::mail_image`）：如果账户的 UUMail 服务器提供 `urn:uwumail:jmap:remote`，则通过该服务器获取（服务器可能经由 VPN 访问，参见服务器的 docs/jmap-remote.md；对于 IMAP 账户，其服务器如何被识别，参见下文"发件人图片"）；否则，若设置了隐私代理，则从本设备通过设置 → 阅读 中的隐私代理获取（`socks5://…`、`http://…`）。同一代理也用于发件人图片查询和一键退订；邮件、日历和更新从不经过它。在界面说明需要哪个代理之前，这些请求会等待，而不会在没有代理的情况下直接发出。
+即使已被允许，网页视图也绝不会直接从发件人处加载远程图片：阅读器会将每个图片地址改写为应用的 `uumailimg:` 协议（并附带邮件所属的账户），而应用的 CSP 不允许其他远程图片。随后由 Rust 获取图片（`Engine::mail_image`）：如果账户的 UUMail 服务器提供 `urn:uumail:jmap:remote`，则通过该服务器获取（服务器可能经由 VPN 访问，参见服务器的 docs/jmap-remote.md；对于 IMAP 账户，其服务器如何被识别，参见下文"发件人图片"）；否则，若设置了隐私代理，则从本设备通过设置 → 阅读 中的隐私代理获取（`socks5://…`、`http://…`）。同一代理也用于发件人图片查询和一键退订；邮件、日历和更新从不经过它。在界面说明需要哪个代理之前，这些请求会等待，而不会在没有代理的情况下直接发出。
 
-邮件正文会立即显示；其远程图片随后加载。阅读器文档中不包含这些图片的地址（`features/mail/remotePictures.ts`）：每个 `<img>` 最初都是一个透明的 SVG 占位符，尺寸与邮件给出的尺寸一致，并带有闪烁效果，其 `uwuimg:` 地址则另存一旁。页面随后请求这些图片的尺寸（`Backend.imageSizes`，Tauri 命令 `image_sizes` 通过 `Channel` 返回结果，邮件关闭时或 20 秒后由 `cancel_image_sizes` 停止；`Engine::image_sizes`）。若 UUMail 服务器在 `urn:uwumail:jmap:remote` 中公布了 `imageSizesUrl`，则由服务器自行告知尺寸（以流式 NDJSON 返回，最多 200 个地址；对于此类服务器上的 IMAP 账户，则通过图片登录实现）。对于其他所有账户，应用会获取图片（`MailImages::probe`，每封邮件最多 100 张），并从图片头部读取每张图片的尺寸（`image_size`：PNG、GIF、JPEG、WebP、SVG 的 `width`/`height`/`viewBox`），并将图片字节保存在内存缓存中（最多 32 MB 和 2000 张图片，保留 5 分钟），之后的 `uwuimg:` 请求和深色模式都从该缓存读取。图片只有在其占位符已具有真实尺寸后才会获得真实地址，因此图片到达时页面不会发生位移；若邮件中同时给出了宽高，则会立即加载。无法获取的图片会显示为同样尺寸的安静方框；追踪像素（最大 2×2，或未给出尺寸）则保持为不可见的小点。邮件上方的细条会统计图片数量。自行获取时，应用会保持公平：连接超时 3.5 秒，每张图片 9 秒，同时最多 8 个请求，每个主机最多 3 个，因此单个慢速主机不会拖累其他请求；未响应的主机会被暂停一分钟。深色模式只会在真实图片加载完成后才对其重新着色。
+邮件正文会立即显示；其远程图片随后加载。阅读器文档中不包含这些图片的地址（`features/mail/remotePictures.ts`）：每个 `<img>` 最初都是一个透明的 SVG 占位符，尺寸与邮件给出的尺寸一致，并带有闪烁效果，其 `uumailimg:` 地址则另存一旁。页面随后请求这些图片的尺寸（`Backend.imageSizes`，Tauri 命令 `image_sizes` 通过 `Channel` 返回结果，邮件关闭时或 20 秒后由 `cancel_image_sizes` 停止；`Engine::image_sizes`）。若 UUMail 服务器在 `urn:uumail:jmap:remote` 中公布了 `imageSizesUrl`，则由服务器自行告知尺寸（以流式 NDJSON 返回，最多 200 个地址；对于此类服务器上的 IMAP 账户，则通过图片登录实现）。对于其他所有账户，应用会获取图片（`MailImages::probe`，每封邮件最多 100 张），并从图片头部读取每张图片的尺寸（`image_size`：PNG、GIF、JPEG、WebP、SVG 的 `width`/`height`/`viewBox`），并将图片字节保存在内存缓存中（最多 32 MB 和 2000 张图片，保留 5 分钟），之后的 `uumailimg:` 请求和深色模式都从该缓存读取。图片只有在其占位符已具有真实尺寸后才会获得真实地址，因此图片到达时页面不会发生位移；若邮件中同时给出了宽高，则会立即加载。无法获取的图片会显示为同样尺寸的安静方框；追踪像素（最大 2×2，或未给出尺寸）则保持为不可见的小点。邮件上方的细条会统计图片数量。自行获取时，应用会保持公平：连接超时 3.5 秒，每张图片 9 秒，同时最多 8 个请求，每个主机最多 3 个，因此单个慢速主机不会拖累其他请求；未响应的主机会被暂停一分钟。深色模式只会在真实图片加载完成后才对其重新着色。
 
 ### winmail.dat
 
@@ -165,7 +165,7 @@ Microsoft Safe Links（`*.safelinks.protection.outlook.com/?url=…`）会以其
 
 ### 定时发送
 
-`Engine::send_later_info` 会说明某个邮箱中定时发送的邮件在哪里等待。若邮箱是 UUMail 服务器上的 JMAP 邮箱（`urn:uwumail:jmap:settings`），且其提交能力中包含 `maxDelayedSend`，则返回 `server`：`send_later` 会把邮件导入已发送，并创建一个带有 `sendAt` 的 `EmailSubmission`，与网页邮件端的做法一致（`jmap_scheduled`）。服务器对提交的唯一改动是 `undoStatus: canceled`，因此更改时间或"立即发送"时，需要先取消再把同一封邮件重新提交：取消操作单独进行，并且必须得到确认（一条 `updated` 记录，或再次读取时为 `canceled`），之后才会在另一个请求中创建新的提交，因此已在途中的邮件绝不会发送两次；如果新提交的响应丢失，则会通过查找该邮件的待处理提交来确认结果。若新提交失败，邮件会被放入草稿。停止定时发送会将邮件作为草稿移入草稿文件夹；编辑则会把它读回撰写器（密送信息来自信封），并删除服务器上的副本，因为撰写器会保存自己的草稿。列表会略去一分钟内即将发送的提交：那些属于某人的撤销窗口，而非定时发送的邮件。
+`Engine::send_later_info` 会说明某个邮箱中定时发送的邮件在哪里等待。若邮箱是 UUMail 服务器上的 JMAP 邮箱（`urn:uumail:jmap:settings`），且其提交能力中包含 `maxDelayedSend`，则返回 `server`：`send_later` 会把邮件导入已发送，并创建一个带有 `sendAt` 的 `EmailSubmission`，与网页邮件端的做法一致（`jmap_scheduled`）。服务器对提交的唯一改动是 `undoStatus: canceled`，因此更改时间或"立即发送"时，需要先取消再把同一封邮件重新提交：取消操作单独进行，并且必须得到确认（一条 `updated` 记录，或再次读取时为 `canceled`），之后才会在另一个请求中创建新的提交，因此已在途中的邮件绝不会发送两次；如果新提交的响应丢失，则会通过查找该邮件的待处理提交来确认结果。若新提交失败，邮件会被放入草稿。停止定时发送会将邮件作为草稿移入草稿文件夹；编辑则会把它读回撰写器（密送信息来自信封），并删除服务器上的副本，因为撰写器会保存自己的草稿。列表会略去一分钟内即将发送的提交：那些属于某人的撤销窗口，而非定时发送的邮件。
 
 其他所有邮箱则使用 `local`：邮件进入 `outbox` 表，并设置 `later = 1`（`store/send_later.rs`）。一个发件箱任务（`send_later_ops`）同时负责撤销窗口和定时发送：它按挂钟时间，用一条 `UPDATE … SET claimed_at … RETURNING` 认领到期的邮件，发送之，然后休眠到下一条记录的时间，但最多 30 秒，因此电脑睡眠时错过的时间会在唤醒后不久被注意到，而关闭 UUMail 时错过的时间会在下次启动时处理。只有当邮件已发出或草稿已接收时，记录才会离开发件箱。若定时邮件确定未被服务器接收（连接、TLS、登录、问候、MAIL/RCPT/DATA，或 4xx 回复），它会以新的时间（1、2、5、10、15、30 分钟）重新排队；之后若仍无法发送，才会保存为草稿并触发 `send:failed`。若发送在邮件已交出之后中断（SMTP），或提交的响应丢失（JMAP，`Client::call_submission`），则标记为 `ErrorCode::MaybeSent`，且绝不会重试。需要用户查看的记录会标记为 `held`，不会自行发送：`failed`（草稿也无法保存，例如仍处于离线状态）和 `unsure`（可能已发出；也包括 UUMail 启动时仍处于认领状态的记录，即它停止时正在发送的那些）。它们会在定时列表中显示原因；设定新时间或"立即发送"会再次发送它们，编辑和停止也照常工作（`send:failed` 携带 `held: true`）。更改时间、立即发送、停止（草稿写入期间保持 held，之后移出）以及编辑，都只会作用于仍然存在且未在发送中的记录，因此不会重复发送。引擎在 UUMail 运行期间工作：桌面端在托盘中，Android 在前台服务中；iOS 会挂起它，因此只有在打开应用时才会发送。
 
@@ -173,7 +173,7 @@ Microsoft Safe Links（`*.safelinks.protection.outlook.com/?url=…`）会以其
 
 ### 移动、垃圾邮件与屏蔽发件人
 
-归档、移入垃圾箱、移动和标记垃圾邮件共用同一条引擎路径（`Inner::move_to`），并会返回每一封被移动的邮件及其原所在文件夹；界面上的"撤销"（提示条或 `z`）会把它们移回原处。标记为垃圾邮件或取消标记时，若服务器支持，会先设置 `$Junk` / `$NotJunk` 关键字，然后再移入垃圾邮件文件夹或收件箱。屏蔽某个 UUMail 服务器账户上的发件人，会通过 JMAP 将该地址或 `@domain` 写入服务器的列表（`SenderList/get` 和 `/set`，能力 `urn:uwumail:jmap:senders`），因此即使应用已关闭，服务器也会把新邮件归入垃圾邮件。对于其他所有账户，该条目保存在本设备的 `blocked_senders` 中，来自它的新收件箱邮件会在同步期间、发出通知之前被移入垃圾邮件。屏蔽操作还会将当前打开的邮件标记为垃圾邮件。
+归档、移入垃圾箱、移动和标记垃圾邮件共用同一条引擎路径（`Inner::move_to`），并会返回每一封被移动的邮件及其原所在文件夹；界面上的"撤销"（提示条或 `z`）会把它们移回原处。标记为垃圾邮件或取消标记时，若服务器支持，会先设置 `$Junk` / `$NotJunk` 关键字，然后再移入垃圾邮件文件夹或收件箱。屏蔽某个 UUMail 服务器账户上的发件人，会通过 JMAP 将该地址或 `@domain` 写入服务器的列表（`SenderList/get` 和 `/set`，能力 `urn:uumail:jmap:senders`），因此即使应用已关闭，服务器也会把新邮件归入垃圾邮件。对于其他所有账户，该条目保存在本设备的 `blocked_senders` 中，来自它的新收件箱邮件会在同步期间、发出通知之前被移入垃圾邮件。屏蔽操作还会将当前打开的邮件标记为垃圾邮件。
 
 会话会略去回收站中的邮件，但回收站本身除外：在回收站中，会话（ID 为 `trash:<thread>`）只包含被移入回收站的邮件，因此一封被删除的回复会出现在回收站中，而其所在会话的其余部分仍留在原处。
 
@@ -184,7 +184,7 @@ Microsoft Safe Links（`*.safelinks.protection.outlook.com/?url=…`）会以其
 引擎会保存邮件中的 `List-Unsubscribe` 选项。`Engine::unsubscribe` 自己发送一键 POST（`List-Unsubscribe-Post`），但只发往带有公共域名的 HTTPS 地址，并且不跟随重定向，因此标头无法将请求引向本地网络。否则，它会从电子报所发往的身份发送邮件到列表地址；作为最后手段，它会把页面地址交给应用打开。一键请求若已发出但被拒绝，会以 `OneClickFailed` 返回，附带简短原因（主机和状态码，绝不包含链接或服务器的文字）以及所采用的方式（`mail` 或 `page`）；在对话框以 `one_click: false` 再次询问之前，不会发生任何其他操作，与网页邮件端一致。
 ### 发件人与签名
 
-每个邮箱都可以使用自己的地址以及身份（identities）发送邮件：JMAP 邮箱会从服务器获取其身份（`Identity/get`，每十分钟检查一次），也可以手动添加别名。引擎会拒绝一个未在该邮箱中设置的发件地址。签名按发件人地址保存在本设备上（`signatures` 表）；可以指定一个作为新邮件的默认签名，另一个作为回复的默认签名。地址为 `@domain` 的记录是本设备上该域名所有地址通用的签名，`*` 则是适用于所有域名的签名；这些签名从不通过设置同步传输（服务器只接受针对单个地址的签名）。若邮箱位于带有 `urn:uwumail:jmap:signatures` 的 UUMail 服务器上，则其按域名的签名保存在服务器中（`SignatureSettings/get`/`set`，`jmap_signatures.rs`）；页面会逐字段检查服务器的回应（`backend/jmap/domainSignatures.ts`），并采用网页邮件端的规则（`lib/domainSignatures.ts`，两者字节完全一致）。某个地址发送时使用哪个签名，采用先匹配者优先的顺序（`lib/localSignatures.ts`）：该地址自己在本设备上的签名；服务器已知地址的有效签名；本设备上的域名签名；最后是本设备上适用于所有域名的签名。撰写器会用 `data-uwu-signature` 标记插入的签名块，因此切换发件人或选择其他签名时会替换它；该标记在发送前会被移除。
+每个邮箱都可以使用自己的地址以及身份（identities）发送邮件：JMAP 邮箱会从服务器获取其身份（`Identity/get`，每十分钟检查一次），也可以手动添加别名。引擎会拒绝一个未在该邮箱中设置的发件地址。签名按发件人地址保存在本设备上（`signatures` 表）；可以指定一个作为新邮件的默认签名，另一个作为回复的默认签名。地址为 `@domain` 的记录是本设备上该域名所有地址通用的签名，`*` 则是适用于所有域名的签名；这些签名从不通过设置同步传输（服务器只接受针对单个地址的签名）。若邮箱位于带有 `urn:uumail:jmap:signatures` 的 UUMail 服务器上，则其按域名的签名保存在服务器中（`SignatureSettings/get`/`set`，`jmap_signatures.rs`）；页面会逐字段检查服务器的回应（`backend/jmap/domainSignatures.ts`），并采用网页邮件端的规则（`lib/domainSignatures.ts`，两者字节完全一致）。某个地址发送时使用哪个签名，采用先匹配者优先的顺序（`lib/localSignatures.ts`）：该地址自己在本设备上的签名；服务器已知地址的有效签名；本设备上的域名签名；最后是本设备上适用于所有域名的签名。撰写器会用 `data-uwu-signature` 标记插入的签名块，因此切换发件人或选择其他签名时会替换它；该标记在发送前会被移除。
 
 HTML 中的图片（来自签名或粘贴的 `data:` URL）会在 `multipart/related` 正文中转为内嵌部分，并使用 `cid:` 链接，因为许多邮件程序不显示 `data:` 图片。接收的邮件则相反：附件保留其 Content-ID，阅读器会将 `cid:` 链接转换为已缓存文件的 blob URL，而邮件框架的策略本就允许这些 URL。
 ### AI 助手 <a id="ai-assistant"></a>
@@ -195,7 +195,7 @@ HTML 中的图片（来自签名或粘贴的 `data:` URL）会在 `multipart/rel
 
 | 范围 | 适用于 | 由谁回答 |
 | --- | --- | --- |
-| UUMail 账户的 ID | 其会话带有 `urn:uwumail:jmap:assist` 的 JMAP 账户 | 服务器（`assist::server`）：使用登录自身的 `accountId` 调用每个 `Assist*` 方法，并通过会话的 `streamUrl`（SSE）流式返回 |
+| UUMail 账户的 ID | 其会话带有 `urn:uumail:jmap:assist` 的 JMAP 账户 | 服务器（`assist::server`）：使用登录自身的 `accountId` 调用每个 `Assist*` 方法，并通过会话的 `streamUrl`（SSE）流式返回 |
 | `device` | 所有其他邮箱（IMAP、其他 JMAP 服务器） | 在本设备上设置的提供商（`assist::local` + `assist::provider`），由 Rust 直接调用 |
 
 页面只能看到范围（`assist_scopes`）以及每个邮箱的功能（`assist_features {accountId}`，为 null 时隐藏所有功能）。两种范围都以服务器的 JMAP 格式回答，并使用应用自己的邮件 ID；页面在 `src/backend/assistConvert.ts` 中对其进行规范化。流式返回的片段通过 Tauri Channel 传到页面；`assist_cancel` 可停止请求。
@@ -253,7 +253,7 @@ HTML 中的图片（来自签名或粘贴的 `data:` URL）会在 `multipart/rel
 
 ## UUMail 邮箱的服务器功能
 
-遮蔽地址（`https://www.fastmail.com/dev/maskedemail`）、本人头像（`urn:uwumail:jmap:profile`）以及共享日历（`urn:ietf:params:jmap:principals`，JMAP 日历上的 `shareWith`）都在邮箱的 JMAP 会话中被发现，方式与助手和域名签名相同。引擎使用其持有的登录信息调用它们（`jmap_masked.rs`、`jmap_profile.rs`、`calendar/jmap_cal.rs`、`engine/account_ops.rs`）；页面只获得结果。页面发送的每个字段都会先按服务器的限制检查，每个回答也都会逐字段、按边界读取（名称会去除控制字符和双向字符）。头像图片以页面裁剪后的 `data:` URI 传给引擎，其类型根据字节内容判断（JPEG、PNG、WebP、GIF，绝不接受 SVG），且只返回图片。"设置 → 头像"和"遮蔽地址"只会在服务器提供这些功能的邮箱中显示（`server_account_features`，每个服务器 4 秒），若有多个邮箱，则可以选择邮箱。离开他人共享的日历相当于对其执行 `Calendar/set destroy`；所有者仍会保留该日历。
+遮蔽地址（`https://www.fastmail.com/dev/maskedemail`）、本人头像（`urn:uumail:jmap:profile`）以及共享日历（`urn:ietf:params:jmap:principals`，JMAP 日历上的 `shareWith`）都在邮箱的 JMAP 会话中被发现，方式与助手和域名签名相同。引擎使用其持有的登录信息调用它们（`jmap_masked.rs`、`jmap_profile.rs`、`calendar/jmap_cal.rs`、`engine/account_ops.rs`）；页面只获得结果。页面发送的每个字段都会先按服务器的限制检查，每个回答也都会逐字段、按边界读取（名称会去除控制字符和双向字符）。头像图片以页面裁剪后的 `data:` URI 传给引擎，其类型根据字节内容判断（JPEG、PNG、WebP、GIF，绝不接受 SVG），且只返回图片。"设置 → 头像"和"遮蔽地址"只会在服务器提供这些功能的邮箱中显示（`server_account_features`，每个服务器 4 秒），若有多个邮箱，则可以选择邮箱。离开他人共享的日历相当于对其执行 `Calendar/set destroy`；所有者仍会保留该日历。
 
 ## 联系人照片
 
@@ -264,7 +264,7 @@ HTML 中的图片（来自签名或粘贴的 `data:` URL）会在 `multipart/rel
 
 有些邮件中真正重要的信息只以图片形式存在：海报、邀请函，或印有日期的传单。`Engine::image_text`（命令 `image_text`）会读取邮件图片中的文字，以便像在正文中一样从中查找日期。
 
-- **UUMail 账户**（带有 `urn:uwumail:jmap:imagetext` 的 JMAP 会话）会向其服务器请求（`Email/imageText`，参见 UUMail-Server 的 `docs/jmap-image-text.md`），由服务器使用 Tesseract 读取图片。同一请求还会通过 `Email/get` 获取邮件的附件，因此服务器的 blob ID 会映射为应用中的附件 ID（先按 Content-ID 匹配，再按名称和大小，最后按位置）。若服务器的 OCR 已关闭（`unavailable`），图片则交由本设备处理。
+- **UUMail 账户**（带有 `urn:uumail:jmap:imagetext` 的 JMAP 会话）会向其服务器请求（`Email/imageText`，参见 UUMail-Server 的 `docs/jmap-image-text.md`），由服务器使用 Tesseract 读取图片。同一请求还会通过 `Email/get` 获取邮件的附件，因此服务器的 blob ID 会映射为应用中的附件 ID（先按 Content-ID 匹配，再按名称和大小，最后按位置）。若服务器的 OCR 已关闭（`unavailable`），图片则交由本设备处理。
 - **其他所有邮箱**（IMAP、其他 JMAP 服务器）由本设备读取，其图片不会因此离开设备。引擎从附件缓存或邮件本身获取内嵌（`cid:`）以及附加的 PNG、JPEG、GIF 和 WebP 图片（所有图片只下载一次），远程图片则仅在阅读器允许该邮件加载它们时才获取，获取方式与阅读器相同，即通过 `Engine::mail_image`（UUMail 服务器或隐私代理）。服务器的限制同样适用：每封邮件最多 20 张图片，边长不足 64 像素的（图标、间隔图、追踪像素）不处理，超过 10 MB 或 4000 万像素的不处理，每张图片最多 20 秒，每封邮件最多处理 90 张，在本设备上同时处理两张。其余图片计入 `skipped`。结果会保存在内存中，保留最近 64 封邮件的结果，但若某张图片未能获取或读取，则不予保存。
 
 识别器会在应用启动时通过 `EngineOptions::recognizer` 交给引擎：
@@ -278,7 +278,7 @@ HTML 中的图片（来自签名或粘贴的 `data:` URL）会在 `multipart/rel
 
 ## 登录验证码
 
-UUMail 服务器会在收到的邮件中查找登录验证码和链接（`urn:uwumail:jmap:verification`，参见 UUMail-Server 的 `docs/jmap-verification.md`）；应用自身从不查找它们。其他服务器和 IMAP 都不提供此功能。
+UUMail 服务器会在收到的邮件中查找登录验证码和链接（`urn:uumail:jmap:verification`，参见 UUMail-Server 的 `docs/jmap-verification.md`）；应用自身从不查找它们。其他服务器和 IMAP 都不提供此功能。
 
 - **请求：** 仅当会话公布了该能力时才会请求（之后它会加入每个请求的 `using`）。在一次带来或更改了邮件的同步之后、首次同步之后，以及最早的验证码即将过期时，`jmap_verification::fetch` 会在一个请求中发送 `VerificationCode/query`（`{expired: false}`），并附带 `Email/get` 获取 `verification` 属性。本设备会再次检查每个字段（来源为主机名、验证码为 4–16 位字母、数字或连字符、链接为来源或其子路径下的 `https`、过期时间不超过邮件到达后一天、`autofill` 仅用于 `source: header`）。本设备没有的邮件所对应的验证码会被忽略。`engine/verification_ops.rs` 只将它们保存在**内存中**，绝不写入磁盘；`Engine::verification_codes`（命令 `verification_codes`）会按从新到旧的顺序给出有效的验证码。
 - **推送：** 当服务器具备该能力时，Web Push 订阅会在 `types` 中包含 `VerificationCode`（已有的订阅会在下次续期时获得）；推送来的验证码本身不被信任，它只会触发该账户的一次同步。

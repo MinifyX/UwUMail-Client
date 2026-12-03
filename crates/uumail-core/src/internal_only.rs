@@ -1,8 +1,11 @@
 //! Mailboxes that may only send to addresses on their own server.
 //!
 //! A UUMail server (0.27 and later) can restrict a mailbox to the domains it hosts itself. Its
-//! session then says so in the submission capability of the account: `uwuInternalOnly: true` and
-//! `uwuInternalDomains`, the hosted domains in lower case. Older servers leave both out, which
+//! session then says so in the submission capability of the account: `uumailInternalOnly: true`
+//! and `uumailInternalDomains`, the hosted domains in lower case. Servers from before the brand
+//! change call them `uwuInternalOnly`/`uwuInternalDomains`, and both are read (see the last test).
+//! Older servers leave
+//! both out, which
 //! means no restriction. The server refuses other recipients itself (SMTP 550 5.7.1; over JMAP
 //! they come back as a bounce while the others still get the mail); the app shows it beforehand
 //! and doesn't hand such a mail over at all, so a refused one is never tried again on its own.
@@ -19,11 +22,13 @@ const MAX_DOMAINS: usize = 10_000;
 /// unrestricted too: an empty list means "unknown", not "nowhere", so nothing is blocked wrongly.
 pub fn from_capability(capability: Option<&Value>) -> Option<Vec<String>> {
     let capability = capability?;
-    if capability.get("uwuInternalOnly").and_then(Value::as_bool) != Some(true) {
+    let flag = |name: &str| capability.get(name).and_then(Value::as_bool);
+    if flag("uumailInternalOnly").or(flag("uwuInternalOnly")) != Some(true) {
         return None;
     }
     let mut domains: Vec<String> = capability
-        .get("uwuInternalDomains")
+        .get("uumailInternalDomains")
+        .or_else(|| capability.get("uwuInternalDomains"))
         .and_then(Value::as_array)
         .map(|list| list.iter().filter_map(Value::as_str).filter_map(normal_domain).take(MAX_DOMAINS).collect())
         .unwrap_or_default();
@@ -93,22 +98,28 @@ mod tests {
     fn reads_the_capability() {
         assert_eq!(from_capability(None), None);
         assert_eq!(from_capability(Some(&json!({}))), None, "older servers say nothing");
-        assert_eq!(from_capability(Some(&json!({ "uwuInternalOnly": false, "uwuInternalDomains": ["a.test"] }))), None);
-        assert_eq!(from_capability(Some(&json!({ "uwuInternalOnly": "true" }))), None, "only a boolean counts");
+        assert_eq!(
+            from_capability(Some(&json!({ "uumailInternalOnly": false, "uumailInternalDomains": ["a.test"] }))),
+            None
+        );
+        assert_eq!(from_capability(Some(&json!({ "uumailInternalOnly": "true" }))), None, "only a boolean counts");
         assert_eq!(
             from_capability(Some(&json!({
-                "uwuInternalOnly": true,
-                "uwuInternalDomains": ["B.example.", " a.test ", "a.test", "", "bad@x.test", 7]
+                "uumailInternalOnly": true,
+                "uumailInternalDomains": ["B.example.", " a.test ", "a.test", "", "bad@x.test", 7]
             }))),
             Some(vec!["a.test".to_string(), "b.example".to_string()])
         );
         assert_eq!(
-            from_capability(Some(&json!({ "uwuInternalOnly": true }))),
+            from_capability(Some(&json!({ "uumailInternalOnly": true }))),
             None,
             "no domains: unknown, not blocked"
         );
-        assert_eq!(from_capability(Some(&json!({ "uwuInternalOnly": true, "uwuInternalDomains": [] }))), None);
-        assert_eq!(from_capability(Some(&json!({ "uwuInternalOnly": true, "uwuInternalDomains": ["", "x@y"] }))), None);
+        assert_eq!(from_capability(Some(&json!({ "uumailInternalOnly": true, "uumailInternalDomains": [] }))), None);
+        assert_eq!(
+            from_capability(Some(&json!({ "uumailInternalOnly": true, "uumailInternalDomains": ["", "x@y"] }))),
+            None
+        );
     }
 
     #[test]
@@ -139,19 +150,30 @@ mod tests {
     #[test]
     fn compares_idn_domains_in_ascii() {
         let hosted = from_capability(Some(&json!({
-            "uwuInternalOnly": true, "uwuInternalDomains": ["xn--bcher-kva.example"]
+            "uumailInternalOnly": true, "uumailInternalDomains": ["xn--bcher-kva.example"]
         })))
         .unwrap();
         assert!(check(Some(&hosted), ["kim@bücher.example"]).is_ok(), "Unicode form of a hosted domain");
         assert!(check(Some(&hosted), ["kim@BÜCHER.example"]).is_ok());
         assert!(check(Some(&hosted), ["kim@xn--bcher-kva.example"]).is_ok());
         let unicode = from_capability(Some(&json!({
-            "uwuInternalOnly": true, "uwuInternalDomains": ["bücher.example"]
+            "uumailInternalOnly": true, "uumailInternalDomains": ["bücher.example"]
         })))
         .unwrap();
         assert!(check(Some(&unicode), ["kim@xn--bcher-kva.example"]).is_ok());
         assert!(check(Some(&hosted), ["kim@bucher.example"]).is_err());
         assert!(check(Some(&hosted), ["kim@xn--bcher-kva.example/x"]).is_err(), "no stripping of a path");
         assert!(check(Some(&hosted), ["kim@xn--bcher-kva.example:25"]).is_err(), "no stripping of a port");
+    }
+    #[test]
+    fn the_names_from_before_the_brand_change_still_work() {
+        assert_eq!(
+            from_capability(Some(&json!({
+                "uwuInternalOnly": true,
+                "uwuInternalDomains": ["a.test"]
+            }))),
+            Some(vec!["a.test".to_string()])
+        );
+        assert_eq!(from_capability(Some(&json!({ "uwuInternalOnly": false }))), None);
     }
 }

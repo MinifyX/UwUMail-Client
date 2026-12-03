@@ -317,10 +317,10 @@ async fn birthdays_are_imported_in_parts() {
     assert_eq!(stub.seen().len(), before);
 }
 
-// The AI assistant of a UUMail server (`urn:uwumail:jmap:assist`), with a server that refuses,
+// The AI assistant of a UUMail server (`urn:uumail:jmap:assist`), with a server that refuses,
 // streams and tries to slip things past the client.
 
-const ASSIST: &str = "urn:uwumail:jmap:assist";
+const ASSIST: &str = "urn:uumail:jmap:assist";
 
 fn assist_session() -> Value {
     json!({

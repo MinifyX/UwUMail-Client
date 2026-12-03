@@ -35,7 +35,7 @@ pub struct JmapCalendar {
     pub is_default: bool,
     pub may_write: bool,
     pub may_delete: bool,
-    /// The server's birthdays calendar (`uwuBirthdays`), made from the contacts and read-only.
+    /// The server's birthdays calendar (`uumailBirthdays`), made from the contacts and read-only.
     pub is_birthdays: bool,
     /// Who shares it, and with whom (`uwuSharedBy`, `shareWith`, `myRights.mayShare`).
     pub sharing: CalendarSharing,
@@ -44,7 +44,9 @@ pub struct JmapCalendar {
 pub fn parse_calendar(value: &Value) -> Option<JmapCalendar> {
     let rights = value.get("myRights");
     let right = |key: &str| rights.and_then(|r| r.get(key)).and_then(Value::as_bool);
-    let is_birthdays = value.get("uwuBirthdays").and_then(Value::as_bool).unwrap_or(false);
+    // `uumailBirthdays` is the current name; servers from before the brand change say `uwuBirthdays`.
+    let is_birthdays =
+        value.get("uumailBirthdays").or_else(|| value.get("uwuBirthdays")).and_then(Value::as_bool).unwrap_or(false);
     Some(JmapCalendar {
         id: value.get("id")?.as_str()?.to_string(),
         name: value.get("name").and_then(Value::as_str).unwrap_or_default().to_string(),
@@ -180,7 +182,7 @@ pub async fn calendars(client: &Client) -> Result<Vec<JmapCalendar>> {
             json!({
                 "accountId": account(client)?,
                 "ids": null,
-                "properties": ["id", "name", "color", "sortOrder", "isVisible", "isDefault", "myRights", "uwuBirthdays",
+                "properties": ["id", "name", "color", "sortOrder", "isVisible", "isDefault", "myRights", "uumailBirthdays", "uwuBirthdays",
                     "shareWith", "uwuSharedBy"],
             }),
         )])
@@ -267,7 +269,7 @@ pub struct JmapInstance {
     pub utc: Option<(DateTime<Utc>, DateTime<Utc>)>,
 }
 
-const INSTANCE_PROPERTIES: [&str; 20] = [
+const INSTANCE_PROPERTIES: [&str; 21] = [
     "id",
     "baseEventId",
     "calendarIds",
@@ -289,6 +291,8 @@ const INSTANCE_PROPERTIES: [&str; 20] = [
     "participants",
     "organizerCalendarAddress",
     // Events of the birthdays calendar: whose date (UUMail-Server docs/birthdays.md).
+    "uumailBirthday",
+    // Servers from before the brand change still name it this way.
     "uwuBirthday",
 ];
 

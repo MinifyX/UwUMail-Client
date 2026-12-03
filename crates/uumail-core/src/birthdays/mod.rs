@@ -1,8 +1,9 @@
 //! Birthdays and anniversaries from the contacts, with the rules of the UUMail server's
 //! birthdays calendar (UUMail-Server `docs/birthdays.md`).
 //!
-//! - A UUMail server makes the birthdays calendar itself and marks it (`uwuBirthdays` on the
-//!   calendar, `uwuBirthday` on its events); the app only reads the marks ([`from_jmap`]) and moves
+//! - A UUMail server makes the birthdays calendar itself and marks it (`uumailBirthdays` on the
+//!   calendar, `uumailBirthday` on its events, or the `uwu…` names on servers from before the brand
+//!   change); the app only reads the marks ([`from_jmap`]) and moves
 //!   birthday events of other calendars into the contacts with the server's `Birthdays/scan` and
 //!   `Birthdays/import` ([`jmap`]).
 //! - For other mailboxes (CardDAV contacts) the app makes a read-only birthdays calendar of its
@@ -294,7 +295,7 @@ pub fn card_dates(card: &Value) -> Vec<CardDate> {
 }
 
 /// What an event of a birthdays calendar is for, and the years on this occurrence. The
-/// server's `uwuBirthday`, with the app's contact id.
+/// server's `uumailBirthday`, with the app's contact id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OccurrenceBirthday {
@@ -309,7 +310,7 @@ pub struct OccurrenceBirthday {
     pub age: Option<i32>,
 }
 
-/// The server's `uwuBirthday` of a birthdays calendar event, for the occurrence in `shown_year`.
+/// The server's `uumailBirthday` of a birthdays calendar event, for the occurrence in `shown_year`.
 /// None for every other event, or one whose mark makes no sense.
 pub fn from_jmap(mark: Option<&Value>, shown_year: i32, account_id: &str) -> Option<OccurrenceBirthday> {
     let mark = mark?;

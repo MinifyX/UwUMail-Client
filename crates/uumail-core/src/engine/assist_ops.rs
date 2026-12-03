@@ -1,5 +1,5 @@
 //! The AI assistant for every mailbox (see `crate::assist`): a UUMail account whose session has
-//! `urn:uwumail:jmap:assist` asks its server, every other mailbox the providers set up on this
+//! `urn:uumail:jmap:assist` asks its server, every other mailbox the providers set up on this
 //! device. The page talks to one shape either way: the server's JMAP shapes, with the app's own
 //! message, thread and account ids.
 
@@ -3509,9 +3509,9 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nWir feiern am 12. September um 18
                 }
                 let reply = if text.starts_with("get") {
                     json!({
-                        "capabilities": { crate::jmap::CORE: {}, crate::jmap::MAIL: {}, "urn:uwumail:jmap:assist": {} },
+                        "capabilities": { crate::jmap::CORE: {}, crate::jmap::MAIL: {}, "urn:uumail:jmap:assist": {} },
                         "accounts": { "a1": { "name": "mini@uwu.test", "accountCapabilities": {
-                            "urn:uwumail:jmap:assist": {
+                            "urn:uumail:jmap:assist": {
                                 "features": { "compose": true, "summarize": true, "spamCheck": true,
                                               "extractEvents": true, "autoLabels": true },
                                 "maxLabels": 30, "foreignMail": foreign_mail

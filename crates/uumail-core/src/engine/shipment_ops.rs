@@ -1,6 +1,6 @@
 //! Shipments across all accounts (UUMail-Server docs/plans/pakete-und-feiertage.md §6):
 //!
-//! - A UUMail server (`urn:uwumail:jmap:shipments`) finds them in the mail itself; the app reads,
+//! - A UUMail server (`urn:uumail:jmap:shipments`) finds them in the mail itself; the app reads,
 //!   renames, hides, deletes and adds them there.
 //! - Every other mailbox gets them found here, in new inbox mail (the auto-label queue, so Junk
 //!   never counts), kept in the cache only. Tracking pages are never fetched.

@@ -15,10 +15,34 @@ use crate::mail_images::RemoteImageSize;
 pub const CORE: &str = "urn:ietf:params:jmap:core";
 pub const MAIL: &str = "urn:ietf:params:jmap:mail";
 pub const SUBMISSION: &str = "urn:ietf:params:jmap:submission";
+
+/// The name an extension had before UUMail's brand change; servers from before it still use it.
+fn legacy_name(uri: &str) -> Option<String> {
+    uri.strip_prefix("urn:uumail:jmap:").map(|rest| format!("urn:uwumail:jmap:{rest}"))
+}
+
+/// The name to use for an extension in `using`: the current one when the server knows it,
+/// else the earlier one it advertised instead.
+fn name_for(advertised: &HashSet<String>, uri: &str) -> String {
+    match legacy_name(uri) {
+        Some(old) if !advertised.contains(uri) && advertised.contains(&old) => old,
+        _ => uri.to_string(),
+    }
+}
+
+/// The same for an `accountCapabilities` object that is already a `Value`.
+fn extension_value<'a>(capabilities: &'a Value, uri: &str) -> Option<&'a Value> {
+    capabilities.get(uri).or_else(|| legacy_name(uri).and_then(|old| capabilities.get(&old)))
+}
+
+/// A capability by its current name, or by the earlier one. `None` when the server offers neither.
+fn extension<'a>(capabilities: &'a Map<String, Value>, uri: &str) -> Option<&'a Value> {
+    capabilities.get(uri).or_else(|| legacy_name(uri).and_then(|old| capabilities.get(&old)))
+}
 /// A UUMail server's allowed and blocked senders (UUMail-Server docs/jmap-senders.md).
-pub const SENDERS: &str = "urn:uwumail:jmap:senders";
+pub const SENDERS: &str = "urn:uumail:jmap:senders";
 /// A UUMail server's settings document shared by the webmail and the apps (UUMail-Server docs/jmap-settings.md).
-pub const SETTINGS: &str = "urn:uwumail:jmap:settings";
+pub const SETTINGS: &str = "urn:uumail:jmap:settings";
 /// Sieve scripts (RFC 9661): mail rules on a UUMail server.
 pub const SIEVE: &str = "urn:ietf:params:jmap:sieve";
 /// Automatic replies while away (RFC 8621 / JMAP VacationResponse). Only the singleton object.
@@ -27,34 +51,34 @@ pub const VACATION: &str = "urn:ietf:params:jmap:vacationresponse";
 pub const CALENDARS: &str = "urn:ietf:params:jmap:calendars";
 /// A UUMail server that fetches a mail's remote pictures and sender logos for its readers
 /// (UUMail-Server docs/jmap-remote.md), so their senders never see who reads.
-pub const REMOTE: &str = "urn:uwumail:jmap:remote";
+pub const REMOTE: &str = "urn:uumail:jmap:remote";
 /// Address books and contact cards (RFC 9610).
 pub const CONTACTS: &str = "urn:ietf:params:jmap:contacts";
 /// A UUMail server that reads the text in a mail's pictures (UUMail-Server docs/jmap-image-text.md).
-pub const IMAGETEXT: &str = "urn:uwumail:jmap:imagetext";
+pub const IMAGETEXT: &str = "urn:uumail:jmap:imagetext";
 /// A UUMail server that finds sign-in codes and links in mail (`VerificationCode/query`, the
 /// `verification` property of an Email; UUMail-Server docs/jmap-verification.md).
-pub const VERIFICATION: &str = "urn:uwumail:jmap:verification";
+pub const VERIFICATION: &str = "urn:uumail:jmap:verification";
 /// A UUMail server that finds shipments in the mail of the login's own account (`Shipment/*`,
 /// UUMail-Server docs/jmap-shipments.md).
-pub const SHIPMENTS: &str = "urn:uwumail:jmap:shipments";
+pub const SHIPMENTS: &str = "urn:uumail:jmap:shipments";
 /// Our own: birthday events of other calendars moved into the contacts (`Birthdays/scan`,
 /// `Birthdays/import`), from UUMail-Server 0.18 on. Its birthdays calendar comes with it.
-pub const BIRTHDAYS: &str = "urn:uwumail:jmap:birthdays";
+pub const BIRTHDAYS: &str = "urn:uumail:jmap:birthdays";
 /// The key a server signs its Web Push messages with (VAPID, RFC 9749).
 /// UUMail's AI assistant (the server's docs/jmap-assist.md).
-pub const ASSIST: &str = "urn:uwumail:jmap:assist";
+pub const ASSIST: &str = "urn:uumail:jmap:assist";
 pub const WEBPUSH_VAPID: &str = "urn:ietf:params:jmap:webpush-vapid";
 /// Signatures per domain and company signatures (`SignatureSettings/get`/`set`, UUMail-Server
 /// docs/jmap-signatures.md), from UUMail-Server 0.22 on.
-pub const SIGNATURES: &str = "urn:uwumail:jmap:signatures";
+pub const SIGNATURES: &str = "urn:uumail:jmap:signatures";
 /// Masked addresses (Fastmail's MaskedEmail extension, which UUMail Server speaks; its
 /// docs/jmap-masked-email.md).
 pub const MASKED: &str = "https://www.fastmail.com/dev/maskedemail";
 /// The own profile picture on a UUMail server (`ProfilePicture`, its docs/profile-pictures.md).
-pub const PROFILE: &str = "urn:uwumail:jmap:profile";
+pub const PROFILE: &str = "urn:uumail:jmap:profile";
 /// The login's own mail in the server's backups (`BackupEmail`, UUMail-Server docs/jmap-backups.md).
-pub const BACKUPS: &str = "urn:uwumail:jmap:backups";
+pub const BACKUPS: &str = "urn:uumail:jmap:backups";
 /// The people of the server, to share calendars with (draft-ietf-jmap-sharing).
 pub const PRINCIPALS: &str = "urn:ietf:params:jmap:principals";
 
@@ -129,6 +153,9 @@ pub struct Session {
     pub max_objects_in_get: usize,
     pub max_calls_in_request: usize,
     pub username: String,
+    /// Every capability name the session advertised, so requests can name the ones a server
+    /// knows (servers from before the brand change still use the earlier names).
+    pub advertised: HashSet<String>,
     /// The server keeps a list of blocked senders for this login (a UUMail server).
     pub sender_lists: bool,
     /// The server keeps this login's settings for all its devices (a UUMail server).
@@ -148,7 +175,7 @@ pub struct Session {
     /// The account whose address books this login sees, if the server has JMAP Contacts.
     pub contacts_account_id: Option<String>,
     /// The account whose birthdays the server moves out of calendars into contacts
-    /// (`urn:uwumail:jmap:birthdays`); such a server also keeps the birthdays calendar and reminders.
+    /// (`urn:uumail:jmap:birthdays`); such a server also keeps the birthdays calendar and reminders.
     pub birthdays_account_id: Option<String>,
     /// The server's VAPID public key (base64url, uncompressed P-256), if it signs its Web Push
     /// messages (RFC 9749).
@@ -166,7 +193,7 @@ pub struct Session {
     /// The carriers the server asks itself for the own account's parcels (`lookupCarriers` of
     /// `SHIPMENTS`); empty while the lookup is off or on older servers.
     pub lookup_carriers: Vec<String>,
-    /// The account whose signatures per domain this login manages (`urn:uwumail:jmap:signatures`).
+    /// The account whose signatures per domain this login manages (`urn:uumail:jmap:signatures`).
     pub signatures_account_id: Option<String>,
     /// The session's `state`: API answers carry it as `sessionState`, and a different one there
     /// means the session changed (RFC 8620 §2).
@@ -275,6 +302,7 @@ impl Session {
             .and_then(Value::as_str)
             .ok_or_else(|| Error::not_supported("This JMAP login has no mail account."))?
             .to_string();
+        let advertised: HashSet<String> = capabilities.keys().cloned().collect();
         let core = capabilities.get(CORE);
         // An extension's own primary account, or the mail account when the server names none.
         let extension_account = |capability: &str| {
@@ -288,7 +316,7 @@ impl Session {
         let sieve_account_id = extension_account(SIEVE);
         let vacation = capabilities.contains_key(VACATION);
         let calendar_account_id = extension_account(CALENDARS);
-        let remote = capabilities.get(REMOTE);
+        let remote = extension(capabilities, REMOTE);
         let remote_url = |key: &str| remote.and_then(|r| r.get(key)).and_then(Value::as_str).map(|u| absolute(base, u));
         let contacts_account_id = extension_account(CONTACTS);
         let birthdays_account_id = extension_account(BIRTHDAYS);
@@ -296,13 +324,13 @@ impl Session {
         let limit = |key: &str, fallback: usize| {
             core.and_then(|c| c.get(key)).and_then(Value::as_u64).map_or(fallback, |n| n.clamp(1, 10_000) as usize)
         };
-        let assist = capabilities.get(ASSIST).map(|capability| AssistSession {
+        let assist = extension(capabilities, ASSIST).map(|capability| AssistSession {
             stream_url: capability.get("streamUrl").and_then(Value::as_str).map(|u| absolute(base, u)),
             options: document
                 .get("accounts")
                 .and_then(|accounts| accounts.get(&account_id))
                 .and_then(|account| account.get("accountCapabilities"))
-                .and_then(|capabilities| capabilities.get(ASSIST))
+                .and_then(|capabilities| extension_value(capabilities, ASSIST))
                 .cloned()
                 .unwrap_or(Value::Null),
         });
@@ -334,14 +362,14 @@ impl Session {
         let masked = own_capability(MASKED);
         let profile = own_capability(PROFILE);
         // Only where the own account itself names it: a shared account never has it.
-        let backups = capabilities.contains_key(BACKUPS)
+        let backups = extension(capabilities, BACKUPS).is_some()
             && document
                 .get("accounts")
                 .and_then(|accounts| accounts.get(&account_id))
                 .and_then(|account| account.get("accountCapabilities"))
                 .and_then(Value::as_object)
                 .is_some_and(|own| own.contains_key(BACKUPS));
-        let shipments_offered = capabilities.contains_key(SHIPMENTS);
+        let shipments_offered = extension(capabilities, SHIPMENTS).is_some();
         let shipments = shipments_offered
             && document
                 .get("accounts")
@@ -366,6 +394,7 @@ impl Session {
             .map(String::from);
         let shared_accounts = shared_accounts_of(document, &account_id);
         Ok(Self {
+            advertised,
             home_account_id: account_id.clone(),
             shared_accounts,
             api_url: absolute(base, text("apiUrl").ok_or_else(invalid)?),
@@ -377,8 +406,8 @@ impl Session {
             max_objects_in_get: limit("maxObjectsInGet", 500),
             max_calls_in_request: limit("maxCallsInRequest", 16),
             username: text("username").unwrap_or_default().to_string(),
-            sender_lists: capabilities.contains_key(SENDERS),
-            user_settings: capabilities.contains_key(SETTINGS),
+            sender_lists: extension(capabilities, SENDERS).is_some(),
+            user_settings: extension(capabilities, SETTINGS).is_some(),
             sieve_account_id,
             vacation,
             calendar_account_id,
@@ -394,8 +423,8 @@ impl Session {
                 .map(str::trim)
                 .filter(|key| !key.is_empty())
                 .map(String::from),
-            image_text: capabilities.contains_key(IMAGETEXT),
-            verification: capabilities.contains_key(VERIFICATION),
+            image_text: extension(capabilities, IMAGETEXT).is_some(),
+            verification: extension(capabilities, VERIFICATION).is_some(),
             shipments,
             shipments_offered,
             lookup_carriers,
@@ -772,6 +801,8 @@ impl Client {
         if self.session.principals {
             using.push(PRINCIPALS);
         }
+        // A server refuses names it doesn't know: name the one it advertised in its session.
+        let using: Vec<String> = using.into_iter().map(|uri| name_for(&self.session.advertised, uri)).collect();
         let body = json!({ "using": using, "methodCalls": method_calls });
         let response = self
             .http
@@ -1916,5 +1947,27 @@ mod tests {
         assert_eq!(parsed.subject, "Hallo");
         assert_eq!(parsed.from.unwrap().email, "leni@uumail.test");
         assert!(!parsed.has_body);
+    }
+    #[test]
+    fn an_older_server_keeps_its_own_extension_names() {
+        // A server from before the brand change advertises the earlier names: its extensions are
+        // still found, and requests name them the way it knows them.
+        let advertised: HashSet<String> =
+            ["urn:uwumail:jmap:settings", "urn:uwumail:jmap:assist"].into_iter().map(String::from).collect();
+        let capabilities = serde_json::json!({
+            "urn:uwumail:jmap:settings": {},
+            "urn:uwumail:jmap:assist": { "streamUrl": "/jmap/assist" }
+        });
+        let map = capabilities.as_object().unwrap();
+        assert!(extension(map, SETTINGS).is_some(), "the earlier settings name counts");
+        assert!(extension(map, ASSIST).is_some(), "the earlier assistant name counts");
+        assert!(extension(map, PROFILE).is_none());
+        assert_eq!(name_for(&advertised, SETTINGS), "urn:uwumail:jmap:settings");
+        assert_eq!(name_for(&advertised, ASSIST), "urn:uwumail:jmap:assist");
+
+        // A current server gets the current names; one that knows neither gets them too.
+        let fresh: HashSet<String> = [SETTINGS, ASSIST].into_iter().map(String::from).collect();
+        assert_eq!(name_for(&fresh, SETTINGS), SETTINGS);
+        assert_eq!(name_for(&HashSet::new(), ASSIST), ASSIST);
     }
 }

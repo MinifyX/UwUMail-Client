@@ -1,5 +1,5 @@
 /**
- * Signatures per domain over the server's own extension `urn:uwumail:jmap:signatures`
+ * Signatures per domain over the server's own extension `urn:uumail:jmap:signatures`
  * (`SignatureSettings/get`, `SignatureSettings/set`; the server's docs/jmap-signatures.md).
  * The rules themselves are in lib/domainSignatures.
  */
@@ -13,7 +13,7 @@ import type {
   SignatureText,
 } from "@/lib/domainSignatures";
 
-export const SIGNATURES = "urn:uwumail:jmap:signatures";
+export const SIGNATURES = "urn:uumail:jmap:signatures";
 
 const SOURCES: readonly SignatureSource[] = ["identity", "domain", "allDomains", "company", "none"];
 

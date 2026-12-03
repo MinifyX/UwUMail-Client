@@ -1,7 +1,7 @@
 //! Birthdays across all accounts (UUMail-Server `docs/birthdays.md`, docs/architecture.md
 //! "Birthdays"):
 //!
-//! - A UUMail server (`urn:uwumail:jmap:birthdays`) keeps the birthdays calendar and the
+//! - A UUMail server (`urn:uumail:jmap:birthdays`) keeps the birthdays calendar and the
 //!   reminders itself; the app reads its marks and hands the import to `Birthdays/scan` and
 //!   `Birthdays/import`.
 //! - Every other mailbox with contacts gets a birthdays calendar made here from its cards: one

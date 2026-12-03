@@ -1,4 +1,4 @@
-//! The UUMail server's birthdays extension (`urn:uwumail:jmap:birthdays`, UUMail-Server
+//! The UUMail server's birthdays extension (`urn:uumail:jmap:birthdays`, UUMail-Server
 //! `docs/birthdays.md`): birthday events of other calendars, found and matched to contacts by the
 //! server, and moved into the contacts with the event deleted in the same transaction there.
 //!

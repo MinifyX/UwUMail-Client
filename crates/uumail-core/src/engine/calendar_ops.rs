@@ -287,8 +287,8 @@ impl Inner {
                             viewer,
                         );
                         // An event of the server's birthdays calendar: whose date, and the age this year.
-                        occurrence.birthday =
-                            crate::birthdays::from_jmap(instance.event.get("uwuBirthday"), start.year(), account_id);
+                        let mark = instance.event.get("uumailBirthday").or_else(|| instance.event.get("uwuBirthday"));
+                        occurrence.birthday = crate::birthdays::from_jmap(mark, start.year(), account_id);
                         Some(occurrence)
                     })
                     .collect())

@@ -1,5 +1,5 @@
 //! End-to-end test of the settings sync against a real UUMail server
-//! (`urn:uwumail:jmap:settings`, UUMail-Server docs/jmap-settings.md).
+//! (`urn:uumail:jmap:settings`, UUMail-Server docs/jmap-settings.md).
 //!
 //! Start a server (UUMail-Server docs/development.md, "Without Docker", with
 //! `UUMAIL_LISTEN__PROXY=127.0.0.1:18080` for plain HTTP), create an account, then:
@@ -39,7 +39,7 @@ async fn settings_travel_through_the_server() {
     };
     let http = reqwest::Client::builder().build().unwrap();
     let client = Client::connect(&http, &url, &login, &password).await.expect("sign in");
-    assert!(client.session.user_settings, "the server offers urn:uwumail:jmap:settings");
+    assert!(client.session.user_settings, "the server offers urn:uumail:jmap:settings");
 
     let before = jmap_settings::load(&client).await.expect("read the settings");
     let theme = before.values.get("theme").cloned().unwrap_or(json!("system"));

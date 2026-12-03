@@ -1,4 +1,4 @@
-//! The settings a UUMail server keeps for a login (`urn:uwumail:jmap:settings`, see
+//! The settings a UUMail server keeps for a login (`urn:uumail:jmap:settings`, see
 //! UUMail-Server docs/jmap-settings.md): one `UserSettings` object with a flat map of keys to
 //! JSON values, shared by the webmail and the apps.
 //!

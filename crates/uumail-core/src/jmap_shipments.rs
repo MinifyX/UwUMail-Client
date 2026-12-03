@@ -1,5 +1,5 @@
 //! Shipments on a UUMail server: `Shipment/query`, `/get` and `/set` of
-//! `urn:uwumail:jmap:shipments` (UUMail-Server docs/jmap-shipments.md). Only the own account
+//! `urn:uumail:jmap:shipments` (UUMail-Server docs/jmap-shipments.md). Only the own account
 //! has them. What the server sends is read with bounds: the server is trusted, its data isn't.
 
 use serde_json::{Value, json};

@@ -1,4 +1,4 @@
-//! Signatures per domain on a UUMail server (`urn:uwumail:jmap:signatures`, see UUMail-Server
+//! Signatures per domain on a UUMail server (`urn:uumail:jmap:signatures`, see UUMail-Server
 //! docs/jmap-signatures.md): one signature per domain or for every domain (`*`), single addresses
 //! with their own, and the domains' company signatures.
 //!

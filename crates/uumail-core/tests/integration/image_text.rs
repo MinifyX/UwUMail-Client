@@ -62,7 +62,7 @@ fn raw_message() -> Vec<u8> {
 
 #[derive(Default)]
 struct Server {
-    /// Offers `urn:uwumail:jmap:imagetext`, and whether its OCR is off.
+    /// Offers `urn:uumail:jmap:imagetext`, and whether its OCR is off.
     image_text: Option<bool>,
     methods: Vec<(String, Value)>,
     usings: Vec<Value>,
