@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import deNeutral from "./locales/de/neutral.json";
 import dePlayful from "./locales/de/playful.json";
@@ -37,6 +39,34 @@ describe("locales", () => {
   it("every playful key overrides an existing neutral key", () => {
     const neutral = new Set(keys(enNeutral));
     expect(keys(enPlayful).filter((key) => !neutral.has(key))).toEqual([]);
+  });
+});
+
+// A key the code asks for but no locale has shows up in the interface as
+// "settings.siaouAnimationsDesc" — this happened once after a rename.
+describe("keys the code asks for", () => {
+  function sources(dir: string): string[] {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return sources(path);
+      if (!/\.tsx?$/.test(entry.name) || /\.test\./.test(entry.name)) return [];
+      return [readFileSync(path, "utf8")];
+    });
+  }
+
+  it("all exist in the neutral texts", () => {
+    const known = new Set(keys(enNeutral));
+    const has = (key: string) => known.has(key) || known.has(`${key}_one`) || known.has(`${key}_other`);
+    // Only keys under a section the locales know: anything else is not a text key.
+    const sections = new Set([...known].map((key) => key.split(".")[0]));
+    const asked = new Set<string>();
+    for (const source of sources(join(import.meta.dirname, ".."))) {
+      for (const match of source.matchAll(/(?<![A-Za-z0-9_$])t\(\s*"([A-Za-z0-9_.]+)"/g)) {
+        const key = match[1]!;
+        if (sections.has(key.split(".")[0])) asked.add(key);
+      }
+    }
+    expect([...asked].filter((key) => !has(key))).toEqual([]);
   });
 });
 

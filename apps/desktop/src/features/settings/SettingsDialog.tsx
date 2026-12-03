@@ -149,7 +149,7 @@ function Appearance() {
           ]}
         />
       </Row>
-      <Row label={t("settings.nyuAnimations")} description={t("settings.siaouAnimationsDesc")}>
+      <Row label={t("settings.nyuAnimations")} description={t("settings.nyuAnimationsDesc")}>
         <Segmented
           label={t("settings.nyuAnimations")}
           value={settings.nyuAnimations}
