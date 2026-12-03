@@ -20,7 +20,8 @@ without it. The text appears under "What's new" in UwUMail's update hint and on 
 4. Tag `v<version>` and push the tag. The release workflow does the rest: it takes the setups for Windows
    (x64 and ARM) and macOS (universal) and the Linux packages (x64 and arm64) that the desktop workflow built
    and tested for that commit, signs what the updater downloads, and publishes them with the APK, the unsigned IPA and
-   `SHA256SUMS.txt`. Then it updates the feeds and the AUR package `uwumail-bin` (once the
+   `SHA256SUMS.txt`. Then it updates the feeds, UwUMail's own pacman repository (`uwumail-bin`,
+   signed with the `PACMAN_SIGNING_KEY` secret, on the `pacman` branch) and the AUR package `uwumail-bin` (once the
    `AUR_SSH_PRIVATE_KEY` secret exists; until then the job only leaves a notice). The files, all without the
    version in their name:
    - `UwUMail-windows-x64-setup.exe`, `UwUMail-windows-arm64-setup.exe`
