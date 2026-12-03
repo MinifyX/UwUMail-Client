@@ -2232,6 +2232,47 @@ impl Inner {
         self.refuse_read_only(&locations)?;
         let mut moved = Vec::new();
         for (account_id, messages) in by_account(&locations) {
+            if crate::local::is_local(&account_id) {
+                // Local mail has no server: "delete" moves it to the local trash folder,
+                // so only emptying that trash removes anything for good.
+                let folder = match &target {
+                    MoveTarget::Role(role) => match self.store.folder_by_role(&account_id, *role)? {
+                        Some(found) => found,
+                        None => {
+                            let name = role.as_str();
+                            let mut name = name.to_string();
+                            if let Some(first) = name.get_mut(0..1) {
+                                first.make_ascii_uppercase();
+                            }
+                            let id = self.store.upsert_folder(
+                                &account_id,
+                                &FolderInfo {
+                                    path: &name,
+                                    name: &name,
+                                    role: Some(*role),
+                                    delimiter: None,
+                                    selectable: true,
+                                    parent_ref: None,
+                                },
+                            )?;
+                            self.store.folder(&id)?
+                        }
+                    },
+                    MoveTarget::Folder(id) => {
+                        let folder = self.store.folder(id)?;
+                        if folder.account_id != account_id {
+                            return Err(Error::invalid("Mail can only move to folders of its own mailbox."));
+                        }
+                        folder
+                    }
+                };
+                for message in messages.iter().filter(|m| m.folder_id != folder.id) {
+                    self.relocate_local(message, &folder.id)?;
+                    moved.push(MovedMessage { id: message.id.clone(), from_folder_id: message.folder_id.clone() });
+                }
+                self.wake(&account_id);
+                continue;
+            }
             let jmap = self.store.account(&account_id)?.protocol == Protocol::Jmap;
             let folder = match &target {
                 MoveTarget::Role(role) if jmap => {
@@ -2324,6 +2365,27 @@ impl Inner {
         }
         self.wake(account_id);
         Ok(())
+    }
+
+    /// Puts a local message into another local folder: the raw file follows it and takes
+    /// the target folder's next uid, since local uids are per folder (and the file is
+    /// named after it). In the vault the uid is the block id, so only the row moves.
+    pub(super) fn relocate_local(&self, message: &MessageLocation, to_folder: &str) -> Result<u32> {
+        if !self.local_plain.load(Ordering::Relaxed) {
+            self.store.set_folder(std::slice::from_ref(&message.id), to_folder)?;
+            return Ok(0);
+        }
+        let next = self.store.max_uid(to_folder)? + 1;
+        let from = self.local_mail_dir.join(&message.folder_id).join(format!("{}.eml", message.uid));
+        let to = self.local_mail_dir.join(to_folder).join(format!("{next}.eml"));
+        if let Some(dir) = to.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        if from.exists() {
+            std::fs::rename(&from, &to)?;
+        }
+        self.store.move_local_message(&message.id, to_folder, next)?;
+        Ok(next)
     }
 
     /// Removes mail from where it is for good, with no copy in the trash: what moving
@@ -3472,12 +3534,16 @@ mod tests {
 
         let moved = engine.move_to_local(std::slice::from_ref(&id), &archive).await.unwrap();
         assert_eq!(moved, vec![id.clone()]);
-        // One row, now in the new folder, and the raw file stayed where it was.
+        // One row, now in the new folder, and its raw file moved along under the new uid.
         let found = engine.inner.store.messages_by_ids(std::slice::from_ref(&id)).unwrap();
         assert_eq!(found.len(), 1, "no copy was left in the old folder");
         assert_eq!(found[0].folder_id, archive);
-        assert!(!engine.inner.local_mail_dir.join(&archive).join("7.eml").exists());
-        assert!(engine.inner.local_mail_dir.join(&inbox.id).join("7.eml").exists());
+        assert!(!engine.inner.local_mail_dir.join(&inbox.id).join("7.eml").exists());
+        // Its new uid is the target folder's next one, and the file is named after it.
+        let loc = engine.inner.store.locations(std::slice::from_ref(&id)).unwrap().pop().unwrap();
+        let moved_file = engine.local_mail_file(&archive, u32::try_from(loc.uid).unwrap());
+        assert!(moved_file.exists(), "{}", moved_file.display());
+        assert_eq!(std::fs::read(&moved_file).unwrap(), raw);
     }
 
     #[tokio::test]
@@ -3562,5 +3628,48 @@ mod tests {
         assert_eq!(engine.inner.store.folder_message_ids(&inbox).unwrap().len(), 2);
         assert!(engine.local_mail_file(&inbox, 1).exists());
         assert!(!engine.local_mail_file(&trash, 1).exists());
+    }
+
+    #[tokio::test]
+    async fn deleting_local_mail_moves_it_to_the_local_trash() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        engine.setup_plain_local_folders().unwrap();
+        let acc = crate::local::LOCAL_ACCOUNT_ID;
+        let folders = engine.list_local_folders().unwrap();
+        let inbox = folders.iter().find(|f| f.name == "INBOX").unwrap().id.clone();
+        let trash = folders.iter().find(|f| f.name == "Trash").unwrap().id.clone();
+
+        let raw = b"From: a@b.c\r\nSubject: Delete me later\r\nMessage-ID: <del@x>\r\n\r\nbody";
+        let path = engine.local_mail_file(&inbox, 1);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, raw).unwrap();
+        let parsed = crate::mime::parse(raw);
+        let flags = MessageFlags { seen: true, flagged: false, answered: false, draft: false };
+        let id =
+            engine.inner.store.insert_message(acc, &inbox, 1, flags, raw.len() as u64, None, &parsed).unwrap().unwrap();
+
+        // "Delete" moves it to the local trash, exactly like an account with a server.
+        engine.trash(std::slice::from_ref(&id)).await.unwrap();
+        assert!(engine.inner.store.folder_message_ids(&inbox).unwrap().is_empty());
+        assert_eq!(engine.inner.store.folder_message_ids(&trash).unwrap(), vec![id.clone()]);
+        assert!(!path.exists(), "the raw file follows the mail");
+
+        // It still reads, from its new place.
+        let loc = engine.inner.store.locations(std::slice::from_ref(&id)).unwrap().pop().unwrap();
+        let back = engine.inner.raw_message(&loc).await.unwrap();
+        assert_eq!(back, raw);
+
+        // Only emptying the trash removes it for good.
+        engine.empty_folder(&trash).await.unwrap();
+        assert!(engine.inner.store.folder_message_ids(&trash).unwrap().is_empty());
+        let files: Vec<_> = std::fs::read_dir(engine.inner.local_mail_dir.join(&trash)).unwrap().flatten().collect();
+        assert!(files.is_empty(), "the raw file goes with it");
     }
 }

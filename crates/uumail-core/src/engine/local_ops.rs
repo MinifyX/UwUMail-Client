@@ -258,7 +258,7 @@ impl Engine {
             if local::is_local(&loc.account_id) {
                 // Already here: moving between local folders only changes the row.
                 if remove_source {
-                    self.inner.store.set_folder(std::slice::from_ref(&loc.id), folder_id)?;
+                    self.inner.relocate_local(&loc, folder_id)?;
                     out.push(loc.id.clone());
                 }
                 continue;

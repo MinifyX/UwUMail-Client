@@ -763,6 +763,17 @@ impl Store {
         Ok(self.conn().query_row("SELECT * FROM accounts WHERE id = ?1", [id], Self::account_from_row)?)
     }
 
+    /// Moves a local message to another folder under a new uid: local uids are only
+    /// unique within their folder, so keeping the old one could collide (and the raw
+    /// file is named after it).
+    pub fn move_local_message(&self, id: &str, folder_id: &str, uid: u32) -> Result<()> {
+        self.conn().execute(
+            "UPDATE messages SET folder_id = ?1, uid = ?2 WHERE id = ?3",
+            params![folder_id, i64::from(uid), id],
+        )?;
+        Ok(())
+    }
+
     /// Ids of the messages in one folder.
     pub fn folder_message_ids(&self, folder_id: &str) -> Result<Vec<String>> {
         let conn = self.conn();
