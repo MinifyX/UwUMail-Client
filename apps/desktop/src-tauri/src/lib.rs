@@ -416,28 +416,44 @@ fn sync_now(engine: State<'_, Engine>, account_id: Option<String>) -> CommandRes
     Ok(())
 }
 
+/// Local folders exist on the computer only; the phone app reports so instead of acting.
+const LOCAL_FOLDERS_ON_THIS_PLATFORM: bool = cfg!(desktop);
+
+fn local_folders_unsupported() -> Error {
+    Error::not_supported("Local folders are only on the computer.")
+}
+
 #[tauri::command]
 fn setup_plain_local_folders(engine: State<'_, Engine>) -> CommandResult<()> {
+    if !LOCAL_FOLDERS_ON_THIS_PLATFORM {
+        return Err(local_folders_unsupported());
+    }
     engine.setup_plain_local_folders()
 }
 
 #[tauri::command]
 fn local_folders_ready(engine: State<'_, Engine>) -> bool {
-    engine.local_folders_ready()
+    LOCAL_FOLDERS_ON_THIS_PLATFORM && engine.local_folders_ready()
 }
 
 #[tauri::command]
 fn local_vault_ready(engine: State<'_, Engine>) -> bool {
-    engine.local_vault_ready()
+    LOCAL_FOLDERS_ON_THIS_PLATFORM && engine.local_vault_ready()
 }
 
 #[tauri::command]
 fn local_vault_path(engine: State<'_, Engine>) -> String {
+    if !LOCAL_FOLDERS_ON_THIS_PLATFORM {
+        return String::new();
+    }
     engine.local_vault_path().to_string_lossy().to_string()
 }
 
 #[tauri::command]
 fn setup_local_vault(engine: State<'_, Engine>, password: String, license: String) -> CommandResult<()> {
+    if !LOCAL_FOLDERS_ON_THIS_PLATFORM {
+        return Err(local_folders_unsupported());
+    }
     // The verifying key is compiled into this binary (never accepted from the UI),
     // and the machine id is computed here, so a license file alone cannot be used
     // with a caller-supplied key to bypass the gate.
@@ -455,21 +471,33 @@ fn setup_local_vault(engine: State<'_, Engine>, password: String, license: Strin
 
 #[tauri::command]
 fn unlock_local_vault(engine: State<'_, Engine>, password: String) -> CommandResult<()> {
+    if !LOCAL_FOLDERS_ON_THIS_PLATFORM {
+        return Err(local_folders_unsupported());
+    }
     engine.unlock_local_vault(password.as_bytes())
 }
 
 #[tauri::command]
 fn lock_local_vault(engine: State<'_, Engine>) {
+    if !LOCAL_FOLDERS_ON_THIS_PLATFORM {
+        return;
+    }
     engine.lock_local_vault();
 }
 
 #[tauri::command]
 fn list_local_folders(engine: State<'_, Engine>) -> CommandResult<Vec<Folder>> {
+    if !LOCAL_FOLDERS_ON_THIS_PLATFORM {
+        return Ok(Vec::new());
+    }
     engine.list_local_folders()
 }
 
 #[tauri::command]
 fn import_migration_manifest(engine: State<'_, Engine>, path: String) -> CommandResult<usize> {
+    if !LOCAL_FOLDERS_ON_THIS_PLATFORM {
+        return Err(local_folders_unsupported());
+    }
     engine.import_migration_manifest(std::path::Path::new(&path))
 }
 
@@ -479,6 +507,9 @@ async fn copy_to_local(
     message_ids: Vec<String>,
     folder_id: String,
 ) -> CommandResult<Vec<String>> {
+    if !LOCAL_FOLDERS_ON_THIS_PLATFORM {
+        return Err(local_folders_unsupported());
+    }
     engine.copy_to_local(&message_ids, &folder_id).await
 }
 

@@ -60,7 +60,7 @@ import { VacationSettings } from "./VacationSettings";
 
 const PROTOCOL_NAMES: Record<Protocol, string> = { imap: "IMAP", jmap: "JMAP" };
 
-const SECTIONS: { id: SettingsSection; icon: IconProps["icon"]; phoneOnly?: boolean }[] = [
+const SECTIONS: { id: SettingsSection; icon: IconProps["icon"]; phoneOnly?: boolean; desktopOnly?: boolean }[] = [
   { id: "appearance", icon: ICONS.appearance },
   { id: "mail", icon: ICONS.mail },
   { id: "compose", icon: ICONS.compose },
@@ -71,7 +71,7 @@ const SECTIONS: { id: SettingsSection; icon: IconProps["icon"]; phoneOnly?: bool
   { id: "labels", icon: ICONS.labels },
   { id: "assistant", icon: ICONS.ai },
   { id: "security", icon: ICONS.locked, phoneOnly: true },
-  { id: "localFolders", icon: ICONS.locked, phoneOnly: true },
+  { id: "localFolders", icon: ICONS.locked, desktopOnly: true },
   { id: "pgp", icon: ICONS.locked },
   { id: "accounts", icon: ICONS.account },
   { id: "about", icon: ICONS.info },
@@ -799,6 +799,7 @@ export function useSettingsSections() {
   const sections = SECTIONS.filter(
     (item) =>
       (!item.phoneOnly || nativeMobile) &&
+      (!item.desktopOnly || !nativeMobile) &&
       (item.id !== "rules" || rulesAccounts.length > 0) &&
       ((item.id !== "assistant" && item.id !== "labels") || assistScopes.length > 0) &&
       (item.id !== "masked" || maskedAccounts.length > 0) &&

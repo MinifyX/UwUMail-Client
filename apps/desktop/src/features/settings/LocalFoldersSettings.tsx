@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button, Field, TextArea, TextInput } from "@uwusuite/design";
 import { backend } from "@/backend/backend";
 import { useT } from "@/i18n";
+import { nativeMobile } from "@/backend/mobile";
 import { toast } from "@/state/toasts";
 
 /** PC-only local folders. Free plain store by default; encryption is an enterprise upgrade. */
@@ -51,6 +52,15 @@ export function LocalFoldersSettings() {
       setPassword("");
     }
   };
+
+  // Local folders are a computer feature; never offer them on a phone.
+  if (nativeMobile) {
+    return (
+      <p className="text-sm text-muted">
+        {cn ? "本地文件夹仅在电脑端可用。" : "Local folders are only available on the computer."}
+      </p>
+    );
+  }
 
   const ready = state.data?.ready === true;
   const vault = state.data?.vault === true;
