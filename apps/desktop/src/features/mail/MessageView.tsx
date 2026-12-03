@@ -239,7 +239,7 @@ export function MessageView({ message, accounts, collapsed, onExpand, onCollapse
         type="button"
         // A draft is continued in the composer rather than read.
         onClick={message.flags.draft ? () => void openDraftMessage(message.id) : onExpand}
-        className="flex w-full items-center gap-3 rounded-2xl border border-hairline bg-surface px-4 py-3 text-left hover:bg-elevated"
+        className="flex w-full items-center gap-3 rounded-2xl border border-pink/25 bg-pink-tint/45 px-4 py-3 text-left hover:bg-pink-tint/70"
       >
         <Avatar address={message.from} size="sm" />
         <span
@@ -337,15 +337,7 @@ export function MessageView({ message, accounts, collapsed, onExpand, onCollapse
               <time dateTime={message.date} className="text-[12.5px] text-muted">
                 {formatFullDate(message.date, i18n.language)}
               </time>
-              {onCollapse && (
-                <IconButton
-                  icon={ICONS.collapse}
-                  size="sm"
-                  label={t("reader.collapse")}
-                  title={t("reader.collapse")}
-                  onClick={onCollapse}
-                />
-              )}
+
             </div>
           </div>
         </header>
