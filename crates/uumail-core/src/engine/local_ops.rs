@@ -225,8 +225,7 @@ impl Engine {
     }
 
     /// Move messages into a local folder: write them here first, then take them out of
-    /// their origin. The origin copies go to that account's trash, so a mistake is
-    /// recoverable instead of gone.
+    /// where they were, with no copy left behind (like Thunderbird's move).
     pub async fn move_to_local(&self, message_ids: &[String], folder_id: &str) -> Result<Vec<String>> {
         self.local_copy(message_ids, folder_id, true).await
     }
@@ -245,12 +244,17 @@ impl Engine {
         let vault_folder = folder.path.clone();
         let locations = self.inner.store.locations(message_ids)?;
         let mut out = Vec::with_capacity(locations.len());
-        let mut left_behind: Vec<(String, String)> = Vec::new(); // (account, message id)
+        let mut left_behind: Vec<crate::store::MessageLocation> = Vec::new();
         let mut next_uid = if plain { self.inner.store.max_uid(folder_id)? + 1 } else { 0 };
 
         for loc in locations {
-            let source = (loc.account_id.clone(), loc.id.clone());
+            let source = loc.clone();
             if local::is_local(&loc.account_id) {
+                // Already here: moving between local folders only changes the row.
+                if remove_source {
+                    self.inner.store.set_folder(std::slice::from_ref(&loc.id), folder_id)?;
+                    out.push(loc.id.clone());
+                }
                 continue;
             }
             let raw = self.inner.raw_message(&loc).await?;
@@ -326,21 +330,16 @@ impl Engine {
         Ok(out)
     }
 
-    /// After a move into local folders, take each source out of its folder: to that
-    /// account's trash where there is one, so the person can get it back.
-    async fn take_out_of_origin(&self, source: &[(String, String)]) {
-        let mut by_trash: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
-        for (account_id, message_id) in source {
-            match self.inner.store.folder_by_role(account_id, FolderRole::Trash) {
-                Ok(Some(trash)) => by_trash.entry(trash.id.clone()).or_default().push(message_id.clone()),
-                // No trash folder: leave the original alone rather than delete for good.
-                _ => tracing::warn!("No trash folder for {account_id}: the moved mail stays in its folder"),
-            }
+    /// After a move into local folders, take each source out of its folder for good:
+    /// no copy is left in the trash, as Thunderbird does when mail moves to a local folder.
+    async fn take_out_of_origin(&self, source: &[crate::store::MessageLocation]) {
+        if source.is_empty() {
+            return;
         }
-        for (trash_id, ids) in by_trash {
-            if let Err(error) = self.move_messages(&ids, &trash_id).await {
-                tracing::warn!("Couldn't take moved mail out of its folder: {error}");
-            }
+        if let Err(error) = self.inner.destroy_in_place(source).await {
+            // The mail is safely in the local folder; the origin copy stays visible and a
+            // second move can clean it up. Never lose the mail over this.
+            tracing::warn!("Couldn't take moved mail out of its folder: {error}");
         }
     }
 }

@@ -2326,6 +2326,40 @@ impl Inner {
         Ok(())
     }
 
+    /// Removes mail from where it is for good, with no copy in the trash: what moving
+    /// mail into the local folders leaves behind (Thunderbird does the same). Only the
+    /// caller that already wrote the mail elsewhere may use it.
+    pub(super) async fn destroy_in_place(&self, locations: &[MessageLocation]) -> Result<()> {
+        for (account_id, messages) in by_account(locations) {
+            if crate::local::is_local(&account_id) {
+                for message in &messages {
+                    if self.local_plain.load(Ordering::Relaxed) {
+                        let _ = std::fs::remove_file(self.local_mail_dir.join(format!("{}.eml", message.uid)));
+                    } else {
+                        let mut guard = self.local_vault.lock().unwrap_or_else(|e| e.into_inner());
+                        if let Some(store) = guard.as_mut() {
+                            let _ = store.remove_raw(message.uid as u64);
+                        }
+                    }
+                }
+            } else if self.store.account(&account_id)?.protocol == Protocol::Jmap {
+                let client = self.jmap_client(&account_id).await?;
+                jmap_sync::destroy_emails(&client, &remote_ids(&messages)).await?;
+            } else {
+                for ((_, path), uids) in group_by_folder(&messages) {
+                    with_session!(self, &account_id, |session| imap::delete_permanently(session, &path, &uids))?;
+                }
+            }
+            for message in &messages {
+                self.attachments.remove_message(&message.id);
+            }
+            self.store.delete_messages(&local_ids(&messages))?;
+            self.wake(&account_id);
+        }
+        self.emit_changed(locations);
+        Ok(())
+    }
+
     /// Deletes mail in the trash for good, first on the server, then here. Mail
     /// elsewhere stays, so an outdated view can never delete it by accident.
     async fn delete_forever(&self, message_ids: &[String]) -> Result<usize> {
@@ -3404,5 +3438,41 @@ mod tests {
         engine.delete_folder(&child).await.unwrap();
         engine.delete_folder(&id).await.unwrap();
         assert!(!engine.list_local_folders().unwrap().iter().any(|f| f.id == id));
+    }
+
+    #[tokio::test]
+    async fn moving_inside_local_folders_moves_the_row() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        engine.setup_plain_local_folders().unwrap();
+        let acc = crate::local::LOCAL_ACCOUNT_ID;
+        let inbox = engine.list_local_folders().unwrap().into_iter().find(|f| f.name == "INBOX").unwrap();
+        let archive = engine.create_folder(Some(acc), "Archive", None).await.unwrap();
+
+        // A message already in the local inbox (a .eml file and its row).
+        let raw = b"From: a@b.c\r\nSubject: Keep me\r\nMessage-ID: <keep@x>\r\n\r\nbody";
+        std::fs::write(engine.inner.local_mail_dir.join("7.eml"), raw).unwrap();
+        let parsed = crate::mime::parse(raw);
+        let flags = MessageFlags { seen: true, flagged: false, answered: false, draft: false };
+        let id = engine
+            .inner
+            .store
+            .insert_message(acc, &inbox.id, 7, flags, raw.len() as u64, None, &parsed)
+            .unwrap()
+            .unwrap();
+
+        let moved = engine.move_to_local(std::slice::from_ref(&id), &archive).await.unwrap();
+        assert_eq!(moved, vec![id.clone()]);
+        // One row, now in the new folder, and the raw file stayed where it was.
+        let found = engine.inner.store.messages_by_ids(std::slice::from_ref(&id)).unwrap();
+        assert_eq!(found.len(), 1, "no copy was left in the old folder");
+        assert_eq!(found[0].folder_id, archive);
+        assert!(engine.inner.local_mail_dir.join("7.eml").exists());
     }
 }
