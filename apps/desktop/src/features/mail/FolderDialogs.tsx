@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { backend } from "@/backend/backend";
 import type { Folder } from "@/backend/types";
@@ -226,6 +226,26 @@ function EmptyQuestion({ folder, onDone }: { folder: Folder; onDone: () => void 
   const junk = folder.role === "junk";
   const local = isLocalAccount(folder.accountId);
   const count = (folders.find((f) => f.id === folder.id) ?? folder).total;
+  // The list groups mail into conversations, so a person counting rows sees fewer than
+  // `count`. Say both when they differ, instead of one number that seems wrong.
+  const conversations = useSettings((s) => s.conversations);
+  const threadCount = useQuery({
+    queryKey: ["folderThreadCount", folder.id, conversations],
+    queryFn: async () =>
+      (
+        await backend().listThreads({
+          view: { kind: "folder", accountId: folder.accountId, folderId: folder.id },
+          filter: "all",
+          conversations,
+          limit: 5000,
+        })
+      ).threads.length,
+    staleTime: 30_000,
+  }).data;
+  const bodyKey = (base: "emptyBody" | "emptyBodyLocal") =>
+    threadCount !== undefined && threadCount !== count && count > 0
+      ? ((base + "Threads") as "emptyBodyThreads" | "emptyBodyLocalThreads")
+      : base;
 
   const confirm = async () => {
     setBusy(true);
@@ -253,7 +273,11 @@ function EmptyQuestion({ folder, onDone }: { folder: Folder; onDone: () => void 
           {t(local ? "folders.emptyAgainLocal" : "folders.emptyAgain", { count })}
         </h2>
         <p className="text-[13px] text-muted">
-          {t(local ? "folders.emptyBodyLocal" : "folders.emptyBody", { count, name: folderLabel(folder, t) })}
+          {t(`folders.${bodyKey(local ? "emptyBodyLocal" : "emptyBody")}`, {
+            count,
+            threads: threadCount,
+            name: folderLabel(folder, t),
+          })}
         </p>
         <div className="flex flex-wrap justify-center gap-2 pt-1">
           <ArmedButton variant="danger" busy={busy} autoFocus onClick={() => void confirm()}>
@@ -274,7 +298,11 @@ function EmptyQuestion({ folder, onDone }: { folder: Folder; onDone: () => void 
         {junk ? t("folders.emptyJunkTitle") : t("folders.emptyTrashTitle")}
       </h2>
       <p className="text-[13px] text-muted">
-        {t(local ? "folders.emptyBodyLocal" : "folders.emptyBody", { count, name: folderLabel(folder, t) })}
+        {t(`folders.${bodyKey(local ? "emptyBodyLocal" : "emptyBody")}`, {
+          count,
+          threads: threadCount,
+          name: folderLabel(folder, t),
+        })}
       </p>
       <div className="flex flex-wrap justify-center gap-2 pt-1">
         <Button variant="danger" busy={busy} autoFocus onClick={() => setSecondAsk(true)} disabled={count === 0}>

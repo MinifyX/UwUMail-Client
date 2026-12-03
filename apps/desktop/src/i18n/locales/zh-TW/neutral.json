@@ -1051,7 +1051,9 @@
     "emptyContinue": "繼續（{{count}} 封）",
     "emptyAgainLocal": "再確認一次：永久刪除這 {{count}} 封郵件？",
     "emptyAgain": "再確認一次：永久刪除這 {{count}} 封郵件？",
-    "emptyBack": "返回"
+    "emptyBack": "返回",
+    "emptyBodyThreads": "{{threads}} 個會話中共 {{count}} 封郵件將被永久刪除，伺服器上的也會一併刪除。此操作無法復原。",
+    "emptyBodyLocalThreads": "「{{name}}」裡 {{threads}} 個會話共有 {{count}} 封郵件，只存在這台電腦，刪除後無法復原。"
   },
   "calendar": {
     "title": "日历",

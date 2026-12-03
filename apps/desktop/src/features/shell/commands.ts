@@ -8,7 +8,7 @@ import { layoutChoice, useSettings } from "@/state/settings";
 import { announceMove, runLastUndo } from "@/state/undo";
 import { useUi } from "@/state/ui";
 import type { QueryClient } from "@tanstack/react-query";
-import type { ThreadDetail } from "@/backend/types";
+import type { Message, ThreadDetail } from "@/backend/types";
 import { startNewContact } from "../contacts/state";
 import { markAllRead, viewScope } from "../mail/markAllRead";
 import { requestMove } from "../mail/selection";
@@ -57,6 +57,23 @@ export function buildCommands(
   const withThread = (fn: (thread: ThreadDetail) => void | Promise<void>) => () => {
     const thread = currentThread(client);
     if (thread) return fn(thread);
+  };
+  /** The mail of the ticked conversations, else of the open one (none when nothing is chosen). */
+  const messagesToActOn = async (): Promise<{ messages: Message[]; multi: boolean }> => {
+    const { checkedThreadIds, selectedThreadId } = useUi.getState();
+    const threadIds = checkedThreadIds.length > 0 ? checkedThreadIds : selectedThreadId ? [selectedThreadId] : [];
+    if (threadIds.length === 0) return { messages: [], multi: false };
+    const conversations = useSettings.getState().conversations;
+    const details = await Promise.all(
+      threadIds.map((id) =>
+        client.fetchQuery({
+          queryKey: [...queryKeys.thread, id, conversations],
+          queryFn: () => backend().getThread(id, conversations),
+          staleTime: 30_000,
+        }),
+      ),
+    );
+    return { messages: details.flatMap((detail) => detail.messages), multi: checkedThreadIds.length > 0 };
   };
   const latest = (thread: ThreadDetail) => thread.messages[thread.messages.length - 1]!;
   const ids = (thread: ThreadDetail) => thread.messages.map((m) => m.id);
@@ -118,11 +135,18 @@ export function buildCommands(
       title: t("shortcuts.trash"),
       icon: ICONS.delete,
       keys: ["#", "Delete"],
-      needsThread: true,
-      // In the trash this deletes for good, after SiaoU asked.
-      run: withThread(async (thread) => {
-        await trashMail(client, thread.messages, () => leaveThread(thread.thread.id));
-      }),
+      // Every ticked conversation, else the open one. In the trash this deletes for
+      // good, after SiaoU asked.
+      run: async () => {
+        const { messages, multi } = await messagesToActOn();
+        if (messages.length === 0) return;
+        const selected = useUi.getState().selectedThreadId;
+        await trashMail(
+          client,
+          messages,
+          multi ? () => useUi.getState().setCheckedThreadIds([]) : selected ? () => leaveThread(selected) : undefined,
+        );
+      },
     },
     {
       id: "move",

@@ -1051,7 +1051,9 @@
     "emptyContinue": "继续（{{count}} 封）",
     "emptyAgainLocal": "再确认一次：永久删除这 {{count}} 封邮件？",
     "emptyAgain": "再确认一次：永久删除这 {{count}} 封邮件？",
-    "emptyBack": "返回"
+    "emptyBack": "返回",
+    "emptyBodyThreads": "{{threads}} 个会话中共 {{count}} 封邮件将被永久删除，服务器上的也会一并删除。此操作无法撤销。",
+    "emptyBodyLocalThreads": "「{{name}}」里 {{threads}} 个会话共有 {{count}} 封邮件，只存在这台电脑，删除后无法恢复。"
   },
   "calendar": {
     "title": "日历",

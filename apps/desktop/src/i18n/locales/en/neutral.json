@@ -1051,7 +1051,9 @@
     "emptyContinue": "Continue ({{count}})",
     "emptyAgainLocal": "One more time: delete these {{count}} messages for good?",
     "emptyAgain": "One more time: delete these {{count}} messages for good?",
-    "emptyBack": "Back"
+    "emptyBack": "Back",
+    "emptyBodyThreads": "{{count}} messages in {{threads}} conversations will be deleted for good, on the server too. This can't be undone.",
+    "emptyBodyLocalThreads": "The {{count}} messages in these {{threads}} conversations exist only on this computer; deleting them cannot be undone."
   },
   "calendar": {
     "title": "Calendar",

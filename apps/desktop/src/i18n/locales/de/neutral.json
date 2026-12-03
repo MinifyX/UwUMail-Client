@@ -1051,7 +1051,9 @@
     "emptyContinue": "Weiter ({{count}})",
     "emptyAgainLocal": "Noch einmal: diese {{count}} Nachrichten endgültig löschen?",
     "emptyAgain": "Noch einmal: diese {{count}} Nachrichten endgültig löschen?",
-    "emptyBack": "Zurück"
+    "emptyBack": "Zurück",
+    "emptyBodyThreads": "{{count}} Nachrichten in {{threads}} Unterhaltungen werden endgültig gelöscht, auch auf dem Server. Das lässt sich nicht rückgängig machen.",
+    "emptyBodyLocalThreads": "Die {{count}} Nachrichten in diesen {{threads}} Unterhaltungen gibt es nur auf diesem Rechner; Löschen lässt sich nicht rückgängig machen."
   },
   "calendar": {
     "title": "Kalender",

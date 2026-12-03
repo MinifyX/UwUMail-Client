@@ -50,6 +50,10 @@ const createFolder = vi.fn(async () => "new");
 const renameFolder = vi.fn(async () => {});
 const deleteFolder = vi.fn(async () => {});
 const emptyFolder = vi.fn(async () => 3);
+// The list groups mail into conversations: same as the message count unless a test says otherwise.
+const listThreads = vi.fn(async (query: { limit: number }) => ({
+  threads: Array.from({ length: Math.min(query.limit, 3) }, (_, i) => ({ threadId: `t${i}` })),
+}));
 
 /**
  * Answers a destructive question: a click right away is part of the gesture that asked and does
@@ -75,6 +79,7 @@ vi.mock("@/backend/backend", async (importOriginal) => ({
     renameFolder,
     deleteFolder,
     emptyFolder,
+    listThreads,
   }),
 }));
 
@@ -176,6 +181,14 @@ describe("folder management", () => {
     answer(screen.getByRole("button", { name: "Delete for good" }), emptyFolder);
     await waitFor(() => expect(emptyFolder).toHaveBeenCalledWith("trash"));
     await waitFor(() => expect(useToasts.getState().toasts.at(-1)?.message).toMatch(/3 (messages|mails)/));
+  });
+
+  it("names both the messages and the conversations when the list groups them", async () => {
+    listThreads.mockResolvedValueOnce({ threads: [{ threadId: "t1" }, { threadId: "t2" }] } as never);
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "More for Trash" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Empty trash" }));
+    expect(await screen.findByText(/3 messages in 2 conversations/)).toBeTruthy();
   });
 
   it("asks before deleting a folder and says its mail goes to the trash", async () => {
