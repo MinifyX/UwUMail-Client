@@ -67,7 +67,9 @@ jobs:
                     && fromJSON('[{"name":"iPhone","build":"iphone"}]')
                     || fromJSON('[{"name":"iPhone","build":"iphone"},{"name":"simulator","build":"simulator"}]'))
           }}
-    runs-on: macos-latest
+    # The arm64 macOS pool is the one GitHub runs short of; the Intel image (until August 2027)
+    # builds iOS just as well and has capacity. See docs/ios.md.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -79,7 +81,8 @@ jobs:
           cache: pnpm
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
-          targets: ${{ matrix.build == 'simulator' && 'aarch64-apple-ios-sim' || 'aarch64-apple-ios' }}
+          # An Intel runner builds the device's arm64 binary; the simulator follows the host.
+          targets: ${{ matrix.build == 'simulator' && (runner.arch == 'X64' && 'x86_64-apple-ios-sim' || 'aarch64-apple-ios-sim') || 'aarch64-apple-ios' }}
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           prefix-key: v2-rust
@@ -180,7 +183,9 @@ jobs:
     name: TestFlight (iOS)
     needs: app
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
+    # The arm64 macOS pool is the one GitHub runs short of; the Intel image (until August 2027)
+    # builds iOS just as well and has capacity. See docs/ios.md.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
