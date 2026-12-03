@@ -40,7 +40,7 @@ UUMail 会连接到：
 
 在你设置服务提供商之前，AI 助手**保持关闭**。在首次请求发往某个提供商之前，UUMail 会就该提供商征求你的同意；你可以随时在 设置 → AI 助手 中撤回。
 
-- **请求发往何处**：对于位于 UUMail 服务器上且该服务器配有助手的账户，请求发往该服务器，由其管理员选定的提供商（或你在该服务器上自行设置的提供商）处理。对于所有其他账户，请求从你的设备直接发往你添加的提供商：OpenAI、Anthropic、Google Gemini、Mistral、OpenRouter，或你自己电脑或网络中的模型（Ollama 或其他兼容 OpenAI 的服务器）。如果你让 UUMail 服务器为你的其他邮箱处理 AI，那么每次请求都会将所需的邮件内容发送到该服务器。
+- **请求发往何处**：对于位于 UUMail 服务器上且该服务器配有助手的账户，请求发往该服务器，由其管理员选定的提供商（或你在该服务器上自行设置的提供商）处理。对于所有其他账户，请求从你的设备直接发往你添加的提供商：OpenAI、Anthropic、Google Gemini、Mistral、OpenRouter，或你自己电脑或网络中的模型（兼容 OpenAI 接口的推理服务）。如果你让 UUMail 服务器为你的其他邮箱处理 AI，那么每次请求都会将所需的邮件内容发送到该服务器。
 - **发送的内容**：仅限你所使用功能所需的部分，并经过裁剪；不包括附件、图片或其他邮件：
   - *撰写、改写、翻译*：你的指令、草稿、主题、你正在回复的邮件、你的姓名、地址和日期。
   - *摘要*：邮件或会话中至多 20 封邮件的正文、主题、日期、姓名和地址。
@@ -167,7 +167,7 @@ KI-Assistent widerrufen.
 - **Wohin Anfragen gehen**: Bei Konten auf einem UUMail-Server mit Assistent an diesen Server, der den Anbieter
   nutzt, den sein Administrator gewählt hat (oder deinen eigenen Anbieter dort). Bei allen anderen Konten direkt von
   deinem Gerät an den Anbieter, den du hinzugefügt hast: OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter
-  oder ein Modell auf deinem eigenen Rechner oder in deinem Netz (Ollama oder ein anderer OpenAI-kompatibler
+  oder ein Modell auf deinem eigenen Rechner oder in deinem Netz (ein OpenAI-kompatibler
   Server). Lässt du einen UUMail-Server die KI für deine anderen Postfächer übernehmen, wird der nötige
   Mailinhalt bei jeder Anfrage an diesen Server geschickt.
 - **Was gesendet wird**, nur für die Funktion, die du nutzt, und gekürzt; keine Anhänge, keine Bilder, keine

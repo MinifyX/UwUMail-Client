@@ -28,7 +28,7 @@ Der Alltag
 • Termine im Text und auf Bildern werden erkannt und landen vorausgefüllt im Kalender
 
 KI-Assistent – aus, bis du ihn einrichtest
-• Mit dem Anbieter deiner Wahl oder einem lokalen Modell (Ollama, LM Studio)
+• Mit dem Anbieter deiner Wahl oder einem lokalen Modell auf deinem Rechner
 • Vor jedem Klick siehst du Tokens und Kosten
 
 Privat von Anfang an
@@ -66,7 +66,7 @@ The everyday things
 • Dates in the text and on pictures are spotted and go into the calendar prefilled
 
 AI assistant, off until you set it up
-• With the provider of your choice or a local model (Ollama, LM Studio)
+• With the provider of your choice or a local model on your computer
 • Tokens and cost are shown before every click
 
 Private by default
@@ -106,7 +106,7 @@ UUMail 悠邮是一款开源邮件应用，支持任意 IMAP/SMTP 邮箱，也�
 • 正文和图片中的日期会被识别并预填进日历
 
 AI 助手，默认关闭
-• 可使用你选择的服务商，或本地模型（Ollama、LM Studio）
+• 可使用你选择的服务商，或本机运行的本地模型
 • 每次点击前显示 token 数与费用
 
 默认私密

@@ -200,7 +200,7 @@ HTML 中的图片（来自签名或粘贴的 `data:` URL）会在 `multipart/rel
 
 页面只能看到范围（`assist_scopes`）以及每个邮箱的功能（`assist_features {accountId}`，为 null 时隐藏所有功能）。两种范围都以服务器的 JMAP 格式回答，并使用应用自己的邮件 ID；页面在 `src/backend/assistConvert.ts` 中对其进行规范化。流式返回的片段通过 Tauri Channel 传到页面；`assist_cancel` 可停止请求。
 
-**本地提供商。** OpenAI、Anthropic（仅限 API 密钥）、Gemini、Mistral、OpenRouter、Ollama 以及兼容 OpenAI 的服务器。设备上不支持 ChatGPT 登录。密钥保存在操作系统钥匙串中（`assist-provider:<id>`）；页面只能获得 `hasKey` 以及最后四个字符。提供商地址必须使用 `https`，但对于回环地址或私有地址上的 Ollama 和兼容 OpenAI 的服务器，允许使用 `http`；地址中不得包含登录信息、查询参数或片段，且不跟随重定向。"测试"会列出提供商的模型。
+**本地提供商。** OpenAI、Anthropic（仅限 API 密钥）、Gemini、Mistral、OpenRouter，以及兼容 OpenAI 的服务器（含本机运行的本地推理服务）。设备上不支持 ChatGPT 登录。密钥保存在操作系统钥匙串中（`assist-provider:<id>`）；页面只能获得 `hasKey` 以及最后四个字符。提供商地址必须使用 `https`，但对于回环地址或私有地址上的推理服务，允许使用 `http`；地址中不得包含登录信息、查询参数或片段，且不跟随重定向。"测试"会列出提供商的模型。
 
 **限制。** 60 秒内无任何数据，每个回答最多 180 秒（获取模型列表为 20 秒）；每个回答的正文上限为 1 MiB，每个流上限为 4 MiB，文本上限为 200 000 个字符。邮件以引用数据的形式发给模型，截断至 20 000 个字符（标签为 4 000 个字符），最多包含 20 个链接。设备上最多 10 个提供商、30 个标签。所有截断都以字符为单位，绝不会切断一个字符的中间。
 
