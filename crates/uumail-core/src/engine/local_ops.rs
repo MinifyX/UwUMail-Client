@@ -34,6 +34,12 @@ pub struct MigrationEntry {
 }
 
 impl Engine {
+    /// Where a local message's raw file lives: one directory per folder, so uids in
+    /// different folders can't overwrite each other's .eml.
+    pub(crate) fn local_mail_file(&self, folder_id: &str, uid: u32) -> PathBuf {
+        self.inner.local_mail_dir.join(folder_id).join(format!("{uid}.eml"))
+    }
+
     pub fn local_vault_path(&self) -> PathBuf {
         self.inner.vault_path.clone()
     }
@@ -262,7 +268,10 @@ impl Engine {
 
             if plain {
                 // Free store: one .eml file per message, named by its local uid.
-                let path = self.inner.local_mail_dir.join(format!("{next_uid}.eml"));
+                let path = self.local_mail_file(folder_id, next_uid);
+                if let Some(dir) = path.parent() {
+                    std::fs::create_dir_all(dir).map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?;
+                }
                 std::fs::write(&path, &raw).map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?;
                 let flags = MessageFlags { seen: true, flagged: false, answered: false, draft: false };
                 let id = self.inner.store.insert_message(

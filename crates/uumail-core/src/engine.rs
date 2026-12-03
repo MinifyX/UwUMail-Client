@@ -2038,7 +2038,7 @@ impl Inner {
     async fn raw_message(&self, location: &MessageLocation) -> Result<Vec<u8>> {
         if crate::local::is_local(&location.account_id) {
             if self.local_plain.load(Ordering::Relaxed) {
-                let path = self.local_mail_dir.join(format!("{}.eml", location.uid));
+                let path = self.local_mail_dir.join(&location.folder_id).join(format!("{}.eml", location.uid));
                 return std::fs::read(&path).map_err(|e| Error::new(ErrorCode::NotFound, e.to_string()));
             }
             let guard = self.local_vault.lock().unwrap_or_else(|e| e.into_inner());
@@ -2334,7 +2334,9 @@ impl Inner {
             if crate::local::is_local(&account_id) {
                 for message in &messages {
                     if self.local_plain.load(Ordering::Relaxed) {
-                        let _ = std::fs::remove_file(self.local_mail_dir.join(format!("{}.eml", message.uid)));
+                        let _ = std::fs::remove_file(
+                            self.local_mail_dir.join(&message.folder_id).join(format!("{}.eml", message.uid)),
+                        );
                     } else {
                         let mut guard = self.local_vault.lock().unwrap_or_else(|e| e.into_inner());
                         if let Some(store) = guard.as_mut() {
@@ -2371,7 +2373,7 @@ impl Inner {
                 // Local mail has no server: drop the file/vault block and the row.
                 for message in &messages {
                     if self.local_plain.load(Ordering::Relaxed) {
-                        let path = self.local_mail_dir.join(format!("{}.eml", message.uid));
+                        let path = self.local_mail_dir.join(&message.folder_id).join(format!("{}.eml", message.uid));
                         let _ = std::fs::remove_file(path);
                     } else {
                         let mut guard = self.local_vault.lock().unwrap_or_else(|e| e.into_inner());
@@ -3457,7 +3459,8 @@ mod tests {
 
         // A message already in the local inbox (a .eml file and its row).
         let raw = b"From: a@b.c\r\nSubject: Keep me\r\nMessage-ID: <keep@x>\r\n\r\nbody";
-        std::fs::write(engine.inner.local_mail_dir.join("7.eml"), raw).unwrap();
+        std::fs::create_dir_all(engine.inner.local_mail_dir.join(&inbox.id)).unwrap();
+        std::fs::write(engine.inner.local_mail_dir.join(&inbox.id).join("7.eml"), raw).unwrap();
         let parsed = crate::mime::parse(raw);
         let flags = MessageFlags { seen: true, flagged: false, answered: false, draft: false };
         let id = engine
@@ -3473,6 +3476,53 @@ mod tests {
         let found = engine.inner.store.messages_by_ids(std::slice::from_ref(&id)).unwrap();
         assert_eq!(found.len(), 1, "no copy was left in the old folder");
         assert_eq!(found[0].folder_id, archive);
-        assert!(engine.inner.local_mail_dir.join("7.eml").exists());
+        assert!(!engine.inner.local_mail_dir.join(&archive).join("7.eml").exists());
+        assert!(engine.inner.local_mail_dir.join(&inbox.id).join("7.eml").exists());
+    }
+
+    #[tokio::test]
+    async fn local_raw_files_never_collide_across_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        engine.setup_plain_local_folders().unwrap();
+        let acc = crate::local::LOCAL_ACCOUNT_ID;
+        let folders = engine.list_local_folders().unwrap();
+        let inbox = folders.iter().find(|f| f.name == "INBOX").unwrap().id.clone();
+        let sent = folders.iter().find(|f| f.name == "Sent").unwrap().id.clone();
+        // Same uid in two folders: the files must be different ones.
+        assert_ne!(engine.local_mail_file(&inbox, 1), engine.local_mail_file(&sent, 1));
+
+        for (folder, subject) in [(&inbox, "In the inbox"), (&sent, "In sent")] {
+            let path = engine.local_mail_file(folder, 1);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            let raw = format!("From: a@b.c\r\nSubject: {subject}\r\nMessage-ID: <{folder}@x>\r\n\r\nbody");
+            std::fs::write(&path, raw.as_bytes()).unwrap();
+            let parsed = crate::mime::parse(raw.as_bytes());
+            let flags = MessageFlags { seen: true, flagged: false, answered: false, draft: false };
+            engine.inner.store.insert_message(acc, folder, 1, flags, raw.len() as u64, None, &parsed).unwrap();
+        }
+        // Reading each one gives its own mail back.
+        for (folder, want) in [(&inbox, "In the inbox"), (&sent, "In sent")] {
+            let id = engine.inner.store.id_by_uid(folder, 1).unwrap().unwrap();
+            let loc = crate::store::MessageLocation {
+                id: id.clone(),
+                account_id: acc.into(),
+                folder_id: folder.clone(),
+                folder_path: String::new(),
+                uid: 1,
+                message_id: None,
+                remote_id: None,
+                blob_id: None,
+            };
+            let raw = engine.inner.raw_message(&loc).await.unwrap();
+            let text = String::from_utf8_lossy(&raw);
+            assert!(text.contains(want), "{text}");
+        }
     }
 }
