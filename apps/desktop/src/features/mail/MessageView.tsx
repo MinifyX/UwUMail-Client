@@ -337,7 +337,6 @@ export function MessageView({ message, accounts, collapsed, onExpand, onCollapse
               <time dateTime={message.date} className="text-[12.5px] text-muted">
                 {formatFullDate(message.date, i18n.language)}
               </time>
-
             </div>
           </div>
         </header>
