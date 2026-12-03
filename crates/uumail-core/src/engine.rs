@@ -1113,6 +1113,10 @@ impl Engine {
         let role = if spam { FolderRole::Junk } else { FolderRole::Inbox };
         // IMAP flags first: its uids belong to the source folder and are gone after the move.
         for ((account_id, path), uids) in group_by_folder(&locations) {
+            // Local mail has no server to learn from; moving it below is the whole job.
+            if crate::local::is_local(&account_id) {
+                continue;
+            }
             let (add, remove) = if spam { ("$Junk", "$NotJunk") } else { ("$NotJunk", "$Junk") };
             // Servers without custom keywords refuse this; moving still works.
             let _ = with_session!(self.inner, &account_id, |session| imap::store_flags(
@@ -1753,6 +1757,9 @@ impl Engine {
                 }
             }
             for ((account_id, path), uids) in group_by_folder(&locations) {
+                if crate::local::is_local(&account_id) {
+                    continue;
+                }
                 let _ = with_session!(self.inner, &account_id, |session| imap::store_flags(
                     session,
                     &path,
@@ -3671,5 +3678,41 @@ mod tests {
         assert!(engine.inner.store.folder_message_ids(&trash).unwrap().is_empty());
         let files: Vec<_> = std::fs::read_dir(engine.inner.local_mail_dir.join(&trash)).unwrap().flatten().collect();
         assert!(files.is_empty(), "the raw file goes with it");
+    }
+
+    #[tokio::test]
+    async fn marking_local_mail_as_spam_creates_a_junk_folder_and_returns_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        engine.setup_plain_local_folders().unwrap();
+        let acc = crate::local::LOCAL_ACCOUNT_ID;
+        let inbox = engine.list_local_folders().unwrap().into_iter().find(|f| f.name == "INBOX").unwrap().id.clone();
+        // The junk folder is there from the start, like the other system folders.
+        assert!(engine.list_local_folders().unwrap().iter().any(|f| f.role == Some(FolderRole::Junk)));
+
+        let raw = b"From: a@b.c\r\nSubject: Spam me\r\nMessage-ID: <spam@x>\r\n\r\nbody";
+        let path = engine.local_mail_file(&inbox, 1);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, raw).unwrap();
+        let parsed = crate::mime::parse(raw);
+        let flags = MessageFlags { seen: true, flagged: false, answered: false, draft: false };
+        let id =
+            engine.inner.store.insert_message(acc, &inbox, 1, flags, raw.len() as u64, None, &parsed).unwrap().unwrap();
+
+        // The mail moves into the junk folder, which the sidebar names "垃圾邮件" (by role).
+        engine.mark_spam(std::slice::from_ref(&id), true).await.unwrap();
+        let junk = engine.list_local_folders().unwrap().into_iter().find(|f| f.role == Some(FolderRole::Junk)).unwrap();
+        assert_eq!(engine.inner.store.folder_message_ids(&junk.id).unwrap(), vec![id.clone()]);
+        assert!(engine.inner.store.folder_message_ids(&inbox).unwrap().is_empty());
+
+        // "Not spam" brings it back to the inbox.
+        engine.mark_spam(std::slice::from_ref(&id), false).await.unwrap();
+        assert_eq!(engine.inner.store.folder_message_ids(&inbox).unwrap(), vec![id]);
     }
 }

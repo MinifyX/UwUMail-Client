@@ -66,6 +66,7 @@ impl Engine {
             ("Sent", Some(FolderRole::Sent)),
             ("Drafts", Some(FolderRole::Drafts)),
             ("Trash", Some(FolderRole::Trash)),
+            ("Junk", Some(FolderRole::Junk)),
         ] {
             self.inner.store.upsert_folder(
                 acc,
