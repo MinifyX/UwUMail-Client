@@ -763,6 +763,14 @@ impl Store {
         Ok(self.conn().query_row("SELECT * FROM accounts WHERE id = ?1", [id], Self::account_from_row)?)
     }
 
+    /// Ids of the messages in one folder.
+    pub fn folder_message_ids(&self, folder_id: &str) -> Result<Vec<String>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare("SELECT id FROM messages WHERE folder_id = ?1")?;
+        let rows = stmt.query_map([folder_id], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Ids of every cached message of an account, e.g. to clear their attachment files.
     pub fn account_message_ids(&self, account_id: &str) -> Result<Vec<String>> {
         let conn = self.conn();

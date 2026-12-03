@@ -3525,4 +3525,42 @@ mod tests {
             assert!(text.contains(want), "{text}");
         }
     }
+
+    #[tokio::test]
+    async fn emptying_the_local_trash_leaves_other_local_folders_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        engine.setup_plain_local_folders().unwrap();
+        let acc = crate::local::LOCAL_ACCOUNT_ID;
+        let folders = engine.list_local_folders().unwrap();
+        let inbox = folders.iter().find(|f| f.name == "INBOX").unwrap().id.clone();
+        let trash = folders.iter().find(|f| f.name == "Trash").unwrap().id.clone();
+
+        let mut put = |folder: &str, uid: u32, subject: &str| {
+            let path = engine.local_mail_file(folder, uid);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            let raw = format!("From: a@b.c\r\nSubject: {subject}\r\nMessage-ID: <{folder}{uid}@x>\r\n\r\nbody");
+            std::fs::write(&path, raw.as_bytes()).unwrap();
+            let parsed = crate::mime::parse(raw.as_bytes());
+            let flags = MessageFlags { seen: true, flagged: false, answered: false, draft: false };
+            engine.inner.store.insert_message(acc, folder, uid, flags, raw.len() as u64, None, &parsed).unwrap();
+        };
+        put(&inbox, 1, "Keep me");
+        put(&inbox, 2, "Keep me too");
+        put(&trash, 1, "Throw me");
+
+        engine.empty_folder(&trash).await.unwrap();
+
+        // The trash is empty; the inbox still has its two mails and their files.
+        assert!(engine.inner.store.folder_message_ids(&trash).unwrap().is_empty());
+        assert_eq!(engine.inner.store.folder_message_ids(&inbox).unwrap().len(), 2);
+        assert!(engine.local_mail_file(&inbox, 1).exists());
+        assert!(!engine.local_mail_file(&trash, 1).exists());
+    }
 }

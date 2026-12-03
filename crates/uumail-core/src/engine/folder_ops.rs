@@ -205,7 +205,9 @@ impl Engine {
         }
         let account_id = folder.account_id.clone();
         let removed = if crate::local::is_local(&account_id) {
-            let ids = store.account_message_ids(&account_id)?;
+            // Only this folder's mail: emptying the local trash must leave the other
+            // local folders alone (the account id is not a folder).
+            let ids = store.folder_message_ids(folder_id)?;
             let n = ids.len();
             // Delete the local .eml files / vault blocks too.
             for id in &ids {
