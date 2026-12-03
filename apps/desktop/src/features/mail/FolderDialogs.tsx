@@ -12,6 +12,7 @@ import { useFolderEdit, type FolderRequest } from "@/state/folderEdit";
 import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
+import { isLocalAccount } from "@/lib/localAccount";
 import { folderNameProblem, folderNameRules, type FolderNameProblem } from "./folderName";
 import { folderLabel } from "./view";
 
@@ -220,7 +221,10 @@ function EmptyQuestion({ folder, onDone }: { folder: Folder; onDone: () => void 
   const refresh = useRefreshMail();
   const { data: folders = [] } = useFolders();
   const [busy, setBusy] = useState(false);
+  // Deletion is final here: the local folders keep no server copy to restore from.
+  const [secondAsk, setSecondAsk] = useState(false);
   const junk = folder.role === "junk";
+  const local = isLocalAccount(folder.accountId);
   const count = (folders.find((f) => f.id === folder.id) ?? folder).total;
 
   const confirm = async () => {
@@ -241,17 +245,41 @@ function EmptyQuestion({ folder, onDone }: { folder: Folder; onDone: () => void 
     }
   };
 
+  if (secondAsk) {
+    return (
+      <div className="flex flex-col items-center gap-3 px-6 pt-6 pb-6 text-center">
+        <SiaoUScene name="goodbye" className="w-36" />
+        <h2 className="text-[18px] font-extrabold text-balance">
+          {t(local ? "folders.emptyAgainLocal" : "folders.emptyAgain", { count })}
+        </h2>
+        <p className="text-[13px] text-muted">
+          {t(local ? "folders.emptyBodyLocal" : "folders.emptyBody", { count, name: folderLabel(folder, t) })}
+        </p>
+        <div className="flex flex-wrap justify-center gap-2 pt-1">
+          <ArmedButton variant="danger" busy={busy} autoFocus onClick={() => void confirm()}>
+            {t("folders.emptyConfirm")}
+          </ArmedButton>
+          <Button variant="ghost" onClick={() => setSecondAsk(false)}>
+            {t("folders.emptyBack")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col items-center gap-3 px-6 pt-6 pb-6 text-center">
       <SiaoUScene name="goodbye" className="w-36" />
       <h2 className="text-[18px] font-extrabold text-balance">
         {junk ? t("folders.emptyJunkTitle") : t("folders.emptyTrashTitle")}
       </h2>
-      <p className="text-[13px] text-muted">{t("folders.emptyBody", { count })}</p>
+      <p className="text-[13px] text-muted">
+        {t(local ? "folders.emptyBodyLocal" : "folders.emptyBody", { count, name: folderLabel(folder, t) })}
+      </p>
       <div className="flex flex-wrap justify-center gap-2 pt-1">
-        <ArmedButton variant="danger" busy={busy} autoFocus onClick={() => void confirm()}>
-          {t("folders.emptyConfirm")}
-        </ArmedButton>
+        <Button variant="danger" busy={busy} autoFocus onClick={() => setSecondAsk(true)} disabled={count === 0}>
+          {t("folders.emptyContinue", { count })}
+        </Button>
         <Button variant="ghost" onClick={onDone}>
           {t("common.cancel")}
         </Button>

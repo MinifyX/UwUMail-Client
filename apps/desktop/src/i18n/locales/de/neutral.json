@@ -1046,7 +1046,12 @@
     "hide": "Ordner ausblenden",
     "unhide": "Ordner wieder einblenden",
     "showHidden": "Ausgeblendete zeigen",
-    "hideHidden": "Ausgeblendete verbergen"
+    "hideHidden": "Ausgeblendete verbergen",
+    "emptyBodyLocal": "Die {{count}} Nachrichten in diesem Ordner gibt es nur auf diesem Rechner; Löschen lässt sich nicht rückgängig machen.",
+    "emptyContinue": "Weiter ({{count}})",
+    "emptyAgainLocal": "Noch einmal: diese {{count}} Nachrichten endgültig löschen?",
+    "emptyAgain": "Noch einmal: diese {{count}} Nachrichten endgültig löschen?",
+    "emptyBack": "Zurück"
   },
   "calendar": {
     "title": "Kalender",

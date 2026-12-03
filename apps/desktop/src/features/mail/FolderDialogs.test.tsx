@@ -169,6 +169,10 @@ describe("folder management", () => {
     expect(screen.queryByRole("menuitem", { name: "Delete folder" })).toBeNull();
     fireEvent.click(screen.getByRole("menuitem", { name: "Empty trash" }));
     expect(await screen.findByText(/3 messages will be (deleted|gone) for good/)).toBeTruthy();
+    // Two steps: the count first, then a second question before anything goes.
+    fireEvent.click(screen.getByRole("button", { name: /Continue \(3\)/ }));
+    expect(await screen.findByText(/One more time: delete these 3 messages for good\?/)).toBeTruthy();
+    expect(emptyFolder).not.toHaveBeenCalled();
     answer(screen.getByRole("button", { name: "Delete for good" }), emptyFolder);
     await waitFor(() => expect(emptyFolder).toHaveBeenCalledWith("trash"));
     await waitFor(() => expect(useToasts.getState().toasts.at(-1)?.message).toMatch(/3 (messages|mails)/));

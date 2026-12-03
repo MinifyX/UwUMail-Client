@@ -1046,7 +1046,12 @@
     "hide": "Hide folder",
     "unhide": "Show folder again",
     "showHidden": "Show hidden folders",
-    "hideHidden": "Hide hidden folders"
+    "hideHidden": "Hide hidden folders",
+    "emptyBodyLocal": "The {{count}} messages in this folder exist only on this computer; deleting them cannot be undone.",
+    "emptyContinue": "Continue ({{count}})",
+    "emptyAgainLocal": "One more time: delete these {{count}} messages for good?",
+    "emptyAgain": "One more time: delete these {{count}} messages for good?",
+    "emptyBack": "Back"
   },
   "calendar": {
     "title": "Calendar",

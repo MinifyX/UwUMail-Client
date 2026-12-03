@@ -1046,7 +1046,12 @@
     "hide": "隐藏文件夹",
     "unhide": "重新显示文件夹",
     "showHidden": "显示隐藏的文件夹",
-    "hideHidden": "隐藏隐藏的文件夹"
+    "hideHidden": "隐藏隐藏的文件夹",
+    "emptyBodyLocal": "「{{name}}」里的 {{count}} 封邮件只存在这台电脑，删除后无法恢复。",
+    "emptyContinue": "继续（{{count}} 封）",
+    "emptyAgainLocal": "再确认一次：永久删除这 {{count}} 封邮件？",
+    "emptyAgain": "再确认一次：永久删除这 {{count}} 封邮件？",
+    "emptyBack": "返回"
   },
   "calendar": {
     "title": "日历",
