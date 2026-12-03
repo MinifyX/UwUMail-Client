@@ -15,7 +15,7 @@ date afterwards. On Linux UwUMail comes as a package for your distribution.
 | macOS (Intel & Apple chip) | `UwUMail-macos-universal.dmg` | `~/Applications/UwUMail.app` |
 | Ubuntu / Debian | `UwUMail-linux-x64.deb` · ARM: `UwUMail-linux-arm64.deb` | `/usr` (for everyone) |
 | Fedora / openSUSE | `UwUMail-linux-x64.rpm` · ARM: `UwUMail-linux-arm64.rpm` | `/usr` (for everyone) |
-| Arch Linux | AUR: `yay -S uwumail-bin` | `/usr` (for everyone) |
+| Arch, CachyOS, Manjaro | UwUMail's own pacman repository, see [Linux](#linux) | `/usr` (for everyone) |
 | Linux portable | `UwUMail-linux-x64-portable.tar.gz` · ARM: `UwUMail-linux-arm64-portable.tar.gz` | wherever you unpack it |
 | Android | `UwUMail-android.apk` | see the Android section of the [roadmap](roadmap.md) |
 | iPhone | `UwUMail-ios.ipa` | sideload only (AltStore or Sideloadly), see [ios.md](ios.md) |
@@ -100,9 +100,24 @@ UwUMail). They update themselves: when a new version is ready, "Restart now"
 installs it with `pkexec`, which asks for an administrator's password. Remove
 it with `sudo apt remove uwumail` or `sudo dnf remove uwumail`.
 
-**Arch Linux:** `yay -S uwumail-bin` (or any other AUR helper). The package is
-made from the `.deb` of each release. pacman keeps it up to date; UwUMail
-doesn't try to update it itself.
+**Arch and everything built on it** (CachyOS, EndeavourOS, Manjaro): UwUMail
+comes from its own pacman repository, because the AUR takes no new accounts at
+the moment. Every release builds `uwumail-bin` from its `.deb`, signs it and
+puts it on the `pacman` branch of this repository. Once, to trust its key and
+add it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MinifyX/UwUMail-Client/main/packaging/pacman/uwumail.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key B515B090D7B60C1CAFB5876EA08FB0C4F860120E
+printf '\n[uwumail]\nServer = https://raw.githubusercontent.com/MinifyX/UwUMail-Client/pacman/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu uwumail-bin
+```
+
+The fingerprint is `B515 B090 D7B6 0C1C AFB5  876E A08F B0C4 F860 120E`; check
+it against the one here rather than against the key you just downloaded. From
+then on `sudo pacman -Syu` updates UwUMail with everything else; UwUMail
+doesn't try to update it itself. An `uwumail-bin` you built from the AUR
+before is the same package and simply gets updated.
 
 **Portable:** unpack `UwUMail-linux-x64-portable.tar.gz` (ARM: `…-arm64-…`)
 anywhere and start `./UwUMail/uwumail`. Nothing gets installed, and this copy
@@ -144,7 +159,7 @@ administrator password.
 On macOS and Linux only a UwUMail the setup or the package manager installed
 updates itself. A copy started from somewhere else (a folder you dragged it
 to, the portable folder, a build of your own) leaves updating to you, and so
-does the AUR package, which pacman updates.
+does the Arch package, which pacman updates.
 
 The App Store builds (TestFlight for now) have no updater at all and no update
 settings: the store updates them ([app-store.md](app-store.md)).

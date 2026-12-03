@@ -15,7 +15,8 @@ name: Release
 #     the push of this tag with the release key,
 #   - the unsigned iPhone IPA the iOS workflow built and tried in the simulator,
 # then updates the feeds on the `updates` branch that installed apps check,
-# and the AUR package uwumail-bin.
+# the AUR package uwumail-bin, and UwUMail's own pacman repository
+# (pacman.yml, signed packages on the `pacman` branch).
 #
 # Installed apps only take an update whose signature names the versioned file
 # they expect (UwUMail-Setup-0.4.0.exe, ...). The signature covers the bytes and
@@ -504,7 +505,7 @@ jobs:
           | macOS (Intel & Apple chip) | `UwUMail-macos-universal.dmg` |
           | Ubuntu / Debian | `UwUMail-linux-x64.deb` · ARM: `UwUMail-linux-arm64.deb` |
           | Fedora / openSUSE | `UwUMail-linux-x64.rpm` · ARM: `UwUMail-linux-arm64.rpm` |
-          | Arch Linux | @ARCH_ROW@ |
+          | Arch / CachyOS | @ARCH_ROW@ |
           | Linux portable | `UwUMail-linux-x64-portable.tar.gz` · ARM: `UwUMail-linux-arm64-portable.tar.gz` |
           | Android | `UwUMail-android.apk` |
           | iPhone | `UwUMail-ios.ipa` (sideload with AltStore or Sideloadly, own Apple ID; push notifications limited) |
@@ -527,11 +528,12 @@ jobs:
 
           `SHA256SUMS.txt` lists the checksum of every file. / `SHA256SUMS.txt` enthält die Prüfsumme jeder Datei.
           EOF
-          # The AUR package only once it exists there; AUR registration can be closed for a while.
+          # The AUR package once it exists there (AUR registration can be closed for a while);
+          # until then UwUMail's own pacman repository (pacman.yml).
           if curl -fsSg --max-time 15 'https://aur.archlinux.org/rpc/v5/info?arg[]=uwumail-bin' | jq -e '.resultcount > 0' > /dev/null; then
             arch_row='AUR: `yay -S uwumail-bin`'
           else
-            arch_row='`UwUMail-linux-x64-portable.tar.gz` (AUR: `uwumail-bin` coming / folgt)'
+            arch_row="[pacman-Repo / pacman repository](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/install.md#linux): \`uwumail-bin\`"
           fi
           sed -i "s|@ARCH_ROW@|$arch_row|" "$RUNNER_TEMP/notes.md"
           flags=(--latest)
@@ -598,3 +600,18 @@ jobs:
           git -c user.name="UwUMail Release" -c user.email="github-actions[bot]@users.noreply.github.com" \
             commit -m "UwUMail $VERSION"
           git push origin HEAD:master
+
+  # UwUMail's own pacman repository, while the AUR takes no new accounts. A
+  # release made with this workflow's token starts no `release` workflow, so it
+  # is called from here; pacman.yml says the rest.
+  pacman:
+    name: pacman repository
+    needs: [check, publish]
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/pacman.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+    secrets:
+      PACMAN_SIGNING_KEY: ${{ secrets.PACMAN_SIGNING_KEY }}

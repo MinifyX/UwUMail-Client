@@ -1,0 +1,194 @@
+name: pacman
+
+# UwUMail's own pacman repository, for Arch and everything built on it
+# (CachyOS, EndeavourOS, Manjaro). The AUR takes no new accounts at the
+# moment, so the same uwumail-bin package is built here for every published
+# release and served from the orphan branch `pacman`:
+#
+#   [uwumail]
+#   Server = https://raw.githubusercontent.com/MinifyX/UwUMail-Client/pacman/$arch
+#
+# and from then on `pacman -Syu` updates UwUMail with everything else.
+# docs/install.md says how to add it.
+#
+# The release workflow calls this once a tag's release is published (a release
+# made with its token starts no other workflow by itself). By hand, for a
+# release that already exists (e.g. the current one once this workflow is on
+# main): Actions → pacman → Run workflow with its version.
+#
+# Betas too: UwUMail has had nothing else so far, and pacman sorts
+# 0.12.0beta.15 before 0.12.0, so a stable release still wins once it comes.
+#
+# Two jobs, the same split as in release.yml: `build` runs makepkg and has
+# nothing worth taking; `publish` builds nothing, holds the signing key and
+# the writing token, signs and pushes.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Version, e.g. 0.12.0-beta.15"
+        required: true
+        type: string
+    secrets:
+      PACMAN_SIGNING_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 0.12.0-beta.15"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pacman
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build uwumail-bin
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: archlinux:base-devel
+    outputs:
+      version: ${{ steps.pkgbuild.outputs.version }}
+      built: ${{ steps.pkgbuild.outputs.built }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      # The PKGBUILD is the AUR's, written by scripts/aur.mjs from the
+      # release's own SHA256SUMS.txt, so makepkg checks the .deb it repacks
+      # against the checksum the release page shows. A release without the
+      # .deb files leaves the repository as it is.
+      - name: Write the PKGBUILD
+        id: pkgbuild
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Unexpected version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          pacman -Syu --noconfirm --needed nodejs
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/SHA256SUMS.txt" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/SHA256SUMS.txt"
+          if ! grep -q 'UwUMail-linux-x64.deb' "$RUNNER_TEMP/SHA256SUMS.txt" \
+            || ! grep -q 'UwUMail-linux-arm64.deb' "$RUNNER_TEMP/SHA256SUMS.txt"; then
+            echo "::notice::UwUMail $version has no .deb files, so the pacman repository stays as it is."
+            echo "built=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node scripts/aur.mjs "$version" "$RUNNER_TEMP/pkg" --sums "$RUNNER_TEMP/SHA256SUMS.txt"
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      # makepkg refuses to run as root. The package only unpacks the .deb, so
+      # the aarch64 one is made here too, with makepkg told it is building for
+      # aarch64; nothing in it is compiled.
+      - name: Build the packages
+        if: steps.pkgbuild.outputs.built == 'true'
+        run: |
+          set -euo pipefail
+          useradd -m builder
+          # $RUNNER_TEMP belongs to root, so builder gets its output folders made for it.
+          mkdir -p "$RUNNER_TEMP/out-x86_64" "$RUNNER_TEMP/out-aarch64"
+          chown -R builder "$RUNNER_TEMP/pkg" "$RUNNER_TEMP/out-x86_64" "$RUNNER_TEMP/out-aarch64"
+          mkdir -p repo/x86_64 repo/aarch64
+          sed 's/^CARCH=.*/CARCH="aarch64"/; s/^CHOST=.*/CHOST="aarch64-unknown-linux-gnu"/' /etc/makepkg.conf > "$RUNNER_TEMP/makepkg-aarch64.conf"
+          for arch in x86_64 aarch64; do
+            conf=/etc/makepkg.conf
+            [ "$arch" = aarch64 ] && conf="$RUNNER_TEMP/makepkg-aarch64.conf"
+            su builder -c "cd '$RUNNER_TEMP/pkg' && PKGDEST='$RUNNER_TEMP/out-$arch' makepkg --config '$conf' --cleanbuild --noconfirm --nodeps"
+            cp "$RUNNER_TEMP/out-$arch"/*.pkg.tar.zst "repo/$arch/"
+          done
+          ls -lR repo
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.pkgbuild.outputs.built == 'true'
+        with:
+          name: pacman-packages
+          path: repo/
+          if-no-files-found: error
+
+  publish:
+    name: Sign and publish
+    needs: build
+    if: needs.build.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The plain Arch image, nothing installed into it but git: repo-add and
+    # gpg come with pacman itself.
+    container: archlinux:base
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pacman-packages
+          path: repo
+
+      # Every package and the database are signed with the key in
+      # packaging/pacman/uwumail.asc, which is what people trust with
+      # `pacman-key --lsign-key`. Without the secret there is no repository:
+      # an unsigned one is not something to tell anyone to add.
+      - name: Sign, index and publish
+        env:
+          PACMAN_SIGNING_KEY: ${{ secrets.PACMAN_SIGNING_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+          GIT_AUTHOR_NAME: UwUMail Release
+          GIT_AUTHOR_EMAIL: github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: UwUMail Release
+          GIT_COMMITTER_EMAIL: github-actions[bot]@users.noreply.github.com
+        run: |
+          set -euo pipefail
+          if [ -z "${PACMAN_SIGNING_KEY}" ]; then
+            echo "::notice::No PACMAN_SIGNING_KEY secret, so the pacman repository was not updated."
+            exit 0
+          fi
+          pacman -Sy --noconfirm --needed git
+
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s\n' "$PACMAN_SIGNING_KEY" | gpg --batch --import
+          fpr=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
+
+          for arch in x86_64 aarch64; do
+            (
+              cd "repo/$arch"
+              for pkg in *.pkg.tar.zst; do
+                gpg --batch --yes --local-user "$fpr" --detach-sign --no-armor "$pkg"
+              done
+              repo-add --sign --key "$fpr" --verify uwumail.db.tar.gz *.pkg.tar.zst
+              # repo-add leaves uwumail.db and uwumail.files as symlinks;
+              # GitHub serves the link's text, not its target.
+              for link in uwumail.db uwumail.db.sig uwumail.files uwumail.files.sig; do
+                cp --remove-destination "$(readlink "$link")" "$link"
+              done
+            )
+          done
+          rm -rf "$GNUPGHOME"
+
+          # One commit, pushed over the last one: the branch carries the
+          # current packages and nothing that was ever in it before, so the
+          # repository does not grow by a release's worth every time.
+          dir="$RUNNER_TEMP/pacman"
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git() { command git -c core.hooksPath=/dev/null -c safe.directory='*' "$@"; }
+          git init -q -b pacman "$dir"
+          cp -r repo/x86_64 repo/aarch64 "$dir/"
+          curl -fsSL --retry 5 --retry-all-errors -o "$dir/uwumail.asc" \
+            "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/packaging/pacman/uwumail.asc"
+          printf '%s\n' '# UwUMail pacman repository' '' \
+            'Written by .github/workflows/pacman.yml for every published release.' \
+            'How to add it: docs/install.md on the main branch, section Linux.' > "$dir/README.md"
+          git -C "$dir" add --all
+          git -C "$dir" commit -qm "UwUMail $VERSION"
+          git -C "$dir" push -q --force "$remote" HEAD:pacman
+          echo "Repository: https://raw.githubusercontent.com/$GITHUB_REPOSITORY/pacman/\$arch"

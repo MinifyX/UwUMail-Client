@@ -224,7 +224,7 @@ and settings are kept in your home folder like for an installed UwUMail.
 
 This copy does not update itself. For updates, download the newest
 UwUMail-linux-<x64|arm64>-portable.tar.gz again, or install the .deb/.rpm
-(or uwumail-bin from the AUR), which update themselves:
+(or uwumail-bin from UwUMail's pacman repository), which update themselves:
 https://github.com/MinifyX/UwUMail-Client/releases/latest
 `;
 
