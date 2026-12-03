@@ -4,7 +4,8 @@ import { backend, BackendError } from "@/backend/backend";
 import type { Shipment, ShipmentInput, ShipmentPatch, ShipmentStatus } from "@/backend/types";
 import { translate } from "@/i18n";
 import { queryKeys } from "@/lib/queries";
-import { markNow, shipmentKey, shipmentsAvailable } from "@/lib/shipments";
+import { markNow, shipmentKey, shipmentsVisible } from "@/lib/shipments";
+import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
 
@@ -19,7 +20,9 @@ export function useShipmentAccounts() {
 /** Whether any mailbox has parcels; undefined until known. */
 export function useShipmentsAvailable(): boolean | undefined {
   const { data } = useShipmentAccounts();
-  return data && shipmentsAvailable(data);
+  const wanted = useSettings((s) => s.showShipments);
+  // Off unless the person asked for parcels; where a UUMail server keeps the switch, it decides.
+  return data && shipmentsVisible(data, wanted);
 }
 
 export function useHiddenShipments() {

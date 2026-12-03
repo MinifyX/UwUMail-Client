@@ -169,6 +169,9 @@ export interface Settings {
   assistRefineEvents: boolean;
   /** Dates in mails are offered for the calendar, see lib/dates. Follows the account as `mail.detectEvents`. */
   detectEvents: boolean;
+  /** Parcels: the section and the chip in a mail. Off unless asked for; a UUMail server that
+   *  offers the switch still decides for its own mailboxes (see useShipmentsAvailable). */
+  showShipments: boolean;
   /** AI costs in English: euros or dollars (other languages have their own currency). This device only. */
   assistCurrency: CurrencyChoice;
   /** The mail list in sections per label. This device only. */
@@ -265,6 +268,7 @@ export const DEFAULT_SETTINGS: Settings = {
   businessAccounts: [],
   assistRefineEvents: false,
   detectEvents: true,
+  showShipments: false,
   assistCurrency: "EUR",
   groupByLabel: false,
   labelsCollapsed: false,

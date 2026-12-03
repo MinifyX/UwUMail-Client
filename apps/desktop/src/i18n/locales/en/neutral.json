@@ -601,7 +601,9 @@
     "resyncAccount": "Re-download mail",
     "resyncConfirm": "Delete {{email}}’s local mail cache and download everything again from the server? Nothing on the server is changed; this takes a moment for a large mailbox.",
     "resyncStarted": "Re-downloading {{email}} …",
-    "localFolders": "Local folders"
+    "localFolders": "Local folders",
+    "showShipments": "Show parcels",
+    "showShipmentsDesc": "The parcels section and a parcel line in mail. Switch it off if you never track parcels; a mailbox whose UUMail server turned parcels off stays off anyway."
   },
   "theme": {
     "system": "System",

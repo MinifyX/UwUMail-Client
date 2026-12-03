@@ -102,3 +102,7 @@ export function shipmentOfMail(shipments: Shipment[], emailId: string): Shipment
 
 /** Parcels are there when at least one mailbox has them on. */
 export const shipmentsAvailable = (accounts: ShipmentAccount[]) => accounts.some((account) => account.on);
+
+/** Whether the parcels are on screen: only when the person asked for them (see the setting). */
+export const shipmentsVisible = (accounts: ShipmentAccount[], wanted: boolean) =>
+  wanted && shipmentsAvailable(accounts);

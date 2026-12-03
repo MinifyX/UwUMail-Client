@@ -157,6 +157,13 @@ function Appearance() {
           options={NYU_ANIMATIONS.map((value) => ({ value, label: t(`nyuAnimations.${value}`) }))}
         />
       </Row>
+      <Row label={t("settings.showShipments")} description={t("settings.showShipmentsDesc")}>
+        <Toggle
+          checked={settings.showShipments}
+          onChange={(showShipments) => settings.update({ showShipments })}
+          label={t("settings.showShipments")}
+        />
+      </Row>
       <Row
         label={t("settings.tone")}
         description={t("tone.sample", { text: i18n.getFixedT(null, settings.tone)("toast.sent") })}

@@ -601,7 +601,9 @@
     "resyncAccount": "E-Mails neu laden",
     "resyncConfirm": "Lokalen E-Mail-Cache von {{email}} löschen und alles erneut vom Server laden? Auf dem Server ändert sich nichts; bei großen Postfächern dauert es einen Moment.",
     "resyncStarted": "{{email}} wird neu geladen …",
-    "localFolders": "Lokale Ordner"
+    "localFolders": "Lokale Ordner",
+    "showShipments": "Pakete anzeigen",
+    "showShipmentsDesc": "Der Pakete-Bereich und eine Paketzeile in Mails. Ausschalten, wenn du nie Pakete verfolgst; bei Postfächern, deren UUMail-Server Pakete abgeschaltet hat, bleibt es aus."
   },
   "theme": {
     "system": "System",

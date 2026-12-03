@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Shipment } from "@/backend/types";
-import { dayOf, groupShipments, markable, markNow, shipmentOfMail, shipmentsAvailable, stepOf } from "./shipments";
+import {
+  dayOf,
+  groupShipments,
+  markable,
+  markNow,
+  shipmentOfMail,
+  shipmentsAvailable,
+  shipmentsVisible,
+  stepOf,
+} from "./shipments";
 
 const now = new Date(2026, 10, 14, 9, 0);
 const at = (days: number) => new Date(now.getTime() + days * 86_400_000).toISOString();
@@ -59,6 +68,16 @@ describe("shipments", () => {
     const list = [parcel("a", { emailIds: ["m1"] }), parcel("b", { emailIds: ["m2"], hidden: true })];
     expect(shipmentOfMail(list, "m1")?.id).toBe("a");
     expect(shipmentOfMail(list, "m2")).toBeNull();
+  });
+});
+
+describe("shipmentsVisible", () => {
+  const account = (on: boolean) => ({ accountId: `a-${on}`, on, switchable: true });
+  it("is off unless the person asked for parcels, whatever the server offers", () => {
+    expect(shipmentsVisible([account(true)], false)).toBe(false);
+    expect(shipmentsVisible([account(true)], true)).toBe(true);
+    // A mailbox whose server turned parcels off keeps them off even when asked for.
+    expect(shipmentsVisible([account(false)], true)).toBe(false);
   });
 });
 

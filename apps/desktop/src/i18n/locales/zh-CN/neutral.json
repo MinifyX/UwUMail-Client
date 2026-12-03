@@ -601,7 +601,9 @@
     "resyncAccount": "重新下载邮件",
     "resyncConfirm": "删除 {{email}} 的本地邮件缓存并从服务器重新下载全部邮件？服务器上的数据不受影响；邮箱较大时可能需要一会儿。",
     "resyncStarted": "正在重新下载 {{email}} …",
-    "localFolders": "本地文件夹"
+    "localFolders": "本地文件夹",
+    "showShipments": "显示包裹",
+    "showShipmentsDesc": "在主界面显示「包裹」入口，并在邮件里标出物流。不需要追踪包裹的可以关掉；UUMail 服务器上关闭了包裹的邮箱不受影响。"
   },
   "theme": {
     "system": "系统",
