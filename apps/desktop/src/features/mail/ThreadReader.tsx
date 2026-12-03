@@ -60,19 +60,17 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
   const allExpanded = messages !== undefined && messages.length > 0 && messages.every((m) => expanded.has(m.id));
   const toggleAll = () => {
     if (!loadedThreadId || !messages || messages.length === 0) return;
-    const ids = allExpanded
-      ? // Fold everything but the newest, so the conversation never looks empty.
-        new Set([messages[messages.length - 1]!.id])
-      : new Set(messages.map((message) => message.id));
+    // Folded mail shows as its one-line card, so folding everything is fine.
+    const ids = allExpanded ? new Set<string>() : new Set(messages.map((message) => message.id));
     setOpened({ threadId: loadedThreadId, ids });
   };
 
-  /** Puts mail back into its one-line form; the conversation keeps at least one open. */
+  /** Puts mail back into its one-line form. Folding the last one too is fine: it stays as its
+   *  one-line card, and clicking that card opens it again. */
   const collapse = (ids: string[]) => {
     if (!loadedThreadId) return;
     const next = new Set(expanded);
     for (const id of ids) next.delete(id);
-    if (next.size === 0 && messages?.[0]) next.add(messages[messages.length - 1]!.id);
     setOpened({ threadId: loadedThreadId, ids: next });
   };
 
@@ -238,7 +236,7 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
             <h2 className="selectable min-w-0 flex-1 text-[22px] leading-tight font-extrabold tracking-[-0.01em]">
               {data.thread.subject || t("reader.noSubject")}
             </h2>
-            {all.length > 1 && (
+            {all.length > 0 && (
               <Button
                 size="sm"
                 variant="ghost"
