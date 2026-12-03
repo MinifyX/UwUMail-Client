@@ -1,0 +1,5 @@
+{
+  "de": "- Neu: Lokale Ordner (nur PC). Mails bleiben auf diesem Rechner und werden nicht hochgeladen; kostenlos als einfache Dateien, mit Enterprise-Lizenz auch verschlüsselt.\n- Neu: Mails aus einem anderen Postfach in lokale Ordner kopieren (über das Verschieben-Menü).\n- Neu: Einmalige Migration lokaler Thunderbird-Ordner in die verschlüsselte Bibliothek über das Kommandozeilen-Werkzeug.\n- Behoben: Wenn die Terminerkennung scheitert, steht die Ursache jetzt im Protokoll.",
+  "en": "- New: Local folders (PC only). Mail stays on this computer and is never uploaded; free plain storage, with an optional encrypted enterprise vault.\n- New: copy mail from any mailbox into a local folder (from the move menu).\n- New: one-time migration of Thunderbird Local Folders into the encrypted vault via the CLI tool.\n- Fixed: when finding appointments fails, the reason is now written to the log.",
+  "zh": "- 新增：本地文件夹（仅 PC）。邮件只保存在本机、不上传；免费版以普通文件存储，企业版可启用加密。\n- 新增：可在「移动」菜单中把任意邮箱的邮件复制到本地文件夹。\n- 新增：可用命令行工具一次性把 Thunderbird 本地文件夹迁移到加密库。\n- 修复：查找日程失败时，日志现在会记下真实原因。"
+}
