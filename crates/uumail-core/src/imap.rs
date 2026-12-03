@@ -124,14 +124,14 @@ static UUMAIL_HOSTS: LazyLock<Mutex<HashMap<String, bool>>> = LazyLock::new(Mute
 /// What a UUMail server says when a connection opens.
 const UUMAIL_GREETING: &str = "UUMail IMAP ready";
 
-async fn greeting(client: &mut Client<MailStream>, host: &str) -> Result<()> {
+async fn greeting(client: &mut Client<MailStream>, host: &str, cache_key: &str) -> Result<()> {
     match timeout(CONNECT_TIMEOUT, client.read_response()).await {
         Ok(Ok(Some(response))) => {
             let uumail = matches!(
                 response.parsed(),
                 async_imap::imap_proto::Response::Data { information: Some(text), .. } if text.contains(UUMAIL_GREETING)
             );
-            UUMAIL_HOSTS.lock().unwrap_or_else(|e| e.into_inner()).insert(host.to_ascii_lowercase(), uumail);
+            UUMAIL_HOSTS.lock().unwrap_or_else(|e| e.into_inner()).insert(cache_key.to_ascii_lowercase(), uumail);
             Ok(())
         }
         _ => Err(Error::connection(format!("{host} didn't greet us like an IMAP server."))),
@@ -141,15 +141,17 @@ async fn greeting(client: &mut Client<MailStream>, host: &str) -> Result<()> {
 /// Whether the IMAP server is a UUMail server, which fetches a mail's pictures for its readers. Known
 /// from its greeting; asked with a connection of its own when no connection to it was made yet.
 pub async fn is_uumail(settings: &ServerSettings) -> bool {
-    let host = settings.host.to_ascii_lowercase();
-    let known = |host: &str| UUMAIL_HOSTS.lock().unwrap_or_else(|e| e.into_inner()).get(host).copied();
-    if let Some(uumail) = known(&host) {
+    // The greeting is a property of one server endpoint, not of every port on a host:
+    // key the cache by host:port so two servers on the same machine don't share it.
+    let key = format!("{}:{}", settings.host, settings.port).to_ascii_lowercase();
+    let known = || UUMAIL_HOSTS.lock().unwrap_or_else(|e| e.into_inner()).get(&key).copied();
+    if let Some(uumail) = known() {
         return uumail;
     }
     if connect(settings).await.is_err() {
         return false;
     }
-    known(&host).unwrap_or(false)
+    known().unwrap_or(false)
 }
 
 pub async fn connect(settings: &ServerSettings) -> Result<Client<MailStream>> {
@@ -165,12 +167,12 @@ pub async fn connect(settings: &ServerSettings) -> Result<Client<MailStream>> {
     match settings.security {
         Security::Tls => {
             let mut client = Client::new(tls(tcp, host).await?);
-            greeting(&mut client, host).await?;
+            greeting(&mut client, host, &format!("{host}:{}", settings.port)).await?;
             Ok(client)
         }
         Security::Starttls => {
             let mut client = Client::new(MailStream::Plain(tcp));
-            greeting(&mut client, host).await?;
+            greeting(&mut client, host, &format!("{host}:{}", settings.port)).await?;
             client
                 .run_command_and_check_ok("STARTTLS", None)
                 .await
@@ -180,7 +182,7 @@ pub async fn connect(settings: &ServerSettings) -> Result<Client<MailStream>> {
         }
         Security::None => {
             let mut client = Client::new(MailStream::Plain(tcp));
-            greeting(&mut client, host).await?;
+            greeting(&mut client, host, &format!("{host}:{}", settings.port)).await?;
             Ok(client)
         }
     }
