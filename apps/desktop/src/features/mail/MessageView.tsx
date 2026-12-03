@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/clipboard";
 import clsx from "clsx";
 import { Button, Icon, IconButton, ICONS, Menu, Tooltip } from "@uwusuite/design";
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
@@ -425,10 +426,10 @@ function AddressDetails({ id, message }: { id: string; message: Message }) {
     bcc: t("compose.bcc"),
   };
   const copy = (email: string) =>
-    void navigator.clipboard
-      .writeText(email)
-      .then(() => toast(t("reader.addressCopied"), "success"))
-      .catch(() => undefined);
+    void copyText(email).then(
+      () => toast(t("reader.addressCopied"), "success"),
+      () => undefined,
+    );
   return (
     <dl
       id={id}
@@ -489,7 +490,12 @@ function HeadersDialog({ messageId, open, onClose }: { messageId: string; open: 
     };
   }, [open, messageId]);
   const copy = () => {
-    if (headers) void navigator.clipboard.writeText(headers).then(() => toast(t("reader.headersCopied"), "success"));
+    if (headers) {
+      void copyText(headers).then(
+        () => toast(t("reader.headersCopied"), "success"),
+        () => toast(t("reader.headersCopyFailed"), "error"),
+      );
+    }
   };
   return (
     <Dialog open={open} onClose={onClose} title={t("reader.viewHeaders")} width="lg">

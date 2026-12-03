@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/clipboard";
 import { useState } from "react";
 import { backend } from "@/backend/backend";
 import type { Message } from "@/backend/types";
@@ -63,7 +64,7 @@ function ReportAbuseDialog({
         // A page from the mail is like any other link: the same guarded opener.
         if (requestOpenLink(dest.value, "") === "opened") toast(t("toast.reportAbusePage"), "success");
       } else {
-        await navigator.clipboard.writeText(dest.value);
+        await copyText(dest.value);
         toast(t("toast.reportAbuseCopied"), "success");
       }
       if (markSpam) {

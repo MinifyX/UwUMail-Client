@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/clipboard";
 import clsx from "clsx";
 import { Button, Icon, type IconProps, ICONS } from "@uwusuite/design";
 import { useState } from "react";
@@ -24,10 +25,10 @@ export function markAutofocus(element: HTMLElement | null) {
 
 /** Copies the link as written in the mail. */
 export function copyLink(check: LinkCheck, message: string) {
-  void navigator.clipboard
-    .writeText(check.href)
-    .then(() => toast(message, "success"))
-    .catch(() => undefined);
+  void copyText(check.href).then(
+    () => toast(message, "success"),
+    () => undefined,
+  );
 }
 
 /**

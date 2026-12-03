@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/clipboard";
 import { useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Button, Field, Icon, IconButton, ICONS, Segmented, Select, Switch, TextInput } from "@uwusuite/design";
@@ -71,7 +72,7 @@ export function MaskedAddresses({ accountId, options }: { accountId: string; opt
 }
 
 function copyAddress(email: string) {
-  const copying = navigator.clipboard?.writeText(email) ?? Promise.reject(new Error("No clipboard"));
+  const copying = copyText(email);
   void copying.then(
     () => toast(translate("masked.copied"), "success"),
     () => toast(translate("masked.copyFailed"), "error"),

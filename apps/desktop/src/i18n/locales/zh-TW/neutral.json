@@ -153,7 +153,8 @@
     "headersCopied": "郵件標頭已複製",
     "collapse": "收合這封郵件",
     "collapseAll": "全部收合",
-    "expandAll": "全部展開"
+    "expandAll": "全部展開",
+    "headersCopyFailed": "複製失敗，請手動選取。"
   },
   "compose": {
     "new": "新邮件",

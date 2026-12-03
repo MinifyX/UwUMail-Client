@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/clipboard";
 import type { VerificationCode } from "./types";
 
 /** A digits-only code in groups of three for reading ("482 913", with an en space). */
@@ -46,7 +47,7 @@ async function clearClipboardIf(text: string) {
  */
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text);
+    await copyText(text);
   } catch {
     return false;
   }

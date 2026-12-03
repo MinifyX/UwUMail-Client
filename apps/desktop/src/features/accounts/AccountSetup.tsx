@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/clipboard";
 import clsx from "clsx";
 import { Button, Field, Icon, ICONS, Segmented, Select, TextInput } from "@uwusuite/design";
 import { useEffect, useState, type ReactNode } from "react";
@@ -227,7 +228,7 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
   const copyConsentUrl = async () => {
     if (!consentUrl) return;
     try {
-      await navigator.clipboard.writeText(consentUrl);
+      await copyText(consentUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {

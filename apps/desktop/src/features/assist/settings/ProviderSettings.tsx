@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/clipboard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Button, Field, Icon, IconButton, ICONS, Select, TextInput } from "@uwusuite/design";
@@ -746,10 +747,10 @@ function ChatgptSignIn({ provider, onClose }: { provider: AssistProvider; onClos
               size="sm"
               label={t("assist.chatgpt.copyCode")}
               onClick={() =>
-                void navigator.clipboard
-                  ?.writeText(login.userCode)
-                  .then(() => toast(t("assist.chatgpt.codeCopied"), "success"))
-                  .catch(() => undefined)
+                void copyText(login.userCode).then(
+                  () => toast(t("assist.chatgpt.codeCopied"), "success"),
+                  () => undefined,
+                )
               }
             />
             <Button

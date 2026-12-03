@@ -153,7 +153,8 @@
     "headersCopied": "邮件头已复制",
     "collapse": "折叠这封邮件",
     "collapseAll": "全部折叠",
-    "expandAll": "全部展开"
+    "expandAll": "全部展开",
+    "headersCopyFailed": "复制失败，请手动选择。"
   },
   "compose": {
     "new": "新邮件",

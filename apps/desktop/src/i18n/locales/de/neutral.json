@@ -153,7 +153,8 @@
     "headersCopied": "Kopfzeilen kopiert",
     "collapse": "Diese Nachricht zuklappen",
     "collapseAll": "Alle zuklappen",
-    "expandAll": "Alle aufklappen"
+    "expandAll": "Alle aufklappen",
+    "headersCopyFailed": "Kopieren ging nicht. Bitte von Hand markieren."
   },
   "compose": {
     "new": "Neue Mail",
