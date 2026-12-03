@@ -2328,6 +2328,23 @@ impl Inner {
         self.refuse_read_only(&locations)?;
         let mut deleted = 0;
         for (account_id, messages) in by_account(&locations) {
+            if crate::local::is_local(&account_id) {
+                // Local mail has no server: drop the file/vault block and the row.
+                for message in &messages {
+                    if self.local_plain.load(Ordering::Relaxed) {
+                        let path = self.local_mail_dir.join(format!("{}.eml", message.uid));
+                        let _ = std::fs::remove_file(path);
+                    } else {
+                        let mut guard = self.local_vault.lock().unwrap_or_else(|e| e.into_inner());
+                        if let Some(store) = guard.as_mut() {
+                            let _ = store.remove_raw(message.uid as u64);
+                        }
+                    }
+                }
+                self.store.delete_messages(&local_ids(&messages))?;
+                deleted += messages.len();
+                continue;
+            }
             let Some(trash) = self.store.folder_by_role(&account_id, FolderRole::Trash)? else { continue };
             let doomed: Vec<MessageLocation> = messages.into_iter().filter(|m| m.folder_id == trash.id).collect();
             if doomed.is_empty() {
@@ -3360,5 +3377,27 @@ mod tests {
         };
         assert!(matches!(engine.inner.raw_message(&loc).await, Err(e) if e.code == ErrorCode::NotFound));
         let _ = inbox;
+    }
+
+    #[tokio::test]
+    async fn plain_local_folder_crud() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        engine.setup_plain_local_folders().unwrap();
+        let acc = crate::local::LOCAL_ACCOUNT_ID;
+        let id = engine.create_folder(Some(acc), "Projects", None).await.unwrap();
+        assert!(engine.list_local_folders().unwrap().iter().any(|f| f.id == id && f.name == "Projects"));
+        engine.rename_folder(&id, "Work").await.unwrap();
+        assert!(engine.list_local_folders().unwrap().iter().any(|f| f.id == id && f.name == "Work"));
+        let child = engine.create_folder(Some(acc), "Client A", Some(&id)).await.unwrap();
+        engine.delete_folder(&child).await.unwrap();
+        engine.delete_folder(&id).await.unwrap();
+        assert!(!engine.list_local_folders().unwrap().iter().any(|f| f.id == id));
     }
 }

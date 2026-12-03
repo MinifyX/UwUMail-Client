@@ -29,7 +29,41 @@ impl Engine {
             .filter(|folder| folder.parent_id.as_deref() == parent_id)
             .collect();
 
-        let id = if account.protocol == Protocol::Jmap {
+        let id = if crate::local::is_local(&account_id) {
+            // Local folders are this device's own: no server to create on.
+            if !self.local_folders_ready() {
+                return Err(Error::invalid("Local folders are not set up."));
+            }
+            let name = folders::clean_name(name, None, true)?;
+            refuse_duplicate(&siblings, &name, None)?;
+            let path = match parent.as_ref() {
+                Some(p) => format!("{}/{}", p.path, name),
+                None => name.clone(),
+            };
+            let id = store.upsert_folder(
+                &account_id,
+                &FolderInfo {
+                    path: &path,
+                    name: &name,
+                    role: None,
+                    delimiter: None,
+                    selectable: true,
+                    parent_ref: None,
+                },
+            )?;
+            // Keep the vault's portable index in step, without a server call.
+            let mut guard = self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner());
+            let plain = self.inner.local_plain.load(std::sync::atomic::Ordering::Relaxed);
+            if let Some(vault) = guard.as_mut().filter(|_| !plain) {
+                let parent_path = parent.as_ref().map(|p| p.path.as_str());
+                let _ = vault.index_mut().execute(
+                    "INSERT OR IGNORE INTO folders(id,name,parent_id,path) VALUES(?1,?2,?3,?4)",
+                    rusqlite::params![path, name, parent_path.unwrap_or(""), path],
+                );
+                let _ = vault.save();
+            }
+            id
+        } else if account.protocol == Protocol::Jmap {
             let name = folders::clean_name(name, Some("/"), false)?;
             refuse_duplicate(&siblings, &name, None)?;
             let client = self.inner.jmap_client(&account_id).await?;
@@ -88,7 +122,12 @@ impl Engine {
         let parent_id = listed.iter().find(|f| f.id == folder.id).and_then(|f| f.parent_id.clone());
         let siblings: Vec<Folder> = listed.into_iter().filter(|f| f.parent_id == parent_id).collect();
 
-        if account.protocol == Protocol::Jmap {
+        if crate::local::is_local(&folder.account_id) {
+            let name = folders::clean_name(name, None, true)?;
+            refuse_duplicate(&siblings, &name, Some(folder_id))?;
+            let path = folders::renamed_path(&folder.path, &name, None);
+            store.rename_folder(folder_id, &path, &name)?;
+        } else if account.protocol == Protocol::Jmap {
             let name = folders::clean_name(name, Some("/"), false)?;
             refuse_duplicate(&siblings, &name, Some(folder_id))?;
             let client = self.inner.jmap_client(&folder.account_id).await?;
@@ -127,6 +166,12 @@ impl Engine {
             return Err(has_children());
         }
         let account_id = folder.account_id.clone();
+        if crate::local::is_local(&account_id) {
+            store.delete_folder(folder_id)?;
+            self.inner.emit(EngineEvent::MailChanged { account_id: account_id.clone() });
+            self.inner.wake(&account_id);
+            return Ok(());
+        }
         if store.account(&account_id)?.protocol == Protocol::Jmap {
             let client = self.inner.jmap_client(&account_id).await?;
             let trash = jmap_sync::ensure_mailbox(&client, store, &account_id, FolderRole::Trash).await?;
@@ -159,7 +204,15 @@ impl Engine {
             return Err(Error::invalid("Only the trash and the junk folder can be emptied."));
         }
         let account_id = folder.account_id.clone();
-        let removed = if store.account(&account_id)?.protocol == Protocol::Jmap {
+        let removed = if crate::local::is_local(&account_id) {
+            let ids = store.account_message_ids(&account_id)?;
+            let n = ids.len();
+            // Delete the local .eml files / vault blocks too.
+            for id in &ids {
+                let _ = self.inner.delete_forever(std::slice::from_ref(id)).await;
+            }
+            n
+        } else if store.account(&account_id)?.protocol == Protocol::Jmap {
             let client = self.inner.jmap_client(&account_id).await?;
             jmap_sync::empty_mailbox(&client, &folder.path).await?
         } else {
