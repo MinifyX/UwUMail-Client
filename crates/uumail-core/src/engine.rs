@@ -3542,7 +3542,7 @@ mod tests {
         let inbox = folders.iter().find(|f| f.name == "INBOX").unwrap().id.clone();
         let trash = folders.iter().find(|f| f.name == "Trash").unwrap().id.clone();
 
-        let mut put = |folder: &str, uid: u32, subject: &str| {
+        let put = |folder: &str, uid: u32, subject: &str| {
             let path = engine.local_mail_file(folder, uid);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             let raw = format!("From: a@b.c\r\nSubject: {subject}\r\nMessage-ID: <{folder}{uid}@x>\r\n\r\nbody");
