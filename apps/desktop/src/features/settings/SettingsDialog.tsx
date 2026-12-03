@@ -787,6 +787,33 @@ function About() {
   );
 }
 
+/** What decides which settings a device shows: its platform and what the mailboxes offer. */
+export interface SectionAvailability {
+  /** The device is a phone (Android or iOS). */
+  mobile: boolean;
+  hasRules: boolean;
+  hasAssist: boolean;
+  hasMasked: boolean;
+  hasProfile: boolean;
+}
+
+/**
+ * The settings sections to show, given the platform and mailbox features. Kept pure so a
+ * unit test can hold it to the rule that decides most of it: a section marked `phoneOnly`
+ * is for phones, one marked `desktopOnly` (local folders) is for computers, never the reverse.
+ */
+export function visibleSections(available: SectionAvailability) {
+  return SECTIONS.filter(
+    (item) =>
+      (!item.phoneOnly || available.mobile) &&
+      (!item.desktopOnly || !available.mobile) &&
+      (item.id !== "rules" || available.hasRules) &&
+      ((item.id !== "assistant" && item.id !== "labels") || available.hasAssist) &&
+      (item.id !== "masked" || available.hasMasked) &&
+      (item.id !== "profile" || available.hasProfile),
+  );
+}
+
 /** The sections this device and these mailboxes have. */
 export function useSettingsSections() {
   // Rules only where a server runs them.
@@ -796,16 +823,13 @@ export function useSettingsSections() {
   // Masked addresses and the profile picture only for mailboxes on a UUMail server that has them.
   const maskedAccounts = useServerAccounts("masked");
   const profileAccounts = useServerAccounts("profile");
-  const sections = SECTIONS.filter(
-    (item) =>
-      (!item.phoneOnly || nativeMobile) &&
-      (!item.desktopOnly || !nativeMobile) &&
-      (item.id !== "rules" || rulesAccounts.length > 0) &&
-      ((item.id !== "assistant" && item.id !== "labels") || assistScopes.length > 0) &&
-      (item.id !== "masked" || maskedAccounts.length > 0) &&
-      (item.id !== "profile" || profileAccounts.length > 0),
-  );
-  return sections;
+  return visibleSections({
+    mobile: nativeMobile,
+    hasRules: rulesAccounts.length > 0,
+    hasAssist: assistScopes.length > 0,
+    hasMasked: maskedAccounts.length > 0,
+    hasProfile: profileAccounts.length > 0,
+  });
 }
 
 /** One section's content, in the dialog on the desktop and on a pushed page on phones. */
