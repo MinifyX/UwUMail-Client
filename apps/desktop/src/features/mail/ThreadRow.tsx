@@ -175,7 +175,14 @@ export function ThreadRow({
             )}
             {names}
             {thread.messageCount > 1 && (
-              <span className="ml-1.5 text-[12px] font-semibold text-muted tabular-nums">{thread.messageCount}</span>
+              // A conversation's size, set apart from the names so it isn't read as part of them.
+              <span
+                aria-label={t("list.conversationCount", { count: thread.messageCount })}
+                title={t("list.conversationCount", { count: thread.messageCount })}
+                className="ml-1.5 inline-flex min-w-[1.35rem] items-center justify-center rounded-full bg-pink-tint px-1.5 align-middle text-[11.5px] leading-[1.35rem] font-bold text-pink-ink tabular-nums"
+              >
+                {thread.messageCount}
+              </span>
             )}
           </span>
           <span className="flex shrink-0 items-center gap-1.5 self-center transition-opacity group-hover:opacity-0">

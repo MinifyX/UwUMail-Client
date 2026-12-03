@@ -55,6 +55,14 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
   const expand = (ids: string[]) => {
     if (loadedThreadId) setOpened({ threadId: loadedThreadId, ids: new Set([...expanded, ...ids]) });
   };
+  /** Puts mail back into its one-line form; the conversation keeps at least one open. */
+  const collapse = (ids: string[]) => {
+    if (!loadedThreadId) return;
+    const next = new Set(expanded);
+    for (const id of ids) next.delete(id);
+    if (next.size === 0 && messages?.[0]) next.add(messages[messages.length - 1]!.id);
+    setOpened({ threadId: loadedThreadId, ids: next });
+  };
 
   useEffect(() => {
     if (!messages) return;
@@ -235,6 +243,7 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
               accounts={accounts}
               collapsed={!expanded.has(message.id)}
               onExpand={() => expand([message.id])}
+              onCollapse={() => collapse([message.id])}
             />
           ))}
         </div>

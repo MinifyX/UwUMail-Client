@@ -169,6 +169,8 @@ interface MessageViewProps {
   accounts: Account[];
   collapsed: boolean;
   onExpand: () => void;
+  /** Puts the mail back into its one-line form (clicking its empty space does this too). */
+  onCollapse?: () => void;
 }
 
 const loadMailImage = (url: string) => backend().fetchMailImage(url);
@@ -192,7 +194,7 @@ function TeamsMeetingBar({ message }: { message: Message }) {
   );
 }
 
-export function MessageView({ message, accounts, collapsed, onExpand }: MessageViewProps) {
+export function MessageView({ message, accounts, collapsed, onExpand, onCollapse }: MessageViewProps) {
   const { t, i18n } = useT();
   const theme = useResolvedTheme();
   const remoteSetting = useSettings((s) => s.remoteImages);
@@ -260,7 +262,17 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
 
   return (
     <AssistForAccount accountId={message.accountId}>
-      <article className="flex animate-fade flex-col gap-4 rounded-[20px] border border-hairline bg-surface p-5">
+      <article
+        className="flex animate-fade flex-col gap-4 rounded-[20px] border border-hairline bg-surface p-5"
+        onClick={(event) => {
+          if (!onCollapse) return;
+          // Only blank space: a link, a control or a text selection keeps its own meaning.
+          if ((window.getSelection()?.toString() ?? "").length > 0) return;
+          const element = event.target as Element | null;
+          if (element?.closest("a,button,input,textarea,select,label,summary,[contenteditable],[role=button]")) return;
+          onCollapse();
+        }}
+      >
         <header className="flex items-start gap-3">
           <Avatar address={message.from} />
           <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-1">
@@ -325,6 +337,15 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
               <time dateTime={message.date} className="text-[12.5px] text-muted">
                 {formatFullDate(message.date, i18n.language)}
               </time>
+              {onCollapse && (
+                <IconButton
+                  icon={ICONS.collapse}
+                  size="sm"
+                  label={t("reader.collapse")}
+                  title={t("reader.collapse")}
+                  onClick={onCollapse}
+                />
+              )}
             </div>
           </div>
         </header>

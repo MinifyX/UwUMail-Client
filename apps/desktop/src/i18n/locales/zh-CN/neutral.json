@@ -72,7 +72,8 @@
       "yesterday": "昨天",
       "week": "本周",
       "older": "更早"
-    }
+    },
+    "conversationCount": "{{count}} 封邮件"
   },
   "reader": {
     "empty": {
@@ -148,7 +149,8 @@
     "viewHeaders": "查看邮件头",
     "headersLoading": "正在加载邮件头…",
     "copyHeaders": "复制邮件头",
-    "headersCopied": "邮件头已复制"
+    "headersCopied": "邮件头已复制",
+    "collapse": "折叠这封邮件"
   },
   "compose": {
     "new": "新邮件",

@@ -72,7 +72,8 @@
       "yesterday": "Yesterday",
       "week": "This week",
       "older": "Older"
-    }
+    },
+    "conversationCount": "{{count}} messages"
   },
   "reader": {
     "empty": {
@@ -148,7 +149,8 @@
     "viewHeaders": "View message headers",
     "headersLoading": "Loading headers…",
     "copyHeaders": "Copy headers",
-    "headersCopied": "Headers copied"
+    "headersCopied": "Headers copied",
+    "collapse": "Collapse this mail"
   },
   "compose": {
     "new": "New message",

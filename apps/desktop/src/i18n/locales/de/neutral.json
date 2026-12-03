@@ -72,7 +72,8 @@
       "yesterday": "Gestern",
       "week": "Diese Woche",
       "older": "Älter"
-    }
+    },
+    "conversationCount": "{{count}} Nachrichten"
   },
   "reader": {
     "empty": {
@@ -148,7 +149,8 @@
     "viewHeaders": "Nachrichtenkopf anzeigen",
     "headersLoading": "Kopfzeilen werden geladen…",
     "copyHeaders": "Kopfzeilen kopieren",
-    "headersCopied": "Kopfzeilen kopiert"
+    "headersCopied": "Kopfzeilen kopiert",
+    "collapse": "Diese Nachricht zuklappen"
   },
   "compose": {
     "new": "Neue Mail",
