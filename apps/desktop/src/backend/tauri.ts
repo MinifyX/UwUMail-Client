@@ -1232,6 +1232,14 @@ export class TauriBackend implements Backend {
     return call<Distribution>("distribution");
   }
 
+  setupPlainLocalFolders() {
+    return call<void>("setup_plain_local_folders");
+  }
+
+  localFoldersReady() {
+    return call<boolean>("local_folders_ready");
+  }
+
   localVaultReady() {
     return call<boolean>("local_vault_ready");
   }

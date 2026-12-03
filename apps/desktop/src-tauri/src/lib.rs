@@ -417,6 +417,16 @@ fn sync_now(engine: State<'_, Engine>, account_id: Option<String>) -> CommandRes
 }
 
 #[tauri::command]
+fn setup_plain_local_folders(engine: State<'_, Engine>) -> CommandResult<()> {
+    engine.setup_plain_local_folders()
+}
+
+#[tauri::command]
+fn local_folders_ready(engine: State<'_, Engine>) -> bool {
+    engine.local_folders_ready()
+}
+
+#[tauri::command]
 fn local_vault_ready(engine: State<'_, Engine>) -> bool {
     engine.local_vault_ready()
 }
@@ -1597,6 +1607,8 @@ pub fn run() {
             sign_in_again,
             set_account_protocol,
             sync_now,
+            setup_plain_local_folders,
+            local_folders_ready,
             local_vault_ready,
             local_vault_path,
             setup_local_vault,

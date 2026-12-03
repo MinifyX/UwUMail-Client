@@ -6,6 +6,7 @@
 //! The vault's own index DB is a portable copy from which the mirror can be rebuilt.
 
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 
 use serde::Deserialize;
 
@@ -39,6 +40,41 @@ impl Engine {
 
     pub fn local_vault_ready(&self) -> bool {
         self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+    }
+
+    /// Whether local folders are usable: either the free plain store is on or the vault is unlocked.
+    pub fn local_folders_ready(&self) -> bool {
+        self.inner.local_plain.load(Ordering::Relaxed) || self.local_vault_ready()
+    }
+
+    /// Enable the FREE local folders (no license, no password). Raw mail is stored as
+    /// one .eml per message under data_dir/local-mail; flags live in the main store.
+    /// Safe to call repeatedly. Once enabled, encryption can be added later via setup_local_vault.
+    pub fn setup_plain_local_folders(&self) -> Result<()> {
+        std::fs::create_dir_all(&self.inner.local_mail_dir)
+            .map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?;
+        self.inner.store.ensure_local_account()?;
+        let acc = local::LOCAL_ACCOUNT_ID;
+        for (path_name, role) in [
+            ("INBOX", Some(FolderRole::Inbox)),
+            ("Sent", Some(FolderRole::Sent)),
+            ("Drafts", Some(FolderRole::Drafts)),
+            ("Trash", Some(FolderRole::Trash)),
+        ] {
+            self.inner.store.upsert_folder(
+                acc,
+                &FolderInfo {
+                    path: path_name,
+                    name: path_name,
+                    role,
+                    delimiter: None,
+                    selectable: true,
+                    parent_ref: None,
+                },
+            )?;
+        }
+        self.inner.local_plain.store(true, Ordering::Relaxed);
+        Ok(())
     }
 
     /// Create the local vault, gated by a signed license. Also ensures the reserved
@@ -122,7 +158,7 @@ impl Engine {
     /// only rebuilds the runtime mirror. Returns the number of messages mirrored.
     pub fn import_migration_manifest(&self, path: &std::path::Path) -> Result<usize> {
         if !self.local_vault_ready() {
-            return Err(Error::new(ErrorCode::AuthFailed, "The local vault is locked."));
+            return Err(Error::new(ErrorCode::AuthFailed, "The encrypted vault is not unlocked."));
         }
         let text = std::fs::read_to_string(path).map_err(|e| Error::new(ErrorCode::InvalidInput, e.to_string()))?;
         self.inner.store.ensure_local_account()?;
@@ -177,42 +213,63 @@ impl Engine {
 
     /// List local folders from the main store (only when the vault exists).
     pub fn list_local_folders(&self) -> Result<Vec<Folder>> {
-        if !self.local_vault_ready() {
+        if !self.local_folders_ready() {
             return Ok(Vec::new());
         }
         self.inner.store.folders(Some(local::LOCAL_ACCOUNT_ID))
     }
 
-    /// Copy messages from any account into a local folder, fully offline in the vault.
-    /// Returns the new local message ids.
+    /// Copy messages from any account into a local folder, fully offline.
+    /// Plain local folders store one .eml per message; the encrypted vault stores
+    /// blocks. Returns the new local message ids.
     pub async fn copy_to_local(&self, message_ids: &[String], folder_id: &str) -> Result<Vec<String>> {
-        if !self.local_vault_ready() {
-            return Err(Error::new(ErrorCode::AuthFailed, "The local vault is locked."));
+        if !self.local_folders_ready() {
+            return Err(Error::new(ErrorCode::InvalidInput, "Local folders are not set up."));
         }
-        // The destination must be a local folder.
         let folder = self.inner.store.folder(folder_id)?;
         if folder.account_id != local::LOCAL_ACCOUNT_ID {
             return Err(Error::new(ErrorCode::InvalidInput, "Destination is not a local folder."));
         }
-        // The vault index keys folders by path (same as the CLI migrator); the main
-        // store uses a uuid. Convert once here.
+        let plain = self.inner.local_plain.load(Ordering::Relaxed);
         let vault_folder = folder.path.clone();
         let locations = self.inner.store.locations(message_ids)?;
         let mut out = Vec::with_capacity(locations.len());
+        let mut next_uid = if plain { self.inner.store.max_uid(folder_id)? + 1 } else { 0 };
+
         for loc in locations {
             if local::is_local(&loc.account_id) {
-                continue; // already local; copying within the vault is not done here
+                continue;
             }
-            // Download the full raw from the server (JMAP blob / IMAP fetch).
             let raw = self.inner.raw_message(&loc).await?;
             let parsed = mime::parse(&raw);
 
-            // Write raw into the vault; use the block id as the local uid.
+            if plain {
+                // Free store: one .eml file per message, named by its local uid.
+                let path = self.inner.local_mail_dir.join(format!("{next_uid}.eml"));
+                std::fs::write(&path, &raw).map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?;
+                let flags = MessageFlags { seen: true, flagged: false, answered: false, draft: false };
+                let id = self.inner.store.insert_message(
+                    local::LOCAL_ACCOUNT_ID,
+                    folder_id,
+                    next_uid,
+                    flags,
+                    raw.len() as u64,
+                    parsed.date,
+                    &parsed,
+                )?;
+                if let Some(id) = id {
+                    out.push(id);
+                }
+                next_uid += 1;
+                continue;
+            }
+
+            // Encrypted store: raw becomes a vault block; metadata is mirrored into
+            // the vault index keyed by folder path (same as the CLI migrator).
             let block = {
                 let mut guard = self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner());
-                let store = guard.as_mut().unwrap();
+                let store = guard.as_mut().ok_or_else(|| Error::new(ErrorCode::AuthFailed, "vault locked"))?;
                 let b = store.put_raw(&raw).map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?;
-                // Mirror metadata into the vault's portable index.
                 let subject = parsed.subject.clone();
                 let sender = parsed.from.as_ref().map(|a| a.email.clone()).unwrap_or_default();
                 store.index_mut()
@@ -228,8 +285,6 @@ impl Engine {
                     .map_err(|e| Error::new(ErrorCode::Internal, e.to_string()))?;
                 b
             };
-
-            // Mirror into the main store's messages table so list/search work unchanged.
             let flags = MessageFlags { seen: true, flagged: false, answered: false, draft: false };
             let id = self.inner.store.insert_message(
                 local::LOCAL_ACCOUNT_ID,
@@ -244,8 +299,7 @@ impl Engine {
                 out.push(id);
             }
         }
-        // Persist the vault index once after the batch.
-        {
+        if !plain {
             let mut guard = self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(store) = guard.as_mut() {
                 let _ = store.save();

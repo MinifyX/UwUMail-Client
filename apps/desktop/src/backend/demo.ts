@@ -2333,6 +2333,14 @@ export class DemoBackend implements Backend {
     return "direct";
   }
 
+  async setupPlainLocalFolders(): Promise<void> {
+    throw new Error("Local folders are only available in the desktop app.");
+  }
+
+  async localFoldersReady(): Promise<boolean> {
+    return false;
+  }
+
   async localVaultReady(): Promise<boolean> {
     return false;
   }

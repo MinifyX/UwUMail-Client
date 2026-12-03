@@ -159,6 +159,10 @@ struct Inner {
     shared_lock: AsyncMutex<()>,
     /// The encrypted local-folders vault (PC only). None until set up / unlocked.
     local_vault: Mutex<Option<uumail_vault::VaultStore>>,
+    /// Free local folders: plain .eml files on this device (no license, no password).
+    local_plain: std::sync::atomic::AtomicBool,
+    /// Directory holding the free local folder .eml files.
+    local_mail_dir: PathBuf,
     /// Path of the local vault file (under data_dir).
     vault_path: std::path::PathBuf,
     /// Where shared mailboxes are asked for; a local fake in tests.
@@ -278,6 +282,8 @@ impl Engine {
                 cloud: cloud_ops::CloudState::default(),
                 shared_lock: AsyncMutex::new(()),
                 local_vault: Mutex::new(None),
+                local_plain: std::sync::atomic::AtomicBool::new(false),
+                local_mail_dir: options.data_dir.join("local-mail"),
                 vault_path: options.data_dir.join("local-vault.uumailvault"),
                 autodiscover_url: Mutex::new(crate::shared::AUTODISCOVER_URL.to_string()),
                 background_sync: std::sync::atomic::AtomicBool::new(true),
@@ -369,7 +375,7 @@ impl Engine {
             .collect();
         // The local folders pseudo-account is hidden from Store::accounts() so no
         // sync/push loop sees it; surface it here only when the vault is ready.
-        if self.local_vault_ready()
+        if self.local_folders_ready()
             && let Some(local) = self.inner.store.local_account()?
         {
             list.push(Account {
@@ -980,7 +986,9 @@ impl Engine {
             locations.iter().filter(|l| crate::local::is_local(&l.account_id)).map(|l| l.id.clone()).collect();
         if !local_ids.is_empty() {
             let mut guard = self.inner.local_vault.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(store) = guard.as_mut() {
+            if !self.inner.local_plain.load(Ordering::Relaxed)
+                && let Some(store) = guard.as_mut()
+            {
                 for id in &local_ids {
                     if let Some(seen) = change.seen {
                         let _ = store.index().execute(
@@ -2024,6 +2032,10 @@ impl Inner {
     /// The complete message from the server, or from the encrypted vault for local mail.
     async fn raw_message(&self, location: &MessageLocation) -> Result<Vec<u8>> {
         if crate::local::is_local(&location.account_id) {
+            if self.local_plain.load(Ordering::Relaxed) {
+                let path = self.local_mail_dir.join(format!("{}.eml", location.uid));
+                return std::fs::read(&path).map_err(|e| Error::new(ErrorCode::NotFound, e.to_string()));
+            }
             let guard = self.local_vault.lock().unwrap_or_else(|e| e.into_inner());
             let store = guard.as_ref().ok_or_else(|| Error::auth("The local vault is locked."))?;
             return store.get_raw(location.uid as u64).map_err(|e| Error::new(ErrorCode::Internal, e.to_string()));
@@ -3314,6 +3326,39 @@ mod tests {
         let inbox = folders.iter().find(|f| f.name == "INBOX").unwrap();
         let ids = engine.inner.store.account_message_ids(crate::local::LOCAL_ACCOUNT_ID).unwrap();
         assert_eq!(ids.len(), 1);
+        let _ = inbox;
+    }
+
+    #[tokio::test]
+    async fn plain_local_folders_work_without_license() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        assert!(!engine.local_folders_ready());
+        engine.setup_plain_local_folders().unwrap();
+        assert!(engine.local_folders_ready());
+        assert!(!engine.local_vault_ready()); // no encryption, no license
+        let folders = engine.list_local_folders().unwrap();
+        let inbox = folders.iter().find(|f| f.name == "INBOX").unwrap();
+        // The local account is surfaced in the account list even without a vault.
+        assert!(engine.list_accounts().unwrap().iter().any(|a| a.id == crate::local::LOCAL_ACCOUNT_ID));
+        // Raw file path follows uid; a missing file reports NotFound rather than panicking.
+        let loc = crate::store::MessageLocation {
+            id: "x".into(),
+            account_id: crate::local::LOCAL_ACCOUNT_ID.into(),
+            folder_id: inbox.id.clone(),
+            folder_path: "INBOX".into(),
+            uid: 42,
+            message_id: None,
+            remote_id: None,
+            blob_id: None,
+        };
+        assert!(matches!(engine.inner.raw_message(&loc).await, Err(e) if e.code == ErrorCode::NotFound));
         let _ = inbox;
     }
 }

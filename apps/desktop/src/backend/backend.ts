@@ -703,7 +703,10 @@ export interface Backend {
   /** Where this copy came from: "store" gets new versions from its store, never from UUMail. */
   distribution(): Promise<Distribution>;
   /** macOS: default mail app and opening at login; null elsewhere. */
+  /** PC only: enable the FREE plain local folders (no license needed). */
+  setupPlainLocalFolders(): Promise<void>;
   /** PC only: encrypted local folders. Ready = the vault exists and is unlocked. */
+  localFoldersReady(): Promise<boolean>;
   localVaultReady(): Promise<boolean>;
   /** Path of the vault file, or null where local folders are unavailable. */
   localVaultPath(): Promise<string | null>;

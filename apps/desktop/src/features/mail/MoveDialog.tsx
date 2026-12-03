@@ -32,7 +32,7 @@ function MoveChoices({ request, onDone }: { request: MoveRequest; onDone: () => 
   const actions = useMessageActions();
   const localReady = useQuery({
     queryKey: ["localVault", "ready"],
-    queryFn: () => backend().localVaultReady(),
+    queryFn: () => backend().localFoldersReady(),
     retry: false,
   });
   const localFolders = useQuery({
