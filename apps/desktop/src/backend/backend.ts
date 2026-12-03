@@ -716,6 +716,8 @@ export interface Backend {
   lockLocalVault(): Promise<void>;
   listLocalFolders(): Promise<Folder[]>;
   copyToLocal(messageIds: string[], folderId: string): Promise<string[]>;
+  /** Move mail into a local folder: stored here first, then taken out of its origin. */
+  moveToLocal(messageIds: string[], folderId: string): Promise<string[]>;
   /** Mirror a CLI migration manifest into the normal mail list. Returns the count. */
   importMigrationManifest(path: string): Promise<number>;
 

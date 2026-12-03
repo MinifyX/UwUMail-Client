@@ -322,6 +322,11 @@ impl Engine {
     /// Starts background sync for every saved account, and sends what was
     /// still waiting in the outbox when UUMail last stopped.
     pub fn start(&self) -> Result<()> {
+        // Free local folders are on from the moment they were set up, not only while the
+        // settings page is open: the local account row in the store is its memory.
+        if self.inner.store.local_account()?.is_some() {
+            self.inner.local_plain.store(true, Ordering::Relaxed);
+        }
         assist_ops::start_auto_labels(self.clone());
         // Shared mailboxes added by hand before they could be nested go under their account.
         self.nest_shared_mailboxes();

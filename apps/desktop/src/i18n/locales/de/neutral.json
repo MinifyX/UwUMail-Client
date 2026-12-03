@@ -367,7 +367,8 @@
     "appPasswordNameHint": "So steht dieses Gerät unter Sicherheit in deinem UUMail-Konto, wo du es jederzeit abmelden kannst.",
     "useAppPassword": "Stattdessen App-Passwort eingeben",
     "useUumailLogin": "Doch lieber mit UUMail anmelden",
-    "uumailWaiting": "Warte auf die Anmeldung im Browser"
+    "uumailWaiting": "Warte auf die Anmeldung im Browser",
+    "local": "Lokale Ordner"
   },
   "security": {
     "tls": "SSL/TLS",
@@ -854,7 +855,11 @@
     "title": "Verschieben nach …",
     "search": "Ordner suchen",
     "empty": "Kein passender Ordner",
-    "mixedAccounts": "Mails aus verschiedenen Postfächern können nur einzeln verschoben werden."
+    "mixedAccounts": "Mails aus verschiedenen Postfächern können nur einzeln verschoben werden.",
+    "toLocal": "In lokale Ordner verschieben",
+    "toLocalHint": "Nur auf diesem Rechner; aus dem bisherigen Postfach entfernt.",
+    "toAccount": "Innerhalb von {{name}} verschieben",
+    "withinLocal": "Innerhalb lokaler Ordner verschieben"
   },
   "unsubscribe": {
     "title": "Von {{name}} abmelden?",

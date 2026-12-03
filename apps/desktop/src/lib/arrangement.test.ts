@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Folder, MailboxView } from "@/backend/types";
 import { folderRefOf, moveInOrder, orderAccounts, resolveRefs, scopeFor, withRef } from "./arrangement";
+import { topLevel } from "@/state/arrangement";
 
 const home = { id: "a1", email: "Mini@Home.test", protocol: "imap" as const };
 const work = { id: "a2", email: "mini@work.test", protocol: "imap" as const };
@@ -77,6 +78,21 @@ describe("list scope", () => {
     expect(scopeFor(flagged, hidden).accountIds).toEqual(["a1", "a3"]);
     const folderView: MailboxView = { kind: "folder", accountId: "a2", folderId: "f3" };
     expect(scopeFor(folderView, hidden).accountIds).toBeUndefined();
+  });
+
+  it("keeps the device's own folders in the sidebar's account list", () => {
+    const local = { ...home, id: "__local__", email: "" };
+    // topLevel feeds the sidebar: the local account must survive it.
+    const ids = topLevel([...base.accounts, local], []).map((account) => account.id);
+    expect(ids).toContain("__local__");
+  });
+
+  it("never gathers the device's own folders into the unified views", () => {
+    const local = { ...home, id: "__local__", email: "" };
+    const withLocal = { ...base, accounts: [...base.accounts, local], visible: [...base.visible, local] };
+    // Not "every mailbox": the local account is left out explicitly.
+    expect(scopeFor(inbox, withLocal).accountIds).toEqual(["a1", "a2", "a3"]);
+    expect(scopeFor(flagged, withLocal).accountIds).toEqual(["a1", "a2", "a3"]);
   });
 
   it("keeps to the workspace", () => {

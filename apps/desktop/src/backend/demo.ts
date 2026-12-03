@@ -2367,6 +2367,10 @@ export class DemoBackend implements Backend {
     return [];
   }
 
+  async moveToLocal(_messageIds: string[], _folderId: string): Promise<string[]> {
+    return [];
+  }
+
   async importMigrationManifest(_path: string): Promise<number> {
     return 0;
   }

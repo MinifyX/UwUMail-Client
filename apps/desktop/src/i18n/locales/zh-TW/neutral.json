@@ -367,7 +367,8 @@
     "appPasswordNameHint": "这是此设备在你的 UUMail 账户「安全性」中的显示方式，你可以随时将其登出。",
     "useAppPassword": "改为输入应用专用密码",
     "useUumailLogin": "改为使用 UUMail 登录",
-    "uumailWaiting": "正在等待浏览器中完成登录"
+    "uumailWaiting": "正在等待浏览器中完成登录",
+    "local": "本機資料夾"
   },
   "security": {
     "tls": "SSL/TLS",
@@ -854,7 +855,11 @@
     "title": "移动到 …",
     "search": "搜索文件夹",
     "empty": "没有匹配的文件夹",
-    "mixedAccounts": "来自不同邮箱的邮件一次只能移动到一个邮箱。"
+    "mixedAccounts": "来自不同邮箱的邮件一次只能移动到一个邮箱。",
+    "toLocal": "移動到本機資料夾",
+    "toLocalHint": "只保存在這台電腦；郵件會從原信箱移出。",
+    "toAccount": "移動到「{{name}}」",
+    "withinLocal": "移動到本機資料夾內的其他位置"
   },
   "unsubscribe": {
     "title": "要取消订阅 {{name}} 吗？",

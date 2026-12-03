@@ -71,7 +71,7 @@ const SECTIONS: { id: SettingsSection; icon: IconProps["icon"]; phoneOnly?: bool
   { id: "labels", icon: ICONS.labels },
   { id: "assistant", icon: ICONS.ai },
   { id: "security", icon: ICONS.locked, phoneOnly: true },
-  { id: "localFolders", icon: ICONS.locked, desktopOnly: true },
+  { id: "localFolders", icon: ICONS.computer, desktopOnly: true },
   { id: "pgp", icon: ICONS.locked },
   { id: "accounts", icon: ICONS.account },
   { id: "about", icon: ICONS.info },

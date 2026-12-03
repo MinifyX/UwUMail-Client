@@ -502,6 +502,18 @@ fn import_migration_manifest(engine: State<'_, Engine>, path: String) -> Command
 }
 
 #[tauri::command]
+async fn move_to_local(
+    engine: State<'_, Engine>,
+    message_ids: Vec<String>,
+    folder_id: String,
+) -> CommandResult<Vec<String>> {
+    if !LOCAL_FOLDERS_ON_THIS_PLATFORM {
+        return Err(local_folders_unsupported());
+    }
+    engine.move_to_local(&message_ids, &folder_id).await
+}
+
+#[tauri::command]
 async fn copy_to_local(
     engine: State<'_, Engine>,
     message_ids: Vec<String>,
@@ -1647,6 +1659,7 @@ pub fn run() {
             lock_local_vault,
             list_local_folders,
             copy_to_local,
+            move_to_local,
             import_migration_manifest,
             list_folders,
             create_folder,

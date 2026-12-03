@@ -1268,6 +1268,10 @@ export class TauriBackend implements Backend {
     return call<string[]>("copy_to_local", { messageIds, folderId });
   }
 
+  moveToLocal(messageIds: string[], folderId: string) {
+    return call<string[]>("move_to_local", { messageIds, folderId });
+  }
+
   importMigrationManifest(path: string) {
     return call<number>("import_migration_manifest", { path });
   }

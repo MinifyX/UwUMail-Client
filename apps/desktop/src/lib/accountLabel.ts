@@ -1,7 +1,11 @@
 import type { Account } from "@/backend/types";
+import { translate } from "@/i18n";
+import { isLocalAccount } from "./localAccount";
 
 /** What a mailbox is called in UUMail: its own name, or its address when it has none. */
-export function accountLabel(account: Pick<Account, "name" | "email">): string {
+export function accountLabel(account: Pick<Account, "name" | "email"> & { id?: string }): string {
+  // The device's own folders carry a name this build can say in the person's language.
+  if (isLocalAccount(account.id)) return translate("account.local");
   return account.name?.trim() || account.email;
 }
 

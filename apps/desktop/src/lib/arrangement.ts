@@ -4,6 +4,7 @@
 // path (`FolderRef`), since ids differ from device to device.
 
 import type { Account, Folder, MailboxView } from "@/backend/types";
+import { LOCAL_ACCOUNT_ID } from "./localAccount";
 import { folderDisplayPath } from "@/features/rules/folderPath";
 import type { FolderRef } from "@/state/settings";
 
@@ -81,6 +82,7 @@ export function hiddenFromUnified(account: Pick<Account, "email">, hidden: reado
  * The mailboxes a unified view shows: the ones on screen without those left out. Undefined when
  * that is every mailbox (the engine then needs no list).
  */
+/** The mailboxes a unified view takes in: every visible one except the device's own folders. */
 export function unifiedAccountIds<T extends Pick<Account, "id" | "email">>(
   visible: readonly T[],
   every: readonly T[],
@@ -175,7 +177,12 @@ export function scopeFor(
 ): ListScope {
   const onScreen = filtered ? visible.map((account) => account.id) : undefined;
   if (!isUnified(view)) return { accountIds: onScreen, includeFolderIds: undefined };
-  const accountIds = hidden.length === 0 ? onScreen : unifiedAccountIds(visible, accounts, hidden);
+  // Local folders are this device's own and never mix into "all mail" with the servers'.
+  const joined = visible.filter((account) => account.id !== LOCAL_ACCOUNT_ID);
+  const shown = joined.filter((account) => !hiddenFromUnified(account, hidden));
+  // No list needed only when every mailbox takes part and none is local.
+  const everyone = shown.length === accounts.length && joined.length === visible.length;
+  const accountIds = everyone ? undefined : shown.map((account) => account.id);
   const ids = takesExtraFolders(view) ? resolveRefs(extra, accounts, folders).map((folder) => folder.id) : [];
   return { accountIds, includeFolderIds: ids.length > 0 ? ids : undefined };
 }

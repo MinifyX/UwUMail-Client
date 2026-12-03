@@ -367,7 +367,8 @@
     "appPasswordNameHint": "This is how the device shows up under Security in your UUMail account, where you can sign it out any time.",
     "useAppPassword": "Enter an app password instead",
     "useUumailLogin": "Sign in with UUMail instead",
-    "uumailWaiting": "Waiting for the sign-in in your browser"
+    "uumailWaiting": "Waiting for the sign-in in your browser",
+    "local": "Local Folders"
   },
   "security": {
     "tls": "SSL/TLS",
@@ -854,7 +855,11 @@
     "title": "Move to …",
     "search": "Search folders",
     "empty": "No matching folder",
-    "mixedAccounts": "Mail from different mailboxes can only be moved one mailbox at a time."
+    "mixedAccounts": "Mail from different mailboxes can only be moved one mailbox at a time.",
+    "toLocal": "Move to local folders",
+    "toLocalHint": "Kept only on this computer; removed from the mailbox it came from.",
+    "toAccount": "Move within {{name}}",
+    "withinLocal": "Move within local folders"
   },
   "unsubscribe": {
     "title": "Unsubscribe from {{name}}?",
