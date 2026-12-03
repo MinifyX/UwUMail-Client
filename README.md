@@ -135,3 +135,7 @@ cargo fmt --check && cargo clippy --all-targets && cargo test
 
 UUMail 是 [GNU GPL v3.0](LICENSE) 自由软件：使用、修改、fork、分享都可以。
 如果你分发修改版，其源码也必须保持开放。
+
+界面字体 UUMail Sans 是 Atkinson Hyperlegible Next 的修改版，以
+[SIL Open Font License 1.1](docs/fonts/uumail-sans-OFL.txt) 授权（该许可证允许改名），
+许可证声明随字体一起分发。

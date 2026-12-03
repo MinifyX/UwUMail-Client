@@ -4,7 +4,7 @@
 // whole mail back for as long as fetching it took. So the reader document names no remote picture
 // at all: each one waits as a placeholder of its size with a shimmer, while the app finds out the
 // sizes (`Backend.imageSizes`: the account's UUMail server tells them, for other mailboxes the app
-// reads them from the pictures it fetched). A picture gets its real address (`uwuimg:`) once its
+// reads them from the pictures it fetched). A picture gets its real address (`uumailimg:`) once its
 // size is in place, so nothing moves when it arrives; one that can't be had is shown as a quiet box
 // of the same size, or kept as the invisible speck it is when it's a tracking pixel.
 

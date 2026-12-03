@@ -199,8 +199,8 @@ export interface MailFonts {
 
 const SYSTEM_FONTS: MailFonts = { font: "system", senderFonts: "replace", faces: "" };
 
-/** Where the app hands out remote pictures (`uwuimg:`), on every platform's spelling of it. */
-const PROXIED_SOURCES = " uwuimg: http://uwuimg.localhost";
+/** Where the app hands out remote pictures (`uumailimg:`), on every platform's spelling of it. */
+const PROXIED_SOURCES = " uumailimg: http://uumailimg.localhost";
 
 /**
  * The sanitized mail with its remote pictures sent through the app when they may load, and the image

@@ -1,5 +1,5 @@
 //! Remote pictures of a mail. The web view never loads one from its sender itself: it asks the app
-//! (`uwuimg:`), and only once the reader let the mail's pictures show. A UUMail server fetches them for
+//! (`uumailimg:`), and only once the reader let the mail's pictures show. A UUMail server fetches them for
 //! its own accounts; for every other account they come from here, through the privacy proxy when one is
 //! set, so the sender at most sees the proxy. Only from addresses with a public host name: no IP
 //! address, no `localhost`, no name that only exists in the local network. A public name that the
@@ -8,7 +8,7 @@
 //!
 //! Before the pictures, the reader wants their sizes, so each one waits in its final place
 //! ([`MailImages::probe`]). That fetches them whole and keeps them a few minutes in a small memory
-//! cache, which the following `uwuimg:` requests take them from. Fetching is kept fair and quick:
+//! cache, which the following `uumailimg:` requests take them from. Fetching is kept fair and quick:
 //! short timeouts, a cap on requests at once and a smaller one per host, so one slow host never
 //! holds up the rest, and a host that didn't answer is left alone for a minute.
 

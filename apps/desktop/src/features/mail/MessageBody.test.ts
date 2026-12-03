@@ -192,7 +192,7 @@ describe("buildDocument", () => {
 });
 
 describe("remote pictures in the reader", () => {
-  const proxy = (url: string) => `uwuimg://localhost/picture?account=a1&url=${encodeURIComponent(url)}`;
+  const proxy = (url: string) => `uumailimg://localhost/picture?account=a1&url=${encodeURIComponent(url)}`;
   /** As it stands in the serialized document. */
   const shown = (url: string) => proxy(url).replace(/&/g, "&amp;");
   const mail = message({
@@ -205,14 +205,14 @@ describe("remote pictures in the reader", () => {
   // kept the whole mail hidden until fetching it gave up.
   it("names no remote picture in the document, only placeholders of their size", () => {
     const doc = buildDocument(mail, true, "light", new Map(), proxy, [], true);
-    expect(doc).not.toMatch(/ src="uwuimg:/);
+    expect(doc).not.toMatch(/ src="uumailimg:/);
     expect(doc).toContain(`data-uwu-src="${shown("https://cdn.example/hero.jpg")}"`);
     expect(doc).toContain("width='600'%20height='300'");
     expect(doc).toContain("data-uwu-pending");
     expect(doc).toContain("@keyframes uwu-shimmer");
     // Backgrounds stay as they were, through the app.
     expect(doc).toContain(shown("https://cdn.example/bg.png"));
-    expect(doc).toContain("img-src data: cid: blob: uwuimg: http://uwuimg.localhost;");
+    expect(doc).toContain("img-src data: cid: blob: uumailimg: http://uumailimg.localhost;");
   });
 
   it("keeps the reader's own date marks when pictures load, and none a mail brings (W-41)", () => {

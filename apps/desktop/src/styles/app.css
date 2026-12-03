@@ -7,6 +7,23 @@
 @import "@uwusuite/design/tailwind.css";
 @import "@uwusuite/design/font-picker.css";
 @import "../components/siaou/siaou.css";
+/*
+ * The interface font under UUMail's own name: a modified Atkinson Hyperlegible Next licensed under
+ * the SIL Open Font License 1.1, which allows renaming. The license notice is in
+ * docs/fonts/uumail-sans-OFL.txt and travels with the font. lib/fonts.ts points the picker and
+ * --font-ui here.
+ */
+@font-face {
+  font-family: "UUMail Sans";
+  src: url("../assets/uumail-sans.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --font-ui:
+    "UUMail Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+}
 
 /*
  * Phones and tablets don't zoom the app: panning stays, pinch and double-tap zoom go. The viewport

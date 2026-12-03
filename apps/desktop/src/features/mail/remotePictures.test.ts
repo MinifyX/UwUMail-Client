@@ -13,7 +13,7 @@ import {
   type PictureProgress,
 } from "./remotePictures";
 
-const proxy = (url: string) => `uwuimg://localhost/picture?account=a1&url=${encodeURIComponent(url)}`;
+const proxy = (url: string) => `uumailimg://localhost/picture?account=a1&url=${encodeURIComponent(url)}`;
 
 function parse(html: string): HTMLElement {
   const root = document.createElement("div");

@@ -2,7 +2,7 @@
  * A mail's remote pictures, fetched by the app instead of loaded by the web view from their senders.
  *
  * A picture loaded from the sender tells them the mail was opened, when, and from where. The app
- * fetches it (`uwuimg:`): through the account's UUMail server, or from here through the privacy
+ * fetches it (`uumailimg:`): through the account's UUMail server, or from here through the privacy
  * proxy. This only swaps addresses; whatever it misses stays blocked by the CSP, which allows no
  * remote pictures at all.
  */
@@ -26,7 +26,7 @@ const CSS_URL = /url\((?=(\s*))\1(?:"([^"]*)"|'([^']*)'|([^\s"'()]*))(?=(\s*))\5
  * the frame's CSP never allows the app's origin.
  */
 // eslint-disable-next-line no-control-regex
-const APP_PICTURE = /^[\u0000- ]*uwuimg:/i;
+const APP_PICTURE = /^[\u0000- ]*uumailimg:/i;
 
 /** One address through the proxy when it points at the web; the app's own as nothing; anything else as it is. */
 export function proxyAddress(url: string, proxy: ImageProxy): string {

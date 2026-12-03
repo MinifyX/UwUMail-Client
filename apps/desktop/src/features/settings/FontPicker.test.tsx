@@ -15,11 +15,11 @@ describe("font picker", () => {
     useSettings.setState({ font: DEFAULT_SETTINGS.font, senderFonts: DEFAULT_SETTINGS.senderFonts });
   });
 
-  it("shows every choice in its own font, UwU Sans picked", () => {
+  it("shows every choice in its own font, UUMail Sans picked", () => {
     render(<FontPicker />);
     const options = screen.getAllByRole("radio");
     expect(options.map((option) => option.querySelector("span")!.textContent)).toEqual([
-      "UwU Sans",
+      "UUMail Sans",
       "Manrope",
       "Rubik",
       "DM Sans",

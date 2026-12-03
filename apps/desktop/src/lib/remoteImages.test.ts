@@ -37,12 +37,12 @@ describe("proxyRemoteImages", () => {
   });
 
   it("loads nothing from an app picture address the mail wrote itself (W-40)", () => {
-    const own = "uwuimg://localhost/picture?account=other&url=https%3A%2F%2Fcdn.example%2Fx.png";
+    const own = "uumailimg://localhost/picture?account=other&url=https%3A%2F%2Fcdn.example%2Fx.png";
     const out = proxyRemoteImages(
       `<img src="${own}"><img src=" UWUIMG:x" srcset="${own} 2x"><div style="background:url('${own}')">x</div>`,
       proxy,
     );
-    expect(out.toLowerCase()).not.toContain("uwuimg:");
+    expect(out.toLowerCase()).not.toContain("uumailimg:");
     expect(out).toContain("url(&quot;&quot;)");
   });
 

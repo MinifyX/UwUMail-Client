@@ -145,10 +145,10 @@ import { foreignHtml } from "@/lib/safeHtml";
 import { overviewFrom } from "./jmap/domainSignatures";
 import { blobToDataUrl, companyLogoFrom } from "./pictureBlobs";
 
-/** Where the app hands out a mail's remote pictures (`uwuimg:` in Rust), spelled for this platform. */
+/** Where the app hands out a mail's remote pictures (`uumailimg:` in Rust), spelled for this platform. */
 let picturesBase: string | null = null;
 function pictures(): string {
-  picturesBase ??= convertFileSrc("picture", "uwuimg");
+  picturesBase ??= convertFileSrc("picture", "uumailimg");
   return picturesBase;
 }
 

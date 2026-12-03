@@ -7,10 +7,40 @@
  * chosen one is handed in as a `data:` @font-face (loaded on demand, once; see `mailFontFaces`).
  */
 
-import { type FontChoice, SYSTEM_STACK } from "@uwusuite/design";
+import {
+  FONT_CHOICES as CHOICES,
+  FONT_NAMES as UPSTREAM_NAMES,
+  FONT_STACKS as UPSTREAM_STACKS,
+  FONT_TRACKING,
+  SYSTEM_STACK,
+  isFontChoice,
+  type FontChoice,
+} from "@uwusuite/design";
 
-export { applyUiFont, FONT_CHOICES, FONT_NAMES, FONT_STACKS, FONT_TRACKING, isFontChoice } from "@uwusuite/design";
-export type { FontChoice } from "@uwusuite/design";
+export const FONT_CHOICES = CHOICES;
+export { FONT_TRACKING, isFontChoice };
+export type { FontChoice };
+
+/**
+ * The interface fonts. The first one is the suite's own font — a modified Atkinson Hyperlegible
+ * Next under the SIL Open Font License, which allows renaming — shown and used here under UUMail's
+ * name, with the very same file (declared as `UUMail Sans` in styles/app.css).
+ */
+export const FONT_NAMES: Record<Exclude<FontChoice, "system">, string> = {
+  ...UPSTREAM_NAMES,
+  uwu: "UUMail Sans",
+};
+export const FONT_STACKS: Record<FontChoice, string> = {
+  ...UPSTREAM_STACKS,
+  uwu: `"UUMail Sans", ${SYSTEM_STACK}`,
+};
+
+/** Puts the chosen font on the whole interface at once (the same thing the suite does). */
+export function applyUiFont(choice: FontChoice, root: HTMLElement = document.documentElement) {
+  root.style.setProperty("--font-ui", FONT_STACKS[choice]);
+  root.style.setProperty("--tracking-ui", FONT_TRACKING[choice]);
+  root.dataset.font = choice;
+}
 
 /** What happens to the fonts a sender wrote into an HTML mail. */
 export const SENDER_FONT_CHOICES = ["replace", "keep"] as const;
@@ -40,7 +70,7 @@ const inline = (module: { default: string }) => module.default;
 
 /** `?inline` turns each file into its own lazily loaded `data:` URL module. */
 const LOADERS: Record<Exclude<FontChoice, "system">, () => Promise<Face[]>> = {
-  uwu: async () => [{ src: inline(await import("@uwusuite/design/fonts/UwUSans[wght].woff2?inline")) }],
+  uwu: async () => [{ src: inline(await import("@/assets/uumail-sans.woff2?inline")) }],
   manrope: async () => {
     const [latin, ext] = await Promise.all([
       import("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?inline"),

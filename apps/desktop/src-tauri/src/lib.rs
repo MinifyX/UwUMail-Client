@@ -1268,7 +1268,7 @@ fn set_privacy_proxy(engine: State<'_, Engine>, proxy: String) -> CommandResult<
     engine.set_privacy_proxy(&proxy)
 }
 
-/// `uwuimg:` — a mail's remote picture, which the web view never loads from its sender itself:
+/// `uumailimg:` — a mail's remote picture, which the web view never loads from its sender itself:
 /// `?account=…&url=…` goes through the account's UUMail server, or from here through the privacy proxy.
 async fn remote_picture(app: AppHandle, query: String) -> tauri::http::Response<Vec<u8>> {
     let not_found = || tauri::http::Response::builder().status(404).body(Vec::new()).unwrap_or_default();
@@ -1536,7 +1536,7 @@ pub fn run() {
 
     let app = platform::plugins(tauri::Builder::default())
         .plugin(tauri_plugin_opener::init())
-        .register_asynchronous_uri_scheme_protocol("uwuimg", |context, request, responder| {
+        .register_asynchronous_uri_scheme_protocol("uumailimg", |context, request, responder| {
             let app = context.app_handle().clone();
             let query = request.uri().query().unwrap_or_default().to_owned();
             tauri::async_runtime::spawn(async move { responder.respond(remote_picture(app, query).await) });

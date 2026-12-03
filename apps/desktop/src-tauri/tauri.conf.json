@@ -28,7 +28,7 @@
         "default-src": "'self'",
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
-        "img-src": "'self' data: blob: cid: asset: http://asset.localhost uwuimg: http://uwuimg.localhost",
+        "img-src": "'self' data: blob: cid: asset: http://asset.localhost uumailimg: http://uumailimg.localhost",
         "font-src": "'self' data:",
         "connect-src": "ipc: http://ipc.localhost asset: http://asset.localhost",
         "frame-src": "asset: http://asset.localhost",
