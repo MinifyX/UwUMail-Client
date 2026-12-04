@@ -5,6 +5,7 @@ import { backend } from "@/backend/backend";
 import type { FeedEntry } from "@/backend/types";
 import { useT } from "@/i18n";
 import { copyText } from "@/lib/clipboard";
+import { openExternal } from "@/lib/platform";
 import { quotableHtml } from "@/lib/safeHtml";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
@@ -171,6 +172,20 @@ export function MobileFeeds({ onBack }: { onBack: () => void }) {
           <p className="mt-1 text-[12px] text-muted">
             {article.feedTitle} · {published(article.publishedAt, i18n.language)}
           </p>
+          <button
+            type="button"
+            onClick={() => void openExternal(article.url)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              void copyText(article.url).then(
+                () => toast(t("feeds.linkCopied"), "success"),
+                () => undefined,
+              );
+            }}
+            className="mt-1 block max-w-full truncate text-left text-[12px] text-pink-ink underline decoration-dotted"
+          >
+            {article.url.replace(/^https?:\/\//, "")}
+          </button>
           <div
             className="article-body mt-3 text-[15px] leading-[1.7]"
             dangerouslySetInnerHTML={{ __html: quotableHtml(article.html, { foreign: true }) }}

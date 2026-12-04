@@ -6,6 +6,7 @@ import { toast } from "@/state/toasts";
 import { useEffect, useMemo, useState } from "react";
 import type { FeedEntry } from "@/backend/types";
 import { useT } from "@/i18n";
+import { openExternal } from "@/lib/platform";
 import { quotableHtml } from "@/lib/safeHtml";
 import { useUi } from "@/state/ui";
 import { ago, published } from "./format";
@@ -167,6 +168,23 @@ export function FeedsView() {
                   {article?.author ? <span>· {article.author}</span> : null}
                   {article ? <span>· {published(article.publishedAt, i18n.language)}</span> : null}
                 </p>
+                {article && (
+                  <button
+                    type="button"
+                    title={t("feeds.openOriginal")}
+                    onClick={() => void openExternal(article.url)}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      void copyText(article.url).then(
+                        () => toast(t("feeds.linkCopied"), "success"),
+                        () => undefined,
+                      );
+                    }}
+                    className="mt-1 block max-w-full truncate text-left text-[12px] text-pink-ink underline decoration-dotted hover:decoration-solid focus-visible:outline-none"
+                  >
+                    {article.url.replace(/^https?:\/\//, "")}
+                  </button>
+                )}
               </div>
               <IconButton
                 icon={ICONS.summary}
