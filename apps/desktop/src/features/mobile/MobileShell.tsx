@@ -30,6 +30,7 @@ import { LazyShipments } from "../shell/LazyShipments";
 import { SECTIONS, useAvailableSections } from "../shell/AppSwitch";
 import { MobileList } from "./MobileList";
 import { MobileMailboxes } from "./MobileMailboxes";
+import { MobileFeeds } from "../feeds/MobileFeeds";
 import { MobileReader } from "./MobileReader";
 import { MobileSettings } from "./MobileSettings";
 
@@ -152,6 +153,8 @@ export function MobileShell() {
   useBackLayer(selectedThreadId !== null, () => selectThread(null));
   useBackLayer(addAccountOpen, () => useUi.getState().setAddAccountOpen(false));
   useBackLayer(accountsOpen, () => setAccountsOpen(false));
+  const feedView = useUi((s) => s.feedView);
+  const selectFeedView = useUi((s) => s.selectFeedView);
   useBackLayer(tab === "mail" && listOpen && selectedThreadId === null && !searching, () => setListOpen(false));
 
   useEffect(() => {
@@ -224,6 +227,8 @@ export function MobileShell() {
         <LazyContacts />
       ) : tab === "shipments" ? (
         <LazyShipments />
+      ) : feedView ? (
+        <MobileFeeds onBack={() => selectFeedView(null)} />
       ) : (
         <>
           {listOpen ? (

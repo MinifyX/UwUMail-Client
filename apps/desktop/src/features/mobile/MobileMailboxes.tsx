@@ -1,4 +1,4 @@
-import { Badge, GroupedList, ListRow, ListSection, Screen, type MobilePlatform } from "@uwusuite/design";
+import { Badge, GroupedList, ListRow, ListSection, Screen, type MobilePlatform, ICONS } from "@uwusuite/design";
 import type { ReactNode } from "react";
 import type { MailboxView } from "@/backend/types";
 import { useT } from "@/i18n";
@@ -8,6 +8,7 @@ import { useFolders, useVisibleAccounts } from "@/lib/queries";
 import { topLevel, useUnifiedTally } from "@/state/arrangement";
 import { useSettings } from "@/state/settings";
 import { useUi } from "@/state/ui";
+import { useFeedAccount } from "../feeds/useFeeds";
 import { LabelDot, labelView } from "../labels/LabelNav";
 import { useLabelCounts, useLabelDirectory } from "../labels/useLabels";
 import { buildFolderTree, countsUnread, type FolderNode } from "../mail/folderTree";
@@ -44,6 +45,8 @@ export function MobileMailboxes({
   const { entries } = useLabelDirectory();
   const { data: labelCounts = [] } = useLabelCounts(entries);
   const setAddAccountOpen = useUi((s) => s.setAddAccountOpen);
+  const selectFeedView = useUi((s) => s.selectFeedView);
+  const { account: feedAccount } = useFeedAccount();
 
   const folders = allFolders.filter((f) => accounts.some((account) => account.id === f.accountId));
   const unreadInboxes = folders
@@ -59,6 +62,16 @@ export function MobileMailboxes({
         <WorkspaceSwitch size="lg" />
       </div>
       <GroupedList platform={platform} className="pb-32">
+        {feedAccount && (
+          <ListSection header="Miniflux">
+            <ListRow
+              icon={ICONS.feed}
+              title={`${feedAccount.name}`}
+              trailing={count(feedAccount.unread)}
+              onClick={() => selectFeedView({ kind: "all" })}
+            />
+          </ListSection>
+        )}
         <ListSection header={accounts.length > 1 ? t("nav.unified") : undefined}>
           {UNIFIED_ROLES.map((role) => (
             <ListRow
