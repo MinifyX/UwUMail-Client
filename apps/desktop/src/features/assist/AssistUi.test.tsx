@@ -29,6 +29,7 @@ import { AssistForAccount, AssistScopeProvider } from "./useAssist";
 import { LabelSettings } from "./settings/LabelSettings";
 import { ProviderSettings } from "./settings/ProviderSettings";
 import { SpamCheckCard } from "./SpamCheckCard";
+import { SummaryCard } from "./SummaryCard";
 
 const OPTIONS: AssistOptions = {
   features: { compose: true, summarize: true, spamCheck: true, extractEvents: true, autoLabels: true },
@@ -145,6 +146,10 @@ const fake = {
       },
     },
   })),
+  assistSummarize: vi.fn(async (_args: unknown, handlers: AssistStreamHandlers) => {
+    handlers.onDelta?.("Ein Fest im Park.");
+    return { ...ANSWER, summary: "Ein Fest im Park." };
+  }),
   markSpam: vi.fn(async () => []),
 };
 
@@ -251,6 +256,17 @@ describe("the assistant's UI", () => {
     expect(props.onReplace).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Replace my text" }));
     expect(props.onReplace).toHaveBeenCalledWith("Hi Leni, Friday works for me.");
+  });
+
+  it("copies a finished summary word for word", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderWith(<SummaryCard kind="mail" id="e1" />);
+    await screen.findByText("Ein Fest im Park.");
+    fireEvent.click(screen.getByRole("button", { name: "Copy summary" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Ein Fest im Park."));
+    await waitFor(() => expect(useToasts.getState().toasts.map((toast) => toast.message)).toContain("Summary copied"));
+    expect(fake.assistSummarize).toHaveBeenCalledWith({ emailId: "e1", language: "en" }, expect.anything());
   });
 
   it("translates the mail being answered when the draft is still empty", async () => {

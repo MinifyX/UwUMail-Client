@@ -5,6 +5,8 @@ import { backend } from "@/backend/backend";
 import { withAiConsent } from "./consent";
 import { useT } from "@/i18n";
 import { Caret, Thinking } from "./ComposeAssist";
+import { copyText } from "@/lib/clipboard";
+import { toast } from "@/state/toasts";
 import { mailKey, summaryParts, threadKey, useAssistReader } from "./readerState";
 import { assistErrorDetail, assistErrorText, providerLabel, useAssistSettings, useAssistStream } from "./useAssist";
 
@@ -60,6 +62,11 @@ export function SummaryCard({ kind, id, count }: SummaryCardProps) {
   const answer = fresh ? state.answer : (saved?.answer ?? null);
   const working = state.status === "working";
   const { lead, points } = summaryParts(text);
+  const copy = () =>
+    void copyText(text).then(
+      () => toast(t("assist.summary.copied"), "success"),
+      () => undefined,
+    );
   const used = answer ?? (working ? settings?.effective.summarize : null);
 
   return (
@@ -88,6 +95,9 @@ export function SummaryCard({ kind, id, count }: SummaryCardProps) {
           <span className="hidden min-w-0 truncate text-[11.5px] font-semibold text-muted sm:inline">
             {providerLabel(used)}
           </span>
+        )}
+        {!working && text.trim() !== "" && (
+          <IconButton icon={ICONS.copy} size="sm" label={t("assist.summary.copy")} onClick={copy} />
         )}
         {working ? (
           <IconButton icon={ICONS.stop} size="sm" label={t("assist.stop")} onClick={stop} />

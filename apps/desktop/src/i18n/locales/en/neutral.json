@@ -1612,6 +1612,8 @@
       "summarizeThread": "Summarize conversation",
       "summarizeLatest": "Summarize latest mail",
       "again": "Summarize again",
+      "copy": "Copy summary",
+      "copied": "Summary copied",
       "close": "Close summary"
     },
     "reader": {

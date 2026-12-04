@@ -1612,6 +1612,8 @@
       "summarizeThread": "Unterhaltung zusammenfassen",
       "summarizeLatest": "Neueste Mail zusammenfassen",
       "again": "Neu zusammenfassen",
+      "copy": "Zusammenfassung kopieren",
+      "copied": "Zusammenfassung kopiert",
       "close": "Zusammenfassung schließen"
     },
     "reader": {

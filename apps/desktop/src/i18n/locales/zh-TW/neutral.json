@@ -1612,6 +1612,8 @@
       "summarizeThread": "總結對話",
       "summarizeLatest": "總結最新郵件",
       "again": "重新總結",
+      "copy": "複製摘要",
+      "copied": "摘要已複製",
       "close": "關閉摘要"
     },
     "reader": {

@@ -1612,6 +1612,8 @@
       "summarizeThread": "总结对话",
       "summarizeLatest": "总结最新邮件",
       "again": "重新总结",
+      "copy": "复制摘要",
+      "copied": "摘要已复制",
       "close": "关闭摘要"
     },
     "reader": {
