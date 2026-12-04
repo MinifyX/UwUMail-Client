@@ -932,12 +932,21 @@ impl Engine {
         Ok((prompt, want_subject))
     }
 
+    /// An article belongs to no mailbox, so the AI of one never goes through a server: it asks the
+    /// provider set up on this device, with the same question about sending text away that the mail
+    /// features ask.
+    fn feed_device_ready(&self, feature: Feature) -> Result<()> {
+        let Some(effective) = self.device().effective(feature)? else {
+            return Err(Error::assist("assistUnavailable", "No AI provider is set up on this device."));
+        };
+        consent::require(&self.inner.store, consent::for_provider(&effective.provider))?;
+        Ok(())
+    }
+
     /// A summary of one article of the feeds, from this device's provider: the article is not a
     /// mail, so a server that summarizes mailboxes has nothing to work with here.
     pub async fn feed_assist_summary(&self, account_id: &str, entry_id: i64, language: Option<&str>) -> Result<Value> {
-        if !matches!(self.send_target(account_id, Feature::Summarize).await?, Target::Device) {
-            return Err(Error::not_supported("Summarizing an article needs an AI provider on this device."));
-        }
+        self.feed_device_ready(Feature::Summarize)?;
         let entry = self
             .inner
             .store
@@ -965,9 +974,7 @@ impl Engine {
 
     /// An article translated, from this device's provider: the same words, in another language.
     pub async fn feed_assist_translate(&self, account_id: &str, entry_id: i64, target_language: &str) -> Result<Value> {
-        if !matches!(self.send_target(account_id, Feature::Compose).await?, Target::Device) {
-            return Err(Error::not_supported("Translating an article needs an AI provider on this device."));
-        }
+        self.feed_device_ready(Feature::Compose)?;
         let entry = self
             .inner
             .store
