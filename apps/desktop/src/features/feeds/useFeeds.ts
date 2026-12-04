@@ -122,3 +122,6 @@ export function feedViewTitle(view: FeedView): string {
 export function articleTitle(article: FeedArticle | undefined): string {
   return article?.title ?? "";
 }
+
+// The lists here read from the local cache first: the engine fetches a page for the opened view
+// when it holds fewer articles than the server counts.
