@@ -457,11 +457,29 @@ async fn update_emails(client: &Client, remote_ids: &[String], patch: Value) -> 
                 json!({ "accountId": client.account_id(), "update": jmap::patch_all(&chunk, &patch) }),
             )])
             .await?;
-        if let Some(error) = jmap::set_errors(responses.get(0, "Email/set")?) {
+        let answer = responses.get(0, "Email/set")?;
+        if let Some(error) = jmap::set_errors(answer) {
             return Err(error.into());
+        }
+        // A server that silently drops the ids it doesn't know (a mail deleted elsewhere) would
+        // let us report a move that never happened, and the row would stay where it is for good.
+        if let Some(missing) = unanswered(answer, &chunk) {
+            tracing::debug!("The server doesn't know the mail {missing} any more");
+            return Err(Error::not_found("The mail no longer exists on the server."));
         }
     }
     Ok(())
+}
+
+/// The id a set call left unanswered. RFC 8621 wants every id of a call in `updated` or
+/// `notUpdated`; one that appears in neither is a mail the server no longer has.
+fn unanswered<'a>(answer: &Value, ids: &'a [String]) -> Option<&'a str> {
+    let answered: std::collections::HashSet<&str> = ["updated", "notUpdated"]
+        .iter()
+        .filter_map(|key| answer.get(*key)?.as_object())
+        .flat_map(|updated| updated.keys().map(String::as_str))
+        .collect();
+    ids.iter().map(String::as_str).find(|id| !answered.contains(id))
 }
 
 /// Whether a JMAP keyword may be sent: RFC 8621's keyword characters (an IMAP atom), 1 to 255 of them.
@@ -1045,5 +1063,20 @@ mod tests {
             assert!(!is_keyword(bad), "{bad:?}");
         }
         assert_eq!(pointer_segment("a/b~c"), "a~1b~0c");
+    }
+
+    #[test]
+    fn a_mail_the_server_does_not_answer_for_is_gone() {
+        let ids = || vec!["a".to_string(), "b".to_string()];
+        let answer = json!({ "updated": { "a": null, "b": null } });
+        assert_eq!(unanswered(&answer, &ids()), None, "every id answered");
+        // A server that quietly drops an id it doesn't know.
+        let answer = json!({ "updated": { "a": null } });
+        assert_eq!(unanswered(&answer, &ids()), Some("b"));
+        // `notUpdated` counts as an answer here; its error is the caller's to report.
+        let answer = json!({ "updated": { "a": null }, "notUpdated": { "b": { "type": "notFound" } } });
+        assert_eq!(unanswered(&answer, &ids()), None);
+        // Nothing at all: the whole call was ignored.
+        assert_eq!(unanswered(&json!({}), &ids()), Some("a"));
     }
 }
