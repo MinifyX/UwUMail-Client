@@ -23,11 +23,48 @@ import { useUpdateSettings } from "@/lib/queries";
 import { useApplyTheme } from "@/lib/theme";
 import { useSettings } from "@/state/settings";
 
+/** How much bigger or smaller the page is drawn; a phone has no shortcut for it. */
+const ZOOM_KEY = "uumail.zoom";
+
+/** Ctrl/Cmd with `+`, `-` or `0`: the whole page zooms, as in a browser, and stays so. */
+function useZoomKeys() {
+  useEffect(() => {
+    const apply = (zoom: number) => {
+      document.documentElement.style.zoom = String(zoom);
+      try {
+        localStorage.setItem(ZOOM_KEY, String(zoom));
+      } catch {
+        // A web view that refuses storage still zooms, it just forgets when the app closes.
+      }
+    };
+    const saved = Number(localStorage.getItem(ZOOM_KEY));
+    if (Number.isFinite(saved) && saved >= 0.6 && saved <= 2) apply(saved);
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const current = Number(localStorage.getItem(ZOOM_KEY)) || 1;
+      const next =
+        event.key === "+" || event.key === "="
+          ? Math.min(2, Math.round((current + 0.1) * 10) / 10)
+          : event.key === "-"
+            ? Math.max(0.6, Math.round((current - 0.1) * 10) / 10)
+            : event.key === "0"
+              ? 1
+              : null;
+      if (next === null) return;
+      event.preventDefault();
+      apply(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
 export function App() {
   const onboarded = useSettings((s) => s.onboarded);
   const language = useSettings((s) => s.language);
   useApplyTheme();
   useApplySiaoULevel();
+  useZoomKeys();
   useMobileBridge();
   useUpdateSettings();
   useMacLifecycle();

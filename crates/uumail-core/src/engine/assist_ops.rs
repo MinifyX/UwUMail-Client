@@ -952,18 +952,11 @@ impl Engine {
             .store
             .feed_entry(account_id, entry_id)?
             .ok_or_else(|| Error::not_found("This article is no longer kept here."))?;
-        let text = plain_text_of(entry.content_html.as_deref().unwrap_or(&entry.summary));
-        let mail = MailText {
-            subject: entry.title.clone(),
-            from: vec![Address { name: Some(entry.feed_title.clone()), email: String::new() }],
-            to: Vec::new(),
-            cc: Vec::new(),
-            date: entry.published_at,
-            text: text.chars().take(mail::MAX_MAIL_CHARS).collect(),
-            links: Vec::new(),
-            headers: Vec::new(),
-        };
-        let prompt = prompts::summarize(std::slice::from_ref(&mail), language);
+        let text: String = plain_text_of(entry.content_html.as_deref().unwrap_or(&entry.summary))
+            .chars()
+            .take(mail::MAX_MAIL_CHARS)
+            .collect();
+        let prompt = prompts::summarize_article(&entry.title, &text, language);
         let typical = estimate::output_tokens(estimate::Answer::Summary { mails: 1 }, &prompt);
         let (answer, effective) =
             self.device().ask(self.assist_http()?, Feature::Summarize, &prompt, typical, None).await?;
@@ -2373,17 +2366,55 @@ fn prompt_label(label: &Label) -> prompts::PromptLabel {
 /// mails it reads.
 /// An article's HTML as plain text, for a prompt: tags dropped, spaces collapsed.
 fn plain_text_of(html: &str) -> String {
-    let mut text = String::with_capacity(html.len().min(4000));
+    // Blocks keep their breaks: a translation or a summary of one blob reads badly, and the model
+    // is asked to keep the lines it is given.
+    let mut text = String::with_capacity(html.len().min(8000));
+    let mut tag = String::new();
     let mut in_tag = false;
     for character in html.chars() {
         match character {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            character if !in_tag => text.push(character),
-            _ => {}
+            '<' => {
+                in_tag = true;
+                tag.clear();
+            }
+            '>' => {
+                in_tag = false;
+                let name =
+                    tag.trim_start_matches('/').split_whitespace().next().unwrap_or_default().to_ascii_lowercase();
+                if matches!(
+                    name.as_str(),
+                    "p" | "br"
+                        | "div"
+                        | "li"
+                        | "ul"
+                        | "ol"
+                        | "tr"
+                        | "h1"
+                        | "h2"
+                        | "h3"
+                        | "h4"
+                        | "blockquote"
+                        | "pre"
+                        | "section"
+                        | "article"
+                ) {
+                    text.push('\n');
+                }
+            }
+            character if in_tag => tag.push(character),
+            character => text.push(character),
         }
     }
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+    let unescaped = text
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'");
+    let lines: Vec<String> =
+        unescaped.lines().map(|line| line.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
+    lines.join("\n").trim().to_string()
 }
 
 /// The answer a compose request expects: a new mail, or the draft changed.

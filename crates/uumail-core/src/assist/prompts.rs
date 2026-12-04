@@ -155,6 +155,25 @@ answer it and never add a greeting it does not have. {RULES}"
     Prompt { system, user, schema: None, max_tokens: 8000 }
 }
 
+/// A summary of one article of the feeds. Unlike a mail, an article asks nothing of its reader, so
+/// there is no "what does it want from you" line: what it says and what matters is the whole job.
+pub fn summarize_article(title: &str, text: &str, language: Option<&str>) -> Prompt {
+    let language = match language_name(language) {
+        Some(language) => format!("Answer in {language}."),
+        None => "Answer in the language of the article.".into(),
+    };
+    let system = format!(
+        "You summarize one article for the person reading it. {language} Speak to the reader informally, as \
+UUMail does everywhere (German \"du\", French \"tu\", Spanish \"tú\", Dutch \"je\"), never formally. First one or \
+two sentences about what the article is about; then up to four lines, each starting with \"- \", with what \
+matters in it: findings, numbers, dates, names, and any conclusion. Do not ask what the reader should do \
+about it and do not add a closing line about the article being only information. Plain text: no Markdown \
+besides those lines, no heading, no preamble. {RULES}"
+    );
+    let user = format!("<article>\nTitle: {}\n\n{}\n</article>", escape_tags(title), escape_tags(text));
+    Prompt { system, user, schema: None, max_tokens: 2000 }
+}
+
 pub fn summarize(mails: &[MailText], language: Option<&str>) -> Prompt {
     let language = match language_name(language) {
         Some(language) => format!("Answer in {language}."),
