@@ -2863,6 +2863,7 @@
     "hideEmpty": "Hide feeds without unread",
     "backToList": "Back to the list",
     "backToSubscriptions": "Back to the subscriptions",
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "markCategoryRead": "Mark category as read"
   }
 }

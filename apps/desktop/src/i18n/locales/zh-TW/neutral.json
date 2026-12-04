@@ -2863,6 +2863,7 @@
     "hideEmpty": "隱藏沒有未讀的源",
     "backToList": "回到列表",
     "backToSubscriptions": "回到訂閱列表",
-    "loadMore": "載入更多"
+    "loadMore": "載入更多",
+    "markCategoryRead": "把整個分類標為已讀"
   }
 }

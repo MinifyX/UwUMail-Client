@@ -3,7 +3,7 @@ import { Icon, ICONS, type IconProps } from "@uwusuite/design";
 import { useState } from "react";
 import { useT } from "@/i18n";
 import { useUi } from "@/state/ui";
-import { useFeedAccount, useFeedTree } from "./useFeeds";
+import { useFeedAccount, useFeedActions, useFeedTree } from "./useFeeds";
 
 /** The head of the column: back to mail, what this list is, and where it lives. */
 function Header({
@@ -60,6 +60,7 @@ function Line({
   level,
   title,
   onClick,
+  onContextMenu,
   trailing,
 }: {
   label: string;
@@ -69,6 +70,8 @@ function Line({
   level: 0 | 1 | 2;
   title?: string;
   onClick: () => void;
+  /** Right-click: mark this feed or category read. */
+  onContextMenu?: (event: React.MouseEvent) => void;
   /** The chevron of a category, which opens it without choosing it. */
   trailing?: React.ReactNode;
 }) {
@@ -82,6 +85,7 @@ function Line({
       <button
         type="button"
         onClick={onClick}
+        onContextMenu={onContextMenu}
         title={title}
         aria-current={active ? "page" : undefined}
         className={clsx(
@@ -126,6 +130,16 @@ export function FeedNav() {
   const [closed, setClosed] = useState<Set<number>>(new Set());
   // A long list of feeds with nothing new is noise: they are hidden unless asked for.
   const [hideEmpty, setHideEmpty] = useState(true);
+  // Right-click on a feed or a category: mark everything in it read.
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    feedId?: number;
+    categoryId?: number;
+    label: string;
+    count: number;
+  } | null>(null);
+  const { markAll } = useFeedActions();
 
   if (!account) {
     return (
@@ -239,8 +253,50 @@ export function FeedNav() {
           active={view?.kind === "feed" && view.id === feed.id}
           title={feed.error ? t("feeds.feedError", { error: feed.error }) : (feed.siteUrl ?? feed.feedUrl)}
           onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: null })}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenu({
+              x: event.clientX,
+              y: event.clientY,
+              feedId: feed.id,
+              label: t("feeds.markAllRead"),
+              count: feed.unread,
+            });
+          }}
         />
       ))}
+      {menu && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setMenu(null)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setMenu(null);
+            }}
+          />
+          <div
+            className="fixed z-50 min-w-[220px] rounded-xl border border-hairline bg-surface p-1 shadow-float"
+            style={{ left: Math.min(menu.x, window.innerWidth - 240), top: Math.min(menu.y, window.innerHeight - 80) }}
+            role="menu"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-[13px] hover:bg-pink-tint focus-visible:outline-none"
+              onClick={() => {
+                setMenu(null);
+                if (menu.count === 0) return;
+                if (!window.confirm(t("feeds.markAllConfirm", { count: menu.count, view: menu.label }))) return;
+                markAll.mutate({ accountId: account.id, feedId: menu.feedId, categoryId: menu.categoryId });
+              }}
+            >
+              <Icon icon={ICONS.done} size="sm" className="text-muted" />
+              {menu.label}
+            </button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

@@ -23,30 +23,34 @@ import { useUpdateSettings } from "@/lib/queries";
 import { useApplyTheme } from "@/lib/theme";
 import { useSettings } from "@/state/settings";
 
-/** How much bigger or smaller the page is drawn; a phone has no shortcut for it. */
-const ZOOM_KEY = "uumail.zoom";
+/** How large reading text is drawn; a phone has no shortcut for it. */
+const ZOOM_KEY = "uumail.textScale";
 
-/** Ctrl/Cmd with `+`, `-` or `0`: the whole page zooms, as in a browser, and stays so. */
-function useZoomKeys() {
+/**
+ * Ctrl/Cmd with `+`, `-` or `0`: the text of what is being read grows or shrinks, not the window.
+ * Rail, sidebars and lists keep their size — a reader wants bigger words, not a bigger app.
+ */
+function useTextScaleKeys() {
   useEffect(() => {
-    const apply = (zoom: number) => {
-      document.documentElement.style.zoom = String(zoom);
+    const apply = (scale: number) => {
+      document.documentElement.style.setProperty("--text-scale", String(scale));
       try {
-        localStorage.setItem(ZOOM_KEY, String(zoom));
+        localStorage.setItem(ZOOM_KEY, String(scale));
       } catch {
-        // A web view that refuses storage still zooms, it just forgets when the app closes.
+        // A web view that refuses storage still scales, it just forgets when the app closes.
       }
     };
     const saved = Number(localStorage.getItem(ZOOM_KEY));
-    if (Number.isFinite(saved) && saved >= 0.6 && saved <= 2) apply(saved);
+    if (Number.isFinite(saved) && saved >= 0.8 && saved <= 2) apply(saved);
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey)) return;
       const current = Number(localStorage.getItem(ZOOM_KEY)) || 1;
+      const step = (by: number) => Math.min(2, Math.max(0.8, Math.round(by * 10) / 10));
       const next =
         event.key === "+" || event.key === "="
-          ? Math.min(2, Math.round((current + 0.1) * 10) / 10)
+          ? step(current + 0.1)
           : event.key === "-"
-            ? Math.max(0.6, Math.round((current - 0.1) * 10) / 10)
+            ? step(current - 0.1)
             : event.key === "0"
               ? 1
               : null;
@@ -64,7 +68,7 @@ export function App() {
   const language = useSettings((s) => s.language);
   useApplyTheme();
   useApplySiaoULevel();
-  useZoomKeys();
+  useTextScaleKeys();
   useMobileBridge();
   useUpdateSettings();
   useMacLifecycle();

@@ -2863,6 +2863,7 @@
     "hideEmpty": "Feeds ohne Ungelesenes ausblenden",
     "backToList": "Zurück zur Liste",
     "backToSubscriptions": "Zurück zu den Abos",
-    "loadMore": "Mehr laden"
+    "loadMore": "Mehr laden",
+    "markCategoryRead": "Ganze Kategorie als gelesen"
   }
 }

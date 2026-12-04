@@ -46,3 +46,8 @@ body {
     }
   }
 }
+
+/* Ctrl/Cmd +/-: reading text grows, the rest of the window stays as it is. */
+.article-body {
+  font-size: calc(1em * var(--text-scale, 1));
+}
