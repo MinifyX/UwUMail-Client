@@ -11,13 +11,13 @@ const inbox: Folder = {
   name: "Inbox",
   path: "Inbox",
   role: "inbox",
-  delimiter: "/",
+  parentId: null,
   selectable: true,
   unread: 0,
   total: 1,
-} as Folder;
+};
 
-const trash: Folder = { ...inbox, id: "acc:trash", name: "Trash", path: "Trash", role: "trash" } as Folder;
+const trash: Folder = { ...inbox, id: "acc:trash", name: "Trash", path: "Trash", role: "trash" };
 
 const message = {
   id: "e1",
