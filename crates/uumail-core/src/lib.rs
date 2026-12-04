@@ -13,6 +13,7 @@ pub mod cloud;
 pub mod contacts;
 pub mod engine;
 pub mod error;
+pub mod feeds;
 pub mod folders;
 pub mod image_size;
 pub mod imap;
