@@ -1577,6 +1577,7 @@
       "scopeNew": "Describe what the mail should say. Nothing goes into your draft until you insert it.",
       "scopeReply": "The mail you're answering is used as context. Nothing goes into your draft until you insert it.",
       "scopeSelection": "Works on the text you marked.",
+      "scopeMail": "Works on the mail you're answering, quoted history left out.",
       "scopeOwn": "Works on your own text, without signature and quoted mail.",
       "nothingToRewrite": "There's no text to work on yet. Write something first, or mark a passage.",
       "tooLong_one": "The text is too long for the assistant (at most {{count}} character). Mark a shorter passage.",

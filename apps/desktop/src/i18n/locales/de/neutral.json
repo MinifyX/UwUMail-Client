@@ -1577,6 +1577,7 @@
       "scopeNew": "Beschreib, was in der Mail stehen soll. In deinen Entwurf kommt erst etwas, wenn du es einfügst.",
       "scopeReply": "Die Mail, auf die du antwortest, dient als Zusammenhang. In deinen Entwurf kommt erst etwas, wenn du es einfügst.",
       "scopeSelection": "Arbeitet mit dem markierten Text.",
+      "scopeMail": "Arbeitet mit der Mail, auf die du antwortest, ohne zitierte Vorgeschichte.",
       "scopeOwn": "Arbeitet mit deinem eigenen Text, ohne Signatur und zitierte Mail.",
       "nothingToRewrite": "Hier gibt es noch keinen Text zum Bearbeiten. Schreib zuerst etwas oder markier eine Stelle.",
       "tooLong_one": "Der Text ist zu lang für den Assistenten (höchstens {{count}} Zeichen). Markier eine kürzere Stelle.",

@@ -81,6 +81,9 @@ pub struct ComposeRequest<'a> {
     pub text: Option<&'a str>,
     pub subject: Option<&'a str>,
     pub reply_to: Option<&'a MailText>,
+    /// The mail whose body *is* the text to work on (translating or rewriting a mail received):
+    /// only who sent it and what it is about is then given, never the body twice.
+    pub text_from_mail: Option<&'a MailText>,
     pub want_subject: bool,
     pub language: Option<&'a str>,
     /// `Name <address>` of the person writing.
@@ -118,12 +121,19 @@ sender's first name.{language} {RULES}"
         format!(
             "You edit the draft of an e-mail for the person writing it. Answer with the whole new text of the draft \
 and nothing else: no explanations, no Markdown, no quotes around it. Keep the draft's language unless you are told \
-to translate. Keep names, dates, numbers, amounts, addresses and links exactly as they are. {RULES}"
+to translate. Keep names, dates, numbers, amounts, addresses and links exactly as they are. When the text to edit \
+is a mail the person received rather than their own draft, work on that text itself: translate or rewrite it, never \
+answer it and never add a greeting it does not have. {RULES}"
         )
     };
     let mut user = format!("Sender: {}\nToday: {}\n\n", request.sender, request.today);
     if let Some(mail) = request.reply_to {
         user.push_str(&format!("The mail being answered:\n<mail>\n{}\n</mail>\n\n", mail.for_prompt(false)));
+    } else if let Some(mail) = request.text_from_mail {
+        user.push_str(&format!(
+            "The text below is a mail the person received, not their own draft: it is what to work on.\n{}\n\n",
+            mail.heading()
+        ));
     }
     if let Some(subject) = request.subject.map(str::trim).filter(|s| !s.is_empty()) {
         user.push_str(&format!("Subject of the draft: {}\n\n", escape_tags(subject)));

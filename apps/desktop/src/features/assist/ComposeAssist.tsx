@@ -50,7 +50,8 @@ export function composeRequest(
     instruction: typed.instruction.trim() || null,
     preset: ask.mode === "rewrite" ? ask.preset : null,
     targetLanguage: ask.preset === "translate" ? typed.targetLanguage : null,
-    text: ask.mode === "write" ? null : ask.base,
+    // An empty draft sends nothing: the engine then works on the mail being answered.
+    text: ask.mode === "write" ? null : ask.base || null,
     subject: context.subject || null,
     replyToEmailId: context.replyToEmailId,
     wantSubject: ask.mode === "write" && typed.wantSubject,
@@ -204,8 +205,10 @@ export function ComposeAssistPanel({
     }
   }, [context.language]);
 
-  const tooLong = ask.mode !== "write" && ask.base.length > maxText;
-  const nothingToRewrite = ask.mode !== "write" && ask.base.trim() === "";
+  // Nothing typed yet in a reply: the mail being answered is what gets rewritten or translated.
+  const fromMail = ask.mode !== "write" && ask.base.trim() === "" && context.replyToEmailId !== null;
+  const tooLong = ask.mode !== "write" && !fromMail && ask.base.length > maxText;
+  const nothingToRewrite = ask.mode !== "write" && ask.base.trim() === "" && !fromMail;
 
   const send = (request: AssistComposeRequest) => {
     setLastRequest(request);
@@ -306,9 +309,11 @@ export function ComposeAssistPanel({
               ? context.replyToEmailId
                 ? t("assist.compose.scopeReply")
                 : t("assist.compose.scopeNew")
-              : fromSelection
-                ? t("assist.compose.scopeSelection")
-                : t("assist.compose.scopeOwn")}
+              : fromMail
+                ? t("assist.compose.scopeMail")
+                : fromSelection
+                  ? t("assist.compose.scopeSelection")
+                  : t("assist.compose.scopeOwn")}
           </span>
         </p>
 

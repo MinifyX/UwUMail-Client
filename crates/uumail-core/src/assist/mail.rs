@@ -145,6 +145,17 @@ impl MailText {
         out
     }
 
+    /// Who sent it, when, and what it is about, without the body: for a prompt whose text *is*
+    /// this mail's body.
+    pub fn heading(&self) -> String {
+        format!(
+            "From: {}\nDate: {}\nSubject: {}",
+            escape_tags(&addresses(&self.from)),
+            date_text(self.date),
+            escape_tags(&one_line(&self.subject))
+        )
+    }
+
     /// All the mail's text a model's quote may come from.
     pub fn searchable(&self) -> String {
         format!("{}\n{}\n{}", self.subject, self.text, self.links.join("\n"))

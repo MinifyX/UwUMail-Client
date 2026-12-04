@@ -253,6 +253,26 @@ describe("the assistant's UI", () => {
     expect(props.onReplace).toHaveBeenCalledWith("Hi Leni, Friday works for me.");
   });
 
+  it("translates the mail being answered when the draft is still empty", async () => {
+    compose = async (_request, handlers) => {
+      handlers.onDelta?.("We celebrate in the park.");
+      return { ...ANSWER, text: "We celebrate in the park.", subject: null };
+    };
+    panel({ kind: "rewrite", preset: "translate" }, { context: { ...CONTEXT, source: { scope: "own", text: "" } } });
+    // No draft yet: no complaint, the mail itself is what gets translated.
+    expect(screen.queryByText(/no text to work on/)).toBeNull();
+    expect(screen.getByText(/mail you're answering, quoted history left out/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Translate" }));
+    await screen.findByText("We celebrate in the park.");
+    expect(fake.assistCompose.mock.calls[0]![1]).toMatchObject({
+      mode: "rewrite",
+      preset: "translate",
+      text: null,
+      replyToEmailId: "e1",
+      targetLanguage: "de",
+    });
+  });
+
   it("writes from an instruction with a subject proposal", async () => {
     compose = async (_request, handlers) => {
       handlers.onSubject?.("Friday lunch");

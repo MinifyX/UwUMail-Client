@@ -889,8 +889,13 @@ impl Engine {
             return Err(Error::assist("invalidArguments", "Unknown way of writing."));
         }
         let instruction = text_arg(request, "instruction");
-        let text = request.get("text").and_then(Value::as_str).filter(|t| !t.trim().is_empty());
+        let draft = request.get("text").and_then(Value::as_str).filter(|t| !t.trim().is_empty());
         let preset = text_arg(request, "preset");
+        let reply_to = self.device_reply_mail(request, download).await;
+        // With no draft to work on, a rewrite or a translation works on the mail being answered:
+        // its text is cleaned of quoted history already, and its body is not given twice.
+        let from_mail = reply_to.as_ref().filter(|mail| !mail.text.trim().is_empty() && draft.is_none());
+        let text = draft.or_else(|| from_mail.map(|mail| mail.text.as_str()));
         if instruction.is_some_and(|i| i.chars().count() > local::MAX_INSTRUCTION_CHARS)
             || text.is_some_and(|t| t.chars().count() > local::MAX_TEXT_CHARS)
         {
@@ -906,7 +911,6 @@ impl Engine {
             }
             _ => {}
         }
-        let reply_to = self.device_reply_mail(request, download).await;
         let account = self.inner.store.account(account_id)?;
         let sender = mail::addresses(&[sender(&account)]);
         let today = chrono::Utc::now().format("%A, %Y-%m-%d").to_string();
@@ -918,7 +922,8 @@ impl Engine {
             target_language: text_arg(request, "targetLanguage"),
             text,
             subject: text_arg(request, "subject"),
-            reply_to: reply_to.as_ref(),
+            reply_to: reply_to.as_ref().filter(|_| from_mail.is_none()),
+            text_from_mail: from_mail,
             want_subject,
             language: text_arg(request, "language"),
             sender: &sender,
@@ -2917,6 +2922,69 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nWir feiern am 12. September um 18
         let usage = engine.assist_usage(DEVICE_SCOPE, Some(1), None).await.unwrap();
         assert_eq!(usage["days"][0]["reasoningTokens"], 450);
         assert_eq!(usage["today"][0]["tokens"], 5 * (2000 + 100 + 90));
+    }
+
+    /// A reply written with the assistant carries the mail being answered: its text and its
+    /// subject reach the model, so "say yes" knows what it says yes to.
+    #[tokio::test]
+    async fn a_reply_carries_the_mail_being_answered_into_the_prompt() {
+        let (_dir, engine, id) = engine_with_mail();
+        let (base, seen) = fake_model(vec![json!("Klar, ich komme gern.")]).await;
+        let addr = base.trim_start_matches("http://").to_string();
+        engine
+            .assist_create_provider(
+                DEVICE_SCOPE,
+                json!({ "kind": "openaiCompatible", "name": "Test", "baseUrl": format!("http://{addr}/v1"), "model": "gemma" }),
+            )
+            .await
+            .unwrap();
+        let answer = engine
+            .assist_compose(
+                "acc",
+                json!({ "mode": "write", "instruction": "Sag zu", "replyToEmailId": id }),
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        assert!(answer["text"].as_str().unwrap().contains("Klar, ich komme gern."));
+        let requests = seen.lock().unwrap();
+        let prompt = requests[0].to_string();
+        assert!(prompt.contains("Wir feiern am 12. September"), "the mail being answered: {prompt}");
+        assert!(prompt.contains("Sommerfest"), "with its subject: {prompt}");
+    }
+
+    /// A translation asked for with an empty draft translates the mail being answered, and that
+    /// mail's body travels once, as the text to work on.
+    #[tokio::test]
+    async fn an_empty_draft_translates_the_mail_being_answered() {
+        let (_dir, engine, id) = engine_with_mail();
+        let (base, seen) = fake_model(vec![json!("We celebrate on 12 September at 6 pm in the park.")]).await;
+        let addr = base.trim_start_matches("http://").to_string();
+        engine
+            .assist_create_provider(
+                DEVICE_SCOPE,
+                json!({ "kind": "openaiCompatible", "name": "Test", "baseUrl": format!("http://{addr}/v1"), "model": "gemma" }),
+            )
+            .await
+            .unwrap();
+        let answer = engine
+            .assist_compose(
+                "acc",
+                json!({ "mode": "rewrite", "preset": "translate", "targetLanguage": "en", "text": "",
+                        "replyToEmailId": id, "language": "de" }),
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        assert!(answer["text"].as_str().unwrap().contains("12 September"));
+        let requests = seen.lock().unwrap();
+        let prompt = requests[0].to_string();
+        assert_eq!(prompt.matches("Wir feiern am 12. September").count(), 1, "its body once: {prompt}");
+        assert!(prompt.contains("mail the person received"), "said to be a mail, not a draft: {prompt}");
+        assert!(prompt.contains("Translate the draft into English"), "and what to do: {prompt}");
+        assert!(prompt.contains("Sommerfest"), "with its subject: {prompt}");
     }
 
     #[tokio::test]
