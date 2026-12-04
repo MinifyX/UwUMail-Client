@@ -2865,6 +2865,8 @@
     "backToSubscriptions": "回到订阅列表",
     "loadMore": "加载更多",
     "markCategoryRead": "把整个分类标为已读",
-    "linkCopied": "链接已复制"
+    "linkCopied": "链接已复制",
+    "library": "库",
+    "sources": "订阅源"
   }
 }

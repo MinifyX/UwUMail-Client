@@ -1,5 +1,15 @@
 import clsx from "clsx";
-import { Button, Icon, IconButton, ICONS } from "@uwusuite/design";
+import {
+  Button,
+  GroupedList,
+  Icon,
+  IconButton,
+  ICONS,
+  ListRow,
+  ListSection,
+  Screen,
+  type MobilePlatform,
+} from "@uwusuite/design";
 import { useEffect, useState } from "react";
 import { backend } from "@/backend/backend";
 import type { FeedEntry } from "@/backend/types";
@@ -10,6 +20,7 @@ import { quotableHtml } from "@/lib/safeHtml";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
 import { ago, published } from "./format";
+import { Badge } from "@uwusuite/design";
 import { useFeedAccount, useFeedActions, useFeedArticle, useFeedEntries, useFeedTree, feedViewTitle } from "./useFeeds";
 import { SwipeRow } from "../mobile/SwipeRow";
 
@@ -22,7 +33,7 @@ function when(publishedAt: number, language: string): string {
  * Feeds on a phone: the subscriptions as a full screen, then the articles of the chosen one, then
  * the article itself. Back walks the same way, and marking read refills the list by itself.
  */
-export function MobileFeeds({ onBack }: { onBack: () => void }) {
+export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; onBack: () => void }) {
   const { t, i18n } = useT();
   const { account } = useFeedAccount();
   const view = useUi((s) => s.feedView);
@@ -35,7 +46,8 @@ export function MobileFeeds({ onBack }: { onBack: () => void }) {
   const [openId, setOpenId] = useState<number | null>(null);
   // A page at a time: the end of the list asks for the next one.
   const [limit, setLimit] = useState(100);
-  const [openCategories, setOpenCategories] = useState<Set<number>>(new Set());
+  // Which category is being browsed; a feed is chosen from it, as the reader people know does.
+  const [browsing, setBrowsing] = useState<number | null>(null);
   const effective = view ?? { kind: "all" as const };
   const { data, isPending, refetch } = useFeedEntries(account?.id, effective, {
     search,
@@ -195,72 +207,106 @@ export function MobileFeeds({ onBack }: { onBack: () => void }) {
     );
   }
 
-  // Without a chosen view: the subscriptions, as a screen of their own.
+  // Without a chosen view: the library, then categories that open to their feeds.
   if (!view) {
     const categories = tree?.categories ?? [];
-    const feeds = (tree?.feeds ?? []).filter((feed) => feed.unread > 0);
-    return (
-      <div className="flex h-full flex-col bg-surface">
-        <header className="flex shrink-0 items-center gap-2 border-b border-hairline px-3 py-2">
-          <IconButton icon={ICONS.back} size="sm" label={t("feeds.backToMail")} onClick={onBack} />
-          <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold">Miniflux · {account.name}</h2>
-          <IconButton icon={ICONS.refresh} size="sm" label={t("feeds.sync")} onClick={() => sync.mutate(account.id)} />
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-2">
-          <Row
-            label={t("feeds.all")}
-            count={tree?.unread ?? account.unread}
-            icon={ICONS.allMailboxes}
-            onClick={() => select({ kind: "all" })}
-          />
-          <Row label={t("feeds.starred")} icon={ICONS.favorite} onClick={() => select({ kind: "starred" })} />
-          {categories
-            .filter((category) => category.unread > 0)
-            .map((category) => (
-              <div key={category.id} className="flex flex-col">
-                <Row
-                  label={category.title}
-                  count={category.unread}
-                  icon={openCategories.has(category.id) ? ICONS.collapse : ICONS.expand}
-                  onClick={() =>
-                    setOpenCategories((current) => {
-                      const next = new Set(current);
-                      if (next.has(category.id)) next.delete(category.id);
-                      else next.add(category.id);
-                      return next;
-                    })
-                  }
-                  onOpen={() => select({ kind: "category", id: category.id, title: category.title })}
+    const visibleFeeds = (tree?.feeds ?? []).filter((feed) => feed.unread > 0);
+    const count = (n: number | undefined) => (n ? <Badge count={n} /> : undefined);
+    const category = browsing === null ? null : categories.find((candidate) => candidate.id === browsing);
+    const back = () => (category ? setBrowsing(null) : onBack());
+
+    if (category) {
+      const feeds = visibleFeeds.filter((feed) => feed.categoryId === category.id);
+      return (
+        <Screen
+          title={category.title}
+          platform={platform}
+          leading={<IconButton icon={ICONS.back} size="sm" label={t("feeds.backToSubscriptions")} onClick={back} />}
+        >
+          <GroupedList platform={platform} className="pb-24">
+            <ListSection header={category.title}>
+              {feeds.map((feed) => (
+                <ListRow
+                  key={feed.id}
+                  icon={ICONS.feed}
+                  title={feed.title}
+                  subtitle={feed.error ?? undefined}
+                  trailing={count(feed.unread)}
+                  onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })}
                 />
-                {openCategories.has(category.id) &&
-                  feeds
-                    .filter((feed) => feed.categoryId === category.id)
-                    .map((feed) => (
-                      <Row
-                        key={feed.id}
-                        label={feed.title}
-                        count={feed.unread}
-                        indent
-                        onClick={() =>
-                          select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })
-                        }
-                      />
-                    ))}
-              </div>
-            ))}
-          {feeds
-            .filter((feed) => feed.categoryId === null)
-            .map((feed) => (
-              <Row
-                key={feed.id}
-                label={feed.title}
-                count={feed.unread}
-                indent
-                onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: null })}
-              />
-            ))}
-        </div>
-      </div>
+              ))}
+              {feeds.length === 0 && <ListRow icon={ICONS.info} title={t("feeds.empty")} onClick={() => undefined} />}
+            </ListSection>
+          </GroupedList>
+        </Screen>
+      );
+    }
+
+    const uncategorized = visibleFeeds.filter(
+      (feed) => feed.categoryId === null || !categories.some((candidate) => candidate.id === feed.categoryId),
+    );
+    return (
+      <Screen
+        title={account.name}
+        largeTitle
+        platform={platform}
+        leading={<IconButton icon={ICONS.back} size="sm" label={t("feeds.backToMail")} onClick={onBack} />}
+        trailing={
+          <IconButton icon={ICONS.refresh} size="sm" label={t("feeds.sync")} onClick={() => sync.mutate(account.id)} />
+        }
+      >
+        <GroupedList platform={platform} className="pb-24">
+          <ListSection header={t("feeds.library")}>
+            <ListRow
+              icon={ICONS.allMailboxes}
+              iconTone="pink"
+              title={t("feeds.all")}
+              trailing={count(tree?.unread ?? account.unread)}
+              onClick={() => select({ kind: "all" })}
+            />
+            <ListRow
+              icon={ICONS.favorite}
+              iconTone="pink"
+              title={t("feeds.starred")}
+              onClick={() => select({ kind: "starred" })}
+            />
+          </ListSection>
+          {categories.filter((candidate) => candidate.unread > 0).length > 0 && (
+            <ListSection header={t("feeds.sources")}>
+              {categories
+                .filter((candidate) => candidate.unread > 0)
+                .map((candidate) => (
+                  <ListRow
+                    key={candidate.id}
+                    icon={ICONS.folder}
+                    title={candidate.title}
+                    trailing={
+                      <span className="flex items-center gap-2">
+                        {count(candidate.unread)}
+                        <Icon icon={ICONS.expand} size="sm" className="rotate-90 text-faint" />
+                      </span>
+                    }
+                    onClick={() => setBrowsing(candidate.id)}
+                  />
+                ))}
+            </ListSection>
+          )}
+          {uncategorized.length > 0 && (
+            <ListSection header={t("feeds.uncategorized")}>
+              {uncategorized.map((feed) => (
+                <ListRow
+                  key={feed.id}
+                  icon={ICONS.feed}
+                  title={feed.title}
+                  subtitle={feed.error ?? undefined}
+                  trailing={count(feed.unread)}
+                  onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: null })}
+                />
+              ))}
+            </ListSection>
+          )}
+        </GroupedList>
+      </Screen>
     );
   }
 
@@ -269,7 +315,17 @@ export function MobileFeeds({ onBack }: { onBack: () => void }) {
     <div className="flex h-full flex-col bg-surface">
       <header className="flex shrink-0 flex-col gap-1 border-b border-hairline px-3 py-1.5">
         <div className="flex items-center gap-1.5">
-          <IconButton icon={ICONS.back} size="sm" label={t("feeds.backToSubscriptions")} onClick={() => select(null)} />
+          <IconButton
+            icon={ICONS.back}
+            size="sm"
+            label={t(effective.kind === "feed" ? "feeds.backToList" : "feeds.backToSubscriptions")}
+            onClick={() => {
+              if (effective.kind === "feed" && effective.categoryId !== null) {
+                setBrowsing(effective.categoryId);
+              }
+              select(null);
+            }}
+          />
           <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold">{t(feedViewTitle(effective))}</h2>
           <IconButton
             icon={ICONS.done}
@@ -363,64 +419,6 @@ export function MobileFeeds({ onBack }: { onBack: () => void }) {
   );
 }
 
-function Row({
-  label,
-  count,
-  icon,
-  indent,
-  onClick,
-  onOpen,
-}: {
-  label: string;
-  count?: number;
-  icon?: React.ComponentProps<typeof Icon>["icon"];
-  indent?: boolean;
-  onClick: () => void;
-  /** A category opens on its chevron; the title itself chooses it. */
-  onOpen?: () => void;
-}) {
-  if (onOpen) {
-    return (
-      <div className="flex items-center">
-        <button
-          type="button"
-          aria-label={label}
-          onClick={onClick}
-          className="grid size-11 shrink-0 place-items-center text-muted"
-        >
-          <Icon icon={icon ?? ICONS.expand} size="sm" />
-        </button>
-        <button
-          type="button"
-          onClick={onOpen}
-          className="flex h-11 min-w-0 flex-1 items-center gap-3 pr-3 text-left text-[14px] hover:bg-pink-tint/50"
-        >
-          <span className="min-w-0 flex-1 truncate">{label}</span>
-          {count !== undefined && count > 0 && (
-            <span className="shrink-0 rounded-full bg-pink px-1.5 text-[11px] font-bold text-white">{count}</span>
-          )}
-        </button>
-      </div>
-    );
-  }
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={clsx(
-        "flex h-11 w-full min-w-0 items-center gap-3 rounded-xl text-left text-[14px] hover:bg-pink-tint/50",
-        indent ? "pr-3 pl-8" : "px-3",
-      )}
-    >
-      {icon && <Icon icon={icon} size="md" className="shrink-0 text-muted" />}
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {count !== undefined && count > 0 && (
-        <span className="shrink-0 rounded-full bg-pink px-1.5 text-[11px] font-bold text-white">{count}</span>
-      )}
-    </button>
-  );
-}
-
 function Switch({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
   return (
     <button
@@ -450,33 +448,34 @@ function MobileRow({
   onOpen: () => void;
   onStar: () => void;
 }) {
-  // A long press could open the star menu; for now the star is a tap on the right.
+  const { t } = useT();
   return (
-    <li className="border-b border-hairline">
-      <div className="flex items-start gap-2 px-3 py-2.5">
-        <span
-          aria-hidden
-          className={clsx("mt-2 size-2 shrink-0 rounded-full", entry.seen ? "bg-transparent" : "bg-pink")}
-        />
-        <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-          <p
-            className={clsx(
-              "line-clamp-2 text-[14.5px] leading-snug",
-              entry.seen ? "font-medium text-ink/85" : "font-bold",
+    <li className="border-b border-hairline last:border-b-0">
+      <div className="flex items-start gap-3 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          {(showFeed || !entry.seen) && (
+            <p className="flex items-center gap-1.5 text-[12.5px] text-muted">
+              <span aria-hidden className={clsx("size-2 shrink-0 rounded-full", entry.seen ? "bg-line" : "bg-pink")} />
+              <span className="min-w-0 truncate">{entry.feedTitle}</span>
+            </p>
+          )}
+          <button type="button" onClick={onOpen} className="mt-1 block w-full text-left focus-visible:outline-none">
+            <p className={clsx("text-[16px] leading-snug", entry.seen ? "font-medium text-ink/80" : "font-bold")}>
+              {entry.title}
+            </p>
+            {entry.summary && (
+              <p className="mt-1 line-clamp-3 text-[13.5px] leading-snug text-muted">{entry.summary}</p>
             )}
-          >
-            {entry.title}
-          </p>
-          <p className="mt-1 flex items-center gap-1.5 text-[11.5px] text-muted">
-            {showFeed && <span className="max-w-[50%] truncate font-semibold">{entry.feedTitle}</span>}
-            {showFeed && <span aria-hidden>·</span>}
-            <span>{when(entry.publishedAt, language)}</span>
-          </p>
-        </button>
+            <p className="mt-1.5 text-[12px] text-faint">
+              {published(entry.publishedAt, language)}
+              {entry.readingTime > 0 ? ` · ${entry.readingTime} min` : ""}
+            </p>
+          </button>
+        </div>
         <IconButton
           icon={ICONS.favorite}
           size="sm"
-          label={entry.starred ? "unstar" : "star"}
+          label={entry.starred ? t("feeds.unstar") : t("feeds.star")}
           className={entry.starred ? "text-pink" : "text-muted"}
           onClick={onStar}
         />

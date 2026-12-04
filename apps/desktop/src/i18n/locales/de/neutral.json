@@ -2865,6 +2865,8 @@
     "backToSubscriptions": "Zurück zu den Abos",
     "loadMore": "Mehr laden",
     "markCategoryRead": "Ganze Kategorie als gelesen",
-    "linkCopied": "Link kopiert"
+    "linkCopied": "Link kopiert",
+    "library": "Bibliothek",
+    "sources": "Quellen"
   }
 }

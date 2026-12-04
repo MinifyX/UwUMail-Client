@@ -2865,6 +2865,8 @@
     "backToSubscriptions": "Back to the subscriptions",
     "loadMore": "Load more",
     "markCategoryRead": "Mark category as read",
-    "linkCopied": "Link copied"
+    "linkCopied": "Link copied",
+    "library": "Library",
+    "sources": "Sources"
   }
 }

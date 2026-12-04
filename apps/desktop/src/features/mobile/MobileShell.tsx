@@ -228,7 +228,7 @@ export function MobileShell() {
       ) : tab === "shipments" ? (
         <LazyShipments />
       ) : feedView ? (
-        <MobileFeeds onBack={() => selectFeedView(null)} />
+        <MobileFeeds platform={platform} onBack={() => selectFeedView(null)} />
       ) : (
         <>
           {listOpen ? (
