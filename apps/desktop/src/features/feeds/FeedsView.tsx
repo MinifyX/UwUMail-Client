@@ -33,6 +33,7 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
   const { mark, markAll, refreshFeeds, sync } = useFeedActions();
 
   const entries = useMemo(() => data?.entries ?? [], [data]);
+  const total = data?.total ?? entries.length;
   const title = view ? feedViewTitle(view) : "feeds.unread";
 
   // Opening an article marks it read: here, and on the server.
@@ -47,7 +48,7 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
 
   const markEverything = () => {
     if (!account || !view) return;
-    const count = entries.length;
+    const count = total;
     if (!window.confirm(t("feeds.markAllConfirm", { count, view: t(title) }))) return;
     markAll.mutate({
       accountId: account.id,
@@ -77,7 +78,7 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-[15px] font-bold">{t(title)}</h2>
             <p className="truncate text-[12px] text-muted">
-              {t("feeds.count", { count: entries.length })} · {account.name}
+              {t("feeds.count", { count: total })} · {account.name}
             </p>
           </div>
           <IconButton
