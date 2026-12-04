@@ -39,8 +39,8 @@ pub async fn feed_sync(engine: State<'_, Engine>, account_id: String) -> Command
 
 /// One page of articles, from this device.
 #[tauri::command]
-pub fn feed_entries(engine: State<'_, Engine>, account_id: String, request: Value) -> CommandResult<Value> {
-    engine.feed_entries(&account_id, &request)
+pub async fn feed_entries(engine: State<'_, Engine>, account_id: String, request: Value) -> CommandResult<Value> {
+    engine.feed_entries(&account_id, &request).await
 }
 
 /// One article, with its body fetched on first read.

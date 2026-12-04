@@ -130,12 +130,7 @@ impl Engine {
         let tree = client.tree().await?;
         self.inner.store.save_feed_tree(account_id, &tree.categories, &tree.feeds)?;
         // What arrived since the newest article here; on the first run the newest page does.
-        let newest = self
-            .inner
-            .store
-            .feed_entries(account_id, &FeedQuery { limit: 1, ..Default::default() })?
-            .first()
-            .map(|entry| entry.id);
+        let newest = self.inner.store.newest_feed_entry_id(account_id)?;
         let entries =
             client.entries(&EntriesQuery { limit: SYNC_ENTRIES, after_entry_id: newest, ..Default::default() }).await?;
         self.inner.store.save_feed_entries(account_id, &entries)?;
@@ -143,25 +138,33 @@ impl Engine {
         self.feed_tree(account_id)
     }
 
-    /// One page of articles, from this device.
-    pub fn feed_entries(&self, account_id: &str, request: &Value) -> Result<Value> {
+    /// One page of articles. The page is fetched for the view that is opened — the cache holds
+    /// only what was synced, and a feed whose unread articles are older than that would show an
+    /// empty list while the server counts them.
+    pub async fn feed_entries(&self, account_id: &str, request: &Value) -> Result<Value> {
         let id = |key: &str| request.get(key).and_then(Value::as_i64);
-        let query = FeedQuery {
-            read: match request.get("read").and_then(Value::as_str) {
-                // The list's own switch, which works in every view; `view` is the older name.
+        let search = request.get("search").and_then(Value::as_str).filter(|s| !s.trim().is_empty());
+        let oldest_first = request.get("sort").and_then(Value::as_str) == Some("oldest");
+        let read = match request.get("read").and_then(Value::as_str) {
+            Some("unread") => Some(false),
+            Some("read") => Some(true),
+            _ => match request.get("view").and_then(Value::as_str) {
                 Some("unread") => Some(false),
                 Some("read") => Some(true),
-                _ => match request.get("view").and_then(Value::as_str) {
-                    Some("unread") => Some(false),
-                    Some("read") => Some(true),
-                    _ => None,
-                },
+                _ => None,
             },
+        };
+        // A view with nothing in the cache is asked for from the server, once, before showing.
+        if search.is_none() && self.feed_cache_is_short(account_id, request)? {
+            self.fetch_feed_page(account_id, request, read).await;
+        }
+        let query = FeedQuery {
+            read,
             starred: request.get("starred").and_then(Value::as_bool).unwrap_or(false),
             feed_id: id("feedId"),
             category_id: id("categoryId"),
-            search: request.get("search").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(String::from),
-            oldest_first: request.get("sort").and_then(Value::as_str) == Some("oldest"),
+            search: search.map(String::from),
+            oldest_first,
             limit: usize::try_from(id("limit").unwrap_or(100)).unwrap_or(100),
             offset: usize::try_from(id("offset").unwrap_or(0)).unwrap_or(0),
         };
@@ -276,6 +279,65 @@ impl Engine {
     /// Asks the server to fetch all feeds now; it does so in the background.
     pub async fn feed_refresh(&self, account_id: &str) -> Result<()> {
         self.feed_client(account_id).await?.refresh().await
+    }
+
+    /// Whether the view would show fewer articles than the server has for it.
+    fn feed_cache_is_short(&self, account_id: &str, request: &Value) -> Result<bool> {
+        let id = |key: &str| request.get(key).and_then(Value::as_i64);
+        let query = FeedQuery {
+            read: match request.get("read").and_then(Value::as_str) {
+                Some("unread") => Some(false),
+                Some("read") => Some(true),
+                _ => None,
+            },
+            starred: request.get("starred").and_then(Value::as_bool).unwrap_or(false),
+            feed_id: id("feedId"),
+            category_id: id("categoryId"),
+            search: None,
+            oldest_first: false,
+            limit: 50,
+            offset: 0,
+        };
+        let cached = self.inner.store.feed_entries(account_id, &query)?.len();
+        // One feed: the server's count for it says whether anything is missing. Everything else
+        // (a category, all articles, bookmarks) just wants a full page.
+        let wanted = match id("feedId") {
+            Some(feed) => self
+                .inner
+                .store
+                .feed_sources_of(account_id)?
+                .into_iter()
+                .find(|source| source.id == feed)
+                .map(|source| usize::try_from(source.unread).unwrap_or(0).min(50))
+                .unwrap_or(50),
+            None => 50,
+        };
+        Ok(cached < wanted.max(1))
+    }
+
+    /// Fetches one page for the opened view and keeps it; a server that can't be reached leaves the
+    /// cache as it is, so the list still shows what this device has.
+    async fn fetch_feed_page(&self, account_id: &str, request: &Value, read: Option<bool>) {
+        let id = |key: &str| request.get(key).and_then(Value::as_i64);
+        let Ok(client) = self.feed_client(account_id).await else { return };
+        let query = EntriesQuery {
+            read,
+            starred: request.get("starred").and_then(Value::as_bool).unwrap_or(false),
+            feed_id: id("feedId"),
+            category_id: id("categoryId"),
+            search: None,
+            after_entry_id: None,
+            limit: 100,
+            offset: 0,
+        };
+        match client.entries(&query).await {
+            Ok(entries) => {
+                if let Err(error) = self.inner.store.save_feed_entries(account_id, &entries) {
+                    tracing::debug!("Couldn't keep the articles of {account_id}: {error}");
+                }
+            }
+            Err(error) => tracing::debug!("Couldn't fetch the articles of {account_id}: {error}"),
+        }
     }
 
     /// Takes over the unread counts the server reports; a failure leaves the numbers as they are.

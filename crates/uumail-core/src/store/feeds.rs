@@ -520,6 +520,13 @@ impl Store {
         Ok(changed)
     }
 
+    /// The largest article id this device knows, for the sync cursor.
+    pub fn newest_feed_entry_id(&self, account_id: &str) -> Result<Option<i64>> {
+        Ok(self
+            .conn()
+            .query_row("SELECT MAX(id) FROM feed_entries WHERE account_id = ?1", [account_id], |row| row.get(0))?)
+    }
+
     /// Replaces the feeds' unread counts with the server's, then sums the categories again.
     pub fn set_feed_unread_counts(&self, account_id: &str, counts: &[(i64, i64)]) -> Result<()> {
         let conn = self.conn();
