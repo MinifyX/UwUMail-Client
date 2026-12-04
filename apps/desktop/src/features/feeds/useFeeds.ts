@@ -26,7 +26,7 @@ export function useFeedTree(accountId: string | undefined) {
 export function useFeedEntries(
   accountId: string | undefined,
   view: FeedView,
-  options: { search: string; unreadOnly: boolean; oldestFirst: boolean },
+  options: { search: string; unreadOnly: boolean; oldestFirst: boolean; limit?: number },
 ) {
   const query: FeedEntriesQuery = {
     // Bookmarks are a list of their own: the unread switch would hide half of them.
@@ -36,7 +36,7 @@ export function useFeedEntries(
     feedId: view.kind === "feed" ? view.id : undefined,
     categoryId: view.kind === "category" ? view.id : undefined,
     search: options.search.trim() || undefined,
-    limit: 200,
+    limit: options.limit ?? 200,
   };
   return useQuery({
     queryKey: queryKeys.feedEntries(accountId ?? "", query),

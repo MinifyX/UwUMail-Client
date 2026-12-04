@@ -2862,6 +2862,7 @@
     "syncedAgo": "synced {{when}}",
     "hideEmpty": "Hide feeds without unread",
     "backToList": "Back to the list",
-    "backToSubscriptions": "Back to the subscriptions"
+    "backToSubscriptions": "Back to the subscriptions",
+    "loadMore": "Load more"
   }
 }

@@ -10,6 +10,7 @@ import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
 import { ago, published } from "./format";
 import { useFeedAccount, useFeedActions, useFeedArticle, useFeedEntries, useFeedTree, feedViewTitle } from "./useFeeds";
+import { SwipeRow } from "../mobile/SwipeRow";
 
 /** "4h" — the narrow relative time the list shows next to a title. */
 function when(publishedAt: number, language: string): string {
@@ -31,8 +32,16 @@ export function MobileFeeds({ onBack }: { onBack: () => void }) {
   const [unreadOnly, setUnreadOnly] = useState(true);
   const [oldestFirst, setOldestFirst] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
+  // A page at a time: the end of the list asks for the next one.
+  const [limit, setLimit] = useState(100);
+  const [openCategories, setOpenCategories] = useState<Set<number>>(new Set());
   const effective = view ?? { kind: "all" as const };
-  const { data, isPending, refetch } = useFeedEntries(account?.id, effective, { search, unreadOnly, oldestFirst });
+  const { data, isPending, refetch } = useFeedEntries(account?.id, effective, {
+    search,
+    unreadOnly,
+    oldestFirst,
+    limit,
+  });
   const { data: article } = useFeedArticle(account?.id, openId);
   const { mark, markAll, sync } = useFeedActions();
   const [assist, setAssist] = useState<{
@@ -195,19 +204,31 @@ export function MobileFeeds({ onBack }: { onBack: () => void }) {
                 <Row
                   label={category.title}
                   count={category.unread}
-                  onClick={() => select({ kind: "category", id: category.id, title: category.title })}
+                  icon={openCategories.has(category.id) ? ICONS.collapse : ICONS.expand}
+                  onClick={() =>
+                    setOpenCategories((current) => {
+                      const next = new Set(current);
+                      if (next.has(category.id)) next.delete(category.id);
+                      else next.add(category.id);
+                      return next;
+                    })
+                  }
+                  onOpen={() => select({ kind: "category", id: category.id, title: category.title })}
                 />
-                {feeds
-                  .filter((feed) => feed.categoryId === category.id)
-                  .map((feed) => (
-                    <Row
-                      key={feed.id}
-                      label={feed.title}
-                      count={feed.unread}
-                      indent
-                      onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })}
-                    />
-                  ))}
+                {openCategories.has(category.id) &&
+                  feeds
+                    .filter((feed) => feed.categoryId === category.id)
+                    .map((feed) => (
+                      <Row
+                        key={feed.id}
+                        label={feed.title}
+                        count={feed.unread}
+                        indent
+                        onClick={() =>
+                          select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })
+                        }
+                      />
+                    ))}
               </div>
             ))}
           {feeds
@@ -289,15 +310,37 @@ export function MobileFeeds({ onBack }: { onBack: () => void }) {
           <li className="px-4 py-6 text-center text-[13px] text-muted">{t("feeds.empty")}</li>
         )}
         {entries.map((entry) => (
-          <MobileRow
+          <SwipeRow
             key={entry.id}
-            entry={entry}
-            language={i18n.language}
-            showFeed={effective.kind !== "feed"}
-            onOpen={() => setOpenId(entry.id)}
-            onStar={() => mark.mutate({ accountId: account.id, ids: [entry.id], starred: !entry.starred })}
-          />
+            right="flag"
+            left="read"
+            unread={!entry.seen}
+            onSwipe={(action) =>
+              mark.mutate(
+                action === "flag"
+                  ? { accountId: account.id, ids: [entry.id], starred: !entry.starred }
+                  : { accountId: account.id, ids: [entry.id], read: !entry.seen },
+              )
+            }
+            onLongPress={() => setOpenId(entry.id)}
+            selecting={false}
+          >
+            <MobileRow
+              entry={entry}
+              language={i18n.language}
+              showFeed={effective.kind !== "feed"}
+              onOpen={() => setOpenId(entry.id)}
+              onStar={() => mark.mutate({ accountId: account.id, ids: [entry.id], starred: !entry.starred })}
+            />
+          </SwipeRow>
         ))}
+        {entries.length < total && (
+          <li className="py-3 text-center">
+            <Button size="sm" variant="ghost" onClick={() => setLimit((current) => Math.min(current + 100, 500))}>
+              {t("feeds.loadMore")}
+            </Button>
+          </li>
+        )}
       </ul>
     </div>
   );
@@ -309,13 +352,40 @@ function Row({
   icon,
   indent,
   onClick,
+  onOpen,
 }: {
   label: string;
   count?: number;
   icon?: React.ComponentProps<typeof Icon>["icon"];
   indent?: boolean;
   onClick: () => void;
+  /** A category opens on its chevron; the title itself chooses it. */
+  onOpen?: () => void;
 }) {
+  if (onOpen) {
+    return (
+      <div className="flex items-center">
+        <button
+          type="button"
+          aria-label={label}
+          onClick={onClick}
+          className="grid size-11 shrink-0 place-items-center text-muted"
+        >
+          <Icon icon={icon ?? ICONS.expand} size="sm" />
+        </button>
+        <button
+          type="button"
+          onClick={onOpen}
+          className="flex h-11 min-w-0 flex-1 items-center gap-3 pr-3 text-left text-[14px] hover:bg-pink-tint/50"
+        >
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          {count !== undefined && count > 0 && (
+            <span className="shrink-0 rounded-full bg-pink px-1.5 text-[11px] font-bold text-white">{count}</span>
+          )}
+        </button>
+      </div>
+    );
+  }
   return (
     <button
       type="button"

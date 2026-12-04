@@ -2862,6 +2862,7 @@
     "syncedAgo": "synchronisiert {{when}}",
     "hideEmpty": "Feeds ohne Ungelesenes ausblenden",
     "backToList": "Zurück zur Liste",
-    "backToSubscriptions": "Zurück zu den Abos"
+    "backToSubscriptions": "Zurück zu den Abos",
+    "loadMore": "Mehr laden"
   }
 }
