@@ -215,6 +215,7 @@ mod birthday_ops;
 mod calendar_ops;
 mod cloud_ops;
 mod contacts_ops;
+mod feed_ops;
 mod folder_ops;
 mod invite_ops;
 mod local_ops;

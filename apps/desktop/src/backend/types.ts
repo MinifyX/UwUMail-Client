@@ -1881,3 +1881,75 @@ export interface ShipmentNotice {
   status: ShipmentStatus;
   name: string;
 }
+
+/** A Miniflux server this device reads from. */
+export interface FeedAccount {
+  id: string;
+  /** The host, as the sidebar shows it. */
+  name: string;
+  baseUrl: string;
+  unread: number;
+  lastSyncAt: number | null;
+}
+
+/** A category of the feed sidebar. */
+export interface FeedCategory {
+  id: number;
+  title: string;
+  unread: number;
+  feedCount: number;
+}
+
+/** One subscription. */
+export interface FeedSource {
+  id: number;
+  categoryId: number | null;
+  title: string;
+  siteUrl: string | null;
+  feedUrl: string;
+  iconId: number | null;
+  /** What the server last failed to do with the feed. */
+  error: string | null;
+  unread: number;
+}
+
+/** What the feed sidebar shows. */
+export interface FeedTree {
+  account: { id: string; name: string; baseUrl: string };
+  unread: number;
+  categories: FeedCategory[];
+  feeds: FeedSource[];
+}
+
+/** One article of the list. */
+export interface FeedEntry {
+  id: number;
+  feedId: number;
+  feedTitle: string;
+  title: string;
+  url: string;
+  author: string | null;
+  publishedAt: number;
+  summary: string;
+  readingTime: number;
+  starred: boolean;
+  seen: boolean;
+  hasBody: boolean;
+}
+
+/** One article, with its body. */
+export interface FeedArticle extends Omit<FeedEntry, "summary" | "seen" | "hasBody"> {
+  /** The article's HTML; untrusted until cleaned for display. */
+  html: string;
+}
+
+/** What the list is looking at. */
+export interface FeedEntriesQuery {
+  view?: "unread" | "read" | "all";
+  starred?: boolean;
+  feedId?: number;
+  categoryId?: number;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}

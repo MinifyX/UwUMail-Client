@@ -71,6 +71,11 @@ export const queryKeys = {
   contactPhoto: (id: string) => ["contactPhoto", id] as const,
   /** Sign-in codes the servers found in recent mail (features/verification). */
   verificationCodes: ["verificationCodes"] as const,
+  /** The Miniflux server this device reads feeds from. */
+  feedAccounts: ["feedAccounts"] as const,
+  feedTree: (accountId: string) => ["feedTree", accountId] as const,
+  feedEntries: (accountId: string, query: unknown) => ["feedEntries", accountId, query] as const,
+  feedArticle: (accountId: string, entryId: number) => ["feedArticle", accountId, entryId] as const,
 };
 
 export function useAccounts() {

@@ -42,6 +42,11 @@ import {
   toLocalModelServers,
 } from "./assistConvert";
 import type {
+  FeedAccount,
+  FeedArticle,
+  FeedEntriesQuery,
+  FeedEntry,
+  FeedTree,
   VerificationCode,
   AccountDomainSignatures,
   LabelCount,
@@ -436,6 +441,46 @@ export class TauriBackend implements Backend {
 
   resyncAccount(accountId: string) {
     return call<void>("resync_account", { accountId });
+  }
+
+  feedAccounts() {
+    return call<FeedAccount[]>("feed_accounts");
+  }
+
+  feedAddAccount(baseUrl: string, token: string) {
+    return call<{ id: string; name: string; baseUrl: string }>("feed_add_account", { baseUrl, token });
+  }
+
+  feedRemoveAccount(accountId: string) {
+    return call<void>("feed_remove_account", { accountId });
+  }
+
+  feedTree(accountId: string) {
+    return call<FeedTree>("feed_tree", { accountId });
+  }
+
+  feedSync(accountId: string) {
+    return call<FeedTree>("feed_sync", { accountId });
+  }
+
+  feedEntries(accountId: string, query: FeedEntriesQuery) {
+    return call<{ total: number; entries: FeedEntry[] }>("feed_entries", { accountId, request: query });
+  }
+
+  feedOpen(accountId: string, entryId: number) {
+    return call<FeedArticle>("feed_open", { accountId, entryId });
+  }
+
+  feedMark(accountId: string, entryIds: number[], change: { read?: boolean; starred?: boolean }) {
+    return call<void>("feed_mark", { accountId, entryIds, ...change });
+  }
+
+  feedMarkAll(accountId: string, scope: { feedId?: number; categoryId?: number }) {
+    return call<number>("feed_mark_all", { accountId, scope });
+  }
+
+  feedRefresh(accountId: string) {
+    return call<void>("feed_refresh", { accountId });
   }
 
   renameAccount(accountId: string, name: string) {

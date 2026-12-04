@@ -1,4 +1,9 @@
 import type {
+  FeedAccount,
+  FeedArticle,
+  FeedEntriesQuery,
+  FeedEntry,
+  FeedTree,
   VerificationCode,
   AiConsent,
   AiDestination,
@@ -271,6 +276,27 @@ export interface Backend {
   setAccountProtocol(accountId: string, protocol: Protocol): Promise<Account>;
   /** Drops the local mail cache and downloads everything again from the server. */
   resyncAccount(accountId: string): Promise<void>;
+
+  /** The Miniflux server this device reads feeds from (one at most). */
+  feedAccounts(): Promise<FeedAccount[]>;
+  /** Connects a server with an API token, kept in the keychain. Refuses a second one. */
+  feedAddAccount(baseUrl: string, token: string): Promise<{ id: string; name: string; baseUrl: string }>;
+  /** Forgets a server; nothing changes on the server itself. */
+  feedRemoveAccount(accountId: string): Promise<void>;
+  /** Categories and feeds with their unread counts, from this device. */
+  feedTree(accountId: string): Promise<FeedTree>;
+  /** Fetches the tree and what is new on the server. */
+  feedSync(accountId: string): Promise<FeedTree>;
+  /** One page of articles. */
+  feedEntries(accountId: string, query: FeedEntriesQuery): Promise<{ total: number; entries: FeedEntry[] }>;
+  /** One article, its body fetched on the first read. */
+  feedOpen(accountId: string, entryId: number): Promise<FeedArticle>;
+  /** Marks articles read or unread, books or unbooks them. */
+  feedMark(accountId: string, entryIds: number[], change: { read?: boolean; starred?: boolean }): Promise<void>;
+  /** A whole feed, a whole category, or everything as read. Returns how many changed. */
+  feedMarkAll(accountId: string, scope: { feedId?: number; categoryId?: number }): Promise<number>;
+  /** Asks the server to fetch all feeds now. */
+  feedRefresh(accountId: string): Promise<void>;
   /** Renames a mailbox; an empty name calls it by its address again. */
   renameAccount(accountId: string, name: string): Promise<void>;
   /** What this computer is called (for naming its app password); null on phones and in the browser. */

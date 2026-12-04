@@ -107,6 +107,10 @@ import type {
   PgpVerifyStatus,
   VacationResponse,
   UpdateInfo,
+  FeedAccount,
+  FeedArticle,
+  FeedEntry,
+  FeedTree,
 } from "./types";
 import { matchesSearch, parseSearch } from "@/lib/searchQuery";
 
@@ -539,6 +543,41 @@ export class DemoBackend implements Backend {
   async resyncAccount(_accountId: string): Promise<void> {
     await wait(900);
   }
+
+  // Feeds need a Miniflux server; the demo has none.
+  async feedAccounts(): Promise<FeedAccount[]> {
+    return [];
+  }
+
+  async feedAddAccount(): Promise<{ id: string; name: string; baseUrl: string }> {
+    throw new Error("Not in the demo");
+  }
+
+  async feedRemoveAccount(): Promise<void> {}
+
+  async feedTree(accountId: string): Promise<FeedTree> {
+    return { account: { id: accountId, name: "", baseUrl: "" }, unread: 0, categories: [], feeds: [] };
+  }
+
+  async feedSync(accountId: string): Promise<FeedTree> {
+    return this.feedTree(accountId);
+  }
+
+  async feedEntries(): Promise<{ total: number; entries: FeedEntry[] }> {
+    return { total: 0, entries: [] };
+  }
+
+  async feedOpen(): Promise<FeedArticle> {
+    throw new Error("Not in the demo");
+  }
+
+  async feedMark(): Promise<void> {}
+
+  async feedMarkAll(): Promise<number> {
+    return 0;
+  }
+
+  async feedRefresh(): Promise<void> {}
 
   async setAccountProtocol(accountId: string, protocol: Protocol) {
     await wait(900);

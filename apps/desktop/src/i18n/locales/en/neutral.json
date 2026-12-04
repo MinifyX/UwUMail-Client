@@ -688,7 +688,9 @@
     "remove": "Remove",
     "retry": "Try again",
     "yesterday": "Yesterday",
-    "save": "Save"
+    "save": "Save",
+    "loading": "Loading …",
+    "clear": "Clear"
   },
   "folder": {
     "inbox": "Inbox",
@@ -2813,5 +2815,37 @@
     "conflict": "This mailbox already has a rule script that UUMail does not manage (or another script is filtering mail). Creating a rule here would overwrite it — please remove or adopt that script in Settings → Rules first.",
     "loading": "The existing rules are still loading. Try saving in a moment.",
     "loadFailed": "The existing rules could not be loaded, so nothing was saved. Please try again."
+  },
+  "feeds": {
+    "unread": "Unread",
+    "starred": "Bookmarks",
+    "all": "All articles",
+    "connect": "Connect Miniflux",
+    "sync": "Sync now",
+    "search": "Search articles",
+    "count": "{{count}} articles",
+    "empty": "Nothing here yet.",
+    "pickArticle": "Pick an article on the left.",
+    "star": "Bookmark",
+    "unstar": "Remove bookmark",
+    "openOriginal": "Open the article in the browser",
+    "markUnread": "Mark unread",
+    "markAllRead": "Mark all read",
+    "markAllConfirm": "Mark all {{count}} articles of \"{{view}}\" as read?",
+    "markedAllRead": "{{count}} articles marked read",
+    "refreshing": "Asking the server to fetch the feeds",
+    "backToMail": "Back to mail",
+    "noneTitle": "No Miniflux yet",
+    "noneBody": "UUMail reads RSS through a Miniflux server. Connect one under Settings → Accounts.",
+    "settingsTitle": "Miniflux",
+    "settingsDesc": "Feeds and read marks live on the Miniflux server; UUMail only reads them.",
+    "serverUrl": "Server address",
+    "token": "API token",
+    "tokenHint": "Miniflux: Settings → API Keys → Create a new API key.",
+    "connectAction": "Connect",
+    "forget": "Remove account",
+    "forgetConfirm": "Forget this Miniflux server? Nothing changes on it; only this device stops reading it.",
+    "connected": "Connected",
+    "feedError": "The server couldn't fetch this feed: {{error}}"
   }
 }

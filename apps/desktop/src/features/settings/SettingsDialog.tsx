@@ -82,6 +82,9 @@ const MailRules = lazy(() => import("../rules/MailRules").then((module) => ({ de
 const LocalFoldersSettings = lazy(() =>
   import("./LocalFoldersSettings").then((module) => ({ default: module.LocalFoldersSettings })),
 );
+const FeedAccountCard = lazy(() =>
+  import("../feeds/FeedAccountCard").then((module) => ({ default: module.FeedAccountCard })),
+);
 
 function Appearance() {
   const { t } = useT();
@@ -858,6 +861,8 @@ export function SettingsSectionBody({ section }: { section: SettingsSection }) {
       {section === "localFolders" && <LocalFoldersSettings />}
       {section === "pgp" && <PgpKeySettings />}
       {section === "accounts" && <Accounts />}
+      {/* Feeds live next to mail accounts: one Miniflux server, kept on the server itself. */}
+      {section === "accounts" && <FeedAccountCard />}
       {section === "profile" && <ProfileSettings />}
       {section === "masked" && <MaskedSettings />}
       {section === "about" && <About />}

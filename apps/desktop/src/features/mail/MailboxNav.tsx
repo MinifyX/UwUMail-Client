@@ -16,6 +16,7 @@ import { toast } from "@/state/toasts";
 import { type FolderRef, useSettings } from "@/state/settings";
 import { useUi } from "@/state/ui";
 import { LabelNav } from "../labels/LabelNav";
+import { FeedNav } from "../feeds/FeedNav";
 import { WorkspaceSwitch } from "../workspaces/WorkspaceSwitch";
 import { searchSharedMailboxes } from "../accounts/SharedMailboxDialogs";
 import { useWorkspaceName } from "../workspaces/workspaces";
@@ -651,6 +652,7 @@ export function MailboxNav({
       </div>
 
       <div className="flex flex-col gap-0.5 border-t border-hairline pt-3">
+        <FeedNav />
         <NavItem icon={ICONS.add} label={t("nav.addAccount")} active={false} onClick={() => setAddAccountOpen(true)} />
         <NavItem icon={ICONS.settings} label={t("nav.settings")} active={false} onClick={() => openSettings()} />
       </div>

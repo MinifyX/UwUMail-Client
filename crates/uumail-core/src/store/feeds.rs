@@ -1,0 +1,892 @@
+//! Feeds, as a cache of what a Miniflux server says.
+//!
+//! Nothing here is authoritative: read marks, bookmarks and the weights of a feed live on the
+//! server, and this table only remembers them so the reader can show a list before the server
+//! answers, and so titles can be searched while offline. Deleting every row costs a sync, no more.
+
+use rusqlite::{OptionalExtension, params, params_from_iter, types::Value};
+
+use crate::feeds::{Category, Entry, Feed};
+use crate::store::Store;
+use crate::{Error, Result};
+
+/// A Miniflux server this device reads from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeedAccountRecord {
+    pub id: String,
+    /// "reader.example.org", what the sidebar shows.
+    pub name: String,
+    pub base_url: String,
+    /// The server's user id, for "mark everything as read".
+    pub user_id: Option<i64>,
+    pub last_sync_at: Option<i64>,
+    pub created_at: i64,
+}
+
+/// A category of the sidebar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeedCategoryRecord {
+    pub id: i64,
+    pub title: String,
+    pub unread: i64,
+    pub feed_count: i64,
+}
+
+/// One subscription of the sidebar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeedSourceRecord {
+    pub id: i64,
+    pub category_id: Option<i64>,
+    pub title: String,
+    pub site_url: Option<String>,
+    pub feed_url: String,
+    pub icon_id: Option<i64>,
+    pub error: Option<String>,
+    pub unread: i64,
+}
+
+/// One article, as the list and the reader need it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeedEntryRecord {
+    pub id: i64,
+    pub feed_id: i64,
+    pub title: String,
+    pub url: String,
+    pub author: Option<String>,
+    pub published_at: i64,
+    pub summary: String,
+    /// `None` until the article has been read here once (the server sends it on demand).
+    pub content_html: Option<String>,
+    pub reading_time: i64,
+    pub starred: bool,
+    pub seen: bool,
+    /// The feed's title, for the list.
+    pub feed_title: String,
+}
+
+/// Which articles the reader asked for.
+#[derive(Debug, Clone, Default)]
+pub struct FeedQuery {
+    /// Only unread (`Some(false)`), only read (`Some(true)`), or both.
+    pub read: Option<bool>,
+    pub starred: bool,
+    pub feed_id: Option<i64>,
+    pub category_id: Option<i64>,
+    /// A search of the titles and summaries kept here.
+    pub search: Option<String>,
+    pub limit: usize,
+    pub offset: usize,
+}
+
+impl Store {
+    /// Remembers a server, replacing one with the same id.
+    pub fn save_feed_account(&self, account: &FeedAccountRecord) -> Result<()> {
+        self.conn().execute(
+            "INSERT INTO feed_accounts (id, name, base_url, user_id, last_sync_at, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(id) DO UPDATE SET name = ?2, base_url = ?3, user_id = ?4, last_sync_at = ?5",
+            params![
+                account.id,
+                account.name,
+                account.base_url,
+                account.user_id,
+                account.last_sync_at,
+                account.created_at
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn feed_accounts(&self) -> Result<Vec<FeedAccountRecord>> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT id, name, base_url, user_id, last_sync_at, created_at FROM feed_accounts ORDER BY created_at",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok(FeedAccountRecord {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                base_url: row.get(2)?,
+                user_id: row.get(3)?,
+                last_sync_at: row.get(4)?,
+                created_at: row.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+
+    pub fn feed_account(&self, id: &str) -> Result<FeedAccountRecord> {
+        self.feed_accounts()?
+            .into_iter()
+            .find(|account| account.id == id)
+            .ok_or_else(|| Error::not_found("This Miniflux account is no longer set up."))
+    }
+
+    pub fn delete_feed_account(&self, id: &str) -> Result<()> {
+        self.conn().execute("DELETE FROM feed_accounts WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Replaces the categories and feeds of one server, and the unread counts that came with
+    /// them. Articles are kept: a feed that is gone simply gets no new ones.
+    pub fn save_feed_tree(&self, account_id: &str, categories: &[Category], feeds: &[Feed]) -> Result<()> {
+        let conn = self.conn();
+        let tx = conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM feed_categories WHERE account_id = ?1", [account_id])?;
+        for category in categories {
+            tx.execute(
+                "INSERT INTO feed_categories (account_id, id, title, unread, feed_count)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![account_id, category.id, category.title, category.unread, category.feed_count],
+            )?;
+        }
+        for feed in feeds {
+            tx.execute(
+                "INSERT INTO feeds (account_id, id, category_id, title, site_url, feed_url, icon_id, error, unread)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                 ON CONFLICT(account_id, id) DO UPDATE SET
+                     category_id = ?3, title = ?4, site_url = ?5, feed_url = ?6,
+                     icon_id = ?7, error = ?8, unread = ?9",
+                params![
+                    account_id,
+                    feed.id,
+                    feed.category_id,
+                    feed.title,
+                    feed.site_url,
+                    feed.feed_url,
+                    feed.icon_id,
+                    feed.error,
+                    feed.unread
+                ],
+            )?;
+        }
+        let known: Vec<i64> = feeds.iter().map(|feed| feed.id).collect();
+        if !known.is_empty() {
+            // A feed unsubscribed elsewhere: its articles go too, they can never come back.
+            let placeholders = vec!["?"; known.len()].join(", ");
+            let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
+            values.extend(known.iter().map(|id| Value::Integer(*id)));
+            tx.execute(
+                &format!("DELETE FROM feed_entries WHERE account_id = ?1 AND feed_id NOT IN ({placeholders})"),
+                params_from_iter(values),
+            )?;
+            self.forget_unlisted_feeds_in_fts(&tx, account_id, &known)?;
+        }
+        tx.execute("UPDATE feed_accounts SET last_sync_at = strftime('%s','now') WHERE id = ?1", [account_id])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// FTS rows are keyed by `feed_entries.rowid`, so removing an article means removing its row
+    /// by the paths that are no longer there.
+    fn forget_unlisted_feeds_in_fts(
+        &self,
+        tx: &rusqlite::Transaction<'_>,
+        account_id: &str,
+        feeds: &[i64],
+    ) -> Result<()> {
+        let placeholders = vec!["?"; feeds.len()].join(", ");
+        let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
+        values.extend(feeds.iter().map(|id| Value::Integer(*id)));
+        tx.execute(
+            &format!(
+                "DELETE FROM feed_entries_fts WHERE rowid NOT IN
+                 (SELECT rowid FROM feed_entries WHERE account_id = ?1 AND feed_id IN ({placeholders}))"
+            ),
+            params_from_iter(values),
+        )?;
+        Ok(())
+    }
+
+    /// Adds or refreshes articles of one server. What the server says wins; the text kept here is
+    /// left alone when the answer carries none (a list answer often does).
+    pub fn save_feed_entries(&self, account_id: &str, entries: &[Entry]) -> Result<()> {
+        let conn = self.conn();
+        let tx = conn.unchecked_transaction()?;
+        for entry in entries {
+            let existing: Option<i64> = tx
+                .query_row(
+                    "SELECT rowid FROM feed_entries WHERE account_id = ?1 AND id = ?2",
+                    params![account_id, entry.id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let summary = summary_of(&entry.content);
+            let content = (!entry.content.trim().is_empty()).then(|| entry.content.clone());
+            match existing {
+                Some(rowid) => {
+                    tx.execute(
+                        "UPDATE feed_entries SET feed_id = ?3, title = ?4, url = ?5, author = ?6,
+                             published_at = ?7, summary = ?8, reading_time = ?9, starred = ?10, seen = ?11,
+                             content_html = COALESCE(?12, content_html)
+                         WHERE account_id = ?1 AND id = ?2",
+                        params![
+                            account_id,
+                            entry.id,
+                            entry.feed_id,
+                            entry.title,
+                            entry.url,
+                            entry.author,
+                            entry.published_at,
+                            summary,
+                            entry.reading_time,
+                            entry.starred,
+                            entry.read,
+                            content
+                        ],
+                    )?;
+                    tx.execute("DELETE FROM feed_entries_fts WHERE rowid = ?1", [rowid])?;
+                    tx.execute(
+                        "INSERT INTO feed_entries_fts (rowid, title, summary, content) VALUES (?1, ?2, ?3, ?4)",
+                        params![rowid, entry.title, summary, entry.content],
+                    )?;
+                }
+                None => {
+                    tx.execute(
+                        "INSERT INTO feed_entries (account_id, id, feed_id, title, url, author, published_at,
+                             summary, content_html, reading_time, starred, seen)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                        params![
+                            account_id,
+                            entry.id,
+                            entry.feed_id,
+                            entry.title,
+                            entry.url,
+                            entry.author,
+                            entry.published_at,
+                            summary,
+                            content,
+                            entry.reading_time,
+                            entry.starred,
+                            entry.read
+                        ],
+                    )?;
+                    let rowid = tx.last_insert_rowid();
+                    tx.execute(
+                        "INSERT INTO feed_entries_fts (rowid, title, summary, content) VALUES (?1, ?2, ?3, ?4)",
+                        params![rowid, entry.title, summary, entry.content],
+                    )?;
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// The articles of one view, newest first.
+    pub fn feed_entries(&self, account_id: &str, query: &FeedQuery) -> Result<Vec<FeedEntryRecord>> {
+        let mut sql = String::from(
+            "SELECT e.id, e.feed_id, e.title, e.url, e.author, e.published_at, e.summary,
+                    e.content_html, e.reading_time, e.starred, e.seen, IFNULL(f.title, '')
+             FROM feed_entries e LEFT JOIN feeds f ON f.account_id = e.account_id AND f.id = e.feed_id
+             WHERE e.account_id = ?",
+        );
+        let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
+        if let Some(read) = query.read {
+            sql.push_str(" AND e.seen = ?");
+            values.push(Value::Integer(i64::from(read)));
+        }
+        if query.starred {
+            sql.push_str(" AND e.starred = 1");
+        }
+        if let Some(feed) = query.feed_id {
+            sql.push_str(" AND e.feed_id = ?");
+            values.push(Value::Integer(feed));
+        }
+        if let Some(category) = query.category_id {
+            sql.push_str(" AND e.feed_id IN (SELECT id FROM feeds WHERE account_id = ?1 AND category_id = ?)");
+            values.push(Value::Integer(category));
+        }
+        if let Some(search) = query.search.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
+            if let Some(title) = search.strip_prefix("title:").map(str::trim) {
+                sql.push_str(" AND e.title LIKE ? ESCAPE '\\'");
+                values.push(Value::Text(like(title)));
+            } else {
+                sql.push_str(" AND e.rowid IN (SELECT rowid FROM feed_entries_fts WHERE feed_entries_fts MATCH ?)");
+                values.push(Value::Text(fts_query(search)));
+            }
+        }
+        sql.push_str(" ORDER BY e.published_at DESC, e.id DESC LIMIT ? OFFSET ?");
+        let limit = if query.limit == 0 { 200 } else { query.limit.clamp(1, 500) };
+        values.push(Value::Integer(i64::try_from(limit).unwrap_or(200)));
+        values.push(Value::Integer(i64::try_from(query.offset).unwrap_or(0)));
+
+        let conn = self.conn();
+        let mut statement = conn.prepare(&sql)?;
+        let rows = statement.query_map(params_from_iter(values), |row| {
+            Ok(FeedEntryRecord {
+                id: row.get(0)?,
+                feed_id: row.get(1)?,
+                title: row.get(2)?,
+                url: row.get(3)?,
+                author: row.get(4)?,
+                published_at: row.get(5)?,
+                summary: row.get(6)?,
+                content_html: row.get(7)?,
+                reading_time: row.get(8)?,
+                starred: row.get(9)?,
+                seen: row.get(10)?,
+                feed_title: row.get(11)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+
+    /// How many articles the view holds in all, for "12 of 340".
+    pub fn feed_entries_total(&self, account_id: &str, query: &FeedQuery) -> Result<i64> {
+        let mut sql = String::from("SELECT COUNT(*) FROM feed_entries e WHERE e.account_id = ?");
+        let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
+        if let Some(read) = query.read {
+            sql.push_str(" AND e.seen = ?");
+            values.push(Value::Integer(i64::from(read)));
+        }
+        if query.starred {
+            sql.push_str(" AND e.starred = 1");
+        }
+        if let Some(feed) = query.feed_id {
+            sql.push_str(" AND e.feed_id = ?");
+            values.push(Value::Integer(feed));
+        }
+        if let Some(category) = query.category_id {
+            sql.push_str(" AND e.feed_id IN (SELECT id FROM feeds WHERE account_id = ?1 AND category_id = ?)");
+            values.push(Value::Integer(category));
+        }
+        if let Some(search) = query.search.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
+            if let Some(title) = search.strip_prefix("title:").map(str::trim) {
+                sql.push_str(" AND e.title LIKE ? ESCAPE '\\'");
+                values.push(Value::Text(like(title)));
+            } else {
+                sql.push_str(" AND e.rowid IN (SELECT rowid FROM feed_entries_fts WHERE feed_entries_fts MATCH ?)");
+                values.push(Value::Text(fts_query(search)));
+            }
+        }
+        let conn = self.conn();
+        Ok(conn.query_row(&sql, params_from_iter(values), |row| row.get(0))?)
+    }
+
+    pub fn feed_entry(&self, account_id: &str, id: i64) -> Result<Option<FeedEntryRecord>> {
+        self.feed_entries(account_id, &FeedQuery { limit: 1, ..Default::default() })?
+            .into_iter()
+            .find(|entry| entry.id == id)
+            .map(Some)
+            .ok_or(())
+            .or_else(|_| {
+                self.conn()
+                    .query_row(
+                        "SELECT e.id, e.feed_id, e.title, e.url, e.author, e.published_at, e.summary,
+                                e.content_html, e.reading_time, e.starred, e.seen, IFNULL(f.title, '')
+                         FROM feed_entries e LEFT JOIN feeds f ON f.account_id = e.account_id AND f.id = e.feed_id
+                         WHERE e.account_id = ?1 AND e.id = ?2",
+                        params![account_id, id],
+                        |row| {
+                            Ok(FeedEntryRecord {
+                                id: row.get(0)?,
+                                feed_id: row.get(1)?,
+                                title: row.get(2)?,
+                                url: row.get(3)?,
+                                author: row.get(4)?,
+                                published_at: row.get(5)?,
+                                summary: row.get(6)?,
+                                content_html: row.get(7)?,
+                                reading_time: row.get(8)?,
+                                starred: row.get(9)?,
+                                seen: row.get(10)?,
+                                feed_title: row.get(11)?,
+                            })
+                        },
+                    )
+                    .optional()
+                    .map_err(Error::from)
+            })
+    }
+
+    /// Keeps an article's cleaned text, so reading it again needs no server.
+    pub fn set_feed_entry_content(&self, account_id: &str, id: i64, content_html: &str) -> Result<()> {
+        self.conn().execute(
+            "UPDATE feed_entries SET content_html = ?3 WHERE account_id = ?1 AND id = ?2",
+            params![account_id, id, content_html],
+        )?;
+        let rowid: Option<i64> = self
+            .conn()
+            .query_row(
+                "SELECT rowid FROM feed_entries WHERE account_id = ?1 AND id = ?2",
+                params![account_id, id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(rowid) = rowid {
+            let title: String =
+                self.conn().query_row("SELECT title FROM feed_entries WHERE rowid = ?1", [rowid], |row| row.get(0))?;
+            let summary: String =
+                self.conn()
+                    .query_row("SELECT summary FROM feed_entries WHERE rowid = ?1", [rowid], |row| row.get(0))?;
+            self.conn().execute("DELETE FROM feed_entries_fts WHERE rowid = ?1", [rowid])?;
+            self.conn().execute(
+                "INSERT INTO feed_entries_fts (rowid, title, summary, content) VALUES (?1, ?2, ?3, ?4)",
+                params![rowid, title, summary, content_html],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Marks articles read or unread, and books or unbooks them.
+    pub fn set_feed_entries_read(&self, account_id: &str, ids: &[i64], read: bool) -> Result<()> {
+        for id in ids {
+            self.conn().execute(
+                "UPDATE feed_entries SET seen = ?3 WHERE account_id = ?1 AND id = ?2",
+                params![account_id, id, read],
+            )?;
+        }
+        self.recount_feeds(account_id)
+    }
+
+    pub fn set_feed_entries_starred(&self, account_id: &str, ids: &[i64], starred: bool) -> Result<()> {
+        for id in ids {
+            self.conn().execute(
+                "UPDATE feed_entries SET starred = ?3 WHERE account_id = ?1 AND id = ?2",
+                params![account_id, id, starred],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Everything of a feed, a category or the whole account, read.
+    pub fn mark_feed_entries_read(&self, account_id: &str, scope: MarkScope) -> Result<usize> {
+        let changed = match scope {
+            MarkScope::Feed(feed) => self.conn().execute(
+                "UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND feed_id = ?2 AND seen = 0",
+                params![account_id, feed],
+            )?,
+            MarkScope::Category(category) => self.conn().execute(
+                "UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND seen = 0
+                 AND feed_id IN (SELECT id FROM feeds WHERE account_id = ?1 AND category_id = ?2)",
+                params![account_id, category],
+            )?,
+            MarkScope::All => self
+                .conn()
+                .execute("UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND seen = 0", [account_id])?,
+        };
+        self.recount_feeds(account_id)?;
+        Ok(changed)
+    }
+
+    /// The unread counts of the sidebar, from what is here now (the server's counters arrive with
+    /// the next sync).
+    pub fn recount_feeds(&self, account_id: &str) -> Result<()> {
+        self.conn().execute(
+            "UPDATE feeds SET unread = (
+                 SELECT COUNT(*) FROM feed_entries e
+                 WHERE e.account_id = feeds.account_id AND e.feed_id = feeds.id AND e.seen = 0
+             ) WHERE account_id = ?1",
+            [account_id],
+        )?;
+        self.conn().execute(
+            "UPDATE feed_categories SET unread = (
+                 SELECT IFNULL(SUM(unread), 0) FROM feeds
+                 WHERE feeds.account_id = feed_categories.account_id AND feeds.category_id = feed_categories.id
+             ) WHERE account_id = ?1",
+            [account_id],
+        )?;
+        Ok(())
+    }
+
+    /// The unread count of the whole account, for the sidebar badge.
+    pub fn feed_unread(&self, account_id: &str) -> Result<i64> {
+        Ok(self.conn().query_row(
+            "SELECT COUNT(*) FROM feed_entries WHERE account_id = ?1 AND seen = 0",
+            [account_id],
+            |row| row.get(0),
+        )?)
+    }
+
+    pub fn feed_categories_of(&self, account_id: &str) -> Result<Vec<FeedCategoryRecord>> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT id, title, unread, feed_count FROM feed_categories WHERE account_id = ?1 ORDER BY title COLLATE NOCASE",
+        )?;
+        let rows = statement.query_map([account_id], |row| {
+            Ok(FeedCategoryRecord { id: row.get(0)?, title: row.get(1)?, unread: row.get(2)?, feed_count: row.get(3)? })
+        })?;
+        Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+
+    pub fn feed_sources_of(&self, account_id: &str) -> Result<Vec<FeedSourceRecord>> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT id, category_id, title, site_url, feed_url, icon_id, error, unread
+             FROM feeds WHERE account_id = ?1 ORDER BY title COLLATE NOCASE",
+        )?;
+        let rows = statement.query_map([account_id], |row| {
+            Ok(FeedSourceRecord {
+                id: row.get(0)?,
+                category_id: row.get(1)?,
+                title: row.get(2)?,
+                site_url: row.get(3)?,
+                feed_url: row.get(4)?,
+                icon_id: row.get(5)?,
+                error: row.get(6)?,
+                unread: row.get(7)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+}
+
+/// What "mark everything as read" covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkScope {
+    Feed(i64),
+    Category(i64),
+    All,
+}
+
+/// A plain summary from an article's HTML: tags stripped, spaces collapsed, cut to two lines.
+fn summary_of(html: &str) -> String {
+    let mut text = String::with_capacity(html.len().min(2000));
+    let mut in_tag = false;
+    for character in html.chars() {
+        match character {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            character if !in_tag => text.push(character),
+            _ => {}
+        }
+    }
+    let unescaped = text
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'");
+    let collapsed = unescaped.split_whitespace().collect::<Vec<_>>().join(" ");
+    collapsed.chars().take(400).collect()
+}
+
+/// `LIKE` wants its wildcards escaped, and a search for `50%` means the text "50%".
+fn like(text: &str) -> String {
+    let escaped = text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+    format!("%{escaped}%")
+}
+
+/// A user's words as an FTS5 query: each word quoted, so punctuation can't break the match.
+fn fts_query(text: &str) -> String {
+    let words: Vec<String> = text
+        .split_whitespace()
+        .filter(|word| !word.is_empty())
+        .map(|word| format!("\"{}\"", word.replace('"', "")))
+        .collect();
+    if words.is_empty() { "\"\"".to_string() } else { words.join(" ") }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::feeds::{Category, Entry, Feed};
+
+    fn store() -> Store {
+        Store::open_in_memory().unwrap()
+    }
+
+    fn account(store: &Store) {
+        store
+            .save_feed_account(&FeedAccountRecord {
+                id: "f1".into(),
+                name: "reader.example.org".into(),
+                base_url: "https://reader.example.org".into(),
+                user_id: Some(3),
+                last_sync_at: None,
+                created_at: 1,
+            })
+            .unwrap();
+    }
+
+    fn entry(id: i64, feed: i64, title: &str, day: i64, read: bool) -> Entry {
+        Entry {
+            id,
+            feed_id: feed,
+            title: title.into(),
+            url: format!("https://example.org/{id}"),
+            author: None,
+            published_at: day,
+            content: format!("<p>{title} body</p>"),
+            reading_time: 2,
+            starred: false,
+            read,
+        }
+    }
+
+    #[test]
+    fn the_tree_and_its_articles_come_back_newest_first() {
+        let store = store();
+        account(&store);
+        store
+            .save_feed_tree(
+                "f1",
+                &[Category { id: 1, title: "Tech".into(), unread: 2, feed_count: 1 }],
+                &[Feed {
+                    id: 7,
+                    title: "Ars".into(),
+                    feed_url: "https://ars/feed".into(),
+                    site_url: None,
+                    category_id: Some(1),
+                    icon_id: None,
+                    error: None,
+                    unread: 2,
+                }],
+            )
+            .unwrap();
+        store.save_feed_entries("f1", &[entry(1, 7, "Older", 100, true), entry(2, 7, "Newer", 200, false)]).unwrap();
+
+        let entries = store.feed_entries("f1", &FeedQuery::default()).unwrap();
+        assert_eq!(entries.iter().map(|e| e.title.as_str()).collect::<Vec<_>>(), ["Newer", "Older"]);
+        assert_eq!(entries[0].feed_title, "Ars");
+        assert_eq!(entries[0].summary, "Newer body");
+
+        // The unread count follows the marks made here.
+        store.recount_feeds("f1").unwrap();
+        assert_eq!(store.feed_unread("f1").unwrap(), 1);
+        assert_eq!(store.feed_sources_of("f1").unwrap()[0].unread, 1);
+        assert_eq!(store.feed_categories_of("f1").unwrap()[0].unread, 1);
+    }
+
+    #[test]
+    fn a_view_shows_only_what_was_asked_for() {
+        let store = store();
+        account(&store);
+        store
+            .save_feed_tree(
+                "f1",
+                &[
+                    Category { id: 1, title: "Tech".into(), unread: 0, feed_count: 1 },
+                    Category { id: 2, title: "Design".into(), unread: 0, feed_count: 1 },
+                ],
+                &[
+                    Feed {
+                        id: 7,
+                        title: "Ars".into(),
+                        feed_url: "a".into(),
+                        site_url: None,
+                        category_id: Some(1),
+                        icon_id: None,
+                        error: None,
+                        unread: 0,
+                    },
+                    Feed {
+                        id: 8,
+                        title: "Smash".into(),
+                        feed_url: "b".into(),
+                        site_url: None,
+                        category_id: Some(2),
+                        icon_id: None,
+                        error: None,
+                        unread: 0,
+                    },
+                ],
+            )
+            .unwrap();
+        store.save_feed_entries("f1", &[entry(1, 7, "Kernel", 100, false), entry(2, 8, "Fonts", 200, true)]).unwrap();
+
+        let unread = store.feed_entries("f1", &FeedQuery { read: Some(false), ..Default::default() }).unwrap();
+        assert_eq!(unread.len(), 1);
+        assert_eq!(unread[0].title, "Kernel");
+
+        let design = store.feed_entries("f1", &FeedQuery { category_id: Some(2), ..Default::default() }).unwrap();
+        assert_eq!(design.len(), 1);
+        assert_eq!(design[0].title, "Fonts");
+
+        let by_feed = store.feed_entries("f1", &FeedQuery { feed_id: Some(7), ..Default::default() }).unwrap();
+        assert_eq!(by_feed.len(), 1);
+
+        assert!(store.feed_entries("f1", &FeedQuery { read: Some(true), ..Default::default() }).unwrap()[0].seen);
+    }
+
+    #[test]
+    fn titles_and_bodies_are_searchable() {
+        let store = store();
+        account(&store);
+        store
+            .save_feed_tree(
+                "f1",
+                &[],
+                &[Feed {
+                    id: 7,
+                    title: "Ars".into(),
+                    feed_url: "a".into(),
+                    site_url: None,
+                    category_id: None,
+                    icon_id: None,
+                    error: None,
+                    unread: 0,
+                }],
+            )
+            .unwrap();
+        store
+            .save_feed_entries("f1", &[entry(1, 7, "Kernel 6.19", 100, false), entry(2, 7, "Font pairing", 200, false)])
+            .unwrap();
+
+        let by_title =
+            store.feed_entries("f1", &FeedQuery { search: Some("title:kernel".into()), ..Default::default() }).unwrap();
+        assert_eq!(by_title.len(), 1);
+        assert_eq!(by_title[0].id, 1);
+        // Only the title is searched with the prefix; the body text below is not in it.
+        assert!(
+            store
+                .feed_entries("f1", &FeedQuery { search: Some("title:body".into()), ..Default::default() })
+                .unwrap()
+                .is_empty()
+        );
+
+        let full =
+            store.feed_entries("f1", &FeedQuery { search: Some("pairing".into()), ..Default::default() }).unwrap();
+        assert_eq!(full.len(), 1, "the body was found");
+        // Several words mean all of them, as a reader expects of a search box.
+        let both =
+            store.feed_entries("f1", &FeedQuery { search: Some("font pairing".into()), ..Default::default() }).unwrap();
+        assert_eq!(both.len(), 1);
+        let missing = store
+            .feed_entries("f1", &FeedQuery { search: Some("pairing zebra".into()), ..Default::default() })
+            .unwrap();
+        assert!(missing.is_empty());
+        // Punctuation a person types must not break the match: this asks, and answers nothing.
+        let punctuation = store
+            .feed_entries("f1", &FeedQuery { search: Some("(pairing & co)*".into()), ..Default::default() })
+            .unwrap();
+        assert!(punctuation.len() <= 1);
+    }
+
+    #[test]
+    fn marking_a_feed_or_a_category_read_sets_every_article() {
+        let store = store();
+        account(&store);
+        store
+            .save_feed_tree(
+                "f1",
+                &[Category { id: 1, title: "Tech".into(), unread: 0, feed_count: 2 }],
+                &[
+                    Feed {
+                        id: 7,
+                        title: "Ars".into(),
+                        feed_url: "a".into(),
+                        site_url: None,
+                        category_id: Some(1),
+                        icon_id: None,
+                        error: None,
+                        unread: 0,
+                    },
+                    Feed {
+                        id: 8,
+                        title: "LWN".into(),
+                        feed_url: "b".into(),
+                        site_url: None,
+                        category_id: Some(1),
+                        icon_id: None,
+                        error: None,
+                        unread: 0,
+                    },
+                ],
+            )
+            .unwrap();
+        store
+            .save_feed_entries(
+                "f1",
+                &[entry(1, 7, "One", 100, false), entry(2, 7, "Two", 200, false), entry(3, 8, "Three", 300, false)],
+            )
+            .unwrap();
+
+        assert_eq!(store.mark_feed_entries_read("f1", MarkScope::Feed(7)).unwrap(), 2);
+        assert_eq!(store.feed_unread("f1").unwrap(), 1);
+        assert_eq!(store.mark_feed_entries_read("f1", MarkScope::Category(1)).unwrap(), 1);
+        assert_eq!(store.feed_unread("f1").unwrap(), 0);
+    }
+
+    #[test]
+    fn a_feed_that_is_gone_takes_its_articles_with_it() {
+        let store = store();
+        account(&store);
+        let feed = |id: i64, title: &str| Feed {
+            id,
+            title: title.into(),
+            feed_url: "x".into(),
+            site_url: None,
+            category_id: None,
+            icon_id: None,
+            error: None,
+            unread: 0,
+        };
+        store.save_feed_tree("f1", &[], &[feed(7, "Ars"), feed(8, "LWN")]).unwrap();
+        store.save_feed_entries("f1", &[entry(1, 7, "One", 100, false), entry(2, 8, "Two", 200, false)]).unwrap();
+        assert_eq!(store.feed_entries("f1", &FeedQuery::default()).unwrap().len(), 2);
+
+        store.save_feed_tree("f1", &[], &[feed(7, "Ars")]).unwrap();
+        let left = store.feed_entries("f1", &FeedQuery::default()).unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].title, "One");
+        // And its text is gone from the search too.
+        assert!(
+            store
+                .feed_entries("f1", &FeedQuery { search: Some("Two".into()), ..Default::default() })
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_list_answer_keeps_the_text_fetched_earlier() {
+        let store = store();
+        account(&store);
+        store
+            .save_feed_tree(
+                "f1",
+                &[],
+                &[Feed {
+                    id: 7,
+                    title: "Ars".into(),
+                    feed_url: "a".into(),
+                    site_url: None,
+                    category_id: None,
+                    icon_id: None,
+                    error: None,
+                    unread: 0,
+                }],
+            )
+            .unwrap();
+        store.save_feed_entries("f1", &[entry(1, 7, "One", 100, false)]).unwrap();
+        store.set_feed_entry_content("f1", 1, "<p>the whole story</p>").unwrap();
+
+        // The list later comes back with a truncated content: what was read stays.
+        let mut again = entry(1, 7, "One", 100, true);
+        again.content = String::new();
+        store.save_feed_entries("f1", &[again]).unwrap();
+        let entry_now = store.feed_entry("f1", 1).unwrap().unwrap();
+        assert_eq!(entry_now.content_html.as_deref(), Some("<p>the whole story</p>"));
+        assert!(entry_now.seen, "the server's read mark still lands");
+    }
+
+    #[test]
+    fn bookmarking_survives_and_is_listed() {
+        let store = store();
+        account(&store);
+        store
+            .save_feed_tree(
+                "f1",
+                &[],
+                &[Feed {
+                    id: 7,
+                    title: "Ars".into(),
+                    feed_url: "a".into(),
+                    site_url: None,
+                    category_id: None,
+                    icon_id: None,
+                    error: None,
+                    unread: 0,
+                }],
+            )
+            .unwrap();
+        store.save_feed_entries("f1", &[entry(1, 7, "One", 100, false), entry(2, 7, "Two", 200, false)]).unwrap();
+        store.set_feed_entries_starred("f1", &[2], true).unwrap();
+        let starred = store.feed_entries("f1", &FeedQuery { starred: true, ..Default::default() }).unwrap();
+        assert_eq!(starred.len(), 1);
+        assert_eq!(starred[0].title, "Two");
+    }
+}

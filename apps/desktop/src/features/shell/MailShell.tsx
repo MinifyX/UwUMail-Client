@@ -29,6 +29,7 @@ import { CreateRuleDialog } from "../rules/CreateRuleDialog";
 import { useSnoozeRunner } from "../mail/snooze";
 import { SnoozeDialog } from "../mail/SnoozeDialog";
 import { MobileShell } from "../mobile/MobileShell";
+import { FeedsView } from "../feeds/FeedsView";
 import { ThreadList } from "../mail/ThreadList";
 import { ThreadReader } from "../mail/ThreadReader";
 import { SettingsDialog } from "../settings/SettingsDialog";
@@ -165,6 +166,8 @@ export function MailShell() {
   }, [phone]);
 
   const section = useUi((s) => s.section);
+  const feedView = useUi((s) => s.feedView);
+  const selectFeedView = useUi((s) => s.selectFeedView);
   const { data: calendarAvailable = false, isSuccess: calendarKnown } = useCalendarsAvailable();
   // No mailbox has calendars: the search that ran when the calendar opened found none, or the last
   // one was removed. Back to the mail.
@@ -276,6 +279,8 @@ export function MailShell() {
               <LazyContacts />
             ) : section === "shipments" ? (
               <LazyShipments />
+            ) : feedView ? (
+              <FeedsView onClose={() => selectFeedView(null)} />
             ) : pro ? (
               <ProColumns />
             ) : (

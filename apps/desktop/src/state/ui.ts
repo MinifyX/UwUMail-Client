@@ -172,7 +172,19 @@ interface UiState {
   closeLabeling: () => void;
   openCreateRule: (request: CreateRuleRequest) => void;
   closeCreateRule: () => void;
+
+  /** Which list of articles the feeds are showing; null while mail is shown. */
+  feedView: FeedView | null;
+  selectFeedView: (view: FeedView | null) => void;
 }
+
+/** What the feeds list is looking at: the three fixed views, a category, or one feed. */
+export type FeedView =
+  | { kind: "unread" }
+  | { kind: "starred" }
+  | { kind: "all" }
+  | { kind: "category"; id: number; title: string }
+  | { kind: "feed"; id: number; title: string; categoryId: number | null };
 
 export const useUi = create<UiState>()((set, get) => ({
   section: "mail",
@@ -197,11 +209,15 @@ export const useUi = create<UiState>()((set, get) => ({
   labelFilter: null,
   labeling: null,
   creatingRule: null,
+  feedView: null,
 
   setSection: (section) => set({ section, folderDrawerOpen: false, paletteOpen: false }),
+  selectFeedView: (feedView) =>
+    set({ section: "mail", feedView, selectedThreadId: null, checkedThreadIds: [], folderDrawerOpen: false }),
   setView: (view) =>
     set({
       section: "mail",
+      feedView: null,
       view,
       selectedThreadId: null,
       labelFilter: null,

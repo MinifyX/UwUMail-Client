@@ -688,7 +688,9 @@
     "remove": "Entfernen",
     "retry": "Nochmal versuchen",
     "yesterday": "Gestern",
-    "save": "Speichern"
+    "save": "Speichern",
+    "loading": "Wird geladen …",
+    "clear": "Leeren"
   },
   "folder": {
     "inbox": "Posteingang",
@@ -2813,5 +2815,37 @@
     "conflict": "Für dieses Postfach existiert bereits ein Regelwerk, das UUMail nicht verwaltet (oder ein anderes Skript filtert die Nachrichten). Eine Regel hier zu erstellen würde es überschreiben — bitte entferne oder übernehme das Skript zuerst unter Einstellungen → Regeln.",
     "loading": "Die vorhandenen Regeln werden noch geladen. Bitte in einem Moment erneut speichern.",
     "loadFailed": "Die vorhandenen Regeln konnten nicht geladen werden; es wurde nichts gespeichert. Bitte versuche es erneut."
+  },
+  "feeds": {
+    "unread": "Ungelesen",
+    "starred": "Lesezeichen",
+    "all": "Alle Artikel",
+    "connect": "Miniflux verbinden",
+    "sync": "Jetzt synchronisieren",
+    "search": "Artikel suchen",
+    "count": "{{count}} Artikel",
+    "empty": "Hier ist noch nichts.",
+    "pickArticle": "Wähl links einen Artikel.",
+    "star": "Merken",
+    "unstar": "Lesezeichen entfernen",
+    "openOriginal": "Artikel im Browser öffnen",
+    "markUnread": "Als ungelesen markieren",
+    "markAllRead": "Alle als gelesen",
+    "markAllConfirm": "Alle {{count}} Artikel von „{{view}}“ als gelesen markieren?",
+    "markedAllRead": "{{count}} Artikel als gelesen markiert",
+    "refreshing": "Der Server holt die Feeds",
+    "backToMail": "Zurück zur Mail",
+    "noneTitle": "Noch kein Miniflux",
+    "noneBody": "UUMail liest RSS über einen Miniflux-Server. Verbinde ihn unter Einstellungen → Konten.",
+    "settingsTitle": "Miniflux",
+    "settingsDesc": "Feeds und Lesestatus liegen auf dem Miniflux-Server; UUMail liest sie nur.",
+    "serverUrl": "Serveradresse",
+    "token": "API-Token",
+    "tokenHint": "In Miniflux: Einstellungen → API Keys → neuen Schlüssel anlegen.",
+    "connectAction": "Verbinden",
+    "forget": "Konto entfernen",
+    "forgetConfirm": "Diesen Miniflux-Server vergessen? Auf ihm ändert sich nichts; nur dieses Gerät liest ihn nicht mehr.",
+    "connected": "Verbunden",
+    "feedError": "Der Server konnte diesen Feed nicht holen: {{error}}"
   }
 }

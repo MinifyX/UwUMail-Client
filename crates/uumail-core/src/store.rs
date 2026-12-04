@@ -13,6 +13,7 @@ use crate::model::*;
 use crate::search_query::SearchQuery;
 
 mod assist;
+mod feeds;
 mod invites;
 mod send_later;
 mod shared;
@@ -20,6 +21,7 @@ mod shipments;
 pub use assist::{
     CalibrationRecord, LabelExample, LabelHeaders, LabelLogRecord, LabelShot, ProviderRecord, UsageRecord,
 };
+pub use feeds::{FeedAccountRecord, FeedCategoryRecord, FeedEntryRecord, FeedQuery, FeedSourceRecord, MarkScope};
 pub use send_later::{HELD_FAILED, HELD_UNSURE, LaterSend, TakenSend};
 pub use shared::{AccountLink, shared_by_sign_in};
 
@@ -257,6 +259,63 @@ CREATE TABLE invitation_replies (
     sent_at INTEGER NOT NULL,
     PRIMARY KEY (account_id, uid, participant)
 );
+"#,
+    r#"
+-- Feeds: a Miniflux server keeps them; this is a cache of what it says, so the reader works
+-- while the server is slow and titles can be searched here. Nothing here is authoritative:
+-- read marks and bookmarks live on the server.
+CREATE TABLE feed_accounts (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    base_url TEXT NOT NULL,
+    user_id INTEGER,
+    last_sync_at INTEGER,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE feed_categories (
+    account_id TEXT NOT NULL REFERENCES feed_accounts(id) ON DELETE CASCADE,
+    id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    unread INTEGER NOT NULL DEFAULT 0,
+    feed_count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (account_id, id)
+);
+
+CREATE TABLE feeds (
+    account_id TEXT NOT NULL REFERENCES feed_accounts(id) ON DELETE CASCADE,
+    id INTEGER NOT NULL,
+    category_id INTEGER,
+    title TEXT NOT NULL,
+    site_url TEXT,
+    feed_url TEXT NOT NULL,
+    icon_id INTEGER,
+    error TEXT,
+    unread INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (account_id, id)
+);
+
+CREATE TABLE feed_entries (
+    account_id TEXT NOT NULL REFERENCES feed_accounts(id) ON DELETE CASCADE,
+    id INTEGER NOT NULL,
+    feed_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    author TEXT,
+    published_at INTEGER NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    content_html TEXT,
+    reading_time INTEGER NOT NULL DEFAULT 0,
+    starred INTEGER NOT NULL DEFAULT 0,
+    seen INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (account_id, id)
+);
+
+CREATE INDEX feed_entries_by_feed ON feed_entries (account_id, feed_id, published_at DESC);
+CREATE INDEX feed_entries_unread ON feed_entries (account_id, seen, published_at DESC);
+CREATE INDEX feed_entries_starred ON feed_entries (account_id, starred, published_at DESC);
+
+CREATE VIRTUAL TABLE feed_entries_fts USING fts5 (title, summary, content);
 "#,
 ];
 

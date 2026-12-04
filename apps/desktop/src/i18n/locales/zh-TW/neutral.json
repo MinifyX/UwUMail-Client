@@ -688,7 +688,9 @@
     "remove": "移除",
     "retry": "重試",
     "yesterday": "昨天",
-    "save": "儲存"
+    "save": "儲存",
+    "loading": "正在載入 …",
+    "clear": "清除"
   },
   "folder": {
     "inbox": "收件匣",
@@ -2813,5 +2815,37 @@
     "conflict": "這個信箱已有一個不歸 UUMail 管理的規則指令碼（或有其他指令碼正在過濾郵件）。在這裡建立規則會覆蓋它——請先在「設定 → 規則」中移除或接管該指令碼。",
     "loading": "現有規則還在載入中，請稍後再儲存。",
     "loadFailed": "無法載入現有規則，因此沒有儲存任何內容，請重試。"
+  },
+  "feeds": {
+    "unread": "未讀",
+    "starred": "收藏",
+    "all": "全部文章",
+    "connect": "連接 Miniflux",
+    "sync": "立即同步",
+    "search": "搜尋文章",
+    "count": "{{count}} 篇",
+    "empty": "這裡還沒有文章。",
+    "pickArticle": "在左側選一篇文章。",
+    "star": "收藏",
+    "unstar": "取消收藏",
+    "openOriginal": "在瀏覽器中開啟原文",
+    "markUnread": "標為未讀",
+    "markAllRead": "全部標為已讀",
+    "markAllConfirm": "把「{{view}}」裡的 {{count}} 篇文章全部標為已讀？",
+    "markedAllRead": "已把 {{count}} 篇標為已讀",
+    "refreshing": "已請伺服器抓取訂閱",
+    "backToMail": "回到郵件",
+    "noneTitle": "還沒有連接 Miniflux",
+    "noneBody": "UUMail 透過 Miniflux 伺服器讀 RSS。在「設定 → 帳戶」裡連接一台即可。",
+    "settingsTitle": "Miniflux",
+    "settingsDesc": "訂閱與已讀狀態都存在 Miniflux 伺服器上，UUMail 只負責讀取。",
+    "serverUrl": "伺服器位址",
+    "token": "API token",
+    "tokenHint": "在 Miniflux：設定 → API Keys → 新建 API key。",
+    "connectAction": "連接",
+    "forget": "刪除帳戶",
+    "forgetConfirm": "忘記這台 Miniflux 伺服器？它本身不受影響，只是本機不再讀取。",
+    "connected": "已連接",
+    "feedError": "伺服器抓取這個源出錯：{{error}}"
   }
 }

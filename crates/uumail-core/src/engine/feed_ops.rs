@@ -1,0 +1,299 @@
+//! Feeds: a Miniflux server keeps them, this device reads and mirrors them.
+//!
+//! Every method takes the feed account's id; there is one such account at a time, but nothing
+//! here assumes it. The API token lives in the operating system's keychain, never in the database
+//! and never in a value handed to the page.
+
+use serde_json::{Value, json};
+
+use super::*;
+use crate::feeds::{EntriesQuery, Miniflux, ReadScope};
+use crate::secrets::Secret;
+use crate::store::{FeedAccountRecord, FeedQuery, MarkScope};
+
+/// How many entries one sync brings in, newest first.
+const SYNC_ENTRIES: usize = 200;
+
+impl Engine {
+    /// The Miniflux accounts this device reads from, as the settings page shows them.
+    pub fn feed_accounts(&self) -> Result<Value> {
+        let accounts = self.inner.store.feed_accounts()?;
+        let mut out = Vec::with_capacity(accounts.len());
+        for account in accounts {
+            out.push(json!({
+                "id": account.id,
+                "name": account.name,
+                "baseUrl": account.base_url,
+                "unread": self.inner.store.feed_unread(&account.id)?,
+                "lastSyncAt": account.last_sync_at,
+            }));
+        }
+        Ok(Value::Array(out))
+    }
+
+    /// Connects a server, keeping the token in the keychain. Refuses a second one: there is one
+    /// Miniflux account at a time.
+    pub async fn feed_add_account(&self, base_url: &str, token: &str) -> Result<Value> {
+        let token = token.trim();
+        if token.is_empty() {
+            return Err(Error::invalid("Paste the API token of the Miniflux server."));
+        }
+        if !self.inner.store.feed_accounts()?.is_empty() {
+            return Err(Error::invalid("There is already a Miniflux account. Remove it first."));
+        }
+        let client = Miniflux::new(base_url, token)?;
+        let user_id = client.user_id().await?;
+        let base_url = client.base_url().to_string();
+        let name = display_name(&base_url);
+        let id = new_id();
+        self.inner.secrets.set(&feed_secret_key(&id), &Secret::ApiKey { api_key: token.to_string() })?;
+        let record = FeedAccountRecord {
+            id: id.clone(),
+            name: name.clone(),
+            base_url: base_url.clone(),
+            user_id: Some(user_id),
+            last_sync_at: None,
+            created_at: chrono::Utc::now().timestamp(),
+        };
+        if let Err(error) = self.inner.store.save_feed_account(&record) {
+            let _ = self.inner.secrets.delete(&feed_secret_key(&id));
+            return Err(error);
+        }
+        let tree = client.tree().await?;
+        self.inner.store.save_feed_tree(&id, &tree.categories, &tree.feeds)?;
+        let entries =
+            client.entries(&EntriesQuery { read: Some(false), limit: SYNC_ENTRIES, ..Default::default() }).await?;
+        self.inner.store.save_feed_entries(&id, &entries)?;
+        self.inner.store.recount_feeds(&id)?;
+        Ok(json!({ "id": id, "name": name, "baseUrl": base_url }))
+    }
+
+    /// Forgets a server, its articles and its token. Nothing changes on the server itself.
+    pub fn feed_remove_account(&self, id: &str) -> Result<()> {
+        self.inner.store.delete_feed_account(id)?;
+        let _ = self.inner.secrets.delete(&feed_secret_key(id));
+        Ok(())
+    }
+
+    /// What the sidebar shows: categories and feeds with their unread counts, from this device so
+    /// it appears at once, then refreshed from the server.
+    pub fn feed_tree(&self, account_id: &str) -> Result<Value> {
+        let account = self.inner.store.feed_account(account_id)?;
+        let categories = self
+            .inner
+            .store
+            .feed_categories_of(account_id)?
+            .into_iter()
+            .map(|category| {
+                json!({
+                    "id": category.id,
+                    "title": category.title,
+                    "unread": category.unread,
+                    "feedCount": category.feed_count,
+                })
+            })
+            .collect::<Vec<_>>();
+        let feeds = self
+            .inner
+            .store
+            .feed_sources_of(account_id)?
+            .into_iter()
+            .map(|feed| {
+                json!({
+                    "id": feed.id,
+                    "categoryId": feed.category_id,
+                    "title": feed.title,
+                    "siteUrl": feed.site_url,
+                    "feedUrl": feed.feed_url,
+                    "iconId": feed.icon_id,
+                    "error": feed.error,
+                    "unread": feed.unread,
+                })
+            })
+            .collect::<Vec<_>>();
+        Ok(json!({
+            "account": { "id": account.id, "name": account.name, "baseUrl": account.base_url },
+            "unread": self.inner.store.feed_unread(account_id)?,
+            "categories": categories,
+            "feeds": feeds,
+        }))
+    }
+
+    /// Fetches the tree and the newest entries again. A server that can't be reached keeps what is
+    /// here: the reader still shows the last known list.
+    pub async fn feed_sync(&self, account_id: &str) -> Result<Value> {
+        let client = self.feed_client(account_id).await?;
+        let tree = client.tree().await?;
+        self.inner.store.save_feed_tree(account_id, &tree.categories, &tree.feeds)?;
+        // What arrived since the newest article here; on the first run the newest page does.
+        let newest = self
+            .inner
+            .store
+            .feed_entries(account_id, &FeedQuery { limit: 1, ..Default::default() })?
+            .first()
+            .map(|entry| entry.id);
+        let entries =
+            client.entries(&EntriesQuery { limit: SYNC_ENTRIES, after_entry_id: newest, ..Default::default() }).await?;
+        self.inner.store.save_feed_entries(account_id, &entries)?;
+        self.inner.store.recount_feeds(account_id)?;
+        self.feed_tree(account_id)
+    }
+
+    /// One page of articles, from this device.
+    pub fn feed_entries(&self, account_id: &str, request: &Value) -> Result<Value> {
+        let id = |key: &str| request.get(key).and_then(Value::as_i64);
+        let query = FeedQuery {
+            read: match request.get("view").and_then(Value::as_str) {
+                Some("unread") => Some(false),
+                Some("read") => Some(true),
+                _ => None,
+            },
+            starred: request.get("starred").and_then(Value::as_bool).unwrap_or(false),
+            feed_id: id("feedId"),
+            category_id: id("categoryId"),
+            search: request.get("search").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(String::from),
+            limit: usize::try_from(id("limit").unwrap_or(100)).unwrap_or(100),
+            offset: usize::try_from(id("offset").unwrap_or(0)).unwrap_or(0),
+        };
+        let entries = self.inner.store.feed_entries(account_id, &query)?;
+        let total = self.inner.store.feed_entries_total(account_id, &query)?;
+        Ok(json!({
+            "total": total,
+            "entries": entries.into_iter().map(|entry| json!({
+                "id": entry.id,
+                "feedId": entry.feed_id,
+                "feedTitle": entry.feed_title,
+                "title": entry.title,
+                "url": entry.url,
+                "author": entry.author,
+                "publishedAt": entry.published_at,
+                "summary": entry.summary,
+                "readingTime": entry.reading_time,
+                "starred": entry.starred,
+                "seen": entry.seen,
+                "hasBody": entry.content_html.is_some(),
+            })).collect::<Vec<_>>(),
+        }))
+    }
+
+    /// One article with its body, fetched from the server the first time and kept after that.
+    pub async fn feed_open(&self, account_id: &str, entry_id: i64) -> Result<Value> {
+        let stored = self
+            .inner
+            .store
+            .feed_entry(account_id, entry_id)?
+            .ok_or_else(|| Error::not_found("This article is no longer kept here."))?;
+        let mut content = stored.content_html.clone();
+        if content.is_none() {
+            let client = self.feed_client(account_id).await?;
+            let entry = client.entry(entry_id).await?;
+            self.inner.store.save_feed_entries(account_id, std::slice::from_ref(&entry))?;
+            self.inner.store.set_feed_entry_content(account_id, entry_id, &entry.content)?;
+            content = Some(entry.content);
+            if !entry.read {
+                // Opened means read, as in every reader; the cache follows right away.
+                let _ = client.set_read(&[entry_id], true).await;
+                self.inner.store.set_feed_entries_read(account_id, &[entry_id], true)?;
+            }
+        }
+        let content = content.unwrap_or_default();
+        Ok(json!({
+            "id": stored.id,
+            "feedId": stored.feed_id,
+            "feedTitle": stored.feed_title,
+            "title": stored.title,
+            "url": stored.url,
+            "author": stored.author,
+            "publishedAt": stored.published_at,
+            "readingTime": stored.reading_time,
+            "starred": stored.starred,
+            "html": content,
+        }))
+    }
+
+    /// Marks articles read or unread, books or unbooks them — here first, then on the server.
+    pub async fn feed_mark(
+        &self,
+        account_id: &str,
+        ids: &[i64],
+        read: Option<bool>,
+        starred: Option<bool>,
+    ) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        if let Some(read) = read {
+            self.inner.store.set_feed_entries_read(account_id, ids, read)?;
+        }
+        if let Some(starred) = starred {
+            self.inner.store.set_feed_entries_starred(account_id, ids, starred)?;
+        }
+        let client = self.feed_client(account_id).await?;
+        if let Some(read) = read {
+            client.set_read(ids, read).await?;
+        }
+        if let Some(starred) = starred {
+            client.set_bookmark(ids, starred).await?;
+        }
+        Ok(())
+    }
+
+    /// A whole feed, a whole category, or everything as read.
+    pub async fn feed_mark_all(&self, account_id: &str, scope: &Value) -> Result<usize> {
+        let scope_value =
+            match (scope.get("feedId").and_then(Value::as_i64), scope.get("categoryId").and_then(Value::as_i64)) {
+                (Some(feed), _) => MarkScope::Feed(feed),
+                (None, Some(category)) => MarkScope::Category(category),
+                (None, None) => MarkScope::All,
+            };
+        let changed = self.inner.store.mark_feed_entries_read(account_id, scope_value)?;
+        let account = self.inner.store.feed_account(account_id)?;
+        let client = self.feed_client(account_id).await?;
+        let remote = match scope_value {
+            MarkScope::Feed(feed) => ReadScope::Feed(feed),
+            MarkScope::Category(category) => ReadScope::Category(category),
+            MarkScope::All => ReadScope::All(
+                account.user_id.ok_or_else(|| Error::invalid("The Miniflux account has no user id yet."))?,
+            ),
+        };
+        client.mark_all_read(remote).await?;
+        Ok(changed)
+    }
+
+    /// Asks the server to fetch all feeds now; it does so in the background.
+    pub async fn feed_refresh(&self, account_id: &str) -> Result<()> {
+        self.feed_client(account_id).await?.refresh().await
+    }
+
+    /// A signed-in client for one account, with the token from the keychain.
+    async fn feed_client(&self, account_id: &str) -> Result<Miniflux> {
+        let account = self.inner.store.feed_account(account_id)?;
+        let secret = self
+            .inner
+            .secrets
+            .get(&feed_secret_key(account_id))
+            .map_err(|_| Error::auth("The Miniflux token is gone. Connect the server again."))?;
+        let Secret::ApiKey { api_key } = secret else {
+            return Err(Error::auth("The Miniflux token is gone. Connect the server again."));
+        };
+        Miniflux::new(&account.base_url, api_key)
+    }
+}
+
+/// Where a server's token is kept in the keychain.
+fn feed_secret_key(account_id: &str) -> String {
+    format!("feed:{account_id}")
+}
+
+/// What the settings page and the sidebar call a server: its host.
+fn display_name(base_url: &str) -> String {
+    base_url
+        .split_once("://")
+        .map(|(_, rest)| rest.trim_end_matches('/').to_string())
+        .unwrap_or_else(|| base_url.to_string())
+}
+
+/// A new id for a feed account, in the shape the store uses.
+fn new_id() -> String {
+    uuid::Uuid::new_v4().to_string()
+}

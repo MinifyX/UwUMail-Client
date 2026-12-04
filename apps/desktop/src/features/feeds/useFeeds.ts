@@ -1,0 +1,118 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { backend } from "@/backend/backend";
+import type { FeedAccount, FeedArticle, FeedEntriesQuery, FeedTree } from "@/backend/types";
+import { translate } from "@/i18n";
+import { queryKeys } from "@/lib/queries";
+import { toast } from "@/state/toasts";
+import type { FeedView } from "@/state/ui";
+
+/** The Miniflux server this device reads from, if one is connected. */
+export function useFeedAccount() {
+  const { data, isPending } = useQuery({ queryKey: queryKeys.feedAccounts, queryFn: () => backend().feedAccounts() });
+  return { account: data?.[0] as FeedAccount | undefined, loading: isPending };
+}
+
+/** Categories, feeds and unread counts of the sidebar. */
+export function useFeedTree(accountId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.feedTree(accountId ?? ""),
+    queryFn: () => backend().feedTree(accountId ?? ""),
+    enabled: Boolean(accountId),
+    staleTime: 30_000,
+  });
+}
+
+/** The articles of one view, newest first. */
+export function useFeedEntries(accountId: string | undefined, view: FeedView, search: string) {
+  const query: FeedEntriesQuery = {
+    view: view.kind === "unread" ? "unread" : "all",
+    starred: view.kind === "starred",
+    feedId: view.kind === "feed" ? view.id : undefined,
+    categoryId: view.kind === "category" ? view.id : undefined,
+    search: search.trim() || undefined,
+    limit: 200,
+  };
+  return useQuery({
+    queryKey: queryKeys.feedEntries(accountId ?? "", query),
+    queryFn: () => backend().feedEntries(accountId ?? "", query),
+    enabled: Boolean(accountId),
+  });
+}
+
+/** One article's body, fetched the first time it is read. */
+export function useFeedArticle(accountId: string | undefined, entryId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.feedArticle(accountId ?? "", entryId ?? 0),
+    queryFn: () => backend().feedOpen(accountId ?? "", entryId ?? 0),
+    enabled: Boolean(accountId) && entryId !== null,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** Everything that changes feeds on the server, with the cache kept in step. */
+export function useFeedActions() {
+  const client = useQueryClient();
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: queryKeys.feedAccounts });
+    void client.invalidateQueries({ queryKey: ["feedTree"] });
+    void client.invalidateQueries({ queryKey: ["feedEntries"] });
+  };
+  const sync = useMutation({
+    mutationFn: (accountId: string) => backend().feedSync(accountId),
+    onSuccess: (tree: FeedTree) => {
+      client.setQueryData(queryKeys.feedTree(tree.account.id), tree);
+      refresh();
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+  const mark = useMutation({
+    mutationFn: (change: { ids: number[]; read?: boolean; starred?: boolean; accountId: string }) =>
+      backend().feedMark(change.accountId, change.ids, { read: change.read, starred: change.starred }),
+    onSuccess: refresh,
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+  const markAll = useMutation({
+    mutationFn: (scope: { accountId: string; feedId?: number; categoryId?: number }) =>
+      backend().feedMarkAll(scope.accountId, { feedId: scope.feedId, categoryId: scope.categoryId }),
+    onSuccess: (count: number) => {
+      toast(translate("feeds.markedAllRead", { count }), "success");
+      refresh();
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+  const refreshFeeds = useMutation({
+    mutationFn: (accountId: string) => backend().feedRefresh(accountId),
+    onSuccess: () => toast(translate("feeds.refreshing"), "success"),
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+  const connect = useMutation({
+    mutationFn: (input: { baseUrl: string; token: string }) => backend().feedAddAccount(input.baseUrl, input.token),
+    onSuccess: () => refresh(),
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+  const forget = useMutation({
+    mutationFn: (accountId: string) => backend().feedRemoveAccount(accountId),
+    onSuccess: () => refresh(),
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+  return { sync, mark, markAll, refreshFeeds, connect, forget, refresh };
+}
+
+/** What the header of the list calls the view it shows. */
+export function feedViewTitle(view: FeedView): string {
+  switch (view.kind) {
+    case "unread":
+      return "feeds.unread";
+    case "starred":
+      return "feeds.starred";
+    case "all":
+      return "feeds.all";
+    default:
+      return view.title;
+  }
+}
+
+/** The title of an article, or what a just-deleted one leaves behind. */
+export function articleTitle(article: FeedArticle | undefined): string {
+  return article?.title ?? "";
+}

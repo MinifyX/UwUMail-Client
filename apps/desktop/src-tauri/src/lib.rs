@@ -1,6 +1,7 @@
 mod account;
 #[cfg(desktop)]
 mod background;
+mod feed;
 #[cfg(target_os = "ios")]
 mod ios_refresh;
 #[cfg(target_os = "macos")]
@@ -1614,6 +1615,16 @@ pub fn run() {
             update_contact_card,
             delete_contact_card,
             account::resync_account,
+            feed::feed_accounts,
+            feed::feed_add_account,
+            feed::feed_remove_account,
+            feed::feed_tree,
+            feed::feed_sync,
+            feed::feed_entries,
+            feed::feed_open,
+            feed::feed_mark,
+            feed::feed_mark_all,
+            feed::feed_refresh,
             account::server_account_features,
             account::masked_addresses,
             account::create_masked_address,
