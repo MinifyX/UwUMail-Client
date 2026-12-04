@@ -437,13 +437,32 @@ impl Store {
 
     /// Marks articles read or unread, and books or unbooks them.
     pub fn set_feed_entries_read(&self, account_id: &str, ids: &[i64], read: bool) -> Result<()> {
+        let conn = self.conn();
         for id in ids {
-            self.conn().execute(
+            // Only a real change moves the feed's count, and only by one: the server's counters
+            // are the truth, and a mail that is already where it is asked to be changes nothing.
+            let was_unread: Option<bool> = conn
+                .query_row(
+                    "SELECT seen = 0 FROM feed_entries WHERE account_id = ?1 AND id = ?2",
+                    params![account_id, id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            conn.execute(
                 "UPDATE feed_entries SET seen = ?3 WHERE account_id = ?1 AND id = ?2",
                 params![account_id, id, read],
             )?;
+            if let Some(was_unread) = was_unread.filter(|was| *was == read) {
+                let step = if was_unread { -1 } else { 1 };
+                conn.execute(
+                    "UPDATE feeds SET unread = MAX(0, unread + ?3)
+                     WHERE account_id = ?1 AND id = (SELECT feed_id FROM feed_entries WHERE account_id = ?1 AND id = ?2)",
+                    params![account_id, id, step],
+                )?;
+            }
         }
-        self.recount_feeds(account_id)
+        self.sum_categories(&conn, account_id)?;
+        Ok(())
     }
 
     pub fn set_feed_entries_starred(&self, account_id: &str, ids: &[i64], starred: bool) -> Result<()> {
@@ -458,35 +477,64 @@ impl Store {
 
     /// Everything of a feed, a category or the whole account, read.
     pub fn mark_feed_entries_read(&self, account_id: &str, scope: MarkScope) -> Result<usize> {
-        let changed = match scope {
-            MarkScope::Feed(feed) => self.conn().execute(
-                "UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND feed_id = ?2 AND seen = 0",
-                params![account_id, feed],
-            )?,
-            MarkScope::Category(category) => self.conn().execute(
-                "UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND seen = 0
-                 AND feed_id IN (SELECT id FROM feeds WHERE account_id = ?1 AND category_id = ?2)",
-                params![account_id, category],
-            )?,
-            MarkScope::All => self
-                .conn()
-                .execute("UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND seen = 0", [account_id])?,
+        let conn = self.conn();
+        // The server's counters are the truth, so a feed's number steps down by what was unread
+        // here. Only the newest page per feed is cached, so a feed can keep a larger number on the
+        // server; the next sync brings it.
+        let step_down = |restriction: &str, values: &[Value]| -> Result<()> {
+            let mut params: Vec<Value> = vec![Value::Text(account_id.to_string())];
+            params.extend_from_slice(values);
+            conn.execute(
+                &format!(
+                    "UPDATE feeds SET unread = MAX(0, unread - (
+                         SELECT COUNT(*) FROM feed_entries e
+                         WHERE e.account_id = feeds.account_id AND e.feed_id = feeds.id AND e.seen = 0
+                     )) WHERE account_id = ?1{restriction}"
+                ),
+                params_from_iter(params),
+            )?;
+            Ok(())
         };
-        self.recount_feeds(account_id)?;
+        let changed = match scope {
+            MarkScope::Feed(feed) => {
+                step_down(" AND id = ?2", &[Value::Integer(feed)])?;
+                conn.execute(
+                    "UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND feed_id = ?2 AND seen = 0",
+                    params![account_id, feed],
+                )?
+            }
+            MarkScope::Category(category) => {
+                step_down(" AND category_id = ?2", &[Value::Integer(category)])?;
+                conn.execute(
+                    "UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND seen = 0
+                     AND feed_id IN (SELECT id FROM feeds WHERE account_id = ?1 AND category_id = ?2)",
+                    params![account_id, category],
+                )?
+            }
+            MarkScope::All => {
+                step_down("", &[])?;
+                conn.execute("UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND seen = 0", [account_id])?
+            }
+        };
+        self.sum_categories(&conn, account_id)?;
         Ok(changed)
     }
 
-    /// The unread counts of the sidebar, from what is here now (the server's counters arrive with
-    /// the next sync).
-    pub fn recount_feeds(&self, account_id: &str) -> Result<()> {
-        self.conn().execute(
-            "UPDATE feeds SET unread = (
-                 SELECT COUNT(*) FROM feed_entries e
-                 WHERE e.account_id = feeds.account_id AND e.feed_id = feeds.id AND e.seen = 0
-             ) WHERE account_id = ?1",
-            [account_id],
-        )?;
-        self.conn().execute(
+    /// Replaces the feeds' unread counts with the server's, then sums the categories again.
+    pub fn set_feed_unread_counts(&self, account_id: &str, counts: &[(i64, i64)]) -> Result<()> {
+        let conn = self.conn();
+        for (feed, unread) in counts {
+            conn.execute(
+                "UPDATE feeds SET unread = ?3 WHERE account_id = ?1 AND id = ?2",
+                params![account_id, feed, unread],
+            )?;
+        }
+        self.sum_categories(&conn, account_id)
+    }
+
+    /// The categories' counts as the sum of their feeds'.
+    fn sum_categories(&self, conn: &rusqlite::Connection, account_id: &str) -> Result<()> {
+        conn.execute(
             "UPDATE feed_categories SET unread = (
                  SELECT IFNULL(SUM(unread), 0) FROM feeds
                  WHERE feeds.account_id = feed_categories.account_id AND feeds.category_id = feed_categories.id
@@ -496,10 +544,16 @@ impl Store {
         Ok(())
     }
 
+    /// The counts from the server replace what is here; used after a sync or a count fetch.
+    pub fn recount_feeds(&self, account_id: &str) -> Result<()> {
+        let conn = self.conn();
+        self.sum_categories(&conn, account_id)
+    }
+
     /// The unread count of the whole account, for the sidebar badge.
     pub fn feed_unread(&self, account_id: &str) -> Result<i64> {
         Ok(self.conn().query_row(
-            "SELECT COUNT(*) FROM feed_entries WHERE account_id = ?1 AND seen = 0",
+            "SELECT IFNULL(SUM(unread), 0) FROM feeds WHERE account_id = ?1",
             [account_id],
             |row| row.get(0),
         )?)
@@ -649,8 +703,9 @@ mod tests {
         assert_eq!(entries[0].feed_title, "Ars");
         assert_eq!(entries[0].summary, "Newer body");
 
-        // The unread count follows the marks made here.
-        store.recount_feeds("f1").unwrap();
+        // The server counts the unread ones; marks made here step that number down by one each.
+        assert_eq!(store.feed_unread("f1").unwrap(), 2, "as the server counted it");
+        store.set_feed_entries_read("f1", &[2], true).unwrap();
         assert_eq!(store.feed_unread("f1").unwrap(), 1);
         assert_eq!(store.feed_sources_of("f1").unwrap()[0].unread, 1);
         assert_eq!(store.feed_categories_of("f1").unwrap()[0].unread, 1);
@@ -795,7 +850,7 @@ mod tests {
         store
             .save_feed_tree(
                 "f1",
-                &[Category { id: 1, title: "Tech".into(), unread: 0, feed_count: 2 }],
+                &[Category { id: 1, title: "Tech".into(), unread: 3, feed_count: 2 }],
                 &[
                     Feed {
                         id: 7,
@@ -805,7 +860,7 @@ mod tests {
                         category_id: Some(1),
                         icon_id: None,
                         error: None,
-                        unread: 0,
+                        unread: 2,
                     },
                     Feed {
                         id: 8,
@@ -815,7 +870,7 @@ mod tests {
                         category_id: Some(1),
                         icon_id: None,
                         error: None,
-                        unread: 0,
+                        unread: 1,
                     },
                 ],
             )

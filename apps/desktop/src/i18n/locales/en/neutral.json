@@ -2859,6 +2859,7 @@
     "copy": "Copy",
     "copied": "Copied",
     "thinking": "Thinking …",
-    "syncedAgo": "synced {{when}}"
+    "syncedAgo": "synced {{when}}",
+    "hideEmpty": "Hide feeds without unread"
   }
 }

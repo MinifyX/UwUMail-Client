@@ -2859,6 +2859,7 @@
     "copy": "複製",
     "copied": "已複製",
     "thinking": "正在產生 …",
-    "syncedAgo": "同步於 {{when}}"
+    "syncedAgo": "同步於 {{when}}",
+    "hideEmpty": "隱藏沒有未讀的源"
   }
 }

@@ -245,6 +245,8 @@ impl Engine {
         if let Some(starred) = starred {
             client.set_bookmark(ids, starred).await?;
         }
+        // The server counts what is left; this device takes its numbers over as they are.
+        self.refresh_feed_counts(account_id, &client).await;
         Ok(())
     }
 
@@ -267,12 +269,22 @@ impl Engine {
             ),
         };
         client.mark_all_read(remote).await?;
+        self.refresh_feed_counts(account_id, &client).await;
         Ok(changed)
     }
 
     /// Asks the server to fetch all feeds now; it does so in the background.
     pub async fn feed_refresh(&self, account_id: &str) -> Result<()> {
         self.feed_client(account_id).await?.refresh().await
+    }
+
+    /// Takes over the unread counts the server reports; a failure leaves the numbers as they are.
+    async fn refresh_feed_counts(&self, account_id: &str, client: &Miniflux) {
+        if let Ok(counts) = client.unread_counts().await
+            && let Err(error) = self.inner.store.set_feed_unread_counts(account_id, &counts)
+        {
+            tracing::debug!("Couldn't keep the feed counts of {account_id}: {error}");
+        }
     }
 
     /// A signed-in client for one account, with the token from the keychain.

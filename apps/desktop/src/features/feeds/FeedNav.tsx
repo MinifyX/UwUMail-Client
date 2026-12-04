@@ -6,7 +6,19 @@ import { useUi } from "@/state/ui";
 import { useFeedAccount, useFeedTree } from "./useFeeds";
 
 /** The head of the column: back to mail, what this list is, and where it lives. */
-function Header({ title, onBack, hint }: { title: string; onBack: () => void; hint?: string }) {
+function Header({
+  title,
+  onBack,
+  hint,
+  hideEmpty,
+  onToggleEmpty,
+}: {
+  title: string;
+  onBack: () => void;
+  hint?: string;
+  hideEmpty: boolean;
+  onToggleEmpty: () => void;
+}) {
   const { t } = useT();
   return (
     <div className="flex items-center gap-1 px-1 pb-1">
@@ -22,7 +34,19 @@ function Header({ title, onBack, hint }: { title: string; onBack: () => void; hi
       <span className="min-w-0 flex-1 truncate text-[13px] font-bold" title={hint}>
         {title}
       </span>
-      <Icon icon={ICONS.feed} size="sm" className="shrink-0 text-muted" />
+      <button
+        type="button"
+        onClick={onToggleEmpty}
+        aria-pressed={hideEmpty}
+        aria-label={t("feeds.hideEmpty")}
+        title={t("feeds.hideEmpty")}
+        className={clsx(
+          "grid size-8 shrink-0 place-items-center rounded-lg focus-visible:shadow-focus focus-visible:outline-none",
+          hideEmpty ? "bg-pink-tint text-pink-ink" : "text-muted hover:bg-pink-tint/50",
+        )}
+      >
+        <Icon icon={ICONS.filter} size="sm" />
+      </button>
     </div>
   );
 }
@@ -100,6 +124,8 @@ export function FeedNav() {
   const { data: tree } = useFeedTree(account?.id);
   // Categories start open; what the person closed stays closed for the session.
   const [closed, setClosed] = useState<Set<number>>(new Set());
+  // A long list of feeds with nothing new is noise: they are hidden unless asked for.
+  const [hideEmpty, setHideEmpty] = useState(true);
 
   if (!account) {
     return (
@@ -117,7 +143,8 @@ export function FeedNav() {
   }
 
   const categories = tree?.categories ?? [];
-  const feeds = tree?.feeds ?? [];
+  const visible = (tree?.feeds ?? []).filter((feed) => !hideEmpty || feed.unread > 0);
+  const feeds = visible;
   const ofCategory = (id: number | null) => feeds.filter((feed) => feed.categoryId === id);
   const toggle = (id: number) =>
     setClosed((current) => {
@@ -129,7 +156,13 @@ export function FeedNav() {
 
   return (
     <section className="flex flex-col gap-0.5" aria-label="Miniflux">
-      <Header title={`Miniflux · ${account.name}`} onBack={close} hint={account.baseUrl} />
+      <Header
+        title={`Miniflux · ${account.name}`}
+        onBack={close}
+        hint={account.baseUrl}
+        hideEmpty={hideEmpty}
+        onToggleEmpty={() => setHideEmpty((current) => !current)}
+      />
       <Line
         label={t("feeds.all")}
         count={tree?.unread ?? account.unread}
@@ -145,48 +178,52 @@ export function FeedNav() {
         icon={ICONS.favorite}
         onClick={() => select({ kind: "starred" })}
       />
-      {categories.map((category) => {
-        const isClosed = closed.has(category.id);
-        const chosen = view?.kind === "category" && view.id === category.id;
-        return (
-          <div key={category.id} className="flex flex-col gap-0.5">
-            <Line
-              label={category.title}
-              count={category.unread}
-              active={chosen}
-              level={1}
-              onClick={() => {
-                select({ kind: "category", id: category.id, title: category.title });
-                if (isClosed) toggle(category.id);
-              }}
-              trailing={
-                <button
-                  type="button"
-                  aria-label={t("feeds.toggleCategory", { name: category.title })}
-                  aria-expanded={!isClosed}
-                  onClick={() => toggle(category.id)}
-                  className="mr-1 flex size-7 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-pink-tint focus-visible:shadow-focus focus-visible:outline-none"
-                >
-                  <Icon icon={isClosed ? ICONS.expand : ICONS.collapse} size="sm" />
-                </button>
-              }
-            />
-            {!isClosed &&
-              ofCategory(category.id).map((feed) => (
-                <Line
-                  key={feed.id}
-                  label={feed.title}
-                  count={feed.unread}
-                  level={2}
-                  icon={ICONS.feed}
-                  active={view?.kind === "feed" && view.id === feed.id}
-                  title={feed.error ? t("feeds.feedError", { error: feed.error }) : (feed.siteUrl ?? feed.feedUrl)}
-                  onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })}
-                />
-              ))}
-          </div>
-        );
-      })}
+      {categories
+        .filter((category) => !hideEmpty || category.unread > 0)
+        .map((category) => {
+          const isClosed = closed.has(category.id);
+          const chosen = view?.kind === "category" && view.id === category.id;
+          return (
+            <div key={category.id} className="flex flex-col gap-0.5">
+              <Line
+                label={category.title}
+                count={category.unread}
+                active={chosen}
+                level={1}
+                onClick={() => {
+                  select({ kind: "category", id: category.id, title: category.title });
+                  if (isClosed) toggle(category.id);
+                }}
+                trailing={
+                  <button
+                    type="button"
+                    aria-label={t("feeds.toggleCategory", { name: category.title })}
+                    aria-expanded={!isClosed}
+                    onClick={() => toggle(category.id)}
+                    className="mr-1 flex size-7 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-pink-tint focus-visible:shadow-focus focus-visible:outline-none"
+                  >
+                    <Icon icon={isClosed ? ICONS.expand : ICONS.collapse} size="sm" />
+                  </button>
+                }
+              />
+              {!isClosed &&
+                ofCategory(category.id)
+                  .filter((feed) => !hideEmpty || feed.unread > 0)
+                  .map((feed) => (
+                    <Line
+                      key={feed.id}
+                      label={feed.title}
+                      count={feed.unread}
+                      level={2}
+                      icon={ICONS.feed}
+                      active={view?.kind === "feed" && view.id === feed.id}
+                      title={feed.error ? t("feeds.feedError", { error: feed.error }) : (feed.siteUrl ?? feed.feedUrl)}
+                      onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })}
+                    />
+                  ))}
+            </div>
+          );
+        })}
       {ofCategory(null).length > 0 && (
         <p className="px-3 pt-1 pb-0.5 text-[11.5px] font-semibold tracking-wide text-muted uppercase">
           {t("feeds.uncategorized")}
