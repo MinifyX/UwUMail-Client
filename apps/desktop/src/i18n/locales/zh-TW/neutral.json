@@ -2846,6 +2846,9 @@
     "forget": "刪除帳戶",
     "forgetConfirm": "忘記這台 Miniflux 伺服器？它本身不受影響，只是本機不再讀取。",
     "connected": "已連接",
-    "feedError": "伺服器抓取這個源出錯：{{error}}"
+    "feedError": "伺服器抓取這個源出錯：{{error}}",
+    "everything": "全部",
+    "toggleCategory": "展開或收起「{{name}}」",
+    "uncategorized": "未分類"
   }
 }

@@ -2846,6 +2846,9 @@
     "forget": "Konto entfernen",
     "forgetConfirm": "Diesen Miniflux-Server vergessen? Auf ihm ändert sich nichts; nur dieses Gerät liest ihn nicht mehr.",
     "connected": "Verbunden",
-    "feedError": "Der Server konnte diesen Feed nicht holen: {{error}}"
+    "feedError": "Der Server konnte diesen Feed nicht holen: {{error}}",
+    "everything": "Alles",
+    "toggleCategory": "{{name}} auf- oder zuklappen",
+    "uncategorized": "Ohne Kategorie"
   }
 }

@@ -2846,6 +2846,9 @@
     "forget": "Remove account",
     "forgetConfirm": "Forget this Miniflux server? Nothing changes on it; only this device stops reading it.",
     "connected": "Connected",
-    "feedError": "The server couldn't fetch this feed: {{error}}"
+    "feedError": "The server couldn't fetch this feed: {{error}}",
+    "everything": "Everything",
+    "toggleCategory": "Open or close {{name}}",
+    "uncategorized": "No category"
   }
 }

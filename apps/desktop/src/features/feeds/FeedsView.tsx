@@ -3,24 +3,40 @@ import { Button, Icon, IconButton, ICONS } from "@uwusuite/design";
 import { useEffect, useMemo, useState } from "react";
 import type { FeedEntry } from "@/backend/types";
 import { useT } from "@/i18n";
-import { formatLongDate } from "@/lib/format";
 import { quotableHtml } from "@/lib/safeHtml";
 import { useUi } from "@/state/ui";
 import { useFeedAccount, useFeedActions, useFeedArticle, useFeedEntries, feedViewTitle } from "./useFeeds";
 
-/** When an article came out, in the reader's language. */
-function when(publishedAt: number, language: string): string {
+/** "4h", "3d" — the narrow relative time the reader shows next to a title. */
+function ago(publishedAt: number, language: string): string {
+  const seconds = Math.round(publishedAt - Date.now() / 1000);
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.round(minutes / 60);
+  const days = Math.round(hours / 24);
+  const months = Math.round(days / 30);
+  try {
+    const format = new Intl.RelativeTimeFormat(language, { numeric: "auto", style: "narrow" });
+    if (Math.abs(minutes) < 60) return format.format(minutes, "minute");
+    if (Math.abs(hours) < 24) return format.format(hours, "hour");
+    if (Math.abs(days) < 31) return format.format(days, "day");
+    return format.format(months, "month");
+  } catch {
+    return new Date(publishedAt * 1000).toLocaleDateString(language, { day: "numeric", month: "short" });
+  }
+}
+
+/** "3 Dec 22:28" — when the article came out, in the language of the app. */
+function published(publishedAt: number, language: string): string {
   const date = new Date(publishedAt * 1000);
-  const today = new Date();
-  const sameDay = date.toDateString() === today.toDateString();
-  return sameDay
-    ? date.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" })
-    : date.toLocaleDateString(language, { day: "numeric", month: "short" });
+  return `${date.toLocaleDateString(language, { day: "numeric", month: "short" })} ${date.toLocaleTimeString(language, {
+    hour: "2-digit",
+    minute: "2-digit",
+  })}`;
 }
 
 /**
- * The articles of one view: list on the left, the opened article on the right. A separate pane
- * from mail, so the mail lists keep working exactly as before.
+ * The articles of one view: the list on the left with the view's title above it, the opened
+ * article on the right. A separate pane from mail, so mail reading is untouched.
  */
 export function FeedsView({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useT();
@@ -28,13 +44,21 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
   const view = useUi((s) => s.feedView);
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
-  const { data, isPending, refetch } = useFeedEntries(account?.id, view ?? { kind: "unread" }, search);
+  // The middle column shows what was chosen; the "unread" filter is its own little switch.
+  const [unreadOnly, setUnreadOnly] = useState(view?.kind === "unread");
+  const effective = view ?? { kind: "unread" as const };
+  const { data, isPending, refetch } = useFeedEntries(
+    account?.id,
+    unreadOnly && effective.kind === "all" ? { kind: "unread" } : effective,
+    search,
+  );
   const { data: article } = useFeedArticle(account?.id, openId);
   const { mark, markAll, refreshFeeds, sync } = useFeedActions();
 
   const entries = useMemo(() => data?.entries ?? [], [data]);
   const total = data?.total ?? entries.length;
-  const title = view ? feedViewTitle(view) : "feeds.unread";
+  const title = feedViewTitle(effective);
+  const singleFeed = effective.kind === "feed";
 
   // Opening an article marks it read: here, and on the server.
   useEffect(() => {
@@ -47,13 +71,12 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
   }, [openId, account?.id]);
 
   const markEverything = () => {
-    if (!account || !view) return;
-    const count = total;
-    if (!window.confirm(t("feeds.markAllConfirm", { count, view: t(title) }))) return;
+    if (!account) return;
+    if (!window.confirm(t("feeds.markAllConfirm", { count: total, view: t(title) }))) return;
     markAll.mutate({
       accountId: account.id,
-      feedId: view.kind === "feed" ? view.id : undefined,
-      categoryId: view.kind === "category" ? view.id : undefined,
+      feedId: effective.kind === "feed" ? effective.id : undefined,
+      categoryId: effective.kind === "category" ? effective.id : undefined,
     });
   };
 
@@ -73,40 +96,44 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 gap-3 py-2 pr-3 pb-3">
       <section className="flex w-[380px] min-w-0 shrink-0 flex-col overflow-hidden rounded-[22px] border border-hairline bg-surface max-lg:w-full">
-        <header className="flex shrink-0 items-center gap-2 border-b border-hairline px-3 py-2">
-          <IconButton icon={ICONS.back} size="sm" label={t("feeds.backToMail")} onClick={onClose} />
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[15px] font-bold">{t(title)}</h2>
-            <p className="truncate text-[12px] text-muted">
-              {t("feeds.count", { count: total })} · {account.name}
-            </p>
-          </div>
-          <IconButton
-            icon={ICONS.refresh}
-            size="sm"
-            label={t("feeds.sync")}
-            onClick={() => {
-              sync.mutate(account.id);
-              refreshFeeds.mutate(account.id);
-              void refetch();
-            }}
-          />
-          <IconButton icon={ICONS.done} size="sm" label={t("feeds.markAllRead")} onClick={markEverything} />
-        </header>
-        <div className="shrink-0 border-b border-hairline px-3 py-2">
-          <label className="flex items-center gap-2 rounded-control border border-line bg-surface px-2">
-            <Icon icon={ICONS.search} size="sm" className="text-muted" />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t("feeds.search")}
-              className="h-8 min-w-0 flex-1 bg-transparent text-[13px] placeholder:text-faint focus:outline-none"
+        <header className="flex shrink-0 flex-col gap-1.5 border-b border-hairline px-3 py-2">
+          <div className="flex items-center gap-1.5">
+            <IconButton icon={ICONS.back} size="sm" label={t("feeds.backToMail")} onClick={onClose} />
+            <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold">{t(title)}</h2>
+            <IconButton icon={ICONS.done} size="sm" label={t("feeds.markAllRead")} onClick={markEverything} />
+            <IconButton
+              icon={ICONS.refresh}
+              size="sm"
+              label={t("feeds.sync")}
+              onClick={() => {
+                sync.mutate(account.id);
+                refreshFeeds.mutate(account.id);
+                void refetch();
+              }}
             />
-            {search && (
-              <IconButton icon={ICONS.close} size="sm" label={t("common.clear")} onClick={() => setSearch("")} />
-            )}
-          </label>
-        </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setUnreadOnly((current) => !current)}
+              className="flex h-7 items-center gap-1 rounded-lg border border-line px-2 text-[12px] font-semibold text-muted hover:bg-pink-tint/40 focus-visible:shadow-focus focus-visible:outline-none"
+              aria-pressed={unreadOnly}
+            >
+              {unreadOnly ? t("feeds.unread") : t("feeds.everything")}
+              <Icon icon={ICONS.expand} size="xs" className="rotate-90 text-muted" />
+            </button>
+            <span className="text-[11.5px] text-faint">{t("feeds.count", { count: total })}</span>
+            <label className="ml-auto flex h-7 max-w-[46%] min-w-0 items-center gap-1 rounded-lg border border-line px-2">
+              <Icon icon={ICONS.search} size="xs" className="text-muted" />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t("feeds.search")}
+                className="h-6 min-w-0 flex-1 bg-transparent text-[12px] placeholder:text-faint focus:outline-none"
+              />
+            </label>
+          </div>
+        </header>
         <ul className="min-h-0 flex-1 overflow-y-auto">
           {isPending && <li className="px-4 py-6 text-center text-[13px] text-muted">{t("common.loading")}</li>}
           {!isPending && entries.length === 0 && (
@@ -118,6 +145,7 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
               entry={entry}
               active={entry.id === openId}
               language={i18n.language}
+              showFeed={!singleFeed}
               onOpen={() => setOpenId(entry.id)}
               onStar={() => mark.mutate({ accountId: account.id, ids: [entry.id], starred: !entry.starred })}
             />
@@ -132,13 +160,12 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
           <article className="flex h-full min-h-0 flex-col">
             <header className="flex shrink-0 items-start gap-2 border-b border-hairline px-5 py-3">
               <div className="min-w-0 flex-1">
-                <h3 className="text-[17px] leading-snug font-bold">{article?.title ?? ""}</h3>
-                <p className="mt-1 truncate text-[12.5px] text-muted">
-                  {article?.feedTitle}
-                  {article?.author ? ` · ${article.author}` : ""}
-                  {article
-                    ? ` · ${formatLongDate(new Date(article.publishedAt * 1000).toISOString(), i18n.language)}`
-                    : ""}
+                <h3 className="text-[21px] leading-snug font-bold">{article?.title ?? ""}</h3>
+                <p className="mt-1 flex flex-wrap items-center gap-1.5 truncate text-[12.5px] text-muted">
+                  <Icon icon={ICONS.feed} size="xs" className="text-muted" />
+                  <span className="font-semibold">{article?.feedTitle}</span>
+                  {article?.author ? <span>· {article.author}</span> : null}
+                  {article ? <span>· {published(article.publishedAt, i18n.language)}</span> : null}
                 </p>
               </div>
               <IconButton
@@ -167,10 +194,10 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
                 }}
               />
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
               {/* Third-party HTML: pictures stay out, styles are dropped, links open outside. */}
               <div
-                className="article-body max-w-[74ch] text-[14.5px] leading-relaxed"
+                className="article-body max-w-[74ch] text-[15px] leading-[1.7]"
                 dangerouslySetInnerHTML={{ __html: quotableHtml(article?.html ?? "", { foreign: true }) }}
               />
             </div>
@@ -185,12 +212,14 @@ function ArticleRow({
   entry,
   active,
   language,
+  showFeed,
   onOpen,
   onStar,
 }: {
   entry: FeedEntry;
   active: boolean;
   language: string;
+  showFeed: boolean;
   onOpen: () => void;
   onStar: () => void;
 }) {
@@ -199,8 +228,8 @@ function ArticleRow({
     <li>
       <div
         className={clsx(
-          "flex w-full min-w-0 items-start gap-2 border-b border-hairline px-3 py-2.5 text-left transition-colors",
-          active ? "bg-pink-tint" : "hover:bg-pink-tint/40",
+          "flex w-full min-w-0 items-start gap-2 border-b border-hairline py-2.5 pr-3 pl-3 transition-colors",
+          active ? "border-l-2 border-l-pink bg-pink-tint" : "border-l-2 border-l-transparent hover:bg-pink-tint/40",
         )}
       >
         <span
@@ -208,10 +237,21 @@ function ArticleRow({
           className={clsx("mt-2 size-2 shrink-0 rounded-full", entry.seen ? "bg-transparent" : "bg-pink")}
         />
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left focus-visible:outline-none">
-          <p className={clsx("truncate text-[13px]", entry.seen ? "text-muted" : "font-semibold")}>{entry.feedTitle}</p>
-          <p className="line-clamp-2 text-[14px] font-semibold">{entry.title}</p>
-          {entry.summary && <p className="mt-0.5 line-clamp-2 text-[12.5px] text-muted">{entry.summary}</p>}
-          <p className="mt-1 text-[11.5px] text-faint">{when(entry.publishedAt, language)}</p>
+          <p
+            className={clsx(
+              "line-clamp-2 text-[14px] leading-snug",
+              entry.seen ? "font-medium text-ink/85" : "font-bold",
+              active && "text-pink-ink",
+            )}
+          >
+            {entry.title}
+          </p>
+          <p className="mt-1 flex items-center gap-1.5 text-[11.5px] text-muted">
+            {showFeed && <span className="max-w-[45%] truncate font-semibold">{entry.feedTitle}</span>}
+            {showFeed && <span aria-hidden>·</span>}
+            <span className="shrink-0">{ago(entry.publishedAt, language)}</span>
+            {entry.readingTime > 0 && <span className="shrink-0 text-faint">· {entry.readingTime} min</span>}
+          </p>
         </button>
         <IconButton
           icon={ICONS.favorite}
