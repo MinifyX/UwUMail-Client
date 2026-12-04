@@ -154,9 +154,18 @@ impl Engine {
                 _ => None,
             },
         };
-        // A view with nothing in the cache is asked for from the server, once, before showing.
-        if search.is_none() && self.feed_cache_is_short(account_id, request)? {
-            self.fetch_feed_page(account_id, request, read).await;
+        // The cache holds only what was synced. Ask the server for this view until a page is
+        // there — marking a batch read empties the list, and the next batch has to follow by
+        // itself, without another click.
+        if search.is_none() {
+            for _ in 0..3 {
+                if !self.feed_cache_is_short(account_id, request)? {
+                    break;
+                }
+                if self.fetch_feed_page(account_id, request, read).await == 0 {
+                    break;
+                }
+            }
         }
         let query = FeedQuery {
             read,
@@ -317,9 +326,9 @@ impl Engine {
 
     /// Fetches one page for the opened view and keeps it; a server that can't be reached leaves the
     /// cache as it is, so the list still shows what this device has.
-    async fn fetch_feed_page(&self, account_id: &str, request: &Value, read: Option<bool>) {
+    async fn fetch_feed_page(&self, account_id: &str, request: &Value, read: Option<bool>) -> usize {
         let id = |key: &str| request.get(key).and_then(Value::as_i64);
-        let Ok(client) = self.feed_client(account_id).await else { return };
+        let Ok(client) = self.feed_client(account_id).await else { return 0 };
         let query = EntriesQuery {
             read,
             starred: request.get("starred").and_then(Value::as_bool).unwrap_or(false),
@@ -334,9 +343,14 @@ impl Engine {
             Ok(entries) => {
                 if let Err(error) = self.inner.store.save_feed_entries(account_id, &entries) {
                     tracing::debug!("Couldn't keep the articles of {account_id}: {error}");
+                    return 0;
                 }
+                entries.len()
             }
-            Err(error) => tracing::debug!("Couldn't fetch the articles of {account_id}: {error}"),
+            Err(error) => {
+                tracing::debug!("Couldn't fetch the articles of {account_id}: {error}");
+                0
+            }
         }
     }
 
