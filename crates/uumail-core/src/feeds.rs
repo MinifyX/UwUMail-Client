@@ -178,7 +178,13 @@ impl Miniflux {
 
     /// One page of entries, newest first.
     pub async fn entries(&self, query: &EntriesQuery) -> Result<Vec<Entry>> {
-        let mut url = format!("entries?order=published_at&direction=desc&limit={}", query.limit.min(PAGE));
+        // A cursor walks forward by id; everything else is the newest first by publication.
+        let mut url = match query.after_entry_id {
+            Some(after) => {
+                format!("entries?order=id&direction=asc&after_entry_id={after}&limit={}", query.limit.min(PAGE))
+            }
+            None => format!("entries?order=published_at&direction=desc&limit={}", query.limit.min(PAGE)),
+        };
         match query.read {
             Some(true) => url.push_str("&status=read"),
             Some(false) => url.push_str("&status=unread"),
@@ -195,9 +201,6 @@ impl Miniflux {
         }
         if let Some(search) = query.search.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
             url.push_str(&format!("&search={}", urlencode(search)));
-        }
-        if let Some(after) = query.after_entry_id {
-            url.push_str(&format!("&after_entry_id={after}&order=id&direction=asc"));
         }
         if query.offset > 0 {
             url.push_str(&format!("&offset={}", query.offset));

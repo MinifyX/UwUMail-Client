@@ -61,9 +61,13 @@ impl Engine {
         }
         let tree = client.tree().await?;
         self.inner.store.save_feed_tree(&id, &tree.categories, &tree.feeds)?;
-        let entries =
+        // What is unread first (that is what the sidebar counts), then a page of everything, so
+        // "all articles" isn't empty on the first day.
+        let unread =
             client.entries(&EntriesQuery { read: Some(false), limit: SYNC_ENTRIES, ..Default::default() }).await?;
-        self.inner.store.save_feed_entries(&id, &entries)?;
+        self.inner.store.save_feed_entries(&id, &unread)?;
+        let recent = client.entries(&EntriesQuery { limit: SYNC_ENTRIES, ..Default::default() }).await?;
+        self.inner.store.save_feed_entries(&id, &recent)?;
         self.inner.store.recount_feeds(&id)?;
         Ok(json!({ "id": id, "name": name, "baseUrl": base_url }))
     }
