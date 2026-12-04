@@ -378,8 +378,19 @@ export async function trashMail(client: QueryClient, messages: Message[], leave?
       toast(translate("toast.deletedForever", { count }), "success");
       playSiaoU("deleted");
     } else {
-      announceMove(await backend().trash(ids), translate("toast.trashed"), refresh);
-      playSiaoU("trashed");
+      try {
+        announceMove(await backend().trash(ids), translate("toast.trashed"), refresh);
+        playSiaoU("trashed");
+      } catch (error) {
+        // Orphan left behind after the server deleted the mail: moving it to
+        // Trash cannot succeed (the server has no such message), so remove the
+        // stale local copy for good. A genuine failure (offline, quota, …)
+        // deletes nothing and is surfaced to the user.
+        const count = await backend().deleteForever(ids);
+        if (count === 0) throw error;
+        toast(translate("toast.deletedForever", { count }), "success");
+        playSiaoU("deleted");
+      }
     }
     return true;
   } catch (error) {

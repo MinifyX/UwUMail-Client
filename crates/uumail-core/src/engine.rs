@@ -2455,12 +2455,43 @@ impl Inner {
                 deleted += messages.len();
                 continue;
             }
-            let Some(trash) = self.store.folder_by_role(&account_id, FolderRole::Trash)? else { continue };
-            let doomed: Vec<MessageLocation> = messages.into_iter().filter(|m| m.folder_id == trash.id).collect();
+            let is_jmap = self.store.account(&account_id)?.protocol == Protocol::Jmap;
+            let trash = self.store.folder_by_role(&account_id, FolderRole::Trash)?;
+            if trash.is_none() {
+                continue;
+            }
+            let trash = trash.as_ref().expect("checked above");
+            let (doomed, elsewhere): (Vec<MessageLocation>, Vec<MessageLocation>) =
+                messages.into_iter().partition(|m| m.folder_id == trash.id);
+            // JMAP only: a mail the server no longer has (deleted elsewhere, so a row was left
+            // behind) may go too — it cannot be moved to the trash, so nothing else would ever
+            // clear it. Mail the server still has outside the trash stays: an outdated view
+            // deletes nothing by accident.
+            let mut vanished: Vec<MessageLocation> = Vec::new();
+            if is_jmap
+                && !elsewhere.is_empty()
+                && let Ok(client) = self.jmap_client(&account_id).await
+            {
+                let gone: std::collections::HashSet<String> =
+                    jmap_sync::missing_emails(&client, &remote_ids(&elsewhere))
+                        .await
+                        .unwrap_or_default()
+                        .into_iter()
+                        .collect();
+                vanished = elsewhere
+                    .into_iter()
+                    .filter(|m| m.remote_id.as_ref().is_some_and(|id| gone.contains(id)))
+                    .collect();
+            }
+            if !vanished.is_empty() {
+                self.store.delete_messages(&local_ids(&vanished))?;
+                deleted += vanished.len();
+                self.wake(&account_id);
+            }
             if doomed.is_empty() {
                 continue;
             }
-            if self.store.account(&account_id)?.protocol == Protocol::Jmap {
+            if is_jmap {
                 let client = self.jmap_client(&account_id).await?;
                 jmap_sync::destroy_emails(&client, &remote_ids(&doomed)).await?;
             } else {

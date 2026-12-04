@@ -574,6 +574,27 @@ pub async fn destroy_emails(client: &Client, remote_ids: &[String]) -> Result<()
     Ok(())
 }
 
+/// Which of these emails the server no longer has: deleted elsewhere (another client, a rule,
+/// the account re-created), so only a row is left here. Asked before anything is destroyed, so a
+/// mail that still exists outside the trash is never touched by a stale view.
+pub async fn missing_emails(client: &Client, remote_ids: &[String]) -> Result<Vec<String>> {
+    let mut missing = Vec::new();
+    for chunk in jmap::chunks(remote_ids, 250) {
+        let responses = client
+            .call(vec![("Email/get", json!({ "accountId": client.account_id(), "ids": chunk, "properties": ["id"] }))])
+            .await?;
+        let answer = responses.get(0, "Email/get")?;
+        missing.extend(
+            answer
+                .get("notFound")
+                .and_then(Value::as_array)
+                .map(|ids| ids.iter().filter_map(|id| id.as_str().map(String::from)).collect::<Vec<_>>())
+                .unwrap_or_default(),
+        );
+    }
+    Ok(missing)
+}
+
 /// Finds the folder for a role, adopting a same-named mailbox or creating one.
 pub async fn ensure_mailbox(
     client: &Client,

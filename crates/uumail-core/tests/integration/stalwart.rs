@@ -56,7 +56,7 @@ async fn server_keywords(client: &Client, subject: &str) -> Vec<Value> {
                 json!({
                     "accountId": client.account_id(),
                     "#ids": { "resultOf": "0", "name": "Email/query", "path": "/ids" },
-                    "properties": ["subject", "keywords", "mailboxIds"],
+                    "properties": ["id", "subject", "keywords", "mailboxIds"],
                 }),
             ),
         ])
@@ -322,6 +322,55 @@ async fn jmap_sync_send_push_flags_and_trash() {
         saw_received |= matches!(event, EngineEvent::MailReceived { ref account_id, .. } if *account_id == mini.id);
     }
     assert!(saw_received);
+
+    // A mail deleted elsewhere leaves a row behind: "delete for good" clears that row, even
+    // though it is not in the trash and the server has nothing left to destroy.
+    let ghost_subject = format!("Weg {unique}");
+    engine
+        .send(OutgoingMessage {
+            account_id: mini.id.clone(),
+            to: vec![Address { name: Some("Leni Wanders".into()), email: LENI.0.into() }],
+            cc: vec![],
+            bcc: vec![],
+            subject: ghost_subject.clone(),
+            html: "<p>Bis gleich</p>".into(),
+            text: "Bis gleich".into(),
+            in_reply_to: None,
+            attachments: vec![],
+            draft_key: None,
+            from_email: None,
+        })
+        .await
+        .unwrap();
+    let ghost = wait_for("the second mail in Leni's inbox", async || {
+        engine
+            .list_threads(&folder_query(&leni.id, &leni_inbox.id))
+            .unwrap()
+            .threads
+            .into_iter()
+            .find(|t| t.subject == ghost_subject)
+    })
+    .await;
+    let ghost_message = engine.get_thread(&ghost.id, true).await.unwrap().messages.last().cloned().unwrap();
+    let on_server = server_keywords(&leni_server, &ghost_subject).await;
+    leni_server
+        .call(vec![(
+            "Email/set",
+            json!({ "accountId": leni_server.account_id(), "destroy": [on_server[0]["id"].clone()] }),
+        )])
+        .await
+        .unwrap();
+    assert!(server_keywords(&leni_server, &ghost_subject).await.is_empty());
+    assert_eq!(engine.delete_forever(std::slice::from_ref(&ghost_message.id)).await.unwrap(), 1);
+    assert!(
+        engine
+            .list_threads(&folder_query(&leni.id, &leni_inbox.id))
+            .unwrap()
+            .threads
+            .iter()
+            .all(|t| t.subject != ghost_subject),
+        "the row is gone"
+    );
 
     engine.remove_account(&mini.id).await.unwrap();
     engine.remove_account(&leni.id).await.unwrap();
