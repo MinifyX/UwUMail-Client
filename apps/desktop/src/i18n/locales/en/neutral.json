@@ -2849,6 +2849,10 @@
     "feedError": "The server couldn't fetch this feed: {{error}}",
     "everything": "Everything",
     "toggleCategory": "Open or close {{name}}",
-    "uncategorized": "No category"
+    "uncategorized": "No category",
+    "filterFilter": "Unread or everything",
+    "sortBy": "Newest or oldest first",
+    "newestFirst": "Newest",
+    "oldestFirst": "Oldest"
   }
 }

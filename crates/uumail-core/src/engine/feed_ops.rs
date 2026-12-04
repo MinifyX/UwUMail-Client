@@ -147,15 +147,21 @@ impl Engine {
     pub fn feed_entries(&self, account_id: &str, request: &Value) -> Result<Value> {
         let id = |key: &str| request.get(key).and_then(Value::as_i64);
         let query = FeedQuery {
-            read: match request.get("view").and_then(Value::as_str) {
+            read: match request.get("read").and_then(Value::as_str) {
+                // The list's own switch, which works in every view; `view` is the older name.
                 Some("unread") => Some(false),
                 Some("read") => Some(true),
-                _ => None,
+                _ => match request.get("view").and_then(Value::as_str) {
+                    Some("unread") => Some(false),
+                    Some("read") => Some(true),
+                    _ => None,
+                },
             },
             starred: request.get("starred").and_then(Value::as_bool).unwrap_or(false),
             feed_id: id("feedId"),
             category_id: id("categoryId"),
             search: request.get("search").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(String::from),
+            oldest_first: request.get("sort").and_then(Value::as_str) == Some("oldest"),
             limit: usize::try_from(id("limit").unwrap_or(100)).unwrap_or(100),
             offset: usize::try_from(id("offset").unwrap_or(0)).unwrap_or(0),
         };

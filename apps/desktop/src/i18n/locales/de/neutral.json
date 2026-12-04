@@ -2849,6 +2849,10 @@
     "feedError": "Der Server konnte diesen Feed nicht holen: {{error}}",
     "everything": "Alles",
     "toggleCategory": "{{name}} auf- oder zuklappen",
-    "uncategorized": "Ohne Kategorie"
+    "uncategorized": "Ohne Kategorie",
+    "filterFilter": "Ungelesen oder alles",
+    "sortBy": "Neueste oder älteste zuerst",
+    "newestFirst": "Neueste",
+    "oldestFirst": "Älteste"
   }
 }

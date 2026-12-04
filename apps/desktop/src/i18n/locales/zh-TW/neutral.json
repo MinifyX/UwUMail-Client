@@ -2849,6 +2849,10 @@
     "feedError": "伺服器抓取這個源出錯：{{error}}",
     "everything": "全部",
     "toggleCategory": "展開或收起「{{name}}」",
-    "uncategorized": "未分類"
+    "uncategorized": "未分類",
+    "filterFilter": "只看未讀 / 全部",
+    "sortBy": "最新在前 / 最早在前",
+    "newestFirst": "最新",
+    "oldestFirst": "最早"
   }
 }

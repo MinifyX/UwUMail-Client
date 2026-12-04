@@ -74,6 +74,8 @@ pub struct FeedQuery {
     pub category_id: Option<i64>,
     /// A search of the titles and summaries kept here.
     pub search: Option<String>,
+    /// Newest first (the default) or oldest first.
+    pub oldest_first: bool,
     pub limit: usize,
     pub offset: usize,
 }
@@ -306,7 +308,11 @@ impl Store {
                 values.push(Value::Text(fts_query(search)));
             }
         }
-        sql.push_str(" ORDER BY e.published_at DESC, e.id DESC LIMIT ? OFFSET ?");
+        sql.push_str(if query.oldest_first {
+            " ORDER BY e.published_at ASC, e.id ASC LIMIT ? OFFSET ?"
+        } else {
+            " ORDER BY e.published_at DESC, e.id DESC LIMIT ? OFFSET ?"
+        });
         let limit = if query.limit == 0 { 200 } else { query.limit.clamp(1, 500) };
         values.push(Value::Integer(i64::try_from(limit).unwrap_or(200)));
         values.push(Value::Integer(i64::try_from(query.offset).unwrap_or(0)));
@@ -699,6 +705,33 @@ mod tests {
         assert_eq!(by_feed.len(), 1);
 
         assert!(store.feed_entries("f1", &FeedQuery { read: Some(true), ..Default::default() }).unwrap()[0].seen);
+    }
+
+    #[test]
+    fn the_list_can_be_ordered_the_other_way_round() {
+        let store = store();
+        account(&store);
+        store
+            .save_feed_tree(
+                "f1",
+                &[],
+                &[Feed {
+                    id: 7,
+                    title: "Ars".into(),
+                    feed_url: "a".into(),
+                    site_url: None,
+                    category_id: None,
+                    icon_id: None,
+                    error: None,
+                    unread: 0,
+                }],
+            )
+            .unwrap();
+        store.save_feed_entries("f1", &[entry(1, 7, "Older", 100, true), entry(2, 7, "Newer", 200, true)]).unwrap();
+        let newest = store.feed_entries("f1", &FeedQuery::default()).unwrap();
+        assert_eq!(newest[0].title, "Newer");
+        let oldest = store.feed_entries("f1", &FeedQuery { oldest_first: true, ..Default::default() }).unwrap();
+        assert_eq!(oldest[0].title, "Older");
     }
 
     #[test]

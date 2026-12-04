@@ -22,14 +22,20 @@ export function useFeedTree(accountId: string | undefined) {
   });
 }
 
-/** The articles of one view, newest first. */
-export function useFeedEntries(accountId: string | undefined, view: FeedView, search: string) {
+/** The articles of one view, filtered and ordered by the two switches above the list. */
+export function useFeedEntries(
+  accountId: string | undefined,
+  view: FeedView,
+  options: { search: string; unreadOnly: boolean; oldestFirst: boolean },
+) {
   const query: FeedEntriesQuery = {
-    view: view.kind === "unread" ? "unread" : "all",
+    // Bookmarks are a list of their own: the unread switch would hide half of them.
+    read: view.kind === "starred" || !options.unreadOnly ? undefined : "unread",
+    sort: options.oldestFirst ? "oldest" : "newest",
     starred: view.kind === "starred",
     feedId: view.kind === "feed" ? view.id : undefined,
     categoryId: view.kind === "category" ? view.id : undefined,
-    search: search.trim() || undefined,
+    search: options.search.trim() || undefined,
     limit: 200,
   };
   return useQuery({

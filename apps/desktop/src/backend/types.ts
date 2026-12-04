@@ -1946,6 +1946,10 @@ export interface FeedArticle extends Omit<FeedEntry, "summary" | "seen" | "hasBo
 /** What the list is looking at. */
 export interface FeedEntriesQuery {
   view?: "unread" | "read" | "all";
+  /** The list's own filter, working in every view. */
+  read?: "unread" | "read";
+  /** Newest first, or oldest first. */
+  sort?: "newest" | "oldest";
   starred?: boolean;
   feedId?: number;
   categoryId?: number;

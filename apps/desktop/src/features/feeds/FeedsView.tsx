@@ -44,14 +44,11 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
   const view = useUi((s) => s.feedView);
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
-  // The middle column shows what was chosen; the "unread" filter is its own little switch.
-  const [unreadOnly, setUnreadOnly] = useState(view?.kind === "unread");
-  const effective = view ?? { kind: "unread" as const };
-  const { data, isPending, refetch } = useFeedEntries(
-    account?.id,
-    unreadOnly && effective.kind === "all" ? { kind: "unread" } : effective,
-    search,
-  );
+  // Two switches over the list, in every view: only unread, and which way round the time runs.
+  const [unreadOnly, setUnreadOnly] = useState(true);
+  const [oldestFirst, setOldestFirst] = useState(false);
+  const effective = view ?? { kind: "all" as const };
+  const { data, isPending, refetch } = useFeedEntries(account?.id, effective, { search, unreadOnly, oldestFirst });
   const { data: article } = useFeedArticle(account?.id, openId);
   const { mark, markAll, refreshFeeds, sync } = useFeedActions();
 
@@ -113,16 +110,19 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
             />
           </div>
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
+            <Toggle
+              label={unreadOnly ? t("feeds.unread") : t("feeds.everything")}
+              on={unreadOnly}
               onClick={() => setUnreadOnly((current) => !current)}
-              className="flex h-7 items-center gap-1 rounded-lg border border-line px-2 text-[12px] font-semibold text-muted hover:bg-pink-tint/40 focus-visible:shadow-focus focus-visible:outline-none"
-              aria-pressed={unreadOnly}
-            >
-              {unreadOnly ? t("feeds.unread") : t("feeds.everything")}
-              <Icon icon={ICONS.expand} size="xs" className="rotate-90 text-muted" />
-            </button>
-            <span className="text-[11.5px] text-faint">{t("feeds.count", { count: total })}</span>
+              title={t("feeds.filterFilter")}
+            />
+            <Toggle
+              label={oldestFirst ? t("feeds.oldestFirst") : t("feeds.newestFirst")}
+              on={oldestFirst}
+              onClick={() => setOldestFirst((current) => !current)}
+              title={t("feeds.sortBy")}
+            />
+            <span className="ml-auto text-[11.5px] text-faint">{t("feeds.count", { count: total })}</span>
             <label className="ml-auto flex h-7 max-w-[46%] min-w-0 items-center gap-1 rounded-lg border border-line px-2">
               <Icon icon={ICONS.search} size="xs" className="text-muted" />
               <input
@@ -205,6 +205,24 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
         )}
       </section>
     </div>
+  );
+}
+
+/** A two-state switch that looks like a button: on is pink, off is quiet. */
+function Toggle({ label, on, onClick, title }: { label: string; on: boolean; onClick: () => void; title: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-pressed={on}
+      className={clsx(
+        "flex h-7 items-center gap-1 rounded-lg border px-2 text-[12px] font-semibold transition-colors focus-visible:shadow-focus focus-visible:outline-none",
+        on ? "border-pink/40 bg-pink-tint text-pink-ink" : "border-line text-muted hover:bg-pink-tint/40",
+      )}
+    >
+      {label}
+    </button>
   );
 }
 

@@ -116,10 +116,10 @@ export function FeedNav() {
       <Line
         label={t("feeds.all")}
         count={tree?.unread ?? account.unread}
-        active={view?.kind === "unread" || view?.kind === "all"}
+        active={view?.kind === "all"}
         level={0}
         icon={ICONS.allMailboxes}
-        onClick={() => select({ kind: "unread" })}
+        onClick={() => select({ kind: "all" })}
       />
       <Line
         label={t("feeds.starred")}
