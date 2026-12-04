@@ -30,6 +30,7 @@ import { useSnoozeRunner } from "../mail/snooze";
 import { SnoozeDialog } from "../mail/SnoozeDialog";
 import { MobileShell } from "../mobile/MobileShell";
 import { FeedsView } from "../feeds/FeedsView";
+import { FeedNav } from "../feeds/FeedNav";
 import { ThreadList } from "../mail/ThreadList";
 import { ThreadReader } from "../mail/ThreadReader";
 import { SettingsDialog } from "../settings/SettingsDialog";
@@ -167,7 +168,6 @@ export function MailShell() {
 
   const section = useUi((s) => s.section);
   const feedView = useUi((s) => s.feedView);
-  const selectFeedView = useUi((s) => s.selectFeedView);
   const { data: calendarAvailable = false, isSuccess: calendarKnown } = useCalendarsAvailable();
   // No mailbox has calendars: the search that ran when the calendar opened found none, or the last
   // one was removed. Back to the mail.
@@ -280,7 +280,12 @@ export function MailShell() {
             ) : section === "shipments" ? (
               <LazyShipments />
             ) : feedView ? (
-              <FeedsView onClose={() => selectFeedView(null)} />
+              <div className="flex min-h-0 min-w-0 flex-1 gap-3 pt-2 pr-3 pb-3">
+                <aside className="flex w-[280px] shrink-0 flex-col overflow-y-auto rounded-[16px] border border-hairline bg-canvas p-2">
+                  <FeedNav />
+                </aside>
+                <FeedsView />
+              </div>
             ) : pro ? (
               <ProColumns />
             ) : (

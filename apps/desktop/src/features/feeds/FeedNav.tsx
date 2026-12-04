@@ -5,6 +5,28 @@ import { useT } from "@/i18n";
 import { useUi } from "@/state/ui";
 import { useFeedAccount, useFeedTree } from "./useFeeds";
 
+/** The head of the column: back to mail, what this list is, and where it lives. */
+function Header({ title, onBack, hint }: { title: string; onBack: () => void; hint?: string }) {
+  const { t } = useT();
+  return (
+    <div className="flex items-center gap-1 px-1 pb-1">
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label={t("feeds.backToMail")}
+        title={t("feeds.backToMail")}
+        className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-pink-tint focus-visible:shadow-focus focus-visible:outline-none"
+      >
+        <Icon icon={ICONS.back} size="sm" />
+      </button>
+      <span className="min-w-0 flex-1 truncate text-[13px] font-bold" title={hint}>
+        {title}
+      </span>
+      <Icon icon={ICONS.feed} size="sm" className="shrink-0 text-muted" />
+    </div>
+  );
+}
+
 /** One line of the sidebar: a view, a category or a feed, always with its unread count. */
 function Line({
   label,
@@ -70,6 +92,7 @@ function Line({
  */
 export function FeedNav() {
   const { t } = useT();
+  const close = () => useUi.getState().selectFeedView(null);
   const { account } = useFeedAccount();
   const view = useUi((s) => s.feedView);
   const select = useUi((s) => s.selectFeedView);
@@ -106,13 +129,7 @@ export function FeedNav() {
 
   return (
     <section className="flex flex-col gap-0.5" aria-label="Miniflux">
-      <p
-        className="flex items-center gap-1.5 px-3 pb-1 text-[12px] font-bold tracking-wide text-muted uppercase"
-        title={account.baseUrl}
-      >
-        <Icon icon={ICONS.feed} size="sm" className="shrink-0 text-muted" />
-        <span className="min-w-0 flex-1 truncate normal-case">Miniflux · {account.name}</span>
-      </p>
+      <Header title={`Miniflux · ${account.name}`} onBack={close} hint={account.baseUrl} />
       <Line
         label={t("feeds.all")}
         count={tree?.unread ?? account.unread}

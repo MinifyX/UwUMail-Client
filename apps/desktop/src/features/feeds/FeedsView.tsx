@@ -41,7 +41,7 @@ function published(publishedAt: number, language: string): string {
  * The articles of one view: the list on the left with the view's title above it, the opened
  * article on the right. A separate pane from mail, so mail reading is untouched.
  */
-export function FeedsView({ onClose }: { onClose: () => void }) {
+export function FeedsView() {
   const { t, i18n } = useT();
   const { account } = useFeedAccount();
   const view = useUi((s) => s.feedView);
@@ -115,11 +115,10 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 gap-3 py-2 pr-3 pb-3">
+    <div className="flex min-h-0 min-w-0 flex-1 gap-3">
       <section className="flex w-[380px] min-w-0 shrink-0 flex-col overflow-hidden rounded-[22px] border border-hairline bg-surface max-lg:w-full">
         <header className="flex shrink-0 flex-col gap-1.5 border-b border-hairline px-3 py-2">
           <div className="flex items-center gap-1.5">
-            <IconButton icon={ICONS.back} size="sm" label={t("feeds.backToMail")} onClick={onClose} />
             <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold">{t(title)}</h2>
             <IconButton icon={ICONS.done} size="sm" label={t("feeds.markAllRead")} onClick={markEverything} />
             <IconButton
