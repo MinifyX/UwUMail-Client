@@ -72,6 +72,16 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
   const emptiable = view.kind === "folder" ? folders.find((f) => f.id === view.folderId && canEmpty(f)) : undefined;
   const backupsFor = useBackupsFor(emptiable);
   const { accounts: shown, loaded: accountsLoaded } = useVisibleAccounts();
+  // How many mails this view holds, so "how many are in here" has an answer.
+  const total =
+    view.kind === "folder"
+      ? folders.find((folder) => folder.id === view.folderId)?.total
+      : view.kind === "unified"
+        ? folders
+            .filter((folder) => folder.role === view.role && shown.some((account) => account.id === folder.accountId))
+            .reduce((sum, folder) => sum + folder.total, 0)
+        : undefined;
+
   const workspaceName = useWorkspaceName();
   const activeWorkspace = useSettings((s) => s.activeWorkspace);
   const { refresh } = useMessageActions();
@@ -267,7 +277,14 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
             />
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[20px] leading-tight font-extrabold tracking-[-0.01em]">{info.title}</h1>
+            <div className="flex items-baseline gap-2">
+              <h1 className="truncate text-[20px] leading-tight font-extrabold tracking-[-0.01em]">{info.title}</h1>
+              {total !== undefined && total > 0 && (
+                <span className="shrink-0 text-[12.5px] font-semibold text-muted tabular-nums">
+                  {t("list.count", { count: total })}
+                </span>
+              )}
+            </div>
             {info.subtitle && <p className="truncate text-[12px] text-muted">{info.subtitle}</p>}
           </div>
           {emptiable && (
