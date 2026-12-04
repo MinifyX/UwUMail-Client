@@ -1625,6 +1625,8 @@ pub fn run() {
             feed::feed_mark,
             feed::feed_mark_all,
             feed::feed_refresh,
+            feed::feed_assist_summary,
+            feed::feed_assist_translate,
             account::server_account_features,
             account::masked_addresses,
             account::create_masked_address,

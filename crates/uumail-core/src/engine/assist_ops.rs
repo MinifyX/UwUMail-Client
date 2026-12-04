@@ -932,6 +932,72 @@ impl Engine {
         Ok((prompt, want_subject))
     }
 
+    /// A summary of one article of the feeds, from this device's provider: the article is not a
+    /// mail, so a server that summarizes mailboxes has nothing to work with here.
+    pub async fn feed_assist_summary(&self, account_id: &str, entry_id: i64, language: Option<&str>) -> Result<Value> {
+        if !matches!(self.send_target(account_id, Feature::Summarize).await?, Target::Device) {
+            return Err(Error::not_supported("Summarizing an article needs an AI provider on this device."));
+        }
+        let entry = self
+            .inner
+            .store
+            .feed_entry(account_id, entry_id)?
+            .ok_or_else(|| Error::not_found("This article is no longer kept here."))?;
+        let text = plain_text_of(entry.content_html.as_deref().unwrap_or(&entry.summary));
+        let mail = MailText {
+            subject: entry.title.clone(),
+            from: vec![Address { name: Some(entry.feed_title.clone()), email: String::new() }],
+            to: Vec::new(),
+            cc: Vec::new(),
+            date: entry.published_at,
+            text: text.chars().take(mail::MAX_MAIL_CHARS).collect(),
+            links: Vec::new(),
+            headers: Vec::new(),
+        };
+        let prompt = prompts::summarize(std::slice::from_ref(&mail), language);
+        let typical = estimate::output_tokens(estimate::Answer::Summary { mails: 1 }, &prompt);
+        let (answer, effective) =
+            self.device().ask(self.assist_http()?, Feature::Summarize, &prompt, typical, None).await?;
+        let mut out = local::answer_json(&effective, &answer);
+        out.insert("text".into(), json!(answer.text.trim()));
+        Ok(Value::Object(out))
+    }
+
+    /// An article translated, from this device's provider: the same words, in another language.
+    pub async fn feed_assist_translate(&self, account_id: &str, entry_id: i64, target_language: &str) -> Result<Value> {
+        if !matches!(self.send_target(account_id, Feature::Compose).await?, Target::Device) {
+            return Err(Error::not_supported("Translating an article needs an AI provider on this device."));
+        }
+        let entry = self
+            .inner
+            .store
+            .feed_entry(account_id, entry_id)?
+            .ok_or_else(|| Error::not_found("This article is no longer kept here."))?;
+        let text = plain_text_of(entry.content_html.as_deref().unwrap_or(&entry.summary));
+        let text: String = text.chars().take(local::MAX_TEXT_CHARS).collect();
+        let today = chrono::Utc::now().format("%A, %Y-%m-%d").to_string();
+        let prompt = prompts::compose(&ComposeRequest {
+            mode: "rewrite",
+            instruction: None,
+            preset: Some("translate"),
+            target_language: Some(target_language),
+            text: Some(&text),
+            subject: Some(&entry.title),
+            reply_to: None,
+            text_from_mail: None,
+            want_subject: false,
+            language: None,
+            sender: &entry.feed_title,
+            today: &today,
+        });
+        let typical = estimate::output_tokens(estimate::Answer::Rewrite { text: &text }, &prompt);
+        let (answer, effective) =
+            self.device().ask(self.assist_http()?, Feature::Compose, &prompt, typical, None).await?;
+        let mut out = local::answer_json(&effective, &answer);
+        out.insert("text".into(), json!(answer.text.trim()));
+        Ok(Value::Object(out))
+    }
+
     async fn compose_on_device(&self, account_id: &str, request: &Value, sink: Option<StreamSink>) -> Result<Value> {
         let (prompt, want_subject) = self.compose_prompt(account_id, request, true).await?;
         let mut relay = sink.map(|sink| Relay::new(sink, want_subject));
@@ -2298,6 +2364,21 @@ fn prompt_label(label: &Label) -> prompts::PromptLabel {
 
 /// The prompt of a summary of these messages (the latest ones of a conversation), and how many
 /// mails it reads.
+/// An article's HTML as plain text, for a prompt: tags dropped, spaces collapsed.
+fn plain_text_of(html: &str) -> String {
+    let mut text = String::with_capacity(html.len().min(4000));
+    let mut in_tag = false;
+    for character in html.chars() {
+        match character {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            character if !in_tag => text.push(character),
+            _ => {}
+        }
+    }
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// The answer a compose request expects: a new mail, or the draft changed.
 fn compose_answer(request: &Value) -> estimate::Answer<'_> {
     match text_arg(request, "mode").unwrap_or("write") {

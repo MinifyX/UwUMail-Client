@@ -1,5 +1,8 @@
 import clsx from "clsx";
 import { Button, Icon, IconButton, ICONS } from "@uwusuite/design";
+import { backend } from "@/backend/backend";
+import { copyText } from "@/lib/clipboard";
+import { toast } from "@/state/toasts";
 import { useEffect, useMemo, useState } from "react";
 import type { FeedEntry } from "@/backend/types";
 import { useT } from "@/i18n";
@@ -51,6 +54,13 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
   const { data, isPending, refetch } = useFeedEntries(account?.id, effective, { search, unreadOnly, oldestFirst });
   const { data: article } = useFeedArticle(account?.id, openId);
   const { mark, markAll, refreshFeeds, sync } = useFeedActions();
+  // What the AI said about the open article, and whether it is still thinking.
+  const [assist, setAssist] = useState<{
+    kind: "summary" | "translate";
+    text: string;
+    busy: boolean;
+    error: string | null;
+  } | null>(null);
 
   const entries = useMemo(() => data?.entries ?? [], [data]);
   const total = data?.total ?? entries.length;
@@ -66,6 +76,20 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
     // Only when the open article changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId, account?.id]);
+
+  const askAi = async (kind: "summary" | "translate") => {
+    if (!account || !article) return;
+    setAssist({ kind, text: "", busy: true, error: null });
+    try {
+      const answer =
+        kind === "summary"
+          ? await backend().feedAssistSummary(account.id, article.id, i18n.language)
+          : await backend().feedAssistTranslate(account.id, article.id, i18n.language);
+      setAssist({ kind, text: answer.text, busy: false, error: null });
+    } catch (error) {
+      setAssist({ kind, text: "", busy: false, error: error instanceof Error ? error.message : String(error) });
+    }
+  };
 
   const markEverything = () => {
     if (!account) return;
@@ -122,7 +146,10 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
               onClick={() => setOldestFirst((current) => !current)}
               title={t("feeds.sortBy")}
             />
-            <span className="ml-auto text-[11.5px] text-faint">{t("feeds.count", { count: total })}</span>
+            <span className="ml-auto text-[11.5px] text-faint">
+              {t("feeds.count", { count: total })}
+              {account.lastSyncAt ? ` · ${t("feeds.syncedAgo", { when: ago(account.lastSyncAt, i18n.language) })}` : ""}
+            </span>
             <label className="ml-auto flex h-7 max-w-[46%] min-w-0 items-center gap-1 rounded-lg border border-line px-2">
               <Icon icon={ICONS.search} size="xs" className="text-muted" />
               <input
@@ -169,6 +196,18 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
                 </p>
               </div>
               <IconButton
+                icon={ICONS.summary}
+                size="sm"
+                label={t("feeds.aiSummary")}
+                onClick={() => void askAi("summary")}
+              />
+              <IconButton
+                icon={ICONS.language}
+                size="sm"
+                label={t("feeds.aiTranslate")}
+                onClick={() => void askAi("translate")}
+              />
+              <IconButton
                 icon={ICONS.favorite}
                 size="sm"
                 label={article?.starred ? t("feeds.unstar") : t("feeds.star")}
@@ -194,6 +233,36 @@ export function FeedsView({ onClose }: { onClose: () => void }) {
                 }}
               />
             </header>
+            {assist && (
+              <section className="shrink-0 border-b border-hairline bg-pink-tint/30 px-5 py-2.5">
+                <div className="flex items-center gap-2">
+                  <Icon icon={ICONS.ai} size="sm" className="shrink-0 text-pink" />
+                  <h4 className="min-w-0 flex-1 text-[12.5px] font-bold">
+                    {assist.kind === "summary" ? t("feeds.aiSummary") : t("feeds.aiTranslate")}
+                  </h4>
+                  <IconButton
+                    icon={ICONS.copy}
+                    size="sm"
+                    label={t("feeds.copy")}
+                    disabled={!assist.text}
+                    onClick={() =>
+                      void copyText(assist.text).then(
+                        () => toast(t("feeds.copied"), "success"),
+                        () => undefined,
+                      )
+                    }
+                  />
+                  <IconButton icon={ICONS.close} size="sm" label={t("common.close")} onClick={() => setAssist(null)} />
+                </div>
+                {assist.busy ? (
+                  <p className="pt-1 text-[12.5px] text-muted">{t("feeds.thinking")}</p>
+                ) : assist.error ? (
+                  <p className="pt-1 text-[12.5px] text-danger-ink">{assist.error}</p>
+                ) : (
+                  <p className="selectable pt-1 text-[13px] leading-relaxed whitespace-pre-wrap">{assist.text}</p>
+                )}
+              </section>
+            )}
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
               {/* Third-party HTML: pictures stay out, styles are dropped, links open outside. */}
               <div

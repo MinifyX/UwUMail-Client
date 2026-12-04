@@ -297,6 +297,10 @@ export interface Backend {
   feedMarkAll(accountId: string, scope: { feedId?: number; categoryId?: number }): Promise<number>;
   /** Asks the server to fetch all feeds now. */
   feedRefresh(accountId: string): Promise<void>;
+  /** A summary of one article, from this device's AI provider. */
+  feedAssistSummary(accountId: string, entryId: number, language: string): Promise<{ text: string; providerName?: string }>;
+  /** One article translated, from this device's AI provider. */
+  feedAssistTranslate(accountId: string, entryId: number, targetLanguage: string): Promise<{ text: string; providerName?: string }>;
   /** Renames a mailbox; an empty name calls it by its address again. */
   renameAccount(accountId: string, name: string): Promise<void>;
   /** What this computer is called (for naming its app password); null on phones and in the browser. */

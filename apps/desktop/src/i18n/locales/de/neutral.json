@@ -2853,6 +2853,12 @@
     "filterFilter": "Ungelesen oder alles",
     "sortBy": "Neueste oder älteste zuerst",
     "newestFirst": "Neueste",
-    "oldestFirst": "Älteste"
+    "oldestFirst": "Älteste",
+    "aiSummary": "KI-Zusammenfassung",
+    "aiTranslate": "KI-Übersetzung",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "thinking": "Denkt nach …",
+    "syncedAgo": "synchronisiert {{when}}"
   }
 }

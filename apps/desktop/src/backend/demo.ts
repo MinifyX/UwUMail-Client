@@ -579,6 +579,14 @@ export class DemoBackend implements Backend {
 
   async feedRefresh(): Promise<void> {}
 
+  async feedAssistSummary(): Promise<{ text: string }> {
+    throw new Error("Not in the demo");
+  }
+
+  async feedAssistTranslate(): Promise<{ text: string }> {
+    throw new Error("Not in the demo");
+  }
+
   async setAccountProtocol(accountId: string, protocol: Protocol) {
     await wait(900);
     const account = this.accounts.find((a) => a.id === accountId);

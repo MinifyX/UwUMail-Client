@@ -6,6 +6,7 @@ import { accountLabel } from "@/lib/accountLabel";
 import { useFolders, useVisibleAccounts } from "@/lib/queries";
 import { useUi } from "@/state/ui";
 import { SECTIONS, useAvailableSections } from "./AppSwitch";
+import { useFeedAccount } from "../feeds/useFeeds";
 
 /** At most this many mailboxes get their own avatar; the rest are in the sidebar. */
 const MAX_AVATARS = 4;
@@ -25,6 +26,9 @@ export function SectionRail({ className }: { className?: string }) {
   const setAddAccountOpen = useUi((s) => s.setAddAccountOpen);
   const view = useUi((s) => s.view);
   const { accounts } = useVisibleAccounts();
+  const { account: feedAccount } = useFeedAccount();
+  const feedView = useUi((s) => s.feedView);
+  const selectFeedView = useUi((s) => s.selectFeedView);
   const { data: folders = [] } = useFolders();
 
   const openInbox = (accountId: string) => {
@@ -65,6 +69,25 @@ export function SectionRail({ className }: { className?: string }) {
       <span className="flex-1" />
 
       <IconButton icon={ICONS.settings} label={t("nav.settings")} onClick={() => openSettings()} />
+      {feedAccount && (
+        <Tooltip content={`Miniflux · ${feedAccount.name}`}>
+          <button
+            type="button"
+            aria-label={`Miniflux · ${feedAccount.name}`}
+            aria-current={feedView ? "page" : undefined}
+            onClick={() => {
+              setSection("mail");
+              selectFeedView({ kind: "all" });
+            }}
+            className={clsx(
+              "grid size-11 place-items-center rounded-[14px] transition-colors",
+              feedView ? "bg-pink-tint text-pink-ink" : "text-muted hover:bg-hairline hover:text-ink",
+            )}
+          >
+            <Icon icon={ICONS.feed} size="lg" />
+          </button>
+        </Tooltip>
+      )}
       {topLevel.slice(0, MAX_AVATARS).map((account) => {
         const active = section === "mail" && view.kind === "folder" && view.accountId === account.id;
         const label = accountLabel(account);

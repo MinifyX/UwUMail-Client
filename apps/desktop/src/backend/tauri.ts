@@ -483,6 +483,14 @@ export class TauriBackend implements Backend {
     return call<void>("feed_refresh", { accountId });
   }
 
+  feedAssistSummary(accountId: string, entryId: number, language: string) {
+    return call<{ text: string; providerName?: string }>("feed_assist_summary", { accountId, entryId, language });
+  }
+
+  feedAssistTranslate(accountId: string, entryId: number, targetLanguage: string) {
+    return call<{ text: string; providerName?: string }>("feed_assist_translate", { accountId, entryId, targetLanguage });
+  }
+
   renameAccount(accountId: string, name: string) {
     return call<void>("rename_account", { accountId, name });
   }

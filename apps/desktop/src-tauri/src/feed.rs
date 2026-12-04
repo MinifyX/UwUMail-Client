@@ -67,6 +67,28 @@ pub async fn feed_mark_all(engine: State<'_, Engine>, account_id: String, scope:
     engine.feed_mark_all(&account_id, &scope).await
 }
 
+/// A summary of one article, from this device's AI provider.
+#[tauri::command]
+pub async fn feed_assist_summary(
+    engine: State<'_, Engine>,
+    account_id: String,
+    entry_id: i64,
+    language: Option<String>,
+) -> CommandResult<Value> {
+    engine.feed_assist_summary(&account_id, entry_id, language.as_deref()).await
+}
+
+/// One article translated into another language, from this device's AI provider.
+#[tauri::command]
+pub async fn feed_assist_translate(
+    engine: State<'_, Engine>,
+    account_id: String,
+    entry_id: i64,
+    target_language: String,
+) -> CommandResult<Value> {
+    engine.feed_assist_translate(&account_id, entry_id, &target_language).await
+}
+
 /// Asks the server to fetch all feeds now.
 #[tauri::command]
 pub async fn feed_refresh(engine: State<'_, Engine>, account_id: String) -> CommandResult<()> {

@@ -2853,6 +2853,12 @@
     "filterFilter": "只看未讀 / 全部",
     "sortBy": "最新在前 / 最早在前",
     "newestFirst": "最新",
-    "oldestFirst": "最早"
+    "oldestFirst": "最早",
+    "aiSummary": "AI 摘要",
+    "aiTranslate": "AI 翻譯",
+    "copy": "複製",
+    "copied": "已複製",
+    "thinking": "正在產生 …",
+    "syncedAgo": "同步於 {{when}}"
   }
 }

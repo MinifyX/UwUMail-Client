@@ -2853,6 +2853,12 @@
     "filterFilter": "Unread or everything",
     "sortBy": "Newest or oldest first",
     "newestFirst": "Newest",
-    "oldestFirst": "Oldest"
+    "oldestFirst": "Oldest",
+    "aiSummary": "AI summary",
+    "aiTranslate": "AI translation",
+    "copy": "Copy",
+    "copied": "Copied",
+    "thinking": "Thinking …",
+    "syncedAgo": "synced {{when}}"
   }
 }
