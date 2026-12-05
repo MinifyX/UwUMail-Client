@@ -1617,6 +1617,7 @@ pub fn run() {
             account::resync_account,
             feed::feed_accounts,
             feed::feed_add_account,
+            feed::feed_rename_account,
             feed::feed_remove_account,
             feed::feed_tree,
             feed::feed_sync,

@@ -124,6 +124,12 @@ impl Store {
             .ok_or_else(|| Error::not_found("This Miniflux account is no longer set up."))
     }
 
+    /// Gives a server the name the person picked; the address stays where it is.
+    pub fn rename_feed_account(&self, id: &str, name: &str) -> Result<()> {
+        self.conn().execute("UPDATE feed_accounts SET name = ?2 WHERE id = ?1", params![id, name])?;
+        Ok(())
+    }
+
     pub fn delete_feed_account(&self, id: &str) -> Result<()> {
         self.conn().execute("DELETE FROM feed_accounts WHERE id = ?1", [id])?;
         Ok(())

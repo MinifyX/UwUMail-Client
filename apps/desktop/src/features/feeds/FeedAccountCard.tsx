@@ -11,9 +11,11 @@ import { useFeedAccount, useFeedActions } from "./useFeeds";
 export function FeedAccountCard() {
   const { t, i18n } = useT();
   const { account, loading } = useFeedAccount();
-  const { connect, forget, sync, refreshFeeds } = useFeedActions();
+  const { connect, forget, sync, refreshFeeds, rename } = useFeedActions();
   const [baseUrl, setBaseUrl] = useState("");
   const [token, setToken] = useState("");
+  // The label this device shows for the server; the address stays as it is.
+  const [nickname, setNickname] = useState("");
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -40,8 +42,26 @@ export function FeedAccountCard() {
 
       {loading ? null : account ? (
         <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-[12.5px] font-semibold">
+              {t("feeds.nickname")}
+              <input
+                value={nickname || account.name}
+                onChange={(event) => setNickname(event.target.value)}
+                className="h-9 rounded-control border border-line bg-surface px-3 text-[13.5px] font-normal focus:border-pink focus:shadow-focus focus:outline-none"
+              />
+            </label>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!(nickname || account.name).trim() || (nickname || account.name) === account.name}
+              onClick={() => rename.mutate({ accountId: account.id, name: (nickname || account.name).trim() })}
+            >
+              {t("common.save")}
+            </Button>
+          </div>
           <p className="flex flex-wrap items-center gap-2 text-[13px]">
-            <span className="font-semibold">{account.name}</span>
+            <span className="text-muted">{account.baseUrl}</span>
             <span className="rounded-full bg-pink-tint px-2 py-0.5 text-[11.5px] font-semibold text-pink-ink">
               {t("feeds.connected")}
             </span>

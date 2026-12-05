@@ -553,6 +553,8 @@ export class DemoBackend implements Backend {
     throw new Error("Not in the demo");
   }
 
+  async feedRenameAccount(): Promise<void> {}
+
   async feedRemoveAccount(): Promise<void> {}
 
   async feedTree(accountId: string): Promise<FeedTree> {

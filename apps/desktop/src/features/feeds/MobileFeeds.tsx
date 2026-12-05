@@ -228,14 +228,15 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
           <GroupedList platform={platform} className="pb-24">
             <ListSection header={category.title}>
               {feeds.map((feed) => (
-                <ListRow
-                  key={feed.id}
-                  icon={ICONS.feed}
-                  title={feed.title}
-                  subtitle={feed.error ?? undefined}
-                  trailing={count(feed.unread)}
-                  onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })}
-                />
+                <SwipeRead key={feed.id} markRead={() => markAll.mutate({ accountId: account.id, feedId: feed.id })}>
+                  <ListRow
+                    icon={ICONS.feed}
+                    title={feed.title}
+                    subtitle={feed.error ?? undefined}
+                    trailing={count(feed.unread)}
+                    onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })}
+                  />
+                </SwipeRead>
               ))}
               {feeds.length === 0 && <ListRow icon={ICONS.info} title={t("feeds.empty")} onClick={() => undefined} />}
             </ListSection>
@@ -294,14 +295,15 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
           {uncategorized.length > 0 && (
             <ListSection header={t("feeds.uncategorized")}>
               {uncategorized.map((feed) => (
-                <ListRow
-                  key={feed.id}
-                  icon={ICONS.feed}
-                  title={feed.title}
-                  subtitle={feed.error ?? undefined}
-                  trailing={count(feed.unread)}
-                  onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: null })}
-                />
+                <SwipeRead key={feed.id} markRead={() => markAll.mutate({ accountId: account.id, feedId: feed.id })}>
+                  <ListRow
+                    icon={ICONS.feed}
+                    title={feed.title}
+                    subtitle={feed.error ?? undefined}
+                    trailing={count(feed.unread)}
+                    onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: null })}
+                  />
+                </SwipeRead>
               ))}
             </ListSection>
           )}
@@ -392,7 +394,7 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
               mark.mutate(
                 action === "flag"
                   ? { accountId: account.id, ids: [entry.id], starred: !entry.starred }
-                  : { accountId: account.id, ids: [entry.id], read: !entry.seen },
+                  : { accountId: account.id, ids: [entry.id], read: true },
               )
             }
             onLongPress={() => setOpenId(entry.id)}
@@ -416,6 +418,35 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
         )}
       </ul>
     </div>
+  );
+}
+
+/**
+ * Swiping left marks read at whatever level the row stands for: a category, a feed, or one
+ * article. A right swipe does nothing here, so the left one is unambiguous.
+ */
+function SwipeRead({
+  unread,
+  markRead,
+  children,
+}: {
+  unread?: boolean;
+  markRead: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <SwipeRow
+      right="none"
+      left="read"
+      unread={unread ?? true}
+      onSwipe={(action) => {
+        if (action === "read") markRead();
+      }}
+      onLongPress={() => undefined}
+      selecting={false}
+    >
+      {children}
+    </SwipeRow>
   );
 }
 

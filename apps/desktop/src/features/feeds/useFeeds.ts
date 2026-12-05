@@ -96,12 +96,18 @@ export function useFeedActions() {
     onSuccess: () => refresh(),
     onError: (error: Error) => toast(error.message, "error"),
   });
+  const rename = useMutation({
+    mutationFn: (change: { accountId: string; name: string }) =>
+      backend().feedRenameAccount(change.accountId, change.name),
+    onSuccess: refresh,
+    onError: (error: Error) => toast(error.message, "error"),
+  });
   const forget = useMutation({
     mutationFn: (accountId: string) => backend().feedRemoveAccount(accountId),
     onSuccess: () => refresh(),
     onError: (error: Error) => toast(error.message, "error"),
   });
-  return { sync, mark, markAll, refreshFeeds, connect, forget, refresh };
+  return { sync, mark, markAll, refreshFeeds, connect, forget, rename, refresh };
 }
 
 /** What the header of the list calls the view it shows. */

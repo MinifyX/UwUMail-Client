@@ -2867,6 +2867,7 @@
     "markCategoryRead": "Mark category as read",
     "linkCopied": "Link copied",
     "library": "Library",
-    "sources": "Sources"
+    "sources": "Sources",
+    "nickname": "Name"
   }
 }

@@ -19,6 +19,12 @@ pub async fn feed_add_account(engine: State<'_, Engine>, base_url: String, token
     engine.feed_add_account(&base_url, &token).await
 }
 
+/// Renames the server in the app (the address stays).
+#[tauri::command]
+pub fn feed_rename_account(engine: State<'_, Engine>, account_id: String, name: String) -> CommandResult<()> {
+    engine.feed_rename_account(&account_id, &name)
+}
+
 /// Forgets a server; nothing changes on it.
 #[tauri::command]
 pub fn feed_remove_account(engine: State<'_, Engine>, account_id: String) -> CommandResult<()> {

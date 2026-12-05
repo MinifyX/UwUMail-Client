@@ -2867,6 +2867,7 @@
     "markCategoryRead": "把整個分類標為已讀",
     "linkCopied": "連結已複製",
     "library": "庫",
-    "sources": "訂閱源"
+    "sources": "訂閱源",
+    "nickname": "暱稱"
   }
 }

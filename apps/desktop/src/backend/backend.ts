@@ -281,6 +281,8 @@ export interface Backend {
   feedAccounts(): Promise<FeedAccount[]>;
   /** Connects a server with an API token, kept in the keychain. Refuses a second one. */
   feedAddAccount(baseUrl: string, token: string): Promise<{ id: string; name: string; baseUrl: string }>;
+  /** Renames the server in the app; the address stays. */
+  feedRenameAccount(accountId: string, name: string): Promise<void>;
   /** Forgets a server; nothing changes on the server itself. */
   feedRemoveAccount(accountId: string): Promise<void>;
   /** Categories and feeds with their unread counts, from this device. */

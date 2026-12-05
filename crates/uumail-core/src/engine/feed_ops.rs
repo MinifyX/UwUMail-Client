@@ -72,6 +72,16 @@ impl Engine {
         Ok(json!({ "id": id, "name": name, "baseUrl": base_url }))
     }
 
+    /// Renames the server in the app: the address stays, the label is the person's.
+    pub fn feed_rename_account(&self, id: &str, name: &str) -> Result<()> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(Error::invalid("Give the account a name."));
+        }
+        self.inner.store.rename_feed_account(id, name)?;
+        Ok(())
+    }
+
     /// Forgets a server, its articles and its token. Nothing changes on the server itself.
     pub fn feed_remove_account(&self, id: &str) -> Result<()> {
         self.inner.store.delete_feed_account(id)?;

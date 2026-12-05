@@ -451,6 +451,10 @@ export class TauriBackend implements Backend {
     return call<{ id: string; name: string; baseUrl: string }>("feed_add_account", { baseUrl, token });
   }
 
+  feedRenameAccount(accountId: string, name: string) {
+    return call<void>("feed_rename_account", { accountId, name });
+  }
+
   feedRemoveAccount(accountId: string) {
     return call<void>("feed_remove_account", { accountId });
   }
