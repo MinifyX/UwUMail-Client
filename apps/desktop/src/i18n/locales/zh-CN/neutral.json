@@ -2877,6 +2877,7 @@
     "markRead": "标为已读",
     "previous": "上一条",
     "next": "下一条",
-    "backShort": "返回"
+    "backShort": "返回",
+    "markLoadedConfirm": "把当前显示的 {{count}} 篇标为已读？"
   }
 }

@@ -81,7 +81,30 @@ export function useFeedActions() {
   const mark = useMutation({
     mutationFn: (change: { ids: number[]; read?: boolean; starred?: boolean; accountId: string }) =>
       backend().feedMark(change.accountId, change.ids, { read: change.read, starred: change.starred }),
-    onSuccess: refresh,
+    // What was read stays where it is, only greyed: the list is not fetched again, the way the
+    // reader people know it works. Only the counts beside it follow.
+    onSuccess: (_answer, change) => {
+      const ids = new Set(change.ids);
+      client.setQueriesData<{ total: number; entries: { id: number; seen: boolean; starred: boolean }[] }>(
+        { queryKey: ["feedEntries"] },
+        (current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            entries: current.entries.map((entry) => {
+              if (!ids.has(entry.id)) return entry;
+              return {
+                ...entry,
+                seen: change.read ?? entry.seen,
+                starred: change.starred ?? entry.starred,
+              };
+            }),
+          };
+        },
+      );
+      void client.refetchQueries({ queryKey: ["feedTree"], type: "active" });
+      void client.invalidateQueries({ queryKey: queryKeys.feedAccounts });
+    },
     onError: (error: Error) => toast(error.message, "error"),
   });
   const markAll = useMutation({

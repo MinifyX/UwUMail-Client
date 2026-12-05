@@ -2877,6 +2877,7 @@
     "markRead": "Mark read",
     "previous": "Previous",
     "next": "Next",
-    "backShort": "Back"
+    "backShort": "Back",
+    "markLoadedConfirm": "Mark the {{count}} shown as read?"
   }
 }

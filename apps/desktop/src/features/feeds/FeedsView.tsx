@@ -28,7 +28,7 @@ export function FeedsView() {
   const effective = view ?? { kind: "all" as const };
   const { data, isPending, refetch } = useFeedEntries(account?.id, effective, { search, unreadOnly, oldestFirst });
   const { data: article } = useFeedArticle(account?.id, openId);
-  const { mark, markAll, refreshFeeds, sync } = useFeedActions();
+  const { mark, refreshFeeds, sync } = useFeedActions();
   // What the AI said about the open article, and whether it is still thinking.
   const [assist, setAssist] = useState<{
     kind: "summary" | "translate";
@@ -68,12 +68,11 @@ export function FeedsView() {
 
   const markEverything = () => {
     if (!account) return;
-    if (!window.confirm(t("feeds.markAllConfirm", { count: total, view: t(title) }))) return;
-    markAll.mutate({
-      accountId: account.id,
-      feedId: effective.kind === "feed" ? effective.id : undefined,
-      categoryId: effective.kind === "category" ? effective.id : undefined,
-    });
+    // Only what is on screen: the next page comes when the list is asked for it again.
+    const unread = entries.filter((entry) => !entry.seen).map((entry) => entry.id);
+    if (unread.length === 0) return;
+    if (!window.confirm(t("feeds.markLoadedConfirm", { count: unread.length }))) return;
+    mark.mutate({ accountId: account.id, ids: unread, read: true });
   };
 
   if (!account) {
