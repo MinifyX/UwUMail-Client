@@ -3,7 +3,7 @@ import { Button, Icon, IconButton, ICONS } from "@uwusuite/design";
 import { backend } from "@/backend/backend";
 import { copyText } from "@/lib/clipboard";
 import { toast } from "@/state/toasts";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FeedEntry } from "@/backend/types";
 import { useT } from "@/i18n";
 import { openExternal } from "@/lib/platform";
@@ -43,6 +43,16 @@ export function FeedsView() {
   } | null>(null);
 
   const entries = useMemo(() => data?.entries ?? [], [data]);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  // How wide the list is: remembered on this device, like the mail panes.
+  const [listWidth, setListWidth] = useState(() => {
+    const saved = Number(localStorage.getItem("uumail.feedListWidth"));
+    return Number.isFinite(saved) && saved >= 320 && saved <= 720 ? saved : 420;
+  });
+  const drag = useRef<{ startX: number; startWidth: number } | null>(null);
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [entries[0]?.id]);
   // The number beside the title is the one the sidebar shows (the server's count for this
   // scope); the list itself only ever holds a page of it.
   const total =
@@ -84,7 +94,7 @@ export function FeedsView() {
     const unread = entries.filter((entry) => !entry.seen).map((entry) => entry.id);
     if (unread.length === 0) return;
     if (!window.confirm(t("feeds.markLoadedConfirm", { count: unread.length }))) return;
-    mark.mutate({ accountId: account.id, ids: unread, read: true });
+    mark.mutate({ accountId: account.id, ids: unread, read: true }, { onSuccess: () => void refetch() });
   };
 
   if (!account) {
@@ -102,7 +112,10 @@ export function FeedsView() {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 gap-3">
-      <section className="flex w-[380px] min-w-0 shrink-0 flex-col overflow-hidden rounded-[22px] border border-hairline bg-surface max-lg:w-full">
+      <section
+        className="flex min-w-0 shrink-0 flex-col overflow-hidden rounded-[22px] border border-hairline bg-surface max-lg:w-full"
+        style={{ width: listWidth }}
+      >
         <header className="flex shrink-0 flex-col gap-1.5 border-b border-hairline px-3 py-2">
           <div className="flex items-center gap-1.5">
             <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold">{t(title)}</h2>
@@ -146,7 +159,7 @@ export function FeedsView() {
             </label>
           </div>
         </header>
-        <ul className="min-h-0 flex-1 overflow-y-auto">
+        <ul ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
           {isPending && <li className="px-4 py-6 text-center text-[13px] text-muted">{t("common.loading")}</li>}
           {!isPending && entries.length === 0 && (
             <li className="px-4 py-6 text-center text-[13px] text-muted">{t("feeds.empty")}</li>
@@ -165,6 +178,25 @@ export function FeedsView() {
         </ul>
       </section>
 
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        onPointerDown={(event) => {
+          drag.current = { startX: event.clientX, startWidth: listWidth };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          if (!drag.current) return;
+          const next = Math.min(720, Math.max(320, drag.current.startWidth + event.clientX - drag.current.startX));
+          setListWidth(next);
+        }}
+        onPointerUp={() => {
+          if (!drag.current) return;
+          drag.current = null;
+          localStorage.setItem("uumail.feedListWidth", String(listWidth));
+        }}
+        className="w-1 shrink-0 cursor-col-resize rounded bg-transparent hover:bg-pink/40 max-lg:hidden"
+      />
       <section className="min-w-0 flex-1 overflow-hidden rounded-[22px] border border-hairline bg-surface max-lg:hidden">
         {!openId ? (
           <p className="p-8 text-center text-[13px] text-muted">{t("feeds.pickArticle")}</p>

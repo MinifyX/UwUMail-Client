@@ -102,6 +102,9 @@ export function useFeedActions() {
           };
         },
       );
+      if (change.read && change.ids.length > 0) {
+        toast(translate("feeds.markedRead", { count: change.ids.length }), "success");
+      }
       void client.refetchQueries({ queryKey: ["feedTree"], type: "active" });
       void client.invalidateQueries({ queryKey: queryKeys.feedAccounts });
     },
