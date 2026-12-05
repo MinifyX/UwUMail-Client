@@ -374,7 +374,9 @@
     "useAppPassword": "改为输入应用专用密码",
     "useUumailLogin": "改为使用 UUMail 登录",
     "uumailWaiting": "正在等待浏览器中完成登录",
-    "local": "本機資料夾"
+    "local": "本機資料夾",
+    "useProviderPassword": "改用應用專用密碼",
+    "appPasswordNeeded": "先在 {{provider}} 網站上產生應用專用密碼，再填到這裡。"
   },
   "security": {
     "tls": "SSL/TLS",

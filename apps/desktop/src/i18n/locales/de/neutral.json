@@ -374,7 +374,9 @@
     "useAppPassword": "Stattdessen App-Passwort eingeben",
     "useUumailLogin": "Doch lieber mit UUMail anmelden",
     "uumailWaiting": "Warte auf die Anmeldung im Browser",
-    "local": "Lokale Ordner"
+    "local": "Lokale Ordner",
+    "useProviderPassword": "Stattdessen ein App-Passwort verwenden",
+    "appPasswordNeeded": "Erstelle zuerst auf der Website von {{provider}} ein App-Passwort und füge es hier ein."
   },
   "security": {
     "tls": "SSL/TLS",

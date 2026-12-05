@@ -118,6 +118,9 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
   const [showSharedMailbox, setShowSharedMailbox] = useState(false);
   const [busy, setBusy] = useState<"discover" | "connect" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Providers that sign in with OAuth still take an app password; offered when this build has no
+  // client id, and as a second way in always.
+  const [passwordInstead, setPasswordInstead] = useState(false);
   const workspaces = useSettings((s) => s.workspaces);
   // A new mailbox joins the workspace that's open, unless picked otherwise.
   const [workspace, setWorkspace] = useState<Workspace>(() => useSettings.getState().activeWorkspace);
@@ -184,8 +187,8 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
       const account = await backend().addAccount({
         displayName: displayName.trim() || email.split("@")[0]!,
         email: email.trim(),
-        auth: settings.oauth ?? "password",
-        password: settings.oauth || uumailLogin ? undefined : password,
+        auth: settings.oauth && !passwordInstead ? settings.oauth : "password",
+        password: (settings.oauth && !passwordInstead) || uumailLogin ? undefined : password,
         imap: settings.imap,
         smtp: settings.smtp,
         username: settings.username,
@@ -410,7 +413,7 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
         </div>
       )}
 
-      {provider ? (
+      {provider && !passwordInstead ? (
         <div className="flex flex-col gap-3">
           <p className="flex gap-2 rounded-2xl bg-pink-tint/60 px-4 py-3 text-[13px] text-pink-ink">
             <Icon icon={ICONS.signIn} className="mt-0.5 shrink-0" />
@@ -455,6 +458,16 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setPasswordInstead(true);
+              setError(null);
+            }}
+            className="self-start text-[12.5px] text-muted underline underline-offset-2 hover:text-ink"
+          >
+            {t("account.useProviderPassword", { provider })}
+          </button>
         </div>
       ) : uumailLogin ? (
         <div className="flex flex-col gap-3">
@@ -478,7 +491,13 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
         <div className="flex flex-col gap-3">
           <Field
             label={t("account.password")}
-            hint={usesJmap && isFastmail ? t("account.fastmailTokenHint") : t("account.appPasswordHint")}
+            hint={
+              provider && passwordInstead
+                ? t("account.appPasswordNeeded", { provider })
+                : usesJmap && isFastmail
+                  ? t("account.fastmailTokenHint")
+                  : t("account.appPasswordHint")
+            }
             error={error}
           >
             {(id) => (
@@ -640,16 +659,20 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
           type="submit"
           variant="primary"
           busy={busy === "connect"}
-          disabled={uumailLogin ? appPassword.name.trim().length === 0 : !provider && password.length === 0}
+          disabled={
+            uumailLogin
+              ? appPassword.name.trim().length === 0
+              : (provider ? passwordInstead : true) && password.length === 0
+          }
           className="max-w-full"
         >
           {busy === "connect"
             ? uumailLogin
               ? t("account.uumailWaiting")
               : t("account.connecting")
-            : settings.oauth === "microsoft"
+            : settings.oauth === "microsoft" && !passwordInstead
               ? t("account.oauthMicrosoft")
-              : settings.oauth === "google"
+              : settings.oauth === "google" && !passwordInstead
                 ? t("account.oauthGoogle")
                 : uumailLogin
                   ? t("account.uumailLogin")
