@@ -604,7 +604,12 @@
     "resyncStarted": "正在重新同步 {{email}} …",
     "localFolders": "本地文件夹",
     "showShipments": "显示包裹",
-    "showShipmentsDesc": "在主界面显示「包裹」入口，并在邮件里标出物流。不需要追踪包裹的可以关掉；UUMail 服务器上关闭了包裹的邮箱不受影响。"
+    "showShipmentsDesc": "在主界面显示「包裹」入口，并在邮件里标出物流。不需要追踪包裹的可以关掉；UUMail 服务器上关闭了包裹的邮箱不受影响。",
+    "showSections": "分区",
+    "showSectionsDesc": "除邮件外，窗口里显示哪些分区。",
+    "showCalendar": "日历",
+    "showContacts": "联系人",
+    "showFeeds": "Miniflux"
   },
   "theme": {
     "system": "系统",
@@ -2871,6 +2876,7 @@
     "nickname": "昵称",
     "markRead": "标为已读",
     "previous": "上一条",
-    "next": "下一条"
+    "next": "下一条",
+    "backShort": "返回"
   }
 }

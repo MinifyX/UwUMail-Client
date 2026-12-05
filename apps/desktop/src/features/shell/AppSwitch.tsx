@@ -4,6 +4,7 @@ import { useT } from "@/i18n";
 import { useUi, type AppSection } from "@/state/ui";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
 import { useContactsAvailable } from "../contacts/useContactsData";
+import { useSettings } from "@/state/settings";
 import { useShipmentsAvailable } from "../shipments/useShipments";
 
 export const SECTIONS: { id: AppSection; icon: IconProps["icon"] }[] = [
@@ -18,12 +19,18 @@ export function useAvailableSections(): AppSection[] {
   const { data: calendar = false } = useCalendarsAvailable();
   const { data: contacts = false } = useContactsAvailable();
   const shipments = useShipmentsAvailable() ?? false;
+  // Each section can also be switched off by hand (Settings → Appearance).
+  const shown = useSettings((s) => ({
+    calendar: s.showCalendar,
+    contacts: s.showContacts,
+    shipments: s.showShipments,
+  }));
   return SECTIONS.map((s) => s.id).filter(
     (id) =>
       id === "mail" ||
-      (id === "shipments" && shipments) ||
-      (id === "calendar" && calendar) ||
-      (id === "contacts" && contacts),
+      (id === "shipments" && shipments && shown.shipments) ||
+      (id === "calendar" && calendar && shown.calendar) ||
+      (id === "contacts" && contacts && shown.contacts),
   );
 }
 

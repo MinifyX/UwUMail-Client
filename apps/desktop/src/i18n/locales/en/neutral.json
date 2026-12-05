@@ -604,7 +604,12 @@
     "resyncStarted": "Syncing {{email}} again …",
     "localFolders": "Local folders",
     "showShipments": "Show parcels",
-    "showShipmentsDesc": "The parcels section and a parcel line in mail. Switch it off if you never track parcels; a mailbox whose UUMail server turned parcels off stays off anyway."
+    "showShipmentsDesc": "The parcels section and a parcel line in mail. Switch it off if you never track parcels; a mailbox whose UUMail server turned parcels off stays off anyway.",
+    "showSections": "Sections",
+    "showSectionsDesc": "Which parts of the window are offered besides mail.",
+    "showCalendar": "Calendar",
+    "showContacts": "Contacts",
+    "showFeeds": "Miniflux"
   },
   "theme": {
     "system": "System",
@@ -2871,6 +2876,7 @@
     "nickname": "Name",
     "markRead": "Mark read",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "backShort": "Back"
   }
 }

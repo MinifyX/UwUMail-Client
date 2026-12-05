@@ -604,7 +604,12 @@
     "resyncStarted": "{{email}} wird neu synchronisiert …",
     "localFolders": "Lokale Ordner",
     "showShipments": "Pakete anzeigen",
-    "showShipmentsDesc": "Der Pakete-Bereich und eine Paketzeile in Mails. Ausschalten, wenn du nie Pakete verfolgst; bei Postfächern, deren UUMail-Server Pakete abgeschaltet hat, bleibt es aus."
+    "showShipmentsDesc": "Der Pakete-Bereich und eine Paketzeile in Mails. Ausschalten, wenn du nie Pakete verfolgst; bei Postfächern, deren UUMail-Server Pakete abgeschaltet hat, bleibt es aus.",
+    "showSections": "Bereiche",
+    "showSectionsDesc": "Welche Teile des Fensters außer der Mail angeboten werden.",
+    "showCalendar": "Kalender",
+    "showContacts": "Kontakte",
+    "showFeeds": "Miniflux"
   },
   "theme": {
     "system": "System",
@@ -2871,6 +2876,7 @@
     "nickname": "Anzeigename",
     "markRead": "Als gelesen",
     "previous": "Vorheriger",
-    "next": "Nächster"
+    "next": "Nächster",
+    "backShort": "Zurück"
   }
 }

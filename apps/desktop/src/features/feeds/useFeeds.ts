@@ -42,6 +42,11 @@ export function useFeedEntries(
     queryKey: queryKeys.feedEntries(accountId ?? "", query),
     queryFn: () => backend().feedEntries(accountId ?? "", query),
     enabled: Boolean(accountId),
+    // The list is a background refresh: a server that can't be reached keeps what is here and
+    // must not throw a toast over the article being read.
+    retry: false,
+    throwOnError: false,
+    meta: { silent: true },
   });
 }
 

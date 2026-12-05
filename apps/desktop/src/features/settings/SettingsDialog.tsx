@@ -160,12 +160,24 @@ function Appearance() {
           options={NYU_ANIMATIONS.map((value) => ({ value, label: t(`nyuAnimations.${value}`) }))}
         />
       </Row>
-      <Row label={t("settings.showShipments")} description={t("settings.showShipmentsDesc")}>
-        <Toggle
-          checked={settings.showShipments}
-          onChange={(showShipments) => settings.update({ showShipments })}
-          label={t("settings.showShipments")}
-        />
+      <Row label={t("settings.showSections")} description={t("settings.showSectionsDesc")}>
+        <div className="flex flex-wrap gap-4">
+          {(
+            [
+              ["showCalendar", "settings.showCalendar"],
+              ["showContacts", "settings.showContacts"],
+              ["showShipments", "settings.showShipments"],
+              ["showFeeds", "settings.showFeeds"],
+            ] as const
+          ).map(([key, label]) => (
+            <Toggle
+              key={key}
+              checked={settings[key]}
+              onChange={(value) => settings.update({ [key]: value })}
+              label={t(label)}
+            />
+          ))}
+        </div>
       </Row>
       <Row
         label={t("settings.tone")}

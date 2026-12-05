@@ -189,40 +189,6 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
             )}
           </section>
         )}
-        <nav className="flex shrink-0 items-stretch gap-1 border-t border-hairline bg-surface px-2 py-1.5">
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={ICONS.back}
-            className="flex-1"
-            onClick={() => {
-              setOpenId(null);
-              setAssist(null);
-            }}
-          >
-            {t("feeds.backToList")}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={ICONS.collapse}
-            className="flex-1"
-            disabled={at <= 0}
-            onClick={() => step(-1)}
-          >
-            {t("feeds.previous")}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={ICONS.expand}
-            className="flex-1"
-            disabled={at < 0 || at >= entries.length - 1}
-            onClick={() => step(1)}
-          >
-            {t("feeds.next")}
-          </Button>
-        </nav>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           <h1 className="text-[19px] leading-snug font-bold">{article.title}</h1>
           <p className="mt-1 text-[12px] text-muted">
@@ -247,6 +213,40 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
             dangerouslySetInnerHTML={{ __html: quotableHtml(article.html, { foreign: true }) }}
           />
         </div>
+        <nav className="flex shrink-0 items-stretch gap-1 border-t border-hairline bg-surface px-2 py-1.5">
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ICONS.back}
+            className="flex-1 whitespace-nowrap"
+            onClick={() => {
+              setOpenId(null);
+              setAssist(null);
+            }}
+          >
+            {t("feeds.backShort")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ICONS.collapse}
+            className="flex-1 whitespace-nowrap"
+            disabled={at <= 0}
+            onClick={() => step(-1)}
+          >
+            {t("feeds.previous")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ICONS.expand}
+            className="flex-1 whitespace-nowrap"
+            disabled={at < 0 || at >= entries.length - 1}
+            onClick={() => step(1)}
+          >
+            {t("feeds.next")}
+          </Button>
+        </nav>
       </div>
     );
   }

@@ -172,6 +172,10 @@ export interface Settings {
   /** Parcels: the section and the chip in a mail. Off unless asked for; a UUMail server that
    *  offers the switch still decides for its own mailboxes (see useShipmentsAvailable). */
   showShipments: boolean;
+  /** Whether the other sections of the window are offered at all. */
+  showCalendar: boolean;
+  showContacts: boolean;
+  showFeeds: boolean;
   /** AI costs in English: euros or dollars (other languages have their own currency). This device only. */
   assistCurrency: CurrencyChoice;
   /** The mail list in sections per label. This device only. */
@@ -269,6 +273,9 @@ export const DEFAULT_SETTINGS: Settings = {
   assistRefineEvents: false,
   detectEvents: true,
   showShipments: false,
+  showCalendar: true,
+  showContacts: true,
+  showFeeds: true,
   assistCurrency: "EUR",
   groupByLabel: false,
   labelsCollapsed: false,
