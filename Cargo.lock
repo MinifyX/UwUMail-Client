@@ -7119,7 +7119,7 @@ dependencies = [
 
 [[package]]
 name = "uumail-android"
-version = "26.12.29"
+version = "26.12.30"
 dependencies = [
  "base64 0.23.1",
  "jni 0.21.1",
@@ -7136,7 +7136,7 @@ dependencies = [
 
 [[package]]
 name = "uumail-core"
-version = "26.12.29"
+version = "26.12.30"
 dependencies = [
  "ammonia",
  "async-imap",
@@ -7182,7 +7182,7 @@ dependencies = [
 
 [[package]]
 name = "uumail-desktop"
-version = "26.12.29"
+version = "26.12.30"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -7219,7 +7219,7 @@ dependencies = [
 
 [[package]]
 name = "uumail-labels"
-version = "26.12.29"
+version = "26.12.30"
 dependencies = [
  "mail-parser",
  "serde",
@@ -7228,7 +7228,7 @@ dependencies = [
 
 [[package]]
 name = "uumail-license"
-version = "26.12.29"
+version = "26.12.30"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -7238,7 +7238,7 @@ dependencies = [
 
 [[package]]
 name = "uumail-ocr"
-version = "26.12.29"
+version = "26.12.30"
 dependencies = [
  "objc2",
  "objc2-foundation",
@@ -7248,7 +7248,7 @@ dependencies = [
 
 [[package]]
 name = "uumail-setup"
-version = "26.12.29"
+version = "26.12.30"
 dependencies = [
  "libc",
  "semver",
@@ -7266,7 +7266,7 @@ dependencies = [
 
 [[package]]
 name = "uumail-tnef"
-version = "26.12.29"
+version = "26.12.30"
 dependencies = [
  "encoding_rs",
  "uumail-tnef",
@@ -7274,7 +7274,7 @@ dependencies = [
 
 [[package]]
 name = "uumail-vault"
-version = "26.12.29"
+version = "26.12.30"
 dependencies = [
  "argon2",
  "chacha20poly1305",

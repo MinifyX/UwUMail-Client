@@ -19,18 +19,18 @@ export function useAvailableSections(): AppSection[] {
   const { data: calendar = false } = useCalendarsAvailable();
   const { data: contacts = false } = useContactsAvailable();
   const shipments = useShipmentsAvailable() ?? false;
-  // Each section can also be switched off by hand (Settings → Appearance).
-  const shown = useSettings((s) => ({
-    calendar: s.showCalendar,
-    contacts: s.showContacts,
-    shipments: s.showShipments,
-  }));
+  // Each section can also be switched off by hand (Settings → Appearance). One selector per
+  // value: a selector that builds an object makes a new snapshot on every call, and React loops
+  // ("Maximum update depth exceeded").
+  const showCalendar = useSettings((s) => s.showCalendar);
+  const showContacts = useSettings((s) => s.showContacts);
+  const showShipments = useSettings((s) => s.showShipments);
   return SECTIONS.map((s) => s.id).filter(
     (id) =>
       id === "mail" ||
-      (id === "shipments" && shipments && shown.shipments) ||
-      (id === "calendar" && calendar && shown.calendar) ||
-      (id === "contacts" && contacts && shown.contacts),
+      (id === "shipments" && shipments && showShipments) ||
+      (id === "calendar" && calendar && showCalendar) ||
+      (id === "contacts" && contacts && showContacts),
   );
 }
 
