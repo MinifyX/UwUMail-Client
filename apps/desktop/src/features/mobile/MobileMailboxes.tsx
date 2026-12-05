@@ -45,7 +45,7 @@ export function MobileMailboxes({
   const { entries } = useLabelDirectory();
   const { data: labelCounts = [] } = useLabelCounts(entries);
   const setAddAccountOpen = useUi((s) => s.setAddAccountOpen);
-  const selectFeedView = useUi((s) => s.selectFeedView);
+  const openFeeds = useUi((s) => s.openFeeds);
   const { account: feedAccount } = useFeedAccount();
 
   const folders = allFolders.filter((f) => accounts.some((account) => account.id === f.accountId));
@@ -68,7 +68,7 @@ export function MobileMailboxes({
               icon={ICONS.feed}
               title={`${feedAccount.name}`}
               trailing={count(feedAccount.unread)}
-              onClick={() => selectFeedView({ kind: "all" })}
+              onClick={() => openFeeds()}
             />
           </ListSection>
         )}

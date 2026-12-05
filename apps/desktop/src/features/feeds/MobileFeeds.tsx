@@ -216,7 +216,9 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
     const back = () => (category ? setBrowsing(null) : onBack());
 
     if (category) {
-      const feeds = visibleFeeds.filter((feed) => feed.categoryId === category.id);
+      // Its feeds with something new first; a quiet feed still opens, with no count.
+      const quiet = (tree?.feeds ?? []).filter((feed) => feed.categoryId === category.id && feed.unread === 0);
+      const feeds = [...visibleFeeds.filter((feed) => feed.categoryId === category.id), ...quiet];
       return (
         <Screen
           title={category.title}
@@ -271,24 +273,22 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
               onClick={() => select({ kind: "starred" })}
             />
           </ListSection>
-          {categories.filter((candidate) => candidate.unread > 0).length > 0 && (
+          {categories.length > 0 && (
             <ListSection header={t("feeds.sources")}>
-              {categories
-                .filter((candidate) => candidate.unread > 0)
-                .map((candidate) => (
-                  <ListRow
-                    key={candidate.id}
-                    icon={ICONS.folder}
-                    title={candidate.title}
-                    trailing={
-                      <span className="flex items-center gap-2">
-                        {count(candidate.unread)}
-                        <Icon icon={ICONS.expand} size="sm" className="rotate-90 text-faint" />
-                      </span>
-                    }
-                    onClick={() => setBrowsing(candidate.id)}
-                  />
-                ))}
+              {categories.map((candidate) => (
+                <ListRow
+                  key={candidate.id}
+                  icon={ICONS.folder}
+                  title={candidate.title}
+                  trailing={
+                    <span className="flex items-center gap-2">
+                      {count(candidate.unread)}
+                      <Icon icon={ICONS.expand} size="sm" className="rotate-90 text-faint" />
+                    </span>
+                  }
+                  onClick={() => setBrowsing(candidate.id)}
+                />
+              ))}
             </ListSection>
           )}
           {uncategorized.length > 0 && (

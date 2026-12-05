@@ -176,6 +176,10 @@ interface UiState {
   /** Which list of articles the feeds are showing; null while mail is shown. */
   feedView: FeedView | null;
   selectFeedView: (view: FeedView | null) => void;
+  /** The feeds are open at their library screen (no list chosen yet). */
+  feedBrowse: boolean;
+  openFeeds: () => void;
+  closeFeeds: () => void;
 }
 
 /** What the feeds list is looking at: the three fixed views, a category, or one feed. */
@@ -210,8 +214,11 @@ export const useUi = create<UiState>()((set, get) => ({
   labeling: null,
   creatingRule: null,
   feedView: null,
+  feedBrowse: false,
 
   setSection: (section) => set({ section, folderDrawerOpen: false, paletteOpen: false }),
+  openFeeds: () => set({ section: "mail", feedBrowse: true, feedView: null, folderDrawerOpen: false }),
+  closeFeeds: () => set({ feedBrowse: false, feedView: null }),
   selectFeedView: (feedView) =>
     set({ section: "mail", feedView, selectedThreadId: null, checkedThreadIds: [], folderDrawerOpen: false }),
   setView: (view) =>

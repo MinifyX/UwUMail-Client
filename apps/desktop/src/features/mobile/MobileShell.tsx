@@ -154,7 +154,8 @@ export function MobileShell() {
   useBackLayer(addAccountOpen, () => useUi.getState().setAddAccountOpen(false));
   useBackLayer(accountsOpen, () => setAccountsOpen(false));
   const feedView = useUi((s) => s.feedView);
-  const selectFeedView = useUi((s) => s.selectFeedView);
+  const closeFeeds = useUi((s) => s.closeFeeds);
+  const feedBrowse = useUi((s) => s.feedBrowse);
   useBackLayer(tab === "mail" && listOpen && selectedThreadId === null && !searching, () => setListOpen(false));
 
   useEffect(() => {
@@ -227,8 +228,8 @@ export function MobileShell() {
         <LazyContacts />
       ) : tab === "shipments" ? (
         <LazyShipments />
-      ) : feedView ? (
-        <MobileFeeds platform={platform} onBack={() => selectFeedView(null)} />
+      ) : feedView || feedBrowse ? (
+        <MobileFeeds platform={platform} onBack={() => closeFeeds()} />
       ) : (
         <>
           {listOpen ? (
