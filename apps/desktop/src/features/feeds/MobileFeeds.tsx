@@ -10,7 +10,7 @@ import {
   Screen,
   type MobilePlatform,
 } from "@uwusuite/design";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { backend } from "@/backend/backend";
 import type { FeedEntry } from "@/backend/types";
 import { useT } from "@/i18n";
@@ -22,7 +22,6 @@ import { useUi } from "@/state/ui";
 import { ago, published } from "./format";
 import { Badge } from "@uwusuite/design";
 import { useFeedAccount, useFeedActions, useFeedArticle, useFeedEntries, useFeedTree, feedViewTitle } from "./useFeeds";
-import { SwipeRow } from "../mobile/SwipeRow";
 
 /** "4h" — the narrow relative time the list shows next to a title. */
 function when(publishedAt: number, language: string): string {
@@ -228,7 +227,13 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
           <GroupedList platform={platform} className="pb-24">
             <ListSection header={category.title}>
               {feeds.map((feed) => (
-                <SwipeRead key={feed.id} markRead={() => markAll.mutate({ accountId: account.id, feedId: feed.id })}>
+                <SwipeToRead
+                  key={feed.id}
+                  label={t("feeds.markAllRead")}
+                  count={feed.unread}
+                  confirmText={(count) => t("feeds.markAllConfirm", { count, view: feed.title })}
+                  onConfirm={() => markAll.mutate({ accountId: account.id, feedId: feed.id })}
+                >
                   <ListRow
                     icon={ICONS.feed}
                     title={feed.title}
@@ -236,7 +241,7 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
                     trailing={count(feed.unread)}
                     onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })}
                   />
-                </SwipeRead>
+                </SwipeToRead>
               ))}
               {feeds.length === 0 && <ListRow icon={ICONS.info} title={t("feeds.empty")} onClick={() => undefined} />}
             </ListSection>
@@ -295,7 +300,13 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
           {uncategorized.length > 0 && (
             <ListSection header={t("feeds.uncategorized")}>
               {uncategorized.map((feed) => (
-                <SwipeRead key={feed.id} markRead={() => markAll.mutate({ accountId: account.id, feedId: feed.id })}>
+                <SwipeToRead
+                  key={feed.id}
+                  label={t("feeds.markAllRead")}
+                  count={feed.unread}
+                  confirmText={(count) => t("feeds.markAllConfirm", { count, view: feed.title })}
+                  onConfirm={() => markAll.mutate({ accountId: account.id, feedId: feed.id })}
+                >
                   <ListRow
                     icon={ICONS.feed}
                     title={feed.title}
@@ -303,7 +314,7 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
                     trailing={count(feed.unread)}
                     onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: null })}
                   />
-                </SwipeRead>
+                </SwipeToRead>
               ))}
             </ListSection>
           )}
@@ -385,20 +396,10 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
           <li className="px-4 py-6 text-center text-[13px] text-muted">{t("feeds.empty")}</li>
         )}
         {entries.map((entry) => (
-          <SwipeRow
+          <SwipeToRead
             key={entry.id}
-            right="flag"
-            left="read"
-            unread={!entry.seen}
-            onSwipe={(action) =>
-              mark.mutate(
-                action === "flag"
-                  ? { accountId: account.id, ids: [entry.id], starred: !entry.starred }
-                  : { accountId: account.id, ids: [entry.id], read: true },
-              )
-            }
-            onLongPress={() => setOpenId(entry.id)}
-            selecting={false}
+            label={t("feeds.markRead")}
+            onConfirm={() => mark.mutate({ accountId: account.id, ids: [entry.id], read: true })}
           >
             <MobileRow
               entry={entry}
@@ -407,7 +408,7 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
               onOpen={() => setOpenId(entry.id)}
               onStar={() => mark.mutate({ accountId: account.id, ids: [entry.id], starred: !entry.starred })}
             />
-          </SwipeRow>
+          </SwipeToRead>
         ))}
         {entries.length < total && (
           <li className="py-3 text-center">
@@ -422,31 +423,74 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
 }
 
 /**
- * Swiping left marks read at whatever level the row stands for: a category, a feed, or one
- * article. A right swipe does nothing here, so the left one is unambiguous.
+ * Swiping a row left uncovers "mark read" and leaves it out: nothing happens until that button is
+ * tapped, and for a category or a feed the person is asked first. A mis-swipe costs a tap.
  */
-function SwipeRead({
-  unread,
-  markRead,
+function SwipeToRead({
+  label,
+  count,
+  confirmText,
+  onConfirm,
   children,
 }: {
-  unread?: boolean;
-  markRead: () => void;
+  label: string;
+  /** How many articles it would mark, for the question. */
+  count?: number;
+  /** The question to ask; without it the button acts at once (one article). */
+  confirmText?: (count: number) => string;
+  onConfirm: () => void;
   children: React.ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const [dx, setDx] = useState(0);
+  const start = useRef<number | null>(null);
+  const width = 128;
+
+  const close = () => {
+    setOpen(false);
+    setDx(0);
+  };
+
   return (
-    <SwipeRow
-      right="none"
-      left="read"
-      unread={unread ?? true}
-      onSwipe={(action) => {
-        if (action === "read") markRead();
-      }}
-      onLongPress={() => undefined}
-      selecting={false}
-    >
-      {children}
-    </SwipeRow>
+    <div className="relative overflow-hidden">
+      <button
+        type="button"
+        onClick={() => {
+          if (confirmText && !window.confirm(confirmText(count ?? 0))) return;
+          onConfirm();
+          close();
+        }}
+        className="absolute inset-y-0 right-0 flex w-[128px] items-center justify-center bg-pink px-2 text-center text-[12.5px] font-bold text-white"
+        tabIndex={open ? 0 : -1}
+        aria-hidden={!open}
+      >
+        {label}
+      </button>
+      <div
+        onTouchStart={(event) => {
+          start.current = event.touches[0]?.clientX ?? null;
+        }}
+        onTouchMove={(event) => {
+          if (start.current === null) return;
+          const x = event.touches[0]?.clientX;
+          if (x === undefined) return;
+          const delta = Math.min(0, x - start.current);
+          setDx(Math.max(-width, delta));
+        }}
+        onTouchEnd={() => {
+          setOpen(dx < -width / 3);
+          setDx(0);
+          start.current = null;
+        }}
+        onClick={() => {
+          if (open) close();
+        }}
+        style={{ transform: `translateX(${open ? -width : dx}px)` }}
+        className="relative bg-surface transition-transform duration-150"
+      >
+        {children}
+      </div>
+    </div>
   );
 }
 

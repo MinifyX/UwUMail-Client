@@ -2868,6 +2868,7 @@
     "linkCopied": "連結已複製",
     "library": "庫",
     "sources": "訂閱源",
-    "nickname": "暱稱"
+    "nickname": "暱稱",
+    "markRead": "標為已讀"
   }
 }

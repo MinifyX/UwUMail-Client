@@ -2868,6 +2868,7 @@
     "linkCopied": "Link copied",
     "library": "Library",
     "sources": "Sources",
-    "nickname": "Name"
+    "nickname": "Name",
+    "markRead": "Mark read"
   }
 }
