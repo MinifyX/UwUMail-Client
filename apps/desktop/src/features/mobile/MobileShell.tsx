@@ -156,7 +156,7 @@ export function MobileShell() {
   const feedView = useUi((s) => s.feedView);
   const closeFeeds = useUi((s) => s.closeFeeds);
   const feedBrowse = useUi((s) => s.feedBrowse);
-  const feedReading = useUi((s) => s.feedReading);
+  const [feedReading, setFeedReading] = useState(false);
   useBackLayer(tab === "mail" && listOpen && selectedThreadId === null && !searching, () => setListOpen(false));
 
   useEffect(() => {
@@ -230,7 +230,7 @@ export function MobileShell() {
       ) : tab === "shipments" ? (
         <LazyShipments />
       ) : feedView || feedBrowse ? (
-        <MobileFeeds platform={platform} onBack={() => closeFeeds()} />
+        <MobileFeeds platform={platform} onBack={() => closeFeeds()} onReadingChange={setFeedReading} />
       ) : (
         <>
           {listOpen ? (

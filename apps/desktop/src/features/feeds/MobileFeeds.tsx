@@ -32,7 +32,16 @@ function when(publishedAt: number, language: string): string {
  * Feeds on a phone: the subscriptions as a full screen, then the articles of the chosen one, then
  * the article itself. Back walks the same way, and marking read refills the list by itself.
  */
-export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; onBack: () => void }) {
+export function MobileFeeds({
+  platform,
+  onBack,
+  onReadingChange,
+}: {
+  platform: MobilePlatform;
+  onBack: () => void;
+  /** Told when an article opens or closes, so the tab row can give way to the article's bar. */
+  onReadingChange?: (reading: boolean) => void;
+}) {
   const { t, i18n } = useT();
   const { account } = useFeedAccount();
   const view = useUi((s) => s.feedView);
@@ -42,12 +51,20 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
   const [search, setSearch] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(true);
   const [oldestFirst, setOldestFirst] = useState(false);
-  const [openId, setOpenId] = useState<number | null>(null);
+  // Which article is open, and in which list it was opened: a list change drops it.
+  const [open, setOpen] = useState<{ key: string; id: number } | null>(null);
   // A page at a time: the end of the list asks for the next one.
   const [limit, setLimit] = useState(100);
   // Which category is being browsed; a feed is chosen from it, as the reader people know does.
   const [browsing, setBrowsing] = useState<number | null>(null);
   const effective = view ?? { kind: "all" as const };
+  const listKey =
+    effective.kind === "feed" || effective.kind === "category" ? `${effective.kind}:${effective.id}` : effective.kind;
+  const openId = open && open.key === listKey ? open.id : null;
+  const show = (next: { key: string; id: number } | null) => {
+    setOpen(next);
+    onReadingChange?.(next !== null);
+  };
   const { data, isPending, refetch } = useFeedEntries(account?.id, effective, {
     search,
     unreadOnly,
@@ -56,12 +73,6 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
   });
   const { data: article } = useFeedArticle(account?.id, openId);
   const { mark, markAll, sync } = useFeedActions();
-  const setFeedReading = useUi((s) => s.setFeedReading);
-  // While an article is open the phone's tab row is replaced by back/previous/next.
-  useEffect(() => {
-    setFeedReading(openId !== null);
-    return () => setFeedReading(false);
-  }, [openId, setFeedReading]);
   const [assist, setAssist] = useState<{
     kind: "summary" | "translate";
     text: string;
@@ -70,11 +81,18 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
   } | null>(null);
 
   const entries = data?.entries ?? [];
-  const total = data?.total ?? entries.length;
-  const at = openId === null ? -1 : entries.findIndex((entry) => entry.id === openId);
+  // As in the sidebar: the server's count for this scope, not how much of it is loaded here.
+  const total =
+    effective.kind === "feed"
+      ? (tree?.feeds.find((feed) => feed.id === effective.id)?.unread ?? data?.total ?? entries.length)
+      : effective.kind === "category"
+        ? (tree?.categories.find((category) => category.id === effective.id)?.unread ?? data?.total ?? entries.length)
+        : (tree?.unread ?? data?.total ?? entries.length);
+  const entries0 = data?.entries ?? [];
+  const at = openId === null ? -1 : entries0.findIndex((entry) => entry.id === openId);
   const step = (by: number) => {
     const next = entries[at + by];
-    if (next) setOpenId(next.id);
+    if (next) show({ key: listKey, id: next.id });
   };
 
   useEffect(() => {
@@ -126,7 +144,7 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
             size="sm"
             label={t("feeds.backToList")}
             onClick={() => {
-              setOpenId(null);
+              show(null);
               setAssist(null);
             }}
           />
@@ -220,7 +238,7 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
             icon={ICONS.back}
             className="flex-1 whitespace-nowrap"
             onClick={() => {
-              setOpenId(null);
+              show(null);
               setAssist(null);
             }}
           >
@@ -450,7 +468,7 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
               entry={entry}
               language={i18n.language}
               showFeed={effective.kind !== "feed"}
-              onOpen={() => setOpenId(entry.id)}
+              onOpen={() => show({ key: listKey, id: entry.id })}
               onStar={() => mark.mutate({ accountId: account.id, ids: [entry.id], starred: !entry.starred })}
             />
           </SwipeToRead>

@@ -10,7 +10,7 @@ import { openExternal } from "@/lib/platform";
 import { quotableHtml } from "@/lib/safeHtml";
 import { useUi } from "@/state/ui";
 import { ago, published } from "./format";
-import { useFeedAccount, useFeedActions, useFeedArticle, useFeedEntries, feedViewTitle } from "./useFeeds";
+import { useFeedAccount, useFeedActions, useFeedArticle, useFeedEntries, useFeedTree, feedViewTitle } from "./useFeeds";
 
 /**
  * The articles of one view: the list on the left with the view's title above it, the opened
@@ -21,13 +21,18 @@ export function FeedsView() {
   const { account } = useFeedAccount();
   const view = useUi((s) => s.feedView);
   const [search, setSearch] = useState("");
-  const [openId, setOpenId] = useState<number | null>(null);
+  // Which article is open, and in which list it was opened: a list change drops it.
+  const [open, setOpen] = useState<{ key: string; id: number } | null>(null);
   // Two switches over the list, in every view: only unread, and which way round the time runs.
   const [unreadOnly, setUnreadOnly] = useState(true);
   const [oldestFirst, setOldestFirst] = useState(false);
   const effective = view ?? { kind: "all" as const };
+  const listKey =
+    effective.kind === "feed" || effective.kind === "category" ? `${effective.kind}:${effective.id}` : effective.kind;
+  const openId = open && open.key === listKey ? open.id : null;
   const { data, isPending, refetch } = useFeedEntries(account?.id, effective, { search, unreadOnly, oldestFirst });
   const { data: article } = useFeedArticle(account?.id, openId);
+  const { data: tree } = useFeedTree(account?.id);
   const { mark, refreshFeeds, sync } = useFeedActions();
   // What the AI said about the open article, and whether it is still thinking.
   const [assist, setAssist] = useState<{
@@ -38,7 +43,14 @@ export function FeedsView() {
   } | null>(null);
 
   const entries = useMemo(() => data?.entries ?? [], [data]);
-  const total = data?.total ?? entries.length;
+  // The number beside the title is the one the sidebar shows (the server's count for this
+  // scope); the list itself only ever holds a page of it.
+  const total =
+    effective.kind === "feed"
+      ? (tree?.feeds.find((feed) => feed.id === effective.id)?.unread ?? entries.length)
+      : effective.kind === "category"
+        ? (tree?.categories.find((category) => category.id === effective.id)?.unread ?? entries.length)
+        : (tree?.unread ?? entries.length);
   const title = feedViewTitle(effective);
   const singleFeed = effective.kind === "feed";
 
@@ -146,7 +158,7 @@ export function FeedsView() {
               active={entry.id === openId}
               language={i18n.language}
               showFeed={!singleFeed}
-              onOpen={() => setOpenId(entry.id)}
+              onOpen={() => setOpen({ key: listKey, id: entry.id })}
               onStar={() => mark.mutate({ accountId: account.id, ids: [entry.id], starred: !entry.starred })}
             />
           ))}
@@ -219,7 +231,7 @@ export function FeedsView() {
                 onClick={() => {
                   if (!article) return;
                   mark.mutate({ accountId: account.id, ids: [article.id], read: false });
-                  setOpenId(null);
+                  setOpen(null);
                 }}
               />
             </header>
