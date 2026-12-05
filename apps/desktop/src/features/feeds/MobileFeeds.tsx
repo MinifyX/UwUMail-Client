@@ -56,6 +56,12 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
   });
   const { data: article } = useFeedArticle(account?.id, openId);
   const { mark, markAll, sync } = useFeedActions();
+  const setFeedReading = useUi((s) => s.setFeedReading);
+  // While an article is open the phone's tab row is replaced by back/previous/next.
+  useEffect(() => {
+    setFeedReading(openId !== null);
+    return () => setFeedReading(false);
+  }, [openId, setFeedReading]);
   const [assist, setAssist] = useState<{
     kind: "summary" | "translate";
     text: string;
@@ -65,6 +71,11 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
 
   const entries = data?.entries ?? [];
   const total = data?.total ?? entries.length;
+  const at = openId === null ? -1 : entries.findIndex((entry) => entry.id === openId);
+  const step = (by: number) => {
+    const next = entries[at + by];
+    if (next) setOpenId(next.id);
+  };
 
   useEffect(() => {
     if (!openId || !account) return;
@@ -178,6 +189,40 @@ export function MobileFeeds({ platform, onBack }: { platform: MobilePlatform; on
             )}
           </section>
         )}
+        <nav className="flex shrink-0 items-stretch gap-1 border-t border-hairline bg-surface px-2 py-1.5">
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ICONS.back}
+            className="flex-1"
+            onClick={() => {
+              setOpenId(null);
+              setAssist(null);
+            }}
+          >
+            {t("feeds.backToList")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ICONS.collapse}
+            className="flex-1"
+            disabled={at <= 0}
+            onClick={() => step(-1)}
+          >
+            {t("feeds.previous")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ICONS.expand}
+            className="flex-1"
+            disabled={at < 0 || at >= entries.length - 1}
+            onClick={() => step(1)}
+          >
+            {t("feeds.next")}
+          </Button>
+        </nav>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           <h1 className="text-[19px] leading-snug font-bold">{article.title}</h1>
           <p className="mt-1 text-[12px] text-muted">

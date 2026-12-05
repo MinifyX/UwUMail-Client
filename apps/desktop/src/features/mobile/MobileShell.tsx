@@ -156,6 +156,7 @@ export function MobileShell() {
   const feedView = useUi((s) => s.feedView);
   const closeFeeds = useUi((s) => s.closeFeeds);
   const feedBrowse = useUi((s) => s.feedBrowse);
+  const feedReading = useUi((s) => s.feedReading);
   useBackLayer(tab === "mail" && listOpen && selectedThreadId === null && !searching, () => setListOpen(false));
 
   useEffect(() => {
@@ -259,7 +260,7 @@ export function MobileShell() {
         </>
       )}
 
-      {!selectedThreadId && (
+      {!selectedThreadId && !feedReading && (
         <TabBar
           tabs={tabs}
           value={tab}

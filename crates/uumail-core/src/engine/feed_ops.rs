@@ -280,6 +280,27 @@ impl Engine {
                 (None, Some(category)) => MarkScope::Category(category),
                 (None, None) => MarkScope::All,
             };
+        // What the person is told was marked is the server's count for that scope: this device
+        // caches only the newest pages, so counting rows here would say "0" after a real mark.
+        let before = match scope_value {
+            MarkScope::Feed(feed) => self
+                .inner
+                .store
+                .feed_sources_of(account_id)?
+                .into_iter()
+                .find(|source| source.id == feed)
+                .map(|source| usize::try_from(source.unread).unwrap_or(0))
+                .unwrap_or(0),
+            MarkScope::Category(category) => self
+                .inner
+                .store
+                .feed_categories_of(account_id)?
+                .into_iter()
+                .find(|found| found.id == category)
+                .map(|found| usize::try_from(found.unread).unwrap_or(0))
+                .unwrap_or(0),
+            MarkScope::All => usize::try_from(self.inner.store.feed_unread(account_id)?).unwrap_or(0),
+        };
         let changed = self.inner.store.mark_feed_entries_read(account_id, scope_value)?;
         let account = self.inner.store.feed_account(account_id)?;
         let client = self.feed_client(account_id).await?;
@@ -292,7 +313,7 @@ impl Engine {
         };
         client.mark_all_read(remote).await?;
         self.refresh_feed_counts(account_id, &client).await;
-        Ok(changed)
+        Ok(before.max(changed))
     }
 
     /// Asks the server to fetch all feeds now; it does so in the background.

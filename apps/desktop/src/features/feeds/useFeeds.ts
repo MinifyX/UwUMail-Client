@@ -62,6 +62,8 @@ export function useFeedActions() {
     void client.invalidateQueries({ queryKey: queryKeys.feedAccounts });
     void client.invalidateQueries({ queryKey: ["feedTree"] });
     void client.invalidateQueries({ queryKey: ["feedEntries"] });
+    // The counts came from the server a moment ago: ask again rather than trust the cache.
+    void client.refetchQueries({ queryKey: ["feedTree"], type: "active" });
   };
   const sync = useMutation({
     mutationFn: (accountId: string) => backend().feedSync(accountId),

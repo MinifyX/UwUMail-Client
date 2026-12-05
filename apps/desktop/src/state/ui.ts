@@ -178,6 +178,9 @@ interface UiState {
   selectFeedView: (view: FeedView | null) => void;
   /** The feeds are open at their library screen (no list chosen yet). */
   feedBrowse: boolean;
+  /** A feed article is open, so the phone's tab row gives way to back/previous/next. */
+  feedReading: boolean;
+  setFeedReading: (reading: boolean) => void;
   openFeeds: () => void;
   closeFeeds: () => void;
 }
@@ -215,8 +218,10 @@ export const useUi = create<UiState>()((set, get) => ({
   creatingRule: null,
   feedView: null,
   feedBrowse: false,
+  feedReading: false,
 
   setSection: (section) => set({ section, folderDrawerOpen: false, paletteOpen: false }),
+  setFeedReading: (feedReading) => set({ feedReading }),
   openFeeds: () => set({ section: "mail", feedBrowse: true, feedView: null, folderDrawerOpen: false }),
   closeFeeds: () => set({ feedBrowse: false, feedView: null }),
   selectFeedView: (feedView) =>

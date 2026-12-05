@@ -2869,6 +2869,8 @@
     "library": "Library",
     "sources": "Sources",
     "nickname": "Name",
-    "markRead": "Mark read"
+    "markRead": "Mark read",
+    "previous": "Previous",
+    "next": "Next"
   }
 }
