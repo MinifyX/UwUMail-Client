@@ -1,9 +1,9 @@
 {
-  "version": "0.12.0-beta.14",
-  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.12.0-beta.14/UwUMail-android.apk",
-  "sha256": "aeb030603c6705657ff3891ec8bbb17190c9a07600b0f492f64abbf85c7700e9",
+  "version": "0.13.0-beta.1",
+  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.13.0-beta.1/UwUMail-android.apk",
+  "sha256": "67f65d3b3c3560fabe9193d4e112794c1d4e33ed44339b96b10fd741aed1a9b1",
   "notes": {
-    "de": "- Pakete: Zwei Karten zum selben Paket lassen sich im Menü zusammenführen und jederzeit „Wieder trennen“\n- „Kein Paket“ ersetzt „Löschen“: Mails zu dieser Sendung legen keine neue Karte mehr an, auf Wunsch auch nichts mehr vom selben Absender; die ignorierten Absender stehen in den Einstellungen des Postfachs\n- Der Verlauf zeigt, woher jeder Eintrag kommt (E-Mail, Assistent, Paketdienst oder von Hand), mit Link zur Mail (bei UwUMail-Servern ab 0.40.0)",
-    "en": "- Parcels: two cards for the same parcel can be merged from the menu and “Split off” again any time\n- “Not a parcel” replaces “Delete”: mail about this shipment no longer adds a card, and if you like nothing from the same sender either; the ignored senders are listed in the mailbox settings\n- The history shows where each entry came from (email, assistant, carrier or by hand), with a link to the mail (on UwUMail servers from 0.40.0)"
+    "de": "- Kontakte merken sich mehr über Menschen: Spitzname, Pronomen, eigene Tags, Favoriten-Stern und Archiv\n- Neue Reiter Übersicht, Verlauf und Planen: Beziehungen, Haustiere, wie ihr euch kennengelernt habt, Notizen, Aktivitäten, Lebensereignisse, Erinnerungen, Aufgaben, Geschenke und Schulden\n- Letzter Kontakt kommt automatisch aus Mails und Terminen, der Verlauf zeigt alle Mails mit der Person\n- „In Kontakt bleiben“: alle paar Wochen erinnern lassen, „Lange nicht gemeldet“ zeigt, bei wem es Zeit wird\n- Aktivitäten und Erinnerungen landen als Termine im Kalender, welcher Kalender, stellst du selbst ein\n- Kontakt als vCard speichern\n- Diese Daten sieht nur du, auch in geteilten Adressbüchern. Braucht UwUMail-Server 0.41.0",
+    "en": "- Contacts remember more about people: nickname, pronouns, your own tags, a favourite star and an archive\n- New Overview, History and Plan tabs: relationships, pets, how you met, notes, activities, life events, reminders, tasks, gifts and debts\n- Last contact comes from mail and events on its own, and the history shows all mail with that person\n- \"Stay in touch\": get a nudge every few weeks, and \"Haven't been in touch\" shows who's due\n- Activities and reminders become calendar events in the calendar you pick\n- Save a contact as a vCard\n- Only you see this data, even in shared address books. Needs UwUMail-Server 0.41.0"
   }
 }
