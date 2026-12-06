@@ -80,8 +80,13 @@ import type {
   MailScheduling,
   ParticipationStatus,
   Contact,
+  ContactEntry,
+  ContactEntryInput,
   ContactInput,
+  ContactMail,
+  ContactPrivate,
   ContactsAccount,
+  PrmSettings,
   DiscoveredSettings,
   DraftContent,
   OutgoingAttachment,
@@ -137,6 +142,7 @@ import type {
 } from "./types";
 import type { ImageProxy } from "@/lib/remoteImages";
 import { cardFromInput, patchFromInput, toContactRecord, type JmapCard } from "./contacts";
+import { entryCreate, entryPatch, toContactEntry } from "./prm";
 import type { SaveOutcome } from "@/lib/settingsSyncQueue";
 import type { DomainSignatureChange, SignatureText } from "@/lib/domainSignatures";
 import { foreignHtml } from "@/lib/safeHtml";
@@ -614,6 +620,55 @@ export class TauriBackend implements Backend {
 
   contactPhoto(id: string) {
     return call<string | null>("contact_photo", { cardId: id });
+  }
+
+  async updateContactPrivate(
+    id: string,
+    patch: Partial<Pick<ContactPrivate, "favorite" | "archived" | "stayInTouchDays">>,
+  ) {
+    const update: Record<string, unknown> = {};
+    if (patch.favorite !== undefined) update.uwuFavorite = patch.favorite;
+    if (patch.archived !== undefined) update.uwuArchived = patch.archived;
+    if (patch.stayInTouchDays !== undefined) update.uwuStayInTouchDays = patch.stayInTouchDays;
+    if (Object.keys(update).length > 0) await call<void>("update_contact_card", { cardId: id, patch: update });
+  }
+
+  async contactEntries(contactId: string) {
+    const raw = await call<Record<string, unknown>[]>("contact_entries", { cardId: contactId });
+    return raw.map(toContactEntry).filter((entry): entry is ContactEntry => entry !== null);
+  }
+
+  createContactEntry(input: ContactEntryInput) {
+    return call<string>("create_contact_entry", { entry: entryCreate(input) });
+  }
+
+  async updateContactEntry(before: ContactEntry, input: ContactEntryInput) {
+    const patch = entryPatch(before, input);
+    if (Object.keys(patch).length > 0) await call<void>("update_contact_entry", { entryId: before.id, patch });
+  }
+
+  deleteContactEntry(id: string) {
+    return call<void>("destroy_contact_entry", { entryId: id });
+  }
+
+  async contactMails(contactId: string, position: number) {
+    const page = await call<{ mails: ContactMail[]; hasMore: boolean }>("contact_mails", {
+      cardId: contactId,
+      position,
+    });
+    return { mails: page.mails, next: page.hasMore ? position + page.mails.length : null };
+  }
+
+  exportContactVcard(id: string) {
+    return call<boolean>("export_contact_vcard", { cardId: id });
+  }
+
+  prmSettings(accountId: string) {
+    return call<PrmSettings>("prm_settings", { accountId });
+  }
+
+  setPrmSettings(accountId: string, settings: PrmSettings) {
+    return call<void>("set_prm_settings", { accountId, settings });
   }
 
   async companyLogo(email: string) {

@@ -3,7 +3,8 @@
 
 import { parseDay } from "@/lib/birthdays";
 import { BackendError } from "./backend";
-import type { AddressBookInfo, Contact, ContactInput, ContactRecord } from "./types";
+import { demoPrmSeed, dueDay, EMPTY_PRM, EMPTY_PROFILE, seededPrm } from "./demo-prm";
+import type { AddressBookInfo, Contact, ContactInput, ContactPrivate, ContactRecord } from "./types";
 
 type Lang = "de" | "en";
 
@@ -23,6 +24,11 @@ function sampleBooks(lang: Lang, accountId: string): AddressBookInfo[] {
 }
 
 function sampleContacts(lang: Lang, accountId: string): ContactRecord[] {
+  const seed = demoPrmSeed(lang);
+  return plainContacts(lang, accountId).map((contact) => ({ ...contact, ...seededPrm(seed[contact.id]) }));
+}
+
+function plainContacts(lang: Lang, accountId: string): ContactRecord[] {
   const de = lang === "de";
   const person = (patch: Partial<ContactRecord> & Pick<ContactRecord, "id" | "given" | "surname">): ContactRecord => ({
     accountId,
@@ -204,6 +210,8 @@ export class DemoContacts {
       note: input.note.trim(),
       photo: input.photo !== undefined ? input.photo : (before?.photo ?? null),
       isGroup: false,
+      profile: structuredClone(input.profile ?? before?.profile ?? EMPTY_PROFILE),
+      prm: { ...(before?.prm ?? EMPTY_PRM), ...structuredClone(input.prm ?? {}) },
     };
   }
 
@@ -266,9 +274,37 @@ export class DemoContacts {
       note: "",
       photo: null,
       isGroup: false,
+      profile: EMPTY_PROFILE,
+      prm: EMPTY_PRM,
     });
     this.changed();
     return id;
+  }
+
+  exists(id: string): boolean {
+    return this.list.some((contact) => contact.id === id);
+  }
+
+  /** The private part only, like `updateContactPrivate`. */
+  updatePrivate(id: string, patch: Partial<Pick<ContactPrivate, "favorite" | "archived" | "stayInTouchDays">>) {
+    if (!this.exists(id)) throw new BackendError("not_found", "This contact is gone.");
+    this.list = this.list.map((contact) => {
+      if (contact.id !== id) return contact;
+      const prm = { ...(contact.prm ?? EMPTY_PRM), ...patch };
+      return { ...contact, prm: { ...prm, stayInTouchDue: dueDay(prm) } };
+    });
+    this.changed();
+  }
+
+  /** A contact on `date` (an activity, a mail); the last contact moves when it is newer. */
+  touched(id: string, date: string, source: "mail" | "event" | "activity" = "activity") {
+    this.list = this.list.map((contact) => {
+      if (contact.id !== id) return contact;
+      const before = contact.prm ?? EMPTY_PRM;
+      if (before.lastContact && before.lastContact.date >= date) return contact;
+      const prm = { ...before, lastContact: { date, source } };
+      return { ...contact, prm: { ...prm, stayInTouchDue: dueDay(prm) } };
+    });
   }
 
   /** Suggestions from the address books, one per address. */

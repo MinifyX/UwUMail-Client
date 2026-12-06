@@ -545,6 +545,8 @@ export interface CalendarOccurrence {
   participants?: EventParticipant[];
   /** An event of a birthdays calendar: whose date it is, and how old or how many years. */
   birthday?: OccurrenceBirthday | null;
+  /** An event the server writes from a contact's activity, reminder or stay-in-touch (`uwuPrm`); read-only. */
+  prm?: { kind: "activity" | "reminder" | "stayInTouch"; contactId: string | null } | null;
 }
 
 /** Someone who takes part in an event, with their answer. */
@@ -782,7 +784,163 @@ export interface ContactRecord {
   remotePhoto?: boolean;
   /** A group rather than a person; groups are shown but not edited. */
   isGroup: boolean;
+  /** The vCard fields of the PRM; left out without `urn:uwumail:jmap:prm`. */
+  profile?: ContactProfile;
+  /** The own private PRM part of the card; left out without `urn:uwumail:jmap:prm`. */
+  prm?: ContactPrm;
 }
+
+/** The PRM's fields that live in the vCard (shared with whoever shares the address book). */
+export interface ContactProfile {
+  nicknames: string[];
+  pronouns: string | null;
+  socialProfiles: SocialProfile[];
+  websites: string[];
+  department: string | null;
+}
+
+export interface SocialProfile {
+  service: string;
+  user: string;
+  uri: string;
+}
+
+/** How we met: each part optional; `introducedBy` (a card) and `introducedByName` exclude each other. */
+export interface HowMet {
+  date: string | null;
+  context: string | null;
+  introducedBy: string | null;
+  introducedByName: string | null;
+}
+
+/** What only the own account sees of a card (`uwu*`); the editor writes the first part. */
+export interface ContactPrivate {
+  favorite: boolean;
+  archived: boolean;
+  tags: string[];
+  /** Days between contacts the person wants; null when off. */
+  stayInTouchDays: number | null;
+  howMet: HowMet | null;
+  food: string | null;
+}
+
+export interface ContactPrm extends ContactPrivate {
+  /** Set by the server from mail, events and activities. */
+  lastContact: { date: string; source: "mail" | "event" | "activity" } | null;
+  /** "YYYY-MM-DD" when the next contact is due; null without stay-in-touch. */
+  stayInTouchDue: string | null;
+  vcardBlobId: string | null;
+}
+
+export type Money = { amount: string; currency: string };
+
+export const RELATIONS = [
+  "partner",
+  "spouse",
+  "exPartner",
+  "parent",
+  "child",
+  "sibling",
+  "grandparent",
+  "grandchild",
+  "auntUncle",
+  "nieceNephew",
+  "cousin",
+  "inLaw",
+  "godparent",
+  "godchild",
+  "friend",
+  "bestFriend",
+  "colleague",
+  "boss",
+  "report",
+  "mentor",
+  "mentee",
+  "neighbor",
+  "acquaintance",
+  "other",
+] as const;
+export type Relation = (typeof RELATIONS)[number];
+export const PET_SPECIES = ["dog", "cat", "bird", "fish", "rabbit", "rodent", "reptile", "horse", "other"] as const;
+export const LIFE_CATEGORIES = [
+  "work",
+  "education",
+  "family",
+  "relationship",
+  "home",
+  "health",
+  "travel",
+  "achievement",
+  "loss",
+  "other",
+] as const;
+export type RepeatFrequency = "week" | "month" | "year";
+
+/** One PRM entry of a contact (`ContactEntry`), told apart by `kind`. */
+export type ContactEntryData =
+  | { kind: "note"; pinned: boolean }
+  | {
+      kind: "relationship";
+      relation: Relation;
+      relatedContactId: string | null;
+      name: string | null;
+      label: string | null;
+      /** The mirror on the related card; set by the server. */
+      pairId?: string | null;
+    }
+  | { kind: "pet"; name: string; species: (typeof PET_SPECIES)[number] }
+  | { kind: "lifeEvent"; category: (typeof LIFE_CATEGORIES)[number] }
+  | { kind: "activity"; time: string | null; durationMinutes: number | null }
+  | {
+      kind: "reminder";
+      time: string | null;
+      repeat: { frequency: RepeatFrequency; interval: number } | null;
+      emailAlert: boolean;
+    }
+  | { kind: "task"; done: boolean; doneAt?: string | null }
+  | { kind: "gift"; direction: "idea" | "given" | "received"; url: string | null; price: Money | null; occasion: string | null }
+  | { kind: "debt"; direction: "iOwe" | "owesMe"; amount: Money; settled: boolean; settledAt?: string | null };
+
+export interface EntryCommon {
+  contactIds: string[];
+  title: string | null;
+  text: string | null;
+  /** "YYYY-MM-DD". */
+  date: string | null;
+}
+
+/** What the client writes; `doneAt` and `settledAt` are the server's. */
+export type ContactEntryInput = EntryCommon & ContactEntryData;
+export type ContactEntryKind = ContactEntryData["kind"];
+
+export type ContactEntry = ContactEntryInput & { id: string; createdAt: string; updatedAt: string };
+
+/** A mail to or from a contact, for the history; `localId` opens it when it is stored here. */
+export interface ContactMail {
+  id: string;
+  localId: string | null;
+  subject: string | null;
+  fromName: string | null;
+  fromEmail: string | null;
+  receivedAt: string;
+  preview: string | null;
+}
+
+export interface ContactMailPage {
+  mails: ContactMail[];
+  /** The position of the next page; null at the end. */
+  next: number | null;
+}
+
+/** Where activities and reminders go: a calendar of their own ("auto"), none ("off"), or a calendar id. */
+export type PrmCalendarChoice = "auto" | "off" | string;
+
+/** The calendars the server writes activities and reminders to (`prm.*` settings). */
+export interface PrmSettings {
+  activitiesCalendar: PrmCalendarChoice;
+  remindersCalendar: PrmCalendarChoice;
+}
+
 
 /** What the contact editor saves. Entries keep their `id` so what the editor doesn't show stays. */
 export interface ContactInput {
@@ -805,6 +963,10 @@ export interface ContactInput {
   note: string;
   /** A new picture (a data: URL), null to remove it, undefined to leave it as it is. */
   photo?: string | null;
+  /** Left as they were when undefined. */
+  profile?: ContactProfile;
+  /** The private part the editor shows (tags, how met, food); left as it was when undefined. */
+  prm?: Pick<ContactPrivate, "tags" | "howMet" | "food">;
 }
 
 /** Where an account's address books come from (the app holds several mailboxes). */
@@ -823,6 +985,10 @@ export interface ContactsAccount {
   checked: boolean;
   /** A Microsoft or Google sign-in from before contacts were asked for: signing in again fixes it. */
   needsSignIn?: boolean;
+  /** The server keeps notes, relationships and plans on its contacts (`urn:uwumail:jmap:prm`). */
+  prm?: boolean;
+  /** …and writes activities and reminders into calendars. */
+  prmCalendars?: boolean;
 }
 
 export type BackendEvent =
