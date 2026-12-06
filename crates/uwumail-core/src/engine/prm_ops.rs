@@ -143,8 +143,8 @@ impl Engine {
         Ok(ContactMails { mails, has_more })
     }
 
-    /// A contact as a vCard file: its file name and content.
-    pub async fn contact_vcard(&self, card_id: &str) -> Result<(String, Vec<u8>)> {
+    /// A contact as a vCard file in the cache, ready to be saved where the user picks.
+    pub async fn contact_vcard(&self, card_id: &str) -> Result<attachments::AttachmentFile> {
         let (account_id, _) = split_id(card_id)?;
         let client = self.prm_client(account_id).await?;
         let card = self.contact_card(card_id).await?;
@@ -152,15 +152,18 @@ impl Engine {
             .get("uwuVcardBlobId")
             .and_then(Value::as_str)
             .ok_or_else(|| Error::not_found("This contact has no vCard to export."))?;
-        let name: String = super::contacts_ops::card_name(&card)
-            .unwrap_or_else(|| "Kontakt".into())
-            .chars()
-            .map(|c| if c.is_control() || "/\\:*?\"<>|".contains(c) { '_' } else { c })
-            .take(100)
-            .collect();
-        let file = format!("{}.vcf", name.trim().trim_start_matches('.'));
-        let bytes = jmap_prm::vcard_download(&client, blob, &file).await?;
-        Ok((file, bytes))
+        let name = super::contacts_ops::card_name(&card).unwrap_or_default();
+        let name = name.trim();
+        let filename = attachments::safe_filename(&format!("{}.vcf", if name.is_empty() { "Kontakt" } else { name }));
+        let bytes = jmap_prm::vcard_download(&client, blob, &filename).await?;
+        let path = self.inner.attachments.store_message(&format!("vcard-{card_id}"), &filename, &bytes)?;
+        Ok(attachments::AttachmentFile {
+            path,
+            filename,
+            mime_type: "text/vcard".into(),
+            size: bytes.len() as u64,
+            dangerous: false,
+        })
     }
 
     /// The calendars activities and reminders of an account go to.
@@ -214,5 +217,17 @@ mod tests {
         assert!(entry_to_remote("a1", other.as_object_mut().unwrap()).is_err());
         assert_eq!(calendar_to_remote("a1", "a1:c4").unwrap(), "c4");
         assert_eq!(calendar_to_app("a1", "off".into()), "off");
+    }
+
+    #[test]
+    fn contact_events_name_their_contact() {
+        use crate::model::OccurrencePrm;
+        let prm = OccurrencePrm::from_jmap(
+            Some(&json!({ "kind": "reminder", "entryId": "y1", "contactIds": ["k4", "k5"] })),
+            "a1",
+        );
+        assert_eq!(prm, Some(OccurrencePrm { kind: "reminder".into(), contact_id: Some("a1:k4".into()) }));
+        assert_eq!(OccurrencePrm::from_jmap(Some(&json!({ "kind": "party" })), "a1"), None);
+        assert_eq!(OccurrencePrm::from_jmap(None, "a1"), None);
     }
 }

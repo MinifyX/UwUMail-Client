@@ -730,6 +730,36 @@ pub struct CalendarOccurrence {
     /// An event of a birthdays calendar: whose date it is, and how old or how many years.
     #[serde(default)]
     pub birthday: Option<crate::birthdays::OccurrenceBirthday>,
+    /// An event the server writes from a contact (`uwuPrm`); read-only, it opens the contact.
+    #[serde(default)]
+    pub prm: Option<OccurrencePrm>,
+}
+
+/// What a contact's event is for: an activity, a reminder or a stay-in-touch, and whose it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OccurrencePrm {
+    pub kind: String,
+    /// The app id of the first contact it names.
+    pub contact_id: Option<String>,
+}
+
+impl OccurrencePrm {
+    /// The server's `uwuPrm`, with the first contact as an app id.
+    pub fn from_jmap(value: Option<&serde_json::Value>, account_id: &str) -> Option<Self> {
+        let value = value?;
+        let kind = value.get("kind")?.as_str()?;
+        if !matches!(kind, "activity" | "reminder" | "stayInTouch") {
+            return None;
+        }
+        let contact_id = value
+            .get("contactIds")
+            .and_then(serde_json::Value::as_array)
+            .and_then(|ids| ids.first())
+            .and_then(serde_json::Value::as_str)
+            .map(|id| crate::contacts::app_id(account_id, id));
+        Some(Self { kind: kind.to_string(), contact_id })
+    }
 }
 
 /// Someone who takes part in an event, with their answer.

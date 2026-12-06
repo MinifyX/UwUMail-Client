@@ -289,6 +289,11 @@ impl Inner {
                         // An event of the server's birthdays calendar: whose date, and the age this year.
                         occurrence.birthday =
                             crate::birthdays::from_jmap(instance.event.get("uwuBirthday"), start.year(), account_id);
+                        occurrence.prm =
+                            crate::model::OccurrencePrm::from_jmap(instance.event.get("uwuPrm"), account_id);
+                        if occurrence.prm.is_some() {
+                            occurrence.read_only = true;
+                        }
                         Some(occurrence)
                     })
                     .collect())

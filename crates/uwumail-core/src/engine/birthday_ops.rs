@@ -222,6 +222,7 @@ impl Inner {
                     color: None,
                     participants: Vec::new(),
                     birthday: Some(birthday),
+                    prm: None,
                 });
             }
         }
