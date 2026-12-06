@@ -99,6 +99,8 @@ export function PrmDetail({
               label={t("prm.tabs")}
               idPrefix={tabsId}
               variant={phone ? "segmented" : "line"}
+              // The design's segmented tabs are 32 px; touch needs 44.
+              className={phone ? "[&_[role=tab]]:min-h-11" : undefined}
               value={tab}
               onChange={setTab}
               tabs={[
