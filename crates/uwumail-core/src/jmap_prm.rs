@@ -44,7 +44,8 @@ const GIFT_DIRECTIONS: [&str; 3] = ["idea", "given", "received"];
 const DEBT_DIRECTIONS: [&str; 2] = ["iOwe", "owesMe"];
 const LAST_CONTACT_SOURCES: [&str; 3] = ["mail", "event", "activity"];
 /// Entries asked for per contact; the server keeps at most 2,000 per card.
-const MAX_PER_CONTACT: usize = 2000;
+// shortcut: one page = the server's maxObjectsInGet (500); page with position if people ever log more.
+const MAX_PER_CONTACT: usize = 500;
 const MAX_CONTACTS_PER_ACTIVITY: usize = 20;
 const MAX_ID: usize = 255;
 const MAX_TAGS: usize = 50;
