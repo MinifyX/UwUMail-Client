@@ -38,6 +38,7 @@ export function EventPopover() {
   const title = occurrence.title || t("calendar.untitled");
   const zone = occurrence.timeZone && occurrence.timeZone !== deviceTimeZone() ? occurrence.timeZone : null;
   const birthday = occurrence.birthday ?? null;
+  const prm = occurrence.prm ?? null;
 
   return (
     <Popover key={occurrence.id} anchor={popover.anchor} label={title} onClose={close}>
@@ -103,6 +104,29 @@ export function EventPopover() {
             >
               {t("calendar.birthdays.openContact")}
             </Button>
+          </div>
+        )}
+        {prm && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-pink-tint/40 px-3 py-2.5">
+            <Icon
+              icon={prm.kind === "activity" ? ICONS.people : ICONS.notifications}
+              className="size-5 text-pink-ink"
+            />
+            <span className="min-w-0 flex-1 text-[14px] font-semibold">{t(`calendar.prm.${prm.kind}`)}</span>
+            {prm.contactId && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={ICONS.contact}
+                data-autofocus
+                onClick={() => {
+                  close();
+                  showContact(prm.contactId!);
+                }}
+              >
+                {t("calendar.prm.openContact")}
+              </Button>
+            )}
           </div>
         )}
         {occurrence.recurrence && !birthday && (

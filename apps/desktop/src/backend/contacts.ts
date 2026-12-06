@@ -553,7 +553,11 @@ const numbered = (prefix: string, list: Json[]): Json | null =>
 function profilePatch(patch: Json, card: Json, profile: ContactProfile) {
   const before = profileOf(card);
   const nicknames = profile.nicknames.map((name) => name.trim()).filter(Boolean);
-  if (!same(nicknames, before.nicknames)) patch.nicknames = numbered("n", nicknames.map((name) => ({ name })));
+  if (!same(nicknames, before.nicknames))
+    patch.nicknames = numbered(
+      "n",
+      nicknames.map((name) => ({ name })),
+    );
   const pronouns = profile.pronouns?.trim() || null;
   if (pronouns !== before.pronouns) {
     const map = pronouns ? { p1: { pronouns } } : null;
@@ -570,7 +574,11 @@ function profilePatch(patch: Json, card: Json, profile: ContactProfile) {
     );
   }
   const websites = profile.websites.map((uri) => uri.trim()).filter(Boolean);
-  if (!same(websites, before.websites)) patch.links = numbered("l", websites.map((uri) => ({ uri })));
+  if (!same(websites, before.websites))
+    patch.links = numbered(
+      "l",
+      websites.map((uri) => ({ uri })),
+    );
   const department = profile.department?.trim() || null;
   if (department !== before.department) {
     const units = department ? [{ name: department }] : null;

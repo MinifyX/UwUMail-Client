@@ -370,5 +370,10 @@
   },
   "notify": {
     "quietDesc": "Pssst, Nyu schläft (˘ω˘) In dieser Zeit gibt es keine Mitteilungen, auch über Mitternacht."
+  },
+  "prm": {
+    "noneOverdue": "Alle wissen gerade, dass du an sie denkst ♡",
+    "noHistory": "Hier ist noch nichts passiert – Zeit für ein Hallo?",
+    "overdue": "Lange nicht gemeldet"
   }
 }

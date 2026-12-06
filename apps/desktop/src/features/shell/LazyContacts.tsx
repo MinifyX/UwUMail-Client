@@ -8,6 +8,7 @@ const ContactsShell = lazy(() =>
 const ContactEditor = lazy(() =>
   import("../contacts/ContactEditor").then((module) => ({ default: module.ContactEditor })),
 );
+const EntrySheet = lazy(() => import("../contacts/EntrySheet").then((module) => ({ default: module.EntrySheet })));
 const DeleteContactQuestion = lazy(() =>
   import("../contacts/DeleteContactQuestion").then((module) => ({ default: module.DeleteContactQuestion })),
 );
@@ -26,7 +27,7 @@ export function LazyContacts() {
  * loaded once one of them is first asked for.
  */
 export function LazyContactDialogs() {
-  const wanted = useContactsUi((s) => s.editor !== null || s.deleting !== null);
+  const wanted = useContactsUi((s) => s.editor !== null || s.deleting !== null || s.entrySheet !== null);
   // Once loaded they stay, so a dialog can close the way it opened.
   const [loaded, setLoaded] = useState(false);
   if (wanted && !loaded) setLoaded(true);
@@ -34,6 +35,7 @@ export function LazyContactDialogs() {
   return (
     <Suspense fallback={null}>
       <ContactEditor />
+      <EntrySheet />
       <DeleteContactQuestion />
     </Suspense>
   );

@@ -370,5 +370,10 @@
   },
   "notify": {
     "quietDesc": "Shh, Nyu is sleeping (˘ω˘) No notifications during these hours, midnight included."
+  },
+  "prm": {
+    "noneOverdue": "Everyone knows you're thinking of them ♡",
+    "noHistory": "Nothing here yet – time to say hi?",
+    "overdue": "Haven't been in touch"
   }
 }

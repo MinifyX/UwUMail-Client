@@ -8,27 +8,44 @@ import { ageOn, nextTime, parseDay } from "@/lib/birthdays";
 import { todayKey } from "@/lib/calendarDates";
 import { ContactAvatar } from "./ContactAvatar";
 import { letterOf, matchesSearch, sortContacts, subtitleOf } from "./format";
-import { startNewContact, useContactsUi } from "./state";
+import { daysOverdue, overdueContacts } from "./prm";
+import { PrmFilters } from "./PrmFilters";
+import { openEntry, startNewContact, useContactsUi } from "./state";
 import { useContacts } from "./useContactsData";
+import { usePrmAccounts } from "./usePrmData";
 
 export const CONTACT_SEARCH_ID = "uwu-contact-search";
 
-/** The contacts of the address book on screen that match the search, in the list's order. */
+/** The contacts of the address book on screen that match the search and the filters, in the list's order. */
 export function useVisibleContacts(): { contacts: ContactRecord[]; loading: boolean; failed: boolean } {
   const query = useContacts();
   const bookId = useContactsUi((s) => s.bookId);
   const search = useContactsUi((s) => s.search);
-  const contacts = useMemo(
-    () =>
-      sortContacts(
-        (query.data ?? []).filter(
-          (contact) => (!bookId || contact.addressBookId === bookId) && matchesSearch(contact, search),
-        ),
-      ),
-    [query.data, bookId, search],
-  );
+  const tags = useContactsUi((s) => s.tags);
+  const onlyFavorites = useContactsUi((s) => s.onlyFavorites);
+  const favoritesFirst = useContactsUi((s) => s.favoritesFirst);
+  const archive = useContactsUi((s) => s.archive);
+  const view = useContactsUi((s) => s.view);
+  const contacts = useMemo(() => {
+    const today = todayKey();
+    const shown = (query.data ?? []).filter(
+      (contact) =>
+        (!bookId || contact.addressBookId === bookId) &&
+        matchesSearch(contact, search) &&
+        (contact.prm?.archived ?? false) === (archive && view === "all") &&
+        (!onlyFavorites || contact.prm?.favorite) &&
+        tags.every((tag) => contact.prm?.tags.includes(tag)),
+    );
+    if (view === "overdue") return overdueContacts(shown, today);
+    const sorted = sortContacts(shown);
+    return favoritesFirst
+      ? [...sorted.filter(isFavorite), ...sorted.filter((contact) => !isFavorite(contact))]
+      : sorted;
+  }, [query.data, bookId, search, tags, onlyFavorites, favoritesFirst, archive, view]);
   return { contacts, loading: query.isPending, failed: query.isError && !query.data };
 }
+
+const isFavorite = (contact: ContactRecord) => contact.prm?.favorite === true;
 
 /** Search and the contacts by letter; a click opens one. */
 export function ContactList({ className, header }: { className?: string; header?: ReactNode }) {
@@ -40,6 +57,12 @@ export function ContactList({ className, header }: { className?: string; header?
   const select = useContactsUi((s) => s.select);
   const { contacts, loading, failed } = useVisibleContacts();
   const query = useContacts();
+  const prm = usePrmAccounts().length > 0;
+  const view = useContactsUi((s) => s.view);
+  const favoritesFirst = useContactsUi((s) => s.favoritesFirst);
+  const filtered = useContactsUi((s) => s.tags.length > 0 || s.onlyFavorites || s.archive || s.view !== "all");
+  // Letters only where the list is in the order of names.
+  const lettered = !search && view === "all";
 
   return (
     <section className={clsx("flex min-h-0 flex-col bg-surface", className)} aria-label={t("contacts.title")}>
@@ -75,6 +98,7 @@ export function ContactList({ className, header }: { className?: string; header?
             />
           )}
         </div>
+        {prm && <PrmFilters />}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
@@ -90,7 +114,9 @@ export function ContactList({ className, header }: { className?: string; header?
             {t("contacts.loading")}
           </p>
         ) : contacts.length === 0 ? (
-          search ? (
+          view === "overdue" && !search ? (
+            <EmptyState compact art={<NyuScene name="done" />} title={t("prm.noneOverdue")} />
+          ) : search || filtered ? (
             <EmptyState compact art={<NyuScene name="search" />} title={t("contacts.noMatches")} />
           ) : (
             <EmptyState
@@ -106,31 +132,38 @@ export function ContactList({ className, header }: { className?: string; header?
             />
           )
         ) : (
-          <ul className="flex flex-col" aria-label={t("contacts.title")}>
+          <ul className="flex flex-col" aria-label={view === "overdue" ? t("prm.overdue") : t("contacts.title")}>
             {contacts.map((contact, index) => {
-              const letter = letterOf(contact);
-              const newLetter = index === 0 || letterOf(contacts[index - 1]!) !== letter;
+              const favorite = favoritesFirst && isFavorite(contact);
+              const letter = favorite ? "★" : letterOf(contact);
+              const before = contacts[index - 1];
+              const newLetter =
+                index === 0 || (favoritesFirst && isFavorite(before!) ? "★" : letterOf(before!)) !== letter;
+              const overdue =
+                view === "overdue" && contact.prm?.stayInTouchDue
+                  ? daysOverdue(contact.prm.stayInTouchDue, today)
+                  : null;
               const subtitle = subtitleOf(contact);
               const born = parseDay(contact.birthday);
               const age = born ? ageOn(born, today) : null;
               const birthdayToday = born !== null && nextTime(born, today).inDays === 0;
               return (
                 <Fragment key={contact.id}>
-                  {newLetter && !search && (
+                  {newLetter && lettered && (
                     <li
-                      aria-hidden
+                      aria-hidden={!favorite}
                       className="sticky top-0 z-[1] bg-surface/95 px-3 pt-3 pb-1 text-[12px] font-bold text-pink-ink backdrop-blur-sm"
                     >
-                      {letter}
+                      {favorite ? t("prm.favorites") : letter}
                     </li>
                   )}
-                  <li>
+                  <li className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => select(contact.id)}
                       aria-current={selectedId === contact.id ? "true" : undefined}
                       className={clsx(
-                        "flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors",
+                        "flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors",
                         selectedId === contact.id ? "bg-pink-tint" : "hover:bg-pink-tint/50",
                       )}
                     >
@@ -139,7 +172,13 @@ export function ContactList({ className, header }: { className?: string; header?
                         <span className="truncate text-[14px] font-semibold">
                           {contact.displayName || t("contacts.nameless")}
                         </span>
-                        {subtitle && <span className="truncate text-[12.5px] text-muted">{subtitle}</span>}
+                        {overdue !== null ? (
+                          <span className="truncate text-[12.5px] font-semibold text-danger-ink">
+                            {t("prm.dueSince", { count: overdue })}
+                          </span>
+                        ) : (
+                          subtitle && <span className="truncate text-[12.5px] text-muted">{subtitle}</span>
+                        )}
                       </span>
                       {(age !== null || birthdayToday) && (
                         <span
@@ -154,6 +193,15 @@ export function ContactList({ className, header }: { className?: string; header?
                         </span>
                       )}
                     </button>
+                    {overdue !== null && (
+                      <IconButton
+                        icon={ICONS.add}
+                        size="sm"
+                        label={t("prm.logActivityFor", { name: contact.displayName })}
+                        onClick={() => openEntry({ kind: "activity", contactId: contact.id })}
+                        className="shrink-0"
+                      />
+                    )}
                   </li>
                 </Fragment>
               );

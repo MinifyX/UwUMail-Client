@@ -28,6 +28,8 @@ export function matchesSearch(contact: ContactRecord, search: string): boolean {
     ...contact.phones.map((phone) => phone.number),
     ...contact.phones.map((phone) => phone.number.replace(/[^\d+]/g, "")),
     contact.note,
+    ...(contact.profile?.nicknames ?? []),
+    ...(contact.prm?.tags ?? []),
   ]
     .join("\n")
     .toLocaleLowerCase();
@@ -84,6 +86,16 @@ export function inputFrom(contact: ContactRecord | null, bookId: string, draft?:
       anniversary: contact.anniversary ?? null,
       anniversaryChanged: false,
       note: contact.note,
+      ...(contact.profile ? { profile: structuredClone(contact.profile) } : {}),
+      ...(contact.prm
+        ? {
+            prm: {
+              tags: [...contact.prm.tags],
+              howMet: contact.prm.howMet && { ...contact.prm.howMet },
+              food: contact.prm.food,
+            },
+          }
+        : {}),
     };
   }
   return {

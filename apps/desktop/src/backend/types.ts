@@ -898,7 +898,13 @@ export type ContactEntryData =
       emailAlert: boolean;
     }
   | { kind: "task"; done: boolean; doneAt?: string | null }
-  | { kind: "gift"; direction: "idea" | "given" | "received"; url: string | null; price: Money | null; occasion: string | null }
+  | {
+      kind: "gift";
+      direction: "idea" | "given" | "received";
+      url: string | null;
+      price: Money | null;
+      occasion: string | null;
+    }
   | { kind: "debt"; direction: "iOwe" | "owesMe"; amount: Money; settled: boolean; settledAt?: string | null };
 
 export interface EntryCommon {
@@ -940,7 +946,6 @@ export interface PrmSettings {
   activitiesCalendar: PrmCalendarChoice;
   remindersCalendar: PrmCalendarChoice;
 }
-
 
 /** What the contact editor saves. Entries keep their `id` so what the editor doesn't show stays. */
 export interface ContactInput {

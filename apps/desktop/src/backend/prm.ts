@@ -29,7 +29,8 @@ export const ENTRY_KINDS: readonly ContactEntryKind[] = [
   "debt",
 ];
 
-const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
+const isObject = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 const textOrNull = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
 const oneOf = <T extends string>(list: readonly T[], value: unknown, fallback: T): T =>
   list.includes(value as T) ? (value as T) : fallback;
@@ -45,7 +46,9 @@ export function toContactEntry(raw: Json): ContactEntry | null {
   if (!ENTRY_KINDS.includes(kind) || typeof raw.id !== "string") return null;
   const common = {
     id: raw.id,
-    contactIds: Array.isArray(raw.contactIds) ? raw.contactIds.filter((id): id is string => typeof id === "string") : [],
+    contactIds: Array.isArray(raw.contactIds)
+      ? raw.contactIds.filter((id): id is string => typeof id === "string")
+      : [],
     title: textOrNull(raw.title),
     text: textOrNull(raw.text),
     date: textOrNull(raw.date),
@@ -66,7 +69,12 @@ export function toContactEntry(raw: Json): ContactEntry | null {
         pairId: textOrNull(raw.pairId),
       };
     case "pet":
-      return { ...common, kind, name: typeof raw.name === "string" ? raw.name : "", species: oneOf(PET_SPECIES, raw.species, "other") };
+      return {
+        ...common,
+        kind,
+        name: typeof raw.name === "string" ? raw.name : "",
+        species: oneOf(PET_SPECIES, raw.species, "other"),
+      };
     case "lifeEvent":
       return { ...common, kind, category: oneOf(LIFE_CATEGORIES, raw.category, "other") };
     case "activity":
@@ -83,7 +91,9 @@ export function toContactEntry(raw: Json): ContactEntry | null {
         kind,
         time: textOrNull(raw.time),
         repeat:
-          repeat && ["week", "month", "year"].includes(repeat.frequency as string) && typeof repeat.interval === "number"
+          repeat &&
+          ["week", "month", "year"].includes(repeat.frequency as string) &&
+          typeof repeat.interval === "number"
             ? { frequency: repeat.frequency as "week" | "month" | "year", interval: repeat.interval }
             : null,
         emailAlert: raw.emailAlert === true,
