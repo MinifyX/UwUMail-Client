@@ -10,6 +10,7 @@ import type { SaveOutcome } from "@/lib/settingsSyncQueue";
 import { demoAttachmentBlob } from "./demo-attachments";
 import { DemoCalendar } from "./demo-calendar";
 import { DemoContacts } from "./demo-contacts";
+import { DemoEntries } from "./demo-prm";
 import { DemoMasked } from "./demo-masked";
 import { blobToDataUrl, companyLogoFrom } from "./pictureBlobs";
 import { DemoInvites } from "./demo-invites";
@@ -66,8 +67,11 @@ import type {
   BirthdayImportResult,
   BirthdayScan,
   Contact,
+  ContactEntry,
+  ContactEntryInput,
   ContactInput,
   ContactsAccount,
+  PrmSettings,
   DiscoveredSettings,
   DraftContent,
   OutgoingAttachment,
@@ -820,7 +824,15 @@ export class DemoBackend implements Backend {
     const first = DEMO_ACCOUNTS[0]!.id;
     return this.accounts.map((account) =>
       account.id === first
-        ? { accountId: account.id, source: "jmap", carddavUrl: null, problem: null, checked: true }
+        ? {
+            accountId: account.id,
+            source: "jmap",
+            carddavUrl: null,
+            problem: null,
+            checked: true,
+            prm: true,
+            prmCalendars: true,
+          }
         : {
             accountId: account.id,
             source: null,
@@ -884,7 +896,76 @@ export class DemoBackend implements Backend {
 
   async deleteContact(id: string) {
     await wait(120);
+    this.entries.contactGone(id);
     this.addressBook.deleteContact(id);
+  }
+
+  private entries = new DemoEntries(lang(), this.addressBook, () => this.emit({ type: "contacts:changed" }));
+  private prmChoices: PrmSettings = { activitiesCalendar: "auto", remindersCalendar: "auto" };
+
+  async updateContactPrivate(id: string, patch: Parameters<Backend["updateContactPrivate"]>[1]) {
+    await wait(80);
+    this.addressBook.updatePrivate(id, patch);
+  }
+
+  async contactEntries(contactId: string) {
+    await wait(80);
+    return this.entries.of(contactId);
+  }
+
+  async createContactEntry(input: ContactEntryInput) {
+    await wait(120);
+    return this.entries.create(input);
+  }
+
+  async updateContactEntry(before: ContactEntry, input: ContactEntryInput) {
+    await wait(120);
+    this.entries.update(before, input);
+  }
+
+  async deleteContactEntry(id: string) {
+    await wait(100);
+    this.entries.delete(id);
+  }
+
+  /** Mail to or from the contact's addresses, newest first, without junk and trash. */
+  async contactMails(contactId: string, position: number) {
+    await wait(100);
+    const contact = this.addressBook.contacts().find((c) => c.id === contactId);
+    const addresses = new Set(contact?.emails.map((e) => e.address.toLowerCase()) ?? []);
+    const skipped = new Set(this.folders.filter((f) => f.role === "junk" || f.role === "trash").map((f) => f.id));
+    const mails = this.messages
+      .filter((m) => !skipped.has(m.folderId))
+      .filter((m) => [m.from, ...m.to, ...m.cc].some((a) => addresses.has(a.email.toLowerCase())))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const page = mails.slice(position, position + 50);
+    return {
+      mails: page.map((m) => ({
+        id: m.id,
+        localId: m.id,
+        subject: m.subject,
+        fromName: m.from.name || null,
+        fromEmail: m.from.email,
+        receivedAt: m.date,
+        preview: m.snippet,
+      })),
+      next: position + 50 < mails.length ? position + 50 : null,
+    };
+  }
+
+  async exportContactVcard() {
+    // shortcut: the demo has no vCard to save, so it says the save was cancelled.
+    return false;
+  }
+
+  async prmSettings() {
+    await wait(60);
+    return { ...this.prmChoices };
+  }
+
+  async setPrmSettings(_accountId: string, settings: PrmSettings) {
+    await wait(80);
+    this.prmChoices = { ...settings };
   }
 
   /** The demo's contacts all carry their pictures inside. */

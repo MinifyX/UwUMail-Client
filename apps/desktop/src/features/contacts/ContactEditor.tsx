@@ -1,11 +1,13 @@
-import { Button, Field, IconButton, ICONS, Select, TextInput } from "@uwusuite/design";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, Field, IconButton, ICONS, Select, Tag, TextArea, TextInput } from "@uwusuite/design";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type {
   ContactEmail,
   ContactInput,
   ContactKind,
   ContactPhone,
   ContactPostal,
+  ContactPrivate,
+  ContactProfile,
   ContactRecord,
 } from "@/backend/types";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
@@ -17,8 +19,20 @@ import { ContactPictureField } from "./ContactPicture";
 import { DayField, RemindersField } from "./DateFields";
 import { hasName, inputFrom } from "./format";
 import { useContactsUi, type ContactEditorRequest } from "./state";
-import { useAddressBooks, useContactActions } from "./useContactsData";
+import { allTags } from "./prm";
+import { useAddressBooks, useContactActions, useContacts } from "./useContactsData";
+import { usePrmAccounts } from "./usePrmData";
 import { useContactPhoto } from "./useContactPhoto";
+
+const NO_PROFILE: ContactProfile = {
+  nicknames: [],
+  pronouns: null,
+  socialProfiles: [],
+  websites: [],
+  department: null,
+};
+type EditorPrm = Pick<ContactPrivate, "tags" | "howMet" | "food">;
+const NO_PRM: EditorPrm = { tags: [], howMet: null, food: null };
 
 const KINDS: ContactKind[] = ["home", "work", "other"];
 const PHONE_KINDS: ContactPhone["kind"][] = ["mobile", "home", "work", "other"];
@@ -59,6 +73,7 @@ function EditorDialog({ request, onClose }: { request: ContactEditorRequest | nu
   const [badDays, setBadDays] = useState<{ birthday?: boolean; anniversary?: boolean }>({});
   const actions = useContactActions();
   const storedPhoto = useContactPhoto(request?.contact ?? null, true);
+  const prmAccounts = usePrmAccounts();
   if (!request || !form)
     return (
       <Dialog open={false} onClose={onClose}>
@@ -162,6 +177,16 @@ function EditorDialog({ request, onClose }: { request: ContactEditorRequest | nu
               )}
             </Field>
           </div>
+          {prmAccounts.some((account) => account.accountId === accountId) && (
+            <PrmFields
+              contactId={contact?.id ?? null}
+              accountId={accountId}
+              profile={form.profile ?? NO_PROFILE}
+              prm={form.prm ?? NO_PRM}
+              onProfile={(patch) => setForm({ profile: { ...(form.profile ?? NO_PROFILE), ...patch } })}
+              onPrm={(patch) => setForm({ prm: { ...(form.prm ?? NO_PRM), ...patch } })}
+            />
+          )}
           {tried && nameless && (
             <p role="alert" className="-mt-2 text-[13px] text-danger-ink">
               {t("contacts.problem.name")}
@@ -431,5 +456,276 @@ function Rows<T>({
         {addLabel}
       </Button>
     </fieldset>
+  );
+}
+
+/** The PRM's parts of the editor: nickname, pronouns, department, social profiles, websites (vCard), then tags, how you met and food (private). */
+function PrmFields({
+  contactId,
+  accountId,
+  profile,
+  prm,
+  onProfile,
+  onPrm,
+}: {
+  contactId: string | null;
+  accountId: string | undefined;
+  profile: ContactProfile;
+  prm: EditorPrm;
+  onProfile: (patch: Partial<ContactProfile>) => void;
+  onPrm: (patch: Partial<EditorPrm>) => void;
+}) {
+  const { t } = useT();
+  const { data: contacts = [] } = useContacts();
+  const howMet = prm.howMet ?? { date: null, context: null, introducedBy: null, introducedByName: null };
+  const setHowMet = (patch: Partial<typeof howMet>) => onPrm({ howMet: { ...howMet, ...patch } });
+  // Only cards of the same mailbox can be linked.
+  const others = contacts.filter((other) => other.id !== contactId && !other.isGroup && other.accountId === accountId);
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t("prm.field.nicknames")} hint={t("prm.field.nicknamesHint")}>
+          {(id, describedBy) => (
+            <TextInput
+              id={id}
+              aria-describedby={describedBy}
+              autoComplete="off"
+              maxLength={300}
+              defaultValue={profile.nicknames.join(", ")}
+              onChange={(event) =>
+                onProfile({
+                  nicknames: event.target.value
+                    .split(",")
+                    .map((name) => name.trim())
+                    .filter(Boolean),
+                })
+              }
+            />
+          )}
+        </Field>
+        <Field label={t("prm.field.pronouns")}>
+          {(id) => (
+            <TextInput
+              id={id}
+              autoComplete="off"
+              maxLength={100}
+              value={profile.pronouns ?? ""}
+              onChange={(event) => onProfile({ pronouns: event.target.value || null })}
+            />
+          )}
+        </Field>
+        <Field label={t("prm.field.department")}>
+          {(id) => (
+            <TextInput
+              id={id}
+              autoComplete="off"
+              maxLength={200}
+              value={profile.department ?? ""}
+              onChange={(event) => onProfile({ department: event.target.value || null })}
+            />
+          )}
+        </Field>
+      </div>
+
+      <Rows
+        legend={t("prm.social")}
+        addLabel={t("prm.field.addSocial")}
+        items={profile.socialProfiles}
+        onChange={(socialProfiles) => onProfile({ socialProfiles })}
+        blank={() => ({ service: "", user: "", uri: "" })}
+        render={(entry, change) => (
+          <>
+            <span className="w-32 shrink-0">
+              <TextInput
+                aria-label={t("prm.field.service")}
+                placeholder={t("prm.field.service")}
+                value={entry.service}
+                maxLength={100}
+                onChange={(event) => change({ ...entry, service: event.target.value })}
+              />
+            </span>
+            <TextInput
+              aria-label={t("prm.field.profile")}
+              placeholder={t("prm.field.profile")}
+              value={entry.uri || entry.user}
+              maxLength={500}
+              onChange={(event) => {
+                const value = event.target.value;
+                // A link goes to `uri`, a handle to `user`, so both readers find it.
+                change({
+                  ...entry,
+                  ...(/^https?:\/\//i.test(value.trim()) ? { uri: value, user: "" } : { user: value, uri: "" }),
+                });
+              }}
+            />
+          </>
+        )}
+      />
+
+      <Rows
+        legend={t("prm.website")}
+        addLabel={t("prm.field.addWebsite")}
+        items={profile.websites}
+        onChange={(websites) => onProfile({ websites })}
+        blank={() => ""}
+        render={(uri, change) => (
+          <TextInput
+            type="url"
+            aria-label={t("prm.website")}
+            placeholder="https://"
+            value={uri}
+            maxLength={2000}
+            onChange={(event) => change(event.target.value)}
+          />
+        )}
+      />
+
+      <TagsField
+        tags={prm.tags}
+        suggestions={allTags(contacts.filter((other) => other.accountId === accountId))}
+        onChange={(tags) => onPrm({ tags })}
+      />
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-1.5 text-[13px] font-semibold text-muted">{t("prm.section.howMet")}</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t("prm.field.when")} hint={t("prm.field.whenHint")}>
+            {(id, describedBy) => (
+              <TextInput
+                id={id}
+                aria-describedby={describedBy}
+                autoComplete="off"
+                maxLength={10}
+                placeholder="2019-05"
+                value={howMet.date ?? ""}
+                onChange={(event) => setHowMet({ date: event.target.value || null })}
+              />
+            )}
+          </Field>
+          <Field label={t("prm.field.introducedBy")}>
+            {(id) => (
+              <Select
+                id={id}
+                value={howMet.introducedBy ?? ""}
+                onChange={(event) => setHowMet({ introducedBy: event.target.value || null })}
+              >
+                <option value="">{t("prm.field.nameOnly")}</option>
+                {others.map((other) => (
+                  <option key={other.id} value={other.id}>
+                    {other.displayName || t("contacts.nameless")}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+        {!howMet.introducedBy && (
+          <Field label={t("prm.field.introducedByName")}>
+            {(id) => (
+              <TextInput
+                id={id}
+                autoComplete="off"
+                maxLength={200}
+                value={howMet.introducedByName ?? ""}
+                onChange={(event) => setHowMet({ introducedByName: event.target.value || null })}
+              />
+            )}
+          </Field>
+        )}
+        <Field label={t("prm.field.context")}>
+          {(id) => (
+            <TextInput
+              id={id}
+              autoComplete="off"
+              maxLength={500}
+              value={howMet.context ?? ""}
+              onChange={(event) => setHowMet({ context: event.target.value || null })}
+            />
+          )}
+        </Field>
+      </fieldset>
+
+      <Field label={t("prm.section.food")}>
+        {(id) => (
+          <TextArea
+            id={id}
+            rows={2}
+            maxLength={2000}
+            value={prm.food ?? ""}
+            onChange={(event) => onPrm({ food: event.target.value || null })}
+          />
+        )}
+      </Field>
+    </>
+  );
+}
+
+/** Private tags as chips; Enter or a comma adds what was typed, with the tags of other cards as suggestions. */
+function TagsField({
+  tags,
+  suggestions,
+  onChange,
+}: {
+  tags: string[];
+  suggestions: string[];
+  onChange: (tags: string[]) => void;
+}) {
+  const { t } = useT();
+  const [draft, setDraft] = useState("");
+  const listId = useId();
+  const add = (value: string) => {
+    const tag = value.trim().slice(0, 64);
+    if (tag && !tags.includes(tag) && tags.length < 50) onChange([...tags, tag]);
+    setDraft("");
+  };
+  return (
+    <Field label={t("prm.tags")} hint={t("prm.field.tagsHint")}>
+      {(id, describedBy) => (
+        <div className="flex flex-col gap-2">
+          {tags.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5" aria-label={t("prm.tags")}>
+              {tags.map((tag) => (
+                <li key={tag} className="flex items-center">
+                  <Tag tone="pink">#{tag}</Tag>
+                  <IconButton
+                    icon={ICONS.close}
+                    size="sm"
+                    label={t("prm.field.removeTag", { tag })}
+                    onClick={() => onChange(tags.filter((other) => other !== tag))}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          <TextInput
+            id={id}
+            aria-describedby={describedBy}
+            list={listId}
+            autoComplete="off"
+            maxLength={64}
+            value={draft}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value.endsWith(",")) add(value.slice(0, -1));
+              else setDraft(value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                add(draft);
+              }
+            }}
+            onBlur={() => draft.trim() && add(draft)}
+          />
+          <datalist id={listId}>
+            {suggestions
+              .filter((tag) => !tags.includes(tag))
+              .map((tag) => (
+                <option key={tag} value={tag} />
+              ))}
+          </datalist>
+        </div>
+      )}
+    </Field>
   );
 }

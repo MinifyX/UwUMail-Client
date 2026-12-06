@@ -2,12 +2,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { backend } from "@/backend/backend";
 import type { Account, ContactsAccount } from "@/backend/types";
-import { Button, Field, TextInput } from "@uwusuite/design";
+import { Button, Field, Select, TextInput } from "@uwusuite/design";
 import { useT } from "@/i18n";
 import { queryKeys } from "@/lib/queries";
 import { toast } from "@/state/toasts";
 import { SignInAgainHint } from "../accounts/SignInAgain";
+import { useCalendars } from "../calendar/useCalendarData";
 import { useContactsAccounts } from "../contacts/useContactsData";
+import { usePrmSettings, useSavePrmSetting } from "../contacts/usePrmData";
 import { caldavUrlProblem } from "./AccountCalendar";
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -43,6 +45,7 @@ export function AccountContacts({ account }: { account: Account }) {
       {account.auth === "password" && source && source.source !== "jmap" && (
         <CardDavUrl key={source.carddavUrl ?? ""} account={account} source={source} />
       )}
+      {source?.prmCalendars && <PrmCalendars accountId={account.id} />}
     </div>
   );
 }
@@ -152,5 +155,42 @@ function CardDavUrl({ account, source }: { account: Account; source: ContactsAcc
         )}
       </div>
     </form>
+  );
+}
+
+/** Which calendar activities and reminders of this mailbox go to; only when its server makes events of them. */
+function PrmCalendars({ accountId }: { accountId: string }) {
+  const { t } = useT();
+  const { data: settings } = usePrmSettings(accountId);
+  const { data: calendars = [] } = useCalendars();
+  const save = useSavePrmSetting(accountId);
+  if (!settings) return null;
+  const own = calendars.filter(
+    (calendar) => calendar.accountId === accountId && calendar.mayWrite && !calendar.sharedBy && !calendar.isBirthdays,
+  );
+  const picker = (key: "activitiesCalendar" | "remindersCalendar", hint?: string) => (
+    <Field label={t(`calendar.prm.${key}`)} hint={hint}>
+      {(id) => (
+        <Select
+          id={id}
+          value={settings[key]}
+          onChange={(event) => void save({ ...settings, [key]: event.target.value })}
+        >
+          <option value="auto">{t("calendar.prm.auto")}</option>
+          <option value="off">{t("calendar.prm.off")}</option>
+          {own.map((calendar) => (
+            <option key={calendar.id} value={calendar.id}>
+              {calendar.name}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
+  );
+  return (
+    <>
+      {picker("activitiesCalendar")}
+      {picker("remindersCalendar", t("calendar.prm.remindersOffHint"))}
+    </>
   );
 }

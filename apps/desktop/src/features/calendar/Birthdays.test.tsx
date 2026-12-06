@@ -204,6 +204,29 @@ describe("birthdays", () => {
     expect(useCalendarUi.getState().popover).toBeNull();
   });
 
+  it("keeps a people event read-only and leads to its contact", async () => {
+    renderWith(<EventPopover />);
+    const activity: CalendarOccurrence = {
+      ...BIRTHDAY,
+      id: "prm-1~2026-10-19T00:00:00",
+      eventId: "prm-1",
+      calendarId: "home",
+      title: "Coffee with Mia",
+      recurrence: null,
+      birthday: null,
+      prm: { kind: "activity", contactId: "k1" },
+    };
+    act(() => useCalendarUi.getState().showPopover(activity, { left: 10, top: 10, width: 10, height: 10 }));
+    expect(await screen.findByText("Activity")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Go to contact" }));
+    expect(useUi.getState().section).toBe("contacts");
+    expect(useContactsUi.getState().selectedId).toBe("k1");
+    expect(useCalendarUi.getState().popover).toBeNull();
+  });
+
   it("keeps the birthdays calendar out of default and delete, and hints at birthdays elsewhere", async () => {
     renderWith(<CalendarList />);
     const hint = await screen.findByRole("complementary", { name: "4 birthdays found in your calendars" });

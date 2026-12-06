@@ -2,10 +2,12 @@
 //! picture, sharing calendars), and contact photos at Microsoft and Google. The engine does the
 //! work with the login it holds; these commands only hand it on.
 
-use tauri::State;
-use uwumail_core::engine::ServerAccountFeatures;
+use serde_json::{Map, Value};
+use tauri::{AppHandle, State};
+use uwumail_core::engine::{ContactMails, ServerAccountFeatures};
 use uwumail_core::jmap_backups::{BackupFilter, BackupPreview, BackupSearch, RestoreOutcome};
 use uwumail_core::jmap_masked::{MaskedAddress, MaskedInput, MaskedPatch};
+use uwumail_core::jmap_prm::PrmSettings;
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
 use uwumail_core::model::Person;
 use uwumail_core::shipments::{IgnoredSender, Shipment, ShipmentAccount};
@@ -309,4 +311,63 @@ pub async fn shipment_ignored(
     remove: Option<Vec<String>>,
 ) -> CommandResult<Vec<IgnoredSender>> {
     engine.ignored_shipment_senders(&account_id, &remove.unwrap_or_default()).await
+}
+
+/// Every entry (notes, relationships, plans …) of a contact, newest first.
+#[tauri::command]
+pub async fn contact_entries(engine: State<'_, Engine>, card_id: String) -> CommandResult<Vec<Value>> {
+    engine.contact_entries(&card_id).await
+}
+
+/// Adds an entry to the contacts it names; returns its id.
+#[tauri::command]
+pub async fn create_contact_entry(engine: State<'_, Engine>, entry: Map<String, Value>) -> CommandResult<String> {
+    engine.create_contact_entry(entry).await
+}
+
+#[tauri::command]
+pub async fn update_contact_entry(
+    engine: State<'_, Engine>,
+    entry_id: String,
+    patch: Map<String, Value>,
+) -> CommandResult<()> {
+    engine.update_contact_entry(&entry_id, patch).await
+}
+
+#[tauri::command]
+pub async fn destroy_contact_entry(engine: State<'_, Engine>, entry_id: String) -> CommandResult<()> {
+    engine.destroy_contact_entry(&entry_id).await
+}
+
+/// A page of the mail with a contact, newest first.
+#[tauri::command]
+pub async fn contact_mails(
+    engine: State<'_, Engine>,
+    card_id: String,
+    position: Option<usize>,
+) -> CommandResult<ContactMails> {
+    engine.contact_mails(&card_id, position.unwrap_or(0)).await
+}
+
+/// Saves a contact as a .vcf where the user picks (Downloads on Android, Files on iOS).
+/// Returns false when the user cancelled.
+#[tauri::command]
+pub async fn export_contact_vcard(app: AppHandle, engine: State<'_, Engine>, card_id: String) -> CommandResult<bool> {
+    let file = engine.contact_vcard(&card_id).await?;
+    crate::platform::save_file(&app, &file).await
+}
+
+/// The calendars a mailbox puts activities and reminders in: `auto`, `off` or a calendar id.
+#[tauri::command]
+pub async fn prm_settings(engine: State<'_, Engine>, account_id: String) -> CommandResult<PrmSettings> {
+    engine.prm_settings(&account_id).await
+}
+
+#[tauri::command]
+pub async fn set_prm_settings(
+    engine: State<'_, Engine>,
+    account_id: String,
+    settings: PrmSettings,
+) -> CommandResult<()> {
+    engine.set_prm_settings(&account_id, settings).await
 }

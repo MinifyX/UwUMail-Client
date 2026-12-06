@@ -14,6 +14,7 @@ mod greenmail;
 mod image_text;
 mod jmap_account;
 mod jmap_hostile;
+mod jmap_prm;
 mod jmap_push;
 mod jmap_scheduled;
 mod pictures_live;

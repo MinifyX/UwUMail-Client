@@ -322,11 +322,16 @@ pub async fn occurrences(client: &Client, from: &str, to: &str, zone: &str) -> R
         .map(String::from)
         .collect();
     let mut events = Vec::new();
+    let mut properties = INSTANCE_PROPERTIES.to_vec();
+    // Events written from a contact's activities and reminders; an older server refuses the name.
+    if client.session.prm {
+        properties.push("uwuPrm");
+    }
     for chunk in jmap::chunks(&ids, client.session.max_objects_in_get) {
         let responses = client
             .call(vec![(
                 "CalendarEvent/get",
-                json!({ "accountId": account, "ids": chunk, "properties": INSTANCE_PROPERTIES, "timeZone": zone }),
+                json!({ "accountId": account, "ids": chunk, "properties": properties, "timeZone": zone }),
             )])
             .await?;
         events.extend(list(responses.get(0, "CalendarEvent/get")?));

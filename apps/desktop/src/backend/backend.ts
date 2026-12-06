@@ -50,7 +50,12 @@ import type {
   MailScheduling,
   ParticipationStatus,
   Contact,
+  ContactEntry,
+  ContactEntryInput,
   ContactInput,
+  ContactMailPage,
+  ContactPrivate,
+  PrmSettings,
   ContactRecord,
   ContactsAccount,
   DiscoveredSettings,
@@ -364,6 +369,29 @@ export interface Backend {
   contactPhoto(id: string): Promise<string | null>;
   /** A company's logo for a contact's picture; null for people and mail providers. */
   companyLogo(email: string): Promise<Blob | null>;
+
+  /**
+   * Changes only what the own account keeps about a card (star, archive, stay in touch); also on
+   * read-only books. Only contacts of accounts with `prm` (see contactsAccounts) have it.
+   */
+  updateContactPrivate(
+    id: string,
+    patch: Partial<Pick<ContactPrivate, "favorite" | "archived" | "stayInTouchDays">>,
+  ): Promise<void>;
+  /** Every entry on a contact. */
+  contactEntries(contactId: string): Promise<ContactEntry[]>;
+  /** Returns the new entry's id. A relationship to another card also appears there. */
+  createContactEntry(input: ContactEntryInput): Promise<string>;
+  /** What can't change (the kind, whom a linked relationship names) stays as it was. */
+  updateContactEntry(before: ContactEntry, input: ContactEntryInput): Promise<void>;
+  deleteContactEntry(id: string): Promise<void>;
+  /** A page of the mail to and from a contact, newest first, without junk and trash. */
+  contactMails(contactId: string, position: number): Promise<ContactMailPage>;
+  /** Saves the contact as a vCard where the user picks; false when they cancelled. */
+  exportContactVcard(id: string): Promise<boolean>;
+  /** The calendars an account's activities and reminders go to (with `prmCalendars`). */
+  prmSettings(accountId: string): Promise<PrmSettings>;
+  setPrmSettings(accountId: string, settings: PrmSettings): Promise<void>;
 
   /**
    * Per mailbox on a UwUMail server, whether it makes masked addresses and keeps a profile
