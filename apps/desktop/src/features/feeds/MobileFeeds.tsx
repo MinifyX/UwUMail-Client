@@ -453,7 +453,7 @@ export function MobileFeeds({
           />
         </label>
       </header>
-      <ul className="min-h-0 flex-1 overflow-y-auto">
+      <ul className="min-h-0 flex-1 overflow-y-auto pb-6">
         {isPending && <li className="px-4 py-6 text-center text-[13px] text-muted">{t("common.loading")}</li>}
         {!isPending && entries.length === 0 && (
           <li className="px-4 py-6 text-center text-[13px] text-muted">{t("feeds.empty")}</li>

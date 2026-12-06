@@ -260,7 +260,7 @@ export function MobileShell() {
         </>
       )}
 
-      {!selectedThreadId && !feedReading && (
+      {!selectedThreadId && !feedReading && !(feedView || feedBrowse) && (
         <TabBar
           tabs={tabs}
           value={tab}
