@@ -174,6 +174,7 @@ pub const TYPES_WITH_CODES: &[&str] = &[
     "ParticipantIdentity",
     "AddressBook",
     "ContactCard",
+    "ContactEntry",
     "SieveScript",
     "MaskedEmail",
     "ProfilePicture",

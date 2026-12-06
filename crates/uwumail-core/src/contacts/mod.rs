@@ -73,6 +73,12 @@ pub fn app_card(account_id: &str, remote: &RemoteCard) -> Value {
     let mut books = Map::new();
     books.insert(app_id(account_id, &remote.book_remote), Value::Bool(true));
     card.insert("addressBookIds".into(), Value::Object(books));
+    // "How we met" may name another card of the account.
+    if let Some(by) = card.get_mut("uwuHowMet").and_then(|how| how.get_mut("introducedBy"))
+        && let Some(remote) = by.as_str().map(String::from)
+    {
+        *by = Value::String(app_id(account_id, &remote));
+    }
     Value::Object(card)
 }
 

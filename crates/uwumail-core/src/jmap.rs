@@ -36,6 +36,9 @@ pub const VERIFICATION: &str = "urn:uwumail:jmap:verification";
 /// A UwUMail server that finds shipments in the mail of the login's own account (`Shipment/*`,
 /// UwUMail-Server docs/jmap-shipments.md).
 pub const SHIPMENTS: &str = "urn:uwumail:jmap:shipments";
+/// A UwUMail server that keeps notes, relationships and plans per contact for the login's own
+/// account (`ContactEntry/*`, private `uwu*` card properties; UwUMail-Server docs/plans/prm.md).
+pub const PRM: &str = "urn:uwumail:jmap:prm";
 /// Our own: birthday events of other calendars moved into the contacts (`Birthdays/scan`,
 /// `Birthdays/import`), from UwUMail-Server 0.18 on. Its birthdays calendar comes with it.
 pub const BIRTHDAYS: &str = "urn:uwumail:jmap:birthdays";
@@ -159,6 +162,10 @@ pub struct Session {
     /// The carriers the server asks itself for the own account's parcels (`lookupCarriers` of
     /// `SHIPMENTS`); empty while the lookup is off or on older servers.
     pub lookup_carriers: Vec<String>,
+    /// The server keeps the people data of the own account (`PRM` in its `accountCapabilities`).
+    pub prm: bool,
+    /// The server also writes activities and reminders into calendars (`calendars` of `PRM`).
+    pub prm_calendars: bool,
     /// The account whose signatures per domain this login manages (`urn:uwumail:jmap:signatures`).
     pub signatures_account_id: Option<String>,
     /// The session's `state`: API answers carry it as `sessionState`, and a different one there
@@ -341,6 +348,15 @@ impl Session {
                 .and_then(|account| account.get("accountCapabilities"))
                 .and_then(Value::as_object)
                 .is_some_and(|own| own.contains_key(SHIPMENTS));
+        let prm = capabilities.contains_key(PRM)
+            && document
+                .get("accounts")
+                .and_then(|accounts| accounts.get(&account_id))
+                .and_then(|account| account.get("accountCapabilities"))
+                .and_then(Value::as_object)
+                .is_some_and(|own| own.contains_key(PRM));
+        let prm_calendars =
+            prm && own_capability(PRM).and_then(|c| c.get("calendars").and_then(Value::as_bool)) == Some(true);
         let lookup_carriers = own_capability(SHIPMENTS)
             .filter(|_| shipments)
             .and_then(|capability| capability.get("lookupCarriers").and_then(Value::as_array).cloned())
@@ -390,6 +406,8 @@ impl Session {
             shipments,
             shipments_offered,
             lookup_carriers,
+            prm,
+            prm_calendars,
             signatures_account_id,
             state: text("state").map(String::from),
             assist,
@@ -440,6 +458,8 @@ impl Session {
             shipments: false,
             shipments_offered: false,
             lookup_carriers: Vec::new(),
+            prm: false,
+            prm_calendars: false,
             assist: None,
             masked: None,
             profile: None,
@@ -738,6 +758,9 @@ impl Client {
         }
         if self.session.shipments {
             using.push(SHIPMENTS);
+        }
+        if self.session.prm {
+            using.push(PRM);
         }
         if self.session.birthdays_account_id.is_some() {
             using.push(BIRTHDAYS);
@@ -1819,6 +1842,25 @@ mod tests {
         assert_eq!(session.state.as_deref(), Some("75128aab4b1b"));
         document["capabilities"].as_object_mut().unwrap().remove(WEBPUSH_VAPID);
         assert_eq!(Session::parse(&document, &base).unwrap().vapid_key, None, "push without a key is plain Web Push");
+    }
+
+    #[test]
+    fn prm_follows_the_session_and_the_own_account() {
+        let base = Url::parse("https://mail.uwumail.test/jmap/session").unwrap();
+        let mut document = json!({
+            "capabilities": { CORE: {}, MAIL: {}, CONTACTS: {}, PRM: {} },
+            "accounts": { "a1": { "accountCapabilities": { MAIL: {}, CONTACTS: {}, PRM: { "calendars": true } } } },
+            "primaryAccounts": { MAIL: "a1", PRM: "a1" },
+            "apiUrl": "/jmap/api", "downloadUrl": "/jmap/download", "uploadUrl": "/jmap/upload",
+        });
+        let session = Session::parse(&document, &base).unwrap();
+        assert!(session.prm && session.prm_calendars);
+        document["accounts"]["a1"]["accountCapabilities"][PRM] = json!({ "calendars": false });
+        let session = Session::parse(&document, &base).unwrap();
+        assert!(session.prm && !session.prm_calendars);
+        document["accounts"]["a1"]["accountCapabilities"].as_object_mut().unwrap().remove(PRM);
+        let session = Session::parse(&document, &base).unwrap();
+        assert!(!session.prm && !session.prm_calendars);
     }
 
     #[test]

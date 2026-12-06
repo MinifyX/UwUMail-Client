@@ -31,8 +31,16 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 /// The JMAP type of the shared settings.
 const USER_SETTINGS: &str = "UserSettings";
 /// JMAP types whose changes are nothing for the mail.
-const NOT_MAIL: [&str; 7] =
-    [USER_SETTINGS, "Calendar", "CalendarEvent", "ParticipantIdentity", "AddressBook", "ContactCard", "SieveScript"];
+const NOT_MAIL: [&str; 8] = [
+    USER_SETTINGS,
+    "Calendar",
+    "CalendarEvent",
+    "ParticipantIdentity",
+    "AddressBook",
+    "ContactCard",
+    "ContactEntry",
+    "SieveScript",
+];
 /// JMAP servers without push are asked for changes this often.
 const JMAP_POLL_EVERY: Duration = Duration::from_secs(60);
 /// Server search over IMAP asks at most this many folders per mailbox.
@@ -213,8 +221,10 @@ mod login_ops;
 mod ocr_ops;
 mod photo_ops;
 mod price_ops;
+mod prm_ops;
 mod push_ops;
 mod refresh_ops;
+pub use prm_ops::{ContactMailItem, ContactMails};
 pub use refresh_ops::RefreshOutcome;
 mod jmap_shared_ops;
 mod send_later_ops;
@@ -2329,7 +2339,10 @@ impl Inner {
             }
             self.emit(EngineEvent::CalendarChanged {});
         }
-        if change.state_of("AddressBook").is_some() || change.state_of("ContactCard").is_some() {
+        if change.state_of("AddressBook").is_some()
+            || change.state_of("ContactCard").is_some()
+            || change.state_of("ContactEntry").is_some()
+        {
             self.forget_contacts(account_id);
             self.emit(EngineEvent::ContactsChanged {});
         }

@@ -883,6 +883,12 @@ pub struct ContactsAccount {
     /// The sign-in doesn't cover contacts (yet): signing in again shows them.
     #[serde(default)]
     pub needs_sign_in: bool,
+    /// The server keeps notes, plans and relationships on contacts (`urn:uwumail:jmap:prm`).
+    #[serde(default)]
+    pub prm: bool,
+    /// Activities and reminders also become calendar events there.
+    #[serde(default)]
+    pub prm_calendars: bool,
 }
 
 /// A blocked sender: on this device, or on the UwUMail server of one account.
