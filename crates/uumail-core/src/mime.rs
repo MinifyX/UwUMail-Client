@@ -514,6 +514,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn gb2312_mail_comes_out_as_chinese_not_mojibake() {
+        // A Word-made mail from a Chinese sender: gb2312 declared, base64 body, gb2312 subject.
+        // Without the charset decoder this came out as replacement characters.
+        let raw = "From: Zhang <zhang@example.cn>\r\nTo: mini@example.org\r\n\
+Subject: =?gb2312?B?xPq6w6OsQUkg08W7rw==?=\r\n\
+Date: Tue, 1 Sep 2026 09:00:00 +0800\r\nMessage-ID: <gb@example.cn>\r\n\
+Content-Type: text/plain; charset=\"gb2312\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\
+xPq6w6OsQUkg08W7rw==\r\n";
+        let parsed = parse(raw.as_bytes());
+        assert_eq!(parsed.subject, "您好，AI 优化");
+        let text = parsed.text.unwrap_or_default();
+        assert_eq!(text.trim(), "您好，AI 优化");
+        assert!(!text.contains('\u{FFFD}'), "no replacement characters: {text:?}");
+    }
+
+    #[test]
     fn reads_the_ways_to_unsubscribe() {
         let one_click = unsubscribe_options(
             "<mailto:bye@news.example?subject=unsub>,\r\n <https://news.example/u?id=1>",

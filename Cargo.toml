@@ -33,7 +33,7 @@ hickory-resolver = "0.26"
 keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native-async-persistent", "tokio", "crypto-rust"] }
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "pool", "tokio1-rustls", "aws-lc-rs"] }
 mail-builder = "1"
-mail-parser = "0.11"
+mail-parser = { version = "0.11", features = ["full_encoding"] }
 # The system's text recognition (crates/uumail-ocr): Vision on macOS and iOS, Windows.Media.Ocr on
 # Windows. Same versions as Tauri's, so nothing is built twice.
 objc2 = "0.6"
