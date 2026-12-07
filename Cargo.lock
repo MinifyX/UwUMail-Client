@@ -7146,6 +7146,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "ed25519-dalek",
+ "encoding_rs",
  "futures",
  "getrandom 0.4.3",
  "hickory-resolver",

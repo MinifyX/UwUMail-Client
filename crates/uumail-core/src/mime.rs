@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use mail_parser::{Address as ParsedAddress, HeaderValue, MessageParser, MimeHeaders};
+use mail_parser::{Address as ParsedAddress, HeaderValue, Message, MessageParser, MimeHeaders};
 
 use crate::model::Address;
 
@@ -126,7 +126,12 @@ pub fn parse(raw: &[u8]) -> ParsedMessage {
 
     let mut text = match tnef_text {
         Some(body) => body.text.clone().or_else(|| body.html.as_deref().map(html_to_text)),
-        None => message.body_text(0).map(|t| t.into_owned()).filter(|_| body_present),
+        None => message
+            .text_part(0)
+            .map(|part| part.contents())
+            .and_then(|bytes| decode_body(bytes, declared_charset(&message, true)))
+            .or_else(|| message.body_text(0).map(|t| t.into_owned()))
+            .filter(|_| body_present),
     };
     // Inline PGP (-----BEGIN PGP SIGNED MESSAGE-----): keep only the signed
     // text as the visible body, so the reader sees the announcement and not
@@ -141,7 +146,12 @@ pub fn parse(raw: &[u8]) -> ParsedMessage {
     if let Some(clean) = text.as_deref().and_then(|t| crate::pgp::cleartext_payload(t).map(|(c, _)| c)) {
         text = Some(clean);
     }
-    let raw_html = message.body_html(0).map(|h| h.into_owned()).filter(|_| body_present);
+    let raw_html = message
+        .html_part(0)
+        .map(|part| part.contents())
+        .and_then(|bytes| decode_body(bytes, declared_charset(&message, false)))
+        .or_else(|| message.body_html(0).map(|h| h.into_owned()))
+        .filter(|_| body_present);
     // mail-parser synthesizes HTML from text parts; only keep real HTML.
     let has_html_part = message.html_body_count() > 0
         && message
@@ -261,6 +271,61 @@ pub fn report_abuse_options(url: Option<&str>, address: Option<&str>) -> Option<
 }
 
 /// Plain text as simple HTML paragraphs, for editing a text-only draft.
+/// The charset a part declares, if any.
+fn declared_charset(message: &Message<'_>, text: bool) -> Option<String> {
+    let part = if text { message.text_part(0) } else { message.html_part(0) }?;
+    let value = part.content_type()?.attribute("charset")?;
+    Some(value.trim().trim_matches('"').to_ascii_lowercase())
+}
+
+/// How much a decoded body still looks broken: replacement characters and the tell-tale pairs of
+/// a Western decoding of CJK bytes ("Ã¤Â¸Â­" and friends).
+fn brokenness(text: &str) -> usize {
+    let replacements = text.matches('\u{FFFD}').count();
+    let mojibake = text.matches("Ã").count() + text.matches("Â").count() + text.matches("â€").count();
+    replacements * 4 + mojibake
+}
+
+/// A body's text, decoded by what it declares; when that reads as garbage the declaration is
+/// wrong (a real problem for mail from CJK countries: UTF-8 text labelled gb2312, or no label at
+/// all), so the same bytes are tried as UTF-8, GB18030, Big5, Shift_JIS and finally as the
+/// Western fallback, and the reading that looks least broken wins.
+pub fn decode_body(bytes: &[u8], declared: Option<String>) -> Option<String> {
+    if bytes.is_empty() {
+        return None;
+    }
+    // Already UTF-8 (some parsers hand the text over in that form): take it at face value.
+    if let Ok(text) = std::str::from_utf8(bytes)
+        && brokenness(text) == 0
+        && !text.is_ascii()
+    {
+        return Some(text.to_string());
+    }
+    let candidate = |label: &str| -> Option<(usize, String)> {
+        let encoding = encoding_rs::Encoding::for_label(label.as_bytes())?;
+        let (text, _, _) = encoding.decode(bytes);
+        let text = text.into_owned();
+        Some((brokenness(&text), text))
+    };
+    // What it says first: most mail is honest, and this keeps the common case cheap.
+    if let Some((broken, text)) = declared.as_deref().and_then(candidate)
+        && broken == 0
+    {
+        return Some(text);
+    }
+    let mut best: Option<(usize, String)> = declared.as_deref().and_then(candidate);
+    for label in ["utf-8", "gb18030", "big5", "shift_jis", "windows-1252"] {
+        let Some((broken, text)) = candidate(label) else { continue };
+        if broken == 0 {
+            return Some(text);
+        }
+        if best.as_ref().is_none_or(|(worst, _)| broken < *worst) {
+            best = Some((broken, text));
+        }
+    }
+    best.map(|(_, text)| text)
+}
+
 pub fn text_to_html(text: &str) -> String {
     let escaped = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
     escaped
@@ -512,6 +577,26 @@ pub fn now() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wrong_charset_label_is_worked_out_from_the_bytes() {
+        // UTF-8 text that says it is gb2312: the declaration is ignored when it reads as garbage.
+        let text = "您好，这是 UTF-8 却标成 gb2312 的邮件";
+        let wrong = decode_body(text.as_bytes(), Some("gb2312".into())).unwrap();
+        assert_eq!(wrong, text, "the bytes were read as UTF-8");
+
+        // GBK bytes with no label at all.
+        let gbk = "中文内容，没有声明字符集".as_bytes().to_vec();
+        let gbk = encoding_rs::GBK.encode(&String::from_utf8_lossy(&gbk)).0.into_owned();
+        let unlabeled = decode_body(&gbk, None).unwrap();
+        assert!(unlabeled.contains('中') || unlabeled.contains('文'), "read as GBK: {unlabeled:?}");
+        assert_eq!(brokenness(&unlabeled), 0);
+
+        // Latin-1 bytes labelled as gb2312 (a German mail from an old client).
+        let latin = "Grüße aus München".as_bytes().to_vec();
+        let read = decode_body(&latin, Some("gb2312".into())).unwrap();
+        assert!(!read.contains('\u{FFFD}'), "{read:?}");
+    }
 
     #[test]
     fn gb2312_mail_comes_out_as_chinese_not_mojibake() {
