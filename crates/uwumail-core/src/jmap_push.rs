@@ -182,16 +182,44 @@ pub const TYPES_WITH_CODES: &[&str] = &[
     "VerificationCode",
 ];
 
-/// The `types` of a subscription: every type, and the sign-in codes too when the server finds
-/// them (`codes`). The endpoint always has keys, so the codes only ever travel encrypted.
-pub fn types(codes: bool) -> Value {
-    if codes { json!(TYPES_WITH_CODES) } else { Value::Null }
+/// What a server pushes besides changes to its data, and which of that a subscription asks for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Extras {
+    /// New sign-in codes (`VerificationCode`, UwUMail-Server docs/jmap-verification.md).
+    pub codes: bool,
+    /// Approvals AI assistants wait for (`McpApproval` changes and `McpApprovalRequest`,
+    /// UwUMail-Server docs/jmap-mcp.md).
+    pub approvals: bool,
+}
+
+impl Extras {
+    /// What the session of `client` offers.
+    pub fn of(client: &Client) -> Self {
+        Self { codes: client.session.verification, approvals: client.session.mcp.is_some() }
+    }
+}
+
+/// The types of the approvals of AI assistants, named for a subscription that names its types.
+pub const APPROVAL_TYPES: &[&str] = &["McpApproval", "McpApprovalRequest"];
+
+/// The `types` of a subscription: every type (`null`, which brings approval requests too), or,
+/// when the server finds sign-in codes, every type by name with the codes, and the approvals when
+/// the server has them. The endpoint always has keys, so all of it only ever travels encrypted.
+pub fn types(extras: Extras) -> Value {
+    if !extras.codes {
+        return Value::Null;
+    }
+    let mut named: Vec<&str> = TYPES_WITH_CODES.to_vec();
+    if extras.approvals {
+        named.extend_from_slice(APPROVAL_TYPES);
+    }
+    json!(named)
 }
 
 /// `PushSubscription/set` arguments that create a subscription (creation id `push`). Every type is
 /// pushed: the engine sorts out what is mail and what is settings, calendars or contacts. With
-/// `codes`, new sign-in codes as well (see [`types`]).
-pub fn create_arguments(device_client_id: &str, endpoint: &Endpoint, expires: &str, codes: bool) -> Value {
+/// `extras`, new sign-in codes and approvals as well (see [`types`]).
+pub fn create_arguments(device_client_id: &str, endpoint: &Endpoint, expires: &str, extras: Extras) -> Value {
     json!({
         "create": {
             "push": {
@@ -199,7 +227,7 @@ pub fn create_arguments(device_client_id: &str, endpoint: &Endpoint, expires: &s
                 "url": endpoint.url.trim(),
                 "keys": { "p256dh": endpoint.p256dh.trim(), "auth": endpoint.auth.trim() },
                 "expires": expires,
-                "types": types(codes),
+                "types": types(extras),
             }
         }
     })
@@ -210,11 +238,12 @@ pub fn verify_arguments(id: &str, code: &str) -> Value {
     json!({ "update": { id: { "verificationCode": code } } })
 }
 
-/// `PushSubscription/set` arguments that move a subscription's end. With `codes`, they also ask
-/// for the sign-in codes, for a subscription made before the server found codes.
-pub fn renew_arguments(id: &str, expires: &str, codes: bool) -> Value {
-    if codes {
-        json!({ "update": { id: { "expires": expires, "types": types(true) } } })
+/// `PushSubscription/set` arguments that move a subscription's end. A subscription that names its
+/// types gets them named again, so one made before the server found codes or had approvals asks
+/// for them from then on.
+pub fn renew_arguments(id: &str, expires: &str, extras: Extras) -> Value {
+    if extras.codes {
+        json!({ "update": { id: { "expires": expires, "types": types(extras) } } })
     } else {
         json!({ "update": { id: { "expires": expires } } })
     }
@@ -234,6 +263,9 @@ pub enum Message {
     /// A new sign-in code in the account's mail (UwUMail-Server docs/jmap-verification.md). Only
     /// a reason to sync now: the code is read again from the server, which also says which mail.
     VerificationCode { account_id: String },
+    /// An AI assistant asks for an approval (UwUMail-Server docs/jmap-mcp.md). The approval is
+    /// read again from the server; the pushed `summary` only stands in when that fails.
+    McpApprovalRequest { account_id: String, approval_id: String, kind: String, summary: String },
 }
 
 /// Reads a decrypted push message.
@@ -269,6 +301,12 @@ pub fn parse_message(body: &[u8]) -> Result<Message> {
         Some("VerificationCode") => {
             Ok(Message::VerificationCode { account_id: text("accountId").ok_or_else(unreadable)?.to_string() })
         }
+        Some("McpApprovalRequest") => Ok(Message::McpApprovalRequest {
+            account_id: text("accountId").ok_or_else(unreadable)?.to_string(),
+            approval_id: text("approvalId").ok_or_else(unreadable)?.to_string(),
+            kind: text("kind").unwrap_or_default().to_string(),
+            summary: crate::notify::notification_text(text("summary").unwrap_or_default(), crate::notify::MAX_LINE),
+        }),
         _ => Err(unreadable()),
     }
 }
@@ -313,7 +351,7 @@ pub async fn create(
     endpoint: &Endpoint,
     expires: &str,
 ) -> Result<(String, Option<String>)> {
-    let arguments = create_arguments(device_client_id, endpoint, expires, client.session.verification);
+    let arguments = create_arguments(device_client_id, endpoint, expires, Extras::of(client));
     let responses = client.call(vec![("PushSubscription/set", arguments)]).await?;
     let answer = responses.get(0, "PushSubscription/set")?;
     let Some(created) = answer.pointer("/created/push") else {
@@ -348,7 +386,7 @@ pub enum Renewal {
 }
 
 pub async fn renew(client: &Client, id: &str, expires: &str) -> Result<Renewal> {
-    let arguments = renew_arguments(id, expires, client.session.verification);
+    let arguments = renew_arguments(id, expires, Extras::of(client));
     let responses = client.call(vec![("PushSubscription/set", arguments)]).await?;
     let answer = responses.get(0, "PushSubscription/set")?;
     match jmap::set_errors(answer) {
@@ -391,7 +429,7 @@ mod tests {
     fn builds_the_subscription_requests() {
         let endpoint = endpoint();
         let device = device_client_id("install-1", "account-1");
-        let create = create_arguments(&device, &endpoint, "2026-10-04T12:00:00Z", false);
+        let create = create_arguments(&device, &endpoint, "2026-10-04T12:00:00Z", Extras::default());
         assert_eq!(
             create,
             json!({ "create": { "push": {
@@ -404,20 +442,34 @@ mod tests {
         );
         assert!(create.get("accountId").is_none(), "push subscriptions belong to no account");
         // A server that finds sign-in codes gets every type by name, the codes among them.
-        let with_codes = create_arguments(&device, &endpoint, "2026-10-04T12:00:00Z", true);
+        let codes = Extras { codes: true, approvals: false };
+        let with_codes = create_arguments(&device, &endpoint, "2026-10-04T12:00:00Z", codes);
         let types = with_codes.pointer("/create/push/types").and_then(Value::as_array).unwrap();
         assert!(types.contains(&json!("VerificationCode")));
         assert!(types.contains(&json!("Email")) && types.contains(&json!("CalendarAlert")));
+        assert!(!types.contains(&json!("McpApprovalRequest")), "only servers with approvals");
         assert_eq!(
-            renew_arguments("P43", "2026-10-11T00:00:00Z", true).pointer("/update/P43/types"),
+            renew_arguments("P43", "2026-10-11T00:00:00Z", codes).pointer("/update/P43/types"),
             Some(&json!(TYPES_WITH_CODES))
+        );
+        // Approvals are named like the codes, the request and the changes both.
+        let both = Extras { codes: true, approvals: true };
+        let named = renew_arguments("P43", "2026-10-11T00:00:00Z", both);
+        let types = named.pointer("/update/P43/types").and_then(Value::as_array).unwrap();
+        assert!(types.contains(&json!("McpApprovalRequest")) && types.contains(&json!("McpApproval")));
+        assert!(types.contains(&json!("VerificationCode")));
+        // Without codes the subscription names no types: `null` brings approval requests too.
+        let approvals_only = Extras { codes: false, approvals: true };
+        assert_eq!(
+            create_arguments(&device, &endpoint, "x", approvals_only).pointer("/create/push/types"),
+            Some(&Value::Null)
         );
         assert_eq!(
             verify_arguments("P43", "da1f097b"),
             json!({ "update": { "P43": { "verificationCode": "da1f097b" } } })
         );
         assert_eq!(
-            renew_arguments("P43", "2026-10-11T00:00:00Z", false),
+            renew_arguments("P43", "2026-10-11T00:00:00Z", Extras::default()),
             json!({ "update": { "P43": { "expires": "2026-10-11T00:00:00Z" } } })
         );
         assert_eq!(destroy_arguments(&["P43".into()]), json!({ "destroy": ["P43"] }));
@@ -478,6 +530,22 @@ mod tests {
         }"#;
         assert_eq!(parse_message(body).unwrap(), Message::VerificationCode { account_id: "a1".into() });
         assert!(parse_message(br#"{ "@type": "VerificationCode", "emailId": "e93" }"#).is_err());
+    }
+
+    #[test]
+    fn reads_an_approval_request() {
+        let body = br#"{ "@type": "McpApprovalRequest", "accountId": "a3", "approvalId": "q17", "kind": "send",
+            "summary": "Claude wants to send a mail to sam@example.net:\n Re: Invoice\u202e 1234" }"#;
+        assert_eq!(
+            parse_message(body).unwrap(),
+            Message::McpApprovalRequest {
+                account_id: "a3".into(),
+                approval_id: "q17".into(),
+                kind: "send".into(),
+                summary: "Claude wants to send a mail to sam@example.net: Re: Invoice 1234".into(),
+            }
+        );
+        assert!(parse_message(br#"{ "@type": "McpApprovalRequest", "accountId": "a3" }"#).is_err());
     }
 
     #[test]

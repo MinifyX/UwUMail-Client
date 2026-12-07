@@ -58,6 +58,19 @@ pub const PROFILE: &str = "urn:uwumail:jmap:profile";
 pub const BACKUPS: &str = "urn:uwumail:jmap:backups";
 /// The people of the server, to share calendars with (draft-ietf-jmap-sharing).
 pub const PRINCIPALS: &str = "urn:ietf:params:jmap:principals";
+/// AI assistants over MCP on a UwUMail server: the approvals they wait for (`McpApproval/*`), the
+/// `uwuAiDraft` property of drafts they wrote (UwUMail-Server docs/jmap-mcp.md).
+pub const MCP: &str = "urn:uwumail:jmap:mcp";
+/// Keywords with a `$` that the app keeps among a mail's own keywords: the "Not for AI" label
+/// (`$notforai`) and the mark of a draft an AI assistant wrote (`$aidraft`), both lower case.
+pub const NOT_FOR_AI: &str = "$notforai";
+pub const AI_DRAFT: &str = "$aidraft";
+const KEPT_SYSTEM_KEYWORDS: [&str; 2] = [NOT_FOR_AI, AI_DRAFT];
+
+/// Whether a `$` keyword is one the app keeps as its own (see [`NOT_FOR_AI`]).
+pub fn kept_system_keyword(keyword: &str) -> bool {
+    KEPT_SYSTEM_KEYWORDS.iter().any(|kept| kept.eq_ignore_ascii_case(keyword))
+}
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(6);
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
@@ -189,6 +202,9 @@ pub struct Session {
     /// The server lists its people for sharing; `own_principal_id` is the login's own.
     pub principals: bool,
     pub own_principal_id: Option<String>,
+    /// AI assistants over MCP (`MCP` in the own account's `accountCapabilities`): approvals and
+    /// AI drafts. `None` on other servers and in the view of a shared account.
+    pub mcp: Option<McpSession>,
     /// The login's own mail account. The same as `account_id`, except in the view of a shared
     /// account ([`Session::shared_view`]): pictures are fetched for the own account only.
     pub home_account_id: String,
@@ -250,6 +266,16 @@ fn shared_accounts_of(document: &Value, account_id: &str) -> Vec<SharedAccount> 
     shared.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.id.cmp(&b.id)));
     shared.truncate(MAX_SHARED_ACCOUNTS);
     shared
+}
+
+/// What a session says about AI assistants over MCP (`urn:uwumail:jmap:mcp`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct McpSession {
+    /// The admin allows MCP and the person switched it on. Approvals can be read and declined
+    /// while it is off; approving one needs it on.
+    pub enabled: bool,
+    /// How long an approval waits, in seconds.
+    pub approval_ttl_secs: u64,
 }
 
 /// What a session says about UwUMail's AI assistant.
@@ -372,6 +398,18 @@ impl Session {
             .and_then(Value::as_str)
             .filter(|id| !id.is_empty() && id.len() <= 255)
             .map(String::from);
+        // Only where the own account names it: approvals are the login's own.
+        let mcp = capabilities
+            .contains_key(MCP)
+            .then(|| {
+                document.get("accounts")?.get(&account_id)?.get("accountCapabilities")?.get(MCP)?.as_object().map(
+                    |own| McpSession {
+                        enabled: own.get("enabled").and_then(Value::as_bool).unwrap_or(false),
+                        approval_ttl_secs: own.get("approvalTtlSecs").and_then(Value::as_u64).unwrap_or(86_400),
+                    },
+                )
+            })
+            .flatten();
         let shared_accounts = shared_accounts_of(document, &account_id);
         Ok(Self {
             home_account_id: account_id.clone(),
@@ -418,6 +456,7 @@ impl Session {
             backups,
             principals: principals.is_some(),
             own_principal_id,
+            mcp,
         })
     }
 
@@ -466,6 +505,8 @@ impl Session {
             backups: false,
             principals: false,
             own_principal_id: None,
+            // Approvals and AI drafts are the login's own.
+            mcp: None,
             shared_accounts: Vec::new(),
             ..self.clone()
         })
@@ -782,6 +823,9 @@ impl Client {
         }
         if self.session.principals {
             using.push(PRINCIPALS);
+        }
+        if self.session.mcp.is_some() {
+            using.push(MCP);
         }
         let body = json!({ "using": using, "methodCalls": method_calls });
         let response = self
@@ -1399,13 +1443,18 @@ pub fn flags_from_keywords(keywords: Option<&Value>) -> crate::model::MessageFla
     }
 }
 
-/// The own keywords among JMAP keywords (lower case, without the `$` system ones), e.g. labels.
+/// The own keywords among JMAP keywords (lower case, without the `$` system ones except
+/// `$notforai` and `$aidraft`), e.g. labels.
 pub fn own_keywords(keywords: Option<&Value>) -> Vec<String> {
     keywords
         .and_then(Value::as_object)
         .map(|map| {
             map.iter()
-                .filter(|(key, value)| value.as_bool() == Some(true) && !key.starts_with('$') && key.len() <= 64)
+                .filter(|(key, value)| {
+                    value.as_bool() == Some(true)
+                        && (!key.starts_with('$') || kept_system_keyword(key))
+                        && key.len() <= 64
+                })
                 .map(|(key, _)| key.to_lowercase())
                 .collect()
         })
@@ -1861,6 +1910,43 @@ mod tests {
         document["accounts"]["a1"]["accountCapabilities"].as_object_mut().unwrap().remove(PRM);
         let session = Session::parse(&document, &base).unwrap();
         assert!(!session.prm && !session.prm_calendars);
+    }
+
+    #[test]
+    fn mcp_follows_the_session_and_the_own_account() {
+        let base = Url::parse("https://mail.uwumail.test/jmap/session").unwrap();
+        let mut document = json!({
+            "capabilities": { CORE: {}, MAIL: {}, MCP: {} },
+            "accounts": {
+                "a1": { "accountCapabilities": { MAIL: {}, MCP: { "enabled": true, "approvalTtlSecs": 3600 } } },
+                "a2": { "name": "team@uwumail.test", "isPersonal": false, "accountCapabilities": { MAIL: {} } },
+            },
+            "primaryAccounts": { MAIL: "a1", MCP: "a1" },
+            "apiUrl": "/jmap/api", "downloadUrl": "/jmap/download", "uploadUrl": "/jmap/upload",
+        });
+        let session = Session::parse(&document, &base).unwrap();
+        assert_eq!(session.mcp, Some(McpSession { enabled: true, approval_ttl_secs: 3600 }));
+        assert_eq!(session.shared_view("a2").unwrap().mcp, None, "approvals are the login's own");
+        // Switched off: approvals can still be read and declined.
+        document["accounts"]["a1"]["accountCapabilities"][MCP] = json!({ "enabled": false });
+        let off = Session::parse(&document, &base).unwrap().mcp.unwrap();
+        assert!(!off.enabled);
+        assert_eq!(off.approval_ttl_secs, 86_400);
+        // Only in the session, not the account: nothing.
+        document["accounts"]["a1"]["accountCapabilities"].as_object_mut().unwrap().remove(MCP);
+        assert_eq!(Session::parse(&document, &base).unwrap().mcp, None);
+        document["capabilities"].as_object_mut().unwrap().remove(MCP);
+        document["accounts"]["a1"]["accountCapabilities"][MCP] = json!({ "enabled": true });
+        assert_eq!(Session::parse(&document, &base).unwrap().mcp, None);
+    }
+
+    #[test]
+    fn keeps_the_not_for_ai_and_ai_draft_keywords() {
+        let keywords = json!({ "$seen": true, "$NotForAI": true, "$aiDraft": true, "$junk": true, "rechnung": true });
+        let mut own = own_keywords(Some(&keywords));
+        own.sort();
+        assert_eq!(own, ["$aidraft", "$notforai", "rechnung"]);
+        assert!(kept_system_keyword("$notforai") && !kept_system_keyword("$draft"));
     }
 
     #[test]

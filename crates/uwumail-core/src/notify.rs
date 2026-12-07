@@ -96,6 +96,13 @@ pub struct NotifyPrefs {
     pub out_for_delivery: String,
     pub delivered: String,
     pub ready_for_pickup: String,
+    /// The title of an AI assistant's approval request: "An AI assistant asks for your approval".
+    pub approval_title: String,
+    /// Its text without content: "Open UwUMail to see what it wants to do."
+    pub approval_hidden: String,
+    /// Its buttons where the system has them: "Look" and "Reject".
+    pub approval_look: String,
+    pub approval_reject: String,
 }
 
 /// The longest list of muted accounts the prefs keep.
@@ -189,6 +196,10 @@ impl Default for NotifyPrefs {
             out_for_delivery: "Your parcel comes today".into(),
             delivered: "Parcel delivered".into(),
             ready_for_pickup: "Parcel ready for pickup".into(),
+            approval_title: "An AI assistant asks for your approval".into(),
+            approval_hidden: "Open UwUMail to see what it wants to do.".into(),
+            approval_look: "Look".into(),
+            approval_reject: "Reject".into(),
         }
     }
 }
@@ -253,6 +264,26 @@ impl NotifyPrefs {
         self.delivered = line(delivered, fallback.delivered);
         self.ready_for_pickup = line(ready_for_pickup, fallback.ready_for_pickup);
         self
+    }
+
+    /// The same prefs with the texts of approval requests of AI assistants (an empty one keeps the
+    /// default).
+    pub fn with_approvals(mut self, title: &str, hidden: &str, look: &str, reject: &str) -> Self {
+        let fallback = Self::default();
+        let line = |text: &str, max: usize, fallback: String| {
+            let plain = notification_text(text, max);
+            if plain.is_empty() { fallback } else { plain }
+        };
+        self.approval_title = line(title, MAX_LINE, fallback.approval_title);
+        self.approval_hidden = line(hidden, MAX_LINE, fallback.approval_hidden);
+        self.approval_look = line(look, MAX_NAME, fallback.approval_look);
+        self.approval_reject = line(reject, MAX_NAME, fallback.approval_reject);
+        self
+    }
+
+    /// Whether it is quiet now (quiet hours), whatever the account.
+    pub fn quiet_now(&self) -> bool {
+        self.quiet.is_some() && !self.rings_now("")
     }
 
     /// Whether new mail of `account_id` notifies at `minute` (after midnight) of `weekday`
@@ -370,6 +401,22 @@ pub fn shipment_notification(
     };
     let body = if prefs.show_content { notification_text(&notice.name, MAX_LINE) } else { prefs.hidden.clone() };
     Some((title.clone(), body))
+}
+
+/// The notification of an AI assistant's approval request, as title and text; `None` in quiet
+/// hours. Muting a mailbox silences its mail, not what its assistant waits for. The summary is
+/// the server's sentence ("Claude wants to send a mail to …"), plain and on one line; without
+/// "Show sender and subject" only that something waits.
+pub fn approval_notification(
+    prefs: &NotifyPrefs,
+    notice: &crate::jmap_mcp::ApprovalNotice,
+) -> Option<(String, String)> {
+    if prefs.quiet_now() {
+        return None;
+    }
+    let summary = notification_text(&notice.summary, MAX_LINE);
+    let body = if prefs.show_content && !summary.is_empty() { summary } else { prefs.approval_hidden.clone() };
+    Some((prefs.approval_title.clone(), body))
 }
 
 /// What a mail is for when it carries a sign-in code: a one-time code to type, or a link to open.
@@ -544,6 +591,29 @@ mod tests {
         assert_eq!(cut.chars().count(), MAX_NAME);
         assert!(cut.ends_with('…'));
         assert_eq!(notification_text("\u{202E}\u{200B}", MAX_NAME), "");
+    }
+
+    #[test]
+    fn approval_requests_ring_with_the_servers_sentence() {
+        let notice = crate::jmap_mcp::ApprovalNotice {
+            account_id: "a1".into(),
+            approval_id: "q17".into(),
+            kind: "send".into(),
+            summary: "Claude wants to send a mail to sam@example.net:\n Re: Invoice\u{202E}".into(),
+        };
+        let prefs = NotifyPrefs::default().with_approvals("KI wartet auf dich", "", " Ansehen ", "Ablehnen");
+        assert_eq!(prefs.approval_look, "Ansehen");
+        assert_eq!(prefs.approval_hidden, NotifyPrefs::default().approval_hidden, "empty keeps the default");
+        let (title, body) = approval_notification(&prefs, &notice).unwrap();
+        assert_eq!(title, "KI wartet auf dich");
+        assert_eq!(body, "Claude wants to send a mail to sam@example.net: Re: Invoice");
+        // A muted mailbox still hears its assistant; content stays hidden when asked.
+        let muted = NotifyPrefs::new(false, "", "", "").with_filter(vec!["a1".into()], None);
+        assert_eq!(approval_notification(&muted, &notice).unwrap().1, muted.approval_hidden);
+        // Quiet all day, every day.
+        let quiet =
+            NotifyPrefs::default().with_filter(Vec::new(), QuietHours::parse("00:00", "00:00", &[0, 1, 2, 3, 4, 5, 6]));
+        assert!(approval_notification(&quiet, &notice).is_none());
     }
 
     #[test]

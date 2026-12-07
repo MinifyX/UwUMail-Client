@@ -1520,7 +1520,10 @@ impl Engine {
         if keywords.is_empty() {
             return Ok(());
         }
-        if let Some((bad, _)) = keywords.iter().find(|(k, _)| !validate::is_own_keyword(k)) {
+        // "Not for AI" is the one `$` keyword set by hand (UwUMail-Server docs/jmap-mcp.md).
+        if let Some((bad, _)) =
+            keywords.iter().find(|(k, _)| !validate::is_own_keyword(k) && k != crate::jmap::NOT_FOR_AI)
+        {
             return Err(Error::invalid(format!("\"{bad}\" can't be a label.")));
         }
         let locations = self.inner.store.locations(message_ids)?;
