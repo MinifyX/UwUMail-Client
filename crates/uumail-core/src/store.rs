@@ -315,6 +315,11 @@ CREATE INDEX feed_entries_by_feed ON feed_entries (account_id, feed_id, publishe
 CREATE INDEX feed_entries_unread ON feed_entries (account_id, seen, published_at DESC);
 CREATE INDEX feed_entries_starred ON feed_entries (account_id, starred, published_at DESC);
 
+-- The article's real address, when the feed only carried a wrapper (Google News and friends),
+-- and whether resolving it was already tried, so a failure is not retried on every view.
+ALTER TABLE feed_entries ADD COLUMN resolved_url TEXT;
+ALTER TABLE feed_entries ADD COLUMN resolve_tried INTEGER NOT NULL DEFAULT 0;
+
 CREATE VIRTUAL TABLE feed_entries_fts USING fts5 (title, summary, content);
 "#,
 ];

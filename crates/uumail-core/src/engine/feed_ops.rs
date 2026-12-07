@@ -11,6 +11,10 @@ use crate::feeds::{EntriesQuery, Miniflux, ReadScope};
 use crate::secrets::Secret;
 use crate::store::{FeedAccountRecord, FeedQuery, MarkScope};
 
+/// How many wrapped addresses one list view resolves, so a page of Google News links can't turn
+/// into thirty look-ups at once.
+const RESOLVE_PER_PAGE: usize = 5;
+
 /// How many entries one sync brings in, newest first.
 const SYNC_ENTRIES: usize = 200;
 
@@ -70,6 +74,33 @@ impl Engine {
         self.inner.store.save_feed_entries(&id, &recent)?;
         self.inner.store.recount_feeds(&id)?;
         Ok(json!({ "id": id, "name": name, "baseUrl": base_url }))
+    }
+
+    /// Articles whose address is a wrapper (Google News) get their real address, once, and it is
+    /// kept. Nothing is said when Google won't tell us: the wrapped link still works, it is just
+    /// long.
+    async fn resolve_wrapped_links(&self, account_id: &str, entries: &[crate::store::FeedEntryRecord]) {
+        let ids: Vec<i64> = entries.iter().map(|entry| entry.id).collect();
+        let Ok(candidates) = self.inner.store.feed_entries_to_resolve(account_id, &ids) else { return };
+        let wrapped: Vec<(i64, String)> = candidates
+            .into_iter()
+            .filter(|(_, url)| crate::link_wrappers::is_google_news(url))
+            .take(RESOLVE_PER_PAGE)
+            .collect();
+        if wrapped.is_empty() {
+            return;
+        }
+        let Ok(http) = crate::tls::http_client().map(|builder| builder.build()).map_err(|_| ()) else { return };
+        let http = match http {
+            Ok(client) => client,
+            Err(_) => return,
+        };
+        for (id, url) in wrapped {
+            let resolved = crate::link_wrappers::resolve(&http, &url).await;
+            if let Err(error) = self.inner.store.set_feed_entry_resolved_url(account_id, id, resolved.as_deref()) {
+                tracing::debug!("Couldn't keep the resolved address of {id}: {error}");
+            }
+        }
     }
 
     /// Renames the server in the app: the address stays, the label is the person's.
@@ -188,6 +219,8 @@ impl Engine {
             offset: usize::try_from(id("offset").unwrap_or(0)).unwrap_or(0),
         };
         let entries = self.inner.store.feed_entries(account_id, &query)?;
+        self.resolve_wrapped_links(account_id, &entries).await;
+        let entries = self.inner.store.feed_entries(account_id, &query)?;
         let total = self.inner.store.feed_entries_total(account_id, &query)?;
         Ok(json!({
             "total": total,
@@ -204,6 +237,7 @@ impl Engine {
                 "starred": entry.starred,
                 "seen": entry.seen,
                 "hasBody": entry.content_html.is_some(),
+                "resolvedUrl": entry.resolved_url,
             })).collect::<Vec<_>>(),
         }))
     }
@@ -239,6 +273,7 @@ impl Engine {
             "publishedAt": stored.published_at,
             "readingTime": stored.reading_time,
             "starred": stored.starred,
+            "resolvedUrl": stored.resolved_url,
             "html": content,
         }))
     }

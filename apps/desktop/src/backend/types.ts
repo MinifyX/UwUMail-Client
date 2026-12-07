@@ -1935,6 +1935,8 @@ export interface FeedEntry {
   starred: boolean;
   seen: boolean;
   hasBody: boolean;
+  /** The article's own address, when the feed only carried a wrapper (Google News). */
+  resolvedUrl: string | null;
 }
 
 /** One article, with its body. */

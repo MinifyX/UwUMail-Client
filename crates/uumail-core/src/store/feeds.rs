@@ -62,6 +62,8 @@ pub struct FeedEntryRecord {
     pub seen: bool,
     /// The feed's title, for the list.
     pub feed_title: String,
+    /// The article's own address, when the feed carried a wrapper.
+    pub resolved_url: Option<String>,
 }
 
 /// Which articles the reader asked for.
@@ -285,7 +287,7 @@ impl Store {
     pub fn feed_entries(&self, account_id: &str, query: &FeedQuery) -> Result<Vec<FeedEntryRecord>> {
         let mut sql = String::from(
             "SELECT e.id, e.feed_id, e.title, e.url, e.author, e.published_at, e.summary,
-                    e.content_html, e.reading_time, e.starred, e.seen, IFNULL(f.title, '')
+                    e.content_html, e.reading_time, e.starred, e.seen, IFNULL(f.title, ''), e.resolved_url
              FROM feed_entries e LEFT JOIN feeds f ON f.account_id = e.account_id AND f.id = e.feed_id
              WHERE e.account_id = ?",
         );
@@ -339,6 +341,7 @@ impl Store {
                 starred: row.get(9)?,
                 seen: row.get(10)?,
                 feed_title: row.get(11)?,
+                resolved_url: row.get(12)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
@@ -386,7 +389,7 @@ impl Store {
                 self.conn()
                     .query_row(
                         "SELECT e.id, e.feed_id, e.title, e.url, e.author, e.published_at, e.summary,
-                                e.content_html, e.reading_time, e.starred, e.seen, IFNULL(f.title, '')
+                                e.content_html, e.reading_time, e.starred, e.seen, IFNULL(f.title, ''), e.resolved_url
                          FROM feed_entries e LEFT JOIN feeds f ON f.account_id = e.account_id AND f.id = e.feed_id
                          WHERE e.account_id = ?1 AND e.id = ?2",
                         params![account_id, id],
@@ -404,6 +407,7 @@ impl Store {
                                 starred: row.get(9)?,
                                 seen: row.get(10)?,
                                 feed_title: row.get(11)?,
+                                resolved_url: row.get(12)?,
                             })
                         },
                     )
@@ -524,6 +528,36 @@ impl Store {
         };
         self.sum_categories(&conn, account_id)?;
         Ok(changed)
+    }
+
+    /// Keeps the article's real address, so it is looked up once.
+    pub fn set_feed_entry_resolved_url(&self, account_id: &str, id: i64, url: Option<&str>) -> Result<()> {
+        self.conn().execute(
+            "UPDATE feed_entries SET resolved_url = ?3, resolve_tried = 1 WHERE account_id = ?1 AND id = ?2",
+            params![account_id, id, url],
+        )?;
+        Ok(())
+    }
+
+    /// Articles of one page whose address is still a wrapper, with whether a look-up was tried.
+    pub fn feed_entries_to_resolve(&self, account_id: &str, ids: &[i64]) -> Result<Vec<(i64, String)>> {
+        let mut out = Vec::new();
+        let conn = self.conn();
+        for id in ids {
+            let row: Option<(String, i64)> = conn
+                .query_row(
+                    "SELECT url, resolve_tried FROM feed_entries WHERE account_id = ?1 AND id = ?2",
+                    params![account_id, id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?;
+            if let Some((url, tried)) = row
+                && tried == 0
+            {
+                out.push((*id, url));
+            }
+        }
+        Ok(out)
     }
 
     /// The largest article id this device knows, for the sync cursor.

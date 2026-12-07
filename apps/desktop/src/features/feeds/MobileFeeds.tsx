@@ -214,7 +214,7 @@ export function MobileFeeds({
           </p>
           <button
             type="button"
-            onClick={() => void openExternal(article.url)}
+            onClick={() => void openExternal(article.resolvedUrl ?? article.url)}
             onContextMenu={(event) => {
               event.preventDefault();
               void copyText(article.url).then(
@@ -224,7 +224,7 @@ export function MobileFeeds({
             }}
             className="mt-1 block max-w-full truncate text-left text-[12px] text-pink-ink underline decoration-dotted"
           >
-            {article.url.replace(/^https?:\/\//, "")}
+            {showUrl(article)}
           </button>
           <div
             className="article-body mt-3 text-[15px] leading-[1.7]"
@@ -571,6 +571,11 @@ function Switch({ label, on, onClick }: { label: string; on: boolean; onClick: (
       {label}
     </button>
   );
+}
+
+/** The address to show and open: the article's own when the feed only carried a wrapper. */
+function showUrl(article: { url: string; resolvedUrl: string | null }): string {
+  return (article.resolvedUrl ?? article.url).replace(/^https?:\/\//, "");
 }
 
 function MobileRow({

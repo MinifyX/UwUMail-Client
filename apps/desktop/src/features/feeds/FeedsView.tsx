@@ -215,7 +215,7 @@ export function FeedsView() {
                   <button
                     type="button"
                     title={t("feeds.openOriginal")}
-                    onClick={() => void openExternal(article.url)}
+                    onClick={() => void openExternal(article.resolvedUrl ?? article.url)}
                     onContextMenu={(event) => {
                       event.preventDefault();
                       void copyText(article.url).then(
@@ -225,7 +225,7 @@ export function FeedsView() {
                     }}
                     className="mt-1 block max-w-full truncate text-left text-[12px] text-pink-ink underline decoration-dotted hover:decoration-solid focus-visible:outline-none"
                   >
-                    {article.url.replace(/^https?:\/\//, "")}
+                    {showUrl(article)}
                   </button>
                 )}
               </div>
@@ -329,6 +329,11 @@ function Toggle({ label, on, onClick, title }: { label: string; on: boolean; onC
       {label}
     </button>
   );
+}
+
+/** The address to show and open: the article's own when the feed only carried a wrapper. */
+function showUrl(article: { url: string; resolvedUrl: string | null }): string {
+  return (article.resolvedUrl ?? article.url).replace(/^https?:\/\//, "");
 }
 
 function ArticleRow({
