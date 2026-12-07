@@ -148,6 +148,26 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
                         }
                     }
                 }
+                // An AI assistant waits for a yes: Kotlin shows it with "Look" and "Reject" unless
+                // UwUMail is on screen (where the banner shows it).
+                Ok(EngineEvent::ApprovalsChanged { notices, .. }) => {
+                    let prefs = notify_prefs();
+                    for notice in &notices {
+                        let Some((title, body)) = notify::approval_notification(&prefs, notice) else { continue };
+                        let args = json!({
+                            "accountId": notice.account_id,
+                            "approvalId": notice.approval_id,
+                            "title": title,
+                            "body": body,
+                            "hidden": prefs.approval_hidden,
+                            "look": prefs.approval_look,
+                            "reject": prefs.approval_reject,
+                        });
+                        if let Err(error) = bridge::call("notifyApproval", &args) {
+                            tracing::warn!("Couldn't show the approval notification: {error}");
+                        }
+                    }
+                }
                 // Kotlin registers with the push service again, or decides whether the mail
                 // service still has to stay connected. It only queues that and returns.
                 Ok(EngineEvent::PushChanged { reregister }) => {
@@ -276,6 +296,26 @@ pub(crate) fn handle(method: &str, payload: &str) -> Result<Option<String>> {
             match runtime().block_on(tokio::time::timeout(NOTIFICATION_ACTION_TIMEOUT, work)) {
                 Ok(result) => result?,
                 Err(_) => tracing::warn!("The server took too long for a notification action"),
+            }
+            Ok(None)
+        }
+        // "Reject" on an approval notification: declines it without opening UwUMail. Runs on a
+        // Java thread that keeps the broadcast alive until the server knows.
+        "approvalAction" => {
+            let account_id = payload["accountId"].as_str().unwrap_or_default();
+            let approval_id = payload["approvalId"].as_str().unwrap_or_default();
+            if payload["action"].as_str() != Some("reject") {
+                return Err(Error::invalid("Unknown approval action"));
+            }
+            let engine = engine();
+            match runtime().block_on(tokio::time::timeout(
+                NOTIFICATION_ACTION_TIMEOUT,
+                engine.mcp_decide(account_id, approval_id, false),
+            )) {
+                Ok(result) => {
+                    result?;
+                }
+                Err(_) => tracing::warn!("The server took too long to decline an approval"),
             }
             Ok(None)
         }

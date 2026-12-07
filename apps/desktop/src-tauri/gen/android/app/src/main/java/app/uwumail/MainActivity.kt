@@ -24,6 +24,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 class MainActivity : TauriActivity() {
     companion object {
         const val ACTION_OPEN_MESSAGE = "app.uwumail.OPEN_MESSAGE"
+        const val ACTION_OPEN_APPROVAL = "app.uwumail.OPEN_APPROVAL"
+        const val EXTRA_ACCOUNT_ID = "accountId"
+        const val EXTRA_APPROVAL_ID = "approvalId"
         const val EXTRA_THREAD_ID = "threadId"
         const val EXTRA_MESSAGE_ID = "messageId"
         const val EXTRA_TOKEN = "token"

@@ -35,6 +35,13 @@ object Launch {
                 val messageId = intent.getStringExtra(MainActivity.EXTRA_MESSAGE_ID) ?: return
                 report(JSONObject().put("kind", "open").put("threadId", threadId).put("messageId", messageId))
             }
+            action == MainActivity.ACTION_OPEN_APPROVAL -> {
+                // "Look" or a tap on an approval notification; only UwUMail's own carry the token.
+                if (intent.getStringExtra(MainActivity.EXTRA_TOKEN) != Prefs.launchToken(context)) return
+                val accountId = intent.getStringExtra(MainActivity.EXTRA_ACCOUNT_ID) ?: return
+                val approvalId = intent.getStringExtra(MainActivity.EXTRA_APPROVAL_ID) ?: return
+                report(JSONObject().put("kind", "approval").put("accountId", accountId).put("approvalId", approvalId))
+            }
             action == Intent.ACTION_VIEW && intent.data?.scheme == OAUTH_SCHEME && intent.data?.host == OAUTH_HOST -> {
                 // Only the address counts, no extras. The engine gives it to the sign-in that is waiting,
                 // which checks that it belongs to it; any other link is ignored.

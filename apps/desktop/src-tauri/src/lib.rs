@@ -1098,6 +1098,40 @@ fn verification_codes(
     engine.verification_codes()
 }
 
+/// The approvals AI assistants wait for, and those of the last 7 days, of every mailbox whose
+/// UwUMail server has them (`urn:uwumail:jmap:mcp`); newest first.
+#[tauri::command]
+async fn mcp_approvals(engine: State<'_, Engine>) -> CommandResult<Vec<uwumail_core::jmap_mcp::Approval>> {
+    engine.mcp_approvals().await
+}
+
+/// One approval, read again from its server.
+#[tauri::command]
+async fn mcp_approval(
+    engine: State<'_, Engine>,
+    account_id: String,
+    approval_id: String,
+) -> CommandResult<uwumail_core::jmap_mcp::Approval> {
+    engine.mcp_approval(&account_id, &approval_id).await
+}
+
+/// Approves or declines a pending approval; the answer says what became of it.
+#[tauri::command]
+async fn mcp_decide(
+    engine: State<'_, Engine>,
+    account_id: String,
+    approval_id: String,
+    approve: bool,
+) -> CommandResult<uwumail_core::jmap_mcp::Approval> {
+    engine.mcp_decide(&account_id, &approval_id, approve).await
+}
+
+/// Who wrote a draft when an AI assistant did; null for the person's own.
+#[tauri::command]
+async fn ai_draft(engine: State<'_, Engine>, message_id: String) -> CommandResult<Option<AiDraft>> {
+    engine.ai_draft(&message_id).await
+}
+
 /// The proxy remote pictures, sender pictures and one-click unsubscribes take; empty for none.
 #[tauri::command]
 fn set_privacy_proxy(engine: State<'_, Engine>, proxy: String) -> CommandResult<()> {
@@ -1223,6 +1257,10 @@ fn set_notification_prefs(
     out_for_delivery: Option<String>,
     delivered: Option<String>,
     ready_for_pickup: Option<String>,
+    approval_title: Option<String>,
+    approval_hidden: Option<String>,
+    approval_look: Option<String>,
+    approval_reject: Option<String>,
 ) -> CommandResult<()> {
     let quiet = quiet_hours.as_ref().and_then(uwumail_core::notify::QuietHours::from_value);
     let prefs = uwumail_core::notify::NotifyPrefs::new(show_content, &new_mail, &hidden, &many)
@@ -1238,6 +1276,12 @@ fn set_notification_prefs(
             out_for_delivery.as_deref().unwrap_or_default(),
             delivered.as_deref().unwrap_or_default(),
             ready_for_pickup.as_deref().unwrap_or_default(),
+        )
+        .with_approvals(
+            approval_title.as_deref().unwrap_or_default(),
+            approval_hidden.as_deref().unwrap_or_default(),
+            approval_look.as_deref().unwrap_or_default(),
+            approval_reject.as_deref().unwrap_or_default(),
         );
     platform::set_notification_prefs(prefs)
 }
@@ -1568,6 +1612,10 @@ pub fn run() {
             cancel_image_sizes,
             image_text,
             verification_codes,
+            mcp_approvals,
+            mcp_approval,
+            mcp_decide,
+            ai_draft,
             clear_sender_pictures,
             set_privacy_proxy,
             get_company_domain,

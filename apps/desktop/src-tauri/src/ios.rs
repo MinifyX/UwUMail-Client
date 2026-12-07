@@ -124,6 +124,17 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         }
         return;
     }
+    // An AI assistant waits for a yes. No "Look" and "Reject" buttons (the notification plugin
+    // registers no action types); a tap opens UwUMail, whose banner leads to the approval.
+    if let EngineEvent::ApprovalsChanged { notices, .. } = event {
+        let prefs = crate::notify_prefs::get();
+        for notice in notices {
+            if let Some((title, body)) = notify::approval_notification(&prefs, notice) {
+                let _ = app.notification().builder().title(title).body(body).show();
+            }
+        }
+        return;
+    }
     let EngineEvent::MailReceived { account_id, message_ids } = event else { return };
     // Muted accounts and quiet hours (Settings → Notifications) keep the mail silent. All of
     // UwUMail's notifications on iOS are local ones from here, so this covers them all.

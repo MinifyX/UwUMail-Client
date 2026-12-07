@@ -13,17 +13,24 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.concurrent.thread
 
-/** "Mark as read", "Archive" and "Copy code" on a mail notification. */
+/** "Mark as read", "Archive" and "Copy code" on a mail notification, "Reject" on an approval. */
 class NotificationActionReceiver : BroadcastReceiver() {
     companion object {
         const val EXTRA_ACTION = "action"
         const val EXTRA_MESSAGE_IDS = "messageIds"
         const val EXTRA_CODE = "code"
         const val ACTION_COPY_CODE = "copy-code"
+        const val ACTION_REJECT_APPROVAL = "reject-approval"
+        const val EXTRA_ACCOUNT_ID = "accountId"
+        const val EXTRA_APPROVAL_ID = "approvalId"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.getStringExtra(EXTRA_ACTION) ?: return
+        if (action == ACTION_REJECT_APPROVAL) {
+            rejectApproval(context, intent)
+            return
+        }
         val ids = intent.getStringArrayExtra(EXTRA_MESSAGE_IDS) ?: return
         Notifications.cancel(context, ids)
         if (action == ACTION_COPY_CODE) {
@@ -38,6 +45,24 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 UwuNative.call("notificationAction", payload)
             } catch (error: Exception) {
                 Log.w("UwUMail", "Notification action failed", error)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    /** Declines what an AI assistant asked for, without opening UwUMail. */
+    private fun rejectApproval(context: Context, intent: Intent) {
+        val accountId = intent.getStringExtra(EXTRA_ACCOUNT_ID) ?: return
+        val approvalId = intent.getStringExtra(EXTRA_APPROVAL_ID) ?: return
+        Notifications.cancelApproval(context, accountId, approvalId)
+        val payload = JSONObject().put("action", "reject").put("accountId", accountId).put("approvalId", approvalId).toString()
+        val pending = goAsync()
+        thread(name = "uwumail-approval-action") {
+            try {
+                UwuNative.call("approvalAction", payload)
+            } catch (error: Exception) {
+                Log.w("UwUMail", "Declining the approval failed", error)
             } finally {
                 pending.finish()
             }

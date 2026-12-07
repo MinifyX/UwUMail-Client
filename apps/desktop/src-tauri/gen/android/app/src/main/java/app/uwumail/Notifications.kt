@@ -173,6 +173,72 @@ object Notifications {
         NotificationManagerCompat.from(context).notify(tag, 0, notification)
     }
 
+    private fun approvalTag(accountId: String, approvalId: String) = "approval:$accountId:$approvalId"
+
+    /** "Look" and a tap: opens UwUMail at the approval. */
+    private fun approvalIntent(context: Context, accountId: String, approvalId: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            action = MainActivity.ACTION_OPEN_APPROVAL
+            putExtra(MainActivity.EXTRA_ACCOUNT_ID, accountId)
+            putExtra(MainActivity.EXTRA_APPROVAL_ID, approvalId)
+            putExtra(MainActivity.EXTRA_TOKEN, Prefs.launchToken(context))
+        }
+        val requestCode = approvalTag(accountId, approvalId).hashCode()
+        return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /** "Reject": declines without opening UwUMail. */
+    private fun rejectIntent(context: Context, accountId: String, approvalId: String): PendingIntent {
+        val intent = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = "app.uwumail.NOTIFICATION_${NotificationActionReceiver.ACTION_REJECT_APPROVAL}"
+            putExtra(NotificationActionReceiver.EXTRA_ACTION, NotificationActionReceiver.ACTION_REJECT_APPROVAL)
+            putExtra(NotificationActionReceiver.EXTRA_ACCOUNT_ID, accountId)
+            putExtra(NotificationActionReceiver.EXTRA_APPROVAL_ID, approvalId)
+        }
+        val requestCode = approvalTag(accountId, approvalId).hashCode() + 1
+        return PendingIntent.getBroadcast(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /**
+     * An AI assistant waits for a yes (UwUMail-Server docs/jmap-mcp.md), with "Look" and "Reject".
+     * Title, text and buttons come from Rust (notify::approval_notification); the lock screen
+     * shows only that something waits. Silent while UwUMail is on screen, where the banner shows it.
+     */
+    fun showApproval(context: Context, args: JSONObject) {
+        if (MainActivity.visible || !allowed(context) || Prefs.quietNow(context)) return
+        val accountId = args.getString("accountId")
+        val approvalId = args.getString("approvalId")
+        val title = args.getString("title")
+        val locked = NotificationCompat.Builder(context, CHANNEL_MAIL)
+            .setSmallIcon(R.drawable.ic_stat_nyu)
+            .setColor(PINK)
+            .setContentTitle(title)
+            .setContentText(args.getString("hidden"))
+            .build()
+        val open = approvalIntent(context, accountId, approvalId)
+        val notification = NotificationCompat.Builder(context, CHANNEL_MAIL)
+            .setSmallIcon(R.drawable.ic_stat_nyu)
+            .setColor(PINK)
+            .setContentTitle(title)
+            .setContentText(args.getString("body"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(args.getString("body")))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(locked)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .addAction(0, args.getString("look"), open)
+            .addAction(0, args.getString("reject"), rejectIntent(context, accountId, approvalId))
+            .build()
+        NotificationManagerCompat.from(context).notify(approvalTag(accountId, approvalId), 0, notification)
+    }
+
+    fun cancelApproval(context: Context, accountId: String, approvalId: String) {
+        NotificationManagerCompat.from(context).cancel(approvalTag(accountId, approvalId), 0)
+    }
+
     /**
      * One mail's notification. `reveal` says whether a sign-in code may be in it: null decides by
      * whether the phone is locked right now; a repost (`reveal` set) doesn't alert again.
