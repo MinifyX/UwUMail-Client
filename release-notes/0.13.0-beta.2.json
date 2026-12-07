@@ -1,0 +1,4 @@
+{
+  "de": "- KI-Assistenten auf deinem UwUMail-Server fragen dich, bevor sie Mails senden, löschen oder etwas ändern: ein Hinweis über der Liste zeigt genau, was passieren würde, mit allen Empfängern, dem ganzen Text und den Anhängen\n- Freigeben oder ablehnen mit einem Klick, auf Android auch direkt aus der Benachrichtigung\n- Entwürfe, die ein KI-Assistent geschrieben hat, sagen dir, von wem sie sind\n- Neues Label „Nicht für KI“: Mails damit sieht kein KI-Assistent",
+  "en": "- AI assistants on your UwUMail server ask you before they send, delete or change anything: a banner above the list shows exactly what would happen, with every recipient, the whole text and the attachments\n- Approve or reject with one click, and on Android right from the notification\n- Drafts an AI assistant wrote tell you who wrote them\n- New \"Not for AI\" label: no AI assistant sees mail that has it"
+}

@@ -824,6 +824,54 @@ the app never looks for them itself. Other servers and IMAP have none.
 autofill mechanism (no Android `AutofillService`, no iOS one-time-code
 provider), so the flag is only carried along.
 
+## Approvals of AI assistants
+
+A UwUMail server lets AI assistants (MCP connections) work in the mailbox, but
+asks the person before they send, delete or change anything
+(`urn:uwumail:jmap:mcp`, UwUMail-Server `docs/jmap-mcp.md`). Other servers and
+IMAP have none of this; the app shows nothing for them.
+
+- **Session:** `Session.mcp` is set only when the capability is in the session
+  and in the own account's `accountCapabilities` (never for a shared mailbox);
+  then it goes into every request's `using`. `enabled: false` means the
+  assistants are switched off: approvals are still listed and can be declined,
+  approving is refused.
+- **Engine:** `jmap_mcp` reads `McpApproval/get` and `query` (pending ones and
+  those of the last 7 days) and decides with `McpApproval/set` plus a fresh
+  `get` in one request; `invalidPatch` means it no longer waits. Every text in
+  `details` is cleaned of control and bidi characters and only ever shown as
+  plain text, never as HTML. `engine/mcp_ops.rs` asks all JMAP accounts
+  (`mcp_approvals`, 15 s each), one approval (`mcp_approval`) and decides
+  (`mcp_decide`; a yes syncs the account). Nothing is stored on disk.
+- **Push and notifications:** a sync looks at the approvals at the first sync
+  after start and after a push named `McpApproval`; Web Push subscriptions name
+  `McpApproval` and `McpApprovalRequest` in `types` (with sign-in codes; without
+  them `types` is `null`, which has them anyway). The first look after start
+  only learns what waits; each newer pending approval rings once
+  (`ApprovalsChanged.notices`), as does an `McpApprovalRequest` push. The
+  notification respects quiet hours but not a muted mailbox. Its title is
+  "An AI assistant asks for your approval", its text the server's sentence, or
+  "Open UwUMail to see what it wants to do." when the content is hidden.
+
+| Platform | What the notification does |
+| --- | --- |
+| Android | "Look" opens UwUMail on the approval (`ACTION_OPEN_APPROVAL`, checked with the launch token); "Reject" declines it from `NotificationActionReceiver` without opening the app. The lock screen shows the title only. |
+| macOS, Windows, Linux, iOS | No buttons; clicking opens UwUMail, where the banner above the list leads to the approval. |
+
+- **UI:** `features/approvals`: `useApprovals` (react-query, read again on
+  `approvals:changed`), `ApprovalsBanner` above the mail list while something
+  waits, and `ApprovalsDialog` with the list and one approval: sender, every
+  recipient marked known or not known, subject, the whole text, attachments
+  with name and size; the mails to delete; the vacation reply; the event; the
+  contact notes. "Send" (or "Approve") and "Reject", then what became of it.
+- **AI drafts:** a draft with `$aiDraft` (kept as `$aidraft`) asks the server
+  for its `uwuAiDraft` when it is opened (`ai_draft`): the composer and the
+  reader say "Written by {name}".
+- **Not for AI:** the base label `notForAI` (`$notforai`) comes with
+  `AssistLabel/get`. It is never put on by itself, can't be renamed or deleted,
+  and is offered wherever labels are set by hand. The engine keeps the keyword
+  among a message's own keywords and lets it be set.
+
 ## Installer and updates
 
 `apps/setup` is UwUMail's own installer, the same small Tauri app with Nyu on
