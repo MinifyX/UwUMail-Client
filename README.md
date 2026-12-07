@@ -40,6 +40,25 @@ UUMail 是一个开源邮件客户端，支持任意 IMAP/SMTP 邮箱，也支�
 | <img src="docs/screenshots/ai-assistant.png" width="440" alt="设置、AI 助手：为本机配置服务商与模型" /> | <img src="docs/screenshots/phone-dark.png" width="300" alt="手机深色模式：海报上的日期被读出" /> |
 | AI 助手：为每个功能选择自己的服务商和模型。 | 手机上深色模式：日期来自海报。 |
 
+## 支持的邮箱服务
+
+输入邮箱地址后服务器配置会自动找出来：先问域名自己的 `autoconfig`，再查
+[Thunderbird ISPDB](https://autoconfig.thunderbird.net)、Microsoft Autodiscover、MX 记录与
+RFC 6186 SRV，最后才探测 `imap.` / `smtp.` 这类常见主机名。下面这些服务都已验证：
+
+| 服务 | 地址示例 | 登录方式 | 备注 |
+| --- | --- | --- | --- |
+| iCloud | `@icloud.com`、`@me.com` | **App 专用密码** | Apple 已不接受普通密码；在 Apple ID 页面生成 |
+| Microsoft 365 / Exchange | 公司域名 | **OAuth** | 自建域名由 Autodiscover 识别；企业需管理员同意 |
+| Outlook.com | `@outlook.com`、`@hotmail.com`、`@live.com` | **OAuth**（或 App 密码） | 应用专用密码需账号开启两步验证 |
+| Google / Gmail | `@gmail.com`、`@googlemail.com` | **OAuth**（或 App 密码） | OAuth 需构建时内置 client id，否则用「改用应用专用密码」 |
+| Yahoo | `@yahoo.com`、`@yahoo.co.uk` | **App 密码** | Yahoo 已关闭基本认证 |
+| AOL | `@aol.com` | **App 密码** | 同上 |
+| 网易 | `@163.com`、`@126.com` | **客户端授权码** | 需先在网页端打开 IMAP 服务 |
+| 腾讯 | `@qq.com`、`@foxmail.com` | **授权码** | 同上 |
+| UUMail Server | 自建 | 密码或 JMAP app password | JMAP，含日历、联系人、AI 助手 |
+| 任意其它域名 | — | 密码 | 也支持只提供 JMAP 的服务器 |
+
 ## AI 助手
 
 助手可以写邮件和改写邮件、总结会话、二次判断垃圾邮件、找日程，以及给新邮件打上你自己的标签。
