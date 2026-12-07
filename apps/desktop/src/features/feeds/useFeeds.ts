@@ -102,7 +102,8 @@ export function useFeedActions() {
           };
         },
       );
-      if (change.read && change.ids.length > 0) {
+      // One article is what opening it does; saying "1 article marked read" every time is noise.
+      if (change.read && change.ids.length > 1) {
         toast(translate("feeds.markedRead", { count: change.ids.length }), "success");
       }
       void client.refetchQueries({ queryKey: ["feedTree"], type: "active" });
