@@ -378,7 +378,6 @@ function ArticleRow({
             {showFeed && <span className="max-w-[45%] truncate font-semibold">{entry.feedTitle}</span>}
             {showFeed && <span aria-hidden>·</span>}
             <span className="shrink-0">{ago(entry.publishedAt, language)}</span>
-            {entry.readingTime > 0 && <span className="shrink-0 text-faint">· {entry.readingTime} min</span>}
           </p>
         </button>
         <IconButton

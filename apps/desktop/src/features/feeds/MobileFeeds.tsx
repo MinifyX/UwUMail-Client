@@ -609,10 +609,7 @@ function MobileRow({
             {entry.summary && (
               <p className="mt-1 line-clamp-3 text-[13.5px] leading-snug text-muted">{entry.summary}</p>
             )}
-            <p className="mt-1.5 text-[12px] text-faint">
-              {published(entry.publishedAt, language)}
-              {entry.readingTime > 0 ? ` · ${entry.readingTime} min` : ""}
-            </p>
+            <p className="mt-1.5 text-[12px] text-faint">{published(entry.publishedAt, language)}</p>
           </button>
         </div>
         <IconButton
