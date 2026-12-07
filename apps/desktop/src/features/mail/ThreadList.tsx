@@ -27,6 +27,7 @@ import { WorkspaceSwitch } from "../workspaces/WorkspaceSwitch";
 import { useWorkspaceName } from "../workspaces/workspaces";
 import { codeFor } from "../verification/format";
 import { useVerificationCodes } from "../verification/useVerificationCodes";
+import { ApprovalsBanner } from "../approvals/ApprovalsBanner";
 import { VerificationCodeBar } from "../verification/VerificationCodeBar";
 import { MailSearch, SEARCH_INPUT_ID } from "./MailSearch";
 import { useSelectionActions } from "./selection";
@@ -366,6 +367,7 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
           </div>
         )}
 
+        <ApprovalsBanner className="mt-2" />
         <VerificationCodeBar codes={codes} className="-mx-1 px-1" />
       </header>
 

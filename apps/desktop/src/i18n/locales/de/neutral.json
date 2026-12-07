@@ -2150,7 +2150,12 @@
     "pickerSearch": "Label suchen oder anlegen",
     "pickerEmpty": "Noch keine Labels. Tippe einen Namen, um eins anzulegen.",
     "pickerNone": "Kein Label mit diesem Namen.",
-    "createNamed": "„{{name}}“ anlegen"
+    "createNamed": "„{{name}}“ anlegen",
+    "notForAI": {
+      "name": "Nicht für KI",
+      "description": "KI-Assistenten können Mails mit diesem Label weder lesen noch ändern. Du setzt es von Hand.",
+      "fixed": "Kommt vom Server und lässt sich nicht ändern oder löschen."
+    }
   },
   "shared": {
     "title": "Gemeinsame Postfächer",
@@ -2951,5 +2956,121 @@
       "unarchived": "Aus dem Archiv geholt",
       "exported": "vCard gespeichert"
     }
+  },
+  "approvals": {
+    "title": "Freigaben für KI-Assistenten",
+    "intro": "Ein KI-Assistent, der mit deinem Postfach verbunden ist, wartet auf dein Ja, bevor er etwas sendet, löscht oder ändert. Hier siehst du genau, was passieren würde.",
+    "empty": "Nichts wartet auf deine Freigabe.",
+    "loading": "Wird geladen …",
+    "waiting": "Wartet auf dich",
+    "earlier": "Letzte 7 Tage",
+    "backToList": "Alle Freigaben",
+    "askedBy": "{{name}} hat gefragt · {{date}}",
+    "expires": "Verfällt {{date}}, wenn du nicht entscheidest.",
+    "banner": {
+      "title_one": "Ein KI-Assistent wartet auf deine Freigabe",
+      "title_other": "{{count}} Freigaben warten auf dich",
+      "many": "Sieh dir an, was die KI-Assistenten tun möchten.",
+      "open": "Ansehen"
+    },
+    "status": {
+      "pending": "Wartet",
+      "approved": "Erledigt",
+      "declined": "Abgelehnt",
+      "expired": "Verfallen",
+      "changed": "Geändert",
+      "failed": "Fehlgeschlagen"
+    },
+    "kind": {
+      "send": "Mail senden",
+      "delete": "Mails löschen",
+      "emptyTrash": "Papierkorb leeren",
+      "vacation": "Abwesenheitsnotiz ändern",
+      "invite": "Einladung senden",
+      "respond": "Einladung beantworten",
+      "cancel": "Termin absagen",
+      "prmDelete": "Kontaktnotizen löschen"
+    },
+    "person": {
+      "known": "Bekannt",
+      "unknown": "Nicht bekannt"
+    },
+    "field": {
+      "from": "Von",
+      "sendAs": "Gesendet als",
+      "to": "An",
+      "cc": "Cc",
+      "bcc": "Bcc",
+      "subject": "Betreff",
+      "text": "Text",
+      "attachments": "Anhänge",
+      "emails_one": "{{count}} Mail",
+      "emails_other": "{{count}} Mails",
+      "trash": "Papierkorb",
+      "vacation": "Abwesenheitsnotiz",
+      "period": "Wann",
+      "event": "Termin",
+      "when": "Beginn",
+      "answer": "Antwort",
+      "attendees": "Teilnehmende",
+      "note": "Notiz",
+      "entries_one": "{{count}} Eintrag",
+      "entries_other": "{{count}} Einträge"
+    },
+    "sendAs": {
+      "self": "Deine Adresse",
+      "shared": "Ein geteiltes Postfach",
+      "alias": "Ein Alias",
+      "masked": "Eine maskierte Adresse"
+    },
+    "noSubject": "(Kein Betreff)",
+    "noTitle": "(Kein Titel)",
+    "unnamedFile": "Datei ohne Namen",
+    "textCut": "Der Text ist zu lang, um ihn hier ganz zu zeigen. Sieh dir den Entwurf an, bevor du ihn sendest.",
+    "emptyTrash_one": "Löscht {{count}} Mail im Papierkorb endgültig.",
+    "emptyTrash_other": "Löscht {{count}} Mails im Papierkorb endgültig.",
+    "vacation": {
+      "on": "Einschalten",
+      "off": "Ausschalten",
+      "period": "Von {{from}} bis {{to}}",
+      "always": "Ab jetzt, bis sie ausgeschaltet wird"
+    },
+    "participation": {
+      "accepted": "Zusagen",
+      "declined": "Absagen",
+      "tentative": "Vielleicht"
+    },
+    "result": {
+      "approved": {
+        "send": "Gesendet.",
+        "other": "Erledigt."
+      },
+      "pending": "Wartet noch.",
+      "declined": "Abgelehnt. Es ist nichts passiert.",
+      "expired": "Zu spät: Die Anfrage ist verfallen. Es ist nichts passiert.",
+      "changed": "Es hat sich geändert, nachdem der Assistent gefragt hat. Darum ist nichts passiert. Der Assistent kann neu fragen.",
+      "failed": "Das hat nicht geklappt.",
+      "failedWhy": "Das hat nicht geklappt ({{reason}})."
+    },
+    "error": {
+      "gone": "Diese Freigabe gibt es nicht mehr.",
+      "notWaiting": "Diese Freigabe wartet nicht mehr.",
+      "off": "KI-Assistenten sind für dieses Postfach ausgeschaltet.",
+      "failed": "Der Server ist nicht erreichbar. Versuch es noch mal."
+    },
+    "reject": "Ablehnen",
+    "send": "Senden",
+    "approve": "Freigeben",
+    "notification": {
+      "title": "Ein KI-Assistent bittet um deine Freigabe",
+      "hidden": "Öffne UwUMail, um zu sehen, was er tun möchte.",
+      "look": "Ansehen",
+      "reject": "Ablehnen"
+    }
+  },
+  "aiDraft": {
+    "writtenBy": "Geschrieben von {{name}}",
+    "writtenByUnknown": "Geschrieben von einem KI-Assistenten",
+    "check": "Lies ihn, bevor du ihn sendest. Sobald du ihn änderst, ist es deiner."
   }
 }

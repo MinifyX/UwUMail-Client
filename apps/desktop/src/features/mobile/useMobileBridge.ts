@@ -71,6 +71,11 @@ export function useMobileBridge() {
       const action = await mobile.takeLaunchAction();
       if (!action) return;
       const ui = useUi.getState();
+      if (action.kind === "approval") {
+        ui.setFolderDrawerOpen(false);
+        ui.openApprovals({ accountId: action.accountId, approvalId: action.approvalId });
+        return;
+      }
       if (action.kind === "open") {
         ui.setFolderDrawerOpen(false);
         ui.selectThread(action.threadId);

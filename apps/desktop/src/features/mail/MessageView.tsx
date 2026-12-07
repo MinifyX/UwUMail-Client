@@ -41,6 +41,7 @@ import {
 } from "./MessageBody";
 import { useMailDates } from "../dates/useMailDates";
 import { ShipmentChip } from "../shipments/ShipmentChip";
+import { AiDraftChip } from "../approvals/AiDraftNote";
 
 interface AppearanceToggleProps {
   message: Message;
@@ -300,6 +301,7 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
                   <span className="rounded-full bg-danger-tint px-2 py-0.5 text-[12px] font-bold text-danger-ink">
                     {t("reader.draft")}
                   </span>
+                  <AiDraftChip message={message} />
                   <Button size="sm" icon={ICONS.compose} onClick={() => void openDraftMessage(message.id)}>
                     {t("reader.continueDraft")}
                   </Button>

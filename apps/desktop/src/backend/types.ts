@@ -170,7 +170,8 @@ export interface ThreadSummary {
   /** Somewhere in the conversation is an unsent draft. */
   hasDraft: boolean;
   /**
-   * The own keywords of its messages (lower case, without the `$` system ones), e.g. the labels
+   * The own keywords of its messages (lower case, without the `$` system ones except `$notforai` and
+   * `$aidraft`), e.g. the labels
    * the AI assistant set. Missing where the engine keeps none.
    */
   keywords?: string[];
@@ -236,7 +237,7 @@ export interface Message {
   hasRemoteContent: boolean;
   attachments: Attachment[];
   unsubscribe?: Unsubscribe;
-  /** Its own keywords (lower case, without the `$` system ones), e.g. AI assistant labels. */
+  /** Its own keywords (lower case, without `$` system ones except `$notforai` and `$aidraft`), e.g. labels. */
   keywords?: string[];
 }
 
@@ -369,6 +370,8 @@ export interface DraftContent {
   /** The local id of the message it answers, if that is still around. */
   inReplyTo: string | null;
   attachments: OutgoingAttachment[];
+  /** An AI assistant wrote it; null or missing for the person's own. */
+  aiDraft?: AiDraft | null;
 }
 
 /** A locally available attachment file. `url` works in <img>, <video> and fetch. */
@@ -1025,6 +1028,8 @@ export type BackendEvent =
   | { type: "assist:changed"; accountId?: string | null }
   /** Parcels changed, here, on the server or found in new mail; `notices` already rang where the shell rings. */
   | { type: "shipments:changed"; notices?: ShipmentNotice[] }
+  /** Approvals AI assistants wait for changed; `notices` already rang where the shell rings. */
+  | { type: "approvals:changed"; accountId: string; notices?: McpApprovalNotice[] }
   | ({ type: "update:ready" } & UpdateInfo);
 
 /** What the server found out about one remote picture of a mail, see `Backend.imageSizes`. */
@@ -1626,7 +1631,18 @@ export interface AssistLabel {
   examples: number;
   /** The person's own description a base label replaced when it adopted their label; null for none. */
   previousDescription: string | null;
+  /**
+   * The base label "Not for AI" (`notForAI`, keyword `$notforai`): mail with it, and its whole
+   * conversation, is hidden from every AI assistant. It can't be renamed or deleted and is never
+   * put on by itself.
+   */
+  notForAI?: boolean;
 }
+
+/** The keyword of the "Not for AI" label (UwUMail-Server docs/jmap-mcp.md). */
+export const NOT_FOR_AI_KEYWORD = "$notforai";
+/** The keyword of a draft an AI assistant wrote (lower case, as the engine keeps keywords). */
+export const AI_DRAFT_KEYWORD = "$aidraft";
 
 export interface AssistLabelInput {
   name: string;
@@ -1899,6 +1915,89 @@ export interface VerificationCode {
   autofill: boolean;
   /** When it stops working (ISO 8601). */
   expiresAt: string;
+}
+
+/** What an AI assistant connected over MCP may ask for (UwUMail-Server docs/jmap-mcp.md). */
+export type McpApprovalKind =
+  "send" | "delete" | "emptyTrash" | "vacation" | "invite" | "respond" | "cancel" | "prmDelete";
+export type McpApprovalStatus = "pending" | "approved" | "declined" | "expired" | "changed" | "failed";
+
+/** A sender, recipient or attendee of an approval; `known`: in the contacts or written to before. */
+export interface McpPerson {
+  name: string | null;
+  email: string;
+  known: boolean | null;
+}
+
+/**
+ * Exactly what will happen, by the approval's kind (only that kind's fields are filled). All text
+ * was written by others or by the assistant: shown as plain text, never as HTML.
+ */
+export interface McpApprovalDetails {
+  // send
+  emailId: string | null;
+  from: McpPerson | null;
+  sendAs: "self" | "shared" | "alias" | "masked" | null;
+  to: McpPerson[];
+  cc: McpPerson[];
+  bcc: McpPerson[];
+  /** The mail's subject, or the vacation reply's. */
+  subject: string | null;
+  /** The whole text of the mail. */
+  text: string | null;
+  /** The text was longer than the app keeps and is cut. */
+  textCut: boolean;
+  attachments: { name: string; type: string; size: number }[];
+  // delete, emptyTrash
+  emails: { id: string; from: McpPerson | null; subject: string; receivedAt: string | null }[];
+  count: number | null;
+  // vacation
+  isEnabled: boolean | null;
+  fromDate: string | null;
+  toDate: string | null;
+  textBody: string | null;
+  // invite, respond, cancel
+  title: string | null;
+  start: string | null;
+  duration: string | null;
+  attendees: McpPerson[];
+  participation: "accepted" | "declined" | "tentative" | null;
+  note: string | null;
+  // prmDelete
+  entries: { id: string; kind: string; contactName: string; title: string; text: string }[];
+}
+
+/** An action an AI assistant asked for and waits for the person's yes (`McpApproval`). */
+export interface McpApproval {
+  id: string;
+  /** The app's mailbox it belongs to. */
+  accountId: string;
+  connectionId: string;
+  /** The assistant's connection, e.g. "Claude". */
+  connectionName: string;
+  kind: McpApprovalKind;
+  status: McpApprovalStatus;
+  /** One sentence in the person's language, from the server. */
+  summary: string;
+  details: McpApprovalDetails;
+  createdAt: string;
+  expiresAt: string;
+  decidedAt: string | null;
+  /** Why it failed (`approval_changed`, `quota`, …). */
+  outcome: string | null;
+}
+
+/** A new approval request that rang where the shell rings. */
+export interface McpApprovalNotice {
+  accountId: string;
+  approvalId: string;
+  kind: string;
+  summary: string;
+}
+
+/** Who wrote a draft an AI assistant wrote (`$aiDraft`); `connectionName` null when not known. */
+export interface AiDraft {
+  connectionName: string | null;
 }
 
 export type ShipmentCarrier =

@@ -1,5 +1,7 @@
 import type {
   VerificationCode,
+  AiDraft,
+  McpApproval,
   AiConsent,
   AiDestination,
   AiDestinationState,
@@ -561,6 +563,17 @@ export interface Backend {
    */
   verificationCodes(): Promise<VerificationCode[]>;
   /**
+   * The approvals AI assistants wait for, and those of the last 7 days, of every mailbox whose
+   * UwUMail server has them (`urn:uwumail:jmap:mcp`), newest first. Empty everywhere else.
+   */
+  mcpApprovals(): Promise<McpApproval[]>;
+  /** One approval, read again from its server. */
+  mcpApproval(accountId: string, approvalId: string): Promise<McpApproval>;
+  /** Approves (sends, deletes, …) or declines a pending approval; says what became of it. */
+  decideMcpApproval(accountId: string, approvalId: string, approve: boolean): Promise<McpApproval>;
+  /** Who wrote a draft, when an AI assistant did (`$aiDraft`); null for the person's own. */
+  aiDraft(messageId: string): Promise<AiDraft | null>;
+  /**
    * Per feature whether the AI assistant can do it now for this mailbox: its UwUMail server's
    * (`urn:uwumail:jmap:assist`) or the providers set up on this device. Null without an assistant,
    * and everything about it stays hidden.
@@ -700,6 +713,11 @@ export interface Backend {
     outForDelivery?: string;
     delivered?: string;
     readyForPickup?: string;
+    /** An AI assistant's approval request: title, text without content, and the buttons. */
+    approvalTitle?: string;
+    approvalHidden?: string;
+    approvalLook?: string;
+    approvalReject?: string;
   }): Promise<void>;
   /** The mailto: link UwUMail was opened with, handed out once. */
   takeMailto(): Promise<MailtoDraft | null>;
