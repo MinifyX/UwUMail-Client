@@ -2033,7 +2033,8 @@
         "revokeLabel": "Für {{name}} widerrufen",
         "revoked": "Widerrufen. Zu {{name}} geht nichts mehr."
       }
-    }
+    },
+    "noAccount": "Der Assistent arbeitet pro Konto. Füge zuerst ein Postfach (oder einen Miniflux-Server) hinzu, dann lässt sich hier ein Anbieter wählen."
   },
   "labels": {
     "title": "Labels",

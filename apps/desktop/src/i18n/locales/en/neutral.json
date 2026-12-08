@@ -2033,7 +2033,8 @@
         "revokeLabel": "Revoke for {{name}}",
         "revoked": "Revoked. Nothing more goes to {{name}}."
       }
-    }
+    },
+    "noAccount": "The assistant works per account. Add a mailbox (or a Miniflux server) first, then its provider can be chosen here."
   },
   "labels": {
     "title": "Labels",

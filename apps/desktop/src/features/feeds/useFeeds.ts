@@ -18,7 +18,9 @@ export function useFeedTree(accountId: string | undefined) {
     queryKey: queryKeys.feedTree(accountId ?? ""),
     queryFn: () => backend().feedTree(accountId ?? ""),
     enabled: Boolean(accountId),
-    staleTime: 30_000,
+    // The tree only changes when something is marked; a minute of reuse saves a round trip on
+    // every view switch.
+    staleTime: 60_000,
   });
 }
 

@@ -544,24 +544,36 @@ impl Store {
         Ok(changed)
     }
 
-    /// Feeds whose favicon is still unknown, with the id Miniflux knows it by.
-    pub fn feed_icons_missing(&self, account_id: &str, limit: usize) -> Result<Vec<(i64, i64)>> {
+    /// Feeds whose favicon should be looked at: never fetched, or fetched longer ago than
+    /// `max_age_seconds`. Icons still missing come first, so a fresh list fills up in one sync.
+    pub fn feed_icons_due(&self, account_id: &str, max_age_seconds: i64) -> Result<Vec<(i64, i64)>> {
+        let now = chrono::Utc::now().timestamp();
         let conn = self.conn();
         let mut statement = conn.prepare(
             "SELECT id, icon_id FROM feeds
-             WHERE account_id = ?1 AND icon_id IS NOT NULL AND icon IS NULL LIMIT ?2",
+             WHERE account_id = ?1 AND icon_id IS NOT NULL
+               AND (icon_checked_at IS NULL OR icon_checked_at < ?2)
+             ORDER BY (icon IS NULL) DESC, unread DESC",
         )?;
-        let rows = statement
-            .query_map(params![account_id, i64::try_from(limit).unwrap_or(20)], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let rows =
+            statement.query_map(params![account_id, now - max_age_seconds], |row| Ok((row.get(0)?, row.get(1)?)))?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
     }
 
-    /// Stores a feed's favicon; `None` marks it as having none, so it isn't asked for again.
+    /// Stores a feed's favicon and when it was fetched; `None` keeps the old icon (the server has
+    /// none to offer right now) but still marks the check.
     pub fn set_feed_icon(&self, account_id: &str, feed_id: i64, icon: Option<&[u8]>) -> Result<()> {
-        self.conn().execute(
-            "UPDATE feeds SET icon = ?3 WHERE account_id = ?1 AND id = ?2",
-            params![account_id, feed_id, icon],
-        )?;
+        let now = chrono::Utc::now().timestamp();
+        match icon {
+            Some(bytes) => self.conn().execute(
+                "UPDATE feeds SET icon = ?3, icon_checked_at = ?4 WHERE account_id = ?1 AND id = ?2",
+                params![account_id, feed_id, bytes, now],
+            )?,
+            None => self.conn().execute(
+                "UPDATE feeds SET icon_checked_at = ?3 WHERE account_id = ?1 AND id = ?2",
+                params![account_id, feed_id, now],
+            )?,
+        };
         Ok(())
     }
 

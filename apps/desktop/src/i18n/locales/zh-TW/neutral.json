@@ -2033,7 +2033,8 @@
         "revokeLabel": "撤回 {{name}} 的授权",
         "revoked": "已撤回。之后不会再向 {{name}} 发送任何内容。"
       }
-    }
+    },
+    "noAccount": "AI 助手按帳號生效。請先新增一個信箱（或 Miniflux 伺服器），再在這裡為它選擇服務商。"
   },
   "labels": {
     "title": "标签",

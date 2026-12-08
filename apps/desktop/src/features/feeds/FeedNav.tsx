@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { Icon, ICONS, type IconProps } from "@uwusuite/design";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useT } from "@/i18n";
 import { useUi } from "@/state/ui";
 import { useFeedAccount, useFeedActions, useFeedTree } from "./useFeeds";
@@ -215,6 +216,16 @@ export function FeedNav() {
                   select({ kind: "category", id: category.id, title: category.title });
                   if (isClosed) toggle(category.id);
                 }}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setMenu({
+                    x: event.clientX,
+                    y: event.clientY,
+                    categoryId: category.id,
+                    label: t("feeds.markCategoryRead"),
+                    count: category.unread,
+                  });
+                }}
                 trailing={
                   <button
                     type="button"
@@ -273,38 +284,43 @@ export function FeedNav() {
           }}
         />
       ))}
-      {menu && (
-        <>
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setMenu(null)}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              setMenu(null);
-            }}
-          />
-          <div
-            className="fixed z-50 min-w-[220px] rounded-xl border border-hairline bg-surface p-1 shadow-float"
-            style={{ left: Math.min(menu.x, window.innerWidth - 240), top: Math.min(menu.y, window.innerHeight - 80) }}
-            role="menu"
-          >
-            <button
-              type="button"
-              role="menuitem"
-              className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-[13px] hover:bg-pink-tint focus-visible:outline-none"
-              onClick={() => {
+      {menu &&
+        createPortal(
+          <>
+            <div
+              className="fixed inset-0 z-40"
+              onClick={() => setMenu(null)}
+              onContextMenu={(event) => {
+                event.preventDefault();
                 setMenu(null);
-                if (menu.count === 0) return;
-                if (!window.confirm(t("feeds.markAllConfirm", { count: menu.count, view: menu.label }))) return;
-                markAll.mutate({ accountId: account.id, feedId: menu.feedId, categoryId: menu.categoryId });
               }}
+            />
+            <div
+              className="fixed z-50 min-w-[220px] rounded-xl border border-hairline bg-surface p-1 shadow-float"
+              style={{
+                left: Math.min(menu.x, window.innerWidth - 240),
+                top: Math.min(menu.y, window.innerHeight - 80),
+              }}
+              role="menu"
             >
-              <Icon icon={ICONS.done} size="sm" className="text-muted" />
-              {menu.label}
-            </button>
-          </div>
-        </>
-      )}
+              <button
+                type="button"
+                role="menuitem"
+                className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-[13px] hover:bg-pink-tint focus-visible:outline-none"
+                onClick={() => {
+                  setMenu(null);
+                  if (menu.count === 0) return;
+                  if (!window.confirm(t("feeds.markAllConfirm", { count: menu.count, view: menu.label }))) return;
+                  markAll.mutate({ accountId: account.id, feedId: menu.feedId, categoryId: menu.categoryId });
+                }}
+              >
+                <Icon icon={ICONS.done} size="sm" className="text-muted" />
+                {menu.label}
+              </button>
+            </div>
+          </>,
+          document.body,
+        )}
     </section>
   );
 }

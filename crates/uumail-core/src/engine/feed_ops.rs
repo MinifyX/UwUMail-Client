@@ -15,8 +15,8 @@ use crate::store::{FeedAccountRecord, FeedQuery, MarkScope};
 /// into thirty look-ups at once.
 const RESOLVE_PER_PAGE: usize = 5;
 
-/// How many favicons one sync fetches; the rest come with the next one.
-const ICONS_PER_SYNC: usize = 20;
+/// How long a favicon is trusted before it is looked at again.
+const ICON_MAX_AGE: i64 = 6 * 60 * 60;
 
 /// How many entries one sync brings in, newest first.
 const SYNC_ENTRIES: usize = 200;
@@ -82,8 +82,8 @@ impl Engine {
     /// Fetches the favicons Miniflux knows and keeps them, a few per sync: the list shows them
     /// without a request per row, and a feed without one isn't asked again.
     async fn fetch_feed_icons(&self, account_id: &str, client: &Miniflux) {
-        let Ok(missing) = self.inner.store.feed_icons_missing(account_id, ICONS_PER_SYNC) else { return };
-        for (feed_id, icon_id) in missing {
+        let Ok(due) = self.inner.store.feed_icons_due(account_id, ICON_MAX_AGE) else { return };
+        for (feed_id, icon_id) in due {
             match client.icon(icon_id).await {
                 Ok(icon) => {
                     if let Err(error) = self.inner.store.set_feed_icon(account_id, feed_id, icon.as_deref()) {
@@ -172,7 +172,7 @@ impl Engine {
                     "iconId": feed.icon_id,
                     "error": feed.error,
                     "unread": feed.unread,
-                    "icon": feed.icon.map(|bytes| format!("data:image/png;base64,{}", base64(&bytes))),
+                    "icon": feed.icon.map(|bytes| data_url(&bytes)),
                 })
             })
             .collect::<Vec<_>>();
@@ -240,8 +240,6 @@ impl Engine {
             offset: usize::try_from(id("offset").unwrap_or(0)).unwrap_or(0),
         };
         let entries = self.inner.store.feed_entries(account_id, &query)?;
-        self.resolve_wrapped_links(account_id, &entries).await;
-        let entries = self.inner.store.feed_entries(account_id, &query)?;
         let total = self.inner.store.feed_entries_total(account_id, &query)?;
         Ok(json!({
             "total": total,
@@ -265,11 +263,19 @@ impl Engine {
 
     /// One article with its body, fetched from the server the first time and kept after that.
     pub async fn feed_open(&self, account_id: &str, entry_id: i64) -> Result<Value> {
-        let stored = self
+        let mut stored = self
             .inner
             .store
             .feed_entry(account_id, entry_id)?
             .ok_or_else(|| Error::not_found("This article is no longer kept here."))?;
+        // The article's own address, worked out here rather than while the list loads: one
+        // look-up costs seconds, and a page of Google News links must not wait for five of them.
+        if stored.resolved_url.is_none() {
+            self.resolve_wrapped_links(account_id, std::slice::from_ref(&stored)).await;
+            if let Ok(Some(fresh)) = self.inner.store.feed_entry(account_id, entry_id) {
+                stored = fresh;
+            }
+        }
         let mut content = stored.content_html.clone();
         if content.is_none() {
             let client = self.feed_client(account_id).await?;
@@ -463,6 +469,25 @@ impl Engine {
         };
         Miniflux::new(&account.base_url, api_key)
     }
+}
+
+/// A data URL for an icon, with the type the bytes really are: Miniflux hands out PNG and ICO
+/// (and occasionally SVG), and calling an ICO "png" makes every browser refuse to draw it.
+fn data_url(bytes: &[u8]) -> String {
+    let mime = if bytes.starts_with(b"\x89PNG") {
+        "image/png"
+    } else if bytes.starts_with(b"\x00\x00\x01\x00") {
+        "image/x-icon"
+    } else if bytes.starts_with(b"\xff\xd8\xff") {
+        "image/jpeg"
+    } else if bytes.starts_with(b"GIF8") {
+        "image/gif"
+    } else if bytes.starts_with(b"<svg") || bytes.windows(4).any(|w| w == b"<svg") {
+        "image/svg+xml"
+    } else {
+        "image/png"
+    };
+    format!("data:{mime};base64,{}", base64(bytes))
 }
 
 /// Base64 for the icon data URLs (small PNGs, no dependency needed).

@@ -329,6 +329,10 @@ ALTER TABLE feed_entries ADD COLUMN resolve_tried INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE feeds ADD COLUMN icon BLOB;
 CREATE INDEX IF NOT EXISTS feed_entries_page ON feed_entries (account_id, feed_id, seen, published_at DESC);
 "#,
+    r#"
+-- When a feed's favicon was last looked at: the list asks again after six hours, not on every sync.
+ALTER TABLE feeds ADD COLUMN icon_checked_at INTEGER;
+"#,
 ];
 
 /// What this device remembers about one calendar.

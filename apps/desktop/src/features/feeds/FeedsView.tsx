@@ -265,7 +265,7 @@ export function FeedsView() {
                 icon={ICONS.favorite}
                 size="sm"
                 label={article?.starred ? t("feeds.unstar") : t("feeds.star")}
-                className={article?.starred ? "text-amber-400" : "text-muted"}
+                className={article?.starred ? "text-account-amber" : "text-muted"}
                 onClick={() =>
                   article && mark.mutate({ accountId: account.id, ids: [article.id], starred: !article.starred })
                 }
@@ -404,7 +404,7 @@ function ArticleRow({
           icon={ICONS.favorite}
           size="sm"
           label={entry.starred ? t("feeds.unstar") : t("feeds.star")}
-          className={entry.starred ? "text-amber-400" : "text-muted"}
+          className={entry.starred ? "text-account-amber" : "text-muted"}
           onClick={onStar}
         />
       </div>

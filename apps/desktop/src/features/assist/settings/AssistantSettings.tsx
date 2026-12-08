@@ -41,7 +41,14 @@ export function AssistantSettings() {
   const { t } = useT();
   const { data: scopes = [] } = useAssistScopes();
   const { data: accounts = [] } = useAccounts();
-  if (scopes.length === 0) return null;
+  // Any account counts — a Miniflux one too — so this only shows while nothing is set up at all.
+  if (scopes.length === 0) {
+    return (
+      <p className="rounded-2xl border border-hairline bg-surface px-4 py-3 text-[13px] text-muted">
+        {t("assist.noAccount")}
+      </p>
+    );
+  }
   const nameOf = (scope: AssistScope) =>
     scope.kind === "device"
       ? t("assist.settings.device")
