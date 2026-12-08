@@ -50,13 +50,13 @@ afterEach(cleanup);
 describe("approvals of AI assistants", () => {
   it("shows a banner while some wait, and the list behind it", async () => {
     show();
-    const banner = await screen.findByText("2 approvals wait for you");
+    const banner = await screen.findByText("3 approvals wait for you");
     fireEvent.click(banner);
     expect(useUi.getState().approvalsOpen).toBe(true);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Waiting for you")).toBeTruthy();
     expect(within(dialog).getByText("Last 7 days")).toBeTruthy();
-    expect(dialog.querySelectorAll("[data-approval]")).toHaveLength(3);
+    expect(dialog.querySelectorAll("[data-approval]")).toHaveLength(4);
   });
 
   it("shows no banner when nothing waits", async () => {
@@ -112,6 +112,86 @@ describe("approvals of AI assistants", () => {
     await within(dialog).findByText("Too late: the request expired. Nothing happened.");
     expect(within(dialog).queryByRole("button", { name: "Approve" })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Reject" })).toBeNull();
+  });
+
+  it("shows every change of an event as plain text", async () => {
+    show();
+    act(() => useUi.getState().openApprovals({ accountId: "acc-private", approvalId: "q15" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("Changes");
+    const changes = dialog.querySelector("[data-approval-changes]")!;
+    const items = [...changes.querySelectorAll("li")].map((item) => item.textContent);
+    expect(items).toEqual([
+      'locations: {"l1":{"name":"Raum 2"}} → {"l1":{"name":"Raum 4"}}',
+      'description: (none) → <a href="https://pay.example">Hier bezahlen</a>',
+    ]);
+    // The markup stays text: no link, no element.
+    expect(changes.querySelector("a")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(dialog.querySelector("[data-approval-only-reject]")).toBeNull();
+  });
+
+  it("offers only reject when the changes of an event can't all be shown", async () => {
+    const base = approvals.get("acc-private", "q15");
+    fake.mcpApproval.mockResolvedValueOnce({ ...base, details: { ...base.details, changesCut: true } });
+    show();
+    act(() => useUi.getState().openApprovals({ accountId: "acc-private", approvalId: "q15" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/Not every change of this event can be shown here/);
+    expect(within(dialog).queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Reject" })).toBeTruthy();
+  });
+
+  it("offers only reject when a list shows less than would happen", async () => {
+    const base = approvals.get("acc-private", "q17");
+    fake.mcpApproval.mockResolvedValueOnce({ ...base, details: { ...base.details, listsCut: true } });
+    show();
+    act(() => useUi.getState().openApprovals({ accountId: "acc-private", approvalId: "q17" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/Not everything this would do can be shown here/);
+    expect(within(dialog).queryByRole("button", { name: "Send" })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reject" }));
+    await within(dialog).findByText("Rejected. Nothing happened.");
+    expect(fake.decideMcpApproval).toHaveBeenCalledWith("acc-private", "q17", false);
+  });
+
+  it("shows switching the vacation reply off", async () => {
+    const base = approvals.get("acc-private", "q11");
+    const off: McpApproval = {
+      ...base,
+      id: "q20",
+      kind: "vacationOff",
+      status: "pending",
+      summary: "",
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+      details: { ...base.details, isEnabled: false },
+    };
+    fake.mcpApprovals.mockResolvedValue([off]);
+    fake.mcpApproval.mockResolvedValueOnce(off);
+    show();
+    expect(await screen.findByText("An AI assistant waits for your approval")).toBeTruthy();
+    act(() => useUi.getState().openApprovals({ accountId: "acc-private", approvalId: "q20" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("The vacation reply will be switched off.");
+    expect(within(dialog).getByText("Switch the vacation reply off")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Approve" })).toBeTruthy();
+    fake.mcpApprovals.mockImplementation(async () => approvals.list());
+  });
+
+  it("says why it failed when the assistant may no longer do it", async () => {
+    const failed: McpApproval = {
+      ...approvals.get("acc-private", "q16"),
+      status: "failed",
+      outcome: "scope_removed",
+    };
+    fake.mcpApproval.mockResolvedValueOnce(failed);
+    show();
+    act(() => useUi.getState().openApprovals({ accountId: "acc-private", approvalId: "q16" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(
+      "Nothing happened: the assistant may no longer do this, or it is switched off for this mailbox.",
+    );
+    expect(within(dialog).queryByText(/scope_removed/)).toBeNull();
   });
 
   it("reads durations", () => {

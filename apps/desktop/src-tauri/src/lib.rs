@@ -1112,6 +1112,7 @@ async fn mcp_approval(
     account_id: String,
     approval_id: String,
 ) -> CommandResult<uwumail_core::jmap_mcp::Approval> {
+    uwumail_core::jmap_mcp::check_id(&approval_id)?;
     engine.mcp_approval(&account_id, &approval_id).await
 }
 
@@ -1123,6 +1124,7 @@ async fn mcp_decide(
     approval_id: String,
     approve: bool,
 ) -> CommandResult<uwumail_core::jmap_mcp::Approval> {
+    uwumail_core::jmap_mcp::check_id(&approval_id)?;
     engine.mcp_decide(&account_id, &approval_id, approve).await
 }
 

@@ -20,6 +20,8 @@ import {
   labelReason,
 } from "./labels";
 import { translate } from "@/i18n";
+import { AssistError } from "@/backend/backend";
+import { assistErrorText } from "./useAssist";
 import {
   emptyProviderForm,
   insecureUrl,
@@ -477,5 +479,14 @@ describe("labelReason", () => {
     expect(reason("ai", {})).toBe("Fallback.");
     expect(reason("somethingNew", { x: 1 })).toBe("Fallback.");
     expect(reason("invoice", {})).toBe("Fallback.");
+  });
+});
+
+describe("assist errors", () => {
+  it("say when a mail is not for AI", () => {
+    const error = new AssistError("notForAi", 'This mail is marked "Not for AI".');
+    expect(error.code).toBe("invalid_input");
+    expect(assistErrorText(error)).toBe(translate("assist.error.notForAi"));
+    expect(assistErrorText(error)).not.toBe(translate("assist.error.generic"));
   });
 });

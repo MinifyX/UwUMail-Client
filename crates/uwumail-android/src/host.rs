@@ -307,6 +307,7 @@ pub(crate) fn handle(method: &str, payload: &str) -> Result<Option<String>> {
             if payload["action"].as_str() != Some("reject") {
                 return Err(Error::invalid("Unknown approval action"));
             }
+            uwumail_core::jmap_mcp::check_id(approval_id)?;
             let engine = engine();
             match runtime().block_on(tokio::time::timeout(
                 NOTIFICATION_ACTION_TIMEOUT,
@@ -393,5 +394,20 @@ pub(crate) fn handle(method: &str, payload: &str) -> Result<Option<String>> {
             Ok(None)
         }
         other => Err(Error::invalid(format!("Unknown call {other}"))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejecting_an_approval_needs_an_id_that_can_be_one() {
+        // Refused before the engine is asked (none runs in this test).
+        for bad in ["", "q/1", "q 1"] {
+            let payload = json!({ "action": "reject", "accountId": "acc", "approvalId": bad }).to_string();
+            let error = handle("approvalAction", &payload).unwrap_err();
+            assert_eq!(error.code, uwumail_core::ErrorCode::InvalidInput, "{bad:?}");
+        }
     }
 }

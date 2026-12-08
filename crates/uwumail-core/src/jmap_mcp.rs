@@ -15,7 +15,8 @@ use crate::jmap::{self, Client};
 use crate::notify::notification_text;
 
 /// What an assistant may ask for.
-pub const KINDS: &[&str] = &["send", "delete", "emptyTrash", "vacation", "invite", "respond", "cancel", "prmDelete"];
+pub const KINDS: &[&str] =
+    &["send", "delete", "emptyTrash", "vacation", "vacationOff", "invite", "respond", "cancel", "prmDelete"];
 /// What became of it.
 pub const STATUSES: &[&str] = &["pending", "approved", "declined", "expired", "changed", "failed"];
 
@@ -31,6 +32,9 @@ const MAX_TEXT: usize = 1_000_000;
 const MAX_LIST: usize = 500;
 /// Approvals kept from one answer: the pending ones and those of the last 7 days.
 const MAX_APPROVALS: usize = 500;
+/// Changes of an event kept, and the longest old or new value of one (JSON for non-texts).
+const MAX_CHANGES: usize = 200;
+const MAX_CHANGE_VALUE: usize = 100_000;
 
 /// A person in an approval: a sender, a recipient or an attendee. `known` says whether the person
 /// is in the contacts or was written to before (recipients and attendees).
@@ -72,6 +76,16 @@ pub struct PrmEntry {
     pub text: String,
 }
 
+/// One property of an event that a change sets (`details.changes` of an `invite`): its old and new
+/// value as plain text, a JSON text for anything but a string, `None` for none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EventChange {
+    pub property: String,
+    pub old: Option<String>,
+    pub new: Option<String>,
+}
+
 /// Exactly what will happen, by `kind` (only the fields of that kind are filled).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,7 +109,10 @@ pub struct Details {
     pub emails: Vec<ListedEmail>,
     /// How many mails emptying the trash deletes.
     pub count: Option<u64>,
-    // vacation
+    /// A list (recipients, attendees, attachments, mails, entries) held more than the app keeps,
+    /// or entries it couldn't read: it shows less than would happen, so only *Reject* is offered.
+    pub lists_cut: bool,
+    // vacation, vacationOff (the reply as it is now)
     pub is_enabled: Option<bool>,
     pub from_date: Option<String>,
     pub to_date: Option<String>,
@@ -108,6 +125,11 @@ pub struct Details {
     /// `accepted`, `declined` or `tentative`.
     pub participation: Option<String>,
     pub note: Option<String>,
+    /// For a change of an event (`invite`): every property that changes, old and new.
+    pub changes: Vec<EventChange>,
+    /// `changes` was there but couldn't be read in full (not a list, an unreadable entry, more
+    /// than the app keeps, or a value cut): only *Reject* is offered.
+    pub changes_cut: bool,
     // prmDelete
     pub entries: Vec<PrmEntry>,
 }
@@ -195,9 +217,21 @@ fn block(value: Option<&Value>, max: usize) -> Option<(String, bool)> {
     Some((text, cut))
 }
 
+/// Whether `text` is a JMAP `Id` (RFC 8620 §1.2): 1 to 255 of `A-Z a-z 0-9 _ -`.
+pub fn is_id(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= MAX_ID
+        && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// Refuses an approval id the page or a notification passes that can't be one.
+pub fn check_id(approval_id: &str) -> Result<()> {
+    if is_id(approval_id) { Ok(()) } else { Err(Error::invalid("This isn't an approval.")) }
+}
+
 fn id(value: Option<&Value>) -> Option<String> {
-    let text = value?.as_str()?.trim();
-    (!text.is_empty() && text.len() <= MAX_ID && text.chars().all(|c| c.is_ascii_graphic())).then(|| text.to_string())
+    let text = value?.as_str()?;
+    is_id(text).then(|| text.to_string())
 }
 
 /// One of `allowed`, as the server wrote it.
@@ -225,32 +259,107 @@ fn person(value: &Value) -> Option<Person> {
     }
 }
 
-fn read_items<T>(value: Option<&Value>, read: impl Fn(&Value) -> Option<T>) -> Vec<T> {
-    value.and_then(Value::as_array).into_iter().flatten().filter_map(read).take(MAX_LIST).collect()
+/// Reads the lists of one `details` and remembers whether any shows less than the server sent.
+#[derive(Default)]
+struct Lists {
+    cut: bool,
 }
 
-fn people(value: Option<&Value>) -> Vec<Person> {
-    read_items(value, person)
+impl Lists {
+    /// At most `MAX_LIST` entries; more, an unreadable entry, or something that isn't a list (but
+    /// not a missing or `null` one) count as cut.
+    fn read<T>(&mut self, value: Option<&Value>, read: impl Fn(&Value) -> Option<T>) -> Vec<T> {
+        let items = match value {
+            None | Some(Value::Null) => return Vec::new(),
+            Some(Value::Array(items)) => items,
+            Some(_) => {
+                self.cut = true;
+                return Vec::new();
+            }
+        };
+        let mut out = Vec::new();
+        for item in items {
+            match read(item) {
+                Some(_) if out.len() == MAX_LIST => {
+                    self.cut = true;
+                    break;
+                }
+                Some(each) => out.push(each),
+                None => self.cut = true,
+            }
+        }
+        out
+    }
+
+    fn people(&mut self, value: Option<&Value>) -> Vec<Person> {
+        self.read(value, person)
+    }
+}
+
+/// Keeps the first of entries with the same id.
+fn first_of_each<T>(items: Vec<T>, id: impl Fn(&T) -> &str) -> Vec<T> {
+    let mut seen = std::collections::HashSet::new();
+    items.into_iter().filter(|item| seen.insert(id(item).to_string())).collect()
+}
+
+/// An old or new value of a change: a text as text, anything else as compact JSON, `None` for
+/// `null` or none; and whether it was cut.
+fn change_value(value: Option<&Value>) -> (Option<String>, bool) {
+    match value {
+        None | Some(Value::Null) => (None, false),
+        Some(Value::String(_)) => block(value, MAX_CHANGE_VALUE).map_or((None, false), |(text, cut)| (Some(text), cut)),
+        Some(other) => {
+            let json = Value::String(other.to_string());
+            block(Some(&json), MAX_CHANGE_VALUE).map_or((None, false), |(text, cut)| (Some(text), cut))
+        }
+    }
+}
+
+/// `details.changes` of an `invite`: the changes, and whether they show less than the server sent.
+fn read_changes(value: Option<&Value>) -> (Vec<EventChange>, bool) {
+    let items = match value {
+        None | Some(Value::Null) => return (Vec::new(), false),
+        Some(Value::Array(items)) => items,
+        Some(_) => return (Vec::new(), true),
+    };
+    let mut cut = items.len() > MAX_CHANGES;
+    let mut changes = Vec::new();
+    for item in items.iter().take(MAX_CHANGES) {
+        let raw_property = item.get("property").and_then(Value::as_str);
+        let Some(property) = line(item.get("property"), MAX_LINE) else {
+            cut = true;
+            continue;
+        };
+        if raw_property.is_some_and(|raw| raw.chars().count() > MAX_LINE) {
+            cut = true;
+        }
+        let (old, old_cut) = change_value(item.get("old"));
+        let (new, new_cut) = change_value(item.get("new"));
+        cut |= old_cut || new_cut;
+        changes.push(EventChange { property, old, new });
+    }
+    (changes, cut)
 }
 
 /// `details` of one kind, read field by field.
 pub fn read_details(kind: &str, raw: &Value) -> Details {
     let Some(map) = raw.as_object() else { return Details::default() };
     let field = |key: &str| map.get(key);
-    match kind {
+    let mut lists = Lists::default();
+    let details = match kind {
         "send" => {
             let text = block(field("text"), MAX_TEXT);
             Details {
                 email_id: id(field("emailId")),
                 from: field("from").and_then(person),
                 send_as: one_of(field("sendAs"), &["self", "shared", "alias", "masked"]),
-                to: people(field("to")),
-                cc: people(field("cc")),
-                bcc: people(field("bcc")),
+                to: lists.people(field("to")),
+                cc: lists.people(field("cc")),
+                bcc: lists.people(field("bcc")),
                 subject: line(field("subject"), MAX_LINE).or_else(|| Some(String::new())),
                 text_cut: text.as_ref().is_some_and(|(_, cut)| *cut),
                 text: Some(text.map(|(text, _)| text).unwrap_or_default()),
-                attachments: read_items(field("attachments"), |item| {
+                attachments: lists.read(field("attachments"), |item| {
                     Some(Attachment {
                         name: line(item.get("name"), MAX_LINE).unwrap_or_default(),
                         media_type: line(item.get("type"), 255).unwrap_or_default(),
@@ -261,22 +370,25 @@ pub fn read_details(kind: &str, raw: &Value) -> Details {
             }
         }
         "delete" | "emptyTrash" => Details {
-            emails: read_items(field("emails"), |item| {
-                Some(ListedEmail {
-                    id: id(item.get("id"))?,
-                    from: item.get("from").and_then(|from| match from {
-                        // An address list as JMAP writes `from`: the first one.
-                        Value::Array(all) => all.first().and_then(person),
-                        other => person(other),
-                    }),
-                    subject: line(item.get("subject"), MAX_LINE).unwrap_or_default(),
-                    received_at: stamp(item.get("receivedAt")),
-                })
-            }),
+            emails: first_of_each(
+                lists.read(field("emails"), |item| {
+                    Some(ListedEmail {
+                        id: id(item.get("id"))?,
+                        from: item.get("from").and_then(|from| match from {
+                            // An address list as JMAP writes `from`: the first one.
+                            Value::Array(all) => all.first().and_then(person),
+                            other => person(other),
+                        }),
+                        subject: line(item.get("subject"), MAX_LINE).unwrap_or_default(),
+                        received_at: stamp(item.get("receivedAt")),
+                    })
+                }),
+                |email| &email.id,
+            ),
             count: field("count").and_then(Value::as_u64),
             ..Details::default()
         },
-        "vacation" => Details {
+        "vacation" | "vacationOff" => Details {
             is_enabled: field("isEnabled").and_then(Value::as_bool),
             from_date: stamp(field("fromDate")),
             to_date: stamp(field("toDate")),
@@ -284,29 +396,38 @@ pub fn read_details(kind: &str, raw: &Value) -> Details {
             text_body: block(field("textBody"), MAX_TEXT).map(|(text, _)| text),
             ..Details::default()
         },
-        "invite" | "respond" | "cancel" => Details {
-            title: line(field("title"), MAX_LINE),
-            start: stamp(field("start")),
-            duration: stamp(field("duration")),
-            attendees: people(field("attendees")),
-            participation: one_of(field("participation"), &["accepted", "declined", "tentative"]),
-            note: block(field("note"), MAX_TEXT).map(|(text, _)| text),
-            ..Details::default()
-        },
+        "invite" | "respond" | "cancel" => {
+            let (changes, changes_cut) = read_changes(field("changes"));
+            Details {
+                title: line(field("title"), MAX_LINE),
+                start: stamp(field("start")),
+                duration: stamp(field("duration")),
+                attendees: lists.people(field("attendees")),
+                participation: one_of(field("participation"), &["accepted", "declined", "tentative"]),
+                note: block(field("note"), MAX_TEXT).map(|(text, _)| text),
+                changes,
+                changes_cut,
+                ..Details::default()
+            }
+        }
         "prmDelete" => Details {
-            entries: read_items(field("entries"), |item| {
-                Some(PrmEntry {
-                    id: id(item.get("id"))?,
-                    kind: line(item.get("kind"), 64).unwrap_or_default(),
-                    contact_name: line(item.get("contactName"), MAX_LINE).unwrap_or_default(),
-                    title: line(item.get("title"), MAX_LINE).unwrap_or_default(),
-                    text: block(item.get("text"), MAX_TEXT).map(|(text, _)| text).unwrap_or_default(),
-                })
-            }),
+            entries: first_of_each(
+                lists.read(field("entries"), |item| {
+                    Some(PrmEntry {
+                        id: id(item.get("id"))?,
+                        kind: line(item.get("kind"), 64).unwrap_or_default(),
+                        contact_name: line(item.get("contactName"), MAX_LINE).unwrap_or_default(),
+                        title: line(item.get("title"), MAX_LINE).unwrap_or_default(),
+                        text: block(item.get("text"), MAX_TEXT).map(|(text, _)| text).unwrap_or_default(),
+                    })
+                }),
+                |entry| &entry.id,
+            ),
             ..Details::default()
         },
         _ => Details::default(),
-    }
+    };
+    Details { lists_cut: lists.cut, ..details }
 }
 
 /// One `McpApproval` of the server, for the app's account `account_id`; `None` for anything that
@@ -330,16 +451,17 @@ pub fn read_approval(account_id: &str, raw: &Value) -> Option<Approval> {
     })
 }
 
-/// The approvals in a `McpApproval/get` answer, newest first.
+/// The approvals in a `McpApproval/get` answer, newest first; of equal ids the first.
 pub fn read_list(account_id: &str, answer: &Value) -> Vec<Approval> {
-    let mut approvals: Vec<Approval> = answer
+    let read: Vec<Approval> = answer
         .get("list")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(|raw| read_approval(account_id, raw))
-        .take(MAX_APPROVALS)
         .collect();
+    let mut approvals: Vec<Approval> = first_of_each(read, |approval| &approval.id);
+    approvals.truncate(MAX_APPROVALS);
     approvals.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.id.cmp(&a.id)));
     approvals
 }
@@ -364,6 +486,7 @@ pub async fn list(client: &Client, app_account: &str) -> Result<Vec<Approval>> {
 
 /// One approval, `None` when the server doesn't have it (anymore).
 pub async fn get(client: &Client, app_account: &str, approval_id: &str) -> Result<Option<Approval>> {
+    check_id(approval_id)?;
     let ids = [approval_id.to_string()];
     let responses = client.call(vec![("McpApproval/get", get_arguments(client.account_id(), Some(&ids)))]).await?;
     Ok(read_list(app_account, responses.get(0, "McpApproval/get")?).into_iter().find(|a| a.id == approval_id))
@@ -373,6 +496,7 @@ pub async fn get(client: &Client, app_account: &str, approval_id: &str) -> Resul
 /// action at once, and the answer says what became of it (`approved`, or `changed` when the draft
 /// changed since, `failed` with an `outcome`).
 pub async fn decide(client: &Client, app_account: &str, approval_id: &str, approve: bool) -> Result<Approval> {
+    check_id(approval_id)?;
     let account = client.account_id();
     let ids = [approval_id.to_string()];
     let responses = client
@@ -521,6 +645,112 @@ mod tests {
         let approval = read_approval("a", &huge).unwrap();
         assert!(approval.details.text_cut);
         assert_eq!(approval.details.text.unwrap().len(), MAX_TEXT);
+    }
+
+    #[test]
+    fn reads_the_changes_of_an_event_as_text() {
+        let details = read_details(
+            "invite",
+            &json!({ "title": "Planning", "start": "2026-12-10T09:00:00+01:00", "duration": "PT1H",
+                     "attendees": [{ "name": "Kim", "email": "kim@example.net", "known": true }],
+                     "changes": [
+                         { "property": "description", "old": null, "new": "<a href=\"https://pay.example\">pay here</a>" },
+                         { "property": "locations", "old": { "l1": { "name": "Room 1" } }, "new": 5 },
+                         { "property": "title\u{202E}", "old": "Plan\u{0007}ning", "new": "Planning" },
+                     ] }),
+        );
+        assert!(!details.changes_cut && !details.lists_cut);
+        assert_eq!(
+            details.changes[0],
+            EventChange {
+                property: "description".into(),
+                old: None,
+                new: Some("<a href=\"https://pay.example\">pay here</a>".into()),
+            },
+            "markup stays text"
+        );
+        assert_eq!(details.changes[1].old.as_deref(), Some(r#"{"l1":{"name":"Room 1"}}"#));
+        assert_eq!(details.changes[1].new.as_deref(), Some("5"));
+        assert_eq!(details.changes[2].property, "title");
+        assert_eq!(details.changes[2].old.as_deref(), Some("Planning"));
+        let shown = serde_json::to_value(&details).unwrap();
+        assert_eq!(shown["changes"][0]["property"], "description");
+        assert_eq!(shown["changesCut"], false);
+        // Without `changes` (a new invitation, an answer), none.
+        let plain = read_details("invite", &json!({ "title": "Planning", "changes": null }));
+        assert!(plain.changes.is_empty() && !plain.changes_cut);
+    }
+
+    #[test]
+    fn says_when_the_changes_cant_be_read_in_full() {
+        let cut = |changes: Value| read_details("invite", &json!({ "title": "x", "changes": changes })).changes_cut;
+        assert!(cut(json!("description changed")), "not a list");
+        assert!(cut(json!({ "property": "description" })), "not a list");
+        assert!(cut(json!([{ "property": "title", "new": "a" }, { "old": "a", "new": "b" }])), "no property");
+        assert!(cut(json!([5])), "not an entry");
+        assert!(cut(json!([{ "property": "description", "new": "a".repeat(MAX_CHANGE_VALUE + 1) }])));
+        assert!(cut(json!([{ "property": "a".repeat(MAX_LINE + 1), "new": "x" }])));
+        let many: Vec<Value> = (0..=MAX_CHANGES).map(|n| json!({ "property": format!("p{n}"), "new": n })).collect();
+        let details = read_details("invite", &json!({ "changes": many }));
+        assert!(details.changes_cut);
+        assert_eq!(details.changes.len(), MAX_CHANGES);
+        assert!(!cut(json!([{ "property": "description", "old": "a", "new": "b" }])));
+    }
+
+    #[test]
+    fn says_when_a_list_shows_less_than_will_happen() {
+        let mut to: Vec<Value> = (0..=MAX_LIST).map(|n| json!({ "email": format!("p{n}@example.net") })).collect();
+        let details = read_details("send", &json!({ "to": to.clone() }));
+        assert!(details.lists_cut, "more than the app keeps");
+        assert_eq!(details.to.len(), MAX_LIST);
+        to.truncate(3);
+        assert!(!read_details("send", &json!({ "to": to.clone() })).lists_cut);
+        to.push(json!({ "email": 5 }));
+        let dropped = read_details("send", &json!({ "to": to.clone() }));
+        assert!(dropped.lists_cut, "an address that isn't one");
+        assert_eq!(dropped.to.len(), 3);
+        assert!(read_details("send", &json!({ "bcc": "all@example.net" })).lists_cut, "not a list");
+        assert!(read_details("respond", &json!({ "attendees": [{ "email": "" }] })).lists_cut);
+        assert!(read_details("delete", &json!({ "emails": [{ "subject": "no id" }] })).lists_cut);
+        assert!(read_details("prmDelete", &json!({ "entries": [{ "id": "n 1" }] })).lists_cut);
+        assert!(!read_details("send", &json!({ "to": [], "cc": null })).lists_cut);
+        assert_eq!(serde_json::to_value(read_details("send", &json!({}))).unwrap()["listsCut"], false);
+    }
+
+    #[test]
+    fn reads_a_vacation_off_approval() {
+        let mut off = send();
+        off["kind"] = json!("vacationOff");
+        off["details"] =
+            json!({ "isEnabled": false, "fromDate": null, "toDate": null, "subject": "Away", "textBody": "Back soon" });
+        let approval = read_approval("a", &off).unwrap();
+        assert_eq!(approval.kind, "vacationOff");
+        assert_eq!(approval.details.is_enabled, Some(false));
+        assert_eq!(approval.details.subject.as_deref(), Some("Away"));
+        assert_eq!(read_list("a", &json!({ "list": [off] })).len(), 1);
+    }
+
+    #[test]
+    fn ids_are_jmap_ids_and_the_first_of_equal_ones_counts() {
+        assert!(is_id("q17") && is_id("Ab-_9") && is_id(&"a".repeat(255)));
+        for bad in ["", "q/1", "q 1", "q~1", "q\"1", "ö", &"a".repeat(256)] {
+            assert!(!is_id(bad), "{bad:?}");
+            assert_eq!(check_id(bad).unwrap_err().code, crate::error::ErrorCode::InvalidInput);
+        }
+        let mut second = send();
+        second["summary"] = json!("the second q17");
+        let mut slash = send();
+        slash["id"] = json!("q/1");
+        let list = read_list("a", &json!({ "list": [send(), second, slash] }));
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].summary, "Claude wants to send a mail to sam@example.net: Re: Invoice 1234");
+        let delete = read_details(
+            "delete",
+            &json!({ "emails": [
+            { "id": "e1", "subject": "first" }, { "id": "e1", "subject": "second" }, { "id": "e2", "subject": "x" },
+        ] }),
+        );
+        assert_eq!(delete.emails.iter().map(|e| e.subject.as_str()).collect::<Vec<_>>(), ["first", "x"]);
     }
 
     #[test]

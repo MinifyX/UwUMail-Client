@@ -49,6 +49,14 @@ fn session(mcp: bool) -> Value {
 }
 
 fn approval(id: &str, status: &str) -> Value {
+    if id == "q4" {
+        return json!({
+            "id": id, "connectionId": "p12", "connectionName": "Claude", "kind": "vacationOff", "status": status,
+            "summary": "Claude wants to switch the vacation reply off",
+            "details": { "isEnabled": false, "fromDate": null, "toDate": null, "subject": "Away", "textBody": "Back soon" },
+            "createdAt": "2026-12-07T10:00:04Z", "expiresAt": "2026-12-08T10:00:00Z", "decidedAt": null, "outcome": null,
+        });
+    }
     json!({
         "id": id, "connectionId": "p12", "connectionName": "Claude", "kind": "send", "status": status,
         "summary": format!("Claude wants to send a mail to sam@example.net: {id}"),
@@ -257,6 +265,20 @@ async fn approvals_are_listed_rung_for_once_and_decided() {
     assert_eq!(notices[0].summary, "Claude wants to send a mail to sam@example.net: q3");
     setup.engine.push_received(&setup.account_id, push).await.unwrap();
     assert!(setup.approvals_changed().await.is_empty(), "never twice");
+    // Switching the vacation reply off rings too, and is listed.
+    setup.server.lock().unwrap().approvals.insert("q4".into(), "pending".into());
+    let off = br#"{ "@type": "McpApprovalRequest", "accountId": "a1", "approvalId": "q4", "kind": "vacationOff",
+        "summary": "pushed" }"#;
+    setup.engine.push_received(&setup.account_id, off).await.unwrap();
+    let notices = setup.approvals_changed().await;
+    assert_eq!((notices.len(), notices[0].kind.as_str()), (1, "vacationOff"));
+    assert_eq!(notices[0].summary, "Claude wants to switch the vacation reply off");
+    // A pushed id that can't be one is asked about nowhere and doesn't ring.
+    let before = setup.count("McpApproval/get");
+    let odd = br#"{ "@type": "McpApprovalRequest", "accountId": "a1", "approvalId": "q/9", "kind": "send",
+        "summary": "x" }"#;
+    setup.engine.push_received(&setup.account_id, odd).await.unwrap();
+    assert_eq!(setup.count("McpApproval/get"), before);
     // A push about another account is nothing for this one.
     let other =
         br#"{ "@type": "McpApprovalRequest", "accountId": "b9", "approvalId": "q3", "kind": "send", "summary": "x" }"#;

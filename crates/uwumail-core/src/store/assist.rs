@@ -170,6 +170,11 @@ pub(super) fn keywords_text(keywords: &[String]) -> String {
     list.join(" ")
 }
 
+/// `$notforai` as one word of the keywords column (lower case, separated by spaces).
+fn not_for_ai_word() -> String {
+    format!(" {} ", crate::jmap::NOT_FOR_AI)
+}
+
 pub(super) fn keywords_list(text: &str) -> Vec<String> {
     text.split_whitespace().map(String::from).collect()
 }
@@ -831,11 +836,15 @@ impl Store {
     /// The person's corrections for the model, newest first.
     pub fn label_shots(&self) -> Result<Vec<LabelShot>> {
         let conn = self.conn();
+        // Not of mail with "Not for AI", or in a conversation with it: they go into prompts.
         let mut stmt = conn.prepare(
-            "SELECT label_id, positive, sender_domain, subject, snippet FROM label_shots
-             ORDER BY created_at DESC, rowid DESC LIMIT 200",
+            "SELECT s.label_id, s.positive, s.sender_domain, s.subject, s.snippet FROM label_shots s
+             WHERE NOT EXISTS (SELECT 1 FROM messages m JOIN messages t
+                               ON t.thread_id = m.thread_id AND t.account_id = m.account_id
+                               WHERE m.id = s.message_id AND instr(' ' || t.keywords || ' ', ?1) > 0)
+             ORDER BY s.created_at DESC, s.rowid DESC LIMIT 200",
         )?;
-        let rows = stmt.query_map([], |row| {
+        let rows = stmt.query_map([not_for_ai_word()], |row| {
             Ok(LabelShot {
                 label_id: row.get(0)?,
                 positive: row.get(1)?,
@@ -845,6 +854,19 @@ impl Store {
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Whether a mail, or any mail of its conversation, has "Not for AI" (`$notforai`): the app's
+    /// own assistant sends nothing of it to a provider or another server. A mail that isn't
+    /// stored has none.
+    pub fn not_for_ai(&self, message_id: &str) -> Result<bool> {
+        Ok(self.conn().query_row(
+            "SELECT EXISTS (SELECT 1 FROM messages m JOIN messages t
+                            ON t.thread_id = m.thread_id AND t.account_id = m.account_id
+                            WHERE m.id = ?1 AND instr(' ' || t.keywords || ' ', ?2) > 0)",
+            params![message_id, not_for_ai_word()],
+            |row| row.get(0),
+        )?)
     }
 
     /// Learns a mail as a classifier example: with the label (`Some((id, true))`), without it

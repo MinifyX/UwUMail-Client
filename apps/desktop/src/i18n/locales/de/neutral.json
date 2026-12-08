@@ -1502,7 +1502,8 @@
       "connection": "Der Mailserver oder der Anbieter ist nicht erreichbar. Prüf deine Verbindung und versuch es noch einmal.",
       "signedOut": "Deine Sitzung ist abgelaufen. Melde dich neu an, um den Assistenten zu nutzen.",
       "generic": "Beim Assistenten ist etwas schiefgegangen.",
-      "consent": "Nichts wurde gesendet: Das Senden dieser Mail an den KI-Anbieter ist noch nicht erlaubt."
+      "consent": "Nichts wurde gesendet: Das Senden dieser Mail an den KI-Anbieter ist noch nicht erlaubt.",
+      "notForAi": "Diese Mail oder eine in ihrer Unterhaltung ist als „Nicht für KI“ markiert. Der Assistent lässt sie in Ruhe."
     },
     "compose": {
       "button": "KI-Assistent",
@@ -2989,7 +2990,9 @@
       "invite": "Einladung senden",
       "respond": "Einladung beantworten",
       "cancel": "Termin absagen",
-      "prmDelete": "Kontaktnotizen löschen"
+      "prmDelete": "Kontaktnotizen löschen",
+      "vacationOff": "Abwesenheitsnotiz ausschalten",
+      "change": "Termin ändern"
     },
     "person": {
       "known": "Bekannt",
@@ -3015,7 +3018,8 @@
       "attendees": "Teilnehmende",
       "note": "Notiz",
       "entries_one": "{{count}} Eintrag",
-      "entries_other": "{{count}} Einträge"
+      "entries_other": "{{count}} Einträge",
+      "changes": "Änderungen"
     },
     "sendAs": {
       "self": "Deine Adresse",
@@ -3050,7 +3054,8 @@
       "expired": "Zu spät: Die Anfrage ist verfallen. Es ist nichts passiert.",
       "changed": "Es hat sich geändert, nachdem der Assistent gefragt hat. Darum ist nichts passiert. Der Assistent kann neu fragen.",
       "failed": "Das hat nicht geklappt.",
-      "failedWhy": "Das hat nicht geklappt ({{reason}})."
+      "failedWhy": "Das hat nicht geklappt ({{reason}}).",
+      "scopeRemoved": "Es ist nichts passiert: Der Assistent darf das nicht mehr, oder es ist für dieses Postfach ausgeschaltet."
     },
     "error": {
       "gone": "Diese Freigabe gibt es nicht mehr.",
@@ -3066,7 +3071,11 @@
       "hidden": "Öffne UwUMail, um zu sehen, was er tun möchte.",
       "look": "Ansehen",
       "reject": "Ablehnen"
-    }
+    },
+    "vacationOff": "Die Abwesenheitsnotiz wird ausgeschaltet.",
+    "noValue": "(nichts)",
+    "changesCut": "Nicht jede Änderung an diesem Termin lässt sich hier zeigen. Du kannst nur ablehnen; lass den Assistenten neu fragen oder ändere den Termin selbst.",
+    "listsCut": "Nicht alles, was hier passieren würde, lässt sich zeigen: Eine Liste ist zu lang oder hat Einträge, die UwUMail nicht lesen kann. Du kannst nur ablehnen."
   },
   "aiDraft": {
     "writtenBy": "Geschrieben von {{name}}",

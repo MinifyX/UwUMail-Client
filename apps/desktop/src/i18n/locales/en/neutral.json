@@ -1502,7 +1502,8 @@
       "connection": "The mail server or the provider can't be reached. Check your connection and try again.",
       "signedOut": "Your session has ended. Sign in again to use the assistant.",
       "generic": "Something went wrong with the assistant.",
-      "consent": "Nothing was sent: sending this mail to the AI provider isn't allowed yet."
+      "consent": "Nothing was sent: sending this mail to the AI provider isn't allowed yet.",
+      "notForAi": "That mail, or one in its conversation, is marked \"Not for AI\". The assistant leaves it alone."
     },
     "compose": {
       "button": "AI assistant",
@@ -2989,7 +2990,9 @@
       "invite": "Send an invitation",
       "respond": "Answer an invitation",
       "cancel": "Cancel an event",
-      "prmDelete": "Delete contact notes"
+      "prmDelete": "Delete contact notes",
+      "vacationOff": "Switch the vacation reply off",
+      "change": "Change an event"
     },
     "person": {
       "known": "Known",
@@ -3015,7 +3018,8 @@
       "attendees": "Attendees",
       "note": "Note",
       "entries_one": "{{count}} entry",
-      "entries_other": "{{count}} entries"
+      "entries_other": "{{count}} entries",
+      "changes": "Changes"
     },
     "sendAs": {
       "self": "Your address",
@@ -3050,7 +3054,8 @@
       "expired": "Too late: the request expired. Nothing happened.",
       "changed": "It changed after the assistant asked, so nothing happened. The assistant can ask again.",
       "failed": "It couldn't be done.",
-      "failedWhy": "It couldn't be done ({{reason}})."
+      "failedWhy": "It couldn't be done ({{reason}}).",
+      "scopeRemoved": "Nothing happened: the assistant may no longer do this, or it is switched off for this mailbox."
     },
     "error": {
       "gone": "This approval is gone.",
@@ -3066,7 +3071,11 @@
       "hidden": "Open UwUMail to see what it wants to do.",
       "look": "Look",
       "reject": "Reject"
-    }
+    },
+    "vacationOff": "The vacation reply will be switched off.",
+    "noValue": "(none)",
+    "changesCut": "Not every change of this event can be shown here. You can only reject it; let the assistant ask again, or change the event yourself.",
+    "listsCut": "Not everything this would do can be shown here: a list is too long, or has entries UwUMail can't read. You can only reject it."
   },
   "aiDraft": {
     "writtenBy": "Written by {{name}}",

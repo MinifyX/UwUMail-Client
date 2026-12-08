@@ -87,6 +87,7 @@ impl Engine {
 
     /// One approval, read again from its server.
     pub async fn mcp_approval(&self, account_id: &str, approval_id: &str) -> Result<Approval> {
+        jmap_mcp::check_id(approval_id)?;
         let client = self.inner.mcp_client(account_id).await?;
         jmap_mcp::get(&client, account_id, approval_id).await?.ok_or_else(|| Error::not_found("This approval is gone."))
     }
@@ -94,6 +95,7 @@ impl Engine {
     /// Approves (`approve`) or declines a pending approval. On yes the server does it at once; the
     /// answer says what became of it.
     pub async fn mcp_decide(&self, account_id: &str, approval_id: &str, approve: bool) -> Result<Approval> {
+        jmap_mcp::check_id(approval_id)?;
         let client = self.inner.mcp_client(account_id).await?;
         if approve && client.session.mcp.is_some_and(|mcp| !mcp.enabled) {
             return Err(Error::not_supported("AI assistants are switched off for this mailbox."));
@@ -178,7 +180,8 @@ impl Inner {
     /// An `McpApprovalRequest` push: rings for the approval unless it rang already. The approval is
     /// read again from the server; when that fails, the pushed sentence stands in.
     pub(super) async fn approval_requested(&self, client: &JmapClient, account_id: &str, pushed: ApprovalNotice) {
-        if client.session.mcp.is_none() {
+        // Only an id the server could have given; anything else names no approval.
+        if client.session.mcp.is_none() || !jmap_mcp::is_id(&pushed.approval_id) {
             return;
         }
         let notice = match jmap_mcp::get(client, account_id, &pushed.approval_id).await {
@@ -212,6 +215,24 @@ mod tests {
                      "details": { "emails": [] }, "createdAt": "2026-12-07T10:00:00Z" }),
         )
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn an_id_that_cant_be_one_is_refused_before_any_request() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        // No account "acc" exists: an id that passed would end as not found, not as invalid.
+        for bad in ["", "q/1", "q 1", "../q1"] {
+            assert_eq!(engine.mcp_decide("acc", bad, false).await.unwrap_err().code, ErrorCode::InvalidInput);
+            assert_eq!(engine.mcp_approval("acc", bad).await.unwrap_err().code, ErrorCode::InvalidInput);
+        }
+        assert_ne!(engine.mcp_decide("acc", "q1", false).await.unwrap_err().code, ErrorCode::InvalidInput);
     }
 
     #[test]

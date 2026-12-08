@@ -13,6 +13,7 @@ const EMPTY: McpApprovalDetails = {
   text: null,
   textCut: false,
   attachments: [],
+  listsCut: false,
   emails: [],
   count: null,
   isEnabled: null,
@@ -25,6 +26,8 @@ const EMPTY: McpApprovalDetails = {
   attendees: [],
   participation: null,
   note: null,
+  changes: [],
+  changesCut: false,
   entries: [],
 };
 
@@ -83,6 +86,26 @@ function demoApprovals(): McpApproval[] {
             subject: "Ihr Konto wurde aktualisiert",
             receivedAt: iso(-9 * 24 * 60),
           },
+        ],
+      },
+    },
+    {
+      ...base,
+      id: "q15",
+      kind: "invite",
+      status: "pending",
+      summary: "Claude möchte den Termin „Teamrunde“ ändern und die Teilnehmenden informieren",
+      createdAt: iso(-45),
+      expiresAt: iso(24 * 60 - 45),
+      details: {
+        ...EMPTY,
+        title: "Teamrunde",
+        start: "2026-12-10T09:00:00+01:00",
+        duration: "PT1H",
+        attendees: [{ name: "Kim", email: "kim@example.net", known: true }],
+        changes: [
+          { property: "locations", old: '{"l1":{"name":"Raum 2"}}', new: '{"l1":{"name":"Raum 4"}}' },
+          { property: "description", old: null, new: '<a href="https://pay.example">Hier bezahlen</a>' },
         ],
       },
     },

@@ -17,6 +17,7 @@ const KIND_ICONS: Record<McpApprovalKind, (typeof ICONS)[keyof typeof ICONS]> = 
   delete: ICONS.delete,
   emptyTrash: ICONS.delete,
   vacation: ICONS.vacation,
+  vacationOff: ICONS.vacation,
   invite: ICONS.invitation,
   respond: ICONS.invitation,
   cancel: ICONS.calendar,
@@ -38,6 +39,21 @@ export function formatDuration(duration: string): string {
   if (!match || duration === "P" || duration.endsWith("T")) return duration;
   const [, days, hours, minutes] = match;
   return [days && `${days} d`, hours && `${hours} h`, minutes && `${minutes} min`].filter(Boolean).join(" ");
+}
+
+/** What an approval asks for, when the server's sentence is missing: a change of an event too. */
+function kindText(approval: McpApproval, t: (key: string) => string): string {
+  if (approval.kind === "invite" && (approval.details.changes.length > 0 || approval.details.changesCut))
+    return t("approvals.kind.change");
+  return t(`approvals.kind.${approval.kind}`);
+}
+
+/**
+ * Whether the app can't show all that would happen (a list or the changes of an event cut or
+ * unreadable): then only "Reject" is offered.
+ */
+export function onlyReject(approval: McpApproval): boolean {
+  return approval.details.listsCut || approval.details.changesCut;
 }
 
 /** The status an approval shows: a pending one past its time is expired. */
@@ -93,8 +109,8 @@ function People({ label, people }: { label: string; people: McpPerson[] }) {
   return (
     <Row label={label}>
       <ul className="grid gap-1">
-        {people.map((person) => (
-          <Person key={person.email} person={person} />
+        {people.map((person, index) => (
+          <Person key={`${index}/${person.email}`} person={person} />
         ))}
       </ul>
     </Row>
@@ -201,6 +217,17 @@ export function ApprovalDetails({ approval }: { approval: McpApproval }) {
           )}
         </dl>
       );
+    case "vacationOff":
+      return (
+        <dl className="grid gap-3">
+          <Row label={t("approvals.field.vacation")}>{t("approvals.vacationOff")}</Row>
+          {d.subject && (
+            <Row label={t("approvals.field.subject")}>
+              <PlainText text={d.subject} className="font-bold" />
+            </Row>
+          )}
+        </dl>
+      );
     case "invite":
     case "respond":
     case "cancel":
@@ -222,6 +249,20 @@ export function ApprovalDetails({ approval }: { approval: McpApproval }) {
           {d.note && (
             <Row label={t("approvals.field.note")}>
               <PlainText text={d.note} className="rounded-xl border border-hairline bg-canvas p-3" />
+            </Row>
+          )}
+          {d.changes.length > 0 && (
+            <Row label={t("approvals.field.changes")}>
+              <ul className="grid gap-2" data-approval-changes>
+                {d.changes.map((change, index) => (
+                  <li key={`${index}/${change.property}`} className="rounded-xl border border-hairline bg-canvas p-2">
+                    <PlainText
+                      text={`${change.property}: ${change.old ?? t("approvals.noValue")} → ${change.new ?? t("approvals.noValue")}`}
+                      className="max-h-[30vh] overflow-y-auto"
+                    />
+                  </li>
+                ))}
+              </ul>
             </Row>
           )}
         </dl>
@@ -251,6 +292,7 @@ export function ApprovalDetails({ approval }: { approval: McpApproval }) {
 function resultText(approval: McpApproval, t: (key: string, options?: Record<string, unknown>) => string) {
   const status = shownStatus(approval);
   if (status === "approved") return t(`approvals.result.approved.${approval.kind === "send" ? "send" : "other"}`);
+  if (status === "failed" && approval.outcome === "scope_removed") return t("approvals.result.scopeRemoved");
   if (status === "failed")
     return approval.outcome
       ? t("approvals.result.failedWhy", { reason: approval.outcome })
@@ -271,7 +313,7 @@ function ApprovalRow({ approval, onOpen }: { approval: McpApproval; onOpen: () =
         <Icon icon={KIND_ICONS[approval.kind]} size="sm" className="mt-0.5 shrink-0 text-pink-ink" />
         <span className="min-w-0 flex-1">
           <span dir="auto" className="block text-[13.5px] text-ink">
-            {approval.summary || t(`approvals.kind.${approval.kind}`)}
+            {approval.summary || kindText(approval, t)}
           </span>
           <span className="block text-[12px] text-muted">
             {t("approvals.askedBy", {
@@ -304,7 +346,7 @@ function ApprovalDetail({
         <Icon icon={KIND_ICONS[approval.kind]} className="mt-0.5 shrink-0 text-pink-ink" />
         <div className="min-w-0 flex-1">
           <p dir="auto" className="text-[14px] font-bold text-ink">
-            {approval.summary || t(`approvals.kind.${approval.kind}`)}
+            {approval.summary || kindText(approval, t)}
           </p>
           <p className="text-[12px] text-muted">
             {t("approvals.askedBy", {
@@ -317,6 +359,16 @@ function ApprovalDetail({
         <StatusTag approval={approval} />
       </div>
       <ApprovalDetails approval={approval} />
+      {isWaiting(approval) && approval.details.changesCut && (
+        <Hint tone="warning" data-approval-only-reject>
+          {t("approvals.changesCut")}
+        </Hint>
+      )}
+      {isWaiting(approval) && approval.details.listsCut && (
+        <Hint tone="warning" data-approval-only-reject>
+          {t("approvals.listsCut")}
+        </Hint>
+      )}
       {decided && (
         <Hint
           tone={
@@ -372,15 +424,17 @@ function DecideButtons({ approval, onDecided }: { approval: McpApproval; onDecid
       >
         {t("approvals.reject")}
       </Button>
-      <Button
-        variant="primary"
-        icon={approval.kind === "send" ? ICONS.send : ICONS.done}
-        busy={busy === true}
-        disabled={decide.isPending}
-        onClick={() => decide.mutate(true)}
-      >
-        {approval.kind === "send" ? t("approvals.send") : t("approvals.approve")}
-      </Button>
+      {!onlyReject(approval) && (
+        <Button
+          variant="primary"
+          icon={approval.kind === "send" ? ICONS.send : ICONS.done}
+          busy={busy === true}
+          disabled={decide.isPending}
+          onClick={() => decide.mutate(true)}
+        >
+          {approval.kind === "send" ? t("approvals.send") : t("approvals.approve")}
+        </Button>
+      )}
     </div>
   );
 }

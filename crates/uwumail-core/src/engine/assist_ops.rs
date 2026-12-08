@@ -250,6 +250,31 @@ impl Engine {
         Ok(target)
     }
 
+    /// [`Self::send_target`] for a request about mail `message_ids`: when its AI is this device's or
+    /// a foreign server's, mail with "Not for AI" (`$notforai`), or in a conversation with it, is
+    /// refused first (`notForAi`). A UwUMail server's own assistant keeps it itself.
+    async fn send_target_for(&self, account_id: &str, feature: Feature, message_ids: &[&str]) -> Result<Target> {
+        let target = self.ai_target(account_id).await?;
+        if !matches!(target, Target::Server(_)) {
+            self.refuse_not_for_ai(message_ids)?;
+        }
+        self.check_consent(account_id, &target, feature)?;
+        Ok(target)
+    }
+
+    /// `notForAi` when one of the mails, or a mail of its conversation, has "Not for AI".
+    fn refuse_not_for_ai(&self, message_ids: &[&str]) -> Result<()> {
+        for id in message_ids {
+            if self.inner.store.not_for_ai(id)? {
+                return Err(Error::assist(
+                    "notForAi",
+                    "This mail, or one in its conversation, is marked \"Not for AI\".",
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Where `feature` would send mail for a scope (this device's mailboxes, or the UwUMail account
     /// with that id) and whether the person agreed already; `null` while it stays on this device.
     /// For asking before something that sends by itself is switched on.
@@ -878,6 +903,10 @@ impl Engine {
         if !matches!(self.assist_target(&owner).await, Ok(Target::Device)) {
             return None;
         }
+        // "Not for AI": the draft is written without it.
+        if self.inner.store.not_for_ai(reply).unwrap_or(true) {
+            return None;
+        }
         self.stored_mail(reply, mail::MAX_MAIL_CHARS, download).await.ok()
     }
 
@@ -971,7 +1000,8 @@ impl Engine {
                 (None, None) => return Err(Error::assist("invalidArguments", "Nothing to summarize.")),
             };
             let last = messages.last().ok_or_else(|| Error::assist("notFound", "This mail no longer exists."))?;
-            let mut answer = match self.send_target(&last.account_id, Feature::Summarize).await? {
+            let ids: Vec<&str> = messages.iter().map(|m| m.id.as_str()).collect();
+            let mut answer = match self.send_target_for(&last.account_id, Feature::Summarize, &ids).await? {
                 Target::Foreign(client) => {
                     let arguments = json!({ "foreignMails": foreign_thread(&messages), "language": language });
                     server::stream_or_call(&client, "Assist/summarize", arguments, sink.clone()).await?
@@ -1043,7 +1073,7 @@ impl Engine {
             .messages_by_ids(&[message_id.to_string()])?
             .pop()
             .ok_or_else(|| Error::assist("notFound", "This mail no longer exists."))?;
-        let mut answer = match self.send_target(&message.account_id, Feature::SpamCheck).await? {
+        let mut answer = match self.send_target_for(&message.account_id, Feature::SpamCheck, &[message_id]).await? {
             Target::Server(client) => {
                 let (_, remote) = self.remote_id(message_id)?;
                 server::spam_check(&client, &remote, language).await?
@@ -1194,7 +1224,7 @@ impl Engine {
             .messages_by_ids(&[message_id.to_string()])?
             .pop()
             .ok_or_else(|| Error::assist("notFound", "This mail no longer exists."))?;
-        match self.send_target(&message.account_id, Feature::ExtractEvents).await? {
+        match self.send_target_for(&message.account_id, Feature::ExtractEvents, &[message_id]).await? {
             Target::Server(client) => {
                 let (_, remote) = self.remote_id(message_id)?;
                 Ok(server_events(server::extract_events(&client, &remote, include_images).await?))
@@ -1287,6 +1317,14 @@ impl Engine {
             None => return Err(Error::assist("notFound", "This mail no longer exists.")),
         };
         let target = self.ai_target(&account).await?;
+        // "Not for AI" on this device's or a foreign server's AI: the call would be refused, so no
+        // tooltip, and nothing of the mail goes anywhere for it.
+        if !matches!(target, Target::Server(_)) {
+            let ids: Vec<&str> = messages.iter().map(|m| m.id.as_str()).collect();
+            if self.refuse_not_for_ai(&ids).is_err() {
+                return Ok(None);
+            }
+        }
         // For another mailbox the estimate sends the mail along to the chosen server: without
         // consent, no tooltip rather than that. A server's own mailbox sends only ids.
         if matches!(target, Target::Foreign(_)) && self.check_consent(&account, &target, Feature::Compose).is_err() {
@@ -1576,6 +1614,8 @@ impl Engine {
         let mut served: HashMap<String, bool> = HashMap::new();
         let now = now_secs();
         for message in before {
+            // "Not for AI": its subject and text never become an example for the model.
+            let shots = shots && !self.inner.store.not_for_ai(&message.id)?;
             if !served.contains_key(&message.account_id) {
                 let device = matches!(self.assist_target(&message.account_id).await, Ok(Target::Device));
                 served.insert(message.account_id.clone(), device);
@@ -1971,6 +2011,10 @@ impl Engine {
         {
             return Ok(Vec::new());
         }
+        // "Not for AI": no label goes on, by a model or otherwise.
+        if self.inner.store.not_for_ai(&message.id)? {
+            return Ok(Vec::new());
+        }
         let device = self.device();
         let language = self.inner.store.assist_setting(LABEL_LANGUAGE)?.unwrap_or_else(|| "en".into());
         device.ensure_base_labels(&language)?;
@@ -2060,6 +2104,10 @@ impl Engine {
             if message.from.email.eq_ignore_ascii_case(&account.email) {
                 continue;
             }
+            // "Not for AI", on it or in its conversation: left alone, by a model or otherwise.
+            if self.inner.store.not_for_ai(&message.id).unwrap_or(true) {
+                continue;
+            }
             if ai.as_ref().is_some_and(|target| !self.ai_labels_left(target)) {
                 tracing::debug!("Auto-labels reached today's limit");
                 ai = None;
@@ -2102,7 +2150,7 @@ impl Engine {
             .messages_by_ids(&[message_id.to_string()])?
             .pop()
             .ok_or_else(|| Error::assist("notFound", "This mail no longer exists."))?;
-        let mut answer = match self.send_target(&message.account_id, Feature::AutoLabels).await? {
+        let mut answer = match self.send_target_for(&message.account_id, Feature::AutoLabels, &[message_id]).await? {
             Target::Server(client) => {
                 let (_, remote) = self.remote_id(message_id)?;
                 let arguments = json!({ "emailId": remote, "suggestNew": suggest_new, "language": language });
@@ -3928,5 +3976,81 @@ Message-ID: <geheim@example.com>\r\nContent-Type: text/plain\r\n\r\nNur fuer den
         assert_eq!(engine.assist_destination(DEVICE_SCOPE, "summarize").await.unwrap(), Value::Null);
         let summary = engine.assist_summarize(json!({ "emailId": id }), None, None).await.unwrap();
         assert_eq!(summary["providerName"], "Ollama");
+    }
+
+    #[tokio::test]
+    async fn mail_not_for_ai_never_reaches_this_devices_provider() {
+        let (_dir, engine, first) = engine_with_mail();
+        engine.inner.store.unlink_for_tests(&first);
+        let (base, seen) = fake_model(vec![json!("Gern, bis dann."), json!("Ein Fest im Park.")]).await;
+        engine
+            .device()
+            .create_provider(&json!({ "kind": "ollama", "name": "Ollama", "baseUrl": base, "model": "llama3" }))
+            .unwrap();
+        engine
+            .assist_create_label(DEVICE_SCOPE, json!({ "name": "Geheimes", "description": "PINs und Codes" }), None)
+            .await
+            .unwrap();
+        engine.assist_update_settings(DEVICE_SCOPE, json!({ "autoLabels": true })).await.unwrap();
+
+        // A conversation of two mails; only the answer has "Not for AI", in any case.
+        let secret = add_mail(&engine, 2, "Mia <mia@example.com>", "Geheim", "Die PIN ist 4711.", &[], None);
+        let answer = add_mail(
+            &engine,
+            3,
+            "Mia <mia@example.com>",
+            "Re: Geheim",
+            "Und der Code ist 0815.",
+            &["In-Reply-To: <2@example.com>", "References: <2@example.com>"],
+            None,
+        );
+        let store = &engine.inner.store;
+        store.change_keyword(std::slice::from_ref(&answer), "$NotForAI", true).unwrap();
+        let messages = store.messages_by_ids(&[secret.clone(), answer.clone()]).unwrap();
+        assert_eq!(messages[0].thread_id, messages[1].thread_id, "one conversation");
+        assert!(store.not_for_ai(&answer).unwrap() && store.not_for_ai(&secret).unwrap(), "the whole conversation");
+        assert!(!store.not_for_ai(&first).unwrap());
+        let thread = messages[0].thread_id.clone();
+
+        let refused = |result: Result<Value>| assert_eq!(result.unwrap_err().assist_kind(), Some("notForAi"));
+        refused(engine.assist_summarize(json!({ "emailId": secret }), None, None).await);
+        refused(engine.assist_summarize(json!({ "threadId": thread }), None, None).await);
+        refused(engine.assist_spam_check(&secret, None).await);
+        refused(engine.assist_extract_events(&answer, false).await);
+        refused(engine.assist_suggest_labels(&secret, None, None).await);
+        let error = engine.assist_spam_check(&answer, None).await.unwrap_err();
+        assert_eq!(error.code, ErrorCode::InvalidInput);
+        for method in ["Assist/summarize", "Assist/spamCheck", "Assist/extractEvents", "AssistLabel/suggest"] {
+            let estimate = engine.assist_estimate("acc", method, json!({ "emailId": secret }), None).await.unwrap();
+            assert!(estimate.is_none(), "{method}: no tooltip");
+        }
+        // Neither labels by themselves nor "label now" touch it.
+        engine.auto_label("acc", vec![secret.clone(), answer.clone()]).await;
+        assert!(keywords(&engine, &secret).is_empty());
+        assert_eq!(keywords(&engine, &answer), ["$notforai"]);
+        assert_eq!(engine.assist_apply_labels(std::slice::from_ref(&secret)).await.unwrap()[&secret], json!([]));
+        // A label put on by hand doesn't make it an example for the model.
+        engine.set_keywords(std::slice::from_ref(&secret), &[("geheimes".to_string(), true)].into()).await.unwrap();
+        assert!(store.label_shots().unwrap().is_empty());
+        assert!(seen.lock().unwrap().is_empty(), "nothing went to the provider so far");
+
+        // A reply to it is written without it.
+        let draft = engine
+            .assist_compose(
+                "acc",
+                json!({ "mode": "write", "instruction": "Sag zu", "replyToEmailId": secret }),
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(draft["text"], "\"Gern, bis dann.\"");
+        // The same kind of request about mail without the label goes to the provider.
+        engine.assist_summarize(json!({ "emailId": first }), None, None).await.unwrap();
+        let requests = seen.lock().unwrap().clone();
+        assert_eq!(requests.len(), 2);
+        let sent = Value::Array(requests).to_string();
+        assert!(!sent.contains("4711") && !sent.contains("0815") && !sent.contains("Geheim"), "{sent}");
+        assert!(sent.contains("Sommerfest"), "{sent}");
     }
 }

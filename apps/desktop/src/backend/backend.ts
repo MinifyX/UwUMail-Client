@@ -157,8 +157,8 @@ export class BackendError extends Error {
  * A refusal of the AI assistant, with the type its server (or this device) gave it:
  * `assistUnavailable` (switched off, or no provider may do it), `overQuota` (the day's limit is
  * used up), `providerFailed` (the model didn't give a usable answer; `retryAfter` seconds when it
- * named them), `notFound`, `forbidden`, `invalidArguments` or, for a refused create or update,
- * `invalidProperties`.
+ * named them), `notFound`, `forbidden`, `invalidArguments`, `notForAi` (the mail, or one in its
+ * conversation, is marked "Not for AI") or, for a refused create or update, `invalidProperties`.
  */
 export class AssistError extends BackendError {
   readonly type: string;
@@ -210,6 +210,7 @@ function assistErrorCode(type: string): BackendErrorCode {
     case "overQuota":
     case "invalidArguments":
     case "invalidProperties":
+    case "notForAi":
       return "invalid_input";
     case "consentRequired":
       return "consent_required";

@@ -1919,7 +1919,7 @@ export interface VerificationCode {
 
 /** What an AI assistant connected over MCP may ask for (UwUMail-Server docs/jmap-mcp.md). */
 export type McpApprovalKind =
-  "send" | "delete" | "emptyTrash" | "vacation" | "invite" | "respond" | "cancel" | "prmDelete";
+  "send" | "delete" | "emptyTrash" | "vacation" | "vacationOff" | "invite" | "respond" | "cancel" | "prmDelete";
 export type McpApprovalStatus = "pending" | "approved" | "declined" | "expired" | "changed" | "failed";
 
 /** A sender, recipient or attendee of an approval; `known`: in the contacts or written to before. */
@@ -1927,6 +1927,13 @@ export interface McpPerson {
   name: string | null;
   email: string;
   known: boolean | null;
+}
+
+/** A property of an event a change sets: old and new value as text (JSON for non-texts), null for none. */
+export interface McpEventChange {
+  property: string;
+  old: string | null;
+  new: string | null;
 }
 
 /**
@@ -1948,10 +1955,15 @@ export interface McpApprovalDetails {
   /** The text was longer than the app keeps and is cut. */
   textCut: boolean;
   attachments: { name: string; type: string; size: number }[];
+  /**
+   * A list (recipients, attendees, attachments, mails, entries) held more than the app keeps, or
+   * entries it couldn't read: it shows less than would happen, so only "Reject" is offered.
+   */
+  listsCut: boolean;
   // delete, emptyTrash
   emails: { id: string; from: McpPerson | null; subject: string; receivedAt: string | null }[];
   count: number | null;
-  // vacation
+  // vacation, vacationOff (the reply as it is now)
   isEnabled: boolean | null;
   fromDate: string | null;
   toDate: string | null;
@@ -1963,6 +1975,10 @@ export interface McpApprovalDetails {
   attendees: McpPerson[];
   participation: "accepted" | "declined" | "tentative" | null;
   note: string | null;
+  /** For a change of an event (`invite`): every property that changes. */
+  changes: McpEventChange[];
+  /** `changes` couldn't be read in full: only "Reject" is offered. */
+  changesCut: boolean;
   // prmDelete
   entries: { id: string; kind: string; contactName: string; title: string; text: string }[];
 }
@@ -1983,7 +1999,7 @@ export interface McpApproval {
   createdAt: string;
   expiresAt: string;
   decidedAt: string | null;
-  /** Why it failed (`approval_changed`, `quota`, …). */
+  /** Why it failed (`approval_changed`, `scope_removed`, `quota`, …). */
   outcome: string | null;
 }
 
