@@ -210,6 +210,30 @@ impl Miniflux {
         Ok(entries.iter().map(entry_from).collect())
     }
 
+    /// The ids the server still counts as unread in a scope. Used to put the local mirror right
+    /// when someone read (or unread) articles elsewhere — in the web UI, on another device, or by
+    /// a rule on the server.
+    pub async fn unread_ids(&self, feed: Option<i64>, category: Option<i64>, limit: usize) -> Result<Vec<i64>> {
+        let mut url = format!("entries?status=unread&order=id&direction=desc&limit={}", limit.min(PAGE));
+        if let Some(feed) = feed {
+            url.push_str(&format!("&feed_id={feed}"));
+        }
+        if let Some(category) = category {
+            url.push_str(&format!("&category_id={category}"));
+        }
+        let answer = self.get(&url).await?;
+        let entries = answer.get("entries").and_then(Value::as_array).ok_or_else(|| self.bad_answer())?;
+        Ok(entries.iter().filter_map(|entry| entry.get("id").and_then(Value::as_i64)).collect())
+    }
+
+    /// The ids the server has bookmarked.
+    pub async fn starred_ids(&self, limit: usize) -> Result<Vec<i64>> {
+        let url = format!("entries?starred=true&order=id&direction=desc&limit={}", limit.min(PAGE));
+        let answer = self.get(&url).await?;
+        let entries = answer.get("entries").and_then(Value::as_array).ok_or_else(|| self.bad_answer())?;
+        Ok(entries.iter().filter_map(|entry| entry.get("id").and_then(Value::as_i64)).collect())
+    }
+
     /// One entry with its full content, for reading.
     pub async fn entry(&self, id: i64) -> Result<Entry> {
         Ok(entry_from(&self.get(&format!("entries/{id}")).await?))

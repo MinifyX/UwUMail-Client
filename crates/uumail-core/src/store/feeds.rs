@@ -614,6 +614,123 @@ impl Store {
             .query_row("SELECT MAX(id) FROM feed_entries WHERE account_id = ?1", [account_id], |row| row.get(0))?)
     }
 
+    /// How many cached articles of a scope this device still calls unread.
+    pub fn local_unread(&self, account_id: &str, scope: FeedScope) -> Result<i64> {
+        let conn = self.conn();
+        let (restriction, value) = match scope {
+            FeedScope::All => ("", None),
+            FeedScope::Feed(feed) => (" AND feed_id = ?2", Some(feed)),
+            FeedScope::Category(category) => {
+                (" AND feed_id IN (SELECT id FROM feeds WHERE account_id = ?1 AND category_id = ?2)", Some(category))
+            }
+        };
+        let sql = format!("SELECT COUNT(*) FROM feed_entries WHERE account_id = ?1 AND seen = 0{restriction}");
+        Ok(match value {
+            Some(value) => conn.query_row(&sql, params![account_id, value], |row| row.get(0))?,
+            None => conn.query_row(&sql, params![account_id], |row| row.get(0))?,
+        })
+    }
+
+    /// Puts the local read marks right against the ids the server still calls unread: everything
+    /// in the scope outside that set is read, everything inside it is unread.
+    pub fn reconcile_seen(&self, account_id: &str, scope: FeedScope, unread: &[i64]) -> Result<usize> {
+        let conn = self.conn();
+        let (restriction, value) = match scope {
+            FeedScope::All => ("", None),
+            FeedScope::Feed(feed) => (" AND feed_id = ?2", Some(feed)),
+            FeedScope::Category(category) => {
+                (" AND feed_id IN (SELECT id FROM feeds WHERE account_id = ?1 AND category_id = ?2)", Some(category))
+            }
+        };
+        let mut changed = 0;
+        // Read on the server: grey the rows here.
+        let sql = if unread.is_empty() {
+            format!("UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND seen = 0{restriction}")
+        } else {
+            let marks = vec!["?3"; unread.len()].join(", ");
+            format!(
+                "UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND seen = 0{restriction} AND id NOT IN ({marks})"
+            )
+        };
+        let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
+        if let Some(value) = value {
+            values.push(Value::Integer(value));
+        }
+        values.extend(unread.iter().map(|id| Value::Integer(*id)));
+        changed += conn.execute(&sql, params_from_iter(values))?;
+        // Unread on the server again (marked unread elsewhere): take the dots back.
+        if !unread.is_empty() {
+            let marks = vec!["?3"; unread.len()].join(", ");
+            let sql = format!(
+                "UPDATE feed_entries SET seen = 0 WHERE account_id = ?1 AND seen = 1{restriction} AND id IN ({marks})"
+            );
+            let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
+            if let Some(value) = value {
+                values.push(Value::Integer(value));
+            }
+            values.extend(unread.iter().map(|id| Value::Integer(*id)));
+            changed += conn.execute(&sql, params_from_iter(values))?;
+        }
+        Ok(changed)
+    }
+
+    /// The same for bookmarks: the server's list is the truth, so the local one follows it.
+    pub fn reconcile_starred(&self, account_id: &str, starred: &[i64]) -> Result<usize> {
+        let conn = self.conn();
+        let mut changed = 0;
+        if starred.is_empty() {
+            changed += conn
+                .execute("UPDATE feed_entries SET starred = 0 WHERE account_id = ?1 AND starred = 1", [account_id])?;
+            return Ok(changed);
+        }
+        let marks = vec!["?"; starred.len()].join(", ");
+        let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
+        values.extend(starred.iter().map(|id| Value::Integer(*id)));
+        changed += conn.execute(
+            &format!("UPDATE feed_entries SET starred = 1 WHERE account_id = ?1 AND starred = 0 AND id IN ({marks})"),
+            params_from_iter(values.clone()),
+        )?;
+        changed += conn.execute(
+            &format!(
+                "UPDATE feed_entries SET starred = 0 WHERE account_id = ?1 AND starred = 1 AND id NOT IN ({marks})"
+            ),
+            params_from_iter(values),
+        )?;
+        Ok(changed)
+    }
+
+    /// Removes feeds the server no longer lists, with their articles: a subscription cancelled
+    /// elsewhere must not linger in the sidebar.
+    pub fn delete_feeds_missing(&self, account_id: &str, keep: &[i64]) -> Result<usize> {
+        let conn = self.conn();
+        let sql = if keep.is_empty() {
+            "DELETE FROM feeds WHERE account_id = ?1".to_string()
+        } else {
+            let marks = vec!["?"; keep.len()].join(", ");
+            format!("DELETE FROM feeds WHERE account_id = ?1 AND id NOT IN ({marks})")
+        };
+        let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
+        values.extend(keep.iter().map(|id| Value::Integer(*id)));
+        conn.execute(&sql, params_from_iter(values.clone()))?;
+        // their articles go too: the feeds row is gone, the entries must not stay as orphans
+        let sql = if keep.is_empty() {
+            "DELETE FROM feed_entries WHERE account_id = ?1".to_string()
+        } else {
+            let marks = vec!["?"; keep.len()].join(", ");
+            format!("DELETE FROM feed_entries WHERE account_id = ?1 AND feed_id NOT IN ({marks})")
+        };
+        Ok(conn.execute(&sql, params_from_iter(values))?)
+    }
+
+    /// How many bookmarked articles the device holds, for the collection's heading.
+    pub fn starred_count(&self, account_id: &str) -> Result<i64> {
+        Ok(self.conn().query_row(
+            "SELECT COUNT(*) FROM feed_entries WHERE account_id = ?1 AND starred = 1",
+            [account_id],
+            |row| row.get(0),
+        )?)
+    }
+
     /// Replaces the feeds' unread counts with the server's, then sums the categories again.
     pub fn set_feed_unread_counts(&self, account_id: &str, counts: &[(i64, i64)]) -> Result<()> {
         let conn = self.conn();
@@ -685,6 +802,14 @@ impl Store {
         })?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
     }
+}
+
+/// Which articles a reconcile covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FeedScope {
+    All,
+    Feed(i64),
+    Category(i64),
 }
 
 /// What "mark everything as read" covers.

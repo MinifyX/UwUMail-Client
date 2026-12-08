@@ -85,11 +85,13 @@ export function MobileFeeds({
   const entries = data?.entries ?? [];
   // As in the sidebar: the server's count for this scope, not how much of it is loaded here.
   const total =
-    effective.kind === "feed"
-      ? (tree?.feeds.find((feed) => feed.id === effective.id)?.unread ?? data?.total ?? entries.length)
-      : effective.kind === "category"
-        ? (tree?.categories.find((category) => category.id === effective.id)?.unread ?? data?.total ?? entries.length)
-        : (tree?.unread ?? data?.total ?? entries.length);
+    effective.kind === "starred"
+      ? (data?.total ?? entries.length)
+      : effective.kind === "feed"
+        ? (tree?.feeds.find((feed) => feed.id === effective.id)?.unread ?? data?.total ?? entries.length)
+        : effective.kind === "category"
+          ? (tree?.categories.find((category) => category.id === effective.id)?.unread ?? data?.total ?? entries.length)
+          : (tree?.unread ?? data?.total ?? entries.length);
   const entries0 = data?.entries ?? [];
   const at = openId === null ? -1 : entries0.findIndex((entry) => entry.id === openId);
   const step = (by: number) => {

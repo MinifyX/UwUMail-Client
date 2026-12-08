@@ -21,7 +21,9 @@ mod shipments;
 pub use assist::{
     CalibrationRecord, LabelExample, LabelHeaders, LabelLogRecord, LabelShot, ProviderRecord, UsageRecord,
 };
-pub use feeds::{FeedAccountRecord, FeedCategoryRecord, FeedEntryRecord, FeedQuery, FeedSourceRecord, MarkScope};
+pub use feeds::{
+    FeedAccountRecord, FeedCategoryRecord, FeedEntryRecord, FeedQuery, FeedScope, FeedSourceRecord, MarkScope,
+};
 pub use send_later::{HELD_FAILED, HELD_UNSURE, LaterSend, TakenSend};
 pub use shared::{AccountLink, shared_by_sign_in};
 

@@ -68,11 +68,13 @@ export function FeedsView() {
   // The number beside the title is the one the sidebar shows (the server's count for this
   // scope); the list itself only ever holds a page of it.
   const total =
-    effective.kind === "feed"
-      ? (tree?.feeds.find((feed) => feed.id === effective.id)?.unread ?? entries.length)
-      : effective.kind === "category"
-        ? (tree?.categories.find((category) => category.id === effective.id)?.unread ?? entries.length)
-        : (tree?.unread ?? entries.length);
+    effective.kind === "starred"
+      ? (data?.total ?? entries.length)
+      : effective.kind === "feed"
+        ? (tree?.feeds.find((feed) => feed.id === effective.id)?.unread ?? entries.length)
+        : effective.kind === "category"
+          ? (tree?.categories.find((category) => category.id === effective.id)?.unread ?? entries.length)
+          : (tree?.unread ?? entries.length);
   const title = feedViewTitle(effective);
   const singleFeed = effective.kind === "feed";
 

@@ -118,7 +118,30 @@ export function useFeedActions() {
       void client.refetchQueries({ queryKey: ["feedTree"], type: "active" });
       void client.invalidateQueries({ queryKey: queryKeys.feedAccounts });
     },
-    onError: (error: Error) => toast(error.message, "error"),
+    // The server refused it: take the change back, or this device would keep a mark the server
+    // doesn't have.
+    onError: (error: Error, change) => {
+      const ids = new Set(change.ids);
+      client.setQueriesData<{ total: number; entries: { id: number; seen: boolean; starred: boolean }[] }>(
+        { queryKey: ["feedEntries"] },
+        (current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            entries: current.entries.map((entry) =>
+              ids.has(entry.id)
+                ? {
+                    ...entry,
+                    seen: change.read === undefined ? entry.seen : !change.read,
+                    starred: change.starred === undefined ? entry.starred : !change.starred,
+                  }
+                : entry,
+            ),
+          };
+        },
+      );
+      toast(error.message, "error");
+    },
   });
   const markAll = useMutation({
     mutationFn: (scope: { accountId: string; feedId?: number; categoryId?: number }) =>

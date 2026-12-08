@@ -9,7 +9,17 @@ use serde_json::{Value, json};
 use super::*;
 use crate::feeds::{EntriesQuery, Miniflux, ReadScope};
 use crate::secrets::Secret;
-use crate::store::{FeedAccountRecord, FeedQuery, MarkScope};
+use crate::store::{FeedAccountRecord, FeedQuery, FeedScope, MarkScope};
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
+/// When a scope's mirror was last put right, so a minute of view switches doesn't repeat it.
+static RECONCILED: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// How many article ids one reconcile may compare; above that the scope is left alone rather than
+/// half-corrected (the ids come newest first, so a partial set would wrongly grey the rest).
+const RECONCILE_LIMIT: usize = 500;
 
 /// How long a favicon is trusted before it is looked at again.
 const ICON_MAX_AGE: i64 = 6 * 60 * 60;
@@ -73,6 +83,36 @@ impl Engine {
         self.inner.store.save_feed_entries(&id, &recent)?;
         self.inner.store.recount_feeds(&id)?;
         Ok(json!({ "id": id, "name": name, "baseUrl": base_url }))
+    }
+
+    /// Puts the local read marks right against the server's unread set for one scope. Skipped when
+    /// the server holds more than one page of unread articles there: a truncated set would grey
+    /// everything past it.
+    async fn reconcile_scope(&self, account_id: &str, scope: FeedScope) {
+        let key = format!("{account_id}:{scope:?}");
+        {
+            let mut seen = RECONCILED.lock().unwrap_or_else(|error| error.into_inner());
+            if seen.get(&key).is_some_and(|at| at.elapsed() < Duration::from_secs(60)) {
+                return;
+            }
+            seen.insert(key, Instant::now());
+        }
+        let Ok(client) = self.feed_client(account_id).await else { return };
+        let (feed, category) = match scope {
+            FeedScope::All => (None, None),
+            FeedScope::Feed(id) => (Some(id), None),
+            FeedScope::Category(id) => (None, Some(id)),
+        };
+        let Ok(ids) = client.unread_ids(feed, category, RECONCILE_LIMIT).await else { return };
+        if ids.len() >= RECONCILE_LIMIT {
+            // Too many to compare cheaply; read marks stay as they are until a view narrows down.
+            return;
+        }
+        match self.inner.store.reconcile_seen(account_id, scope, &ids) {
+            Ok(0) => {}
+            Ok(changed) => tracing::debug!("Read marks of {account_id} put right: {changed} rows"),
+            Err(error) => tracing::debug!("Couldn't reconcile the read marks of {account_id}: {error}"),
+        }
     }
 
     /// Fetches the favicons Miniflux knows and keeps them, a few per sync: the list shows them
@@ -165,6 +205,18 @@ impl Engine {
         let entries =
             client.entries(&EntriesQuery { limit: SYNC_ENTRIES, after_entry_id: newest, ..Default::default() }).await?;
         self.inner.store.save_feed_entries(account_id, &entries)?;
+        // A subscription cancelled on the server must not stay in the sidebar.
+        let keep: Vec<i64> = self.inner.store.feed_sources_of(account_id)?.into_iter().map(|feed| feed.id).collect();
+        if let Err(error) = self.inner.store.delete_feeds_missing(account_id, &keep) {
+            tracing::debug!("Couldn't drop the feeds the server no longer lists: {error}");
+        }
+        // Bookmarks and read marks are the server's; take them over as they are.
+        if let Ok(starred) = client.starred_ids(RECONCILE_LIMIT).await
+            && starred.len() < RECONCILE_LIMIT
+        {
+            let _ = self.inner.store.reconcile_starred(account_id, &starred);
+        }
+        self.reconcile_scope(account_id, FeedScope::All).await;
         self.inner.store.recount_feeds(account_id)?;
         self.feed_tree(account_id)
     }
@@ -185,6 +237,38 @@ impl Engine {
                 _ => None,
             },
         };
+        // The local marks are a mirror; when they disagree with the server's count, put them right
+        // first, or a list opens with dots for articles someone read elsewhere.
+        let scope = match (id("feedId"), id("categoryId")) {
+            (Some(feed), _) => Some(FeedScope::Feed(feed)),
+            (None, Some(category)) => Some(FeedScope::Category(category)),
+            (None, None) => Some(FeedScope::All),
+        };
+        if let Some(scope) = scope {
+            let server = match scope {
+                FeedScope::Feed(feed) => self
+                    .inner
+                    .store
+                    .feed_sources_of(account_id)
+                    .ok()
+                    .and_then(|sources| sources.into_iter().find(|source| source.id == feed))
+                    .map(|source| source.unread),
+                FeedScope::Category(category) => self
+                    .inner
+                    .store
+                    .feed_categories_of(account_id)
+                    .ok()
+                    .and_then(|categories| categories.into_iter().find(|found| found.id == category))
+                    .map(|found| found.unread),
+                FeedScope::All => self.inner.store.feed_unread(account_id).ok(),
+            };
+            if let (Some(server), Ok(local)) = (server, self.inner.store.local_unread(account_id, scope))
+                && local != server
+            {
+                self.reconcile_scope(account_id, scope).await;
+            }
+        }
+
         // The cache holds only what was synced. Ask the server for this view until a page is
         // there — marking a batch read empties the list, and the next batch has to follow by
         // itself, without another click.
