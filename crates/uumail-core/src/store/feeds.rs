@@ -80,6 +80,9 @@ pub struct FeedQuery {
     pub search: Option<String>,
     /// Newest first (the default) or oldest first.
     pub oldest_first: bool,
+    /// Only articles older than this (published_at, id): the cursor for the next page, so paging
+    /// costs the same however far down the list it goes.
+    pub before: Option<(i64, i64)>,
     pub limit: usize,
     pub offset: usize,
 }
@@ -320,6 +323,11 @@ impl Store {
         if let Some(category) = query.category_id {
             sql.push_str(" AND e.feed_id IN (SELECT id FROM feeds WHERE account_id = ?1 AND category_id = ?)");
             values.push(Value::Integer(category));
+        }
+        if let Some((published, id)) = query.before {
+            sql.push_str(" AND (e.published_at, e.id) < (?, ?)");
+            values.push(Value::Integer(published));
+            values.push(Value::Integer(id));
         }
         if let Some(search) = query.search.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
             if let Some(title) = search.strip_prefix("title:").map(str::trim) {
@@ -577,6 +585,26 @@ impl Store {
         Ok(())
     }
 
+    /// Drops rows the server no longer has, with their search entries.
+    pub fn delete_feed_entries(&self, account_id: &str, ids: &[i64]) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let conn = self.conn();
+        let marks = vec!["?"; ids.len()].join(", ");
+        let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
+        values.extend(ids.iter().map(|id| Value::Integer(*id)));
+        conn.execute(
+            &format!("DELETE FROM feed_entries WHERE account_id = ? AND id IN ({marks})"),
+            params_from_iter(values.clone()),
+        )?;
+        conn.execute(
+            "DELETE FROM feed_entries_fts WHERE rowid NOT IN (SELECT rowid FROM feed_entries WHERE account_id = ?1)",
+            params_from_iter(vec![Value::Text(account_id.to_string())]),
+        )?;
+        Ok(())
+    }
+
     /// Keeps the article's real address, so it is looked up once.
     pub fn set_feed_entry_resolved_url(&self, account_id: &str, id: i64, url: Option<&str>) -> Result<()> {
         self.conn().execute(
@@ -635,41 +663,52 @@ impl Store {
     /// in the scope outside that set is read, everything inside it is unread.
     pub fn reconcile_seen(&self, account_id: &str, scope: FeedScope, unread: &[i64]) -> Result<usize> {
         let conn = self.conn();
-        let (restriction, value) = match scope {
-            FeedScope::All => ("", None),
-            FeedScope::Feed(feed) => (" AND feed_id = ?2", Some(feed)),
-            FeedScope::Category(category) => {
-                (" AND feed_id IN (SELECT id FROM feeds WHERE account_id = ?1 AND category_id = ?2)", Some(category))
+        let mut changed = 0;
+        // `?` placeholders throughout, in the order they appear: account, the scope's own value,
+        // then the ids. Mixing numbered and anonymous placeholders is how the first version broke.
+        let restriction = match scope {
+            FeedScope::All => "",
+            FeedScope::Feed(_) => " AND feed_id = ?",
+            FeedScope::Category(_) => {
+                " AND feed_id IN (SELECT id FROM feeds WHERE account_id = ?1 AND category_id = ?)"
             }
         };
-        let mut changed = 0;
+        let scope_value = match scope {
+            FeedScope::All => None,
+            FeedScope::Feed(feed) => Some(feed),
+            FeedScope::Category(category) => Some(category),
+        };
+        let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
+        if let Some(value) = scope_value {
+            values.push(Value::Integer(value));
+        }
+        let in_list = |ids: &[i64]| {
+            let marks = vec!["?"; ids.len()].join(", ");
+            (marks, ids.iter().map(|id| Value::Integer(*id)).collect::<Vec<_>>())
+        };
+
         // Read on the server: grey the rows here.
+        let (marks, ids) = in_list(unread);
         let sql = if unread.is_empty() {
             format!("UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND seen = 0{restriction}")
         } else {
-            let marks = vec!["?3"; unread.len()].join(", ");
             format!(
                 "UPDATE feed_entries SET seen = 1 WHERE account_id = ?1 AND seen = 0{restriction} AND id NOT IN ({marks})"
             )
         };
-        let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
-        if let Some(value) = value {
-            values.push(Value::Integer(value));
-        }
-        values.extend(unread.iter().map(|id| Value::Integer(*id)));
-        changed += conn.execute(&sql, params_from_iter(values))?;
+        let mut bound = values.clone();
+        bound.extend(ids);
+        changed += conn.execute(&sql, params_from_iter(bound))?;
+
         // Unread on the server again (marked unread elsewhere): take the dots back.
         if !unread.is_empty() {
-            let marks = vec!["?3"; unread.len()].join(", ");
+            let (marks, ids) = in_list(unread);
             let sql = format!(
                 "UPDATE feed_entries SET seen = 0 WHERE account_id = ?1 AND seen = 1{restriction} AND id IN ({marks})"
             );
-            let mut values: Vec<Value> = vec![Value::Text(account_id.to_string())];
-            if let Some(value) = value {
-                values.push(Value::Integer(value));
-            }
-            values.extend(unread.iter().map(|id| Value::Integer(*id)));
-            changed += conn.execute(&sql, params_from_iter(values))?;
+            let mut bound = values;
+            bound.extend(ids);
+            changed += conn.execute(&sql, params_from_iter(bound))?;
         }
         Ok(changed)
     }
@@ -980,6 +1019,60 @@ mod tests {
         assert_eq!(by_feed.len(), 1);
 
         assert!(store.feed_entries("f1", &FeedQuery { read: Some(true), ..Default::default() }).unwrap()[0].seen);
+    }
+
+    #[test]
+    fn the_local_read_marks_follow_the_servers_unread_set() {
+        let store = store();
+        account(&store);
+        store
+            .save_feed_tree(
+                "f1",
+                &[],
+                &[
+                    Feed {
+                        id: 7,
+                        title: "Ars".into(),
+                        feed_url: "a".into(),
+                        site_url: None,
+                        category_id: None,
+                        icon_id: None,
+                        error: None,
+                        unread: 0,
+                    },
+                    Feed {
+                        id: 8,
+                        title: "LWN".into(),
+                        feed_url: "b".into(),
+                        site_url: None,
+                        category_id: None,
+                        icon_id: None,
+                        error: None,
+                        unread: 0,
+                    },
+                ],
+            )
+            .unwrap();
+        store
+            .save_feed_entries(
+                "f1",
+                &[entry(1, 7, "One", 100, false), entry(2, 7, "Two", 200, false), entry(3, 8, "Three", 300, false)],
+            )
+            .unwrap();
+
+        // The server says only article 2 is unread in that feed: the other row there is read.
+        let changed = store.reconcile_seen("f1", FeedScope::Feed(7), &[2]).unwrap();
+        assert_eq!(changed, 1, "one row turned read");
+        let entries = store.feed_entries("f1", &FeedQuery { feed_id: Some(7), ..Default::default() }).unwrap();
+        assert!(entries.iter().find(|e| e.id == 1).unwrap().seen, "read elsewhere");
+        assert!(!entries.iter().find(|e| e.id == 2).unwrap().seen, "still unread");
+        // Another feed is not touched by a reconcile of this one.
+        assert!(!store.feed_entries("f1", &FeedQuery { feed_id: Some(8), ..Default::default() }).unwrap()[0].seen);
+
+        // Marked unread again elsewhere: the dot comes back.
+        store.set_feed_entries_read("f1", &[1], true).unwrap();
+        store.reconcile_seen("f1", FeedScope::Feed(7), &[1, 2]).unwrap();
+        assert!(!store.feed_entries("f1", &FeedQuery { feed_id: Some(7), ..Default::default() }).unwrap()[0].seen);
     }
 
     #[test]

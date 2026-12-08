@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { backend } from "@/backend/backend";
-import type { FeedAccount, FeedArticle, FeedEntriesQuery, FeedTree } from "@/backend/types";
+import type { FeedAccount, FeedArticle, FeedEntriesQuery, FeedEntry, FeedTree } from "@/backend/types";
 import { translate } from "@/i18n";
 import { queryKeys } from "@/lib/queries";
 import { toast } from "@/state/toasts";
@@ -50,6 +51,55 @@ export function useFeedEntries(
     throwOnError: false,
     meta: { silent: true },
   });
+}
+
+/**
+ * A view's articles with the pages fetched so far. Paging uses a cursor (the last article shown),
+ * so the tenth page costs what the first did — the old growing LIMIT stopped at 500.
+ */
+export function useFeedPages(
+  accountId: string | undefined,
+  view: FeedView,
+  options: { search: string; unreadOnly: boolean; oldestFirst: boolean },
+) {
+  const base = useFeedEntries(accountId, view, { ...options, limit: 100 });
+  const key = `${accountId}|${view.kind}|${"id" in view ? view.id : ""}|${options.search}|${options.unreadOnly}|${options.oldestFirst}`;
+  // The pages fetched beyond the first, tagged with the view they belong to: another view (or
+  // another filter) simply doesn't match, so it starts at its own first page without an effect.
+  const [pages, setPages] = useState<{ key: string; items: FeedEntry[]; exhausted: boolean }>({
+    key,
+    items: [],
+    exhausted: false,
+  });
+  const extra = pages.key === key ? pages.items : [];
+  const exhausted = pages.key === key && pages.exhausted;
+  const entries = useMemo(() => [...(base.data?.entries ?? []), ...extra], [base.data, extra]);
+  const [loading, setLoading] = useState(false);
+
+  const more = async () => {
+    const last = entries[entries.length - 1];
+    if (!accountId || loading || exhausted || !last) return;
+    setLoading(true);
+    try {
+      const page = await backend().feedEntries(accountId, {
+        read: view.kind === "starred" || !options.unreadOnly ? undefined : "unread",
+        sort: options.oldestFirst ? "oldest" : "newest",
+        starred: view.kind === "starred",
+        feedId: view.kind === "feed" ? view.id : undefined,
+        categoryId: view.kind === "category" ? view.id : undefined,
+        search: options.search.trim() || undefined,
+        before: { publishedAt: last.publishedAt, id: last.id },
+        limit: 100,
+      });
+      const known = new Set(entries.map((entry) => entry.id));
+      const fresh = page.entries.filter((entry) => !known.has(entry.id));
+      setPages({ key, items: [...extra, ...fresh], exhausted: fresh.length === 0 });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return { ...base, entries, loaded: entries.length, more, loadingMore: loading, exhausted };
 }
 
 /** One article's body, fetched the first time it is read. */

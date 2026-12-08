@@ -22,7 +22,7 @@ import { useUi } from "@/state/ui";
 import { ago, published } from "./format";
 import { StarButton } from "./StarButton";
 import { Badge } from "@uwusuite/design";
-import { useFeedAccount, useFeedActions, useFeedArticle, useFeedEntries, useFeedTree, feedViewTitle } from "./useFeeds";
+import { useFeedAccount, useFeedActions, useFeedArticle, useFeedPages, useFeedTree, feedViewTitle } from "./useFeeds";
 
 /** "4h" — the narrow relative time the list shows next to a title. */
 function when(publishedAt: number, language: string): string {
@@ -55,7 +55,6 @@ export function MobileFeeds({
   // Which article is open, and in which list it was opened: a list change drops it.
   const [open, setOpen] = useState<{ key: string; id: number } | null>(null);
   // A page at a time: the end of the list asks for the next one.
-  const [limit, setLimit] = useState(100);
   // Which category is being browsed; a feed is chosen from it, as the reader people know does.
   const [browsing, setBrowsing] = useState<number | null>(null);
   const effective = view ?? { kind: "all" as const };
@@ -67,11 +66,17 @@ export function MobileFeeds({
     setAssist(null);
     onReadingChange?.(next !== null);
   };
-  const { data, isPending, refetch } = useFeedEntries(account?.id, effective, {
+  const {
+    data,
+    isPending,
+    refetch,
+    entries: paged,
+    more,
+    loadingMore,
+  } = useFeedPages(account?.id, effective, {
     search,
     unreadOnly,
     oldestFirst,
-    limit,
   });
   const { data: article } = useFeedArticle(account?.id, openId);
   const { mark, markAll, sync } = useFeedActions();
@@ -82,7 +87,7 @@ export function MobileFeeds({
     error: string | null;
   } | null>(null);
 
-  const entries = data?.entries ?? [];
+  const entries = paged;
   // As in the sidebar: the server's count for this scope, not how much of it is loaded here.
   const total =
     effective.kind === "starred"
@@ -464,9 +469,7 @@ export function MobileFeeds({
       <ul
         onScroll={(event) => {
           const list = event.currentTarget;
-          if (list.scrollTop + list.clientHeight > list.scrollHeight - 400 && entries.length < total) {
-            setLimit((current) => Math.min(current + 100, 500));
-          }
+          if (list.scrollTop + list.clientHeight > list.scrollHeight - 400) void more();
         }}
         className="min-h-0 flex-1 overflow-y-auto pb-6"
       >
@@ -491,7 +494,7 @@ export function MobileFeeds({
         ))}
         {entries.length < total && (
           <li className="py-3 text-center">
-            <Button size="sm" variant="ghost" onClick={() => setLimit((current) => Math.min(current + 100, 500))}>
+            <Button size="sm" variant="ghost" busy={loadingMore} onClick={() => void more()}>
               {t("feeds.loadMore")}
             </Button>
           </li>

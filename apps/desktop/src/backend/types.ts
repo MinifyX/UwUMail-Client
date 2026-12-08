@@ -1954,6 +1954,8 @@ export interface FeedEntriesQuery {
   read?: "unread" | "read";
   /** Newest first, or oldest first. */
   sort?: "newest" | "oldest";
+  /** The last entry of the page already shown: the next page starts after it. */
+  before?: { publishedAt: number; id: number };
   starred?: boolean;
   feedId?: number;
   categoryId?: number;

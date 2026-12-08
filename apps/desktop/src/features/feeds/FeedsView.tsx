@@ -3,7 +3,7 @@ import { Button, Icon, IconButton, ICONS } from "@uwusuite/design";
 import { backend } from "@/backend/backend";
 import { copyText } from "@/lib/clipboard";
 import { toast } from "@/state/toasts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FeedEntry } from "@/backend/types";
 import { useT } from "@/i18n";
 import { openExternal } from "@/lib/platform";
@@ -11,7 +11,7 @@ import { quotableHtml } from "@/lib/safeHtml";
 import { useUi } from "@/state/ui";
 import { ago, published } from "./format";
 import { StarButton } from "./StarButton";
-import { useFeedAccount, useFeedActions, useFeedArticle, useFeedEntries, useFeedTree, feedViewTitle } from "./useFeeds";
+import { useFeedAccount, useFeedActions, useFeedArticle, useFeedPages, useFeedTree, feedViewTitle } from "./useFeeds";
 
 /**
  * The articles of one view: the list on the left with the view's title above it, the opened
@@ -27,16 +27,21 @@ export function FeedsView() {
   // Two switches over the list, in every view: only unread, and which way round the time runs.
   const [unreadOnly, setUnreadOnly] = useState(true);
   const [oldestFirst, setOldestFirst] = useState(false);
-  const [limit, setLimit] = useState(100);
   const effective = view ?? { kind: "all" as const };
   const listKey =
     effective.kind === "feed" || effective.kind === "category" ? `${effective.kind}:${effective.id}` : effective.kind;
   const openId = open && open.key === listKey ? open.id : null;
-  const { data, isPending, refetch } = useFeedEntries(account?.id, effective, {
+  const {
+    data,
+    isPending,
+    refetch,
+    entries: paged,
+    more,
+    loadingMore,
+  } = useFeedPages(account?.id, effective, {
     search,
     unreadOnly,
     oldestFirst,
-    limit,
   });
   const { data: article } = useFeedArticle(account?.id, openId);
   const { data: tree } = useFeedTree(account?.id);
@@ -49,7 +54,7 @@ export function FeedsView() {
     error: string | null;
   } | null>(null);
 
-  const entries = useMemo(() => data?.entries ?? [], [data]);
+  const entries = paged;
   const listRef = useRef<HTMLUListElement | null>(null);
   // Opening another article drops whatever the AI said about the last one.
   const openArticle = (next: { key: string; id: number } | null) => {
@@ -160,6 +165,7 @@ export function FeedsView() {
             />
             <span className="ml-auto text-[11.5px] text-faint">
               {t("feeds.loadedOf", { loaded: entries.length, total })}
+              {loadingMore ? " …" : ""}
               {account.lastSyncAt ? ` · ${t("feeds.syncedAgo", { when: ago(account.lastSyncAt, i18n.language) })}` : ""}
             </span>
             <label className="ml-auto flex h-7 max-w-[46%] min-w-0 items-center gap-1 rounded-lg border border-line px-2">
@@ -177,9 +183,7 @@ export function FeedsView() {
           ref={listRef}
           onScroll={(event) => {
             const list = event.currentTarget;
-            if (list.scrollTop + list.clientHeight > list.scrollHeight - 400 && entries.length < total) {
-              setLimit((current) => Math.min(current + 100, 500));
-            }
+            if (list.scrollTop + list.clientHeight > list.scrollHeight - 400) void more();
           }}
           className="min-h-0 flex-1 overflow-y-auto"
         >

@@ -572,6 +572,19 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn asks_for_the_unread_ids_of_one_feed() {
+        let (base, seen) = fake(vec![(200, json!({ "total": 2, "entries": [{ "id": 12 }, { "id": 9 }] }))]).await;
+        let client = Miniflux::new(&base, "tok").unwrap();
+        let ids = client.unread_ids(Some(35), None, 500).await.unwrap();
+        assert_eq!(ids, vec![12, 9]);
+        let call = seen.lock().unwrap()[0].0.clone();
+        assert!(call.contains("status=unread"), "{call}");
+        assert!(call.contains("feed_id=35"), "{call}");
+        assert!(call.contains("order=id"), "{call}");
+        assert!(call.contains("limit=100"), "capped at a page: {call}");
+    }
+
+    #[tokio::test]
     async fn a_refused_token_says_so() {
         let (base, _) = fake(vec![(401, json!({ "error_message": "bad token" }))]).await;
         let client = Miniflux::new(&base, "nope").unwrap();

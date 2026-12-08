@@ -110,7 +110,7 @@ impl Engine {
         }
         match self.inner.store.reconcile_seen(account_id, scope, &ids) {
             Ok(0) => {}
-            Ok(changed) => tracing::debug!("Read marks of {account_id} put right: {changed} rows"),
+            Ok(changed) => tracing::info!("Read marks of {account_id} in {scope:?} put right: {changed} rows"),
             Err(error) => tracing::debug!("Couldn't reconcile the read marks of {account_id}: {error}"),
         }
     }
@@ -228,6 +228,9 @@ impl Engine {
         let id = |key: &str| request.get(key).and_then(Value::as_i64);
         let search = request.get("search").and_then(Value::as_str).filter(|s| !s.trim().is_empty());
         let oldest_first = request.get("sort").and_then(Value::as_str) == Some("oldest");
+        let before = request
+            .get("before")
+            .and_then(|cursor| Some((cursor.get("publishedAt")?.as_i64()?, cursor.get("id")?.as_i64()?)));
         let read = match request.get("read").and_then(Value::as_str) {
             Some("unread") => Some(false),
             Some("read") => Some(true),
@@ -262,11 +265,15 @@ impl Engine {
                     .map(|found| found.unread),
                 FeedScope::All => self.inner.store.feed_unread(account_id).ok(),
             };
-            if let (Some(server), Ok(local)) = (server, self.inner.store.local_unread(account_id, scope))
-                && local != server
-            {
-                self.reconcile_scope(account_id, scope).await;
+            let differs = match (server, self.inner.store.local_unread(account_id, scope)) {
+                (Some(server), Ok(local)) => local != server,
+                _ => true,
+            };
+            if differs {
+                tracing::debug!("Read marks of {account_id} in {scope:?} differ; reconciling");
             }
+            // Always, throttled: the local marks must not depend on a counter being right.
+            self.reconcile_scope(account_id, scope).await;
         }
 
         // The cache holds only what was synced. Ask the server for this view until a page is
@@ -289,6 +296,7 @@ impl Engine {
             category_id: id("categoryId"),
             search: search.map(String::from),
             oldest_first,
+            before,
             limit: usize::try_from(id("limit").unwrap_or(100)).unwrap_or(100),
             offset: usize::try_from(id("offset").unwrap_or(0)).unwrap_or(0),
         };
@@ -324,7 +332,18 @@ impl Engine {
         let mut content = stored.content_html.clone();
         if content.is_none() {
             let client = self.feed_client(account_id).await?;
-            let entry = client.entry(entry_id).await?;
+            let entry = match client.entry(entry_id).await {
+                Ok(entry) => entry,
+                // The server no longer has it: the row here is a leftover, and keeping it would
+                // mean a row that can never be read. It goes, and the person is told why.
+                Err(error) if error.code == crate::error::ErrorCode::NotFound => {
+                    let _ = self.inner.store.delete_feed_entries(account_id, &[entry_id]);
+                    return Err(Error::not_found(
+                        "This article is gone from the server; it was removed from the list.",
+                    ));
+                }
+                Err(error) => return Err(error),
+            };
             self.inner.store.save_feed_entries(account_id, std::slice::from_ref(&entry))?;
             self.inner.store.set_feed_entry_content(account_id, entry_id, &entry.content)?;
             content = Some(entry.content);
@@ -442,6 +461,7 @@ impl Engine {
             category_id: id("categoryId"),
             search: None,
             oldest_first: false,
+            before: None,
             limit: 50,
             offset: 0,
         };
