@@ -262,12 +262,9 @@ export function FeedsView() {
                 label={t("feeds.aiTranslate")}
                 onClick={() => void askAi("translate")}
               />
-              <IconButton
-                icon={ICONS.favorite}
-                size="sm"
-                label={article?.starred ? t("feeds.unstar") : t("feeds.star")}
-                className={article?.starred ? "text-account-amber" : "text-muted"}
-                onClick={() =>
+              <StarButton
+                starred={Boolean(article?.starred)}
+                onToggle={() =>
                   article && mark.mutate({ accountId: account.id, ids: [article.id], starred: !article.starred })
                 }
               />
