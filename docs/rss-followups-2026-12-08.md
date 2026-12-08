@@ -70,3 +70,18 @@ scope 列表为空（查询失败、账号未就绪、或该构建没有可选 p
 
 这些改动累计到 **26.12.39**（未发布）：移除列表里的「1 min」阅读时长、AI 助手入口常驻、
 收藏星标变黄。其余四项（2/3/4-手机/5）尚未实现。
+
+---
+
+# 下一版（26.12.40）待做：密码更新
+
+服务器上改了密码后，客户端目前**没有更新密码的入口**（`signInAgain` 只覆盖 OAuth，`uumailSignInAgain`
+只覆盖 UUMail app password）。密码账户的 `account.status` 只会停在 `{state:"error"}`。
+
+计划：
+1. 引擎 `set_account_password(account_id, password)`：先真连一次验证（IMAP login / JMAP connect），
+   成功才写入密钥链、清掉错误状态、触发同步；失败返回 `auth_failed`，旧密码不动。
+2. `AccountStatus` 的错误里区分认证失败（例如加 `authFailed: true`），避免网络错误也弹窗。
+3. 前端：监听 `account:status`，认证失败且是密码账户时弹「服务器拒绝了 {{email}} 的密码，请输入新密码」；
+   设置 → 账户 里每个密码账户加「更新密码」按钮。
+4. 单测：验证失败不改密钥链、成功后状态清空并同步。
