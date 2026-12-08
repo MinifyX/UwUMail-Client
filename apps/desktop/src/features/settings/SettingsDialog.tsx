@@ -830,7 +830,7 @@ export function visibleSections(available: SectionAvailability) {
       (!item.phoneOnly || available.mobile) &&
       (!item.desktopOnly || !available.mobile) &&
       (item.id !== "rules" || available.hasRules) &&
-      ((item.id !== "assistant" && item.id !== "labels") || available.hasAssist) &&
+      (item.id !== "labels" || available.hasAssist) &&
       (item.id !== "masked" || available.hasMasked) &&
       (item.id !== "profile" || available.hasProfile),
   );

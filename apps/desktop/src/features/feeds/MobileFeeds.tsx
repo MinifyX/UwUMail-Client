@@ -165,7 +165,7 @@ export function MobileFeeds({
             icon={ICONS.favorite}
             size="sm"
             label={article.starred ? t("feeds.unstar") : t("feeds.star")}
-            className={article.starred ? "text-pink" : undefined}
+            className={article.starred ? "text-amber-400" : "text-muted"}
             onClick={() => mark.mutate({ accountId: account.id, ids: [article.id], starred: !article.starred })}
           />
           <IconButton
@@ -616,7 +616,7 @@ function MobileRow({
           icon={ICONS.favorite}
           size="sm"
           label={entry.starred ? t("feeds.unstar") : t("feeds.star")}
-          className={entry.starred ? "text-pink" : "text-muted"}
+          className={entry.starred ? "text-amber-400" : "text-muted"}
           onClick={onStar}
         />
       </div>

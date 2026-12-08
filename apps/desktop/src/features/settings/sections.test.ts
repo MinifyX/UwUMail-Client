@@ -27,10 +27,12 @@ describe("settings sections", () => {
     expect(ids({ mobile: true })).toContain("security");
   });
 
-  it("shows rules, assistant, masked and profile only when the mailbox has them", () => {
+  it("shows rules, masked and profile only when the mailbox has them, the assistant always", () => {
     const without = ids({});
     expect(without).not.toContain("rules");
-    expect(without).not.toContain("assistant");
+    // The assistant page says itself what is missing (no provider yet); hiding the entry left
+    // people without a way in on a fresh install.
+    expect(without).toContain("assistant");
     expect(without).not.toContain("labels");
     expect(without).not.toContain("masked");
     expect(without).not.toContain("profile");
