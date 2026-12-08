@@ -353,6 +353,10 @@ impl Engine {
     /// does its AI when the person chose one (`serverAssist`).
     pub async fn assist_scopes(&self) -> Result<Value> {
         let (servers, device) = self.assist_split().await?;
+        // A provider is set up for this device, not for one mailbox: the device's scope is offered
+        // as soon as any account exists — a Miniflux one counts — so the settings page is never
+        // empty for someone who has an account of some kind.
+        let any_account = !self.inner.store.accounts()?.is_empty() || !self.inner.store.feed_accounts()?.is_empty();
         let mut scopes: Vec<Value> = servers
             .iter()
             .map(|(id, client)| {
@@ -360,7 +364,7 @@ impl Engine {
                         "options": server::options(client).cloned().unwrap_or(Value::Null) })
             })
             .collect();
-        if !device.is_empty() {
+        if !device.is_empty() || any_account {
             // A chosen server that can't do it now offers nothing, rather than this device's providers.
             let features = match self.foreign_server().await {
                 Ok(Some(client)) => server::features(&client),
