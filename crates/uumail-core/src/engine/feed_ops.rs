@@ -11,10 +11,6 @@ use crate::feeds::{EntriesQuery, Miniflux, ReadScope};
 use crate::secrets::Secret;
 use crate::store::{FeedAccountRecord, FeedQuery, MarkScope};
 
-/// How many wrapped addresses one list view resolves, so a page of Google News links can't turn
-/// into thirty look-ups at once.
-const RESOLVE_PER_PAGE: usize = 5;
-
 /// How long a favicon is trusted before it is looked at again.
 const ICON_MAX_AGE: i64 = 6 * 60 * 60;
 
@@ -91,33 +87,6 @@ impl Engine {
                     }
                 }
                 Err(error) => tracing::debug!("Couldn't fetch the icon of feed {feed_id}: {error}"),
-            }
-        }
-    }
-
-    /// Articles whose address is a wrapper (Google News) get their real address, once, and it is
-    /// kept. Nothing is said when Google won't tell us: the wrapped link still works, it is just
-    /// long.
-    async fn resolve_wrapped_links(&self, account_id: &str, entries: &[crate::store::FeedEntryRecord]) {
-        let ids: Vec<i64> = entries.iter().map(|entry| entry.id).collect();
-        let Ok(candidates) = self.inner.store.feed_entries_to_resolve(account_id, &ids) else { return };
-        let wrapped: Vec<(i64, String)> = candidates
-            .into_iter()
-            .filter(|(_, url)| crate::link_wrappers::is_google_news(url))
-            .take(RESOLVE_PER_PAGE)
-            .collect();
-        if wrapped.is_empty() {
-            return;
-        }
-        let Ok(http) = crate::tls::http_client().map(|builder| builder.build()).map_err(|_| ()) else { return };
-        let http = match http {
-            Ok(client) => client,
-            Err(_) => return,
-        };
-        for (id, url) in wrapped {
-            let resolved = crate::link_wrappers::resolve(&http, &url).await;
-            if let Err(error) = self.inner.store.set_feed_entry_resolved_url(account_id, id, resolved.as_deref()) {
-                tracing::debug!("Couldn't keep the resolved address of {id}: {error}");
             }
         }
     }
@@ -263,19 +232,11 @@ impl Engine {
 
     /// One article with its body, fetched from the server the first time and kept after that.
     pub async fn feed_open(&self, account_id: &str, entry_id: i64) -> Result<Value> {
-        let mut stored = self
+        let stored = self
             .inner
             .store
             .feed_entry(account_id, entry_id)?
             .ok_or_else(|| Error::not_found("This article is no longer kept here."))?;
-        // The article's own address, worked out here rather than while the list loads: one
-        // look-up costs seconds, and a page of Google News links must not wait for five of them.
-        if stored.resolved_url.is_none() {
-            self.resolve_wrapped_links(account_id, std::slice::from_ref(&stored)).await;
-            if let Ok(Some(fresh)) = self.inner.store.feed_entry(account_id, entry_id) {
-                stored = fresh;
-            }
-        }
         let mut content = stored.content_html.clone();
         if content.is_none() {
             let client = self.feed_client(account_id).await?;

@@ -31,7 +31,6 @@ pub mod jmap_signatures;
 pub mod jmap_sync;
 pub mod jmap_vacation;
 pub mod jmap_verification;
-pub mod link_wrappers;
 pub mod links;
 pub mod local;
 pub mod mail_images;
