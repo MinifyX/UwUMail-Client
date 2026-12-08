@@ -20,6 +20,7 @@ import { quotableHtml } from "@/lib/safeHtml";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
 import { ago, published } from "./format";
+import { StarButton } from "./StarButton";
 import { Badge } from "@uwusuite/design";
 import { useFeedAccount, useFeedActions, useFeedArticle, useFeedEntries, useFeedTree, feedViewTitle } from "./useFeeds";
 
@@ -162,12 +163,9 @@ export function MobileFeeds({
             onClick={() => void askAi("translate")}
           />
           <span className="flex-1" />
-          <IconButton
-            icon={ICONS.favorite}
-            size="sm"
-            label={article.starred ? t("feeds.unstar") : t("feeds.star")}
-            className={article.starred ? "text-account-amber" : "text-muted"}
-            onClick={() => mark.mutate({ accountId: account.id, ids: [article.id], starred: !article.starred })}
+          <StarButton
+            starred={article.starred}
+            onToggle={() => mark.mutate({ accountId: account.id, ids: [article.id], starred: !article.starred })}
           />
           <IconButton
             icon={ICONS.link}
@@ -639,7 +637,6 @@ function MobileRow({
   onOpen: () => void;
   onStar: () => void;
 }) {
-  const { t } = useT();
   return (
     <li className="border-b border-hairline last:border-b-0">
       <div className="flex items-start gap-3 px-4 py-3">
@@ -660,13 +657,7 @@ function MobileRow({
             <p className="mt-1.5 text-[12px] text-faint">{published(entry.publishedAt, language)}</p>
           </button>
         </div>
-        <IconButton
-          icon={ICONS.favorite}
-          size="sm"
-          label={entry.starred ? t("feeds.unstar") : t("feeds.star")}
-          className={entry.starred ? "text-account-amber" : "text-muted"}
-          onClick={onStar}
-        />
+        <StarButton starred={entry.starred} onToggle={onStar} />
       </div>
     </li>
   );

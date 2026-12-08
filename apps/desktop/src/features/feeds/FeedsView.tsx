@@ -10,6 +10,7 @@ import { openExternal } from "@/lib/platform";
 import { quotableHtml } from "@/lib/safeHtml";
 import { useUi } from "@/state/ui";
 import { ago, published } from "./format";
+import { StarButton } from "./StarButton";
 import { useFeedAccount, useFeedActions, useFeedArticle, useFeedEntries, useFeedTree, feedViewTitle } from "./useFeeds";
 
 /**
@@ -371,7 +372,6 @@ function ArticleRow({
   onOpen: () => void;
   onStar: () => void;
 }) {
-  const { t } = useT();
   return (
     <li>
       <div
@@ -400,13 +400,7 @@ function ArticleRow({
             <span className="shrink-0">{ago(entry.publishedAt, language)}</span>
           </p>
         </button>
-        <IconButton
-          icon={ICONS.favorite}
-          size="sm"
-          label={entry.starred ? t("feeds.unstar") : t("feeds.star")}
-          className={entry.starred ? "text-account-amber" : "text-muted"}
-          onClick={onStar}
-        />
+        <StarButton starred={entry.starred} onToggle={onStar} />
       </div>
     </li>
   );
