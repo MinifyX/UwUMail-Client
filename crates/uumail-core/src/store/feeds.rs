@@ -215,6 +215,9 @@ impl Store {
     pub fn save_feed_entries(&self, account_id: &str, entries: &[Entry]) -> Result<()> {
         let conn = self.conn();
         let tx = conn.unchecked_transaction()?;
+        // The search rows are written once for the whole batch: a hundred articles used to mean a
+        // hundred small statements, which is where a page of a busy feed spent its time.
+        let mut touched: Vec<i64> = Vec::with_capacity(entries.len());
         for entry in entries {
             let existing: Option<i64> = tx
                 .query_row(
@@ -247,11 +250,7 @@ impl Store {
                             content
                         ],
                     )?;
-                    tx.execute("DELETE FROM feed_entries_fts WHERE rowid = ?1", [rowid])?;
-                    tx.execute(
-                        "INSERT INTO feed_entries_fts (rowid, title, summary, content) VALUES (?1, ?2, ?3, ?4)",
-                        params![rowid, entry.title, summary, entry.content],
-                    )?;
+                    touched.push(rowid);
                 }
                 None => {
                     tx.execute(
@@ -273,13 +272,26 @@ impl Store {
                             entry.read
                         ],
                     )?;
-                    let rowid = tx.last_insert_rowid();
-                    tx.execute(
-                        "INSERT INTO feed_entries_fts (rowid, title, summary, content) VALUES (?1, ?2, ?3, ?4)",
-                        params![rowid, entry.title, summary, entry.content],
-                    )?;
+                    touched.push(tx.last_insert_rowid());
                 }
             }
+        }
+        if !touched.is_empty() {
+            let marks = vec!["?"; touched.len()].join(", ");
+            let mut values: Vec<Value> = touched.iter().map(|rowid| Value::Integer(*rowid)).collect();
+            values.extend(touched.iter().map(|rowid| Value::Integer(*rowid)));
+            tx.execute(
+                &format!("DELETE FROM feed_entries_fts WHERE rowid IN ({marks})"),
+                params_from_iter(values[..touched.len()].to_vec()),
+            )?;
+            tx.execute(
+                &format!(
+                    "INSERT INTO feed_entries_fts (rowid, title, summary, content)
+                     SELECT rowid, title, summary, IFNULL(content_html, '') FROM feed_entries
+                     WHERE rowid IN ({marks})"
+                ),
+                params_from_iter(values[touched.len()..].to_vec()),
+            )?;
         }
         tx.commit()?;
         Ok(())
