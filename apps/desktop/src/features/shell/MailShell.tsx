@@ -7,7 +7,7 @@ import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { ResizeHandle } from "@/components/ui/ResizeHandle";
 import { useT } from "@/i18n";
-import { isAndroid, PRO_QUERY, useIsPhone, useMediaQuery } from "@/lib/device";
+import { isAndroid, PRO_QUERY, useIsNarrow, useMediaQuery } from "@/lib/device";
 import { useHotkeys, type HotkeyMap } from "@/lib/hotkeys";
 import { fitPanes, usePaneWidths } from "@/lib/paneWidths";
 import { useAccounts, useBackendEvents, useDomainSignatures, useIdentities, useSignatures } from "@/lib/queries";
@@ -136,7 +136,9 @@ export function MailShell() {
   const selectedThreadId = useUi((s) => s.selectedThreadId);
   const drawerOpen = useUi((s) => s.folderDrawerOpen);
   const setDrawerOpen = useUi((s) => s.setFolderDrawerOpen);
-  const phone = useIsPhone();
+  // The width decides on a computer; an iPad keeps the desktop layout (rail, sidebar, list)
+  // however narrow the window is.
+  const phone = useIsNarrow();
   // The shell opens with a circle from the rail's mail icon: at start and after the app lock, never per page.
   const shell = useRef<HTMLDivElement>(null);
   const locked = useLocked();

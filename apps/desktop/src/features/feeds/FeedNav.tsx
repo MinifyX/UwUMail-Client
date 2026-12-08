@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "@/i18n";
 import { useUi } from "@/state/ui";
+import { useLongPressContextMenu } from "@/lib/longPress";
 import { useFeedAccount, useFeedActions, useFeedTree } from "./useFeeds";
 
 /** The head of the column: back to mail, what this list is, and where it lives. */
@@ -63,6 +64,7 @@ function Line({
   title,
   onClick,
   onContextMenu,
+  onLongPress,
   trailing,
 }: {
   label: string;
@@ -76,9 +78,18 @@ function Line({
   onClick: () => void;
   /** Right-click: mark this feed or category read. */
   onContextMenu?: (event: React.MouseEvent) => void;
+  /** A long press opens the same menu on a touch screen. */
+  onLongPress?: (x: number, y: number) => void;
   /** The chevron of a category, which opens it without choosing it. */
   trailing?: React.ReactNode;
 }) {
+  const longPress = useLongPressContextMenu(
+    (x, y) => {
+      const press = onLongPress;
+      if (press) press(x, y);
+    },
+    { touch: true },
+  );
   return (
     <div
       className={clsx(
@@ -90,6 +101,7 @@ function Line({
         type="button"
         onClick={onClick}
         onContextMenu={onContextMenu}
+        {...longPress.handlers}
         title={title}
         aria-current={active ? "page" : undefined}
         className={clsx(
@@ -226,6 +238,9 @@ export function FeedNav() {
                     count: category.unread,
                   });
                 }}
+                onLongPress={(x, y) =>
+                  setMenu({ x, y, categoryId: category.id, label: t("feeds.markCategoryRead"), count: category.unread })
+                }
                 trailing={
                   <button
                     type="button"
@@ -262,6 +277,9 @@ export function FeedNav() {
                           count: feed.unread,
                         });
                       }}
+                      onLongPress={(x, y) =>
+                        setMenu({ x, y, feedId: feed.id, label: t("feeds.markAllRead"), count: feed.unread })
+                      }
                     />
                   ))}
             </div>

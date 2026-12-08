@@ -222,6 +222,10 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
         const threadIds = checked.includes(thread.id) ? checked : [thread.id];
         setRowMenu({ x: event.clientX, y: event.clientY, threadIds });
       }}
+      onLongPress={(x, y) => {
+        const threadIds = checked.includes(thread.id) ? checked : [thread.id];
+        setRowMenu({ x, y, threadIds });
+      }}
       onSelect={(event) => {
         const anchor = useUi.getState().selectionAnchor ?? selectedThreadId;
         if (event.ctrlKey || event.metaKey) {

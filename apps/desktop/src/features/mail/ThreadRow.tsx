@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { useLongPressContextMenu } from "@/lib/longPress";
 import { Icon, type IconProps, ICONS } from "@uwusuite/design";
 import type { Account, ThreadSummary } from "@/backend/types";
 import { AccountDot, Avatar } from "@/components/ui/Avatar";
@@ -33,6 +34,8 @@ interface ThreadRowProps {
   /** When the row's snooze ends (in the Snoozed folder): shown instead of its date. */
   snoozedUntil?: string;
   onContextMenu?: (event: React.MouseEvent) => void;
+  /** A long press on a touch screen opens the same menu (an iPad has no second button). */
+  onLongPress?: (x: number, y: number) => void;
   /** A working sign-in code in the conversation: marked before the subject. */
   code?: VerificationCode;
 }
@@ -84,8 +87,16 @@ export function ThreadRow({
   inJunk = false,
   snoozedUntil,
   onContextMenu,
+  onLongPress,
   code,
 }: ThreadRowProps) {
+  const longPress = useLongPressContextMenu(
+    (x, y) => {
+      const press = onLongPress;
+      if (press) press(x, y);
+    },
+    { touch: true },
+  );
   const { t, i18n } = useT();
   const compact = density === "compact";
   const unread = thread.unreadCount > 0;
@@ -108,6 +119,7 @@ export function ThreadRow({
     <div
       data-thread-id={thread.id}
       onContextMenu={onContextMenu}
+      {...longPress.handlers}
       draggable={dragIds !== undefined}
       onDragStart={(event) => {
         if (!dragIds) return;

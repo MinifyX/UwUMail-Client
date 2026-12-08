@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import type { ContactRecord } from "@/backend/types";
 import { useT } from "@/i18n";
 import { useBackLayer } from "@/lib/backStack";
-import { useIsPhone, useMediaQuery } from "@/lib/device";
+import { useIsNarrow, useMediaQuery } from "@/lib/device";
 import { useHotkeys, type HotkeyMap } from "@/lib/hotkeys";
 import { useUi } from "@/state/ui";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
@@ -66,7 +66,7 @@ function useContactHotkeys(contacts: ContactRecord[], calendar: boolean) {
 
 /** The contacts, where the mail list and reader would be. Phones get the list, then one contact. */
 export function ContactsShell() {
-  const phone = useIsPhone();
+  const phone = useIsNarrow();
   const { contacts } = useVisibleContacts();
   const { data: calendar = false } = useCalendarsAvailable();
   useContactHotkeys(contacts, calendar);

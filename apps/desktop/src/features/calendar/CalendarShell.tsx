@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useT } from "@/i18n";
 import { useBackLayer } from "@/lib/backStack";
 import { monthWeeks } from "@/lib/calendarDates";
-import { useIsPhone, useMediaQuery } from "@/lib/device";
+import { useIsNarrow, useMediaQuery } from "@/lib/device";
 import { useHotkeys, type HotkeyMap } from "@/lib/hotkeys";
 import { useUi } from "@/state/ui";
 import { useContactsAvailable } from "../contacts/useContactsData";
@@ -110,7 +110,7 @@ function title(view: CalendarView, date: string): string {
 
 /** The calendar, where the mail list and reader would be. Phones get a list and single days. */
 export function CalendarShell() {
-  const phone = useIsPhone();
+  const phone = useIsNarrow();
   const { data: contacts = false } = useContactsAvailable();
   useCalendarHotkeys(contacts);
   return (

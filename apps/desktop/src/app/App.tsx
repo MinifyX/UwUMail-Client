@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { UwuLabels } from "@uwusuite/design";
 import { useApplySiaoULevel } from "@/components/siaou/level";
+import { isTabletDevice } from "@/lib/device";
 import { SiaoUStage } from "@/components/siaou/SiaoUStage";
 import { Toaster } from "@/components/ui/Toaster";
 import { MailShell } from "@/features/shell/MailShell";
@@ -63,7 +64,16 @@ function useTextScaleKeys() {
   }, []);
 }
 
+/** The window's insets (notch, home indicator) — only the iPad needs them. */
+const SAFE_AREA: CSSProperties = {
+  paddingTop: "env(safe-area-inset-top, 0px)",
+  paddingBottom: "env(safe-area-inset-bottom, 0px)",
+  paddingLeft: "env(safe-area-inset-left, 0px)",
+  paddingRight: "env(safe-area-inset-right, 0px)",
+};
+
 export function App() {
+  const safeArea = isTabletDevice;
   const onboarded = useSettings((s) => s.onboarded);
   const language = useSettings((s) => s.language);
   useApplyTheme();
@@ -84,7 +94,8 @@ export function App() {
   return (
     // The words the package's components say themselves (the dialogs' close button, the title bar).
     <UwuLabels labels={resolveLanguage(language) === "de" ? "de" : "en"}>
-      <div className="flex h-full flex-col">
+      {/* On an iPad the desktop layout runs, so the window's own insets are ours to respect. */}
+      <div className="flex h-full flex-col" style={safeArea ? SAFE_AREA : undefined}>
         <WindowTitleBar />
         <div className="relative min-h-0 flex-1">
           <BehindLock>

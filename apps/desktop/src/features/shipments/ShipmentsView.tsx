@@ -20,7 +20,7 @@ import { useNow } from "@/features/verification/useVerificationCodes";
 import { useT } from "@/i18n";
 import { accountLabel } from "@/lib/accountLabel";
 import { addDays, todayKey } from "@/lib/calendarDates";
-import { useIsPhone } from "@/lib/device";
+import { useIsNarrow } from "@/lib/device";
 import { sinceText } from "@/lib/format";
 import { openExternal } from "@/lib/platform";
 import { useVisibleAccounts } from "@/lib/queries";
@@ -72,7 +72,7 @@ const cardTitle = (shipment: Shipment, t: T) =>
 /** The parcels, in "Today", "On the way" and the last week's deliveries. */
 export function ShipmentsView() {
   const { t } = useT();
-  const phone = useIsPhone();
+  const phone = useIsNarrow();
   const { data: shipments, isLoading } = useShipments();
   const { data: hidden = [] } = useHiddenShipments();
   const [adding, setAdding] = useState(false);

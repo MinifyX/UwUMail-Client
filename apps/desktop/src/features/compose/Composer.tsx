@@ -6,7 +6,7 @@ import { playSiaoU } from "@/components/siaou/cameo";
 import type { Identity, OutgoingAttachment, Signature } from "@/backend/types";
 import { defaultSignature, withSignature, withoutSignatureMarker } from "@/lib/signatures";
 import { useBackLayer } from "@/lib/backStack";
-import { useIsPhone } from "@/lib/device";
+import { useIsNarrow } from "@/lib/device";
 import { insertDroppedHtml } from "./droppedHtml";
 import { clearLocalDraft, markLocalDraftSaved, saveLocalDraft } from "./localDraft";
 import { AccountDot } from "@/components/ui/Avatar";
@@ -145,7 +145,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
   // The body lives outside React, so it survives minimizing (the editor unmounts meanwhile).
   const body = useRef(initialBody);
   const [edits, setEdits] = useState(0);
-  const phone = useIsPhone();
+  const phone = useIsNarrow();
   // On the phone the back gesture shrinks the draft to a bar instead of losing it.
   useBackLayer(phone && !minimized, () => setMinimized(true));
 
