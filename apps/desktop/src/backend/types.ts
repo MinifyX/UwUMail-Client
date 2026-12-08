@@ -1911,6 +1911,8 @@ export interface FeedSource {
   /** What the server last failed to do with the feed. */
   error: string | null;
   unread: number;
+  /** The feed's favicon as a data URL, once fetched. */
+  icon: string | null;
 }
 
 /** What the feed sidebar shows. */

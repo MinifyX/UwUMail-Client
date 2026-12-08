@@ -2881,6 +2881,7 @@
     "next": "Nächster",
     "backShort": "Zurück",
     "markLoadedConfirm": "Die {{count}} angezeigten als gelesen markieren?",
-    "markedRead": "{{count}} Artikel als gelesen markiert"
+    "markedRead": "{{count}} Artikel als gelesen markiert",
+    "loadedOf": "{{loaded}} von {{total}} geladen"
   }
 }

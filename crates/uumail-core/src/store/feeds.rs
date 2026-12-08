@@ -43,6 +43,8 @@ pub struct FeedSourceRecord {
     pub icon_id: Option<i64>,
     pub error: Option<String>,
     pub unread: i64,
+    /// The feed's favicon as PNG bytes, once fetched.
+    pub icon: Option<Vec<u8>>,
 }
 
 /// One article, as the list and the reader need it.
@@ -530,6 +532,27 @@ impl Store {
         Ok(changed)
     }
 
+    /// Feeds whose favicon is still unknown, with the id Miniflux knows it by.
+    pub fn feed_icons_missing(&self, account_id: &str, limit: usize) -> Result<Vec<(i64, i64)>> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT id, icon_id FROM feeds
+             WHERE account_id = ?1 AND icon_id IS NOT NULL AND icon IS NULL LIMIT ?2",
+        )?;
+        let rows = statement
+            .query_map(params![account_id, i64::try_from(limit).unwrap_or(20)], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+
+    /// Stores a feed's favicon; `None` marks it as having none, so it isn't asked for again.
+    pub fn set_feed_icon(&self, account_id: &str, feed_id: i64, icon: Option<&[u8]>) -> Result<()> {
+        self.conn().execute(
+            "UPDATE feeds SET icon = ?3 WHERE account_id = ?1 AND id = ?2",
+            params![account_id, feed_id, icon],
+        )?;
+        Ok(())
+    }
+
     /// Keeps the article's real address, so it is looked up once.
     pub fn set_feed_entry_resolved_url(&self, account_id: &str, id: i64, url: Option<&str>) -> Result<()> {
         self.conn().execute(
@@ -620,7 +643,7 @@ impl Store {
     pub fn feed_sources_of(&self, account_id: &str) -> Result<Vec<FeedSourceRecord>> {
         let conn = self.conn();
         let mut statement = conn.prepare(
-            "SELECT id, category_id, title, site_url, feed_url, icon_id, error, unread
+            "SELECT id, category_id, title, site_url, feed_url, icon_id, error, unread, icon
              FROM feeds WHERE account_id = ?1 ORDER BY title COLLATE NOCASE",
         )?;
         let rows = statement.query_map([account_id], |row| {
@@ -633,6 +656,7 @@ impl Store {
                 icon_id: row.get(5)?,
                 error: row.get(6)?,
                 unread: row.get(7)?,
+                icon: row.get(8)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)

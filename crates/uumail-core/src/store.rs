@@ -323,6 +323,12 @@ CREATE VIRTUAL TABLE feed_entries_fts USING fts5 (title, summary, content);
 ALTER TABLE feed_entries ADD COLUMN resolved_url TEXT;
 ALTER TABLE feed_entries ADD COLUMN resolve_tried INTEGER NOT NULL DEFAULT 0;
 "#,
+    r#"
+-- The favicon Miniflux knows for a feed, kept as the PNG bytes so the list can show it without a
+-- request per row. NULL until fetched, empty when the feed has none.
+ALTER TABLE feeds ADD COLUMN icon BLOB;
+CREATE INDEX IF NOT EXISTS feed_entries_page ON feed_entries (account_id, feed_id, seen, published_at DESC);
+"#,
 ];
 
 /// What this device remembers about one calendar.

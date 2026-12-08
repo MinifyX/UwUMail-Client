@@ -15,6 +15,9 @@ use crate::store::{FeedAccountRecord, FeedQuery, MarkScope};
 /// into thirty look-ups at once.
 const RESOLVE_PER_PAGE: usize = 5;
 
+/// How many favicons one sync fetches; the rest come with the next one.
+const ICONS_PER_SYNC: usize = 20;
+
 /// How many entries one sync brings in, newest first.
 const SYNC_ENTRIES: usize = 200;
 
@@ -74,6 +77,22 @@ impl Engine {
         self.inner.store.save_feed_entries(&id, &recent)?;
         self.inner.store.recount_feeds(&id)?;
         Ok(json!({ "id": id, "name": name, "baseUrl": base_url }))
+    }
+
+    /// Fetches the favicons Miniflux knows and keeps them, a few per sync: the list shows them
+    /// without a request per row, and a feed without one isn't asked again.
+    async fn fetch_feed_icons(&self, account_id: &str, client: &Miniflux) {
+        let Ok(missing) = self.inner.store.feed_icons_missing(account_id, ICONS_PER_SYNC) else { return };
+        for (feed_id, icon_id) in missing {
+            match client.icon(icon_id).await {
+                Ok(icon) => {
+                    if let Err(error) = self.inner.store.set_feed_icon(account_id, feed_id, icon.as_deref()) {
+                        tracing::debug!("Couldn't keep the icon of feed {feed_id}: {error}");
+                    }
+                }
+                Err(error) => tracing::debug!("Couldn't fetch the icon of feed {feed_id}: {error}"),
+            }
+        }
     }
 
     /// Articles whose address is a wrapper (Google News) get their real address, once, and it is
@@ -153,6 +172,7 @@ impl Engine {
                     "iconId": feed.icon_id,
                     "error": feed.error,
                     "unread": feed.unread,
+                    "icon": feed.icon.map(|bytes| format!("data:image/png;base64,{}", base64(&bytes))),
                 })
             })
             .collect::<Vec<_>>();
@@ -170,6 +190,7 @@ impl Engine {
         let client = self.feed_client(account_id).await?;
         let tree = client.tree().await?;
         self.inner.store.save_feed_tree(account_id, &tree.categories, &tree.feeds)?;
+        self.fetch_feed_icons(account_id, &client).await;
         // What arrived since the newest article here; on the first run the newest page does.
         let newest = self.inner.store.newest_feed_entry_id(account_id)?;
         let entries =
@@ -442,6 +463,21 @@ impl Engine {
         };
         Miniflux::new(&account.base_url, api_key)
     }
+}
+
+/// Base64 for the icon data URLs (small PNGs, no dependency needed).
+fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        out.push(ALPHABET[(n >> 18) as usize & 63] as char);
+        out.push(ALPHABET[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { ALPHABET[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { ALPHABET[n as usize & 63] as char } else { '=' });
+    }
+    out
 }
 
 /// Where a server's token is kept in the keychain.

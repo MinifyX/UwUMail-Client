@@ -26,11 +26,17 @@ export function FeedsView() {
   // Two switches over the list, in every view: only unread, and which way round the time runs.
   const [unreadOnly, setUnreadOnly] = useState(true);
   const [oldestFirst, setOldestFirst] = useState(false);
+  const [limit, setLimit] = useState(100);
   const effective = view ?? { kind: "all" as const };
   const listKey =
     effective.kind === "feed" || effective.kind === "category" ? `${effective.kind}:${effective.id}` : effective.kind;
   const openId = open && open.key === listKey ? open.id : null;
-  const { data, isPending, refetch } = useFeedEntries(account?.id, effective, { search, unreadOnly, oldestFirst });
+  const { data, isPending, refetch } = useFeedEntries(account?.id, effective, {
+    search,
+    unreadOnly,
+    oldestFirst,
+    limit,
+  });
   const { data: article } = useFeedArticle(account?.id, openId);
   const { data: tree } = useFeedTree(account?.id);
   const { mark, refreshFeeds, sync } = useFeedActions();
@@ -44,6 +50,11 @@ export function FeedsView() {
 
   const entries = useMemo(() => data?.entries ?? [], [data]);
   const listRef = useRef<HTMLUListElement | null>(null);
+  // Opening another article drops whatever the AI said about the last one.
+  const openArticle = (next: { key: string; id: number } | null) => {
+    setOpen(next);
+    setAssist(null);
+  };
   // How wide the list is: remembered on this device, like the mail panes.
   const [listWidth, setListWidth] = useState(() => {
     const saved = Number(localStorage.getItem("uumail.feedListWidth"));
@@ -145,7 +156,7 @@ export function FeedsView() {
               title={t("feeds.sortBy")}
             />
             <span className="ml-auto text-[11.5px] text-faint">
-              {t("feeds.count", { count: total })}
+              {t("feeds.loadedOf", { loaded: entries.length, total })}
               {account.lastSyncAt ? ` · ${t("feeds.syncedAgo", { when: ago(account.lastSyncAt, i18n.language) })}` : ""}
             </span>
             <label className="ml-auto flex h-7 max-w-[46%] min-w-0 items-center gap-1 rounded-lg border border-line px-2">
@@ -159,7 +170,16 @@ export function FeedsView() {
             </label>
           </div>
         </header>
-        <ul ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
+        <ul
+          ref={listRef}
+          onScroll={(event) => {
+            const list = event.currentTarget;
+            if (list.scrollTop + list.clientHeight > list.scrollHeight - 400 && entries.length < total) {
+              setLimit((current) => Math.min(current + 100, 500));
+            }
+          }}
+          className="min-h-0 flex-1 overflow-y-auto"
+        >
           {isPending && <li className="px-4 py-6 text-center text-[13px] text-muted">{t("common.loading")}</li>}
           {!isPending && entries.length === 0 && (
             <li className="px-4 py-6 text-center text-[13px] text-muted">{t("feeds.empty")}</li>
@@ -171,7 +191,7 @@ export function FeedsView() {
               active={entry.id === openId}
               language={i18n.language}
               showFeed={!singleFeed}
-              onOpen={() => setOpen({ key: listKey, id: entry.id })}
+              onOpen={() => openArticle({ key: listKey, id: entry.id })}
               onStar={() => mark.mutate({ accountId: account.id, ids: [entry.id], starred: !entry.starred })}
             />
           ))}
@@ -263,7 +283,7 @@ export function FeedsView() {
                 onClick={() => {
                   if (!article) return;
                   mark.mutate({ accountId: account.id, ids: [article.id], read: false });
-                  setOpen(null);
+                  openArticle(null);
                 }}
               />
             </header>

@@ -2881,6 +2881,7 @@
     "next": "下一條",
     "backShort": "返回",
     "markLoadedConfirm": "把目前顯示的 {{count}} 篇標為已讀？",
-    "markedRead": "已把 {{count}} 篇標為已讀"
+    "markedRead": "已把 {{count}} 篇標為已讀",
+    "loadedOf": "已載入 {{loaded}} / 共 {{total}}"
   }
 }

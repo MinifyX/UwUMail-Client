@@ -57,6 +57,7 @@ function Line({
   count,
   active,
   icon,
+  picture,
   level,
   title,
   onClick,
@@ -67,6 +68,8 @@ function Line({
   count?: number;
   active: boolean;
   icon?: IconProps["icon"];
+  /** The feed's own favicon, when the server has one. */
+  picture?: string | null;
   level: 0 | 1 | 2;
   title?: string;
   onClick: () => void;
@@ -95,7 +98,11 @@ function Line({
           level === 2 && "pl-9",
         )}
       >
-        {icon && <Icon icon={icon} size="md" className={clsx("shrink-0", active ? "text-pink" : "text-muted")} />}
+        {picture ? (
+          <img src={picture} alt="" aria-hidden className="size-4 shrink-0 rounded" />
+        ) : (
+          icon && <Icon icon={icon} size="md" className={clsx("shrink-0", active ? "text-pink" : "text-muted")} />
+        )}
         <span className={clsx("min-w-0 flex-1 truncate", active && "font-semibold")}>{label}</span>
         {count !== undefined && count > 0 && (
           <span
@@ -250,6 +257,7 @@ export function FeedNav() {
           count={feed.unread}
           level={2}
           icon={ICONS.feed}
+          picture={feed.icon}
           active={view?.kind === "feed" && view.id === feed.id}
           title={feed.error ? t("feeds.feedError", { error: feed.error }) : (feed.siteUrl ?? feed.feedUrl)}
           onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: null })}

@@ -63,6 +63,7 @@ export function MobileFeeds({
   const openId = open && open.key === listKey ? open.id : null;
   const show = (next: { key: string; id: number } | null) => {
     setOpen(next);
+    setAssist(null);
     onReadingChange?.(next !== null);
   };
   const { data, isPending, refetch } = useFeedEntries(account?.id, effective, {
@@ -297,13 +298,20 @@ export function MobileFeeds({
                   confirmText={(count) => t("feeds.markAllConfirm", { count, view: feed.title })}
                   onConfirm={() => markAll.mutate({ accountId: account.id, feedId: feed.id })}
                 >
-                  <ListRow
-                    icon={ICONS.feed}
-                    title={feed.title}
-                    subtitle={feed.error ?? undefined}
-                    trailing={count(feed.unread)}
-                    onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })}
-                  />
+                  <Pressable
+                    onLongPress={() => {
+                      if (!window.confirm(t("feeds.markAllConfirm", { count: feed.unread, view: feed.title }))) return;
+                      markAll.mutate({ accountId: account.id, feedId: feed.id });
+                    }}
+                  >
+                    <ListRow
+                      icon={feed.icon ? <img src={feed.icon} alt="" className="size-5 rounded" /> : ICONS.feed}
+                      title={feed.title}
+                      subtitle={feed.error ?? undefined}
+                      trailing={count(feed.unread)}
+                      onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })}
+                    />
+                  </Pressable>
                 </SwipeToRead>
               ))}
               {feeds.length === 0 && <ListRow icon={ICONS.info} title={t("feeds.empty")} onClick={() => undefined} />}
@@ -453,7 +461,15 @@ export function MobileFeeds({
           />
         </label>
       </header>
-      <ul className="min-h-0 flex-1 overflow-y-auto pb-6">
+      <ul
+        onScroll={(event) => {
+          const list = event.currentTarget;
+          if (list.scrollTop + list.clientHeight > list.scrollHeight - 400 && entries.length < total) {
+            setLimit((current) => Math.min(current + 100, 500));
+          }
+        }}
+        className="min-h-0 flex-1 overflow-y-auto pb-6"
+      >
         {isPending && <li className="px-4 py-6 text-center text-[13px] text-muted">{t("common.loading")}</li>}
         {!isPending && entries.length === 0 && (
           <li className="px-4 py-6 text-center text-[13px] text-muted">{t("feeds.empty")}</li>
@@ -553,6 +569,38 @@ function SwipeToRead({
       >
         {children}
       </div>
+    </div>
+  );
+}
+
+/** Long press without swallowing the tap: the row still opens on a quick tap. */
+function useLongPress(action: () => void) {
+  const timer = useRef<number | null>(null);
+  const start = () => {
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      action();
+    }, 500);
+  };
+  const cancel = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+  return { onTouchStart: start, onTouchEnd: cancel, onTouchMove: cancel, onTouchCancel: cancel };
+}
+
+/** A row that can also be held: the long press opens the same question a right click does. */
+function Pressable({ onLongPress, children }: { onLongPress: () => void; children: React.ReactNode }) {
+  const handlers = useLongPress(onLongPress);
+  return (
+    <div
+      {...handlers}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        onLongPress();
+      }}
+    >
+      {children}
     </div>
   );
 }
