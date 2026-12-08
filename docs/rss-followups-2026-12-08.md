@@ -16,7 +16,7 @@ scope 列表为空（查询失败、账号未就绪、或该构建没有可选 p
 **待确认**：Windows 上重新打开设置是否出现该入口；若出现但页面为空/报错，说明
 `assist_scopes` 命令在该机器上失败，需要看 `uumail-desktop.log` 里的 assist 相关错误。
 
-## 2. 订阅列表「显示数据不一致」+ 加载慢 — partial
+## 2. 订阅列表「显示数据不一致」+ 加载慢 — done
 
 **现象**：① 列表标题旁的数字与侧栏数字偶发不一致；② 一次标 100 条已读后，
 加载下一批 100 条很慢；③ 希望预取（lazy load）与本地库优化。
@@ -27,8 +27,8 @@ scope 列表为空（查询失败、账号未就绪、或该构建没有可选 p
 **已做**：滚到列表底部前 400px 自动加载下一页（桌面 + 手机，上限 500）；表头改为
 「已加载 X / 共 Y」；新增索引 `feed_entries(account_id, feed_id, seen, published_at DESC)`。
 
-**仍待做**：`save_feed_entries` 的 FTS 仍是逐条 DELETE/INSERT（虽在同一事务内），
-可改为一次性 `INSERT ... SELECT`；计数在刷新瞬间仍可能短暂错开（已统一走 counters）。
+**已做**：`save_feed_entries` 的 FTS 改为整批一次 `DELETE ... IN (...)` + `INSERT ... SELECT`，
+一页 100 条从 100 条小语句变成 2 条；计数统一走 counters，表头显示「已加载 X / 共 Y」。
 
 ## 3. RSS 源的 favicon 显示在源列表 — done
 
