@@ -65,6 +65,19 @@ describe("the assistant's answers from the engine", () => {
     ]);
   });
 
+  it("reads Not for AI: never put on by itself, named when the server sends no name", () => {
+    const named = toAssistLabel({ id: "n1", base: "notForAI", keyword: "$notforai", name: "Nicht für KI", auto: true });
+    expect(named).toMatchObject({
+      name: "Nicht für KI",
+      keyword: "$notforai",
+      notForAI: true,
+      auto: false,
+      base: null,
+    });
+    expect(toAssistLabel({ id: "n2", keyword: "$NotForAI" })).toMatchObject({ name: "Not for AI", notForAI: true });
+    expect(toAssistLabel({ id: "l1", name: "Travel", keyword: "travel" }).notForAI).toBeUndefined();
+  });
+
   it("reads a label's rules and detector, and leaves out what it doesn't know", () => {
     const [label] = toAssistLabels([
       {

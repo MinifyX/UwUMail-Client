@@ -47,8 +47,14 @@ describe("the demo's assistant", () => {
       "persoenlich",
       "arbeit-geschaeftlich",
       "werbung",
+      "$notforai",
     ]);
-    expect(labels.every((label) => label.base !== null && label.auto)).toBe(true);
+    const [notForAI, ...rest] = [labels.at(-1)!, ...labels.slice(0, -1)];
+    expect(rest.every((label) => label.base !== null && label.auto)).toBe(true);
+    // The server's "Not for AI": only ever set by hand, never changed or deleted.
+    expect(notForAI).toMatchObject({ name: "Nicht für KI", notForAI: true, auto: false, base: null });
+    expect(() => assist.updateLabel(notForAI.id, { name: "KI ok" })).toThrow(AssistError);
+    expect(() => assist.deleteLabel(notForAI.id)).toThrow(AssistError);
     const order = messages.find((message) => message.subject.startsWith("Deine Bestellung"))!;
     expect(order.keywords).toEqual(["versand"]);
     const [entry] = assist.labelLog([order.id], 10);
@@ -91,7 +97,7 @@ describe("the demo's assistant", () => {
 
   it("puts nothing on by itself with a label that is only for the person's hands", async () => {
     const { assist, messages } = setup("en");
-    for (const label of assist.listLabels()) assist.updateLabel(label.id, { auto: false });
+    for (const label of assist.listLabels()) if (!label.notForAI) assist.updateLabel(label.id, { auto: false });
     const order = messages.find((message) => message.subject.startsWith("Your order"))!;
     const before = [...(order.keywords ?? [])];
     const applying = assist.apply([order.id]);

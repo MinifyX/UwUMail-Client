@@ -51,6 +51,7 @@ export function openDraftContent(draft: DraftContent) {
       draftKey: draft.draftKey ?? undefined,
       fromEmail: draft.fromEmail ?? undefined,
       savedToServer: true,
+      aiDraft: draft.aiDraft ?? undefined,
     },
     attachments: draft.attachments,
   });

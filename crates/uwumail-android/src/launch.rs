@@ -48,6 +48,9 @@ pub enum LaunchAction {
     /// Show a message, e.g. after tapping its notification.
     #[serde(rename_all = "camelCase")]
     Open { thread_id: String, message_id: String },
+    /// Show what an AI assistant waits for: "Look" or a tap on its notification.
+    #[serde(rename_all = "camelCase")]
+    Approval { account_id: String, approval_id: String },
 }
 
 #[derive(Deserialize)]
@@ -68,6 +71,11 @@ enum Reported {
     Open {
         thread_id: String,
         message_id: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    Approval {
+        account_id: String,
+        approval_id: String,
     },
 }
 
@@ -137,6 +145,7 @@ pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
             }
         }
         Reported::Open { thread_id, message_id } => LaunchAction::Open { thread_id, message_id },
+        Reported::Approval { account_id, approval_id } => LaunchAction::Approval { account_id, approval_id },
     };
     *PENDING.lock().unwrap() = Some(action);
     if let Some(listener) = LISTENER.get() {
@@ -149,6 +158,16 @@ pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_tapped_approval_opens_it() {
+        let action =
+            serde_json::to_value(LaunchAction::Approval { account_id: "a1".into(), approval_id: "q17".into() });
+        assert_eq!(action.unwrap(), json!({ "kind": "approval", "accountId": "a1", "approvalId": "q17" }));
+        let reported: Reported =
+            serde_json::from_value(json!({ "kind": "approval", "accountId": "a1", "approvalId": "q17" })).unwrap();
+        assert!(matches!(reported, Reported::Approval { ref approval_id, .. } if approval_id == "q17"));
+    }
 
     #[test]
     fn shares_become_drafts_with_attachments() {

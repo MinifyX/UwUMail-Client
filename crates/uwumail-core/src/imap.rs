@@ -395,15 +395,24 @@ pub fn flags_of(fetch: &Fetch) -> MessageFlags {
     flags
 }
 
-/// The own keywords of a message (lower case, no `\` system flags or `$` keywords), e.g. labels.
+/// The own keywords of a message (lower case, no `\` system flags or `$` keywords but
+/// `$notforai`), e.g. labels.
 pub fn keywords_of(fetch: &Fetch) -> Vec<String> {
     fetch
         .flags()
         .filter_map(|flag| match flag {
-            Flag::Custom(name) if !name.starts_with('$') && !name.starts_with('\\') => Some(name.to_lowercase()),
+            Flag::Custom(name) => own_keyword(&name),
             _ => None,
         })
         .collect()
+}
+
+/// A custom flag as an own keyword: labels, and "Not for AI" (`$notforai`, any case), which the
+/// app's own assistant must see to leave the mail alone.
+fn own_keyword(name: &str) -> Option<String> {
+    let kept =
+        !name.starts_with('\\') && (!name.starts_with('$') || name.eq_ignore_ascii_case(crate::jmap::NOT_FOR_AI));
+    kept.then(|| name.to_lowercase())
 }
 
 /// Whether a folder keeps own keywords: its PERMANENTFLAGS name `\*`, or the keyword itself.
@@ -876,6 +885,16 @@ pub async fn uids_with_message_id(session: &mut ImapSession, folder_path: &str, 
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn labels_and_not_for_ai_are_own_keywords() {
+        use super::own_keyword;
+        assert_eq!(own_keyword("Rechnungen").as_deref(), Some("rechnungen"));
+        assert_eq!(own_keyword("$NotForAI").as_deref(), Some("$notforai"));
+        assert_eq!(own_keyword("$notforai").as_deref(), Some("$notforai"));
+        assert_eq!(own_keyword("$Junk"), None);
+        assert_eq!(own_keyword("\\Seen"), None);
+    }
 
     /// An IMAP server that only greets.
     async fn greeter(greeting: &'static str) -> u16 {

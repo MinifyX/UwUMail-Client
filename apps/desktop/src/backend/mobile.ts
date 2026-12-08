@@ -11,7 +11,9 @@ export type LaunchAction =
       /** Shared files left out because they are too big for a mail. */
       tooBig: string[];
     }
-  | { kind: "open"; threadId: string; messageId: string };
+  | { kind: "open"; threadId: string; messageId: string }
+  /** "Look" or a tap on an AI assistant's approval request. */
+  | { kind: "approval"; accountId: string; approvalId: string };
 
 /** UnifiedPush on Android: new mail for JMAP accounts through a distributor app. */
 export interface PushStatus {

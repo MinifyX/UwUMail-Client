@@ -75,6 +75,12 @@ export const queryKeys = {
   contactPhoto: (id: string) => ["contactPhoto", id] as const,
   /** Sign-in codes the servers found in recent mail (features/verification). */
   verificationCodes: ["verificationCodes"] as const,
+  /** Approvals AI assistants wait for (features/approvals). */
+  mcpApprovals: ["mcpApprovals"] as const,
+  /** One approval, read again; under `mcpApprovals` so a change refreshes it too. */
+  mcpApproval: (accountId: string, approvalId: string) => ["mcpApprovals", accountId, approvalId] as const,
+  /** Who wrote a draft, when an AI assistant did. */
+  aiDraft: (messageId: string) => ["aiDraft", messageId] as const,
 };
 
 export function useAccounts() {
@@ -546,6 +552,10 @@ export function useBackendEvents() {
         outForDelivery: t("shipments.notification.outForDelivery"),
         delivered: t("shipments.notification.delivered"),
         readyForPickup: t("shipments.notification.readyForPickup"),
+        approvalTitle: t("approvals.notification.title"),
+        approvalHidden: t("approvals.notification.hidden"),
+        approvalLook: t("approvals.notification.look"),
+        approvalReject: t("approvals.notification.reject"),
       })
       .catch(() => {});
   }, [notifyShowContent, t, mutedKey, quietHours, codeOnLockScreen, notifyShipments]);
@@ -628,6 +638,7 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.serverAccountFeatures });
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
           void client.invalidateQueries({ queryKey: queryKeys.shipmentAccounts });
+          void client.invalidateQueries({ queryKey: queryKeys.mcpApprovals });
           break;
         case "calendar:changed":
           void client.invalidateQueries({ queryKey: queryKeys.calendars });
@@ -650,6 +661,9 @@ export function useBackendEvents() {
           break;
         case "shipments:changed":
           void client.invalidateQueries({ queryKey: queryKeys.shipments });
+          break;
+        case "approvals:changed":
+          void client.invalidateQueries({ queryKey: queryKeys.mcpApprovals });
           break;
         case "assist:changed":
           for (const key of [

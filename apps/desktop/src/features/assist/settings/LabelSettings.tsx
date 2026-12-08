@@ -54,8 +54,10 @@ export function LabelSettings({ options }: { options: AssistOptions }) {
     return () => setSettingsFormDirty(false);
   }, [editing, setSettingsFormDirty]);
 
-  const bases = labels.filter((label) => label.base);
-  const own = labels.filter((label) => !label.base);
+  // "Not for AI" first among the base labels: fixed, and never put on by itself.
+  const bases = [...labels.filter((label) => label.notForAI), ...labels.filter((label) => label.base)];
+  const own = labels.filter((label) => !label.base && !label.notForAI);
+  const labelling = labels.filter((label) => !label.notForAI);
   // Base labels don't count toward the limit.
   const room = own.length < options.maxLabels;
   const missing = missingBases(labels, LABEL_BASES, options.baseLabels);
@@ -97,6 +99,8 @@ export function LabelSettings({ options }: { options: AssistOptions }) {
               onDone={() => setEditing(null)}
             />
           </li>
+        ) : label.notForAI ? (
+          <NotForAiRow key={label.id} label={label} />
         ) : (
           <LabelRow
             key={label.id}
@@ -139,13 +143,13 @@ export function LabelSettings({ options }: { options: AssistOptions }) {
                 .catch((error: unknown) => toast(assistErrorText(error), "error"))
             }
             label={t("assist.labels.auto")}
-            description={labels.length === 0 ? t("assist.labels.autoNoLabels") : t("assist.labels.autoDesc")}
+            description={labelling.length === 0 ? t("assist.labels.autoNoLabels") : t("assist.labels.autoDesc")}
           />
         )}
         {auto && settings && !settings.effective.autoLabels && (
           <Note tone="warning">{t("assist.labels.noProvider")}</Note>
         )}
-        {auto && labels.length > 0 && (
+        {auto && labelling.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-canvas px-3.5 py-2.5">
             <p className="min-w-[min(100%,14rem)] flex-1 text-[12.5px] text-muted">
               {t("assist.labels.applyDesc", { count: APPLY_COUNT })}
@@ -242,6 +246,26 @@ function MissingBases({ missing }: { missing: LabelBase[] }) {
         ))}
       </div>
     </div>
+  );
+}
+
+/** "Not for AI": what it does, and nothing to change about it but where it is put on. */
+function NotForAiRow({ label }: { label: AssistLabel }) {
+  const { t } = useT();
+  return (
+    <li className="flex items-start gap-3 rounded-2xl border border-hairline bg-surface px-3.5 py-2.5">
+      <Icon icon={ICONS.locked} size="sm" className="mt-0.5 shrink-0 text-muted" />
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-[13.5px] font-bold break-words">{label.name}</span>
+          <code className="font-mono text-[11px] text-faint" title={t("assist.labels.keyword")}>
+            {label.keyword}
+          </code>
+        </p>
+        <p className="text-[12.5px] break-words text-muted">{t("labels.notForAI.description")}</p>
+        <p className="text-[11.5px] text-faint">{t("labels.notForAI.fixed")}</p>
+      </div>
+    </li>
   );
 }
 

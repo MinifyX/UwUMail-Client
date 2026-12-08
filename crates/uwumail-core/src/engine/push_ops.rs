@@ -201,6 +201,20 @@ impl Engine {
                 }
                 Ok(())
             }
+            // An AI assistant waits for a yes: rings right away (`mcp_ops`), without a sync.
+            Message::McpApprovalRequest { account_id: pushed, approval_id, kind, summary } => {
+                if pushed == client.session.account_id {
+                    let kind = if crate::jmap_mcp::KINDS.contains(&kind.as_str()) { kind } else { String::new() };
+                    let notice = crate::jmap_mcp::ApprovalNotice {
+                        account_id: account_id.to_string(),
+                        approval_id,
+                        kind,
+                        summary,
+                    };
+                    inner.approval_requested(&client, account_id, notice).await;
+                }
+                Ok(())
+            }
         }
     }
 

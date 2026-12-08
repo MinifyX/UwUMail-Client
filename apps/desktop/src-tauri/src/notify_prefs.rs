@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use uwumail_core::notify::{NotifyPrefs, QuietHours};
 
 const FILE: &str = "notification-prefs.json";
-/// The file holds two switches, six short lines, account ids and quiet hours.
+/// The file holds a few switches, short lines, account ids and quiet hours.
 const MAX_FILE: u64 = 64 * 1024;
 
 struct State {
@@ -70,7 +70,13 @@ fn read(file: &Path) -> Option<NotifyPrefs> {
         NotifyPrefs::new(show_content, &text("newMail"), &text("hidden"), &text("many"))
             .with_filter(muted, quiet)
             .with_codes(&text("codeTitle"), &text("linkTitle"), &text("copyCode"), on_lock_screen)
-            .with_shipments(shipments, &text("outForDelivery"), &text("delivered"), &text("readyForPickup")),
+            .with_shipments(shipments, &text("outForDelivery"), &text("delivered"), &text("readyForPickup"))
+            .with_approvals(
+                &text("approvalTitle"),
+                &text("approvalHidden"),
+                &text("approvalLook"),
+                &text("approvalReject"),
+            ),
     )
 }
 
@@ -91,6 +97,10 @@ fn write(file: &Path, prefs: &NotifyPrefs) -> std::io::Result<()> {
         "outForDelivery": prefs.out_for_delivery,
         "delivered": prefs.delivered,
         "readyForPickup": prefs.ready_for_pickup,
+        "approvalTitle": prefs.approval_title,
+        "approvalHidden": prefs.approval_hidden,
+        "approvalLook": prefs.approval_look,
+        "approvalReject": prefs.approval_reject,
     });
     let temporary = file.with_extension("json.tmp");
     std::fs::write(&temporary, serde_json::to_vec(&body)?)?;

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Address, ListFilter, MailboxView, Message, OutgoingAttachment } from "@/backend/types";
+import type { AiDraft, Address, ListFilter, MailboxView, Message, OutgoingAttachment } from "@/backend/types";
 import { extendSelection, stepThrough } from "@/lib/listSelection";
 
 export type ComposeMode = "new" | "reply" | "replyAll" | "forward";
@@ -41,6 +41,14 @@ export interface SavedDraft {
    * is kept (no addresses, subject or text), and the draft is opened from the account again.
    */
   messageId?: string;
+  /** An AI assistant wrote the draft that was opened (`$aiDraft`). */
+  aiDraft?: AiDraft;
+}
+
+/** An approval an AI assistant waits for, to show in the approvals dialog. */
+export interface ApprovalRef {
+  accountId: string;
+  approvalId: string;
 }
 
 /** Mail waiting for the label picker (L). */
@@ -113,6 +121,9 @@ interface UiState {
   /** The label chip the list is filtered by, if any. */
   labelFilter: LabelChoice | null;
   labeling: LabelRequest | null;
+  /** The approvals of AI assistants are open: the list, or one of them (`approvalFocus`). */
+  approvalsOpen: boolean;
+  approvalFocus: ApprovalRef | null;
 
   setSection: (section: AppSection) => void;
   /** Also switches back to the mail. */
@@ -145,6 +156,9 @@ interface UiState {
   setLabelFilter: (choice: LabelChoice | null) => void;
   openLabeling: (request: LabelRequest) => void;
   closeLabeling: () => void;
+  /** Opens the approvals, at one of them when given. */
+  openApprovals: (focus?: ApprovalRef | null) => void;
+  closeApprovals: () => void;
 }
 
 export const useUi = create<UiState>()((set, get) => ({
@@ -169,6 +183,8 @@ export const useUi = create<UiState>()((set, get) => ({
   snoozing: null,
   labelFilter: null,
   labeling: null,
+  approvalsOpen: false,
+  approvalFocus: null,
 
   setSection: (section) => set({ section, folderDrawerOpen: false, paletteOpen: false }),
   setView: (view) =>
@@ -235,4 +251,6 @@ export const useUi = create<UiState>()((set, get) => ({
     }),
   openLabeling: (request) => set({ labeling: request.threadIds.length > 0 ? request : null }),
   closeLabeling: () => set({ labeling: null }),
+  openApprovals: (focus = null) => set({ approvalsOpen: true, approvalFocus: focus, paletteOpen: false }),
+  closeApprovals: () => set({ approvalsOpen: false, approvalFocus: null }),
 }));

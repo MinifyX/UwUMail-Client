@@ -17,6 +17,7 @@ import {
   type AssistEventsResult,
   type AssistFeature,
   type AssistLabel,
+  NOT_FOR_AI_KEYWORD,
   type AssistLabelInput,
   type AssistLabelPatch,
   type AssistLabelLogEntry,
@@ -310,8 +311,31 @@ export class DemoAssist {
       lang === "de"
         ? "Newsletter und Rundmails von Vereinen, die ich abonniert habe"
         : "Newsletters and circulars from clubs I signed up for";
+    // A UwUMail server also has "Not for AI": fixed, and only ever set by hand.
+    if (!device) this.labels.push(this.notForAiLabel());
     this.seedLabels();
     this.seedUsage();
+  }
+
+  /** The server's "Not for AI" label (`$notforai`). */
+  private notForAiLabel(): AssistLabel {
+    const de = this.lang === "de";
+    return {
+      ...newLabel(
+        `g${this.nextId++}`,
+        {
+          name: de ? "Nicht für KI" : "Not for AI",
+          description: de
+            ? "KI-Assistenten sehen diese Mails und ihre Unterhaltung nicht."
+            : "AI assistants don't see these mails or their conversation.",
+          color: "#6b7280",
+          auto: false,
+        },
+        this.labels,
+      ),
+      keyword: NOT_FOR_AI_KEYWORD,
+      notForAI: true,
+    };
   }
 
   /** A few weeks of made-up use, so the settings have something to show. */
@@ -1205,8 +1229,8 @@ export class DemoAssist {
 
   createLabel(input: AssistLabelInput): AssistLabel {
     this.checkLabel(input);
-    // Base labels don't count.
-    if (this.labels.filter((label) => !label.base).length >= OPTIONS.maxLabels) {
+    // Base labels and Not for AI don't count.
+    if (this.labels.filter((label) => !label.base && !label.notForAI).length >= OPTIONS.maxLabels) {
       throw new AssistError("overQuota", "No more labels.");
     }
     const label = newLabel(`g${this.nextId++}`, input, this.labels);
@@ -1218,6 +1242,7 @@ export class DemoAssist {
   updateLabel(id: string, patch: AssistLabelPatch) {
     const label = this.labels.find((entry) => entry.id === id);
     if (!label) throw new AssistError("notFound", "No such label.");
+    if (label.notForAI) throw new AssistError("forbidden", "Not for AI can't be changed.");
     this.checkLabel(patch, id);
     if (patch.name !== undefined) label.name = patch.name.trim();
     if (patch.description !== undefined) label.description = patch.description.trim();
@@ -1235,6 +1260,7 @@ export class DemoAssist {
   deleteLabel(id: string) {
     const label = this.labels.find((entry) => entry.id === id);
     if (!label) throw new AssistError("notFound", "No such label.");
+    if (label.notForAI) throw new AssistError("forbidden", "Not for AI can't be deleted.");
     this.labels = this.labels.filter((entry) => entry.id !== id);
     this.log = this.log.filter((entry) => entry.labelId !== id);
     for (const message of this.messages()) {

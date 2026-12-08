@@ -1,5 +1,7 @@
 import type {
   VerificationCode,
+  AiDraft,
+  McpApproval,
   AiConsent,
   AiDestination,
   AiDestinationState,
@@ -155,8 +157,8 @@ export class BackendError extends Error {
  * A refusal of the AI assistant, with the type its server (or this device) gave it:
  * `assistUnavailable` (switched off, or no provider may do it), `overQuota` (the day's limit is
  * used up), `providerFailed` (the model didn't give a usable answer; `retryAfter` seconds when it
- * named them), `notFound`, `forbidden`, `invalidArguments` or, for a refused create or update,
- * `invalidProperties`.
+ * named them), `notFound`, `forbidden`, `invalidArguments`, `notForAi` (the mail, or one in its
+ * conversation, is marked "Not for AI") or, for a refused create or update, `invalidProperties`.
  */
 export class AssistError extends BackendError {
   readonly type: string;
@@ -208,6 +210,7 @@ function assistErrorCode(type: string): BackendErrorCode {
     case "overQuota":
     case "invalidArguments":
     case "invalidProperties":
+    case "notForAi":
       return "invalid_input";
     case "consentRequired":
       return "consent_required";
@@ -561,6 +564,17 @@ export interface Backend {
    */
   verificationCodes(): Promise<VerificationCode[]>;
   /**
+   * The approvals AI assistants wait for, and those of the last 7 days, of every mailbox whose
+   * UwUMail server has them (`urn:uwumail:jmap:mcp`), newest first. Empty everywhere else.
+   */
+  mcpApprovals(): Promise<McpApproval[]>;
+  /** One approval, read again from its server. */
+  mcpApproval(accountId: string, approvalId: string): Promise<McpApproval>;
+  /** Approves (sends, deletes, …) or declines a pending approval; says what became of it. */
+  decideMcpApproval(accountId: string, approvalId: string, approve: boolean): Promise<McpApproval>;
+  /** Who wrote a draft, when an AI assistant did (`$aiDraft`); null for the person's own. */
+  aiDraft(messageId: string): Promise<AiDraft | null>;
+  /**
    * Per feature whether the AI assistant can do it now for this mailbox: its UwUMail server's
    * (`urn:uwumail:jmap:assist`) or the providers set up on this device. Null without an assistant,
    * and everything about it stays hidden.
@@ -700,6 +714,11 @@ export interface Backend {
     outForDelivery?: string;
     delivered?: string;
     readyForPickup?: string;
+    /** An AI assistant's approval request: title, text without content, and the buttons. */
+    approvalTitle?: string;
+    approvalHidden?: string;
+    approvalLook?: string;
+    approvalReject?: string;
   }): Promise<void>;
   /** The mailto: link UwUMail was opened with, handed out once. */
   takeMailto(): Promise<MailtoDraft | null>;

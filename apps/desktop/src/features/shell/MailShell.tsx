@@ -22,6 +22,7 @@ import { useContactsAvailable } from "../contacts/useContactsData";
 import { Composer } from "../compose/Composer";
 import { loadLocalDraft } from "../compose/localDraft";
 import { LabelPicker } from "../labels/LabelPicker";
+import { ApprovalsDialog } from "../approvals/ApprovalsDialog";
 import { MailboxNav } from "../mail/MailboxNav";
 import { scrollReader, wantsTextSelectAll } from "../mail/readerKeys";
 import { MoveDialog } from "../mail/MoveDialog";
@@ -325,6 +326,7 @@ export function MailShell() {
       <MoveDialog />
       <SnoozeDialog />
       <LabelPicker />
+      <ApprovalsDialog />
     </div>
   );
 }

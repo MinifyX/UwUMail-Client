@@ -176,6 +176,8 @@ struct Inner {
     shipments_checked: Mutex<HashSet<String>>,
     /// One change to the shipments kept on this device at a time.
     shipments_lock: Mutex<()>,
+    /// Approvals of AI assistants looked at and rung for (see `mcp_ops`).
+    approvals: Mutex<mcp_ops::ApprovalState>,
 }
 
 enum Credential {
@@ -218,6 +220,7 @@ mod contacts_ops;
 mod folder_ops;
 mod invite_ops;
 mod login_ops;
+mod mcp_ops;
 mod ocr_ops;
 mod photo_ops;
 mod price_ops;
@@ -287,6 +290,7 @@ impl Engine {
                 send_later: Default::default(),
                 shipments_checked: Mutex::default(),
                 shipments_lock: Mutex::default(),
+                approvals: Mutex::default(),
             }),
         })
     }
@@ -1476,6 +1480,7 @@ impl Engine {
         };
         let html =
             parsed.html.clone().unwrap_or_else(|| mime::text_to_html(parsed.text.as_deref().unwrap_or_default()));
+        let ai_draft = self.ai_draft(message_id).await?;
         Ok(DraftContent {
             from_email: parsed.from.as_ref().map(|from| from.email.clone()),
             account_id: location.account_id,
@@ -1487,6 +1492,7 @@ impl Engine {
             html,
             in_reply_to,
             attachments: parts.attachments,
+            ai_draft,
         })
     }
 
@@ -2319,6 +2325,7 @@ impl Inner {
         if client.session.shipments && self.shipments_checked.lock().unwrap().insert(account_id.to_string()) {
             self.check_server_shipments(client, account_id).await;
         }
+        self.check_approvals(client, account_id).await;
         self.set_status(account_id, AccountStatus::Idle);
         self.emit(EngineEvent::SyncFinished { account_id: account_id.to_string() });
         self.check_push(client, account_id).await;
@@ -2350,6 +2357,10 @@ impl Inner {
             // The next sync (this one, as "Shipment" isn't in NOT_MAIL) looks for notifications.
             self.shipments_checked.lock().unwrap().remove(account_id);
             self.emit(EngineEvent::ShipmentsChanged { notices: Vec::new() });
+        }
+        if client.session.mcp.is_some() && change.state_of("McpApproval").is_some() {
+            // The next sync (this one, as "McpApproval" isn't in NOT_MAIL) looks at them again.
+            self.approvals_changed(account_id);
         }
         // Settings, calendars and rules alone are nothing for the mail.
         !change.only(&NOT_MAIL)

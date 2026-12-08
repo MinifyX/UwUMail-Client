@@ -37,6 +37,7 @@ import { SaveTemplateDialog, TemplatesMenu } from "./TemplatesMenu";
 import { fillText, templateHtml, templateValues } from "@/lib/templates";
 import type { MailTemplate } from "@/state/settings";
 import { AssistForAccount } from "../assist/useAssist";
+import { ComposeAiDraftNote } from "../approvals/AiDraftNote";
 import { useComposeAssist } from "../assist/useComposeAssist";
 
 /** Quiet for this long after the last change, then the draft goes to the server. */
@@ -680,6 +681,8 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
           {t("compose.companyFooter")}
         </p>
       )}
+
+      {request.restore?.aiDraft && <ComposeAiDraftNote draft={request.restore.aiDraft} />}
 
       {internalDomains && (
         <div

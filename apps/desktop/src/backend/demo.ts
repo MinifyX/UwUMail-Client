@@ -1,4 +1,5 @@
 import { AssistError, BackendError, type Backend, type Distribution, type MacIntegration } from "./backend";
+import { DemoApprovals } from "./demo-approvals";
 import { DemoAssist } from "./demo-assist";
 import { DEVICE_ASSIST_SCOPE } from "./types";
 import { isDangerous } from "@/lib/attachments";
@@ -22,6 +23,8 @@ import { demoRulesScript, demoValidateSieve } from "./demo-rules";
 import { demoShipments } from "./demo-shipments";
 import type {
   VerificationCode,
+  AiDraft,
+  McpApproval,
   AiConsent,
   AiDestination,
   AiDestinationState,
@@ -1795,6 +1798,7 @@ export class DemoBackend implements Backend {
       html: message.bodyHtml ?? message.bodyText ?? "",
       inReplyTo: draft?.inReplyTo ?? null,
       attachments: draft?.attachments ?? [],
+      aiDraft: await this.aiDraft(messageId),
     };
   }
 
@@ -1971,6 +1975,31 @@ export class DemoBackend implements Backend {
   async verificationCodes(): Promise<VerificationCode[]> {
     // The demo's mailboxes have no server finding codes; `?demoCodes` shows the design instead.
     return [];
+  }
+
+  /** The private mailbox's "server" has an AI assistant that waits for approvals. */
+  private approvals = new DemoApprovals();
+
+  async mcpApprovals(): Promise<McpApproval[]> {
+    await wait(150);
+    return this.approvals.list();
+  }
+
+  async mcpApproval(accountId: string, approvalId: string): Promise<McpApproval> {
+    await wait(100);
+    return this.approvals.get(accountId, approvalId);
+  }
+
+  async decideMcpApproval(accountId: string, approvalId: string, approve: boolean): Promise<McpApproval> {
+    await wait(400);
+    const decided = this.approvals.decide(accountId, approvalId, approve);
+    this.emit({ type: "approvals:changed", accountId });
+    return decided;
+  }
+
+  async aiDraft(messageId: string): Promise<AiDraft | null> {
+    const message = this.messages.find((m) => m.id === messageId);
+    return message?.keywords?.includes("$aidraft") ? { connectionName: "Claude" } : null;
   }
 
   /**

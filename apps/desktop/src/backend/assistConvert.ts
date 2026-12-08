@@ -5,6 +5,7 @@
  * webmail's normalize them: nothing that comes back is trusted to have the right shape.
  */
 
+import { translate } from "@/i18n";
 import { BackendError } from "./backend";
 import {
   ASSIST_FEATURES,
@@ -25,6 +26,7 @@ import {
   type AssistLabelSuggestion,
   LABEL_BASES,
   LABEL_DETECTORS,
+  NOT_FOR_AI_KEYWORD,
   type LabelBase,
   type LabelConditionField,
   type LabelOverlap,
@@ -408,11 +410,14 @@ export function toLabelRules(value: unknown): LabelRules | null {
 
 export function toAssistLabel(raw: Raw): AssistLabel {
   const color = asString(raw.color);
+  const keyword = (asString(raw.keyword) ?? "").toLowerCase();
+  // "Not for AI" is a base label of its own: fixed, never set by itself (UwUMail-Server docs/jmap-mcp.md).
+  const notForAI = raw.base === "notForAI" || keyword === NOT_FOR_AI_KEYWORD;
   return {
     id: String(raw.id),
-    name: asString(raw.name) ?? "",
+    name: asString(raw.name) || (notForAI ? translate("labels.notForAI.name") : ""),
     description: asString(raw.description) ?? "",
-    keyword: (asString(raw.keyword) ?? "").toLowerCase(),
+    keyword,
     color: color && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : null,
     // Older servers know neither: every label is the person's own and may be put on automatically.
     base: asBase(raw.base),
@@ -426,6 +431,7 @@ export function toAssistLabel(raw: Raw): AssistLabel {
     unreadEmails: asNumber(raw.unreadEmails),
     examples: asCount(raw.examples),
     previousDescription: asString(raw.previousDescription)?.trim() || null,
+    ...(notForAI ? { notForAI: true, auto: false } : {}),
   };
 }
 

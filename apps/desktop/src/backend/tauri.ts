@@ -43,6 +43,8 @@ import {
 } from "./assistConvert";
 import type {
   VerificationCode,
+  AiDraft,
+  McpApproval,
   AccountDomainSignatures,
   LabelCount,
   LabelRef,
@@ -288,6 +290,7 @@ const EVENT_NAMES = [
   "update:ready",
   "assist:changed",
   "shipments:changed",
+  "approvals:changed",
 ] as const;
 
 export class TauriBackend implements Backend {
@@ -965,6 +968,22 @@ export class TauriBackend implements Backend {
     return call<VerificationCode[]>("verification_codes");
   }
 
+  mcpApprovals() {
+    return call<McpApproval[]>("mcp_approvals");
+  }
+
+  mcpApproval(accountId: string, approvalId: string) {
+    return call<McpApproval>("mcp_approval", { accountId, approvalId });
+  }
+
+  decideMcpApproval(accountId: string, approvalId: string, approve: boolean) {
+    return call<McpApproval>("mcp_decide", { accountId, approvalId, approve });
+  }
+
+  aiDraft(messageId: string) {
+    return call<AiDraft | null>("ai_draft", { messageId });
+  }
+
   async assistFeatures(accountId: string) {
     return toAssistFeaturesOrNull(await call<unknown>("assist_features", { accountId }));
   }
@@ -1197,6 +1216,10 @@ export class TauriBackend implements Backend {
     outForDelivery?: string;
     delivered?: string;
     readyForPickup?: string;
+    approvalTitle?: string;
+    approvalHidden?: string;
+    approvalLook?: string;
+    approvalReject?: string;
   }) {
     return call<void>("set_notification_prefs", prefs);
   }

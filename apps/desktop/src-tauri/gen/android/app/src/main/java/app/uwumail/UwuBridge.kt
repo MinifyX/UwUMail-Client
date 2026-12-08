@@ -43,6 +43,10 @@ object UwuBridge {
                 Notifications.showShipment(app, args)
                 null
             }
+            "notifyApproval" -> {
+                Notifications.showApproval(app, args)
+                null
+            }
             "clearMailNotifications" -> {
                 Notifications.clearMail(app)
                 null

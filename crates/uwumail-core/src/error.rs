@@ -85,7 +85,9 @@ impl Error {
             }
             "notFound" => ErrorCode::NotFound,
             "providerFailed" => ErrorCode::ConnectionFailed,
-            "forbidden" | "overQuota" | "invalidArguments" | "invalidProperties" => ErrorCode::InvalidInput,
+            "forbidden" | "overQuota" | "invalidArguments" | "invalidProperties" | "notForAi" => {
+                ErrorCode::InvalidInput
+            }
             _ => ErrorCode::Internal,
         };
         Self {

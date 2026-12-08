@@ -145,6 +145,21 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         }
         return;
     }
+    // An AI assistant waits for a yes: one notification per approval. The desktop systems have no
+    // "Look" and "Reject" buttons here (the notification plugin has no desktop actions); a click
+    // opens UwUMail, whose banner leads to the approval.
+    if let EngineEvent::ApprovalsChanged { notices, .. } = event {
+        let prefs = crate::notify_prefs::get();
+        for notice in notices {
+            if let Some((title, body)) = notify::approval_notification(&prefs, notice) {
+                #[cfg(target_os = "linux")]
+                let body = notify::markup_escape(&body);
+                let place = format!("approval:{}:{}", notice.account_id, notice.approval_id);
+                crate::mail_notifications::show(app, &place, title, body);
+            }
+        }
+        return;
+    }
     let EngineEvent::MailReceived { account_id, message_ids } = event else { return };
     // Muted accounts and quiet hours (Settings → Notifications) keep the mail silent.
     let prefs = crate::notify_prefs::get();

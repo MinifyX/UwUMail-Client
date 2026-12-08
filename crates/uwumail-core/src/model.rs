@@ -976,6 +976,18 @@ pub struct DraftContent {
     /// The local id of the message this draft answers, if it is still around.
     pub in_reply_to: Option<String>,
     pub attachments: Vec<OutgoingAttachment>,
+    /// An AI assistant wrote it (keyword `$aiDraft` on a UwUMail server); `None` for the person's own.
+    #[serde(default)]
+    pub ai_draft: Option<AiDraft>,
+}
+
+/// Who wrote a draft that an AI assistant wrote (UwUMail-Server docs/jmap-mcp.md, "AI drafts").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiDraft {
+    /// The assistant's connection, e.g. "Claude"; `None` when the server couldn't be asked or
+    /// names nobody.
+    pub connection_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1160,6 +1172,14 @@ pub enum EngineEvent {
     /// A round of looking for mail of an account went through to the end (`Engine::refresh_all`).
     #[serde(rename = "sync:finished", rename_all = "camelCase")]
     SyncFinished { account_id: String },
+    /// Approvals AI assistants wait for changed on the account's server, or were decided here;
+    /// `notices` are new requests that notify (see `jmap_mcp`).
+    #[serde(rename = "approvals:changed", rename_all = "camelCase")]
+    ApprovalsChanged {
+        account_id: String,
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        notices: Vec<crate::jmap_mcp::ApprovalNotice>,
+    },
 }
 
 impl EngineEvent {
@@ -1179,6 +1199,7 @@ impl EngineEvent {
             Self::ScheduledChanged {} => "scheduled:changed",
             Self::ShipmentsChanged { .. } => "shipments:changed",
             Self::SyncFinished { .. } => "sync:finished",
+            Self::ApprovalsChanged { .. } => "approvals:changed",
         }
     }
 }
