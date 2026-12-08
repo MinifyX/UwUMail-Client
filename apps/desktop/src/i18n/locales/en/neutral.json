@@ -2883,6 +2883,6 @@
     "backShort": "Back",
     "markLoadedConfirm": "Mark the {{count}} shown as read?",
     "markedRead": "{{count}} articles marked read",
-    "loadedOf": "{{loaded}} of {{total}} loaded"
+    "loadedOf": "{{total}} in all · {{loaded}} loaded"
   }
 }

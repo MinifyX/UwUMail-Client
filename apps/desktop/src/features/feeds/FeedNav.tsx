@@ -248,9 +248,20 @@ export function FeedNav() {
                       count={feed.unread}
                       level={2}
                       icon={ICONS.feed}
+                      picture={feed.icon}
                       active={view?.kind === "feed" && view.id === feed.id}
                       title={feed.error ? t("feeds.feedError", { error: feed.error }) : (feed.siteUrl ?? feed.feedUrl)}
                       onClick={() => select({ kind: "feed", id: feed.id, title: feed.title, categoryId: category.id })}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        setMenu({
+                          x: event.clientX,
+                          y: event.clientY,
+                          feedId: feed.id,
+                          label: t("feeds.markAllRead"),
+                          count: feed.unread,
+                        });
+                      }}
                     />
                   ))}
             </div>

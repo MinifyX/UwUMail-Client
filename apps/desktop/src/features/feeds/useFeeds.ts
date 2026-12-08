@@ -108,6 +108,13 @@ export function useFeedActions() {
       if (change.read && change.ids.length > 1) {
         toast(translate("feeds.markedRead", { count: change.ids.length }), "success");
       }
+      if (change.starred !== undefined) {
+        // The open article has its own cache entry and is not refetched; without this the star
+        // would keep the state it had when the article was opened.
+        client.setQueriesData<{ id: number; starred: boolean }>({ queryKey: ["feedArticle"] }, (current) =>
+          current && ids.has(current.id) ? { ...current, starred: change.starred! } : current,
+        );
+      }
       void client.refetchQueries({ queryKey: ["feedTree"], type: "active" });
       void client.invalidateQueries({ queryKey: queryKeys.feedAccounts });
     },

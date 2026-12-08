@@ -2883,6 +2883,6 @@
     "backShort": "返回",
     "markLoadedConfirm": "把当前显示的 {{count}} 篇标为已读？",
     "markedRead": "已把 {{count}} 篇标为已读",
-    "loadedOf": "已加载 {{loaded}} / 共 {{total}}"
+    "loadedOf": "共 {{total}} 条 · 已加载 {{loaded}} 条"
   }
 }
