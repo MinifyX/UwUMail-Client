@@ -165,3 +165,6 @@ export function articleTitle(article: FeedArticle | undefined): string {
 
 // The lists here read from the local cache first: the engine fetches a page for the opened view
 // when it holds fewer articles than the server counts.
+
+// Release 26.12.39: the desktop build has to run on this commit for the release
+// workflow to find it (it only accepts a push build of the same sha).
