@@ -376,7 +376,13 @@
     "uumailWaiting": "正在等待浏览器中完成登录",
     "local": "本地文件夹",
     "useProviderPassword": "改用应用专用密码",
-    "appPasswordNeeded": "先在 {{provider}} 网站上生成应用专用密码，再填到这里。"
+    "appPasswordNeeded": "先在 {{provider}} 网站上生成应用专用密码，再填到这里。",
+    "passwordTitle": "更新邮箱密码",
+    "passwordBody": "服务器拒绝了 {{email}} 的登录。输入新密码后即可继续使用这个邮箱。",
+    "passwordUpdate": "更新并登录",
+    "passwordUpdated": "密码已更新",
+    "changePassword": "修改密码",
+    "passwordManual": "输入 {{email}} 当前的密码。服务器确认后才会更新。"
   },
   "security": {
     "tls": "SSL/TLS",

@@ -21,6 +21,7 @@ import { inWorkspace, sharedFollowAccounts } from "@/lib/workspaces";
 import { accountAddress, isUnified, scopeFor, type ListScope } from "@/lib/arrangement";
 import { senderSignatures } from "@/lib/localSignatures";
 import { useAccountSync } from "@/state/accountSync";
+import { usePasswordPrompt } from "@/features/accounts/PasswordPrompt";
 import { confirmDeleteForever } from "@/state/deleteForever";
 import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
@@ -630,9 +631,22 @@ export function useBackendEvents() {
           // The engine asked for the new mail's codes before it said the mail came.
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
           break;
-        case "account:status":
+        case "account:status": {
           void client.invalidateQueries({ queryKey: queryKeys.accounts });
+          if (event.status.state === "authFailed") {
+            const account = client.getQueryData<Account[]>(queryKeys.accounts)?.find((a) => a.id === event.accountId);
+            // OAuth and UUMail's own app password have their own sign-in flows; this is for a
+            // plain password the server refused.
+            if (account?.auth === "password") {
+              usePasswordPrompt.getState().ask({
+                accountId: event.accountId,
+                email: account.email,
+                message: event.status.message,
+              });
+            }
+          }
           break;
+        }
         case "accounts:changed":
           void client.invalidateQueries({ queryKey: queryKeys.accounts });
           void client.invalidateQueries({ queryKey: queryKeys.folders });

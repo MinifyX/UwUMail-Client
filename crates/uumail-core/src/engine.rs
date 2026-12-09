@@ -699,6 +699,59 @@ impl Engine {
             .ok_or_else(|| Error::internal("The new mailbox disappeared."))
     }
 
+    /// Replaces the password of one mailbox after the server accepted it. Nothing is written
+    /// until a real sign-in succeeded, so a typo can never lock the person out of their mail.
+    pub async fn set_account_password(&self, account_id: &str, password: &str) -> Result<Account> {
+        let password = password.trim();
+        if password.is_empty() {
+            return Err(Error::invalid("Enter the new password."));
+        }
+        let record = self.inner.store.account(account_id)?;
+        if record.auth != AuthKind::Password {
+            return Err(Error::invalid("This mailbox signs in with a provider, not a password."));
+        }
+        // JMAP when the mailbox uses it, IMAP otherwise. Both are the same checks add_account
+        // makes, so a new password is known to work before it replaces the old one.
+        if record.protocol == Protocol::Jmap {
+            if let Some(url) = record.jmap_url.as_deref() {
+                let client = JmapClient::connect(&self.inner.http, url, &record.username, password).await?;
+                self.inner.jmap.lock().await.insert(account_id.to_string(), Arc::new(client));
+            } else {
+                return Err(Error::invalid("The JMAP address is missing."));
+            }
+        } else {
+            let mut session =
+                imap::login(&record.imap, Login::Password { username: &record.username, password }).await?;
+            let _ = session.logout().await;
+        }
+        // Accepted: only now replace the secret.
+        self.inner.secrets.set(account_id, &Secret::Password { password: password.to_string() })?;
+        // A rejected password left the sync task with a dead connection; drop it so the next sync
+        // signs in afresh with the new one.
+        // Take what is needed out of the lock before awaiting: holding a std mutex across an
+        // await would block the other accounts' sync tasks.
+        let old_session = {
+            let mut accounts = self.inner.accounts.lock().unwrap();
+            accounts.get_mut(account_id).and_then(|runtime| {
+                if let Some(task) = runtime.task.take() {
+                    task.abort();
+                }
+                runtime.commands.clone().try_lock_owned().ok()?.take()
+            })
+        };
+        if let Some(mut session) = old_session {
+            let _ = session.logout().await;
+        }
+        self.inner.jmap.lock().await.remove(account_id);
+        self.inner.set_status(account_id, AccountStatus::Idle);
+        self.inner.spawn_sync(account_id);
+        self.inner.emit(EngineEvent::MailChanged { account_id: account_id.to_string() });
+        self.list_accounts()?
+            .into_iter()
+            .find(|account| account.id == account_id)
+            .ok_or_else(|| Error::not_found("This mailbox is no longer here."))
+    }
+
     /// Removes a mailbox, and with it the shared mailboxes opened with its sign-in.
     pub async fn remove_account(&self, account_id: &str) -> Result<()> {
         self.remove_account_with(account_id, false).await
@@ -2747,6 +2800,7 @@ async fn sync_loop(inner: Arc<Inner>, account_id: String, wake: Arc<Notify>) {
                 inner.jmap.lock().await.remove(&account_id);
                 let status = match error.code {
                     ErrorCode::ConnectionFailed => AccountStatus::Offline,
+                    ErrorCode::AuthFailed => AccountStatus::AuthFailed { message: error.message.clone() },
                     _ => AccountStatus::Error { message: error.message.clone() },
                 };
                 inner.set_status(&account_id, status);
@@ -3219,6 +3273,56 @@ mod tests {
         // Flooding only fills the small queue.
         let flood = (0..100).filter(|_| engine.finish_sign_in("app.uumail://oauth?state=x")).count();
         assert_eq!(flood, SIGN_IN_LINK_QUEUE);
+    }
+
+    #[tokio::test]
+    async fn a_blank_new_password_is_refused_without_touching_the_old_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let secrets = Arc::new(crate::secrets::MemorySecrets::default());
+        secrets.set("m", &Secret::Password { password: "old".into() }).unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            secrets: secrets.clone(),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        let server = ServerSettings { host: "mail.example.org".into(), port: 993, security: Security::Tls };
+        engine
+            .inner
+            .store
+            .insert_account(&AccountRecord {
+                id: "m".into(),
+                name: "Work".into(),
+                email: "alex@example.org".into(),
+                display_name: "Alex".into(),
+                color: AccountColor::Sky,
+                auth: AuthKind::Password,
+                username: "alex@example.org".into(),
+                imap: server.clone(),
+                smtp: server,
+                protocol: Protocol::Imap,
+                jmap_url: None,
+            })
+            .unwrap();
+        assert!(engine.set_account_password("m", "   ").await.unwrap_err().code == ErrorCode::InvalidInput);
+        assert_eq!(secrets.get("m").unwrap(), Secret::Password { password: "old".into() });
+        // An unknown account cannot have its password changed either, and nothing is written.
+        assert!(engine.set_account_password("missing", "new").await.is_err());
+        assert_eq!(secrets.get("m").unwrap(), Secret::Password { password: "old".into() });
+    }
+
+    #[test]
+    fn an_auth_failure_is_its_own_status() {
+        // The client shows the password question for this state, not for a network error.
+        let status = AccountStatus::AuthFailed { message: "Authentication failed".into() };
+        let json = serde_json::to_value(&status).unwrap();
+        assert_eq!(json["state"], "authFailed");
+        assert_eq!(json["message"], "Authentication failed");
+        assert_ne!(
+            json,
+            serde_json::to_value(AccountStatus::Error { message: "Authentication failed".into() }).unwrap()
+        );
     }
 
     #[tokio::test]

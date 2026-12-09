@@ -14,6 +14,7 @@ import { AiConsentQuestion } from "@/features/assist/AiConsentQuestion";
 import { BackupSearchDialog } from "@/features/backups/BackupSearch";
 import { FolderDialogs } from "@/features/mail/FolderDialogs";
 import { SharedMailboxDialogs } from "@/features/accounts/SharedMailboxDialogs";
+import { PasswordQuestion } from "@/features/accounts/PasswordQuestion";
 import { LinkSheet, LinkStatus } from "@/features/mail/LinkPreview";
 import { LinkWarning } from "@/features/mail/LinkWarning";
 import { AppLock, BehindLock } from "@/features/mobile/AppLock";
@@ -110,6 +111,7 @@ export function App() {
             <DangerousFileQuestion />
             <AiConsentQuestion />
             <SharedMailboxDialogs />
+            <PasswordQuestion />
             <SiaoUStage />
             <Toaster />
           </BehindLock>

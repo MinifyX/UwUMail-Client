@@ -7,7 +7,7 @@ use uumail_core::engine::ServerAccountFeatures;
 use uumail_core::jmap_backups::{BackupFilter, BackupPreview, BackupSearch, RestoreOutcome};
 use uumail_core::jmap_masked::{MaskedAddress, MaskedInput, MaskedPatch};
 use uumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
-use uumail_core::model::Person;
+use uumail_core::model::{Account, Person};
 use uumail_core::shipments::{Shipment, ShipmentAccount};
 use uumail_core::{Engine, Error};
 
@@ -122,6 +122,16 @@ pub async fn contact_photo(engine: State<'_, Engine>, card_id: String) -> Comman
 #[tauri::command]
 pub fn rename_account(engine: State<'_, Engine>, account_id: String, name: String) -> CommandResult<()> {
     engine.rename_account(&account_id, &name)
+}
+
+/// Replaces a mailbox's password after checking it with the server.
+#[tauri::command]
+pub async fn set_account_password(
+    engine: State<'_, Engine>,
+    account_id: String,
+    password: String,
+) -> CommandResult<Account> {
+    engine.set_account_password(&account_id, &password).await
 }
 
 /// Drops a mailbox's local mail cache and fetches everything again (e.g. after a server rebuild).

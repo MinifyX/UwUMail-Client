@@ -544,6 +544,10 @@ export class DemoBackend implements Backend {
     await wait(900);
   }
 
+  async setAccountPassword(_accountId: string, _password: string): Promise<Account> {
+    throw new Error("Not in the demo");
+  }
+
   // Feeds need a Miniflux server; the demo has none.
   async feedAccounts(): Promise<FeedAccount[]> {
     return [];

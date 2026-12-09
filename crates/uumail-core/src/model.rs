@@ -98,6 +98,11 @@ pub enum AccountStatus {
     Error {
         message: String,
     },
+    /// The server refused the password or token: this mailbox needs to sign in again.
+    #[serde(rename = "authFailed")]
+    AuthFailed {
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

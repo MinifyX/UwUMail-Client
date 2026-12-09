@@ -276,6 +276,8 @@ export interface Backend {
   setAccountProtocol(accountId: string, protocol: Protocol): Promise<Account>;
   /** Drops the local mail cache and downloads everything again from the server. */
   resyncAccount(accountId: string): Promise<void>;
+  /** Replaces a mailbox's password, after checking it with the server. */
+  setAccountPassword(accountId: string, password: string): Promise<Account>;
 
   /** The Miniflux server this device reads feeds from (one at most). */
   feedAccounts(): Promise<FeedAccount[]>;

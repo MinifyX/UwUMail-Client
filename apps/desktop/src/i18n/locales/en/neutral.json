@@ -376,7 +376,13 @@
     "uumailWaiting": "Waiting for the sign-in in your browser",
     "local": "Local Folders",
     "useProviderPassword": "Use an app password instead",
-    "appPasswordNeeded": "Create an app password on {{provider}}'s website first, then paste it here."
+    "appPasswordNeeded": "Create an app password on {{provider}}'s website first, then paste it here.",
+    "passwordTitle": "Update your password",
+    "passwordBody": "{{email}} was refused by the server. Enter the new password to keep using this mailbox.",
+    "passwordUpdate": "Update and sign in",
+    "passwordUpdated": "Password updated",
+    "changePassword": "Change password",
+    "passwordManual": "Enter the current password for {{email}}. It is checked with the server before anything changes."
   },
   "security": {
     "tls": "SSL/TLS",

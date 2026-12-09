@@ -443,6 +443,10 @@ export class TauriBackend implements Backend {
     return call<void>("resync_account", { accountId });
   }
 
+  setAccountPassword(accountId: string, password: string) {
+    return call<Account>("set_account_password", { accountId, password });
+  }
+
   feedAccounts() {
     return call<FeedAccount[]>("feed_accounts");
   }

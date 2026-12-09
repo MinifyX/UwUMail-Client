@@ -13,7 +13,8 @@ export type AccountStatus =
   | { state: "idle" }
   | { state: "syncing"; progress?: number }
   | { state: "offline" }
-  | { state: "error"; message: string };
+  | { state: "error"; message: string }
+  | { state: "authFailed"; message: string };
 
 /** IMAP for reading plus SMTP for sending, or JMAP for both. */
 export type Protocol = "imap" | "jmap";

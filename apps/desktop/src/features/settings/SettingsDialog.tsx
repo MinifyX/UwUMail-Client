@@ -35,6 +35,7 @@ import {
   type SwipeAction,
 } from "@/state/settings";
 import { toast } from "@/state/toasts";
+import { usePasswordPrompt } from "@/features/accounts/PasswordPrompt";
 import { useMailRulesAccounts } from "../rules/useMailRules";
 import { nestAccounts, takesSharedMailboxes, useSharedMailboxes } from "@/state/sharedMailboxes";
 import { accountAddress, hiddenFromUnified } from "@/lib/arrangement";
@@ -597,6 +598,17 @@ function Accounts() {
                 <Button size="sm" variant="ghost" busy={resyncing === account.id} onClick={() => void resync(account)}>
                   {t("settings.resyncAccount")}
                 </Button>
+                {account.auth === "password" && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      usePasswordPrompt.getState().ask({ accountId: account.id, email: account.email, message: "" })
+                    }
+                  >
+                    {t("account.changePassword")}
+                  </Button>
+                )}
                 <Button size="sm" variant="danger" onClick={() => openShared({ kind: "remove", account })}>
                   {t("settings.removeAccount")}
                 </Button>
