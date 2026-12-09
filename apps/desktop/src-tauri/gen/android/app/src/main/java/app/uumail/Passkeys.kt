@@ -78,7 +78,8 @@ object Passkeys {
             .put("authenticatorData", response.optString("authenticatorData"))
             .put("signature", response.optString("signature"))
             .also { out ->
-                response.optString("userHandle", null)?.let { out.put("userHandle", it) }
+                val handle = response.optString("userHandle", "")
+                if (handle.isNotEmpty()) out.put("userHandle", handle)
             }
     }
 
