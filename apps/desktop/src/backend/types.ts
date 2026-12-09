@@ -1964,3 +1964,19 @@ export interface FeedEntriesQuery {
   limit?: number;
   offset?: number;
 }
+
+/** A passkey challenge from a UUMail server's `/api/auth`. */
+export interface PasskeyOptions {
+  challenge: string;
+  rpId: string;
+  timeout: number;
+}
+
+/** The WebAuthn assertion the platform returns, in the server's wire format. */
+export interface PasskeyAssertion {
+  rawId: string;
+  clientDataJSON: string;
+  authenticatorData: string;
+  signature: string;
+  userHandle?: string | null;
+}

@@ -1,4 +1,6 @@
 import type {
+  PasskeyAssertion,
+  PasskeyOptions,
   FeedAccount,
   FeedArticle,
   FeedEntriesQuery,
@@ -321,6 +323,12 @@ export interface Backend {
   uumailLoginAvailable(accountId: string): Promise<boolean>;
   /** Signs in again with UUMail in the browser: a new app password named `name` replaces the password. */
   uumailSignInAgain(accountId: string, name: string): Promise<Account>;
+  /** A passkey challenge from a UUMail server. */
+  passkeyOptions(sessionUrl: string): Promise<PasskeyOptions>;
+  /** The platform's WebAuthn sheet, answering that challenge. */
+  passkeyGet(options: PasskeyOptions): Promise<PasskeyAssertion>;
+  /** Adds a mailbox with a passkey assertion, exchanging it for an app password. */
+  addAccountPasskey(sessionUrl: string, email: string, name: string, credential: PasskeyAssertion): Promise<Account>;
   syncNow(accountId?: string): Promise<void>;
 
   /** Whether any account has calendars (see calendarAccounts); without one the calendar stays hidden. */

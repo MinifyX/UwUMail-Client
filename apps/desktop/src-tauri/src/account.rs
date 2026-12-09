@@ -124,6 +124,30 @@ pub fn rename_account(engine: State<'_, Engine>, account_id: String, name: Strin
     engine.rename_account(&account_id, &name)
 }
 
+/// Runs the platform's WebAuthn sheet and returns the assertion for `/api/auth`.
+#[tauri::command]
+pub async fn passkey_get(
+    options: uumail_core::passkey_login::PasskeyOptions,
+) -> CommandResult<uumail_core::passkey_login::PasskeyAssertion> {
+    #[cfg(target_os = "android")]
+    {
+        let answer: Option<serde_json::Value> = uumail_android::bridge::call_json("passkeyGet", &options)
+            .map_err(|error| uumail_core::Error::auth(format!("The passkey could not be used: {error}")))?;
+        let answer = answer.ok_or_else(|| uumail_core::Error::auth("The passkey was cancelled."))?;
+        if let Some(message) = answer.get("error").and_then(serde_json::Value::as_str) {
+            return Err(uumail_core::Error::auth(message.to_string()));
+        }
+        serde_json::from_value(answer).map_err(|_| uumail_core::Error::auth("The passkey answer isn't readable."))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = options;
+        Err(uumail_core::Error::not_supported(
+            "Passkey sign-in is available in the Android app; use the browser to sign in here.",
+        ))
+    }
+}
+
 /// A passkey challenge from a UUMail server, for the platform's WebAuthn call.
 #[tauri::command]
 pub async fn passkey_options(

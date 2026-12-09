@@ -22,6 +22,9 @@ object UwuBridge {
         activity = WeakReference(mainActivity)
     }
 
+    /** The current window, for features that must run on the UI thread (passkeys). */
+    fun activityOrNull(): MainActivity? = activity.get()
+
     @JvmStatic
     fun call(method: String, payload: String): String? {
         val args = if (payload.isEmpty()) JSONObject() else JSONObject(payload)
@@ -97,6 +100,7 @@ object UwuBridge {
                 Notifications.openWatchSettings(app)
                 null
             }
+            "passkeyGet" -> Passkeys.get(args).toString()
             "pictureTextAvailable" -> PictureText.available(app).toString()
             "pictureText" -> PictureText.read(args.getString("path"))
             "confirm" -> {

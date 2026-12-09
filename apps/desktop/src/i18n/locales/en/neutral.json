@@ -382,7 +382,8 @@
     "passwordUpdate": "Update and sign in",
     "passwordUpdated": "Password updated",
     "changePassword": "Change password",
-    "passwordManual": "Enter the current password for {{email}}. It is checked with the server before anything changes."
+    "passwordManual": "Enter the current password for {{email}}. It is checked with the server before anything changes.",
+    "passkeySignIn": "Sign in with a passkey"
   },
   "security": {
     "tls": "SSL/TLS",

@@ -116,7 +116,7 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
   const [consentUrl, setConsentUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showSharedMailbox, setShowSharedMailbox] = useState(false);
-  const [busy, setBusy] = useState<"discover" | "connect" | null>(null);
+  const [busy, setBusy] = useState<"discover" | "connect" | "passkey" | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Providers that sign in with OAuth still take an app password; offered when this build has no
   // client id, and as a second way in always.
@@ -148,6 +148,28 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
       return reason.message;
     }
     return String(reason);
+  };
+
+  /** Android's native Passkey: challenge → WebAuthn sheet → app password → account. */
+  const passkey = async () => {
+    if (!settings?.jmap?.trim()) return;
+    setBusy("passkey");
+    setError(null);
+    try {
+      const options = await backend().passkeyOptions(settings.jmap.trim());
+      const credential = await backend().passkeyGet(options);
+      const added = await backend().addAccountPasskey(
+        settings.jmap.trim(),
+        email.trim(),
+        appPassword.name.trim() || email.trim(),
+        credential,
+      );
+      onDone(added);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(null);
+    }
   };
 
   const discover = async () => {
@@ -476,6 +498,15 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
             {t("account.uumailLoginHint")}
           </p>
           <AppPasswordNameField value={appPassword.name} onChange={appPassword.setName} />
+          <Button
+            type="button"
+            variant="primary"
+            busy={busy === "passkey"}
+            onClick={() => void passkey()}
+            icon={ICONS.securityKey}
+          >
+            {t("account.passkeySignIn")}
+          </Button>
           <button
             type="button"
             onClick={() => {

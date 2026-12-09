@@ -382,7 +382,8 @@
     "passwordUpdate": "Aktualisieren und anmelden",
     "passwordUpdated": "Passwort aktualisiert",
     "changePassword": "Passwort ändern",
-    "passwordManual": "Gib das aktuelle Passwort für {{email}} ein. Es wird geprüft, bevor etwas geändert wird."
+    "passwordManual": "Gib das aktuelle Passwort für {{email}} ein. Es wird geprüft, bevor etwas geändert wird.",
+    "passkeySignIn": "Mit einem Passkey anmelden"
   },
   "security": {
     "tls": "SSL/TLS",

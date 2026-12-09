@@ -382,7 +382,8 @@
     "passwordUpdate": "更新并登录",
     "passwordUpdated": "密码已更新",
     "changePassword": "修改密码",
-    "passwordManual": "输入 {{email}} 当前的密码。服务器确认后才会更新。"
+    "passwordManual": "输入 {{email}} 当前的密码。服务器确认后才会更新。",
+    "passkeySignIn": "使用通行密钥 (Passkey) 登录"
   },
   "security": {
     "tls": "SSL/TLS",

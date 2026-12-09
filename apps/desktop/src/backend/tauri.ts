@@ -42,6 +42,8 @@ import {
   toLocalModelServers,
 } from "./assistConvert";
 import type {
+  PasskeyAssertion,
+  PasskeyOptions,
   FeedAccount,
   FeedArticle,
   FeedEntriesQuery,
@@ -445,6 +447,18 @@ export class TauriBackend implements Backend {
 
   setAccountPassword(accountId: string, password: string) {
     return call<Account>("set_account_password", { accountId, password });
+  }
+
+  passkeyOptions(sessionUrl: string) {
+    return call<PasskeyOptions>("passkey_options", { sessionUrl });
+  }
+
+  passkeyGet(options: PasskeyOptions) {
+    return call<PasskeyAssertion>("passkey_get", { options });
+  }
+
+  addAccountPasskey(sessionUrl: string, email: string, name: string, credential: PasskeyAssertion) {
+    return call<Account>("add_account_passkey", { sessionUrl, email, name, credential });
   }
 
   feedAccounts() {

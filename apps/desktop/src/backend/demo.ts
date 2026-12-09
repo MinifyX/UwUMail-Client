@@ -20,6 +20,8 @@ import { DEMO_PROFILE_PICTURES, DEMO_REMOTE_PICTURES, demoSenderPicture } from "
 import { demoRulesScript, demoValidateSieve } from "./demo-rules";
 import { demoShipments } from "./demo-shipments";
 import type {
+  PasskeyAssertion,
+  PasskeyOptions,
   VerificationCode,
   AiConsent,
   AiDestination,
@@ -549,6 +551,18 @@ export class DemoBackend implements Backend {
   }
 
   // Feeds need a Miniflux server; the demo has none.
+  async passkeyOptions(): Promise<PasskeyOptions> {
+    throw new Error("Not in the demo");
+  }
+
+  async passkeyGet(): Promise<PasskeyAssertion> {
+    throw new Error("Not in the demo");
+  }
+
+  async addAccountPasskey(): Promise<Account> {
+    throw new Error("Not in the demo");
+  }
+
   async feedAccounts(): Promise<FeedAccount[]> {
     return [];
   }
