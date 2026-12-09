@@ -368,7 +368,7 @@
     "server": "Server: {{host}}",
     "serverViaMx": "Found through your domain’s MX record. Check that this really is your mail server before you sign in.",
     "uumailLogin": "Sign in with UUMail",
-    "uumailLoginHint": "You sign in to your UUMail server in the browser. It makes an app password just for this device – your password never passes through the app.",
+    "uumailLoginHint": "You sign in to your UUMail server in the browser (password or passkey). It makes an app password just for this device – your password never passes through the app.",
     "appPasswordName": "App password name",
     "appPasswordNameHint": "This is how the device shows up under Security in your UUMail account, where you can sign it out any time.",
     "useAppPassword": "Enter an app password instead",

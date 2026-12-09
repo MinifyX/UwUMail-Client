@@ -368,7 +368,7 @@
     "server": "Server: {{host}}",
     "serverViaMx": "Gefunden über den MX-Eintrag deiner Domain. Prüf, ob das wirklich dein Mailserver ist, bevor du dich anmeldest.",
     "uumailLogin": "Mit UUMail anmelden",
-    "uumailLoginHint": "Du meldest dich im Browser bei deinem UUMail-Server an. Der legt ein App-Passwort nur für dieses Gerät an – dein Passwort geht nie durch die App.",
+    "uumailLoginHint": "Du meldest dich im Browser bei deinem UUMail-Server an (Passwort oder Passkey). Der legt ein App-Passwort nur für dieses Gerät an – dein Passwort geht nie durch die App.",
     "appPasswordName": "Name des App-Passworts",
     "appPasswordNameHint": "So steht dieses Gerät unter Sicherheit in deinem UUMail-Konto, wo du es jederzeit abmelden kannst.",
     "useAppPassword": "Stattdessen App-Passwort eingeben",

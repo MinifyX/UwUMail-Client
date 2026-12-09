@@ -368,7 +368,7 @@
     "server": "服务器：{{host}}",
     "serverViaMx": "通过你网域的 MX 记录找到。登入前请确认这确实是你的邮件服务器。",
     "uumailLogin": "使用 UUMail 登入",
-    "uumailLoginHint": "你将在浏览器中登入你的 UUMail 服务器。它会为此装置专门产生一个应用程式密码，你的密码不会经过本应用程式。",
+    "uumailLoginHint": "你將在瀏覽器中登入你的 UUMail 伺服器（可用密碼或 Passkey 通行金鑰）。它會為此裝置專門產生一個應用程式密碼，你的密碼不會經過本應用程式。",
     "appPasswordName": "应用程式密码名称",
     "appPasswordNameHint": "这是此设备在你的 UUMail 账户「安全性」中的显示方式，你可以随时将其登出。",
     "useAppPassword": "改为输入应用专用密码",
