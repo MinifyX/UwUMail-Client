@@ -131,7 +131,7 @@ pub async fn passkey_get(
 ) -> CommandResult<uumail_core::passkey_login::PasskeyAssertion> {
     #[cfg(target_os = "android")]
     {
-        let answer: Option<serde_json::Value> = uumail_android::bridge::call_json("passkeyGet", &options)
+        let answer: Option<serde_json::Value> = uumail_android::call_json("passkeyGet", &options)
             .map_err(|error| uumail_core::Error::auth(format!("The passkey could not be used: {error}")))?;
         let answer = answer.ok_or_else(|| uumail_core::Error::auth("The passkey was cancelled."))?;
         if let Some(message) = answer.get("error").and_then(serde_json::Value::as_str) {
