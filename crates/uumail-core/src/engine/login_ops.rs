@@ -82,6 +82,118 @@ impl Engine {
         made
     }
 
+    /// The passkey challenge of a UUMail server at a JMAP session address.
+    pub(super) async fn uumail_passkey_options(
+        &self,
+        session_url: &str,
+    ) -> Result<crate::passkey_login::PasskeyOptions> {
+        let http = uumail_login::http_client()?;
+        let meta = uumail_login::metadata(&http, session_url).await.ok_or_else(|| {
+            Error::not_supported("This server doesn't offer signing in with UUMail. Enter an app password instead.")
+        })?;
+        crate::passkey_login::options(&http, &meta.issuer).await
+    }
+
+    /// Signs in at a UUMail server with a WebAuthn assertion: the server's `/api/auth` returns an
+    /// OAuth authorization code, which becomes an app password exactly like a browser sign-in.
+    /// The caller supplies the assertion; this never sees or stores a WebAuthn private key.
+    pub(super) async fn uumail_passkey_app_password(
+        &self,
+        session_url: &str,
+        login_hint: &str,
+        name: &str,
+        assertion: &crate::passkey_login::PasskeyAssertion,
+    ) -> Result<AppPassword> {
+        let http = uumail_login::http_client()?;
+        let meta = uumail_login::metadata(&http, session_url).await.ok_or_else(|| {
+            Error::not_supported("This server doesn't offer signing in with UUMail. Enter an app password instead.")
+        })?;
+        let origin = meta.issuer.clone();
+        let (redirect, waiting) = self.sign_in_redirect(true);
+        // No browser is opened and nothing comes back to the redirect: it exists only to name the
+        // client the server issued the code to. A fixed loopback address is enough on every
+        // platform, and no listener needs to be started.
+        let redirect_uri = format!("{}{}", crate::uumail_login::LOOPBACK, crate::uumail_login::LOOPBACK_PATH);
+        let registered_uri = redirect_uri.clone();
+        let _ = redirect;
+        let client_id = match CLIENTS.get(&meta.issuer, &registered_uri) {
+            Some(id) => id,
+            None => {
+                let id = uumail_login::register(&http, &meta, name, &registered_uri).await?;
+                CLIENTS.put(&meta.issuer, &registered_uri, &id);
+                id
+            }
+        };
+        let verifier = crate::oauth::random_token(48)?;
+        let state = crate::oauth::random_token(24)?;
+        // The exact query the browser flow would send: the server uses its client id, redirect and
+        // PKCE challenge when it issues the code.
+        let url = uumail_login::authorize_url(&meta, &client_id, &redirect_uri, &state, &verifier, login_hint);
+        let query = url.query().unwrap_or_default().to_string();
+        let answer = crate::passkey_login::authenticate(&http, &origin, assertion, &query).await;
+        self.sign_in_finished(waiting);
+        let location = match answer? {
+            crate::passkey_login::AuthAnswer::Authenticated { location } => location,
+            crate::passkey_login::AuthAnswer::PasskeyUnknown => {
+                return Err(Error::auth("This passkey isn't known to the server."));
+            }
+            crate::passkey_login::AuthAnswer::ConsentRequired { .. } => {
+                return Err(Error::auth("The server wants another consent. Sign in with the browser once."));
+            }
+            _ => return Err(Error::auth("The server didn't accept the passkey.")),
+        };
+        let code = crate::passkey_login::code_of(&location, &origin)?;
+        let token = uumail_login::exchange_code(&http, &meta, &client_id, &code, &redirect_uri, &verifier).await?;
+        uumail_login::create_app_password(&http, &meta, &token, name).await
+    }
+
+    /// The passkey challenge of a UUMail server, for the platform's WebAuthn call.
+    pub async fn passkey_options(&self, session_url: &str) -> Result<crate::passkey_login::PasskeyOptions> {
+        self.uumail_passkey_options(session_url).await
+    }
+
+    /// Uses a platform WebAuthn assertion to add a mailbox on a UUMail server. The server returns
+    /// an OAuth code, which becomes an app password the way a browser sign-in does.
+    pub async fn add_account_passkey(
+        &self,
+        session_url: &str,
+        email: &str,
+        name: &str,
+        assertion: crate::passkey_login::PasskeyAssertion,
+    ) -> Result<Account> {
+        autoconfig::split_email(email)?;
+        let made = self.uumail_passkey_app_password(session_url, email, name, &assertion).await?;
+        let account_id = uuid::Uuid::new_v4().to_string();
+        let record = AccountRecord {
+            id: account_id.clone(),
+            name: account_name(name)?.unwrap_or_else(|| email.trim().to_string()),
+            email: email.trim().to_string(),
+            display_name: String::new(),
+            color: AccountColor::Pink,
+            auth: AuthKind::Password,
+            username: made.username.trim().to_string(),
+            imap: ServerSettings { host: String::new(), port: 993, security: Security::Tls },
+            smtp: ServerSettings { host: String::new(), port: 465, security: Security::Tls },
+            protocol: Protocol::Jmap,
+            jmap_url: Some(session_url.trim().to_string()),
+        };
+        // The app password must work at this server before anything is stored.
+        let client = JmapClient::connect(&self.inner.http, session_url, &record.username, &made.password).await?;
+        self.inner.jmap.lock().await.insert(account_id.clone(), Arc::new(client));
+        self.inner.secrets.set(&account_id, &Secret::Password { password: made.password })?;
+        if let Err(error) = self.inner.store.insert_account(&record) {
+            let _ = self.inner.secrets.delete(&account_id);
+            return Err(error);
+        }
+        self.inner.spawn_sync(&account_id);
+        self.inner.emit(EngineEvent::MailChanged { account_id: account_id.clone() });
+        self.inner.emit(EngineEvent::PushChanged { reregister: true });
+        self.list_accounts()?
+            .into_iter()
+            .find(|account| account.id == account_id)
+            .ok_or_else(|| Error::internal("The new mailbox disappeared."))
+    }
+
     /// Whether a password mailbox's server signs in with UUMail, for signing in again that way.
     pub async fn uumail_login_available(&self, account_id: &str) -> Result<bool> {
         let account = self.inner.store.account(account_id)?;

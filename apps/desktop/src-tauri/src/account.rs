@@ -124,6 +124,27 @@ pub fn rename_account(engine: State<'_, Engine>, account_id: String, name: Strin
     engine.rename_account(&account_id, &name)
 }
 
+/// A passkey challenge from a UUMail server, for the platform's WebAuthn call.
+#[tauri::command]
+pub async fn passkey_options(
+    engine: State<'_, Engine>,
+    session_url: String,
+) -> CommandResult<uumail_core::passkey_login::PasskeyOptions> {
+    engine.passkey_options(&session_url).await
+}
+
+/// Adds a mailbox with a WebAuthn assertion from the platform.
+#[tauri::command]
+pub async fn add_account_passkey(
+    engine: State<'_, Engine>,
+    session_url: String,
+    email: String,
+    name: String,
+    credential: uumail_core::passkey_login::PasskeyAssertion,
+) -> CommandResult<Account> {
+    engine.add_account_passkey(&session_url, &email, &name, credential).await
+}
+
 /// Replaces a mailbox's password after checking it with the server.
 #[tauri::command]
 pub async fn set_account_password(

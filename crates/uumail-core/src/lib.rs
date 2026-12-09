@@ -40,6 +40,7 @@ pub mod model;
 pub mod notify;
 pub mod oauth;
 pub mod ocr;
+pub mod passkey_login;
 pub mod pgp;
 pub mod phishing;
 pub mod pictures;

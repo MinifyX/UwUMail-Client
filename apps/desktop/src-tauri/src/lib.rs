@@ -1616,6 +1616,8 @@ pub fn run() {
             delete_contact_card,
             account::resync_account,
             account::set_account_password,
+            account::passkey_options,
+            account::add_account_passkey,
             feed::feed_accounts,
             feed::feed_add_account,
             feed::feed_rename_account,

@@ -26,8 +26,8 @@ use crate::oauth::{self, Receiver, Redirect, Refused};
 pub const SCOPE: &str = "app-password";
 /// Where the browser comes back to on a computer; the port is picked per sign-in, which the server
 /// allows for loopback addresses (RFC 8252 section 7.3).
-const LOOPBACK: &str = "http://127.0.0.1";
-const LOOPBACK_PATH: &str = "/oauth";
+pub(crate) const LOOPBACK: &str = "http://127.0.0.1";
+pub(crate) const LOOPBACK_PATH: &str = "/oauth";
 /// The longest app password name the server takes.
 pub const MAX_NAME: usize = 80;
 const METADATA_TIMEOUT: Duration = Duration::from_secs(4);
@@ -79,7 +79,7 @@ pub struct AppPassword {
 }
 
 /// `https://host[:port]` of an address, only for HTTPS.
-fn https_origin(url: &Url) -> Option<String> {
+pub(crate) fn https_origin(url: &Url) -> Option<String> {
     (url.scheme() == "https" && url.host_str().is_some() && url.username().is_empty() && url.password().is_none())
         .then(|| url.origin().ascii_serialization())
 }
@@ -153,7 +153,7 @@ pub struct Clients {
 }
 
 impl Clients {
-    fn get(&self, issuer: &str, redirect: &str) -> Option<String> {
+    pub(crate) fn get(&self, issuer: &str, redirect: &str) -> Option<String> {
         let known = self.known.lock().unwrap();
         known
             .get(&(issuer.to_string(), redirect.to_string()))
@@ -161,7 +161,7 @@ impl Clients {
             .map(|(id, _)| id.clone())
     }
 
-    fn put(&self, issuer: &str, redirect: &str, client_id: &str) {
+    pub(crate) fn put(&self, issuer: &str, redirect: &str, client_id: &str) {
         let mut known = self.known.lock().unwrap();
         known.retain(|_, (_, at)| at.elapsed() < CLIENT_REUSE);
         known.insert((issuer.to_string(), redirect.to_string()), (client_id.to_string(), Instant::now()));
