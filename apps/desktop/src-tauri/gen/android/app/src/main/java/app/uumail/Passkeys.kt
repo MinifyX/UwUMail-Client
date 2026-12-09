@@ -23,9 +23,6 @@ import java.util.concurrent.atomic.AtomicReference
 object Passkeys {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private fun bytes(value: String): ByteArray =
-        Base64.decode(value.replace('-', '+').replace('_', '/'), Base64.URL_SAFE)
-
     fun get(args: JSONObject): JSONObject? {
         val activity = UwuBridge.activityOrNull() ?: return error("No window to show the passkey sheet.")
         val challenge = args.optString("challenge", "")
