@@ -178,7 +178,7 @@ export function MobileFeeds({
             icon={ICONS.link}
             size="sm"
             label={t("feeds.openOriginal")}
-            onClick={() => window.open(article.url, "_blank", "noopener,noreferrer")}
+            onClick={() => void openExternal(article.resolvedUrl ?? article.url)}
           />
         </header>
         {assist && (

@@ -278,7 +278,7 @@ export function FeedsView() {
                 icon={ICONS.link}
                 size="sm"
                 label={t("feeds.openOriginal")}
-                onClick={() => article && window.open(article.url, "_blank", "noopener,noreferrer")}
+                onClick={() => article && void openExternal(article.resolvedUrl ?? article.url)}
               />
               <IconButton
                 icon={ICONS.mail}
