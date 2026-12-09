@@ -1,6 +1,5 @@
 package app.uumail
 
-import android.util.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -69,22 +68,13 @@ object Passkeys {
         return result.get()
     }
 
-    /** The wire shape of PasskeyAssertion on the server: rawId + clientDataJSON + authenticatorData + signature. */
-    private fun toAssertion(credential: PublicKeyCredential): JSONObject {
-        val response = credential.authenticationResponseJson
-        return JSONObject()
-            .put("rawId", credential.rawId.toBase64Url())
-            .put("clientDataJSON", response.optString("clientDataJSON"))
-            .put("authenticatorData", response.optString("authenticatorData"))
-            .put("signature", response.optString("signature"))
-            .also { out ->
-                val handle = response.optString("userHandle", "")
-                if (handle.isNotEmpty()) out.put("userHandle", handle)
-            }
-    }
-
-    private fun ByteArray.toBase64Url(): String =
-        Base64.encodeToString(this, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    /**
+     * The server's PasskeyAssertion is the standard WebAuthn authentication response JSON: it
+     * already has `rawId` and a nested `response` with clientDataJSON, authenticatorData and
+     * signature. androidx.credentials hands us exactly that as one JSON string.
+     */
+    private fun toAssertion(credential: PublicKeyCredential): JSONObject =
+        JSONObject(credential.authenticationResponseJson)
 
     private fun error(message: String): JSONObject = JSONObject().put("error", message)
 }
