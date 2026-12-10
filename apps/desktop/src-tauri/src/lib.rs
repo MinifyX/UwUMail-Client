@@ -1333,7 +1333,7 @@ fn open_link(app: AppHandle, url: String, with: Option<String>) -> CommandResult
     if let Some(command) = with.as_deref().map(str::trim).filter(|value| !value.is_empty()) {
         let parts: Vec<String> = command.split_whitespace().map(String::from).collect();
         let program = parts.first().ok_or_else(|| Error::invalid("No browser command was given."))?;
-        let mut args: Vec<String> = parts.iter().skip(1).cloned().map(|part| part.replace("%U", &url)).collect();
+        let mut args: Vec<String> = parts.iter().skip(1).map(|part| part.replace("%U", &url)).collect();
         if !parts.iter().any(|part| part.contains("%U")) {
             args.push(url.clone());
         }
