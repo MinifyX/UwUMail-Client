@@ -618,7 +618,11 @@
     "showSectionsDesc": "Which parts of the window are offered besides mail.",
     "showCalendar": "Calendar",
     "showContacts": "Contacts",
-    "showFeeds": "Miniflux"
+    "showFeeds": "Miniflux",
+    "browserCommand": "Open links with",
+    "browserCommandDesc": "A custom browser launcher, e.g. /usr/bin/firefox or /home/me/bin/browse google. Empty uses the system default.",
+    "browserCommandPlaceholder": "System default",
+    "browserCommandSaved": "Browser command saved"
   },
   "theme": {
     "system": "System",

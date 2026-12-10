@@ -21,6 +21,7 @@ import { isDomainEntry, sortEntries } from "@/lib/trustedSenders";
 import { workspaceOf } from "@/lib/workspaces";
 import { accountLabel } from "@/lib/accountLabel";
 import { PrivacyProxy } from "./PrivacyProxy";
+import { BrowserCommand } from "./BrowserCommand";
 import { MacIntegration } from "./MacIntegration";
 import { NotificationSettings } from "./NotificationSettings";
 import { useUpdatesInApp } from "@/lib/distribution";
@@ -426,6 +427,7 @@ function Reading() {
         />
       </div>
       <PrivacyProxy />
+      {!nativeMobile && <BrowserCommand />}
       {phone && (
         <Row label={t("settings.swipeRight")} description={t("settings.swipeDesc")}>
           <SwipeSelect value={settings.swipeRight} onChange={(swipeRight) => settings.update({ swipeRight })} />

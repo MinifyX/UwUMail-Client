@@ -6,7 +6,7 @@ import { toast } from "@/state/toasts";
 import { useEffect, useRef, useState } from "react";
 import type { FeedEntry } from "@/backend/types";
 import { useT } from "@/i18n";
-import { openExternal } from "@/lib/platform";
+import { openLinkNow } from "@/state/links";
 import { quotableHtml } from "@/lib/safeHtml";
 import { useUi } from "@/state/ui";
 import { ago, published } from "./format";
@@ -242,7 +242,7 @@ export function FeedsView() {
                   <button
                     type="button"
                     title={t("feeds.openOriginal")}
-                    onClick={() => void openExternal(article.resolvedUrl ?? article.url)}
+                    onClick={() => void openLinkNow(article.resolvedUrl ?? article.url)}
                     onContextMenu={(event) => {
                       event.preventDefault();
                       void copyText(article.url).then(
@@ -278,7 +278,7 @@ export function FeedsView() {
                 icon={ICONS.link}
                 size="sm"
                 label={t("feeds.openOriginal")}
-                onClick={() => article && void openExternal(article.resolvedUrl ?? article.url)}
+                onClick={() => article && void openLinkNow(article.resolvedUrl ?? article.url)}
               />
               <IconButton
                 icon={ICONS.mail}

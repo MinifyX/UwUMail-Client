@@ -618,7 +618,11 @@
     "showSectionsDesc": "除邮件外，窗口里显示哪些分区。",
     "showCalendar": "日历",
     "showContacts": "联系人",
-    "showFeeds": "Miniflux"
+    "showFeeds": "Miniflux",
+    "browserCommand": "用此程序打开链接",
+    "browserCommandDesc": "自定义浏览器启动命令，例如 /usr/bin/firefox 或 /home/me/bin/browse google。留空使用系统默认。",
+    "browserCommandPlaceholder": "系统默认",
+    "browserCommandSaved": "浏览器命令已保存"
   },
   "theme": {
     "system": "系统",

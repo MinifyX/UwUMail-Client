@@ -15,7 +15,7 @@ import { backend } from "@/backend/backend";
 import type { FeedEntry } from "@/backend/types";
 import { useT } from "@/i18n";
 import { copyText } from "@/lib/clipboard";
-import { openExternal } from "@/lib/platform";
+import { openLinkNow } from "@/state/links";
 import { quotableHtml } from "@/lib/safeHtml";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
@@ -178,7 +178,7 @@ export function MobileFeeds({
             icon={ICONS.link}
             size="sm"
             label={t("feeds.openOriginal")}
-            onClick={() => void openExternal(article.resolvedUrl ?? article.url)}
+            onClick={() => void openLinkNow(article.resolvedUrl ?? article.url)}
           />
         </header>
         {assist && (
@@ -220,7 +220,7 @@ export function MobileFeeds({
           </p>
           <button
             type="button"
-            onClick={() => void openExternal(article.resolvedUrl ?? article.url)}
+            onClick={() => void openLinkNow(article.resolvedUrl ?? article.url)}
             onContextMenu={(event) => {
               event.preventDefault();
               void copyText(article.url).then(

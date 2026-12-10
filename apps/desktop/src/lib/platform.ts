@@ -6,10 +6,28 @@ import { isAndroid, isIos } from "./device";
  * Opens a web link in the user's browser, never inside UUMail. The engine accepts only http(s)
  * and hands the browser the normalized address (`open_link` in src-tauri/src/lib.rs).
  */
+/** What the desktop uses instead of the system browser; set in Settings → Appearance. */
+export function browserCommand(): string {
+  try {
+    return localStorage.getItem("uumail.browserCommand") ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function setBrowserCommand(command: string) {
+  try {
+    localStorage.setItem("uumail.browserCommand", command.trim());
+  } catch {
+    // The command still applies until the app restarts when storage is refused.
+  }
+}
+
 export async function openExternal(url: string) {
   if (isTauri()) {
     const { invoke } = await import("@tauri-apps/api/core");
-    await invoke("open_link", { url });
+    // A failing launcher (a profile lock, a missing browser) must be shown, not swallowed.
+    await invoke("open_link", { url, with: browserCommand() || undefined });
     return;
   }
   window.open(url, "_blank", "noopener,noreferrer");

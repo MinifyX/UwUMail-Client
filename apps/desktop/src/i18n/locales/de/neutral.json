@@ -618,7 +618,11 @@
     "showSectionsDesc": "Welche Teile des Fensters außer der Mail angeboten werden.",
     "showCalendar": "Kalender",
     "showContacts": "Kontakte",
-    "showFeeds": "Miniflux"
+    "showFeeds": "Miniflux",
+    "browserCommand": "Links öffnen mit",
+    "browserCommandDesc": "Ein eigener Browser-Befehl, z. B. /usr/bin/firefox. Leer verwendet die Systemvorgabe.",
+    "browserCommandPlaceholder": "Systemstandard",
+    "browserCommandSaved": "Browser-Befehl gespeichert"
   },
   "theme": {
     "system": "System",

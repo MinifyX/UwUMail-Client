@@ -22,7 +22,7 @@ import { accountLabel } from "@/lib/accountLabel";
 import { addDays, todayKey } from "@/lib/calendarDates";
 import { useIsNarrow } from "@/lib/device";
 import { sinceText } from "@/lib/format";
-import { openExternal } from "@/lib/platform";
+import { openLinkNow } from "@/state/links";
 import { useVisibleAccounts } from "@/lib/queries";
 import { dayOf, finishedAt, groupShipments, isActive, markable, shipmentKey, STEPS, stepOf } from "@/lib/shipments";
 import { useUi } from "@/state/ui";
@@ -338,7 +338,7 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
             size="sm"
             variant="secondary"
             icon={ICONS.openExternal}
-            onClick={() => void openExternal(shipment.trackingUrl!)}
+            onClick={() => void openLinkNow(shipment.trackingUrl!)}
           >
             {t("shipments.track")}
             <span className="sr-only">{t("shipments.inBrowser")}</span>
@@ -349,7 +349,7 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
             size="sm"
             variant="secondary"
             icon={ICONS.openExternal}
-            onClick={() => void openExternal(shipment.shopTrackingUrl!)}
+            onClick={() => void openLinkNow(shipment.shopTrackingUrl!)}
           >
             {t("shipments.trackAtShop")}
             <span className="sr-only">{t("shipments.inBrowser")}</span>

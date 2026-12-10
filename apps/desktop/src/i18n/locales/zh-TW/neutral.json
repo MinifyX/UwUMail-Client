@@ -618,7 +618,11 @@
     "showSectionsDesc": "除郵件外，視窗裡顯示哪些分區。",
     "showCalendar": "日曆",
     "showContacts": "聯絡人",
-    "showFeeds": "Miniflux"
+    "showFeeds": "Miniflux",
+    "browserCommand": "用此程式開啟連結",
+    "browserCommandDesc": "自訂瀏覽器啟動命令，例如 /usr/bin/firefox 或 /home/me/bin/browse google。留空使用系統預設。",
+    "browserCommandPlaceholder": "系統預設",
+    "browserCommandSaved": "瀏覽器命令已儲存"
   },
   "theme": {
     "system": "系統",

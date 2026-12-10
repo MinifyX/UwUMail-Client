@@ -1325,8 +1325,38 @@ fn clear_sender_pictures(engine: State<'_, Engine>) -> CommandResult<()> {
 /// Opens a web link in the system browser. The page asks first where that is due; the address
 /// itself is checked and normalized here, so the page can't hand the system anything but a web link.
 #[tauri::command]
-fn open_link(app: AppHandle, url: String) -> CommandResult<()> {
+fn open_link(app: AppHandle, url: String, with: Option<String>) -> CommandResult<()> {
     let url = uumail_core::links::external_url(&url)?;
+    // A custom browser command is honored on every desktop platform: some people keep several
+    // browser identities in separate profiles and need a particular launcher. `%U` is replaced by
+    // the URL (as in a .desktop file); otherwise the URL becomes the last argument.
+    if let Some(command) = with.as_deref().map(str::trim).filter(|value| !value.is_empty()) {
+        let parts: Vec<String> = command.split_whitespace().map(String::from).collect();
+        let program = parts.first().ok_or_else(|| Error::invalid("No browser command was given."))?;
+        let mut args: Vec<String> = parts.iter().skip(1).cloned().map(|part| part.replace("%U", &url)).collect();
+        if !parts.iter().any(|part| part.contains("%U")) {
+            args.push(url.clone());
+        }
+        let status = std::process::Command::new(program)
+            .args(&args)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .and_then(|child| child.wait_with_output())
+            .map_err(|error| Error::internal(format!("Couldn't start {program}: {error}")))?;
+        if !status.status.success() {
+            let message = String::from_utf8_lossy(&status.stderr);
+            let message = message.trim().lines().last().unwrap_or_default();
+            return Err(Error::internal(format!(
+                "The browser command failed: {}",
+                if message.is_empty() { "no reason given".to_string() } else { message.to_string() }
+            )));
+        }
+        return Ok(());
+    }
+    // The platform's own opener otherwise. On Linux that follows xdg-settings (a .desktop file
+    // may be a wrapper script: it decides which browser identity gets the link).
     app.opener().open_url(url, None::<&str>).map_err(|e| Error::internal(format!("Couldn't open the link: {e}")))
 }
 
