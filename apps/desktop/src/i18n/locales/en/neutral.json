@@ -2894,6 +2894,8 @@
     "backShort": "Back",
     "markLoadedConfirm": "Mark the {{count}} shown as read?",
     "markedRead": "{{count}} articles marked read",
-    "loadedOf": "{{total}} in all · {{loaded}} loaded"
+    "loadedOf": "{{total}} in all · {{loaded}} loaded",
+    "copyLink": "Copy link",
+    "linkCopyFailed": "Couldn't copy the link"
   }
 }

@@ -180,6 +180,17 @@ export function MobileFeeds({
             label={t("feeds.openOriginal")}
             onClick={() => void openLinkNow(article.resolvedUrl ?? article.url)}
           />
+          <IconButton
+            icon={ICONS.copy}
+            size="sm"
+            label={t("feeds.copyLink")}
+            onClick={() =>
+              void copyText(article.resolvedUrl ?? article.url).then(
+                () => toast(t("feeds.linkCopied"), "success"),
+                () => toast(t("feeds.linkCopyFailed"), "error"),
+              )
+            }
+          />
         </header>
         {assist && (
           <section className="flex max-h-[45%] shrink-0 flex-col border-b border-hairline bg-pink-tint/30 px-3 py-2">
@@ -218,20 +229,27 @@ export function MobileFeeds({
           <p className="mt-1 text-[12px] text-muted">
             {article.feedTitle} · {published(article.publishedAt, i18n.language)}
           </p>
-          <button
-            type="button"
-            onClick={() => void openLinkNow(article.resolvedUrl ?? article.url)}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              void copyText(article.url).then(
-                () => toast(t("feeds.linkCopied"), "success"),
-                () => undefined,
-              );
-            }}
-            className="mt-1 block max-w-full truncate text-left text-[12px] text-pink-ink underline decoration-dotted"
-          >
-            {showUrl(article)}
-          </button>
+          <div className="mt-1 flex min-w-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void openLinkNow(article.resolvedUrl ?? article.url)}
+              className="min-w-0 flex-1 truncate text-left text-[12px] text-pink-ink underline decoration-dotted"
+            >
+              {showUrl(article)}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void copyText(article.resolvedUrl ?? article.url).then(
+                  () => toast(t("feeds.linkCopied"), "success"),
+                  () => toast(t("feeds.linkCopyFailed"), "error"),
+                )
+              }
+              className="shrink-0 rounded-lg border border-hairline px-2 py-0.5 text-[11.5px] font-semibold text-muted"
+            >
+              {t("feeds.copyLink")}
+            </button>
+          </div>
           <div
             className="article-body mt-3 text-[15px] leading-[1.7]"
             dangerouslySetInnerHTML={{ __html: quotableHtml(article.html, { foreign: true }) }}
