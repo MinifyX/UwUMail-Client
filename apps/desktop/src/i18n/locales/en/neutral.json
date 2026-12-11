@@ -784,7 +784,19 @@
     "noSubject": "(no subject)",
     "findAppointment": "Find appointment",
     "searching": "The AI is looking for appointments…",
-    "noneFound": "No upcoming appointment found in this mail."
+    "noneFound": "No upcoming appointment found in this mail.",
+    "deadline": "Due {{when}}",
+    "deadlinesFound_one": "{{count}} deadline found",
+    "deadlinesFound_other": "{{count}} deadlines found",
+    "remind": "Remind me",
+    "remindHint": "Snooze the mail until {{time}}, then it comes back unread",
+    "remindChoose": "Pick another time",
+    "remindAt": {
+      "weekBefore": "1 week before",
+      "threeDaysBefore": "3 days before",
+      "dayBefore": "1 day before",
+      "onTheDay": "On the day"
+    }
   },
   "density": {
     "relaxed": "Relaxed",

@@ -1,10 +1,11 @@
 import clsx from "clsx";
-import { Button, Icon, IconButton, ICONS, Spinner } from "@uwusuite/design";
+import { Button, Icon, IconButton, ICONS, Menu, Spinner } from "@uwusuite/design";
 import { useId, useState } from "react";
 import { NyuThinking } from "@/components/nyu/NyuThinking";
 import { armedActivation } from "@/components/ui/armed";
 import { useT } from "@/i18n";
 import type { DetectedEvent } from "@/lib/dates";
+import { reminderPresets } from "@/lib/snooze";
 import { toast } from "@/state/toasts";
 import { EstimateTip } from "../assist/estimate";
 import { Popover } from "../calendar/Popover";
@@ -48,12 +49,66 @@ function titleOf(event: DetectedEvent, untitled: string): string {
   return event.title || untitled;
 }
 
+/** "Fri, 20 Oct", or "Due Fri, 20 Oct" for a deadline. */
+function When({ event, locale }: { event: DetectedEvent; locale: string }) {
+  const { t } = useT();
+  const when = whenLabel(event, locale);
+  return <span className="font-bold">{event.deadline ? t("dates.deadline", { when }) : when}</span>;
+}
+
+/**
+ * "Remind me" for a deadline: puts the conversation away until a day before at 8 (or the latest
+ * time still ahead), the arrow offers the other times.
+ */
+function RemindButton({ event, onRemind }: { event: DetectedEvent; onRemind: (at: Date) => void }) {
+  const { t, i18n } = useT();
+  const presets = reminderPresets(event.start, event.allDay, new Date());
+  const first = presets.find((choice) => choice.preset === "dayBefore") ?? presets[presets.length - 1];
+  if (!first) return null;
+  const format = (date: Date) =>
+    date.toLocaleString(i18n.language, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      <Button
+        size="sm"
+        variant="secondary"
+        icon={ICONS.reminder}
+        title={t("dates.remindHint", { time: format(first.at) })}
+        onClick={() => onRemind(first.at)}
+      >
+        {t("dates.remind")}
+      </Button>
+      {presets.length > 1 && (
+        <Menu
+          align="end"
+          items={presets.map((choice) => ({
+            label: `${t(`dates.remindAt.${choice.preset}`)} · ${format(choice.at)}`,
+            icon: ICONS.time,
+            onSelect: () => onRemind(choice.at),
+          }))}
+          trigger={({ toggle, ...aria }) => (
+            <IconButton icon={ICONS.expand} size="sm" label={t("dates.remindChoose")} onClick={toggle} {...aria} />
+          )}
+        />
+      )}
+    </span>
+  );
+}
+
 interface EventsBarProps {
   messageId: string;
   /** The mail's mailbox, whose assistant reads it. */
   accountId: string;
   found: MailEvents;
   onAdd: (event: DetectedEvent) => void;
+  /** Puts the mail away until `at`, for a deadline. */
+  onRemind: (at: Date) => void;
 }
 
 /**
@@ -61,7 +116,7 @@ interface EventsBarProps {
  * "3 Termine erkannt". Put away per mail. The assistant only reads the mail on a click here, unless
  * the person switched that on for every mail.
  */
-export function EventsBar({ messageId, accountId, found, onAdd }: EventsBarProps) {
+export function EventsBar({ messageId, accountId, found, onAdd, onRemind }: EventsBarProps) {
   const { t, i18n } = useT();
   const dismissed = useDismissedDates((s) => s.ids.includes(messageId));
   const [expanded, setExpanded] = useState(false);
@@ -110,11 +165,11 @@ export function EventsBar({ messageId, accountId, found, onAdd }: EventsBarProps
       className="flex flex-col gap-2 rounded-2xl border border-hairline bg-canvas px-4 py-2.5 text-[13px]"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Icon icon={ICONS.addEvent} className="shrink-0 text-pink" />
+        <Icon icon={single?.deadline ? ICONS.reminder : ICONS.addEvent} className="shrink-0 text-pink" />
         {single ? (
           <p className="flex min-w-[min(100%,14rem)] flex-1 flex-col gap-0.5">
             <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-              <span className="font-bold">{whenLabel(single, locale)}</span>
+              <When event={single} locale={locale} />
               <span aria-hidden className="text-muted">
                 ·
               </span>
@@ -131,7 +186,9 @@ export function EventsBar({ messageId, accountId, found, onAdd }: EventsBarProps
             onClick={() => setExpanded(!expanded)}
             className="flex min-w-[min(100%,12rem)] flex-1 items-center gap-1.5 rounded-lg text-left font-bold hover:text-pink-ink focus-visible:shadow-focus focus-visible:outline-none"
           >
-            {t("dates.found", { count: events.length })}
+            {events.every((event) => event.deadline)
+              ? t("dates.deadlinesFound", { count: events.length })
+              : t("dates.found", { count: events.length })}
             <Icon icon={ICONS.expand} size="xs" className={clsx("transition-transform", expanded && "rotate-180")} />
           </button>
         )}
@@ -142,8 +199,9 @@ export function EventsBar({ messageId, accountId, found, onAdd }: EventsBarProps
               {t("dates.refineFailed")}
             </span>
           )}
-          {single && (
-            <Button size="sm" variant="secondary" onClick={() => onAdd(single)}>
+          {single?.deadline && <RemindButton event={single} onRemind={onRemind} />}
+          {single && found.calendars && (
+            <Button size="sm" variant={single.deadline ? "ghost" : "secondary"} onClick={() => onAdd(single)}>
               {t("dates.add")}
             </Button>
           )}
@@ -165,7 +223,7 @@ export function EventsBar({ messageId, accountId, found, onAdd }: EventsBarProps
             >
               <span className="flex min-w-[min(100%,14rem)] flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                  <span className="font-bold">{whenLabel(event, locale)}</span>
+                  <When event={event} locale={locale} />
                   <span aria-hidden className="text-muted">
                     ·
                   </span>
@@ -174,15 +232,22 @@ export function EventsBar({ messageId, accountId, found, onAdd }: EventsBarProps
                 </span>
                 <Doubts event={event} locale={locale} />
               </span>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="ml-auto"
-                aria-label={t("dates.addNamed", { title: titleOf(event, untitled), when: whenLabel(event, locale) })}
-                onClick={() => onAdd(event)}
-              >
-                {t("dates.add")}
-              </Button>
+              {event.deadline && (
+                <span className="ml-auto">
+                  <RemindButton event={event} onRemind={onRemind} />
+                </span>
+              )}
+              {found.calendars && (
+                <Button
+                  size="sm"
+                  variant={event.deadline ? "ghost" : "secondary"}
+                  className={event.deadline ? undefined : "ml-auto"}
+                  aria-label={t("dates.addNamed", { title: titleOf(event, untitled), when: whenLabel(event, locale) })}
+                  onClick={() => onAdd(event)}
+                >
+                  {t("dates.add")}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

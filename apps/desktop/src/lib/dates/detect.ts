@@ -41,6 +41,8 @@ export interface DetectedEvent {
   url?: string | null;
   /** The assistant confirmed and refined this text hit. */
   refined?: boolean;
+  /** A last day to do something ("fällig am", "reply by"), offered as a reminder. */
+  deadline: boolean;
 }
 
 export interface DetectOptions {
@@ -97,6 +99,20 @@ const DIGITS_BEFORE = /\d{2,}[\s/-]{1,2}$/u;
  */
 const BILLING =
   /(?<![\p{L}])(paid|bezahlt|receipt|quittung|beleg|rechnung|invoice|abo|abonnement|subscription|plan|zeitraum|period|laufzeit|billing|abrechnung|mitgliedschaft|membership|zahlungsbeleg)/iu;
+
+/**
+ * Words before a date that make it a last day to act: anywhere in the sentence before it, or
+ * ("bis", "by") right in front of it. "due to" is a reason, "gültig ab" a start.
+ */
+const DEADLINE_BEFORE =
+  /((?<![\p{L}])(fällig\p{L}*|zahlbar|spätestens|\p{L}*frist\p{L}*|\p{L}*schluss|ablauf\p{L}*|verfällt|abläuft|ausläuft|zahlungsziel|rückmeldung|abgabe|einreichen|deadline|due(?!\s+to)|payable|no later than|expir\p{L}*|last day|reply by|respond by|submit by)(?![\p{L}])|(?<![\p{L}])(bis(\s+(zum|zur|spätestens|einschließlich|einschl\.))?(\s+am)?|by|until|till|before|through)\s{1,3}$)/iu;
+/** Or right after: "… am 15.10. ab." / "expires on …" is before, "… verfällt" after. */
+const DEADLINE_AFTER = /^[\s,]{0,3}((um\s+[\d:.]+\s*(uhr)?\s*)?(abläuft|ausläuft|verfällt|ab|aus)[.!]|fällig|is due)/iu;
+
+/** Whether the sentence around a date makes it a deadline. */
+export function isDeadline(before: string, after = ""): boolean {
+  return DEADLINE_BEFORE.test(before.slice(-80)) || DEADLINE_AFTER.test(after.slice(0, 40));
+}
 
 const STOP_EDGE = new Set(
   (
@@ -460,6 +476,7 @@ export function detectEvents(text: string, options: DetectOptions): DetectedEven
       title: titleFor(text, hit, subject),
       location: locationFor(text, hit),
       quote: quoteFor(text, hit),
+      deadline: deadlineFor(text, hit),
       // A time that already came when the mail arrived, with no end named, is the mail telling
       // what happened ("abgeholt am … um 20:58", "login at 07:14 UTC"), not an appointment.
       past: times.allDay
@@ -476,6 +493,17 @@ export function detectEvents(text: string, options: DetectOptions): DetectedEven
   // Too many: the likeliest ones, still in text order.
   const keep = new Set([...events].sort((a, b) => b.confidence - a.confidence).slice(0, max));
   return events.filter((event) => keep.has(event));
+}
+
+function deadlineFor(text: string, hit: FoundDate): boolean {
+  const [start, end] = sentenceBounds(text, hit.from, hit.to);
+  // A label on the line above counts too: "Zahlungsziel:\n15.10.2026".
+  const [lineStart] = lineBounds(text, hit.from, hit.to);
+  const label = start === lineStart ? (nearbyLines(text, hit.from, hit.to, 1).before[0] ?? "") : "";
+  const before = text.slice(start, hit.from);
+  return (
+    isDeadline(before, text.slice(hit.to, end)) || (before.trim() === "" && /:\s*$/.test(label) && isDeadline(label))
+  );
 }
 
 function isBillingPeriod(hit: FoundDate, referenceDay: string, line: string, text: string): boolean {

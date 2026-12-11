@@ -255,6 +255,11 @@ const DEADLINES: Case[] = [
   c("Please reply by Oct 15.", "2026-10-15"),
   c("Abgabe bis 15.10.2026, 23:59 Uhr", "2026-10-15 23:59"),
   c("zahlbar bis 20.10.2026", "2026-10-20"),
+  c("Zahlungsziel:\n20.10.2026", "2026-10-20"),
+  c("Das Angebot ist gültig bis zum 20.10.2026.", "2026-10-20"),
+  c("Your trial expires on October 20, 2026.", "2026-10-20"),
+  c("Payment is due October 20.", "2026-10-20"),
+  c("Ihr Gutschein verfällt am 20.10.2026.", "2026-10-20"),
 ];
 
 /** Numbers that look like dates or times and are none. */
@@ -422,6 +427,14 @@ const REAL_PATTERNS: Case[] = [
   c("Ihr Widerruf vom 21.09.2026 ist eingegangen."),
 ];
 
+/** Deadlines filed under another group for their date form. */
+const DEADLINE_ELSEWHERE = new Set<string>([
+  "Due by October 15",
+  "deadline: Oct 15, 2026 at 11:59 PM",
+  "Betrag: 49,90 €\nFällig am 15.10.2026",
+  "Rechnungsbetrag 120,00 EUR, zahlbar bis 20.10.2026",
+]);
+
 export const CORPUS: Record<string, Case[]> = {
   "time ranges (de)": TIME_RANGES_DE,
   "times (de)": TIMES_DE,
@@ -447,6 +460,17 @@ describe("date corpus", () => {
       });
     });
   }
+
+  it("marks every deadline as one, and nothing else", () => {
+    const wrong = Object.entries(CORPUS).flatMap(([group, cases]) =>
+      cases.flatMap((item) =>
+        runCase(item)
+          .filter((event) => event.deadline !== (group === "deadlines" || DEADLINE_ELSEWHERE.has(item.text)))
+          .map((event) => `${group}: ${item.text} (${describeEvent(event)})`),
+      ),
+    );
+    expect(wrong).toEqual([]);
+  });
 
   it("has enough cases to mean something", () => {
     const total = Object.values(CORPUS).reduce((sum, cases) => sum + cases.length, 0);

@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 import type { Folder } from "@/backend/types";
 import type { SnoozeEntry } from "@/state/settings";
 import { folderBySyncPath, syncFolderPath } from "./arrangement";
-import { dueSnoozes, findSnooze, isSnoozedFolder, newSnoozeId, snoozedUntil, snoozePresets, toUtc } from "./snooze";
+import {
+  dueSnoozes,
+  findSnooze,
+  isSnoozedFolder,
+  newSnoozeId,
+  reminderPresets,
+  snoozedUntil,
+  snoozePresets,
+  toUtc,
+} from "./snooze";
 
 const entry = (until: string, messageId = "a@example.com", account = "me@example.com"): SnoozeEntry => ({
   account,
@@ -92,5 +101,24 @@ describe("snooze", () => {
     ]);
     expect([...rows]).toEqual([["t1", "2026-10-21T08:00:00Z"]]);
     expect(findSnooze(snoozes, "me@example.com", "a@example.com")?.[0]).toBe("one");
+  });
+});
+
+describe("reminderPresets", () => {
+  const names = (list: { preset: string; at: Date }[]) =>
+    list.map((choice) => `${choice.preset} ${choice.at.toString().slice(0, 21)}`);
+
+  it("offers a week, three days, a day before and the day itself, at 8", () => {
+    const list = reminderPresets("2026-10-20T00:00:00", true, new Date(2026, 9, 2, 9));
+    expect(list.map((choice) => choice.preset)).toEqual(["weekBefore", "threeDaysBefore", "dayBefore", "onTheDay"]);
+    expect(list[2]!.at).toEqual(new Date(2026, 9, 19, 8));
+  });
+
+  it("leaves out what is already past or after the hour it is due", () => {
+    expect(names(reminderPresets("2026-10-04T00:00:00", true, new Date(2026, 9, 2, 9)))).toEqual([
+      `dayBefore ${new Date(2026, 9, 3, 8).toString().slice(0, 21)}`,
+      `onTheDay ${new Date(2026, 9, 4, 8).toString().slice(0, 21)}`,
+    ]);
+    expect(reminderPresets("2026-10-03T07:00:00", false, new Date(2026, 9, 2, 9)).map((c) => c.preset)).toEqual([]);
   });
 });
