@@ -4,7 +4,7 @@ import { Fragment, useId, useMemo, useState } from "react";
 import type { Account, Message } from "@/backend/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { translate, useT } from "@/i18n";
-import { addressRows, fullAddress, type AddressRole } from "@/lib/addresses";
+import { addressRows, fullAddress, notDirectNote, personalAddresses, type AddressRole } from "@/lib/addresses";
 import { visibleText } from "@/lib/links";
 import { displayName, formatFullDate, formatListDate, formatLongDate } from "@/lib/format";
 import type { ImageProxy } from "@/lib/remoteImages";
@@ -206,6 +206,7 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
   const [autoDecision, setAutoDecision] = useState<{ key: string; dark: boolean } | null>(null);
 
   const myAddresses = new Set(accounts.map((a) => a.email.toLowerCase()));
+  const recipientNote = notDirectNote(message, accounts);
   const showDetails = useSettings((s) => s.showAddressDetails);
   const toggleDetails = () => useSettings.getState().update({ showAddressDetails: !showDetails });
   const detailsId = useId();
@@ -276,8 +277,20 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
               </p>
               <p className="flex min-w-0 items-center gap-0.5 text-[12.5px] text-muted">
                 <span className="min-w-0 truncate">
-                  <RecipientNames recipients={message.to} mine={myAddresses} onActivate={toggleDetails} />
+                  <RecipientNames
+                    recipients={message.to}
+                    mine={personalAddresses(accounts)}
+                    onActivate={toggleDetails}
+                  />
                 </span>
+                {recipientNote && (
+                  <span
+                    title={t(`reader.${recipientNote}Hint`)}
+                    className="ml-1 shrink-0 rounded-full bg-warning-tint px-2 py-px text-[11.5px] font-semibold text-warning-ink"
+                  >
+                    {t(`reader.${recipientNote}`)}
+                  </span>
+                )}
                 <button
                   type="button"
                   aria-expanded={showDetails}
