@@ -229,11 +229,13 @@ export function MobileShell() {
 
   const tabs: TabItem<Tab>[] = [
     // Calendar and contacts are always there, so the bar doesn't change under the thumb.
-    ...SECTIONS.filter(({ id }) => id !== "shipments" || available.includes(id)).map(({ id, icon }) => ({
-      id: id as Tab,
-      icon,
-      label: t(`nav.section.${id}`),
-    })),
+    ...SECTIONS.filter(({ id }) => !["shipments", "reports"].includes(id) || available.includes(id)).map(
+      ({ id, icon }) => ({
+        id: id as Tab,
+        icon,
+        label: t(`nav.section.${id}`),
+      }),
+    ),
     ...(platform === "ios" ? [] : [{ id: "settings" as Tab, icon: ICONS.settings, label: t("nav.settings") }]),
   ];
   const closeSettingsTab = () => {
