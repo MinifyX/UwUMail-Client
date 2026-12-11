@@ -19,13 +19,16 @@ fail() {
   failed=1
 }
 
-# The newest iPhone the runner has a runtime for.
+# The newest iPhone the runner has a runtime for. Only the general runtimes (iOS-27-2), not the
+# ones made for a single device (iOS-27-2-iPhone19-4, the foldable iPhone Duo: booting it takes
+# minutes and `simctl io screenshot` gets no picture from its two screens).
 device=$(xcrun simctl list devices available -j | node -e '
   let raw = ""; process.stdin.on("data", (d) => (raw += d)).on("end", () => {
     const { devices } = JSON.parse(raw);
     const version = (key) => (key.match(/iOS-(\d+)-(\d+)/) ?? []).slice(1).map(Number);
+    const iphone = (d) => d.name.includes("iPhone") && !d.name.includes("Duo");
     const runtimes = Object.keys(devices)
-      .filter((key) => key.includes("iOS") && devices[key].some((d) => d.name.includes("iPhone")))
+      .filter((key) => /iOS-\d+-\d+$/.test(key) && devices[key].some(iphone))
       .sort((a, b) => {
         const [aMajor = 0, aMinor = 0] = version(a);
         const [bMajor = 0, bMinor = 0] = version(b);
@@ -33,7 +36,7 @@ device=$(xcrun simctl list devices available -j | node -e '
       });
     const runtime = runtimes.at(-1);
     if (!runtime) { console.error("no iOS runtime with an iPhone"); process.exit(1); }
-    const phone = devices[runtime].find((d) => d.name.includes("iPhone"));
+    const phone = devices[runtime].find(iphone);
     console.error(`${phone.name} on ${runtime}`);
     console.log(phone.udid);
   });

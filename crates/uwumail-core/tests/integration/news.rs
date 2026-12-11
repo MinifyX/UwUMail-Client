@@ -21,6 +21,8 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n-not-really-a-picture";
 struct Server {
     /// Every News call as it reached the server.
     news_calls: Vec<Value>,
+    /// The name of every method call, News or not.
+    methods: Vec<String>,
     paths: Vec<String>,
     uploads: Vec<Vec<u8>>,
 }
@@ -56,6 +58,7 @@ fn answer(server: &Arc<Mutex<Server>>, request: &Request) -> Response {
     let mut responses = Vec::new();
     for call in body["methodCalls"].as_array().cloned().unwrap_or_default() {
         let (name, arguments, id) = (call[0].as_str().unwrap_or_default(), &call[1], &call[2]);
+        server.methods.push(name.to_string());
         if name.starts_with("News") {
             server.news_calls.push(call.clone());
         }
@@ -128,13 +131,14 @@ async fn news_calls_pictures_opml_and_announcements() {
         answers,
         [("NewsItem/query".to_string(), json!({ "accountId": "a1", "ids": ["ni1"], "queryState": "n1" }))]
     );
-    // Other methods never leave the app.
-    let before = server.lock().unwrap().paths.len();
+    // Other methods never leave the app. Counted by method, not by request: the new account's
+    // first sync runs alongside and reaches the server too.
+    let sent = |method: &str| server.lock().unwrap().methods.iter().any(|m| m == method);
     assert_eq!(
         engine.news_call(&id, vec![("Email/set".into(), json!({ "destroy": ["e1"] }))]).await.unwrap_err().code,
         ErrorCode::InvalidInput
     );
-    assert_eq!(server.lock().unwrap().paths.len(), before);
+    assert!(!sent("Email/set"));
     // suggest needs the server's id of a mail stored here; an unknown one never goes out.
     assert_eq!(
         engine
@@ -144,7 +148,7 @@ async fn news_calls_pictures_opml_and_announcements() {
             .code,
         ErrorCode::NotFound
     );
-    assert_eq!(server.lock().unwrap().paths.len(), before);
+    assert!(!sent("NewsSource/suggest"));
     // A method the server doesn't know comes back as its error answer.
     let unknown = engine.news_call(&id, vec![("NewsItem/frobnicate".into(), json!({}))]).await.unwrap();
     assert_eq!(unknown[0].0, "error");
