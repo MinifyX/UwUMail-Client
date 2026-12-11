@@ -1168,6 +1168,11 @@ export class DemoBackend implements Backend {
     });
   }
 
+  async showReportDigest() {
+    // No system notifications in the demo.
+    return true;
+  }
+
   async setReportsSeparate(accountId: string, separate: boolean) {
     await wait(40);
     this.reportsSeparate.set(accountId, separate);

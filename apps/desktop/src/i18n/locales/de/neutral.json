@@ -3243,6 +3243,25 @@
       "failed_other": "{{failed}} von {{count}} Mails fehlgeschlagen",
       "more_one": "{{count}} weitere Quelle schlägt fehl, siehe Tabelle.",
       "more_other": "{{count}} weitere Quellen schlagen fehl, siehe Tabelle."
+    },
+    "digest": {
+      "title": {
+        "daily": "Reports von gestern",
+        "weekly": "Reports der letzten Woche"
+      },
+      "passed": "{{rate}} bestanden",
+      "menu": "Zusammenfassung",
+      "choice": {
+        "off": "Keine Zusammenfassung",
+        "daily": "Täglich um 8 Uhr",
+        "weekly": "Montags um 8 Uhr"
+      },
+      "current": {
+        "off": "Zusammenfassung: aus",
+        "daily": "Zusammenfassung: täglich",
+        "weekly": "Zusammenfassung: wöchentlich"
+      },
+      "hint": "Als Mitteilung auf diesem Gerät, es geht keine Mail raus."
     }
   },
   "vacation": {

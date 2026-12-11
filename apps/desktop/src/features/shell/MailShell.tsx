@@ -41,6 +41,7 @@ import { LazyCalendar, LazyCalendarDialogs } from "./LazyCalendar";
 import { LazyContactDialogs, LazyContacts } from "./LazyContacts";
 import { LazyReports } from "./LazyReports";
 import { LazyShipments } from "./LazyShipments";
+import { useReportDigest } from "../reports/useReportDigest";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useMacMenu } from "./useMacShell";
 import { searchInTitleBar } from "./WindowTitleBar";
@@ -127,6 +128,7 @@ function useWindowWidth() {
 
 export function MailShell() {
   const { t } = useT();
+  useReportDigest();
   const client = useQueryClient();
   const layout = useLayout();
   const tone = useSettings((s) => s.tone);

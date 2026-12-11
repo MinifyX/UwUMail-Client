@@ -3243,6 +3243,25 @@
       "failed_other": "{{failed}} of {{count}} messages failed",
       "more_one": "{{count}} more source fails, see the table.",
       "more_other": "{{count}} more sources fail, see the table."
+    },
+    "digest": {
+      "title": {
+        "daily": "Yesterday's reports",
+        "weekly": "Last week's reports"
+      },
+      "passed": "{{rate}} passed",
+      "menu": "Summary",
+      "choice": {
+        "off": "No summary",
+        "daily": "Daily at 8:00",
+        "weekly": "Mondays at 8:00"
+      },
+      "current": {
+        "off": "Summary: off",
+        "daily": "Summary: daily",
+        "weekly": "Summary: weekly"
+      },
+      "hint": "As a notification on this device; no mail is sent."
     }
   },
   "vacation": {

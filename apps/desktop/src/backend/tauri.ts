@@ -714,6 +714,10 @@ export class TauriBackend implements Backend {
     return call<ReportOverview>("report_overview", { days });
   }
 
+  showReportDigest(title: string, body: string) {
+    return call<boolean>("show_report_digest", { title, body });
+  }
+
   createShipment({ accountId, carrier, number, title }: ShipmentInput) {
     return call<string>("create_shipment", { accountId, carrier, number, title: title || null });
   }

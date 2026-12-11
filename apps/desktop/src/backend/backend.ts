@@ -420,6 +420,8 @@ export interface Backend {
   setReportsSeparate(accountId: string, separate: boolean): Promise<void>;
   /** The reports of the last `days` days, of the mailboxes that collect them; reads up to 25 new ones per call. */
   reportOverview(days: number): Promise<ReportOverview>;
+  /** Desktop: the report summary as a notification; false when quiet hours hold it back (or on a phone). */
+  showReportDigest(title: string, body: string): Promise<boolean>;
   shipments(hidden?: boolean): Promise<Shipment[]>;
   /** Adds one by hand; returns its id. */
   createShipment(input: ShipmentInput): Promise<string>;

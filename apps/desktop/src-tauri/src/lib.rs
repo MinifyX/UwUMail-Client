@@ -1250,6 +1250,36 @@ fn set_mobile_prefs(language: String, tone: String, app_lock: bool) -> CommandRe
     platform::set_mobile_prefs(language, tone, app_lock)
 }
 
+/// Desktop: the report summary (daily or weekly, written by the page from the report overview)
+/// as one notification that replaces the last one. Quiet hours hold it back: false, and the page
+/// tries again later. The phones show the summary in the report view only.
+#[tauri::command]
+fn show_report_digest(app: AppHandle, title: String, body: String) -> bool {
+    #[cfg(desktop)]
+    {
+        if crate::notify_prefs::get().quiet_now() {
+            return false;
+        }
+        let title = uwumail_core::notify::notification_text(&title, 80);
+        // Domain names come out of reports strangers send: each line plain, short, and few.
+        let body = body
+            .lines()
+            .take(5)
+            .map(|line| uwumail_core::notify::notification_text(line, 120))
+            .collect::<Vec<_>>()
+            .join("\n");
+        #[cfg(target_os = "linux")]
+        let body = uwumail_core::notify::markup_escape(&body);
+        crate::mail_notifications::show(&app, "report-digest", title, body);
+        true
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, title, body);
+        false
+    }
+}
+
 /// How new-mail notifications read: sender and subject, or only that new mail came (with the
 /// texts for that in the page's language). The app lock leaves them be: what a locked screen
 /// shows is the system's to say (iOS "Show Previews", Android's sensitive content), and hiding
@@ -1516,6 +1546,7 @@ pub fn run() {
             account::shipment_accounts,
             account::report_accounts,
             account::set_reports_separate,
+            show_report_digest,
             account::report_overview,
             account::shipments,
             account::create_shipment,
