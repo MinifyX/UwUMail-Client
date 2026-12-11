@@ -238,42 +238,17 @@ pub fn picture_domain(email: &str) -> Option<String> {
     (!FREEMAIL.contains(&domain.as_str())).then_some(domain)
 }
 
-/// Services shops and newsletters send through: their address says nothing about whose mail it is.
-const SENDING_SERVICES: &[&str] = &[
-    "activecampaign.com",
-    "amazonses.com",
-    "brevo.com",
-    "ccsend.com",
-    "createsend.com",
-    "getresponse.com",
-    "hubspotemail.net",
-    "klaviyomail.com",
-    "mailchimpapp.net",
-    "mailerlite.com",
-    "mailgun.net",
-    "mailgun.org",
-    "mailjet.com",
-    "mandrillapp.com",
-    "mcdlv.net",
-    "mcsv.net",
-    "mlsend.com",
-    "mtasv.net",
-    "postmarkapp.com",
-    "rsgsv.net",
-    "sendcloud.com",
-    "sendcloud.sc",
-    "sendgrid.net",
-    "sendinblue.com",
-    "shopifyemail.com",
-    "sparkpostmail.com",
-];
+/// Services shops and newsletters send through, from `sending-services.txt`.
+fn is_sending_service(domain: &str) -> bool {
+    include_str!("sending-services.txt").lines().map(str::trim).any(|line| line == domain && !line.starts_with('#'))
+}
 
 /// The address whose picture stands for a mail from a sending service: its Reply-To at the shop's
 /// own domain, e.g. `call@fainz.de` for "fainz® Shop" <store+1@g.shopifyemail.com>. Only when the
 /// sender's name carries that domain's name, so a Reply-To alone can't borrow another brand's logo.
 /// `None` for everything else, which keeps the sender's own address.
 pub fn brand_address(from: &crate::model::Address, reply_to: &[crate::model::Address]) -> Option<String> {
-    if !picture_domain(&from.email).is_some_and(|domain| SENDING_SERVICES.contains(&domain.as_str())) {
+    if !picture_domain(&from.email).is_some_and(|domain| is_sending_service(&domain)) {
         return None;
     }
     let name: String =
@@ -283,7 +258,7 @@ pub fn brand_address(from: &crate::model::Address, reply_to: &[crate::model::Add
         let suffix = psl::suffix(domain.as_bytes())?;
         let label = domain.strip_suffix(std::str::from_utf8(suffix.as_bytes()).ok()?)?.trim_end_matches('.');
         let label = label.replace('-', "");
-        let brand = label.len() >= 3 && name.contains(&label) && !SENDING_SERVICES.contains(&domain.as_str());
+        let brand = label.len() >= 3 && name.contains(&label) && !is_sending_service(&domain);
         brand.then(|| picture_address(&address.email)).flatten()
     })
 }
@@ -974,6 +949,10 @@ mod tests {
         assert_eq!(brand_address(&at("gmail fan", "x@sendgrid.net"), &[at("", "me@gmail.com")]), None);
         assert_eq!(brand_address(&at("Sendcloud", "x@sendcloud.com"), &[at("", "a@sendcloud.com")]), None);
         assert_eq!(brand_address(&Address { name: None, email: "x@mcsv.net".into() }, &shop), None);
+        assert_eq!(
+            brand_address(&at("Example", "no-reply@mystore.wix.com"), &shop).as_deref(),
+            Some("call@example.com")
+        );
         // Not from a sending service: the sender's own address stays.
         assert_eq!(brand_address(&at("Example", "shop@example.net"), &shop), None);
     }
