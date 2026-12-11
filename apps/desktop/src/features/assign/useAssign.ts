@@ -14,11 +14,14 @@ export function marksShown(account: Pick<Account, "parentId" | "readOnly"> | und
 }
 
 /**
- * Whether the mailbox's server keeps the marks: Exchange (Microsoft 365 and outlook.com over IMAP)
- * keeps no own keywords on mail (MS-STANXIMAP 2.2.4).
+ * Whether the mailbox's server keeps the marks. Exchange keeps no own keywords over IMAP
+ * (MS-STANXIMAP 2.2.4): Microsoft 365 work mailboxes keep them as Outlook categories instead,
+ * personal Microsoft accounts (outlook.com, hotmail, live; as `shared::is_personal_address`) can't.
  */
-export function keepsMarks(account: Pick<Account, "auth" | "protocol"> | undefined): boolean {
-  return !!account && !(account.auth === "microsoft" && account.protocol === "imap");
+export function keepsMarks(account: Pick<Account, "auth" | "protocol" | "email"> | undefined): boolean {
+  if (!account) return false;
+  const domain = account.email.split("@").pop()?.toLowerCase() ?? "";
+  return !(account.auth === "microsoft" && account.protocol === "imap" && /^(hotmail|live|outlook)\./.test(domain));
 }
 
 /** The name "Mir" assigns: the signed-in person's, from the account the shared mailbox hangs under. */

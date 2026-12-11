@@ -452,6 +452,37 @@ impl Store {
         Ok(())
     }
 
+    /// Puts the assigning and done marks Exchange keeps as Outlook categories (see
+    /// `crate::categories`) on the mail of a folder, by Message-ID. With `complete`, mail missing
+    /// from `marks` has none any more; otherwise it keeps what it had.
+    pub fn set_marks(
+        &self,
+        folder_id: &str,
+        marks: &std::collections::HashMap<String, Vec<String>>,
+        complete: bool,
+    ) -> Result<bool> {
+        let rows: Vec<(String, String, String)> = {
+            let conn = self.conn();
+            let mut stmt = conn.prepare(
+                "SELECT id, message_id, keywords FROM messages WHERE folder_id = ?1 AND message_id IS NOT NULL",
+            )?;
+            let rows = stmt.query_map([folder_id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        let none = Vec::new();
+        let mut changed = false;
+        for (id, message_id, keywords) in rows {
+            let Some(wanted) = marks.get(&message_id).or(complete.then_some(&none)) else { continue };
+            let mut list: Vec<String> = keywords_list(&keywords)
+                .into_iter()
+                .filter(|k| k != crate::categories::DONE_KEYWORD && !k.starts_with(crate::categories::ASSIGNED_PREFIX))
+                .collect();
+            list.extend(wanted.iter().cloned());
+            changed |= self.set_keywords(&id, &list)?;
+        }
+        Ok(changed)
+    }
+
     /// Account and inbox-ness of messages, for the assistant: (id, account id, folder role).
     pub fn message_roles(&self, ids: &[String]) -> Result<Vec<(String, String, Option<String>)>> {
         let conn = self.conn();

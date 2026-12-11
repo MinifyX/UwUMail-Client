@@ -627,8 +627,10 @@ pub async fn sync_folder(
         };
         let current: HashMap<u32, MessageFlags> =
             fetched.iter().filter_map(|fetch| fetch.uid.map(|uid| (uid, flags_of(fetch)))).collect();
-        // Own keywords (labels) set here or by other apps.
-        let known_keywords = store.keywords_by_uid(&folder.id)?;
+        // Own keywords (labels) set here or by other apps. Exchange keeps none over IMAP
+        // (MS-STANXIMAP 2.2.4): there they come from Outlook categories (`crate::categories`).
+        let exchange = store.account(&folder.account_id).is_ok_and(|a| a.auth == crate::model::AuthKind::Microsoft);
+        let known_keywords = if exchange { HashMap::new() } else { store.keywords_by_uid(&folder.id)? };
         for fetch in &fetched {
             let Some(uid) = fetch.uid else { continue };
             let mut keywords = keywords_of(fetch);

@@ -58,16 +58,10 @@ impl Engine {
         match record.auth {
             AuthKind::Google => Ok(Target::None(VacationSupport::Google)),
             AuthKind::Password => Ok(Target::None(VacationSupport::Imap)),
-            AuthKind::Microsoft => {
-                if crate::shared::is_personal_address(&record.email) {
-                    return Ok(Target::None(VacationSupport::MicrosoftPersonal));
-                }
-                let token = self.microsoft_token(record).await?;
-                if crate::shared::token_owner(&token).is_personal() {
-                    return Ok(Target::None(VacationSupport::MicrosoftPersonal));
-                }
-                Ok(Target::Exchange { email: record.email.clone(), token })
-            }
+            AuthKind::Microsoft => Ok(match self.inner.exchange_login(record).await? {
+                Some((email, token)) => Target::Exchange { email, token },
+                None => Target::None(VacationSupport::MicrosoftPersonal),
+            }),
         }
     }
 

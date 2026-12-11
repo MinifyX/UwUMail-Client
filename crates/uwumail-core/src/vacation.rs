@@ -24,9 +24,9 @@ const MAX_SUBJECT: usize = 998;
 const MAX_ANSWER: usize = 512 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(20);
 
-const SOAP: &str = "http://schemas.xmlsoap.org/soap/envelope/";
-const TYPES: &str = "http://schemas.microsoft.com/exchange/services/2006/types";
-const MESSAGES: &str = "http://schemas.microsoft.com/exchange/services/2006/messages";
+pub(crate) const SOAP: &str = "http://schemas.xmlsoap.org/soap/envelope/";
+pub(crate) const TYPES: &str = "http://schemas.microsoft.com/exchange/services/2006/types";
+pub(crate) const MESSAGES: &str = "http://schemas.microsoft.com/exchange/services/2006/messages";
 
 /// Who outside the organisation gets Exchange's reply.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,7 +173,7 @@ fn text_to_html(text: &str) -> String {
     format!("<html><body><div>{}</div></body></html>", lines.join("<br>"))
 }
 
-fn envelope(body: &str) -> String {
+pub(crate) fn envelope(body: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="utf-8"?>
 <soap:Envelope xmlns:soap="{SOAP}" xmlns:t="{TYPES}" xmlns:m="{MESSAGES}">
@@ -294,9 +294,7 @@ pub async fn ews_call(url: &str, email: &str, access_token: &str, body: String) 
         .map_err(|error| Error::connection(format!("Exchange can't be reached: {error}")))?;
     let status = response.status();
     if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
-        return Err(Error::sign_in_again(
-            "Exchange didn't let UwUMail at the out-of-office reply. Signing in again usually helps.",
-        ));
+        return Err(Error::sign_in_again("Exchange didn't let UwUMail in. Signing in again usually helps."));
     }
     let mut body = Vec::new();
     loop {

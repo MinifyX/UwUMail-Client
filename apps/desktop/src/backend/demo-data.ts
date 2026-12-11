@@ -215,6 +215,8 @@ export const SAMPLE_THREADS: SampleThread[] = [
       {
         from: finn,
         minutesAgo: 75,
+        // Exchange keeps this as the Outlook category "Zugewiesen: Mini".
+        keywords: ["zugewiesen:mini"],
         body: p(
           "Hallo liebes Pixel-Studio-Team,\n\nbietet ihr euren Pixel-Art-Workshop im November noch einmal an? Wir wären zu viert und könnten an einem Samstag.\n\nLiebe Grüße\nFinn",
           "Hi dear Pixel Studio team,\n\nare you running your pixel art workshop again in November? We'd be four people and could make a Saturday.\n\nCheers\nFinn",

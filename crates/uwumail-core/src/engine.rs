@@ -167,6 +167,10 @@ struct Inner {
     shared_lock: AsyncMutex<()>,
     /// Where shared mailboxes are asked for; a local fake in tests.
     autodiscover_url: Mutex<String>,
+    /// Where Exchange answers EWS (Outlook categories); a local fake in tests.
+    ews_url: Mutex<String>,
+    /// When each Microsoft 365 mailbox's Outlook categories were last read.
+    categories_read: Mutex<HashMap<String, Instant>>,
     /// Whether accounts sync in the background; tests that must not reach any server switch it off.
     background_sync: std::sync::atomic::AtomicBool,
     /// The outbox task (undo send and send later, see `send_later_ops`).
@@ -291,6 +295,8 @@ impl Engine {
                 cloud: cloud_ops::CloudState::default(),
                 shared_lock: AsyncMutex::new(()),
                 autodiscover_url: Mutex::new(crate::shared::AUTODISCOVER_URL.to_string()),
+                ews_url: Mutex::new(crate::vacation::EWS_URL.to_string()),
+                categories_read: Mutex::default(),
                 background_sync: std::sync::atomic::AtomicBool::new(true),
                 send_later: Default::default(),
                 shipments_checked: Mutex::default(),
@@ -2541,6 +2547,7 @@ async fn run_account(inner: &Arc<Inner>, account_id: &str, wake: &Notify) -> Res
     inner.set_status(account_id, AccountStatus::Syncing { progress: None });
     let mut session = inner.login(&account).await?;
     inner.full_sync(&mut session, &account).await?;
+    assign_ops::read_categories_soon(inner, &account);
     let mut last_full = Instant::now();
 
     loop {
@@ -2550,6 +2557,7 @@ async fn run_account(inner: &Arc<Inner>, account_id: &str, wake: &Notify) -> Res
                 _ = wake.notified() => {}
             }
             inner.full_sync(&mut session, &account).await?;
+            assign_ops::read_categories_soon(inner, &account);
             continue;
         };
 
@@ -2579,6 +2587,7 @@ async fn run_account(inner: &Arc<Inner>, account_id: &str, wake: &Notify) -> Res
 
         if full || last_full.elapsed() >= FULL_SYNC_EVERY {
             inner.full_sync(&mut session, &account).await?;
+            assign_ops::read_categories_soon(inner, &account);
             last_full = Instant::now();
         } else if inner.sync_one(&mut session, &inbox).await? {
             inner.emit(EngineEvent::MailChanged { account_id: account_id.to_string() });
