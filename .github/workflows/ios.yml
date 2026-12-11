@@ -69,6 +69,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           targets: ${{ matrix.build == 'simulator' && 'aarch64-apple-ios-sim' || 'aarch64-apple-ios' }}
+          # llvm-objcopy for swift-rs: Xcode 27's Swift keeps the plugins' @_cdecl symbols internal
+          # in their static libraries, and without it the Rust library fails to link.
+          components: llvm-tools
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           prefix-key: v2-rust
