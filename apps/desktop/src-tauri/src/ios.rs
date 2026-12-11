@@ -80,6 +80,7 @@ pub fn start_engine(app: &mut App) -> Result<Engine, Box<dyn std::error::Error>>
 /// Runs inside `didFinishLaunching`, where iOS wants the background refresh registered.
 pub fn after_start(app: &mut App) -> tauri::Result<()> {
     crate::ios_refresh::register(app.handle());
+    crate::ios_notifications::register(app.handle());
     disable_pinch_zoom(app);
     Ok(())
 }
@@ -134,12 +135,12 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     // A mail with a sign-in code gets a notification of its own. iOS can't tell a banner from the
     // lock screen here, so the body is what may show locked: only where the code is for, unless
     // Settings let the code show there. There is no "Copy code" button (the notification plugin
-    // registers no action types); a tap opens UwUMail, whose code bar copies it.
+    // registers no action types); a tap opens the mail, whose code bar copies it.
     let mut plain = Vec::with_capacity(message_ids.len());
     for id in message_ids {
         match engine.code_notification(&prefs, id, notify::NotifyPlatform::Ios) {
-            Some((_, note)) => {
-                let _ = app.notification().builder().title(note.title).body(note.locked_body).show();
+            Some((code, note)) => {
+                let _ = opening(app, &code.thread_id, id).title(note.title).body(note.locked_body).show();
             }
             None => plain.push(id.clone()),
         }
@@ -162,9 +163,22 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
             let (count, newest) = notify::lines(&mails);
             notify::mail_notification(&prefs, count, &newest)
         } {
-            let _ = app.notification().builder().title(title).body(body).show();
+            // One mail opens with a tap; several leave UwUMail at the list, as Android's summary does.
+            let builder = match messages.as_slice() {
+                [message] => opening(app, &message.thread_id, &message.id),
+                _ => app.notification().builder(),
+            };
+            let _ = builder.title(title).body(body).show();
         }
     }
+}
+
+/// A notification whose tap opens the mail (ios_notifications.rs).
+fn opening(app: &AppHandle, thread_id: &str, message_id: &str) -> tauri_plugin_notification::NotificationBuilder<Wry> {
+    app.notification()
+        .builder()
+        .extra(crate::ios_notifications::THREAD_ID, thread_id)
+        .extra(crate::ios_notifications::MESSAGE_ID, message_id)
 }
 
 /// Links UwUMail was opened with. Only the sign-in link counts: the engine hands it to the sign-in
@@ -268,8 +282,9 @@ pub fn take_mailto(_app: &AppHandle) -> Option<MailtoDraft> {
     None
 }
 
+/// The mail whose notification was tapped (ios_notifications.rs).
 pub fn take_launch_action() -> Option<serde_json::Value> {
-    None
+    crate::ios_notifications::take()
 }
 
 /// Notifications only go out while UwUMail itself runs, so iOS needs no copy
