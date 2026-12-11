@@ -1,11 +1,14 @@
 import {
+  Button,
   currentDeviceKind,
+  EmptyState,
   GroupedList,
   ICONS,
   ListRow,
   ListSection,
   MobileShell as Shell,
   NavButton,
+  Screen,
   SearchBar,
   Sheet,
   TabBar,
@@ -24,6 +27,8 @@ import { useFolders, useVisibleAccounts } from "@/lib/queries";
 import { useUi, type AppSection } from "@/state/ui";
 import { loadLocalDraft } from "../compose/localDraft";
 import { reopenSavedDraft } from "../compose/openDraft";
+import { useCalendarsAvailable } from "../calendar/useCalendarData";
+import { useContactsAvailable } from "../contacts/useContactsData";
 import { LazyCalendar } from "../shell/LazyCalendar";
 import { LazyContacts } from "../shell/LazyContacts";
 import { LazyShipments } from "../shell/LazyShipments";
@@ -46,7 +51,14 @@ function AccountButton({ onClick }: { onClick: () => void }) {
   const { accounts } = useVisibleAccounts();
   const first = accounts[0];
   return (
-    <NavButton label={t("nav.accounts")} platform={platform} onClick={onClick} className="overflow-hidden p-0!">
+    <NavButton
+      label={t("nav.accounts")}
+      // With a picture instead of an icon the button would have no name for VoiceOver.
+      aria-label={t("nav.accounts")}
+      platform={platform}
+      onClick={onClick}
+      className="overflow-hidden p-0!"
+    >
       {first ? <Avatar address={{ name: first.displayName || first.name, email: first.email }} size="sm" /> : undefined}
     </NavButton>
   );
@@ -57,10 +69,13 @@ function AccountSheet({
   open,
   onClose,
   onOpen,
+  onSettings,
 }: {
   open: boolean;
   onClose: () => void;
   onOpen: (view: MailboxView) => void;
+  /** The iPhone has no settings tab: they open from here. */
+  onSettings?: () => void;
 }) {
   const { t } = useT();
   const { accounts } = useVisibleAccounts();
@@ -100,6 +115,17 @@ function AccountSheet({
             })}
         </ListSection>
         <ListSection>
+          {onSettings && (
+            <ListRow
+              icon={ICONS.settings}
+              iconTone="neutral"
+              title={t("nav.settings")}
+              onClick={() => {
+                onClose();
+                onSettings();
+              }}
+            />
+          )}
           <ListRow
             icon={ICONS.account}
             iconTone="neutral"
@@ -123,8 +149,28 @@ function AccountSheet({
   );
 }
 
+/** Calendar or contacts without any mailbox offering them: what's missing and where to add it. */
+function Unavailable({ kind }: { kind: "calendar" | "contacts" }) {
+  const { t } = useT();
+  const openSettings = useUi((s) => s.openSettings);
+  return (
+    <Screen title={t(`nav.section.${kind}`)} largeTitle platform={platform}>
+      <EmptyState
+        title={t(`mobile.unavailable.${kind}`)}
+        body={t(`${kind}.noneFound`)}
+        action={
+          <Button variant="primary" icon={ICONS.account} onClick={() => openSettings("accounts")}>
+            {t("mobile.unavailable.open")}
+          </Button>
+        }
+      />
+    </Screen>
+  );
+}
+
 /**
- * UwUMail on a phone: tabs for mail, calendar, contacts and the settings. The mail tab starts with
+ * UwUMail on a phone: tabs for mail, calendar, contacts, parcels and (on Android) the settings; on
+ * the iPhone the settings open from the account avatar, so the tab names fit. The mail tab starts with
  * the mailbox overview and pushes the list and the conversation on top of it; there is no drawer.
  */
 export function MobileShell() {
@@ -140,7 +186,11 @@ export function MobileShell() {
   const closeSettings = useUi((s) => s.closeSettings);
   const addAccountOpen = useUi((s) => s.addAccountOpen);
   const available = useAvailableSections();
-  const [onSettingsTab, setOnSettingsTab] = useState(false);
+  // Known to be missing (not merely loading): the tab stays and says what to set up.
+  const calendars = useCalendarsAvailable();
+  const contacts = useContactsAvailable();
+  const onSettingsTab = useUi((s) => s.settingsListOpen);
+  const setOnSettingsTab = useUi((s) => s.setSettingsListOpen);
   // Opens on the inbox, with the overview one step back.
   const [listOpen, setListOpen] = useState(true);
   const [searching, setSearching] = useState(false);
@@ -149,7 +199,10 @@ export function MobileShell() {
 
   const tab: Tab = settingsOpen !== null || onSettingsTab ? "settings" : section;
 
-  useBackLayer(selectedThreadId !== null, () => selectThread(null));
+  // The reader only shows over the mail: elsewhere (a parcel or contact opened from a mail) the
+  // selection stays for the way back, but the tab bar and back gesture belong to that screen.
+  const readerOpen = tab === "mail" && selectedThreadId !== null;
+  useBackLayer(readerOpen, () => selectThread(null));
   useBackLayer(addAccountOpen, () => useUi.getState().setAddAccountOpen(false));
   useBackLayer(accountsOpen, () => setAccountsOpen(false));
   useBackLayer(tab === "mail" && listOpen && selectedThreadId === null && !searching, () => setListOpen(false));
@@ -174,19 +227,23 @@ export function MobileShell() {
   }, []);
 
   const tabs: TabItem<Tab>[] = [
-    ...SECTIONS.filter(({ id }) => available.includes(id)).map(({ id, icon }) => ({
+    // Calendar and contacts are always there, so the bar doesn't change under the thumb.
+    ...SECTIONS.filter(({ id }) => id !== "shipments" || available.includes(id)).map(({ id, icon }) => ({
       id: id as Tab,
       icon,
       label: t(`nav.section.${id}`),
     })),
-    { id: "settings", icon: ICONS.settings, label: t("nav.settings") },
+    ...(platform === "ios" ? [] : [{ id: "settings" as Tab, icon: ICONS.settings, label: t("nav.settings") }]),
   ];
+  const closeSettingsTab = () => {
+    setOnSettingsTab(false);
+    if (settingsOpen !== null) closeSettings();
+  };
   const changeTab = (next: Tab) => {
     if (next === "settings") {
       setOnSettingsTab(true);
       return;
     }
-    setOnSettingsTab(false);
     if (settingsOpen !== null) closeSettings();
     // Tapping the mail tab again goes back to the overview.
     if (next === "mail" && tab === "mail") setListOpen(false);
@@ -194,7 +251,6 @@ export function MobileShell() {
   };
   const openView = (view: MailboxView) => {
     setView(view);
-    setOnSettingsTab(false);
     if (settingsOpen !== null) closeSettings();
     setSection("mail");
     setListOpen(true);
@@ -217,11 +273,19 @@ export function MobileShell() {
   return (
     <Shell kind={pinnedKind} className="h-full">
       {tab === "settings" ? (
-        <MobileSettings platform={platform} />
+        <MobileSettings platform={platform} onDone={platform === "ios" ? closeSettingsTab : undefined} />
       ) : tab === "calendar" ? (
-        <LazyCalendar />
+        calendars.isSuccess && !calendars.data ? (
+          <Unavailable kind="calendar" />
+        ) : (
+          <LazyCalendar />
+        )
       ) : tab === "contacts" ? (
-        <LazyContacts />
+        contacts.isSuccess && !contacts.data ? (
+          <Unavailable kind="contacts" />
+        ) : (
+          <LazyContacts />
+        )
       ) : tab === "shipments" ? (
         <LazyShipments />
       ) : (
@@ -245,7 +309,7 @@ export function MobileShell() {
               onOpen={openView}
             />
           )}
-          {selectedThreadId && (
+          {readerOpen && (
             <div className="absolute inset-0 z-30 animate-[uwu-screen-in_220ms_cubic-bezier(0.2,0.9,0.3,1)]">
               <MobileReader key={selectedThreadId} threadId={selectedThreadId} />
             </div>
@@ -253,7 +317,7 @@ export function MobileShell() {
         </>
       )}
 
-      {!selectedThreadId && (
+      {!readerOpen && (
         <TabBar
           tabs={tabs}
           value={tab}
@@ -273,7 +337,12 @@ export function MobileShell() {
           }
         />
       )}
-      <AccountSheet open={accountsOpen} onClose={() => setAccountsOpen(false)} onOpen={openView} />
+      <AccountSheet
+        open={accountsOpen}
+        onClose={() => setAccountsOpen(false)}
+        onOpen={openView}
+        onSettings={platform === "ios" ? () => setOnSettingsTab(true) : undefined}
+      />
       <MobileToaster platform={platform} />
     </Shell>
   );

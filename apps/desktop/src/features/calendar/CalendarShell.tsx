@@ -8,6 +8,7 @@ import { useIsPhone, useMediaQuery } from "@/lib/device";
 import { useHotkeys, type HotkeyMap } from "@/lib/hotkeys";
 import { useUi } from "@/state/ui";
 import { useContactsAvailable } from "../contacts/useContactsData";
+import { PickerButton, PickerSheet } from "../mobile/PickerSheet";
 import { AgendaView } from "./AgendaView";
 import { CalendarSidebar, startNewEvent } from "./CalendarSidebar";
 import { EventPopover, QuickCreate } from "./EventPopover";
@@ -208,7 +209,7 @@ function PhoneCalendar() {
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-surface">
       <header className="flex h-14 shrink-0 items-center gap-1 px-2">
-        <IconButton icon={ICONS.menu} label={t("calendar.menu")} onClick={() => setDrawerOpen(true)} />
+        <PickerButton label={t("calendar.menu")} onClick={() => setDrawerOpen(true)} />
         {view === "day" && (
           <IconButton icon={ICONS.previous} label={t("calendar.previous.day")} onClick={() => step(-1)} />
         )}
@@ -235,19 +236,9 @@ function PhoneCalendar() {
       >
         <Icon icon={ICONS.add} size="xl" />
       </button>
-      {drawerOpen && (
-        <div className="fixed inset-0 z-30" role="presentation">
-          <button
-            type="button"
-            aria-label={t("common.close")}
-            onClick={() => setDrawerOpen(false)}
-            className="absolute inset-0 animate-fade bg-[var(--uwu-backdrop)]"
-          />
-          <div className="absolute inset-y-0 left-0 w-[300px] max-w-[85vw] animate-[uwu-drawer_220ms_cubic-bezier(0.2,0.9,0.3,1)] overflow-hidden rounded-r-[24px] bg-surface shadow-float">
-            <CalendarSidebar className="h-full pt-3" onNavigate={() => setDrawerOpen(false)} />
-          </div>
-        </div>
-      )}
+      <PickerSheet open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t("calendar.menu")}>
+        <CalendarSidebar inSheet className="h-auto px-2 pt-0" onNavigate={() => setDrawerOpen(false)} />
+      </PickerSheet>
     </div>
   );
 }

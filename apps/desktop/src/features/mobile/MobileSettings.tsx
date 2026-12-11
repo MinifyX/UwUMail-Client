@@ -1,4 +1,4 @@
-import { GroupedList, ListRow, ListSection, Screen, type MobilePlatform } from "@uwusuite/design";
+import { GroupedList, ListRow, ListSection, NavButton, Screen, type MobilePlatform } from "@uwusuite/design";
 import { useState } from "react";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
 import { useT } from "@/i18n";
@@ -7,11 +7,18 @@ import { useUi } from "@/state/ui";
 import { SettingsSectionBody, useSettingsSections } from "../settings/SettingsDialog";
 
 /**
- * The settings tab on phones: the sections as a grouped list, each one pushed as its own page. The
+ * The settings on phones (a tab on Android, from the account avatar on the iPhone): the sections as a grouped list, each one pushed as its own page. The
  * open section is the same `settingsOpen` the desktop dialog uses, so `openSettings("accounts")`
  * from anywhere lands here.
  */
-export function MobileSettings({ platform }: { platform: MobilePlatform }) {
+export function MobileSettings({
+  platform,
+  onDone,
+}: {
+  platform: MobilePlatform;
+  /** iPhone: the settings came from the account avatar, "Done" goes back. */
+  onDone?: () => void;
+}) {
   const { t } = useT();
   const sections = useSettingsSections();
   const open = useUi((s) => s.settingsOpen);
@@ -30,7 +37,12 @@ export function MobileSettings({ platform }: { platform: MobilePlatform }) {
   return (
     <>
       {open === null ? (
-        <Screen title={t("settings.title")} largeTitle platform={platform}>
+        <Screen
+          title={t("settings.title")}
+          largeTitle
+          platform={platform}
+          trailing={onDone && <NavButton label={t("common.done")} text platform={platform} onClick={onDone} />}
+        >
           <GroupedList platform={platform} className="pb-32">
             <ListSection>
               {sections.map(({ id, icon }) => (

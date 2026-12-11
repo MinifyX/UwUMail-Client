@@ -8,6 +8,7 @@ import { useIsPhone, useMediaQuery } from "@/lib/device";
 import { useHotkeys, type HotkeyMap } from "@/lib/hotkeys";
 import { useUi } from "@/state/ui";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
+import { PickerButton, PickerSheet } from "../mobile/PickerSheet";
 import { ContactDetail } from "./ContactDetail";
 import { CONTACT_SEARCH_ID, ContactList, useVisibleContacts } from "./ContactList";
 import { ContactsSidebar } from "./ContactsSidebar";
@@ -76,14 +77,19 @@ export function ContactsShell() {
   return phone ? <PhoneContacts /> : <DesktopContacts />;
 }
 
-function ListHeader({ onMenu }: { onMenu?: () => void }) {
+function ListHeader({ onMenu, phone = false }: { onMenu?: () => void; phone?: boolean }) {
   const { t } = useT();
   const bookId = useContactsUi((s) => s.bookId);
   const { data: books = [] } = useAddressBooks();
   const title = books.find((book) => book.id === bookId)?.name ?? t("contacts.all");
   return (
-    <div className="flex items-center gap-1">
-      {onMenu && <IconButton icon={ICONS.menu} label={t("contacts.menu")} onClick={onMenu} className="-ml-1" />}
+    <div className={clsx("flex items-center", phone ? "gap-3" : "gap-1")}>
+      {onMenu &&
+        (phone ? (
+          <PickerButton label={t("contacts.menu")} onClick={onMenu} />
+        ) : (
+          <IconButton icon={ICONS.menu} label={t("contacts.menu")} onClick={onMenu} className="-ml-1" />
+        ))}
       <h1 className="min-w-0 flex-1 truncate text-[20px] leading-tight font-extrabold tracking-[-0.01em]">{title}</h1>
       {onMenu && (
         <IconButton icon={ICONS.addContact} label={t("contacts.newContact")} onClick={() => startNewContact()} />
@@ -145,21 +151,11 @@ function PhoneContacts() {
       {selectedId ? (
         <ContactDetail className="h-full" backWide onBack={() => useContactsUi.getState().select(null)} />
       ) : (
-        <ContactList className="h-full" header={<ListHeader onMenu={() => setDrawerOpen(true)} />} />
+        <ContactList className="h-full" header={<ListHeader phone onMenu={() => setDrawerOpen(true)} />} />
       )}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-30" role="presentation">
-          <button
-            type="button"
-            aria-label={t("common.close")}
-            onClick={() => setDrawerOpen(false)}
-            className="absolute inset-0 animate-fade bg-[var(--uwu-backdrop)]"
-          />
-          <div className="absolute inset-y-0 left-0 w-[300px] max-w-[85vw] animate-[uwu-drawer_220ms_cubic-bezier(0.2,0.9,0.3,1)] overflow-hidden rounded-r-[24px] bg-surface shadow-float">
-            <ContactsSidebar className="h-full pt-3" onNavigate={() => setDrawerOpen(false)} />
-          </div>
-        </div>
-      )}
+      <PickerSheet open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t("contacts.menu")}>
+        <ContactsSidebar inSheet className="h-auto px-2 pt-0" onNavigate={() => setDrawerOpen(false)} />
+      </PickerSheet>
     </div>
   );
 }
