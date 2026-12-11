@@ -9,7 +9,7 @@ use uwumail_core::jmap_backups::{BackupFilter, BackupPreview, BackupSearch, Rest
 use uwumail_core::jmap_masked::{MaskedAddress, MaskedInput, MaskedPatch};
 use uwumail_core::jmap_prm::PrmSettings;
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
-use uwumail_core::model::Person;
+use uwumail_core::model::{Person, ReportAccount, ReportOverview};
 use uwumail_core::shipments::{IgnoredSender, Shipment, ShipmentAccount};
 use uwumail_core::{Engine, Error};
 
@@ -227,6 +227,24 @@ mod tests {
 #[tauri::command]
 pub async fn shipment_accounts(engine: State<'_, Engine>) -> CommandResult<Vec<ShipmentAccount>> {
     engine.shipment_accounts().await
+}
+
+/// Per mailbox whether its DMARC/TLS reports go to the report overview, and how many it gets.
+#[tauri::command]
+pub fn report_accounts(engine: State<'_, Engine>) -> CommandResult<Vec<ReportAccount>> {
+    engine.report_accounts()
+}
+
+/// Sends `mail:changed` for the mailbox, so lists and folder counts load again.
+#[tauri::command]
+pub fn set_reports_separate(engine: State<'_, Engine>, account_id: String, separate: bool) -> CommandResult<()> {
+    engine.set_reports_separate(&account_id, separate)
+}
+
+/// The reports of the last `days` (1..=400); `pending` > 0 while some are still to be read.
+#[tauri::command]
+pub async fn report_overview(engine: State<'_, Engine>, days: u32) -> CommandResult<ReportOverview> {
+    engine.report_overview(days).await
 }
 
 /// The hidden shipments of every mailbox, or the others, last changed first.

@@ -4,6 +4,7 @@ import { useT } from "@/i18n";
 import { useUi, type AppSection } from "@/state/ui";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
 import { useContactsAvailable } from "../contacts/useContactsData";
+import { useReportsAvailable } from "../reports/useReports";
 import { useShipmentsAvailable } from "../shipments/useShipments";
 
 export const SECTIONS: { id: AppSection; icon: IconProps["icon"] }[] = [
@@ -11,17 +12,23 @@ export const SECTIONS: { id: AppSection; icon: IconProps["icon"] }[] = [
   { id: "calendar", icon: ICONS.calendar },
   { id: "contacts", icon: ICONS.contacts },
   { id: "shipments", icon: ICONS.parcel },
+  { id: "reports", icon: ICONS.securityCheck },
 ];
 
-/** The sections some account offers besides mail; parcels unless every mailbox has them switched off. */
+/**
+ * The sections some account offers besides mail; parcels unless every mailbox has them switched off,
+ * reports once a mailbox collects them in the overview.
+ */
 export function useAvailableSections(): AppSection[] {
   const { data: calendar = false } = useCalendarsAvailable();
   const { data: contacts = false } = useContactsAvailable();
   const shipments = useShipmentsAvailable() ?? false;
+  const reports = useReportsAvailable() ?? false;
   return SECTIONS.map((s) => s.id).filter(
     (id) =>
       id === "mail" ||
       (id === "shipments" && shipments) ||
+      (id === "reports" && reports) ||
       (id === "calendar" && calendar) ||
       (id === "contacts" && contacts),
   );
@@ -47,6 +54,7 @@ export function AppSwitch({ onCanvas = false }: { onCanvas?: boolean }) {
         three ? "rounded-[18px]" : "grid-cols-2 rounded-full",
         available.length === 3 && "grid-cols-3",
         available.length === 4 && "grid-cols-4",
+        available.length === 5 && "grid-cols-5",
         onCanvas ? "bg-hairline" : "bg-canvas",
       )}
     >

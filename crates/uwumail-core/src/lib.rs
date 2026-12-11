@@ -41,6 +41,7 @@ pub mod oauth;
 pub mod ocr;
 pub mod phishing;
 pub mod pictures;
+pub mod reports;
 pub mod search_query;
 pub mod secrets;
 pub mod send_later;

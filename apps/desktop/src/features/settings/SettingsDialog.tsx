@@ -43,6 +43,7 @@ import { signInAgain, UwumailSignInAgainHint } from "../accounts/SignInAgain";
 import { AccountName } from "./AccountName";
 import { AccountCalendar } from "./AccountCalendar";
 import { AccountContacts } from "./AccountContacts";
+import { AccountReports } from "./AccountReports";
 import { AccountShipments } from "./AccountShipments";
 import { BlockedSenders } from "./BlockedSenders";
 import { LinkSettings } from "./LinkSettings";
@@ -579,6 +580,7 @@ function Accounts() {
               <AccountCalendar account={account} />
               <AccountContacts account={account} />
               <AccountShipments account={account} />
+              <AccountReports account={account} />
               {(takesSharedMailboxes(account) || shared.length > 0) && (
                 <SharedMailboxesOf account={account} shared={shared} />
               )}

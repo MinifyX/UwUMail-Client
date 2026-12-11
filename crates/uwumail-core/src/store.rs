@@ -14,12 +14,14 @@ use crate::search_query::SearchQuery;
 
 mod assist;
 mod invites;
+mod reports;
 mod send_later;
 mod shared;
 mod shipments;
 pub use assist::{
     CalibrationRecord, LabelExample, LabelHeaders, LabelLogRecord, LabelShot, ProviderRecord, UsageRecord,
 };
+pub use reports::ReportRow;
 pub use send_later::{HELD_FAILED, HELD_UNSURE, LaterSend, TakenSend};
 pub use shared::{AccountLink, shared_by_sign_in};
 
@@ -229,6 +231,7 @@ UPDATE accounts SET name = email
 WHERE lower(name) = lower(substr(email, instr(email, '@') + 1));
 "#,
     shipments::MIGRATION,
+    reports::MIGRATION,
 ];
 
 /// What this device remembers about one calendar.
@@ -785,13 +788,15 @@ impl Store {
 
     pub fn folders(&self, account_id: Option<&str>) -> Result<Vec<Folder>> {
         let conn = self.conn();
-        let mut stmt = conn.prepare(
+        // Report mails collected in the report overview don't count: nobody sees them in the list.
+        let mut stmt = conn.prepare(&format!(
             "SELECT f.id, f.account_id, f.name, f.path, f.role, f.delimiter, f.selectable,
                     COUNT(m.id) AS total, COALESCE(SUM(m.seen = 0), 0) AS unread, f.parent_ref
-             FROM folders f LEFT JOIN messages m ON m.folder_id = f.id
+             FROM folders f LEFT JOIN messages m ON m.folder_id = f.id AND {}
              WHERE ?1 IS NULL OR f.account_id = ?1
              GROUP BY f.id ORDER BY f.path",
-        )?;
+            reports::hidden_clause()
+        ))?;
         let rows = stmt.query_map([account_id], |row| {
             Ok(FolderRow {
                 folder: Folder {
@@ -1593,7 +1598,8 @@ impl Store {
             let (total, unread): (i64, i64) = conn.query_row(
                 &format!(
                     "SELECT COUNT(*), COALESCE(SUM(m.seen = 0), 0) FROM messages m JOIN folders f ON f.id = m.folder_id
-                     WHERE COALESCE(f.role, '') NOT IN ('trash', 'junk') AND {clause}"
+                     WHERE COALESCE(f.role, '') NOT IN ('trash', 'junk') AND {clause} AND {}",
+                    reports::hidden_clause()
                 ),
                 params_from_iter(values.iter()),
                 |row| Ok((row.get(0)?, row.get(1)?)),
@@ -1660,8 +1666,10 @@ impl Store {
                 format!("m.account_id = ?{} AND COALESCE(f.role, '') NOT IN ('trash', 'junk')", values.len())
             }
         };
-        let sql =
-            format!("SELECT m.id FROM messages m JOIN folders f ON f.id = m.folder_id WHERE m.seen = 0 AND {clause}");
+        let sql = format!(
+            "SELECT m.id FROM messages m JOIN folders f ON f.id = m.folder_id WHERE m.seen = 0 AND {clause} AND {}",
+            reports::hidden_clause()
+        );
         let conn = self.conn();
         let mut stmt = conn.prepare(&sql)?;
         let rows = stmt.query_map(params_from_iter(values.iter()), |row| row.get(0))?;
@@ -1745,6 +1753,9 @@ impl Store {
             ListFilter::Flagged => clauses.push("m.flagged = 1".into()),
             ListFilter::Attachments => clauses.push("m.attachments_json != '[]'".into()),
         }
+        if !query.show_reports {
+            clauses.push(reports::hidden_clause());
+        }
         let search = SearchQuery::parse(query.search.as_deref().unwrap_or_default());
         Self::search_clauses(&search, &chrono::Local, only.is_none(), &mut clauses, &mut values);
         let limit = query.limit.clamp(1, 500);
@@ -1752,8 +1763,19 @@ impl Store {
         let group = if query.conversations { "m.thread_id" } else { "m.id" };
         let trash = self.shows_trash(&query.view)?;
 
+        // A conversation sorts by its newest message anywhere (a reply sent from Sent, too), the
+        // date its row shows; otherwise "Today" turns up again further down the list.
+        let last = if query.conversations {
+            format!(
+                "(SELECT MAX(t.date) FROM messages t JOIN folders tf ON tf.id = t.folder_id
+                  WHERE t.thread_id = m.thread_id AND (COALESCE(tf.role, '') = 'trash') = {})",
+                trash as i32
+            )
+        } else {
+            "MAX(m.date)".to_string()
+        };
         let sql = format!(
-            "SELECT {group}, MAX(m.date) AS last FROM messages m JOIN folders f ON f.id = m.folder_id
+            "SELECT {group}, {last} AS last FROM messages m JOIN folders f ON f.id = m.folder_id
              WHERE {} GROUP BY {group} ORDER BY last DESC LIMIT {} OFFSET {offset}",
             clauses.join(" AND "),
             limit + 1
@@ -2405,6 +2427,7 @@ mod tests {
             limit: 50,
             labels,
             include_folder_ids: Vec::new(),
+            show_reports: false,
         };
         let subjects = |page: ThreadPage| page.threads.into_iter().map(|t| t.subject).collect::<Vec<_>>();
 
@@ -2566,6 +2589,7 @@ mod tests {
                 limit: 50,
                 labels: Vec::new(),
                 include_folder_ids: Vec::new(),
+                show_reports: false,
             })
             .unwrap();
         assert_eq!(page.threads.len(), 1);
@@ -2576,6 +2600,138 @@ mod tests {
 
         let detail = store.get_thread(&thread.id, true).unwrap();
         assert_eq!(detail.messages[0].body_text.as_deref().map(str::trim), Some("Hast du den Clip gesehen?"));
+    }
+
+    #[test]
+    fn report_mails_leave_lists_counts_and_mark_read_of_collecting_mailboxes() {
+        use crate::reports::tests::{DMARC_XML, TLS_JSON, arf, gzip, mail, zip};
+        let (store, account, inbox, _) = store_with_account();
+        let samples = [
+            mail(
+                "Report domain: example.com Submitter: google.com Report-ID: 1",
+                "application/zip",
+                "google.com!example.com!1796428800!1796515199.zip",
+                &zip("r.xml", DMARC_XML.as_bytes()),
+            ),
+            mail(
+                "[Preview] Report Domain: example.com Submitter: protection.outlook.com Report-ID: <2>",
+                "application/gzip",
+                "protection.outlook.com!example.com!1796428800!1796515199.xml.gz",
+                &gzip(DMARC_XML.as_bytes()),
+            ),
+            mail("Fwd: numbers", "application/gzip", "mimecast.org!example.com!1!2!3.xml.gz", b"x"),
+            mail("Report Domain: example.com Submitter: Yahoo Report-ID: <3>", "text/plain", "notes.txt", b"x"),
+            mail("TLS", "application/tlsrpt+gzip", "report.bin", &gzip(TLS_JSON.as_bytes())),
+            mail("TLS 2", "application/octet-stream", "microsoft.com!example.com!1!2.json.gz", b"x"),
+            arf(),
+            mail("DMARC Failure Report for example.com", "text/plain", "a.txt", b"x"),
+            // Not reports.
+            mail("Quarterly report: domain sales", "application/zip", "report.zip", b"x"),
+            mail("Wow!!! Great!!!", "image/jpeg", "photo.jpg", b"x"),
+            raw("p@x", "Hallo", "Leni <leni@example.org>", None, "Hi", "Wed, 02 Dec 2026 11:00:00 +0000"),
+        ];
+        let mut reports = 0;
+        for (uid, sample) in samples.iter().enumerate() {
+            let id = insert(&store, &inbox, uid as u32 + 1, sample).unwrap();
+            let message = store.messages_by_ids(&[id]).unwrap().pop().unwrap();
+            let is_report = crate::reports::kind_of(&message.subject, &message.attachments).is_some();
+            assert_eq!(is_report, uid < 8, "{}", message.subject);
+            reports += usize::from(is_report);
+        }
+        let query = |show_reports: bool| ThreadQuery {
+            view: MailboxView::Folder { account_id: account.clone(), folder_id: inbox.clone() },
+            filter: ListFilter::All,
+            search: None,
+            conversations: false,
+            account_ids: None,
+            cursor: None,
+            limit: 100,
+            labels: Vec::new(),
+            include_folder_ids: Vec::new(),
+            show_reports,
+        };
+        let listed = |show: bool| store.list_threads(&query(show)).unwrap().threads.len();
+        let inbox_counts = || {
+            let folder = store.folders(Some(&account)).unwrap().into_iter().find(|f| f.id == inbox).unwrap();
+            (folder.total, folder.unread)
+        };
+        let scope = MarkReadScope::View {
+            view: MailboxView::Folder { account_id: account.clone(), folder_id: inbox.clone() },
+            account_ids: None,
+            include_folder_ids: Vec::new(),
+        };
+        let now = 1_796_947_200; // 10 Dec 2026
+        let [asked] = store.report_accounts(now).unwrap().try_into().unwrap();
+        assert_eq!((asked.separate, asked.recent, asked.inbox_folder_id.as_ref()), (None, 8, Some(&inbox)));
+        assert!((asked.share - 8.0 / 11.0).abs() < 1e-9);
+
+        // Not asked or said no: everything stays.
+        assert_eq!(listed(false), samples.len());
+        store.set_reports_separate(&account, false).unwrap();
+        assert_eq!(listed(false), samples.len());
+        assert_eq!(inbox_counts(), (11, 11));
+
+        // Collected: the SQL leaves out exactly what `kind_of` calls a report.
+        store.set_reports_separate(&account, true).unwrap();
+        assert!(store.reports_separate(&account).unwrap());
+        assert_eq!(listed(false), samples.len() - reports);
+        assert_eq!(listed(true), samples.len());
+        assert_eq!(inbox_counts(), (3, 3));
+        assert_eq!(store.unread_ids(&scope).unwrap().len(), 3);
+        let rows = store.report_rows(now - 30 * 24 * 60 * 60).unwrap();
+        assert_eq!(rows.len(), reports);
+
+        // What was read is kept, and goes with the mail.
+        let parsed = crate::reports::parse(&samples[0]).unwrap();
+        store.save_report(&rows[0].message_id, &account, Ok(&parsed), None).unwrap();
+        store.save_report(&rows[1].message_id, &account, Err("broken zip"), Some(now)).unwrap();
+        let rows = store.report_rows(0).unwrap();
+        assert!(rows[0].json.is_some());
+        assert_eq!((rows[1].error.as_deref(), rows[1].retry_at), (Some("broken zip"), Some(now)));
+        store.delete_account(&account).unwrap();
+        let left: i64 = store.conn().query_row("SELECT COUNT(*) FROM report_data", [], |row| row.get(0)).unwrap();
+        assert_eq!(left, 0);
+        assert!(!store.reports_separate(&account).unwrap());
+    }
+
+    #[test]
+    fn a_conversation_sorts_by_its_newest_message_even_a_sent_reply() {
+        let (store, _, inbox, sent) = store_with_account();
+        insert(
+            &store,
+            &inbox,
+            1,
+            &raw("a@x", "Alt", "Leni <leni@x.example>", None, "?", "Mon, 14 Sep 2026 08:00:00 +0000"),
+        );
+        insert(
+            &store,
+            &inbox,
+            2,
+            &raw("b@x", "Neu", "Ben <ben@x.example>", None, "?", "Mon, 14 Sep 2026 09:00:00 +0000"),
+        );
+        // My reply to the older mail, from Sent: that conversation is now the newest.
+        insert(
+            &store,
+            &sent,
+            3,
+            &raw("c@x", "Re: Alt", "Mini <mini@uwumail.example>", Some("a@x"), "!", "Mon, 14 Sep 2026 10:00:00 +0000"),
+        );
+        let page = store
+            .list_threads(&ThreadQuery {
+                view: MailboxView::Unified { role: UnifiedRole::Inbox },
+                filter: ListFilter::All,
+                search: None,
+                conversations: true,
+                account_ids: None,
+                cursor: None,
+                limit: 50,
+                labels: Vec::new(),
+                include_folder_ids: Vec::new(),
+                show_reports: false,
+            })
+            .unwrap();
+        let order: Vec<_> = page.threads.iter().map(|t| t.subject.as_str()).collect();
+        assert_eq!(order, ["Alt", "Neu"]);
     }
 
     #[test]
@@ -2597,6 +2753,7 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nPsst\r\n";
                 limit: 50,
                 labels: Vec::new(),
                 include_folder_ids: Vec::new(),
+                show_reports: false,
             })
             .unwrap();
         let detail = store.get_thread(&page.threads[0].id, true).unwrap();
@@ -2646,6 +2803,7 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nPsst\r\n";
                     limit: 50,
                     labels: Vec::new(),
                     include_folder_ids: Vec::new(),
+                    show_reports: false,
                 })
                 .unwrap()
                 .threads
@@ -2713,6 +2871,7 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nPsst\r\n";
                     limit: 50,
                     labels: Vec::new(),
                     include_folder_ids: Vec::new(),
+                    show_reports: false,
                 })
                 .unwrap()
                 .threads
@@ -2769,6 +2928,7 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nPsst\r\n";
                     limit: 50,
                     labels: Vec::new(),
                     include_folder_ids: Vec::new(),
+                    show_reports: false,
                 })
                 .unwrap()
                 .threads
@@ -2850,6 +3010,7 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nPsst\r\n";
                 limit: 50,
                 labels: Vec::new(),
                 include_folder_ids: Vec::new(),
+                show_reports: false,
             };
             store.list_threads(&query).unwrap().threads.into_iter().map(|t| t.subject).collect()
         };
@@ -2884,6 +3045,7 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nPsst\r\n";
             limit: 50,
             labels: Vec::new(),
             include_folder_ids: include,
+            show_reports: false,
         };
         let subjects = |query: ThreadQuery| -> Vec<String> {
             store.list_threads(&query).unwrap().threads.into_iter().map(|t| t.subject).collect()

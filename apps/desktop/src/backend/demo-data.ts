@@ -489,6 +489,126 @@ SAMPLE_THREADS.push(
   },
 );
 
+// DMARC, TLS and failure reports for the studio's domains (see backend/demo-reports and
+// features/reports): enough of them for UwUMail to ask whether they belong in the report overview.
+const dmarcGoogle: Address = { name: "Google", email: "noreply-dmarc-support@google.example" };
+const dmarcOutlook: Address = { name: "DMARC Aggregate Report", email: "dmarcreport@outlook.example" };
+const dmarcYahoo: Address = { name: "Yahoo", email: "dmarc@yahoo.example" };
+const reportBody = p(
+  "Dies ist ein automatisch erstellter DMARC-Bericht. Die Auswertung steht im Anhang.",
+  "This is an automatically generated DMARC report. The results are attached.",
+);
+SAMPLE_THREADS.push(
+  {
+    account: "studio",
+    subject: p(
+      "Report Domain: pixelstudio.example Submitter: google.example Report-ID: 1290457731",
+      "Report Domain: pixelstudio.example Submitter: google.example Report-ID: 1290457731",
+    ),
+    messages: [
+      {
+        from: dmarcGoogle,
+        minutesAgo: 320,
+        seen: true,
+        body: reportBody,
+        attachments: [
+          {
+            filename: "google.example!pixelstudio.example!1765324800!1765411199.zip",
+            mimeType: "application/zip",
+            size: 1_824,
+            inline: false,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    account: "studio",
+    subject: p(
+      "[Preview] Report Domain: pixelstudio.example Submitter: outlook.example Report-ID: 6b2f0c",
+      "[Preview] Report Domain: pixelstudio.example Submitter: outlook.example Report-ID: 6b2f0c",
+    ),
+    messages: [
+      {
+        from: dmarcOutlook,
+        minutesAgo: 1_510,
+        seen: true,
+        body: reportBody,
+        attachments: [
+          {
+            filename: "outlook.example!pixelstudio.example!1765238400!1765324800.xml.gz",
+            mimeType: "application/gzip",
+            size: 2_310,
+            inline: false,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    account: "studio",
+    subject: p(
+      "Report Domain: studio-shop.example Submitter: yahoo.example Report-ID: 1765238400.42",
+      "Report Domain: studio-shop.example Submitter: yahoo.example Report-ID: 1765238400.42",
+    ),
+    messages: [
+      {
+        from: dmarcYahoo,
+        minutesAgo: 2_880,
+        seen: true,
+        body: reportBody,
+        attachments: [
+          {
+            filename: "yahoo.example!studio-shop.example!1765152000!1765238399.xml.gz",
+            mimeType: "application/gzip",
+            size: 980,
+            inline: false,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    account: "studio",
+    subject: p(
+      "Report Domain: pixelstudio.example Submitter: google.example Report-ID: <2026.12.10T00:00:00Z+pixelstudio.example@google.example>",
+      "Report Domain: pixelstudio.example Submitter: google.example Report-ID: <2026.12.10T00:00:00Z+pixelstudio.example@google.example>",
+    ),
+    messages: [
+      {
+        from: { name: "Google", email: "noreply-smtp-tls-reporting@google.example" },
+        minutesAgo: 1_400,
+        seen: true,
+        body: p("Dies ist ein SMTP-TLS-Bericht (RFC 8460).", "This is an SMTP TLS report (RFC 8460)."),
+        attachments: [
+          {
+            filename: "google.example!pixelstudio.example!1765324800!1765411199!001.json.gz",
+            mimeType: "application/tlsrpt+gzip",
+            size: 640,
+            inline: false,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    account: "studio",
+    subject: p("DMARC Failure Report for pixelstudio.example", "DMARC Failure Report for pixelstudio.example"),
+    messages: [
+      {
+        from: { name: "DMARC Forensics", email: "dmarc-forensic@mailhost.example" },
+        minutesAgo: 700,
+        seen: true,
+        body: p(
+          "Eine Nachricht mit Absender pixelstudio.example hat die DMARC-Prüfung nicht bestanden.",
+          "A message from pixelstudio.example failed the DMARC check.",
+        ),
+        attachments: [{ filename: "report.eml", mimeType: "message/feedback-report", size: 3_120, inline: false }],
+      },
+    ],
+  },
+);
+
 export const DEMO_ACCOUNTS: Account[] = [
   {
     id: "acc-private",
@@ -548,6 +668,10 @@ const CUSTOM_FOLDERS: [string, string | null, string, string][] = [
   ["projects-uwumail", "projects", "UwUMail", "UwUMail"],
   ["projects-uwumail-bugs", "projects-uwumail", "Bugs", "Bugs"],
   ["projects-uwumail-ideas", "projects-uwumail", "Ideen", "Ideas"],
+  // What Exchange lists over IMAP besides mail; the sidebar folds them into "More folders".
+  ["calendar", null, "Kalender", "Calendar"],
+  ["notes", null, "Notizen", "Notes"],
+  ["journal", null, "Journal", "Journal"],
 ];
 
 /** A mailbox's folders; `custom` adds the nested ones people make themselves. */

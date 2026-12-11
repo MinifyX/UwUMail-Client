@@ -21,6 +21,7 @@ import { buildFolders, buildMessages, DEMO_ACCOUNTS, DEMO_IMAGE_TEXT, welcomeMes
 import { DEMO_PROFILE_PICTURES, DEMO_REMOTE_PICTURES, demoSenderPicture } from "./demo-pictures";
 import { demoRulesScript, demoValidateSieve } from "./demo-rules";
 import { demoShipments } from "./demo-shipments";
+import { demoReportOverview, isReportMail } from "./demo-reports";
 import type {
   VerificationCode,
   AiDraft,
@@ -36,6 +37,8 @@ import type {
   ServerAccountFeatures,
   IgnoredSender,
   Shipment,
+  ReportAccount,
+  ReportOverview,
   ShipmentAccount,
   ShipmentInput,
   ShipmentPatch,
@@ -662,7 +665,7 @@ export class DemoBackend implements Backend {
     return this.folders
       .filter((f) => !accountId || f.accountId === accountId)
       .map((folder) => {
-        const inFolder = this.messages.filter((m) => m.folderId === folder.id);
+        const inFolder = this.messages.filter((m) => m.folderId === folder.id && !this.hiddenReport(m));
         return { ...folder, total: inFolder.length, unread: inFolder.filter((m) => !m.flags.seen).length };
       });
   }
@@ -1092,6 +1095,47 @@ export class DemoBackend implements Backend {
     }));
   }
 
+  /** Per mailbox: whether its reports go to the overview; missing means not asked yet. */
+  private reportsSeparate = new Map<string, boolean>();
+
+  private hiddenReport = (message: Message) =>
+    this.reportsSeparate.get(message.accountId) === true && isReportMail(message);
+
+  async reportAccounts(): Promise<ReportAccount[]> {
+    await wait(40);
+    const since = Date.now() - 30 * 86_400_000;
+    return this.accounts.map((account) => {
+      const inbox = `${account.id}:inbox`;
+      const recent = this.messages.filter(
+        (m) => m.accountId === account.id && Date.parse(m.date) >= since && isReportMail(m),
+      );
+      const inInbox = this.messages.filter((m) => m.folderId === inbox && Date.parse(m.date) >= since).length;
+      return {
+        accountId: account.id,
+        separate: this.reportsSeparate.get(account.id) ?? null,
+        recent: recent.length,
+        share: inInbox > 0 ? recent.filter((m) => m.folderId === inbox).length / inInbox : 0,
+        inboxFolderId: this.folders.some((f) => f.id === inbox) ? inbox : null,
+      };
+    });
+  }
+
+  async setReportsSeparate(accountId: string, separate: boolean) {
+    await wait(40);
+    this.reportsSeparate.set(accountId, separate);
+    this.emit({ type: "mail:changed", accountId });
+  }
+
+  async reportOverview(days: number): Promise<ReportOverview> {
+    await wait(120);
+    const clamped = Math.min(400, Math.max(1, Math.round(days)));
+    const since = Date.now() - clamped * 86_400_000;
+    const mails = this.messages.filter(
+      (m) => this.reportsSeparate.get(m.accountId) === true && isReportMail(m) && Date.parse(m.date) >= since,
+    );
+    return demoReportOverview(clamped, mails);
+  }
+
   async shipments(hidden = false) {
     await wait(60);
     return this.shipmentList
@@ -1359,7 +1403,9 @@ export class DemoBackend implements Backend {
 
   async listThreads(query: ThreadQuery): Promise<ThreadPage> {
     await wait(120);
-    const matching = this.messages.filter((m) => this.inView(m, query) && this.matchesFilter(m, query));
+    const matching = this.messages.filter(
+      (m) => this.inView(m, query) && this.matchesFilter(m, query) && (query.showReports || !this.hiddenReport(m)),
+    );
     const { view } = query;
     const trash = view.kind === "folder" && this.folders.find((f) => f.id === view.folderId)?.role === "trash";
     const groups = new Map<string, Message[]>();

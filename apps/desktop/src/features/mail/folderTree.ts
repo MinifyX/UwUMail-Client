@@ -6,6 +6,8 @@ export interface FolderNode {
   children: FolderNode[];
   /** Unread mail in this folder and everything below it, for collapsed folders. */
   unreadInside: number;
+  /** All mail in this folder and everything below it. */
+  totalInside: number;
 }
 
 // System folders first, custom folders in the middle, spam and trash last.
@@ -47,10 +49,57 @@ export function buildFolderTree(folders: Folder[]): FolderNode[] {
           depth,
           children: nested,
           unreadInside: own + nested.reduce((sum, child) => sum + child.unreadInside, 0),
+          totalInside: folder.total + nested.reduce((sum, child) => sum + child.totalInside, 0),
         };
       })
       // A container without folders inside (like Gmail's "[Gmail]") is just noise.
       .filter((node) => node.folder.selectable || node.children.length > 0);
 
   return build(null, 0, new Set());
+}
+
+/**
+ * Folders Exchange shows over IMAP for its calendar, contacts, tasks and the like (in English and
+ * German). They hold no mail there, only make the list long.
+ */
+const EXCHANGE_CLUTTER = new Set(
+  [
+    "Calendar",
+    "Contacts",
+    "Tasks",
+    "Journal",
+    "Notes",
+    "Outbox",
+    "Sync Issues",
+    "Conversation History",
+    "Conversation Action Settings",
+    "Quick Step Settings",
+    "RSS Feeds",
+    "RSS Subscriptions",
+    "Social Activity Notifications",
+    "Yammer Root",
+    "Files",
+    "Kalender",
+    "Kontakte",
+    "Aufgaben",
+    "Notizen",
+    "Postausgang",
+    "Synchronisierungsprobleme",
+    "Verlauf der Unterhaltungen",
+    "Einstellungen für Unterhaltungsaktionen",
+    "Einstellungen für QuickSteps",
+    "RSS-Feeds",
+    "RSS-Abonnements",
+    "Dateien",
+  ].map((name) => name.toLowerCase()),
+);
+
+/** A top-level Exchange folder for something other than mail, with no mail in it: hidden unless asked for. */
+export function isExchangeClutter(node: FolderNode) {
+  return (
+    node.depth === 0 &&
+    node.folder.role === null &&
+    node.totalInside === 0 &&
+    EXCHANGE_CLUTTER.has(node.folder.name.toLowerCase())
+  );
 }

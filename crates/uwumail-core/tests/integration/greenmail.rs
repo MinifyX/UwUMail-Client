@@ -39,6 +39,7 @@ fn inbox_query(search: Option<&str>) -> ThreadQuery {
         limit: 50,
         labels: Vec::new(),
         include_folder_ids: Vec::new(),
+        show_reports: false,
     }
 }
 

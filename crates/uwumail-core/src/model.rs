@@ -308,6 +308,10 @@ pub struct ThreadQuery {
     /// ones mail rules sort into. Ignored by every other view.
     #[serde(default)]
     pub include_folder_ids: Vec<String>,
+    /// Also DMARC/TLS reports of mailboxes that collect them in the report overview
+    /// (`crate::reports`), which lists, search and counts otherwise leave out.
+    #[serde(default)]
+    pub show_reports: bool,
 }
 
 /// Where "mark all as read" marks: the mail of a view (with the same mailboxes and extra
@@ -1202,6 +1206,137 @@ impl EngineEvent {
             Self::ApprovalsChanged { .. } => "approvals:changed",
         }
     }
+}
+
+// ----------------------------------------------------------------- reports (DMARC, TLS-RPT)
+
+/// What kind of report mail a mail is (`crate::reports::kind_of`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReportKind {
+    Dmarc,
+    Tlsrpt,
+    Forensic,
+}
+
+/// A mailbox and whether its report mail goes to the report overview instead of its lists.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportAccount {
+    pub account_id: String,
+    /// `None`: not asked yet.
+    pub separate: Option<bool>,
+    /// Report mails in its inbox in the last 30 days.
+    pub recent: u32,
+    /// Their share of all mail in its inbox in the last 30 days, 0..1.
+    pub share: f64,
+    pub inbox_folder_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportOverview {
+    pub days: u32,
+    /// Report mails not read yet (the UI asks again while there are).
+    pub pending: u32,
+    /// Report mails that couldn't be read.
+    pub unreadable: u32,
+    pub domains: Vec<DomainReport>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DomainReport {
+    pub domain: String,
+    /// The DMARC policy the newest report saw published.
+    pub policy: Option<ReportPolicy>,
+    pub messages: u64,
+    pub passed: u64,
+    pub dkim_passed: u64,
+    pub spf_passed: u64,
+    pub quarantined: u64,
+    pub rejected: u64,
+    pub reporters: Vec<ReportReporter>,
+    /// At most 100, failing ones first.
+    pub sources: Vec<ReportSource>,
+    pub daily: Vec<ReportDay>,
+    pub tls: Option<TlsSummary>,
+    pub forensic: Vec<ForensicItem>,
+    pub last_report: Option<String>,
+    /// The report mails, newest first, at most 50.
+    pub message_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportPolicy {
+    pub p: String,
+    pub sp: Option<String>,
+    pub pct: Option<u32>,
+    pub adkim: Option<String>,
+    pub aspf: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportReporter {
+    pub org: String,
+    pub reports: u32,
+    pub messages: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportSource {
+    pub ip: String,
+    pub messages: u64,
+    pub passed: u64,
+    /// "pass", "fail" or "mixed".
+    pub dkim: String,
+    pub spf: String,
+    /// "none", "quarantine", "reject" or "mixed".
+    pub disposition: String,
+    pub header_from: Vec<String>,
+    pub envelope_from: Vec<String>,
+    pub dkim_domains: Vec<String>,
+    pub reporters: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportDay {
+    /// YYYY-MM-DD (UTC).
+    pub day: String,
+    pub messages: u64,
+    pub passed: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TlsSummary {
+    pub successful: u64,
+    pub failed: u64,
+    pub failures: Vec<TlsFailure>,
+    pub reporters: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TlsFailure {
+    pub result_type: String,
+    pub receiving_mx: Option<String>,
+    pub count: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForensicItem {
+    pub date: String,
+    pub source_ip: Option<String>,
+    pub from: Option<String>,
+    pub subject: Option<String>,
+    pub auth_failure: Option<String>,
+    pub message_id: String,
 }
 
 #[cfg(test)]

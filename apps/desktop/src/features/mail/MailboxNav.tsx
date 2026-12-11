@@ -28,7 +28,7 @@ import { LabelNav } from "../labels/LabelNav";
 import { WorkspaceSwitch } from "../workspaces/WorkspaceSwitch";
 import { searchSharedMailboxes } from "../accounts/SharedMailboxDialogs";
 import { useWorkspaceName } from "../workspaces/workspaces";
-import { buildFolderTree, countsUnread, type FolderNode } from "./folderTree";
+import { buildFolderTree, countsUnread, isExchangeClutter, type FolderNode } from "./folderTree";
 import { useSelectionActions } from "./selection";
 import { droppedThreads, isThreadDrag } from "./threadDrag";
 import { ScheduledNavItem } from "../compose/ScheduledSends";
@@ -284,15 +284,15 @@ function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
           open={menuOpen}
           onOpenChange={setMenuOpen}
           align="end"
-          className="mr-1"
           items={folderMenuItems(folder, account, ref, place, t, client)}
           trigger={({ toggle, ...aria }) => (
+            // Over the row's end, like the unified views': the name keeps its room.
             <IconButton
               icon={ICONS.more}
               size="sm"
               label={t("folders.more", { name: label })}
               onClick={toggle}
-              className={clsx("size-7!", HOVER_ONLY)}
+              className={clsx("absolute right-1 size-7!", HOVER_ONLY)}
               {...aria}
             />
           )}
@@ -356,6 +356,53 @@ function accountMenuItems(
   return items;
 }
 
+/** Syncing, offline or failing, next to a mailbox's name; nothing while all is well. */
+function AccountStatusIcon({ state, label }: { state: Account["status"]["state"]; label?: string }) {
+  if (state === "syncing")
+    return <Icon icon={ICONS.loading} size="xs" className="animate-spin text-pink" label={label} />;
+  if (state === "offline") return <Icon icon={ICONS.offline} size="xs" className="text-warning-ink" label={label} />;
+  if (state === "error") return <Icon icon={ICONS.error} size="xs" className="text-danger-ink" label={label} />;
+  return null;
+}
+
+/** `node` and everything below it one level further in, under a shared mailbox or "More folders". */
+function indented(node: FolderNode): FolderNode {
+  return { ...node, depth: node.depth + 1, children: node.children.map(indented) };
+}
+
+/**
+ * Exchange's folders for calendar, contacts, notes, journal and the like: they hold no mail over
+ * IMAP, so they wait folded at the end of the mailbox instead of filling the list.
+ */
+function MoreFolders({ nodes, account }: { nodes: FolderNode[]; account: Account }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const depth = nodes[0]?.depth ?? 0;
+  return (
+    <li role="treeitem" aria-expanded={open} aria-selected={false}>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        title={t("folders.moreFoldersHint")}
+        className="flex h-9 w-full items-center gap-2.5 rounded-xl pr-3 text-left text-[13.5px] text-muted transition-colors hover:bg-pink-tint/50 hover:text-ink"
+        style={{ paddingLeft: 6 + depth * INDENT }}
+      >
+        <span className="grid size-5 shrink-0 place-items-center">
+          <Icon icon={ICONS.expand} size="xs" className={clsx("transition-transform", !open && "-rotate-90")} />
+        </span>
+        <span className="min-w-0 flex-1 truncate pl-1">{t("folders.moreFolders", { count: nodes.length })}</span>
+      </button>
+      {open && (
+        <ul role="group" className="flex flex-col gap-0.5 pt-0.5">
+          {nodes.map((node) => (
+            <FolderItem key={node.folder.id} node={indented(node)} account={account} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 /** What a dragged mailbox heading carries: the mailbox's id. */
 const ACCOUNT_DRAG = "application/x-uwumail-account";
 
@@ -395,15 +442,27 @@ function AccountSection({
           ? `${t("status.error", { account: account.email })}: ${status.message}`
           : undefined;
   const tree = buildFolderTree(folders.filter((f) => f.accountId === account.id));
+  // Exchange's calendar, contacts, notes and such go into "More folders" at the end.
+  const main = tree.filter((node) => !isExchangeClutter(node));
+  const more = tree.filter(isExchangeClutter);
+  const inbox = folders.find((f) => f.accountId === account.id && f.role === "inbox");
+  const view = useUi((s) => s.view);
+  const setView = useUi((s) => s.setView);
+  const inboxActive = !!inbox && sameView(view, { kind: "folder", accountId: account.id, folderId: inbox.id });
   // A folded mailbox still tells what's unread in its inbox and its shared mailboxes' inboxes.
   const foldedUnread = folders
     .filter((f) => f.role === "inbox" && (f.accountId === account.id || shared.some((s) => s.id === f.accountId)))
     .reduce((sum, f) => sum + f.unread, 0);
 
   return (
-    <section className={clsx("flex flex-col gap-0.5", nested && "ml-3 border-l border-hairline pl-1")}>
+    <section className="flex flex-col gap-0.5">
       <div
-        className={clsx("group flex items-center rounded-lg", dropping && "ring-2 ring-pink")}
+        className={clsx(
+          "group flex items-center",
+          nested ? "rounded-xl transition-colors" : "rounded-lg",
+          nested && (inboxActive ? "bg-pink-tint" : "hover:bg-pink-tint/50"),
+          dropping && "ring-2 ring-pink",
+        )}
         onContextMenu={(event) => {
           event.preventDefault();
           setMenuOpen(true);
@@ -429,39 +488,52 @@ function AccountSection({
           if (moved !== account.id) onReorder(moved, account);
         }}
       >
-        <button
-          type="button"
-          onClick={() => toggle(account.id)}
-          aria-expanded={open}
-          title={nested ? t("shared.of", { email: account.email }) : (statusLabel ?? account.email)}
-          className={clsx(
-            "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 text-[12px] font-bold tracking-wide text-muted hover:text-ink",
-            !nested && "uppercase",
-          )}
-        >
-          {nested ? <Icon icon={ICONS.people} size="xs" className="shrink-0" /> : <AccountDot color={account.color} />}
-          <span className="min-w-0 flex-1 truncate text-left tracking-normal normal-case">
-            {nested ? sharedMailboxLabel(account) : accountLabel(account)}
-          </span>
-          {status.state === "syncing" && (
-            <Icon icon={ICONS.loading} size="xs" className="animate-spin text-pink" label={statusLabel} />
-          )}
-          {status.state === "offline" && (
-            <Icon icon={ICONS.offline} size="xs" className="text-warning-ink" label={statusLabel} />
-          )}
-          {status.state === "error" && (
-            <Icon icon={ICONS.error} size="xs" className="text-danger-ink" label={statusLabel} />
-          )}
-          {!open && foldedUnread > 0 && <Badge count={foldedUnread} />}
-          <Icon icon={ICONS.expand} size="xs" className={clsx("transition-transform", !open && "-rotate-90")} />
-        </button>
-        <IconButton
-          icon={ICONS.newFolder}
-          size="sm"
-          label={t("folders.new")}
-          onClick={() => useFolderEdit.getState().open({ kind: "create", accountId: account.id, parent: null })}
-          className={clsx("size-7!", HOVER_ONLY)}
-        />
+        {nested ? (
+          // A shared mailbox reads like a folder: its name opens its inbox, the arrow its folders.
+          <>
+            <button
+              type="button"
+              onClick={() => toggle(account.id)}
+              aria-expanded={open}
+              aria-label={t("nav.toggleFolder", { name: sharedMailboxLabel(account) })}
+              title={t("nav.toggleFolder", { name: sharedMailboxLabel(account) })}
+              className="ml-1.5 grid size-5 shrink-0 place-items-center rounded-md text-muted hover:bg-pink-tint-strong hover:text-ink"
+            >
+              <Icon icon={ICONS.expand} size="xs" className={clsx("transition-transform", !open && "-rotate-90")} />
+            </button>
+            <button
+              type="button"
+              onClick={() => inbox && setView({ kind: "folder", accountId: account.id, folderId: inbox.id })}
+              aria-current={inboxActive ? "page" : undefined}
+              title={statusLabel ?? t("shared.of", { email: account.email })}
+              className={clsx(
+                "flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-xl pr-2 pl-1 text-left text-[13.5px]",
+                inboxActive ? "font-semibold text-pink-ink" : "text-ink/85",
+              )}
+            >
+              <NavGlyph icon={ICONS.people} active={inboxActive} />
+              <span className="min-w-0 flex-1 truncate">{sharedMailboxLabel(account)}</span>
+              <AccountStatusIcon state={status.state} label={statusLabel} />
+              {!open && (inbox?.unread ?? 0) > 0 && <Badge count={inbox!.unread} />}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => toggle(account.id)}
+            aria-expanded={open}
+            title={statusLabel ?? account.email}
+            className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 text-[12px] font-bold tracking-wide text-muted uppercase hover:text-ink"
+          >
+            <AccountDot color={account.color} />
+            <span className="min-w-0 flex-1 truncate text-left tracking-normal normal-case">
+              {accountLabel(account)}
+            </span>
+            <AccountStatusIcon state={status.state} label={statusLabel} />
+            {!open && foldedUnread > 0 && <Badge count={foldedUnread} />}
+            <Icon icon={ICONS.expand} size="xs" className={clsx("transition-transform", !open && "-rotate-90")} />
+          </button>
+        )}
         <Menu
           open={menuOpen}
           onOpenChange={setMenuOpen}
@@ -483,13 +555,23 @@ function AccountSection({
       {open && (
         <>
           <ul role="tree" aria-label={account.email} className="flex flex-col gap-0.5">
-            {tree.map((node) => (
+            {(nested ? main.map((node) => indented(node)) : main).map((node) => (
               <FolderItem key={node.folder.id} node={node} account={account} />
             ))}
+            {more.length > 0 && (
+              <MoreFolders nodes={nested ? more.map((node) => indented(node)) : more} account={account} />
+            )}
           </ul>
-          {shared.map((mailbox) => (
-            <AccountSection key={mailbox.id} account={mailbox} folders={folders} nested />
-          ))}
+          {shared.length > 0 && (
+            <div className="mt-1 flex flex-col gap-0.5" role="group" aria-label={t("shared.title")}>
+              <p className="px-3 pt-1 pb-0.5 text-[11px] font-bold tracking-wide text-muted uppercase">
+                {t("shared.title")}
+              </p>
+              {shared.map((mailbox) => (
+                <AccountSection key={mailbox.id} account={mailbox} folders={folders} nested />
+              ))}
+            </div>
+          )}
         </>
       )}
     </section>

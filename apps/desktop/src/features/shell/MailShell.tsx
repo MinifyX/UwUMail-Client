@@ -17,6 +17,7 @@ import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
 import { AccountSetup } from "../accounts/AccountSetup";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
+import { useReportsAvailable } from "../reports/useReports";
 import { useShipmentsAvailable } from "../shipments/useShipments";
 import { useContactsAvailable } from "../contacts/useContactsData";
 import { Composer } from "../compose/Composer";
@@ -38,6 +39,7 @@ import { buildCommands } from "./commands";
 import { CommandPalette } from "./CommandPalette";
 import { LazyCalendar, LazyCalendarDialogs } from "./LazyCalendar";
 import { LazyContactDialogs, LazyContacts } from "./LazyContacts";
+import { LazyReports } from "./LazyReports";
 import { LazyShipments } from "./LazyShipments";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useMacMenu } from "./useMacShell";
@@ -187,6 +189,11 @@ export function MailShell() {
   useEffect(() => {
     if (shipmentsAvailable === false && section === "shipments") useUi.getState().setSection("mail");
   }, [shipmentsAvailable, section]);
+  const reportsAvailable = useReportsAvailable();
+  // No mailbox collects its reports any more: no report overview either.
+  useEffect(() => {
+    if (reportsAvailable === false && section === "reports") useUi.getState().setSection("mail");
+  }, [reportsAvailable, section]);
   // Titles depend on tone, theme, layout and the workspaces, so rebuild when they change.
   const commands = useMemo(
     () =>
@@ -194,6 +201,7 @@ export function MailShell() {
         calendar: calendarAvailable,
         contacts: contactsAvailable,
         shipments: shipmentsAvailable,
+        reports: reportsAvailable,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -208,6 +216,7 @@ export function MailShell() {
       calendarAvailable,
       contactsAvailable,
       shipmentsAvailable,
+      reportsAvailable,
     ],
   );
 
@@ -278,6 +287,8 @@ export function MailShell() {
               <LazyContacts />
             ) : section === "shipments" ? (
               <LazyShipments />
+            ) : section === "reports" ? (
+              <LazyReports />
             ) : pro ? (
               <ProColumns />
             ) : (

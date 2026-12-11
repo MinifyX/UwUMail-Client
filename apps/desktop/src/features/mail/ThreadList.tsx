@@ -28,6 +28,7 @@ import { useWorkspaceName } from "../workspaces/workspaces";
 import { codeFor } from "../verification/format";
 import { useVerificationCodes } from "../verification/useVerificationCodes";
 import { ApprovalsBanner } from "../approvals/ApprovalsBanner";
+import { ReportsBanner } from "../reports/ReportsBanner";
 import { VerificationCodeBar } from "../verification/VerificationCodeBar";
 import { MailSearch, SEARCH_INPUT_ID } from "./MailSearch";
 import { useSelectionActions } from "./selection";
@@ -343,7 +344,11 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
             />
           </div>
         ) : (
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="toolbar" aria-label={t("list.search")}>
+          <div
+            className="-mx-1 flex [scrollbar-width:none] gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)] px-1 pb-1 [&::-webkit-scrollbar]:hidden"
+            role="toolbar"
+            aria-label={t("list.search")}
+          >
             {FILTERS.map((item) => (
               <Pill key={item} active={filter === item} onClick={() => setFilter(item)}>
                 {t(`filter.${item}`)}
@@ -368,6 +373,7 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
         )}
 
         <ApprovalsBanner className="mt-2" />
+        <ReportsBanner className="mt-2" />
         <VerificationCodeBar codes={codes} className="-mx-1 px-1" />
       </header>
 

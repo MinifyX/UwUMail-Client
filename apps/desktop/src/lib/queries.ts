@@ -67,6 +67,10 @@ export const queryKeys = {
   hiddenShipments: ["shipments", "hidden"] as const,
   /** Per mailbox whether it has parcels; under "shipments", so a change of those refreshes it too. */
   shipmentAccounts: ["shipments", "accounts"] as const,
+  /** Per mailbox whether its DMARC/TLS reports go to the report overview. */
+  reportAccounts: ["reports", "accounts"] as const,
+  /** Under "reports", so new report mail refreshes the overview too. */
+  reportOverview: (days: number) => ["reports", "overview", days] as const,
   maskedAddresses: (accountId: string) => ["maskedAddresses", accountId] as const,
   profilePicture: (accountId: string) => ["profilePicture", accountId] as const,
   /** The people of a mailbox's server, to share calendars with. */
@@ -204,8 +208,19 @@ export function useThreads(
 ) {
   const conversations = useSettings((s) => s.conversations);
   const { accountIds, includeFolderIds } = useListScope(view);
+  const showReports = useUi((s) => s.showReports);
   return useInfiniteQuery({
-    queryKey: [...queryKeys.threads, view, filter, search, conversations, accountIds, includeFolderIds, labels],
+    queryKey: [
+      ...queryKeys.threads,
+      view,
+      filter,
+      search,
+      conversations,
+      accountIds,
+      includeFolderIds,
+      labels,
+      showReports,
+    ],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       backend().listThreads({
@@ -218,6 +233,7 @@ export function useThreads(
         cursor: pageParam,
         limit: PAGE_SIZE,
         labels: labels.length > 0 ? labels : undefined,
+        showReports: showReports || undefined,
       }),
     getNextPageParam: (page) => page.nextCursor,
     placeholderData: (previous) => previous,
@@ -606,6 +622,8 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.thread });
           void client.invalidateQueries({ queryKey: queryKeys.folders });
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
+          // New report mail, or a mailbox's reports now go to the overview.
+          void client.invalidateQueries({ queryKey: ["reports"] });
           break;
         case "send:done":
           toast(t("toast.sent"), "success", "sent");
@@ -638,6 +656,7 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.serverAccountFeatures });
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
           void client.invalidateQueries({ queryKey: queryKeys.shipmentAccounts });
+          void client.invalidateQueries({ queryKey: ["reports"] });
           void client.invalidateQueries({ queryKey: queryKeys.mcpApprovals });
           break;
         case "calendar:changed":
