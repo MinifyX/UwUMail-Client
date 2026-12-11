@@ -56,6 +56,11 @@ fn clear_exception(env: &JNIEnv) {
     }
 }
 
+/// `UwuNative.handOverContext()`, from `MainActivity.onCreate` right before the window starts.
+pub fn hand_over_context() {
+    crate::bridge::hand_over_context();
+}
+
 /// `UwuNative.start(context, bridge, dataDir, cacheDir)`, from
 /// `UwuApplication.onCreate`: connects the bridge and starts the engine for
 /// this process. Failures are logged and kept for `status`; the window then

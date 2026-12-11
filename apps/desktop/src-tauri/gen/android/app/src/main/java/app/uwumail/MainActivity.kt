@@ -66,6 +66,7 @@ class MainActivity : TauriActivity() {
         installSplashScreen().setKeepOnScreenCondition { !uiReady }
         Handler(Looper.getMainLooper()).postDelayed({ uiReady = true }, SPLASH_AT_MOST_MS)
         enableEdgeToEdge()
+        UwuNative.handOverContext()
         super.onCreate(savedInstanceState)
         UwuBridge.attach(this)
         applyPrivacy()

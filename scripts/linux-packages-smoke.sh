@@ -78,7 +78,7 @@ check '[ ! -e /usr/bin/uwumail-desktop ] && [ ! -e "$entry" ]' "UwUMail is gone"
 
 step "The .rpm"
 command -v rpm >/dev/null || sudo apt-get install -y rpm > /dev/null
-check '[ "$(rpm -qp --queryformat "%{NAME} %{VERSION} %{ARCH}" "$rpm" 2>/dev/null)" = "uwumail $version $rpm_arch" ]' "the package is uwumail $version for $rpm_arch"
+check '[ "$(rpm -qp --queryformat "%{NAME} %{VERSION} %{ARCH}" "$rpm" 2>/dev/null)" = "uwumail ${version//-/\~} $rpm_arch" ]' "the package is uwumail $version for $rpm_arch"
 rpm -qpl "$rpm" 2>/dev/null > "$evidence/rpm-files.txt"
 check 'grep -qx /usr/bin/uwumail-desktop "$evidence/rpm-files.txt"' "it installs /usr/bin/uwumail-desktop"
 check 'grep -qx /usr/share/applications/uwumail.desktop "$evidence/rpm-files.txt"' "it brings the menu entry"

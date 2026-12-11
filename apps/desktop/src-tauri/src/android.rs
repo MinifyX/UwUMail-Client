@@ -44,6 +44,12 @@ pub extern "system" fn Java_app_uwumail_UwuNative_start(
     uwumail_android::native::start(env, context, bridge, data_dir, cache_dir);
 }
 
+/// `UwuNative.handOverContext`, from `MainActivity.onCreate` before the window starts.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_uwumail_UwuNative_handOverContext(_env: JNIEnv, _class: JClass) {
+    uwumail_android::native::hand_over_context();
+}
+
 /// `UwuNative.call`, from notifications, shares and the network watcher.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_uwumail_UwuNative_call(

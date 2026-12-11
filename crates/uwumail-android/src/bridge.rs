@@ -9,6 +9,7 @@
 //! own class lookups on Android.
 
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::{JNIEnv, JavaVM};
@@ -23,6 +24,9 @@ struct Bridge {
 }
 
 static BRIDGE: OnceLock<Bridge> = OnceLock::new();
+
+/// Whether the `ndk_context` this process has is the one `init` put there.
+static CONTEXT_IS_OURS: AtomicBool = AtomicBool::new(false);
 
 /// Remembers the VM, the bridge class and the application context. Kotlin
 /// hands over the class itself: looking it up by name from native code isn't
@@ -40,8 +44,21 @@ pub(crate) fn init(env: &mut JNIEnv, context: &JObject, class: &JClass) -> jni::
     unsafe {
         ndk_context::initialize_android_context(vm.get_java_vm_pointer().cast(), context.as_obj().as_raw().cast())
     };
+    CONTEXT_IS_OURS.store(true, Ordering::SeqCst);
     let _ = BRIDGE.set(Bridge { vm, class, _context: context });
     Ok(())
+}
+
+/// Takes back the `ndk_context` `init` set, right before the window starts: tao (0.37+) sets it
+/// itself when the first window of a process is created and aborts if it is already set. Both
+/// hold the application context, so the libraries reading it get the same thing again.
+/// shortcut: a library reading the context in the instant between both would panic; move to a
+/// tao hook if tao ever offers to take an existing context.
+pub(crate) fn hand_over_context() {
+    if CONTEXT_IS_OURS.swap(false, Ordering::SeqCst) {
+        // SAFETY: `init` set it above and nothing else released it since.
+        unsafe { ndk_context::release_android_context() };
+    }
 }
 
 /// Runs `UwuBridge.call(method, json)` and returns what it answered, if anything.
