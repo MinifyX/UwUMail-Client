@@ -71,6 +71,16 @@ describe("digestLines", () => {
       ["example.org", 1, 0],
     ]);
   });
+  it("leaves out domains that aren't host names: they come from strangers' mail", () => {
+    const seen = (name: string) => domain({ domain: name, messages: 1, passed: 1 });
+    const lines = digestLines({
+      days: 7,
+      pending: 0,
+      unreadable: 0,
+      domains: [seen("mail.example.org"), seen("free text, not a domain"), seen("localhost"), seen("a..example")],
+    });
+    expect(lines?.map((line) => line.domain)).toEqual(["mail.example.org"]);
+  });
   it("is null when no reports came", () => {
     expect(digestLines({ days: 7, pending: 0, unreadable: 0, domains: [domain({})] })).toBeNull();
   });

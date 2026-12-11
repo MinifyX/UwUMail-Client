@@ -26,11 +26,17 @@ export interface DigestLine {
   tlsFailed: number;
 }
 
+/**
+ * A host name as reports should name one (A-labels, at least one dot). The domain comes from a
+ * stranger's mail: anything else would put their free text into a system notification.
+ */
+const HOST = /^(?=.{1,253}$)[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?(?:\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?)+$/;
+
 /** One line per domain that had reports, the ones needing a look first; null when none came. */
 export function digestLines(overview: ReportOverview): DigestLine[] | null {
   const lines = sortDomains(overview.domains)
     .map((domain) => ({ domain, summary: summarize(domain) }))
-    .filter(({ summary }) => summary.verdict !== "empty")
+    .filter(({ domain, summary }) => summary.verdict !== "empty" && HOST.test(domain.domain))
     .map(({ domain, summary }) => ({
       domain: domain.domain,
       rate: summary.rate,
