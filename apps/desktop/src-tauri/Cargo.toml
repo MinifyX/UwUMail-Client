@@ -83,6 +83,8 @@ block2 = "0.6"
 objc2.workspace = true
 objc2-background-tasks = { version = "0.3", default-features = false, features = ["std", "block2", "dispatch2", "BGTask", "BGTaskRequest", "BGTaskScheduler"] }
 objc2-foundation = { workspace = true, features = ["block2", "NSDate", "NSNotification", "NSOperation"] }
+# A tap on a mail notification opens the mail (ios_notifications.rs).
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNUserNotificationCenter"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 uwumail-android.workspace = true
