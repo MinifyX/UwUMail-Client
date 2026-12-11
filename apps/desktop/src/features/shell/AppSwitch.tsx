@@ -5,6 +5,7 @@ import { useUi, type AppSection } from "@/state/ui";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
 import { useContactsAvailable } from "../contacts/useContactsData";
 import { useReportsAvailable } from "../reports/useReports";
+import { useNewsAvailable } from "../news/useNews";
 import { useShipmentsAvailable } from "../shipments/useShipments";
 
 export const SECTIONS: { id: AppSection; icon: IconProps["icon"] }[] = [
@@ -12,6 +13,7 @@ export const SECTIONS: { id: AppSection; icon: IconProps["icon"] }[] = [
   { id: "calendar", icon: ICONS.calendar },
   { id: "contacts", icon: ICONS.contacts },
   { id: "shipments", icon: ICONS.parcel },
+  { id: "news", icon: ICONS.feed },
   { id: "reports", icon: ICONS.securityCheck },
 ];
 
@@ -24,10 +26,12 @@ export function useAvailableSections(): AppSection[] {
   const { data: contacts = false } = useContactsAvailable();
   const shipments = useShipmentsAvailable() ?? false;
   const reports = useReportsAvailable() ?? false;
+  const news = useNewsAvailable() ?? false;
   return SECTIONS.map((s) => s.id).filter(
     (id) =>
       id === "mail" ||
       (id === "shipments" && shipments) ||
+      (id === "news" && news) ||
       (id === "reports" && reports) ||
       (id === "calendar" && calendar) ||
       (id === "contacts" && contacts),
@@ -55,6 +59,8 @@ export function AppSwitch({ onCanvas = false }: { onCanvas?: boolean }) {
         available.length === 3 && "grid-cols-3",
         available.length === 4 && "grid-cols-4",
         available.length === 5 && "grid-cols-5",
+        // Six in a row get too narrow for their names: two rows of three.
+        available.length >= 6 && "grid-cols-3",
         onCanvas ? "bg-hairline" : "bg-canvas",
       )}
     >

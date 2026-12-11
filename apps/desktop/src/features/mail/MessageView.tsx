@@ -32,6 +32,8 @@ import { backend } from "@/backend/backend";
 import { blockSender } from "./selection";
 import { removeFromGroup, useGroupDialog, useSenderGroups } from "../groups/useSenderGroups";
 import { groupOf } from "@/lib/senderGroups";
+import { MailSourceDialog } from "../news/NewsDialogs";
+import { useHasNews } from "../news/useNews";
 import { UnsubscribeButton } from "./Unsubscribe";
 import {
   buildPrintDocument,
@@ -462,6 +464,8 @@ function MessageMenu({ message, accounts, onPrint }: { message: Message; account
   const assistItems = useMessageAssistItems(message, true, own);
   const { data: groups = [] } = useSenderGroups();
   const grouped = email ? groupOf(groups, email) : null;
+  const hasNews = useHasNews(message.accountId);
+  const [newsSource, setNewsSource] = useState(false);
   const block = (entry: string) => {
     useUi.getState().selectThread(null);
     void blockSender(entry, message.accountId, [message.id], refresh);
@@ -529,24 +533,33 @@ function MessageMenu({ message, accounts, onPrint }: { message: Message; account
               ]
             : []),
         ]),
+    ...(hasNews && !own
+      ? [{ icon: ICONS.feed, label: t("news.fromMail.action"), onSelect: () => setNewsSource(true) }]
+      : []),
     ...assistItems,
   ];
   return (
-    <Menu
-      align="end"
-      items={items}
-      trigger={(menu) => (
-        <IconButton
-          icon={ICONS.more}
-          size="sm"
-          label={t("reader.more")}
-          onClick={menu.toggle}
-          aria-haspopup={menu["aria-haspopup"]}
-          aria-expanded={menu["aria-expanded"]}
-          aria-controls={menu["aria-controls"]}
-        />
+    <>
+      {newsSource && (
+        // The app's message id; the app turns it into its server's mail id on the way out.
+        <MailSourceDialog accountId={message.accountId} emailId={message.id} onClose={() => setNewsSource(false)} />
       )}
-    />
+      <Menu
+        align="end"
+        items={items}
+        trigger={(menu) => (
+          <IconButton
+            icon={ICONS.more}
+            size="sm"
+            label={t("reader.more")}
+            onClick={menu.toggle}
+            aria-haspopup={menu["aria-haspopup"]}
+            aria-expanded={menu["aria-expanded"]}
+            aria-controls={menu["aria-controls"]}
+          />
+        )}
+      />
+    </>
   );
 }
 

@@ -36,6 +36,9 @@ pub const VERIFICATION: &str = "urn:uwumail:jmap:verification";
 /// A UwUMail server that finds shipments in the mail of the login's own account (`Shipment/*`,
 /// UwUMail-Server docs/jmap-shipments.md).
 pub const SHIPMENTS: &str = "urn:uwumail:jmap:shipments";
+/// A UwUMail server that reads feeds for the login's own account (`NewsSource/*`, `NewsItem/*`,
+/// UwUMail-Server docs/news.md).
+pub const NEWS: &str = "urn:uwumail:jmap:news";
 /// A UwUMail server that keeps notes, relationships and plans per contact for the login's own
 /// account (`ContactEntry/*`, private `uwu*` card properties; UwUMail-Server docs/plans/prm.md).
 pub const PRM: &str = "urn:uwumail:jmap:prm";
@@ -176,6 +179,9 @@ pub struct Session {
     /// The carriers the server asks itself for the own account's parcels (`lookupCarriers` of
     /// `SHIPMENTS`); empty while the lookup is off or on older servers.
     pub lookup_carriers: Vec<String>,
+    /// The server reads feeds for the own account (`NEWS` in its `accountCapabilities`, only
+    /// while the admin has News on).
+    pub news: bool,
     /// The server keeps the people data of the own account (`PRM` in its `accountCapabilities`).
     pub prm: bool,
     /// The server also writes activities and reminders into calendars (`calendars` of `PRM`).
@@ -381,6 +387,13 @@ impl Session {
                 .and_then(|account| account.get("accountCapabilities"))
                 .and_then(Value::as_object)
                 .is_some_and(|own| own.contains_key(SHIPMENTS));
+        let news = capabilities.contains_key(NEWS)
+            && document
+                .get("accounts")
+                .and_then(|accounts| accounts.get(&account_id))
+                .and_then(|account| account.get("accountCapabilities"))
+                .and_then(Value::as_object)
+                .is_some_and(|own| own.contains_key(NEWS));
         let prm = capabilities.contains_key(PRM)
             && document
                 .get("accounts")
@@ -451,6 +464,7 @@ impl Session {
             shipments,
             shipments_offered,
             lookup_carriers,
+            news,
             prm,
             prm_calendars,
             signatures_account_id,
@@ -506,6 +520,7 @@ impl Session {
             shipments: false,
             shipments_offered: false,
             lookup_carriers: Vec::new(),
+            news: false,
             prm: false,
             prm_calendars: false,
             assist: None,
@@ -613,6 +628,11 @@ impl From<MethodError> for Error {
 pub struct Responses(Vec<(String, Value, String)>);
 
 impl Responses {
+    /// Every answer as method name and arguments, in order, `error` answers included.
+    pub fn into_list(self) -> Vec<(String, Value)> {
+        self.0.into_iter().map(|(name, arguments, _)| (name, arguments)).collect()
+    }
+
     /// The whole arguments of an `error` answer to call `id`, for extra fields like `retryAfter`.
     pub fn error_arguments(&self, id: usize) -> Option<&Value> {
         let id = id.to_string();
@@ -808,6 +828,9 @@ impl Client {
         }
         if self.session.shipments {
             using.push(SHIPMENTS);
+        }
+        if self.session.news {
+            using.push(NEWS);
         }
         if self.session.prm {
             using.push(PRM);
@@ -1028,6 +1051,25 @@ impl Client {
             headers.get("x-picture-kind").and_then(|kind| kind.to_str().ok()),
         );
         Ok(Some((kind, bytes)))
+    }
+
+    /// A picture the server's picture proxy fetched for a news item (`/jmap/image/…`, relative to
+    /// the server, UwUMail-Server docs/news.md): its type and bytes, `None` when it isn't there.
+    /// Only that path on the server's own site is ever asked, with the login.
+    pub async fn proxied_image(&self, path: &str) -> Result<Option<(String, Vec<u8>)>> {
+        let refused = || Error::invalid("That isn't a picture of the server's picture proxy.");
+        if !path.starts_with("/jmap/image/") {
+            return Err(refused());
+        }
+        let api = Url::parse(&self.session.api_url).map_err(|_| refused())?;
+        let target = api.join(path).map_err(|_| refused())?;
+        // After `..` and the like are resolved, it still has to be the proxy.
+        if !target.path().starts_with("/jmap/image/") {
+            return Err(refused());
+        }
+        let Some((_, bytes)) = self.get_from_server(target.as_str()).await? else { return Ok(None) };
+        let Some(media_type) = crate::mail_images::image_media_type(&bytes) else { return Ok(None) };
+        Ok(Some((media_type.to_string(), bytes)))
     }
 
     /// An authenticated GET on the server's own site, never elsewhere: `None` for a 404.
@@ -1964,6 +2006,28 @@ mod tests {
         own.sort();
         assert_eq!(own, ["$aidraft", "$notforai", "rechnung"]);
         assert!(kept_system_keyword("$notforai") && !kept_system_keyword("$draft"));
+    }
+
+    #[test]
+    fn news_only_in_the_own_account_of_a_session_that_names_it() {
+        let base = Url::parse("https://mail.uwumail.test/jmap/session").unwrap();
+        let mut document = json!({
+            "capabilities": { CORE: {}, MAIL: {}, NEWS: {} },
+            "accounts": {
+                "a1": { "accountCapabilities": { MAIL: {}, NEWS: { "maxSources": 500 } } },
+                "a2": { "isPersonal": false, "accountCapabilities": { MAIL: {} } },
+            },
+            "primaryAccounts": { MAIL: "a1", NEWS: "a1" },
+            "apiUrl": "/jmap/api", "downloadUrl": "/jmap/download", "uploadUrl": "/jmap/upload",
+        });
+        let session = Session::parse(&document, &base).unwrap();
+        assert!(session.news);
+        assert!(session.shared_view("a2").is_none_or(|shared| !shared.news), "shared accounts never have it");
+        document["capabilities"].as_object_mut().unwrap().remove(NEWS);
+        assert!(!Session::parse(&document, &base).unwrap().news, "the admin switched it off");
+        document["capabilities"][NEWS] = json!({});
+        document["accounts"]["a1"]["accountCapabilities"].as_object_mut().unwrap().remove(NEWS);
+        assert!(!Session::parse(&document, &base).unwrap().news);
     }
 
     #[test]

@@ -117,6 +117,8 @@ import type {
   ThreadQuery,
   UnsubscribeOutcome,
   UpdateInfo,
+  NewsAccount,
+  NewsInvocation,
 } from "./types";
 import type { DomainSignatureChange } from "@/lib/domainSignatures";
 import type { ImageProxy } from "@/lib/remoteImages";
@@ -446,6 +448,24 @@ export interface Backend {
   deleteShipment(accountId: string, id: string, ignoreSenders?: boolean): Promise<void>;
   /** The senders whose mail makes no parcel, after taking `remove` off the list. */
   shipmentIgnored(accountId: string, remove?: string[]): Promise<IgnoredSender[]>;
+  /** Mailboxes whose own UwUMail account has News (never shares). */
+  newsAccounts(): Promise<NewsAccount[]>;
+  /**
+   * Runs News JMAP methods (`NewsSource/`, `NewsCollection/`, `NewsItem/` only) in one request and
+   * hands back the raw responses, `["error", { type }]` included.
+   */
+  newsCall(accountId: string, calls: NewsInvocation[]): Promise<[string, Record<string, unknown>][]>;
+  /** A News picture (`/jmap/image/…` of its server) as a `data:` URL. */
+  newsImage(accountId: string, url: string): Promise<string>;
+  /** Subscribes to the feeds of an OPML file (at most 2 MB), its bytes as base64 (`data`). */
+  newsOpmlImport(accountId: string, data: string): Promise<{ created: number; failed: number }>;
+  /** Saves the sources as OPML where the person picks; false when they cancelled. */
+  newsOpmlExport(accountId: string): Promise<boolean>;
+  /** Days items are kept (`newsRetentionDays`). */
+  newsRetention(accountId: string): Promise<number>;
+  setNewsRetention(accountId: string, days: number): Promise<void>;
+  /** The conversation and message a newsletter's server mail is here; null when not (yet) synced. */
+  newsEmail(accountId: string, emailId: string): Promise<{ threadId: string; messageId: string } | null>;
   /** Every masked address of the mailbox, deleted ones included, newest first. */
   maskedAddresses(accountId: string): Promise<MaskedAddress[]>;
   /** Makes one by hand; it is `enabled` at once. */
@@ -743,6 +763,11 @@ export interface Backend {
     outForDelivery?: string;
     delivered?: string;
     readyForPickup?: string;
+    /** New items of News sources and collections that notify (default on); `{n}` and `{title}` filled in. */
+    news?: boolean;
+    newsTitle?: string;
+    /** The same without a name (a notification for several sources); `{n}` filled in. */
+    newsCount?: string;
     /** An AI assistant's approval request: title, text without content, and the buttons. */
     approvalTitle?: string;
     approvalHidden?: string;

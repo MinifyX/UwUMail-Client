@@ -173,6 +173,41 @@ object Notifications {
         NotificationManagerCompat.from(context).notify(tag, 0, notification)
     }
 
+    /**
+     * New news items of a source or collection; the title comes from Rust (notify::news_notification).
+     * A tap opens the one item, or the list. A newer round replaces the older one of the same list.
+     */
+    fun showNews(context: Context, args: JSONObject) {
+        if (MainActivity.visible || !allowed(context)) return
+        val accountId = args.getString("accountId")
+        if (Prefs.muted(context, accountId) || Prefs.quietNow(context)) return
+        val sourceId = args.optString("sourceId").takeIf { it.isNotEmpty() && it != "null" }
+        val collectionId = args.optString("collectionId").takeIf { it.isNotEmpty() && it != "null" }
+        val itemId = args.optString("itemId").takeIf { it.isNotEmpty() && it != "null" }
+        val tag = "news:$accountId:${sourceId ?: collectionId.orEmpty()}"
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            action = MainActivity.ACTION_OPEN_NEWS
+            putExtra(MainActivity.EXTRA_ACCOUNT_ID, accountId)
+            itemId?.let { putExtra(MainActivity.EXTRA_ITEM_ID, it) }
+            sourceId?.let { putExtra(MainActivity.EXTRA_SOURCE_ID, it) }
+            collectionId?.let { putExtra(MainActivity.EXTRA_COLLECTION_ID, it) }
+            putExtra(MainActivity.EXTRA_TOKEN, Prefs.launchToken(context))
+        }
+        val open = PendingIntent.getActivity(context, tag.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val builder = NotificationCompat.Builder(context, CHANNEL_MAIL)
+            .setSmallIcon(R.drawable.ic_stat_nyu)
+            .setColor(PINK)
+            .setContentTitle(args.getString("title"))
+            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(lockScreenVersion(context, Prefs.localized(context)))
+            .setAutoCancel(true)
+            .setContentIntent(open)
+        args.optString("body").takeIf { it.isNotEmpty() }?.let { builder.setContentText(it) }
+        NotificationManagerCompat.from(context).notify(tag, 0, builder.build())
+    }
+
     private fun approvalTag(accountId: String, approvalId: String) = "approval:$accountId:$approvalId"
 
     /** "Look" and a tap: opens UwUMail at the approval. */

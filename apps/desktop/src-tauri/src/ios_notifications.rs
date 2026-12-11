@@ -24,6 +24,22 @@ use tauri::{AppHandle, Emitter};
 /// `extra` keys of a mail notification.
 pub const THREAD_ID: &str = "threadId";
 pub const MESSAGE_ID: &str = "messageId";
+/// `extra` keys of a news notification (`jmap_news::NewsNotice::action`).
+const NEWS_ACCOUNT_ID: &str = "newsAccountId";
+const NEWS_KEYS: [(&str, &str); 3] =
+    [("newsItemId", "itemId"), ("newsSourceId", "sourceId"), ("newsCollectionId", "collectionId")];
+
+/// The `extra` of a news notification: what its tap opens.
+pub fn news_extras(notice: &uwumail_core::jmap_news::NewsNotice) -> Vec<(&'static str, String)> {
+    let action = notice.action();
+    let mut extras = vec![(NEWS_ACCOUNT_ID, notice.account_id.clone())];
+    for (key, field) in NEWS_KEYS {
+        if let Some(value) = action.get(field).and_then(serde_json::Value::as_str) {
+            extras.push((key, value.to_string()));
+        }
+    }
+    extras
+}
 
 static PENDING: Mutex<Option<serde_json::Value>> = Mutex::new(None);
 static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -50,6 +66,14 @@ define_class!(
                 let info = response.notification().request().content().userInfo();
                 if let (Some(thread_id), Some(message_id)) = (extra(&info, THREAD_ID), extra(&info, MESSAGE_ID)) {
                     deliver(serde_json::json!({ "kind": "open", "threadId": thread_id, "messageId": message_id }));
+                } else if let Some(account_id) = extra(&info, NEWS_ACCOUNT_ID) {
+                    let mut action = serde_json::json!({ "kind": "news", "accountId": account_id });
+                    for (key, field) in NEWS_KEYS {
+                        if let Some(value) = extra(&info, key) {
+                            action[field] = serde_json::Value::String(value);
+                        }
+                    }
+                    deliver(action);
                 }
             }
             completion.call(());

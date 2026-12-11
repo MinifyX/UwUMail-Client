@@ -18,6 +18,7 @@ import { useUi } from "@/state/ui";
 import { AccountSetup } from "../accounts/AccountSetup";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
 import { useReportsAvailable } from "../reports/useReports";
+import { useNewsAvailable } from "../news/useNews";
 import { useShipmentsAvailable } from "../shipments/useShipments";
 import { useContactsAvailable } from "../contacts/useContactsData";
 import { Composer } from "../compose/Composer";
@@ -42,6 +43,7 @@ import { CommandPalette } from "./CommandPalette";
 import { LazyCalendar, LazyCalendarDialogs } from "./LazyCalendar";
 import { LazyContactDialogs, LazyContacts } from "./LazyContacts";
 import { LazyReports } from "./LazyReports";
+import { LazyNews } from "./LazyNews";
 import { LazyShipments } from "./LazyShipments";
 import { useReportDigest } from "../reports/useReportDigest";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -193,6 +195,11 @@ export function MailShell() {
   useEffect(() => {
     if (shipmentsAvailable === false && section === "shipments") useUi.getState().setSection("mail");
   }, [shipmentsAvailable, section]);
+  const newsAvailable = useNewsAvailable();
+  // The server switched News off: no News view any more.
+  useEffect(() => {
+    if (newsAvailable === false && section === "news") useUi.getState().setSection("mail");
+  }, [newsAvailable, section]);
   const reportsAvailable = useReportsAvailable();
   // No mailbox collects its reports any more: no report overview either.
   useEffect(() => {
@@ -291,6 +298,8 @@ export function MailShell() {
               <LazyContacts />
             ) : section === "shipments" ? (
               <LazyShipments />
+            ) : section === "news" ? (
+              <LazyNews />
             ) : section === "reports" ? (
               <LazyReports />
             ) : pro ? (

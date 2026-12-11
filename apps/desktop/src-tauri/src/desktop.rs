@@ -145,6 +145,19 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         }
         return;
     }
+    // New news items: one notification per source or collection. A click opens UwUMail (the
+    // notification plugin has no click handler on the desktop), not the item itself.
+    if let EngineEvent::NewsChanged { notices } = event {
+        let prefs = crate::notify_prefs::get();
+        for notice in notices {
+            if let Some((title, body)) = notify::news_notification(&prefs, notice) {
+                let list = notice.source_id.as_deref().or(notice.collection_id.as_deref()).unwrap_or_default();
+                let place = format!("news:{}:{list}", notice.account_id);
+                crate::mail_notifications::show(app, &place, title, body);
+            }
+        }
+        return;
+    }
     // An AI assistant waits for a yes: one notification per approval. The desktop systems have no
     // "Look" and "Reject" buttons here (the notification plugin has no desktop actions); a click
     // opens UwUMail, whose banner leads to the approval.

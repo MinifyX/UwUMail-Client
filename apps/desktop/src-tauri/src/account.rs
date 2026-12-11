@@ -7,6 +7,7 @@ use tauri::{AppHandle, State};
 use uwumail_core::engine::{ContactMails, ServerAccountFeatures};
 use uwumail_core::jmap_backups::{BackupFilter, BackupPreview, BackupSearch, RestoreOutcome};
 use uwumail_core::jmap_masked::{MaskedAddress, MaskedInput, MaskedPatch};
+use uwumail_core::jmap_news::{NewsAccount, NewsEmail};
 use uwumail_core::jmap_prm::PrmSettings;
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
 use uwumail_core::model::{Person, ReportAccount, ReportOverview, SenderGroup};
@@ -416,4 +417,74 @@ pub async fn set_prm_settings(
     settings: PrmSettings,
 ) -> CommandResult<()> {
     engine.set_prm_settings(&account_id, settings).await
+}
+
+/// The mailboxes with News (UwUMail-Server docs/news.md); empty hides the News area.
+#[tauri::command]
+pub async fn news_accounts(engine: State<'_, Engine>) -> CommandResult<Vec<NewsAccount>> {
+    engine.news_accounts().await
+}
+
+/// News's JMAP methods (`NewsSource/*`, `NewsCollection/*`, `NewsItem/*` only) in the mailbox's own
+/// account; call ids are the positions, for back-references. Answers come back as they came,
+/// `error` answers included.
+#[tauri::command]
+pub async fn news_call(
+    engine: State<'_, Engine>,
+    account_id: String,
+    calls: Vec<(String, Value)>,
+) -> CommandResult<Vec<(String, Value)>> {
+    engine.news_call(&account_id, calls).await
+}
+
+/// A picture of a news item (`/jmap/image/…`) through the server's proxy, as a `data:` address.
+#[tauri::command]
+pub async fn news_image(engine: State<'_, Engine>, account_id: String, url: String) -> CommandResult<String> {
+    engine.news_image(&account_id, &url).await
+}
+
+#[derive(serde::Serialize)]
+pub struct OpmlImported {
+    created: usize,
+    failed: usize,
+}
+
+/// Subscribes to the feeds of an OPML file (at most 2 MB), as the page's file picker read it
+/// (base64). No path: the page would reach any local file with one.
+#[tauri::command]
+pub async fn news_opml_import(
+    engine: State<'_, Engine>,
+    account_id: String,
+    data: String,
+) -> CommandResult<OpmlImported> {
+    let (created, failed) = engine.news_opml_import(&account_id, &data).await?;
+    Ok(OpmlImported { created, failed })
+}
+
+/// Saves the sources as an OPML file; false when the person cancelled.
+#[tauri::command]
+pub async fn news_opml_export(app: AppHandle, engine: State<'_, Engine>, account_id: String) -> CommandResult<bool> {
+    let file = engine.news_opml_export(&account_id).await?;
+    crate::platform::save_file(&app, &file).await
+}
+
+/// How many days News keeps items (`newsRetentionDays`).
+#[tauri::command]
+pub async fn news_retention(engine: State<'_, Engine>, account_id: String) -> CommandResult<u64> {
+    engine.news_retention(&account_id).await
+}
+
+#[tauri::command]
+pub async fn set_news_retention(engine: State<'_, Engine>, account_id: String, days: u64) -> CommandResult<()> {
+    engine.set_news_retention(&account_id, days).await
+}
+
+/// A newsletter item's mail as this device's thread and message, or null while it isn't here.
+#[tauri::command]
+pub async fn news_email(
+    engine: State<'_, Engine>,
+    account_id: String,
+    email_id: String,
+) -> CommandResult<Option<NewsEmail>> {
+    engine.news_email(&account_id, &email_id)
 }

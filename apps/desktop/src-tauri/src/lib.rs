@@ -1305,6 +1305,8 @@ fn show_report_digest(app: AppHandle, title: String, body: String) -> bool {
 /// are the texts for mail with a sign-in code; `code_on_lock_screen` lets a notification show the
 /// code itself where the system may show it locked (off unless the person switched it on).
 /// `shipments` (on unless switched off) lets parcels notify, with the three titles for that.
+/// `news` (on unless switched off) lets new news items notify; `news_title` (`{n}`, `{title}`)
+/// and `news_count` (`{n}`) are its titles with and without the source's name.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 fn set_notification_prefs(
@@ -1326,6 +1328,9 @@ fn set_notification_prefs(
     approval_hidden: Option<String>,
     approval_look: Option<String>,
     approval_reject: Option<String>,
+    news: Option<bool>,
+    news_title: Option<String>,
+    news_count: Option<String>,
 ) -> CommandResult<()> {
     let quiet = quiet_hours.as_ref().and_then(uwumail_core::notify::QuietHours::from_value);
     let prefs = uwumail_core::notify::NotifyPrefs::new(show_content, &new_mail, &hidden, &many)
@@ -1347,6 +1352,11 @@ fn set_notification_prefs(
             approval_hidden.as_deref().unwrap_or_default(),
             approval_look.as_deref().unwrap_or_default(),
             approval_reject.as_deref().unwrap_or_default(),
+        )
+        .with_news(
+            news.unwrap_or(true),
+            news_title.as_deref().unwrap_or_default(),
+            news_count.as_deref().unwrap_or_default(),
         );
     platform::set_notification_prefs(prefs)
 }
@@ -1577,6 +1587,14 @@ pub fn run() {
             account::merge_shipment,
             account::delete_shipment,
             account::shipment_ignored,
+            account::news_accounts,
+            account::news_call,
+            account::news_image,
+            account::news_opml_import,
+            account::news_opml_export,
+            account::news_retention,
+            account::set_news_retention,
+            account::news_email,
             account::update_masked_address,
             account::profile_picture,
             account::set_profile_picture,

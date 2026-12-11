@@ -65,6 +65,8 @@ export const queryKeys = {
   /** Per mailbox on a UwUMail server: masked addresses and profile picture. */
   serverAccountFeatures: ["serverAccountFeatures"] as const,
   shipments: ["shipments"] as const,
+  /** Everything News; sources, collections, items and lists below it. */
+  news: ["news"] as const,
   hiddenShipments: ["shipments", "hidden"] as const,
   /** Per mailbox whether it has parcels; under "shipments", so a change of those refreshes it too. */
   shipmentAccounts: ["shipments", "accounts"] as const,
@@ -560,6 +562,7 @@ export function useBackendEvents() {
   const notifyMuted = useSettings((s) => s.notifyMuted);
   const codeOnLockScreen = useSettings((s) => s.notifyCodeOnLockScreen);
   const notifyShipments = useSettings((s) => s.notifyShipments);
+  const notifyNews = useSettings((s) => s.notifyNews);
   const quietHours = useSettings((s) => s.quietHours);
   // Muted mailboxes are named by address in the settings and by id where the shell rings.
   const mutedAccounts = useMemo(() => {
@@ -584,13 +587,16 @@ export function useBackendEvents() {
         outForDelivery: t("shipments.notification.outForDelivery"),
         delivered: t("shipments.notification.delivered"),
         readyForPickup: t("shipments.notification.readyForPickup"),
+        news: notifyNews,
+        newsTitle: t("news.notification.title", { n: "{n}", title: "{title}" }),
+        newsCount: t("news.notification.count", { n: "{n}" }),
         approvalTitle: t("approvals.notification.title"),
         approvalHidden: t("approvals.notification.hidden"),
         approvalLook: t("approvals.notification.look"),
         approvalReject: t("approvals.notification.reject"),
       })
       .catch(() => {});
-  }, [notifyShowContent, t, mutedKey, quietHours, codeOnLockScreen, notifyShipments]);
+  }, [notifyShowContent, t, mutedKey, quietHours, codeOnLockScreen, notifyShipments, notifyNews]);
 
   // Remote pictures wait for this before they go anywhere. A kept address was checked when it was
   // saved; should the app still turn it down, they stay away rather than leave without it.
@@ -674,6 +680,7 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.serverAccountFeatures });
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
           void client.invalidateQueries({ queryKey: queryKeys.shipmentAccounts });
+          void client.invalidateQueries({ queryKey: [...queryKeys.news, "accounts"] });
           void client.invalidateQueries({ queryKey: ["reports"] });
           void client.invalidateQueries({ queryKey: queryKeys.mcpApprovals });
           break;
@@ -698,6 +705,10 @@ export function useBackendEvents() {
           break;
         case "shipments:changed":
           void client.invalidateQueries({ queryKey: queryKeys.shipments });
+          break;
+        case "news:changed":
+          // Not the pictures: they never change under their address.
+          void client.invalidateQueries({ queryKey: queryKeys.news, predicate: (q) => q.queryKey[1] !== "image" });
           break;
         case "approvals:changed":
           void client.invalidateQueries({ queryKey: queryKeys.mcpApprovals });

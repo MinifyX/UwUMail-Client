@@ -21,6 +21,7 @@ import type { DomainSignatureChange } from "@/lib/domainSignatures";
 import { buildFolders, buildMessages, DEMO_ACCOUNTS, DEMO_IMAGE_TEXT, welcomeMessage } from "./demo-data";
 import { DEMO_PROFILE_PICTURES, DEMO_REMOTE_PICTURES, demoSenderPicture } from "./demo-pictures";
 import { demoRulesScript, demoValidateSieve } from "./demo-rules";
+import { DemoNews, demoNewsPicture } from "./demo-news";
 import { demoShipments } from "./demo-shipments";
 import { demoReportOverview, isReportMail } from "./demo-reports";
 import type {
@@ -47,6 +48,7 @@ import type {
   ShipmentRefusal,
   ShipmentEvent,
   ShipmentStatus,
+  NewsInvocation,
   BackupEmail,
   BackupFilter,
   ShareLevel,
@@ -1138,6 +1140,84 @@ export class DemoBackend implements Backend {
   }
 
   private shipmentList: Shipment[] = demoShipments(this.serverAccount);
+
+  /** The demo's UwUMail server has News; its newsletter item is one of the demo's own newsletters. */
+  private news = (() => {
+    const letter =
+      this.messages.find((m) => m.unsubscribe && m.accountId === this.serverAccount) ??
+      this.messages.find((m) => m.unsubscribe);
+    return new DemoNews(
+      this.serverAccount,
+      letter
+        ? {
+            id: letter.id,
+            subject: letter.subject,
+            from: letter.from.email,
+            snippet: letter.snippet,
+            date: letter.date,
+          }
+        : null,
+    );
+  })();
+
+  private demoNews(accountId: string) {
+    if (accountId !== this.news.accountId) throw new BackendError("not_found", "This mailbox has no News.");
+    return this.news;
+  }
+
+  async newsAccounts() {
+    await wait(30);
+    return this.accounts.some((a) => a.id === this.news.accountId) ? [{ accountId: this.news.accountId }] : [];
+  }
+
+  async newsCall(accountId: string, calls: NewsInvocation[]) {
+    await wait(60);
+    const news = this.demoNews(accountId);
+    if (calls.some(([name]) => !/^(NewsSource|NewsCollection|NewsItem)\//.test(name)))
+      throw new BackendError("invalid_input", "Only News methods.");
+    const responses = news.call(calls, (emailId) => {
+      const message = this.messages.find((m) => m.id === emailId);
+      return message ? { from: message.from.email, listId: null } : null;
+    });
+    if (calls.some(([name]) => /\/(set|markAllRead)$/.test(name))) this.emit({ type: "news:changed" });
+    return responses;
+  }
+
+  async newsImage(accountId: string, url: string) {
+    await wait(20);
+    this.demoNews(accountId);
+    if (!url.startsWith("/jmap/image/")) throw new BackendError("invalid_input", "Not a News picture.");
+    return demoNewsPicture(url);
+  }
+
+  async newsOpmlImport(accountId: string) {
+    await wait(200);
+    const result = this.demoNews(accountId).importOpml();
+    this.emit({ type: "news:changed" });
+    return result;
+  }
+
+  async newsOpmlExport(accountId: string) {
+    await wait(100);
+    this.demoNews(accountId);
+    return true;
+  }
+
+  async newsRetention(accountId: string) {
+    await wait(30);
+    return this.demoNews(accountId).retention;
+  }
+
+  async setNewsRetention(accountId: string, days: number) {
+    await wait(60);
+    this.demoNews(accountId).retention = days;
+  }
+
+  async newsEmail(_accountId: string, emailId: string) {
+    await wait(30);
+    const message = this.messages.find((m) => m.id === emailId);
+    return message ? { threadId: message.threadId, messageId: message.id } : null;
+  }
 
   private shipmentsOn = (accountId: string) => this.userSettings.get(accountId)?.values.shipments !== "off";
 

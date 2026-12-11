@@ -5,6 +5,7 @@ import { accountLabel } from "@/lib/accountLabel";
 import { accountAddress } from "@/lib/arrangement";
 import { useAccounts } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
+import { useNewsAvailable } from "../news/useNews";
 import { useShipmentsAvailable } from "../shipments/useShipments";
 import { Row } from "./Row";
 
@@ -35,6 +36,8 @@ export function NotificationSettings() {
   const codeOnLockScreen = useSettings((s) => s.notifyCodeOnLockScreen);
   const shipments = useSettings((s) => s.notifyShipments);
   const shipmentsAvailable = useShipmentsAvailable();
+  const news = useSettings((s) => s.notifyNews);
+  const newsAvailable = useNewsAvailable();
 
   return (
     <>
@@ -53,6 +56,16 @@ export function NotificationSettings() {
             onChange={(notifyShipments) => update({ notifyShipments })}
             label={t("notify.shipments")}
             description={t("notify.shipmentsDesc")}
+          />
+        </div>
+      )}
+      {newsAvailable && (
+        <div className="border-b border-hairline py-4">
+          <Toggle
+            checked={news}
+            onChange={(notifyNews) => update({ notifyNews })}
+            label={t("notify.news")}
+            description={t("notify.newsDesc")}
           />
         </div>
       )}

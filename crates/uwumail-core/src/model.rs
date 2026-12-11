@@ -1177,6 +1177,13 @@ pub enum EngineEvent {
         #[serde(skip_serializing_if = "Vec::is_empty")]
         notices: Vec<crate::shipments::ShipmentNotice>,
     },
+    /// Sources, collections or items of News changed on the server (JMAP push), or were changed
+    /// here; `notices` are new items the server announced (`NewsNotification`), to notify.
+    #[serde(rename = "news:changed")]
+    NewsChanged {
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        notices: Vec<crate::jmap_news::NewsNotice>,
+    },
     /// A round of looking for mail of an account went through to the end (`Engine::refresh_all`).
     #[serde(rename = "sync:finished", rename_all = "camelCase")]
     SyncFinished { account_id: String },
@@ -1206,6 +1213,7 @@ impl EngineEvent {
             Self::AssistChanged { .. } => "assist:changed",
             Self::ScheduledChanged {} => "scheduled:changed",
             Self::ShipmentsChanged { .. } => "shipments:changed",
+            Self::NewsChanged { .. } => "news:changed",
             Self::SyncFinished { .. } => "sync:finished",
             Self::ApprovalsChanged { .. } => "approvals:changed",
         }

@@ -25,6 +25,10 @@ class MainActivity : TauriActivity() {
     companion object {
         const val ACTION_OPEN_MESSAGE = "app.uwumail.OPEN_MESSAGE"
         const val ACTION_OPEN_APPROVAL = "app.uwumail.OPEN_APPROVAL"
+        const val ACTION_OPEN_NEWS = "app.uwumail.OPEN_NEWS"
+        const val EXTRA_ITEM_ID = "itemId"
+        const val EXTRA_SOURCE_ID = "sourceId"
+        const val EXTRA_COLLECTION_ID = "collectionId"
         const val EXTRA_ACCOUNT_ID = "accountId"
         const val EXTRA_APPROVAL_ID = "approvalId"
         const val EXTRA_THREAD_ID = "threadId"

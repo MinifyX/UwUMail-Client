@@ -32,6 +32,7 @@ import { useContactsAvailable } from "../contacts/useContactsData";
 import { LazyCalendar } from "../shell/LazyCalendar";
 import { LazyContacts } from "../shell/LazyContacts";
 import { LazyReports } from "../shell/LazyReports";
+import { LazyNews } from "../shell/LazyNews";
 import { LazyShipments } from "../shell/LazyShipments";
 import { SECTIONS, useAvailableSections } from "../shell/AppSwitch";
 import { MobileList } from "./MobileList";
@@ -229,7 +230,7 @@ export function MobileShell() {
 
   const tabs: TabItem<Tab>[] = [
     // Calendar and contacts are always there, so the bar doesn't change under the thumb.
-    ...SECTIONS.filter(({ id }) => !["shipments", "reports"].includes(id) || available.includes(id)).map(
+    ...SECTIONS.filter(({ id }) => !["shipments", "news", "reports"].includes(id) || available.includes(id)).map(
       ({ id, icon }) => ({
         id: id as Tab,
         icon,
@@ -291,6 +292,8 @@ export function MobileShell() {
         )
       ) : tab === "shipments" ? (
         <LazyShipments />
+      ) : tab === "news" ? (
+        <LazyNews />
       ) : tab === "reports" ? (
         <LazyReports />
       ) : (

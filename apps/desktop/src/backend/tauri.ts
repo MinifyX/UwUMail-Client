@@ -146,6 +146,8 @@ import type {
   ThreadQuery,
   UnsubscribeOutcome,
   UpdateInfo,
+  NewsAccount,
+  NewsInvocation,
 } from "./types";
 import type { ImageProxy } from "@/lib/remoteImages";
 import { cardFromInput, patchFromInput, toContactRecord, type JmapCard } from "./contacts";
@@ -295,6 +297,7 @@ const EVENT_NAMES = [
   "update:ready",
   "assist:changed",
   "shipments:changed",
+  "news:changed",
   "approvals:changed",
 ] as const;
 
@@ -693,6 +696,38 @@ export class TauriBackend implements Backend {
 
   serverAccountFeatures() {
     return call<ServerAccountFeatures[]>("server_account_features");
+  }
+
+  newsAccounts() {
+    return call<NewsAccount[]>("news_accounts");
+  }
+
+  newsCall(accountId: string, calls: NewsInvocation[]) {
+    return call<[string, Record<string, unknown>][]>("news_call", { accountId, calls });
+  }
+
+  newsImage(accountId: string, url: string) {
+    return call<string>("news_image", { accountId, url });
+  }
+
+  newsOpmlImport(accountId: string, data: string) {
+    return call<{ created: number; failed: number }>("news_opml_import", { accountId, data });
+  }
+
+  newsOpmlExport(accountId: string) {
+    return call<boolean>("news_opml_export", { accountId });
+  }
+
+  newsRetention(accountId: string) {
+    return call<number>("news_retention", { accountId });
+  }
+
+  setNewsRetention(accountId: string, days: number) {
+    return call<void>("set_news_retention", { accountId, days });
+  }
+
+  newsEmail(accountId: string, emailId: string) {
+    return call<{ threadId: string; messageId: string } | null>("news_email", { accountId, emailId });
   }
 
   shipmentAccounts() {

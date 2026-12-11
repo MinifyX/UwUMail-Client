@@ -66,11 +66,13 @@ fn read(file: &Path) -> Option<NotifyPrefs> {
     let quiet = value.get("quietHours").and_then(QuietHours::from_value);
     let on_lock_screen = value.get("codeOnLockScreen").and_then(Value::as_bool).unwrap_or(false);
     let shipments = value.get("shipments").and_then(Value::as_bool).unwrap_or(true);
+    let news = value.get("news").and_then(Value::as_bool).unwrap_or(true);
     Some(
         NotifyPrefs::new(show_content, &text("newMail"), &text("hidden"), &text("many"))
             .with_filter(muted, quiet)
             .with_codes(&text("codeTitle"), &text("linkTitle"), &text("copyCode"), on_lock_screen)
             .with_shipments(shipments, &text("outForDelivery"), &text("delivered"), &text("readyForPickup"))
+            .with_news(news, &text("newsTitle"), &text("newsCount"))
             .with_approvals(
                 &text("approvalTitle"),
                 &text("approvalHidden"),
@@ -97,6 +99,9 @@ fn write(file: &Path, prefs: &NotifyPrefs) -> std::io::Result<()> {
         "outForDelivery": prefs.out_for_delivery,
         "delivered": prefs.delivered,
         "readyForPickup": prefs.ready_for_pickup,
+        "news": prefs.news,
+        "newsTitle": prefs.news_title,
+        "newsCount": prefs.news_count,
         "approvalTitle": prefs.approval_title,
         "approvalHidden": prefs.approval_hidden,
         "approvalLook": prefs.approval_look,

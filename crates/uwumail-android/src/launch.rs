@@ -51,6 +51,17 @@ pub enum LaunchAction {
     /// Show what an AI assistant waits for: "Look" or a tap on its notification.
     #[serde(rename_all = "camelCase")]
     Approval { account_id: String, approval_id: String },
+    /// Show new news items: the one item, or the list of its source or collection.
+    #[serde(rename_all = "camelCase")]
+    News {
+        account_id: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        item_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        collection_id: Option<String>,
+    },
 }
 
 #[derive(Deserialize)]
@@ -76,6 +87,16 @@ enum Reported {
     Approval {
         account_id: String,
         approval_id: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    News {
+        account_id: String,
+        #[serde(default)]
+        item_id: Option<String>,
+        #[serde(default)]
+        source_id: Option<String>,
+        #[serde(default)]
+        collection_id: Option<String>,
     },
 }
 
@@ -115,6 +136,25 @@ fn attach(file: SharedFile, attachments: &mut Vec<SharedAttachment>, too_big: &m
     }
 }
 
+/// A tapped news notification. Ids only: an intent can't carry anything else into the page.
+fn news(
+    account_id: String,
+    item_id: Option<String>,
+    source_id: Option<String>,
+    collection_id: Option<String>,
+) -> Result<LaunchAction> {
+    if account_id.is_empty() || account_id.len() > 255 || account_id.chars().any(char::is_control) {
+        return Err(Error::invalid("That isn't a mailbox."));
+    }
+    let id = |id: Option<String>| id.filter(|id| uwumail_core::jmap_news::is_id(id));
+    Ok(LaunchAction::News {
+        account_id,
+        item_id: id(item_id),
+        source_id: id(source_id),
+        collection_id: id(collection_id),
+    })
+}
+
 pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
     let action = match serde_json::from_value::<Reported>(payload)? {
         Reported::Mailto { url } => LaunchAction::Compose {
@@ -146,6 +186,9 @@ pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
         }
         Reported::Open { thread_id, message_id } => LaunchAction::Open { thread_id, message_id },
         Reported::Approval { account_id, approval_id } => LaunchAction::Approval { account_id, approval_id },
+        Reported::News { account_id, item_id, source_id, collection_id } => {
+            news(account_id, item_id, source_id, collection_id)?
+        }
     };
     *PENDING.lock().unwrap() = Some(action);
     if let Some(listener) = LISTENER.get() {
@@ -167,6 +210,20 @@ mod tests {
         let reported: Reported =
             serde_json::from_value(json!({ "kind": "approval", "accountId": "a1", "approvalId": "q17" })).unwrap();
         assert!(matches!(reported, Reported::Approval { ref approval_id, .. } if approval_id == "q17"));
+    }
+
+    #[test]
+    fn a_tapped_news_notification_opens_its_item_or_list() {
+        let reported: Reported =
+            serde_json::from_value(json!({ "kind": "news", "accountId": "a1", "sourceId": "ns4", "itemId": "../x" }))
+                .unwrap();
+        let Reported::News { account_id, item_id, source_id, collection_id } = reported else { panic!() };
+        let action = news(account_id, item_id, source_id, collection_id).unwrap();
+        assert_eq!(
+            serde_json::to_value(action).unwrap(),
+            json!({ "kind": "news", "accountId": "a1", "sourceId": "ns4" })
+        );
+        assert!(news(String::new(), None, Some("ns1".into()), None).is_err());
     }
 
     #[test]
