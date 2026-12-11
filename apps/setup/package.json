@@ -12,7 +12,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.11.1",
+    "@tauri-apps/api": "~2.12.5",
     "@uwusuite/design": "https://github.com/MinifyX/UwUSuite-Design/releases/download/v1.19.1/uwusuite-design-1.19.1.tgz",
     "clsx": "^2.1.1",
     "lucide-react": "^1.45.0",
@@ -22,7 +22,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/cli": "^2.11.4",
+    "@tauri-apps/cli": "~2.12.6",
     "@types/node": "^24.13.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

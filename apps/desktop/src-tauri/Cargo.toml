@@ -23,13 +23,13 @@ self-update = ["dep:minisign-verify", "dep:semver", "dep:tauri-plugin-updater", 
 store = []
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2.7", features = [] }
 
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
 sys-locale = "0.3"
-tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png"] }
+tauri = { version = "2.12", features = ["protocol-asset", "tray-icon", "image-png"] }
 tauri-plugin-opener = "2"
 tokio.workspace = true
 tracing.workspace = true
