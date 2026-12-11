@@ -100,6 +100,7 @@ import type {
   Shipment,
   ReportAccount,
   ReportOverview,
+  SenderGroup,
   ShipmentAccount,
   ShipmentInput,
   ShipmentPatch,
@@ -422,6 +423,15 @@ export interface Backend {
   reportOverview(days: number): Promise<ReportOverview>;
   /** Desktop: the report summary as a notification; false when quiet hours hold it back (or on a phone). */
   showReportDigest(title: string, body: string): Promise<boolean>;
+  /** The sender groups in their order, with their rules and unread mail. */
+  senderGroups(): Promise<SenderGroup[]>;
+  /** Creates (empty id) or changes a group, rules included; a sender in another group moves here. */
+  saveSenderGroup(group: SenderGroup): Promise<SenderGroup>;
+  /** Its senders' mail is back in the inboxes. */
+  deleteSenderGroup(id: string): Promise<void>;
+  /** Puts an address or `@domain` in a group, out of any other one. */
+  addGroupRule(groupId: string, rule: string): Promise<void>;
+  removeGroupRule(groupId: string, rule: string): Promise<void>;
   shipments(hidden?: boolean): Promise<Shipment[]>;
   /** Adds one by hand; returns its id. */
   createShipment(input: ShipmentInput): Promise<string>;

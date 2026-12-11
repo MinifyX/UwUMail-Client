@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { Button, EmptyState, Icon, IconButton, ICONS, Menu as PopupMenu, type MenuItem, Pill } from "@uwusuite/design";
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
-import type { LabelRef, ListFilter, ThreadSummary } from "@/backend/types";
+import type { Address, LabelRef, ListFilter, ThreadSummary } from "@/backend/types";
 import type { SceneName } from "@/components/nyu/scenes";
 import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
@@ -28,6 +28,7 @@ import { useWorkspaceName } from "../workspaces/workspaces";
 import { codeFor } from "../verification/format";
 import { useVerificationCodes } from "../verification/useVerificationCodes";
 import { ApprovalsBanner } from "../approvals/ApprovalsBanner";
+import { removeFromGroup, useGroupDialog, useSenderGroups } from "../groups/useSenderGroups";
 import { ReportsBanner } from "../reports/ReportsBanner";
 import { VacationBanner } from "./VacationBanner";
 import { VerificationCodeBar } from "../verification/VerificationCodeBar";
@@ -134,13 +135,35 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
     setChecked([]);
     void action(ids);
   };
+  const { data: groups = [] } = useSenderGroups();
+  const shownGroup = view.kind === "group" ? groups.find((group) => group.id === view.groupId) : undefined;
   // A right-click on a row: its actions, for the ticked rows when it is one of them.
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; threadIds: string[] } | null>(null);
   const rowMenuItems = (threadIds: string[]): MenuItem[] => {
     const rows = threads.filter((thread) => threadIds.includes(thread.id));
     const unread = rows.some((thread) => thread.unreadCount > 0);
     const done = () => setChecked([]);
+    const senders = sendersOf(rows, accounts);
     return [
+      ...(senders.length === 0
+        ? []
+        : shownGroup
+          ? [
+              {
+                label: t("groups.takeOut"),
+                onSelect: () =>
+                  void removeFromGroup(
+                    shownGroup,
+                    senders.map((sender) => sender.email),
+                  ).then(done),
+              },
+            ]
+          : [
+              {
+                label: t("groups.assign.action"),
+                onSelect: () => useGroupDialog.getState().open({ kind: "assign", senders }),
+              },
+            ]),
       ...(labelEntries.length > 0 || labelsLoaded
         ? [{ label: t("labels.pick"), onSelect: () => useUi.getState().openLabeling({ threadIds }) }]
         : []),
@@ -373,6 +396,19 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
           </div>
         )}
 
+        {shownGroup && (
+          <p className="text-[12.5px] text-muted">
+            {t("groups.hint", { count: shownGroup.rules.length })}
+            {" · "}
+            <button
+              type="button"
+              className="font-semibold text-pink-ink hover:underline"
+              onClick={() => openSettings("groups")}
+            >
+              {t("groups.manage")}
+            </button>
+          </p>
+        )}
         <ApprovalsBanner className="mt-2" />
         <ReportsBanner className="mt-2" />
         <VacationBanner className="mt-2" />
@@ -472,4 +508,15 @@ function SectionHeading({ entry, count }: { entry: LabelEntry | null; count: num
       <span className="font-semibold tracking-normal text-faint">{count}</span>
     </h2>
   );
+}
+
+/** Who wrote the conversations: the first other person in each, once each. */
+export function sendersOf(rows: ThreadSummary[], accounts: { email: string }[]): Address[] {
+  const mine = new Set(accounts.map((account) => account.email.toLowerCase()));
+  const found = new Map<string, Address>();
+  for (const row of rows) {
+    const sender = row.participants.find((p) => !mine.has(p.email.toLowerCase()));
+    if (sender?.email && !found.has(sender.email.toLowerCase())) found.set(sender.email.toLowerCase(), sender);
+  }
+  return [...found.values()];
 }

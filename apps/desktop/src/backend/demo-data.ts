@@ -609,6 +609,70 @@ SAMPLE_THREADS.push(
   },
 );
 
+// System mail for the demo's sender group "Systems" (see DemoBackend.senderGroupList): it waits
+// in the group's view instead of the studio's inbox.
+const monitoring: Address = { name: "Monitoring", email: "alerts@monitoring.example" };
+const nas: Address = { name: "Studio-NAS", email: "nas@storage.example" };
+SAMPLE_THREADS.push(
+  {
+    account: "studio",
+    subject: p("PROBLEM: Webserver antwortet langsam", "PROBLEM: Web server responding slowly"),
+    messages: [
+      {
+        from: monitoring,
+        minutesAgo: 40,
+        body: p(
+          "Trigger: Antwortzeit > 2 s auf web-01\nSchwere: Warnung\nSeit: 10 Minuten",
+          "Trigger: response time > 2 s on web-01\nSeverity: warning\nSince: 10 minutes",
+        ),
+      },
+    ],
+  },
+  {
+    account: "studio",
+    subject: p("OK: Webserver antwortet wieder normal", "OK: Web server back to normal"),
+    messages: [
+      {
+        from: monitoring,
+        minutesAgo: 22,
+        body: p(
+          "Trigger aufgelöst: Antwortzeit auf web-01 normal.",
+          "Trigger resolved: response time on web-01 is normal.",
+        ),
+      },
+    ],
+  },
+  {
+    account: "studio",
+    subject: p("Datensicherung erfolgreich abgeschlossen", "Backup task completed"),
+    messages: [
+      {
+        from: nas,
+        minutesAgo: 380,
+        seen: true,
+        body: p(
+          "Die Sicherungsaufgabe „Projekte“ wurde erfolgreich abgeschlossen (412 GB, 1 h 12 min).",
+          'The backup task "Projects" completed successfully (412 GB, 1 h 12 min).',
+        ),
+      },
+    ],
+  },
+  {
+    account: "studio",
+    subject: p("Festplatte 3 meldet fehlerhafte Sektoren", "Drive 3 reports bad sectors"),
+    messages: [
+      {
+        from: nas,
+        minutesAgo: 1_200,
+        body: p(
+          "Auf Festplatte 3 wurden 8 fehlerhafte Sektoren gefunden. Bitte den Zustand des Speicherpools prüfen.",
+          "Drive 3 found 8 bad sectors. Please check the health of the storage pool.",
+        ),
+      },
+    ],
+  },
+);
+
 export const DEMO_ACCOUNTS: Account[] = [
   {
     id: "acc-private",

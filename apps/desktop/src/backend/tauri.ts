@@ -116,6 +116,7 @@ import type {
   Shipment,
   ReportAccount,
   ReportOverview,
+  SenderGroup,
   ShipmentAccount,
   ShipmentInput,
   ShipmentPatch,
@@ -716,6 +717,26 @@ export class TauriBackend implements Backend {
 
   showReportDigest(title: string, body: string) {
     return call<boolean>("show_report_digest", { title, body });
+  }
+
+  senderGroups() {
+    return call<SenderGroup[]>("sender_groups");
+  }
+
+  saveSenderGroup(group: SenderGroup) {
+    return call<SenderGroup>("save_sender_group", { group });
+  }
+
+  deleteSenderGroup(id: string) {
+    return call<void>("delete_sender_group", { id });
+  }
+
+  addGroupRule(groupId: string, rule: string) {
+    return call<void>("add_group_rule", { groupId, rule });
+  }
+
+  removeGroupRule(groupId: string, rule: string) {
+    return call<void>("remove_group_rule", { groupId, rule });
   }
 
   createShipment({ accountId, carrier, number, title }: ShipmentInput) {

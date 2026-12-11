@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { Button, Icon, IconButton, type IconProps, ICONS, Segmented, Select, Toggle, Wordmark } from "@uwusuite/design";
 import { AssistantSettings } from "../assist/settings/AssistantSettings";
+import { GroupsSettings } from "../groups/GroupsSettings";
 import { LabelsSettings } from "../labels/LabelsSettings";
 import { useAssistScopes } from "../assist/useAssist";
 import { lazy, Suspense, useState } from "react";
@@ -69,6 +70,7 @@ const SECTIONS: { id: SettingsSection; icon: IconProps["icon"]; phoneOnly?: bool
   { id: "rules", icon: ICONS.rules },
   { id: "masked", icon: ICONS.maskedAddress },
   { id: "labels", icon: ICONS.labels },
+  { id: "groups", icon: ICONS.collection },
   { id: "assistant", icon: ICONS.ai },
   { id: "security", icon: ICONS.locked, phoneOnly: true },
   { id: "accounts", icon: ICONS.account },
@@ -798,6 +800,7 @@ export function SettingsSectionBody({ section }: { section: SettingsSection }) {
         </Suspense>
       )}
       {section === "labels" && <LabelsSettings />}
+      {section === "groups" && <GroupsSettings />}
       {section === "assistant" && <AssistantSettings />}
       {section === "security" && <Security />}
       {section === "accounts" && <Accounts />}

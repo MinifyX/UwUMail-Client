@@ -11,6 +11,8 @@ import { useUi } from "@/state/ui";
 import { LabelDot, labelView } from "../labels/LabelNav";
 import { useLabelCounts, useLabelDirectory } from "../labels/useLabels";
 import { buildFolderTree, countsUnread, type FolderNode } from "../mail/folderTree";
+import { useSenderGroups } from "../groups/useSenderGroups";
+import { groupIcon } from "@/lib/senderGroups";
 import { folderIcon, folderLabel, UNIFIED_ICONS } from "../mail/view";
 import { WorkspaceSwitch } from "../workspaces/WorkspaceSwitch";
 
@@ -44,6 +46,7 @@ export function MobileMailboxes({
   const { entries } = useLabelDirectory();
   const { data: labelCounts = [] } = useLabelCounts(entries);
   const setAddAccountOpen = useUi((s) => s.setAddAccountOpen);
+  const { data: groups = [] } = useSenderGroups();
 
   const folders = allFolders.filter((f) => accounts.some((account) => account.id === f.accountId));
   const unreadInboxes = folders
@@ -71,6 +74,21 @@ export function MobileMailboxes({
             />
           ))}
         </ListSection>
+
+        {groups.length > 0 && (
+          <ListSection header={t("groups.title")}>
+            {groups.map((group) => (
+              <ListRow
+                key={group.id}
+                icon={groupIcon(group.icon)}
+                iconTone="pink"
+                title={group.name}
+                trailing={count(group.unread)}
+                onClick={() => onOpen({ kind: "group", groupId: group.id })}
+              />
+            ))}
+          </ListSection>
+        )}
 
         {favorites.length > 0 && (
           <ListSection header={t("nav.favorites")}>

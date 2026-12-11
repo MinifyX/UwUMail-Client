@@ -84,6 +84,7 @@ export type SettingsSection =
   | "signaturesAway"
   | "rules"
   | "labels"
+  | "groups"
   | "assistant"
   | "security"
   | "accounts"

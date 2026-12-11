@@ -4,6 +4,7 @@ import { useT } from "@/i18n";
 import { useAccounts, useFolders } from "@/lib/queries";
 import { isSnoozedFolder } from "@/lib/snooze";
 import { useSettings } from "@/state/settings";
+import { useSenderGroups } from "../groups/useSenderGroups";
 import { useLabelDirectory } from "../labels/useLabels";
 import { useWorkspaceName } from "../workspaces/workspaces";
 
@@ -39,6 +40,7 @@ export function sameView(a: MailboxView, b: MailboxView): boolean {
   if (a.kind === "unified" && b.kind === "unified") return a.role === b.role;
   if (a.kind === "folder" && b.kind === "folder") return a.folderId === b.folderId;
   if (a.kind === "label" && b.kind === "label") return a.scope === b.scope && a.labelId === b.labelId;
+  if (a.kind === "group" && b.kind === "group") return a.groupId === b.groupId;
   return false;
 }
 
@@ -65,6 +67,7 @@ export function useViewInfo(view: MailboxView): ViewInfo {
   const activeWorkspace = useSettings((s) => s.activeWorkspace);
   const workspaceName = useWorkspaceName();
   const { entries: labels } = useLabelDirectory();
+  const { data: groups = [] } = useSenderGroups();
 
   if (view.kind === "unified") {
     const title = view.role === "inbox" ? t("nav.inbox") : t(`nav.${view.role}`);
@@ -84,6 +87,17 @@ export function useViewInfo(view: MailboxView): ViewInfo {
     return {
       title: entry?.label.name ?? t("labels.title"),
       subtitle: scopeAccount ? scopeAccount.email : t("labels.allFolders"),
+      isInbox: false,
+      isDrafts: false,
+      isTrash: false,
+      isJunk: false,
+      isSnoozed: false,
+    };
+  }
+  if (view.kind === "group") {
+    return {
+      title: groups.find((group) => group.id === view.groupId)?.name ?? t("groups.title"),
+      subtitle: t("groups.kind"),
       isInbox: false,
       isDrafts: false,
       isTrash: false,

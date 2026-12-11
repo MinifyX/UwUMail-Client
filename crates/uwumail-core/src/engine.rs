@@ -218,6 +218,7 @@ mod calendar_ops;
 mod cloud_ops;
 mod contacts_ops;
 mod folder_ops;
+mod group_ops;
 mod invite_ops;
 mod login_ops;
 mod mcp_ops;
@@ -829,7 +830,7 @@ impl Engine {
                 MailboxView::Folder { account_id, folder_id } if *account_id == account.id => Some(folder_id.clone()),
                 MailboxView::Folder { .. } => continue,
                 MailboxView::Label { account_ids, .. } if !account_ids.contains(&account.id) => continue,
-                MailboxView::Unified { .. } | MailboxView::Label { .. } => None,
+                MailboxView::Unified { .. } | MailboxView::Label { .. } | MailboxView::Group { .. } => None,
             };
             let result = if account.protocol == Protocol::Jmap {
                 self.search_jmap(&account.id, text, folder_view.as_deref()).await
@@ -1167,14 +1168,7 @@ impl Engine {
     /// Blocks an address or `@domain`. For an account on a UwUMail server the server keeps the entry, so it
     /// holds while the app is closed and on every device; otherwise this app does.
     pub async fn block_sender(&self, entry: &str, account_id: Option<&str>) -> Result<BlockedSender> {
-        let entry = entry.trim().to_lowercase();
-        let valid = match entry.strip_prefix('@') {
-            Some(domain) => domain.contains('.') && matches!(url::Host::parse(domain), Ok(url::Host::Domain(_))),
-            None => entry.parse::<lettre::Address>().is_ok(),
-        };
-        if !valid {
-            return Err(Error::invalid(format!("\"{entry}\" isn't an address or @domain.")));
-        }
+        let entry = sender_entry(entry)?;
         if let Some(account_id) = account_id
             && self.inner.store.account(account_id)?.protocol == Protocol::Jmap
         {
@@ -1824,6 +1818,19 @@ enum MoveTarget {
     Folder(String),
 }
 
+/// An address or `@domain` as blocked senders and sender groups keep it: trimmed, lowercase.
+pub(crate) fn sender_entry(entry: &str) -> Result<String> {
+    let entry = entry.trim().to_lowercase();
+    let valid = match entry.strip_prefix('@') {
+        Some(domain) => domain.contains('.') && matches!(url::Host::parse(domain), Ok(url::Host::Domain(_))),
+        None => entry.parse::<lettre::Address>().is_ok(),
+    };
+    if !valid {
+        return Err(Error::invalid(format!("\"{entry}\" isn't an address or @domain.")));
+    }
+    Ok(entry)
+}
+
 /// Whether mail from `email` is blocked by an address or `@domain` entry (subdomains included).
 pub fn is_blocked(entries: &[String], email: &str) -> bool {
     let email = email.trim().to_lowercase();
@@ -2317,7 +2324,7 @@ impl Inner {
                 self.queue_auto_labels(account_id, &ids);
             }
             let unseen: Vec<String> = self
-                .without_reports(account_id, arrived)
+                .without_hidden(account_id, arrived)
                 .into_iter()
                 .filter(|m| !m.flags.seen && result.had_messages)
                 .map(|m| m.id)
@@ -2415,7 +2422,7 @@ impl Inner {
                 self.queue_auto_labels(&folder.account_id, &ids);
             }
             let unseen: Vec<String> = self
-                .without_reports(&folder.account_id, arrived)
+                .without_hidden(&folder.account_id, arrived)
                 .into_iter()
                 .filter(|m| !m.flags.seen && result.had_messages)
                 .map(|m| m.id)

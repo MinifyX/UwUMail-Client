@@ -34,6 +34,7 @@ import { ThreadList } from "../mail/ThreadList";
 import { ThreadReader } from "../mail/ThreadReader";
 import { SettingsDialog } from "../settings/SettingsDialog";
 import { SectionRail } from "./SectionRail";
+import { GroupDialog } from "../groups/GroupDialog";
 import { useWorkspaceGuard } from "../workspaces/workspaces";
 import { buildCommands } from "./commands";
 import { CommandPalette } from "./CommandPalette";
@@ -341,6 +342,7 @@ export function MailShell() {
       <MoveDialog />
       <SnoozeDialog />
       <LabelPicker />
+      <GroupDialog />
       <ApprovalsDialog />
     </div>
   );

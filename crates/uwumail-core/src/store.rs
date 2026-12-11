@@ -13,6 +13,7 @@ use crate::model::*;
 use crate::search_query::SearchQuery;
 
 mod assist;
+mod groups;
 mod invites;
 mod reports;
 mod send_later;
@@ -232,6 +233,7 @@ WHERE lower(name) = lower(substr(email, instr(email, '@') + 1));
 "#,
     shipments::MIGRATION,
     reports::MIGRATION,
+    groups::MIGRATION,
 ];
 
 /// What this device remembers about one calendar.
@@ -788,14 +790,16 @@ impl Store {
 
     pub fn folders(&self, account_id: Option<&str>) -> Result<Vec<Folder>> {
         let conn = self.conn();
-        // Report mails collected in the report overview don't count: nobody sees them in the list.
+        // Report mails collected in the report overview and grouped senders' inbox mail don't
+        // count: nobody sees them in the list.
         let mut stmt = conn.prepare(&format!(
             "SELECT f.id, f.account_id, f.name, f.path, f.role, f.delimiter, f.selectable,
                     COUNT(m.id) AS total, COALESCE(SUM(m.seen = 0), 0) AS unread, f.parent_ref
-             FROM folders f LEFT JOIN messages m ON m.folder_id = f.id AND {}
+             FROM folders f LEFT JOIN messages m ON m.folder_id = f.id AND {} AND {}
              WHERE ?1 IS NULL OR f.account_id = ?1
              GROUP BY f.id ORDER BY f.path",
-            reports::hidden_clause()
+            reports::hidden_clause(),
+            groups::hidden_clause()
         ))?;
         let rows = stmt.query_map([account_id], |row| {
             Ok(FolderRow {
@@ -1564,6 +1568,10 @@ impl Store {
                 "COALESCE(f.role, '') NOT IN ('trash', 'junk') AND {}",
                 Self::label_clause(&LabelRef { keyword: keyword.clone(), account_ids: account_ids.clone() }, values)
             ),
+            MailboxView::Group { group_id } => {
+                values.push(Value::Text(group_id.clone()));
+                groups::view_clause(&format!("?{}", values.len()))
+            }
         }
     }
 
@@ -1659,11 +1667,19 @@ impl Store {
                     Some(ids) => clauses.push(format!("m.account_id IN ({})", Self::placeholders(ids, &mut values))),
                     None => {}
                 }
+                if groups::hides_groups(view) {
+                    clauses.push(groups::hidden_clause());
+                }
                 clauses.join(" AND ")
             }
+            // Grouped inbox mail stays unread: the person reads it in the group's view.
             MarkReadScope::Account { account_id } => {
                 values.push(Value::Text(account_id.clone()));
-                format!("m.account_id = ?{} AND COALESCE(f.role, '') NOT IN ('trash', 'junk')", values.len())
+                format!(
+                    "m.account_id = ?{} AND COALESCE(f.role, '') NOT IN ('trash', 'junk') AND {}",
+                    values.len(),
+                    groups::hidden_clause()
+                )
             }
         };
         let sql = format!(
@@ -1732,8 +1748,8 @@ impl Store {
             Some([]) => return nothing(),
             Some(ids) => {
                 clauses.push(format!("m.id IN ({})", Self::placeholders(ids, &mut values)));
-                // Server search results of a label's view stay within that label.
-                if matches!(query.view, MailboxView::Label { .. }) {
+                // Server search results of a label's or group's view stay within it.
+                if matches!(query.view, MailboxView::Label { .. } | MailboxView::Group { .. }) {
                     clauses.push(Self::view_clause(&query.view, &mut values));
                 }
             }
@@ -1755,6 +1771,9 @@ impl Store {
         }
         if !query.show_reports {
             clauses.push(reports::hidden_clause());
+        }
+        if groups::hides_groups(&query.view) {
+            clauses.push(groups::hidden_clause());
         }
         let search = SearchQuery::parse(query.search.as_deref().unwrap_or_default());
         Self::search_clauses(&search, &chrono::Local, only.is_none(), &mut clauses, &mut values);
@@ -2692,6 +2711,111 @@ mod tests {
         let left: i64 = store.conn().query_row("SELECT COUNT(*) FROM report_data", [], |row| row.get(0)).unwrap();
         assert_eq!(left, 0);
         assert!(!store.reports_separate(&account).unwrap());
+    }
+
+    #[test]
+    fn grouped_senders_leave_the_inbox_for_their_groups_view() {
+        let (store, account, inbox, sent) = store_with_account();
+        let archive = folder(&store, "Archive", Some(FolderRole::Archive), ".");
+        let trash = folder(&store, "Trash", Some(FolderRole::Trash), ".");
+        let date = "Wed, 02 Dec 2026 11:00:00 +0000";
+        let mails = [
+            (&inbox, "alerts@monitoring.example"),
+            (&inbox, "nas@eu.storage.example"),
+            (&inbox, "ALERTS@Monitoring.example"),
+            (&inbox, "leni@evil-storage.example"),
+            (&inbox, "support@storage.example.org"),
+            (&inbox, "tom@other.example"),
+            (&archive, "alerts@monitoring.example"),
+            (&trash, "alerts@monitoring.example"),
+            (&sent, "nas@storage.example"),
+        ];
+        for (uid, (folder, from)) in mails.iter().enumerate() {
+            insert(&store, folder, uid as u32 + 1, &raw(&format!("g{uid}@x"), "Status", from, None, "Hi", date));
+        }
+        let group = SenderGroup {
+            id: String::new(),
+            name: "Systeme".into(),
+            icon: "server".into(),
+            rules: vec!["alerts@monitoring.example".into(), "@storage.example".into()],
+            unread: 0,
+        };
+        let id = store.save_sender_group(&group, 1).unwrap();
+        let listed = |view: MailboxView| {
+            let query = ThreadQuery {
+                view,
+                filter: ListFilter::All,
+                search: None,
+                conversations: false,
+                account_ids: None,
+                cursor: None,
+                limit: 100,
+                labels: Vec::new(),
+                include_folder_ids: Vec::new(),
+                show_reports: false,
+            };
+            let mut senders: Vec<String> = store
+                .list_threads(&query)
+                .unwrap()
+                .threads
+                .iter()
+                .map(|t| t.participants[0].email.to_lowercase())
+                .collect();
+            senders.sort();
+            senders
+        };
+        let inbox_view = MailboxView::Folder { account_id: account.clone(), folder_id: inbox.clone() };
+        // The inbox keeps the look-alikes: another domain that merely ends the same, or goes on.
+        assert_eq!(
+            listed(inbox_view.clone()),
+            ["leni@evil-storage.example", "support@storage.example.org", "tom@other.example"]
+        );
+        assert_eq!(listed(MailboxView::Unified { role: UnifiedRole::Unread }).len(), 3);
+        // The group: the address in any case, the domain with its subdomains, also archived;
+        // not trash or sent.
+        assert_eq!(
+            listed(MailboxView::Group { group_id: id.clone() }),
+            [
+                "alerts@monitoring.example",
+                "alerts@monitoring.example",
+                "alerts@monitoring.example",
+                "nas@eu.storage.example"
+            ]
+        );
+        // Other folders keep theirs.
+        assert_eq!(listed(MailboxView::Folder { account_id: account.clone(), folder_id: archive.clone() }).len(), 1);
+
+        let counts = |folder: &str| {
+            let f = store.folders(Some(&account)).unwrap().into_iter().find(|f| f.id == folder).unwrap();
+            (f.total, f.unread)
+        };
+        assert_eq!(counts(&inbox), (3, 3));
+        assert_eq!(counts(&archive), (1, 1));
+        assert_eq!(store.sender_groups().unwrap()[0].unread, 4);
+        let scope = MarkReadScope::View { view: inbox_view, account_ids: None, include_folder_ids: Vec::new() };
+        assert_eq!(store.unread_ids(&scope).unwrap().len(), 3);
+        let group_scope = MarkReadScope::View {
+            view: MailboxView::Group { group_id: id.clone() },
+            account_ids: None,
+            include_folder_ids: Vec::new(),
+        };
+        assert_eq!(store.unread_ids(&group_scope).unwrap().len(), 4);
+
+        // A rule moves between groups; without rules or the group, the mail is back.
+        let other = store
+            .save_sender_group(&SenderGroup { name: "NAS".into(), rules: Vec::new(), ..group.clone() }, 2)
+            .unwrap();
+        store.add_group_rule(&other, "@storage.example").unwrap();
+        let groups = store.sender_groups().unwrap();
+        assert_eq!(groups[0].rules, ["alerts@monitoring.example"]);
+        assert_eq!((groups[1].rules.len(), groups[1].unread), (1, 1));
+        store.remove_group_rule(&other, "@storage.example").unwrap();
+        assert_eq!(counts(&inbox), (4, 4));
+        store.delete_sender_group(&id).unwrap();
+        assert_eq!(counts(&inbox), (6, 6));
+        let left: i64 =
+            store.conn().query_row("SELECT COUNT(*) FROM sender_group_rules", [], |row| row.get(0)).unwrap();
+        assert_eq!(left, 0);
     }
 
     #[test]

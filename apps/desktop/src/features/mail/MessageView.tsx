@@ -30,6 +30,8 @@ import { useInlineImages } from "./useInlineImages";
 import { nativeMobile } from "@/backend/mobile";
 import { backend } from "@/backend/backend";
 import { blockSender } from "./selection";
+import { removeFromGroup, useGroupDialog, useSenderGroups } from "../groups/useSenderGroups";
+import { groupOf } from "@/lib/senderGroups";
 import { UnsubscribeButton } from "./Unsubscribe";
 import {
   buildPrintDocument,
@@ -458,6 +460,8 @@ function MessageMenu({ message, accounts, onPrint }: { message: Message; account
   const refresh = () => client.invalidateQueries();
   // Every mailbox here is the person's own: the assistant may read all of it.
   const assistItems = useMessageAssistItems(message, true, own);
+  const { data: groups = [] } = useSenderGroups();
+  const grouped = email ? groupOf(groups, email) : null;
   const block = (entry: string) => {
     useUi.getState().selectThread(null);
     void blockSender(entry, message.accountId, [message.id], refresh);
@@ -497,6 +501,23 @@ function MessageMenu({ message, accounts, onPrint }: { message: Message; account
                   },
                 ]
               : []),
+          ...(!email
+            ? []
+            : grouped
+              ? [
+                  {
+                    icon: ICONS.collection,
+                    label: t("groups.takeOutOf", { name: grouped.group.name }),
+                    onSelect: () => void removeFromGroup(grouped.group, [email]),
+                  },
+                ]
+              : [
+                  {
+                    icon: ICONS.collection,
+                    label: t("groups.assign.action"),
+                    onSelect: () => useGroupDialog.getState().open({ kind: "assign", senders: [message.from] }),
+                  },
+                ]),
           { icon: ICONS.block, label: t("reader.blockSender", { email }), onSelect: () => block(email) },
           ...(domain
             ? [
