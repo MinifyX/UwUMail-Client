@@ -421,6 +421,7 @@ mod tests {
             attachments: vec![],
             unsubscribe: None,
             keywords: vec![],
+            picture_address: None,
         };
         let mail = MailText::from_raw(&message, &raw, MAX_MAIL_CHARS);
         assert!(mail.text.contains("Bericht über den Umzug"), "{}", mail.text);
@@ -460,6 +461,7 @@ mod tests {
             attachments: vec![],
             unsubscribe: None,
             keywords: vec![],
+            picture_address: None,
         };
         let prompt = MailText::from_stored(&message, MAX_MAIL_CHARS).for_prompt(true);
         assert!(!prompt.contains("</mail>"), "{prompt}");
@@ -492,6 +494,7 @@ mod tests {
             attachments: vec![],
             unsubscribe: None,
             keywords: vec![],
+            picture_address: None,
         };
         let raw_with = |results: &str| {
             format!(

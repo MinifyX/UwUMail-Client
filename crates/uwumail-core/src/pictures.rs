@@ -238,6 +238,56 @@ pub fn picture_domain(email: &str) -> Option<String> {
     (!FREEMAIL.contains(&domain.as_str())).then_some(domain)
 }
 
+/// Services shops and newsletters send through: their address says nothing about whose mail it is.
+const SENDING_SERVICES: &[&str] = &[
+    "activecampaign.com",
+    "amazonses.com",
+    "brevo.com",
+    "ccsend.com",
+    "createsend.com",
+    "getresponse.com",
+    "hubspotemail.net",
+    "klaviyomail.com",
+    "mailchimpapp.net",
+    "mailerlite.com",
+    "mailgun.net",
+    "mailgun.org",
+    "mailjet.com",
+    "mandrillapp.com",
+    "mcdlv.net",
+    "mcsv.net",
+    "mlsend.com",
+    "mtasv.net",
+    "postmarkapp.com",
+    "rsgsv.net",
+    "sendcloud.com",
+    "sendcloud.sc",
+    "sendgrid.net",
+    "sendinblue.com",
+    "shopifyemail.com",
+    "sparkpostmail.com",
+];
+
+/// The address whose picture stands for a mail from a sending service: its Reply-To at the shop's
+/// own domain, e.g. `call@fainz.de` for "fainz® Shop" <store+1@g.shopifyemail.com>. Only when the
+/// sender's name carries that domain's name, so a Reply-To alone can't borrow another brand's logo.
+/// `None` for everything else, which keeps the sender's own address.
+pub fn brand_address(from: &crate::model::Address, reply_to: &[crate::model::Address]) -> Option<String> {
+    if !picture_domain(&from.email).is_some_and(|domain| SENDING_SERVICES.contains(&domain.as_str())) {
+        return None;
+    }
+    let name: String =
+        from.name.as_deref()?.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect();
+    reply_to.iter().find_map(|address| {
+        let domain = picture_domain(&address.email)?;
+        let suffix = psl::suffix(domain.as_bytes())?;
+        let label = domain.strip_suffix(std::str::from_utf8(suffix.as_bytes()).ok()?)?.trim_end_matches('.');
+        let label = label.replace('-', "");
+        let brand = label.len() >= 3 && name.contains(&label) && !SENDING_SERVICES.contains(&domain.as_str());
+        brand.then(|| picture_address(&address.email)).flatten()
+    })
+}
+
 /// Pictures only come from public websites: a web page or logo record must not make UwUMail
 /// call `localhost`, an IP address or a name that only exists in the local network.
 pub fn is_public_web_url(url: &Url) -> bool {
@@ -900,6 +950,32 @@ mod tests {
         assert_eq!(picture_domain("noreply@em.mail.shop.example.co.uk").as_deref(), Some("example.co.uk"));
         assert_eq!(picture_domain("Hallo@Bright-Labs.DE").as_deref(), Some("bright-labs.de"));
         assert_eq!(picture_domain("info@müller.de").as_deref(), Some("xn--mller-kva.de"));
+    }
+
+    #[test]
+    fn shop_mail_from_sending_services_takes_the_shop_address() {
+        use crate::model::Address;
+        let at = |name: &str, email: &str| Address { name: Some(name.into()), email: email.into() };
+        let shop = [at("Example® Shop", "call@example.com")];
+        assert_eq!(
+            brand_address(&at("Example® Shop", "store+53334442142@g.shopifyemail.com"), &shop).as_deref(),
+            Some("call@example.com")
+        );
+        assert_eq!(
+            brand_address(&at("example®", "no-reply@sendcloud.com"), &shop).as_deref(),
+            Some("call@example.com")
+        );
+        assert_eq!(
+            brand_address(&at("EXAMPLE", "x@sendgrid.net"), &[at("", "Help@Shop.Example.ORG")]).as_deref(),
+            Some("help@shop.example.org")
+        );
+        // A Reply-To whose name the sender doesn't carry, a mail provider, another service, no name.
+        assert_eq!(brand_address(&at("Cheap Deals", "x@sendgrid.net"), &[at("", "help@example.net")]), None);
+        assert_eq!(brand_address(&at("gmail fan", "x@sendgrid.net"), &[at("", "me@gmail.com")]), None);
+        assert_eq!(brand_address(&at("Sendcloud", "x@sendcloud.com"), &[at("", "a@sendcloud.com")]), None);
+        assert_eq!(brand_address(&Address { name: None, email: "x@mcsv.net".into() }, &shop), None);
+        // Not from a sending service: the sender's own address stays.
+        assert_eq!(brand_address(&at("Example", "shop@example.net"), &shop), None);
     }
 
     #[test]
