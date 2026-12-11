@@ -151,7 +151,8 @@ export function ThreadRow({
         <Avatar
           address={lead}
           pictureAddress={thread.pictureAddresses?.[lead.email.toLowerCase()]}
-          size={compact ? "sm" : variant === "pro" ? "list" : "md"} />
+          size={compact ? "sm" : variant === "pro" ? "list" : "md"}
+        />
         {checked && (
           <span className="absolute inset-0 grid place-items-center rounded-full bg-pink-solid text-on-pink">
             <Icon icon={ICONS.done} />
