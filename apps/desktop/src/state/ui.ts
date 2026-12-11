@@ -84,6 +84,7 @@ export type SettingsSection =
   | "signaturesAway"
   | "rules"
   | "labels"
+  | "groups"
   | "assistant"
   | "security"
   | "accounts"
@@ -92,6 +93,8 @@ export type SettingsSection =
   | "about";
 
 /** The two halves of the app. */
+export type AssignFilter = "open" | "mine" | "done";
+
 export type AppSection = "mail" | "calendar" | "contacts" | "shipments" | "reports";
 
 interface UiState {
@@ -123,6 +126,8 @@ interface UiState {
   snoozing: SnoozeRequest | null;
   /** The label chip the list is filtered by, if any. */
   labelFilter: LabelChoice | null;
+  /** In a shared mailbox: only open mail, mail assigned to me, or done mail. */
+  assignFilter: AssignFilter | null;
   labeling: LabelRequest | null;
   /** The approvals of AI assistants are open: the list, or one of them (`approvalFocus`). */
   approvalsOpen: boolean;
@@ -160,6 +165,7 @@ interface UiState {
   openSnooze: (request: SnoozeRequest) => void;
   closeSnooze: () => void;
   setLabelFilter: (choice: LabelChoice | null) => void;
+  setAssignFilter: (filter: AssignFilter | null) => void;
   openLabeling: (request: LabelRequest) => void;
   closeLabeling: () => void;
   /** Opens the approvals, at one of them when given. */
@@ -192,6 +198,7 @@ export const useUi = create<UiState>()((set, get) => ({
   moving: null,
   snoozing: null,
   labelFilter: null,
+  assignFilter: null,
   labeling: null,
   approvalsOpen: false,
   approvalFocus: null,
@@ -213,6 +220,7 @@ export const useUi = create<UiState>()((set, get) => ({
       showReports: false,
       selectedThreadId: null,
       labelFilter: null,
+      assignFilter: null,
       folderDrawerOpen: false,
       checkedThreadIds: [],
       selectionAnchor: null,
@@ -265,6 +273,14 @@ export const useUi = create<UiState>()((set, get) => ({
   setLabelFilter: (choice) =>
     set({
       labelFilter: choice,
+      selectedThreadId: null,
+      checkedThreadIds: [],
+      selectionAnchor: null,
+      selectionCursor: null,
+    }),
+  setAssignFilter: (filter) =>
+    set({
+      assignFilter: filter,
       selectedThreadId: null,
       checkedThreadIds: [],
       selectionAnchor: null,

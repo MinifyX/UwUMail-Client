@@ -1553,7 +1553,7 @@ impl Engine {
 
     /// Sets or takes off own keywords, on the servers and here. Changes the engine makes itself
     /// (auto-labels, deleting a label) go through this and teach nothing.
-    async fn apply_keywords(&self, message_ids: &[String], keywords: &HashMap<String, bool>) -> Result<()> {
+    pub(super) async fn apply_keywords(&self, message_ids: &[String], keywords: &HashMap<String, bool>) -> Result<()> {
         let keywords: Vec<(String, bool)> = keywords.iter().map(|(k, on)| (k.trim().to_lowercase(), *on)).collect();
         if keywords.is_empty() {
             return Ok(());

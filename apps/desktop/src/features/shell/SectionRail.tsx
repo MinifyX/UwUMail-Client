@@ -1,14 +1,18 @@
 import clsx from "clsx";
-import { Icon, IconButton, ICONS, NavIndicator, Tooltip } from "@uwusuite/design";
+import { Badge, Icon, IconButton, ICONS, Menu, NavIndicator, Tooltip } from "@uwusuite/design";
 import { Avatar } from "@/components/ui/Avatar";
 import { useT } from "@/i18n";
 import { accountLabel } from "@/lib/accountLabel";
 import { useFolders, useVisibleAccounts } from "@/lib/queries";
+import { groupIcon } from "@/lib/senderGroups";
 import { useUi } from "@/state/ui";
+import { openGroup, useSenderGroups } from "../groups/useSenderGroups";
 import { SECTIONS, useAvailableSections } from "./AppSwitch";
 
 /** At most this many mailboxes get their own avatar; the rest are in the sidebar. */
 const MAX_AVATARS = 4;
+/** At most this many sender groups get their own icon; the rest are in a menu. */
+const MAX_GROUPS = 5;
 
 /**
  * The column at the window's left edge, 64 px on the canvas: mail, calendar and contacts at the
@@ -26,6 +30,11 @@ export function SectionRail({ className }: { className?: string }) {
   const view = useUi((s) => s.view);
   const { accounts } = useVisibleAccounts();
   const { data: folders = [] } = useFolders();
+  const { data: groups = [] } = useSenderGroups();
+  // With one more than fits, the menu would hold a single group: that one gets its icon instead.
+  const railGroups = groups.length > MAX_GROUPS + 1 ? groups.slice(0, MAX_GROUPS) : groups;
+  const moreGroups = groups.slice(railGroups.length);
+  const activeGroup = section === "mail" && view.kind === "group" ? view.groupId : null;
 
   const openInbox = (accountId: string) => {
     const inbox = folders.find((f) => f.accountId === accountId && f.role === "inbox");
@@ -42,7 +51,8 @@ export function SectionRail({ className }: { className?: string }) {
       <NavIndicator />
       {SECTIONS.filter(({ id }) => available.includes(id)).map(({ id, icon }) => {
         const label = t(`nav.section.${id}`);
-        const active = section === id;
+        // A group is a view of the mail, but its own icon is the one that lights up.
+        const active = section === id && !(id === "mail" && activeGroup);
         return (
           <Tooltip key={id} content={label}>
             <button
@@ -50,7 +60,9 @@ export function SectionRail({ className }: { className?: string }) {
               aria-label={label}
               aria-current={active ? "page" : undefined}
               data-uwu-reveal-origin={id === "mail" ? "" : undefined}
-              onClick={() => setSection(id)}
+              onClick={() =>
+                id === "mail" && activeGroup ? setView({ kind: "unified", role: "inbox" }) : setSection(id)
+              }
               className={clsx(
                 "grid size-11 place-items-center rounded-[14px] transition-colors",
                 active ? "bg-pink-tint text-pink-ink" : "text-muted hover:bg-hairline hover:text-ink",
@@ -61,6 +73,50 @@ export function SectionRail({ className }: { className?: string }) {
           </Tooltip>
         );
       })}
+
+      {groups.length > 0 && <span className="my-1 h-px w-8 bg-line" aria-hidden />}
+      {railGroups.map((group) => {
+        const active = activeGroup === group.id;
+        const label = group.unread > 0 ? `${group.name} (${group.unread})` : group.name;
+        return (
+          <Tooltip key={group.id} content={label}>
+            <button
+              type="button"
+              aria-label={label}
+              aria-current={active ? "page" : undefined}
+              onClick={() => openGroup(group.id)}
+              className={clsx(
+                "relative grid size-11 place-items-center rounded-[14px] transition-colors",
+                active ? "bg-pink-tint text-pink-ink" : "text-muted hover:bg-hairline hover:text-ink",
+              )}
+            >
+              <Icon icon={groupIcon(group.icon)} size="lg" />
+              <Badge count={group.unread} className="absolute -top-0.5 -right-0.5" />
+            </button>
+          </Tooltip>
+        );
+      })}
+      {moreGroups.length > 0 && (
+        <Menu
+          side="below"
+          items={moreGroups.map((group) => ({
+            icon: groupIcon(group.icon),
+            label: group.unread > 0 ? `${group.name} (${group.unread})` : group.name,
+            onSelect: () => openGroup(group.id),
+          }))}
+          trigger={(menu) => (
+            <IconButton
+              icon={ICONS.more}
+              label={t("groups.more", { count: moreGroups.length })}
+              active={moreGroups.some((group) => group.id === activeGroup)}
+              onClick={menu.toggle}
+              aria-haspopup={menu["aria-haspopup"]}
+              aria-expanded={menu["aria-expanded"]}
+              aria-controls={menu["aria-controls"]}
+            />
+          )}
+        />
+      )}
 
       <span className="flex-1" />
 

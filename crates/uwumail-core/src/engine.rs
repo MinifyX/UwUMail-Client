@@ -167,6 +167,10 @@ struct Inner {
     shared_lock: AsyncMutex<()>,
     /// Where shared mailboxes are asked for; a local fake in tests.
     autodiscover_url: Mutex<String>,
+    /// Where Exchange answers EWS (Outlook categories); a local fake in tests.
+    ews_url: Mutex<String>,
+    /// When each Microsoft 365 mailbox's Outlook categories were last read.
+    categories_read: Mutex<HashMap<String, Instant>>,
     /// Whether accounts sync in the background; tests that must not reach any server switch it off.
     background_sync: std::sync::atomic::AtomicBool,
     /// The outbox task (undo send and send later, see `send_later_ops`).
@@ -212,12 +216,14 @@ macro_rules! with_session {
 
 mod account_ops;
 pub use account_ops::ServerAccountFeatures;
+mod assign_ops;
 mod assist_ops;
 mod birthday_ops;
 mod calendar_ops;
 mod cloud_ops;
 mod contacts_ops;
 mod folder_ops;
+mod group_ops;
 mod invite_ops;
 mod login_ops;
 mod mcp_ops;
@@ -289,6 +295,8 @@ impl Engine {
                 cloud: cloud_ops::CloudState::default(),
                 shared_lock: AsyncMutex::new(()),
                 autodiscover_url: Mutex::new(crate::shared::AUTODISCOVER_URL.to_string()),
+                ews_url: Mutex::new(crate::vacation::EWS_URL.to_string()),
+                categories_read: Mutex::default(),
                 background_sync: std::sync::atomic::AtomicBool::new(true),
                 send_later: Default::default(),
                 shipments_checked: Mutex::default(),
@@ -829,7 +837,7 @@ impl Engine {
                 MailboxView::Folder { account_id, folder_id } if *account_id == account.id => Some(folder_id.clone()),
                 MailboxView::Folder { .. } => continue,
                 MailboxView::Label { account_ids, .. } if !account_ids.contains(&account.id) => continue,
-                MailboxView::Unified { .. } | MailboxView::Label { .. } => None,
+                MailboxView::Unified { .. } | MailboxView::Label { .. } | MailboxView::Group { .. } => None,
             };
             let result = if account.protocol == Protocol::Jmap {
                 self.search_jmap(&account.id, text, folder_view.as_deref()).await
@@ -1167,14 +1175,7 @@ impl Engine {
     /// Blocks an address or `@domain`. For an account on a UwUMail server the server keeps the entry, so it
     /// holds while the app is closed and on every device; otherwise this app does.
     pub async fn block_sender(&self, entry: &str, account_id: Option<&str>) -> Result<BlockedSender> {
-        let entry = entry.trim().to_lowercase();
-        let valid = match entry.strip_prefix('@') {
-            Some(domain) => domain.contains('.') && matches!(url::Host::parse(domain), Ok(url::Host::Domain(_))),
-            None => entry.parse::<lettre::Address>().is_ok(),
-        };
-        if !valid {
-            return Err(Error::invalid(format!("\"{entry}\" isn't an address or @domain.")));
-        }
+        let entry = sender_entry(entry)?;
         if let Some(account_id) = account_id
             && self.inner.store.account(account_id)?.protocol == Protocol::Jmap
         {
@@ -1824,6 +1825,19 @@ enum MoveTarget {
     Folder(String),
 }
 
+/// An address or `@domain` as blocked senders and sender groups keep it: trimmed, lowercase.
+pub(crate) fn sender_entry(entry: &str) -> Result<String> {
+    let entry = entry.trim().to_lowercase();
+    let valid = match entry.strip_prefix('@') {
+        Some(domain) => domain.contains('.') && matches!(url::Host::parse(domain), Ok(url::Host::Domain(_))),
+        None => entry.parse::<lettre::Address>().is_ok(),
+    };
+    if !valid {
+        return Err(Error::invalid(format!("\"{entry}\" isn't an address or @domain.")));
+    }
+    Ok(entry)
+}
+
 /// Whether mail from `email` is blocked by an address or `@domain` entry (subdomains included).
 pub fn is_blocked(entries: &[String], email: &str) -> bool {
     let email = email.trim().to_lowercase();
@@ -2317,7 +2331,7 @@ impl Inner {
                 self.queue_auto_labels(account_id, &ids);
             }
             let unseen: Vec<String> = self
-                .without_reports(account_id, arrived)
+                .without_hidden(account_id, arrived)
                 .into_iter()
                 .filter(|m| !m.flags.seen && result.had_messages)
                 .map(|m| m.id)
@@ -2415,7 +2429,7 @@ impl Inner {
                 self.queue_auto_labels(&folder.account_id, &ids);
             }
             let unseen: Vec<String> = self
-                .without_reports(&folder.account_id, arrived)
+                .without_hidden(&folder.account_id, arrived)
                 .into_iter()
                 .filter(|m| !m.flags.seen && result.had_messages)
                 .map(|m| m.id)
@@ -2533,6 +2547,7 @@ async fn run_account(inner: &Arc<Inner>, account_id: &str, wake: &Notify) -> Res
     inner.set_status(account_id, AccountStatus::Syncing { progress: None });
     let mut session = inner.login(&account).await?;
     inner.full_sync(&mut session, &account).await?;
+    assign_ops::read_categories_soon(inner, &account);
     let mut last_full = Instant::now();
 
     loop {
@@ -2542,6 +2557,7 @@ async fn run_account(inner: &Arc<Inner>, account_id: &str, wake: &Notify) -> Res
                 _ = wake.notified() => {}
             }
             inner.full_sync(&mut session, &account).await?;
+            assign_ops::read_categories_soon(inner, &account);
             continue;
         };
 
@@ -2571,6 +2587,7 @@ async fn run_account(inner: &Arc<Inner>, account_id: &str, wake: &Notify) -> Res
 
         if full || last_full.elapsed() >= FULL_SYNC_EVERY {
             inner.full_sync(&mut session, &account).await?;
+            assign_ops::read_categories_soon(inner, &account);
             last_full = Instant::now();
         } else if inner.sync_one(&mut session, &inbox).await? {
             inner.emit(EngineEvent::MailChanged { account_id: account_id.to_string() });

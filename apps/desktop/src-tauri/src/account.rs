@@ -9,7 +9,7 @@ use uwumail_core::jmap_backups::{BackupFilter, BackupPreview, BackupSearch, Rest
 use uwumail_core::jmap_masked::{MaskedAddress, MaskedInput, MaskedPatch};
 use uwumail_core::jmap_prm::PrmSettings;
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
-use uwumail_core::model::{Person, ReportAccount, ReportOverview};
+use uwumail_core::model::{Person, ReportAccount, ReportOverview, SenderGroup};
 use uwumail_core::shipments::{IgnoredSender, Shipment, ShipmentAccount};
 use uwumail_core::{Engine, Error};
 
@@ -245,6 +245,34 @@ pub fn set_reports_separate(engine: State<'_, Engine>, account_id: String, separ
 #[tauri::command]
 pub async fn report_overview(engine: State<'_, Engine>, days: u32) -> CommandResult<ReportOverview> {
     engine.report_overview(days).await
+}
+
+/// The sender groups with their rules and unread mail.
+#[tauri::command]
+pub fn sender_groups(engine: State<'_, Engine>) -> CommandResult<Vec<SenderGroup>> {
+    engine.sender_groups()
+}
+
+/// Creates (empty id) or changes a group, its rules included; sends `mail:changed`.
+#[tauri::command]
+pub fn save_sender_group(engine: State<'_, Engine>, group: SenderGroup) -> CommandResult<SenderGroup> {
+    engine.save_sender_group(&group)
+}
+
+#[tauri::command]
+pub fn delete_sender_group(engine: State<'_, Engine>, id: String) -> CommandResult<()> {
+    engine.delete_sender_group(&id)
+}
+
+/// Puts an address or `@domain` in a group, out of any other one.
+#[tauri::command]
+pub fn add_group_rule(engine: State<'_, Engine>, group_id: String, rule: String) -> CommandResult<()> {
+    engine.add_group_rule(&group_id, &rule)
+}
+
+#[tauri::command]
+pub fn remove_group_rule(engine: State<'_, Engine>, group_id: String, rule: String) -> CommandResult<()> {
+    engine.remove_group_rule(&group_id, &rule)
 }
 
 /// The hidden shipments of every mailbox, or the others, last changed first.

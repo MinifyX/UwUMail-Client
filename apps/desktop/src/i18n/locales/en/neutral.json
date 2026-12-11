@@ -543,6 +543,7 @@
     "rules": "Rules",
     "assistant": "AI assistant",
     "labels": "Labels",
+    "groups": "Groups",
     "font": "Font",
     "fontDesc": "For the whole app and for mails. Only on this device.",
     "senderFonts": "Sender fonts",
@@ -3243,6 +3244,25 @@
       "failed_other": "{{failed}} of {{count}} messages failed",
       "more_one": "{{count}} more source fails, see the table.",
       "more_other": "{{count}} more sources fail, see the table."
+    },
+    "digest": {
+      "title": {
+        "daily": "Yesterday's reports",
+        "weekly": "Last week's reports"
+      },
+      "passed": "{{rate}} passed",
+      "menu": "Summary",
+      "choice": {
+        "off": "No summary",
+        "daily": "Daily at 8:00",
+        "weekly": "Mondays at 8:00"
+      },
+      "current": {
+        "off": "Summary: off",
+        "daily": "Summary: daily",
+        "weekly": "Summary: weekly"
+      },
+      "hint": "As a notification on this device; no mail is sent."
     }
   },
   "vacation": {
@@ -3295,6 +3315,100 @@
       "other": "{{count}} out-of-office replies are on",
       "until": "{{mailbox}} until {{date}}",
       "open": "Change"
+    }
+  },
+  "assign": {
+    "action": "Assign",
+    "title": "Assign",
+    "bar": "Assignment and done",
+    "to": "→ {{name}}",
+    "me": "Me ({{name}})",
+    "other": "Enter a name …",
+    "name": "Name",
+    "nameHint": "Everyone with this mailbox sees it.",
+    "nameInvalid": "That name is too long.",
+    "submit": "Assign",
+    "remove": "Remove assignment",
+    "assigned": "Assigned to {{name}}",
+    "removed": "Assignment removed",
+    "done": "Done",
+    "menu": "Assign …",
+    "markDone": "Mark as done",
+    "markOpen": "Reopen",
+    "doneToast_one": "Marked as done",
+    "doneToast_other": "{{count}} marked as done",
+    "openToast_one": "Reopened",
+    "openToast_other": "{{count}} reopened",
+    "unsupported": "This server doesn't keep marks.",
+    "filter": {
+      "open": "Open",
+      "mine": "Assigned to me",
+      "done": "Done"
+    }
+  },
+  "groups": {
+    "kind": "Sender group",
+    "title": "Groups",
+    "show": "Show",
+    "open": "Open",
+    "delete": "Delete group",
+    "deleted": "Deleted “{{name}}”, its mail is back in the inbox",
+    "removed_one": "Taken out of “{{name}}”, the mail is back in the inbox",
+    "removed_other": "Took {{count}} senders out of “{{name}}”, the mail is back in the inbox",
+    "added": "Mail from {{who}} now goes to “{{name}}”",
+    "senders_one": "{{count}} sender",
+    "senders_other": "{{count}} senders",
+    "unread_one": "{{count}} unread",
+    "unread_other": "{{count}} unread",
+    "more_one": "{{count}} more group",
+    "more_other": "{{count}} more groups",
+    "hint_one": "Mail from {{count}} sender",
+    "hint_other": "Mail from {{count}} senders",
+    "manage": "Manage",
+    "takeOut": "Take out of group",
+    "takeOutOf": "Take out of “{{name}}”",
+    "name": "Name",
+    "nameHint": "For example Systems, Tickets or Invoices",
+    "icon": "Icon",
+    "sendersTitle": "Senders",
+    "domainRule": "all from @{{domain}}",
+    "removeSender": "Take {{sender}} out of the group",
+    "addSender": "Add",
+    "addPlaceholder": "Address or @domain",
+    "assign": {
+      "action": "Add to group…",
+      "title": "Add to group",
+      "intro": "Mail from {{who}} then goes to the group instead of the inbox, and no longer notifies. Nothing changes on the server.",
+      "senders_one": "{{count}} sender",
+      "senders_other": "{{count}} senders",
+      "which": "Which mail",
+      "address": "Only this address",
+      "domain": "All from @{{domain}}",
+      "group": "Group",
+      "new": "New group",
+      "submit": "Add"
+    },
+    "edit": {
+      "title": "Edit group"
+    },
+    "settings": {
+      "title": "Sender groups",
+      "intro": "Mail from these senders goes to the group in the sidebar instead of the inbox, and doesn't notify. On this device only.",
+      "empty": "No groups yet. Right-click a mail (or use “…” in the mail) and choose “Add to group…”."
+    },
+    "icons": {
+      "server": "Server",
+      "notifications": "Bell",
+      "help": "Support",
+      "stats": "Chart",
+      "securityCheck": "Security",
+      "parcel": "Parcel",
+      "organization": "Company",
+      "card": "Card",
+      "feed": "Newsletter",
+      "people": "People",
+      "bot": "Bot",
+      "cloud": "Cloud"
     }
   }
 }

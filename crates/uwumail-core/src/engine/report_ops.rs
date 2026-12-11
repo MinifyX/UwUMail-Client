@@ -99,7 +99,7 @@ impl Engine {
 
 impl Inner {
     /// New mail without the reports of a mailbox that collects them in the overview: those
-    /// don't notify.
+    /// don't notify (see `without_hidden`).
     pub(super) fn without_reports(&self, account_id: &str, mut mails: Vec<Message>) -> Vec<Message> {
         if self.store.reports_separate(account_id).unwrap_or(false) {
             mails.retain(|m| reports::kind_of(&m.subject, &m.attachments).is_none());

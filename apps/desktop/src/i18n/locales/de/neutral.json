@@ -543,6 +543,7 @@
     "rules": "Regeln",
     "assistant": "KI-Assistent",
     "labels": "Labels",
+    "groups": "Gruppen",
     "font": "Schrift",
     "fontDesc": "Für die ganze App und für Mails. Gilt nur auf diesem Gerät.",
     "senderFonts": "Schrift der Absender",
@@ -3243,6 +3244,25 @@
       "failed_other": "{{failed}} von {{count}} Mails fehlgeschlagen",
       "more_one": "{{count}} weitere Quelle schlägt fehl, siehe Tabelle.",
       "more_other": "{{count}} weitere Quellen schlagen fehl, siehe Tabelle."
+    },
+    "digest": {
+      "title": {
+        "daily": "Reports von gestern",
+        "weekly": "Reports der letzten Woche"
+      },
+      "passed": "{{rate}} bestanden",
+      "menu": "Zusammenfassung",
+      "choice": {
+        "off": "Keine Zusammenfassung",
+        "daily": "Täglich um 8 Uhr",
+        "weekly": "Montags um 8 Uhr"
+      },
+      "current": {
+        "off": "Zusammenfassung: aus",
+        "daily": "Zusammenfassung: täglich",
+        "weekly": "Zusammenfassung: wöchentlich"
+      },
+      "hint": "Als Mitteilung auf diesem Gerät, es geht keine Mail raus."
     }
   },
   "vacation": {
@@ -3295,6 +3315,100 @@
       "other": "{{count}} Abwesenheitsnotizen sind an",
       "until": "{{mailbox}} bis {{date}}",
       "open": "Ändern"
+    }
+  },
+  "assign": {
+    "action": "Zuweisen",
+    "title": "Zuweisen",
+    "bar": "Zuweisung und Erledigt",
+    "to": "→ {{name}}",
+    "me": "Mir ({{name}})",
+    "other": "Name eingeben …",
+    "name": "Name",
+    "nameHint": "Für alle sichtbar, die das Postfach haben.",
+    "nameInvalid": "Der Name ist zu lang.",
+    "submit": "Zuweisen",
+    "remove": "Zuweisung entfernen",
+    "assigned": "{{name}} zugewiesen",
+    "removed": "Zuweisung entfernt",
+    "done": "Erledigt",
+    "menu": "Zuweisen …",
+    "markDone": "Als erledigt markieren",
+    "markOpen": "Wieder offen",
+    "doneToast_one": "Als erledigt markiert",
+    "doneToast_other": "{{count}} als erledigt markiert",
+    "openToast_one": "Wieder offen",
+    "openToast_other": "{{count}} wieder offen",
+    "unsupported": "Dieser Server speichert keine Markierungen.",
+    "filter": {
+      "open": "Offen",
+      "mine": "Mir zugewiesen",
+      "done": "Erledigt"
+    }
+  },
+  "groups": {
+    "kind": "Absendergruppe",
+    "title": "Gruppen",
+    "show": "Zeigen",
+    "open": "Öffnen",
+    "delete": "Gruppe löschen",
+    "deleted": "„{{name}}“ gelöscht, die Mails sind wieder im Posteingang",
+    "removed_one": "Aus „{{name}}“ genommen, die Mails sind wieder im Posteingang",
+    "removed_other": "{{count}} Absender aus „{{name}}“ genommen, die Mails sind wieder im Posteingang",
+    "added": "Mails von {{who}} landen jetzt in „{{name}}“",
+    "senders_one": "{{count}} Absender",
+    "senders_other": "{{count}} Absender",
+    "unread_one": "{{count}} ungelesen",
+    "unread_other": "{{count}} ungelesen",
+    "more_one": "{{count}} weitere Gruppe",
+    "more_other": "{{count}} weitere Gruppen",
+    "hint_one": "Mails von {{count}} Absender",
+    "hint_other": "Mails von {{count}} Absendern",
+    "manage": "Verwalten",
+    "takeOut": "Aus Gruppe nehmen",
+    "takeOutOf": "Aus „{{name}}“ nehmen",
+    "name": "Name",
+    "nameHint": "Zum Beispiel Systeme, Tickets oder Rechnungen",
+    "icon": "Symbol",
+    "sendersTitle": "Absender",
+    "domainRule": "alle von @{{domain}}",
+    "removeSender": "{{sender}} aus der Gruppe nehmen",
+    "addSender": "Hinzufügen",
+    "addPlaceholder": "Adresse oder @domain",
+    "assign": {
+      "action": "Zu Gruppe …",
+      "title": "Zu Gruppe hinzufügen",
+      "intro": "Mails von {{who}} kommen dann nicht mehr in den Posteingang, sondern in die Gruppe, und melden sich nicht mehr. Auf dem Server bleibt alles, wie es ist.",
+      "senders_one": "{{count}} Absender",
+      "senders_other": "{{count}} Absendern",
+      "which": "Welche Mails",
+      "address": "Nur diese Adresse",
+      "domain": "Alle von @{{domain}}",
+      "group": "Gruppe",
+      "new": "Neue Gruppe",
+      "submit": "Hinzufügen"
+    },
+    "edit": {
+      "title": "Gruppe bearbeiten"
+    },
+    "settings": {
+      "title": "Absendergruppen",
+      "intro": "Mails dieser Absender kommen nicht in den Posteingang, sondern in die Gruppe in der Seitenleiste, und melden sich nicht. Gilt nur auf diesem Gerät.",
+      "empty": "Noch keine Gruppen. Klick mit der rechten Maustaste auf eine Mail (oder auf „…“ in der Mail) und wähle „Zu Gruppe …“."
+    },
+    "icons": {
+      "server": "Server",
+      "notifications": "Glocke",
+      "help": "Support",
+      "stats": "Diagramm",
+      "securityCheck": "Sicherheit",
+      "parcel": "Paket",
+      "organization": "Firma",
+      "card": "Karte",
+      "feed": "Newsletter",
+      "people": "Personen",
+      "bot": "Bot",
+      "cloud": "Cloud"
     }
   }
 }

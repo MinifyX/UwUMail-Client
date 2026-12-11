@@ -475,12 +475,12 @@ impl Engine {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use base64::Engine as _;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    fn engine() -> (tempfile::TempDir, Engine, Arc<crate::secrets::MemorySecrets>) {
+    pub(crate) fn engine() -> (tempfile::TempDir, Engine, Arc<crate::secrets::MemorySecrets>) {
         let dir = tempfile::tempdir().unwrap();
         let secrets = Arc::new(crate::secrets::MemorySecrets::default());
         let engine = Engine::new(EngineOptions {
@@ -512,7 +512,7 @@ mod tests {
     }
 
     /// A Microsoft account with a token that stays valid for the test, so nothing goes to Microsoft.
-    async fn signed_in(engine: &Engine, secrets: &crate::secrets::MemorySecrets, id: &str, email: &str) {
+    pub(crate) async fn signed_in(engine: &Engine, secrets: &crate::secrets::MemorySecrets, id: &str, email: &str) {
         engine.inner.store.insert_account(&microsoft(id, email)).unwrap();
         secrets.set(id, &Secret::oauth(format!("refresh-{id}"), None)).unwrap();
         engine

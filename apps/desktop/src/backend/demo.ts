@@ -6,6 +6,7 @@ import { isDangerous } from "@/lib/attachments";
 import { confirmDangerousFile } from "@/state/dangerousFile";
 import { hasLabel, matchesLabels } from "@/lib/labelFilter";
 import { movesTo } from "@/lib/shipments";
+import { groupOf, matchesRule } from "@/lib/senderGroups";
 import { unsubscribeFallback, unsubscribeMail } from "@/lib/unsubscribe";
 import type { SaveOutcome } from "@/lib/settingsSyncQueue";
 import { demoAttachmentBlob } from "./demo-attachments";
@@ -39,6 +40,7 @@ import type {
   Shipment,
   ReportAccount,
   ReportOverview,
+  SenderGroup,
   ShipmentAccount,
   ShipmentInput,
   ShipmentPatch,
@@ -119,6 +121,7 @@ import type {
   UpdateInfo,
 } from "./types";
 import { matchesSearch, parseSearch } from "@/lib/searchQuery";
+import { ASSIGNED_PREFIX, DONE_KEYWORD } from "@/lib/assignment";
 
 const OAUTH_DOMAINS: Record<string, "microsoft" | "google"> = {
   "gmail.com": "google",
@@ -433,7 +436,10 @@ export class DemoBackend implements Backend {
 
   async ruleAccounts() {
     await wait(100);
-    return this.accounts.filter((account) => account.protocol === "jmap").map((account) => account.id);
+    // A shared mailbox's rules are its server's, not the login's.
+    return this.accounts
+      .filter((account) => account.protocol === "jmap" && !account.serverShared)
+      .map((account) => account.id);
   }
 
   async mailRulesAvailable(accountId?: string) {
@@ -713,7 +719,9 @@ export class DemoBackend implements Backend {
     return this.folders
       .filter((f) => !accountId || f.accountId === accountId)
       .map((folder) => {
-        const inFolder = this.messages.filter((m) => m.folderId === folder.id && !this.hiddenReport(m));
+        const inFolder = this.messages.filter(
+          (m) => m.folderId === folder.id && !this.hiddenReport(m) && !this.hiddenInInbox(m),
+        );
         return { ...folder, total: inFolder.length, unread: inFolder.filter((m) => !m.flags.seen).length };
       });
   }
@@ -1168,6 +1176,11 @@ export class DemoBackend implements Backend {
     });
   }
 
+  async showReportDigest() {
+    // No system notifications in the demo.
+    return true;
+  }
+
   async setReportsSeparate(accountId: string, separate: boolean) {
     await wait(40);
     this.reportsSeparate.set(accountId, separate);
@@ -1182,6 +1195,77 @@ export class DemoBackend implements Backend {
       (m) => this.reportsSeparate.get(m.accountId) === true && isReportMail(m) && Date.parse(m.date) >= since,
     );
     return demoReportOverview(clamped, mails);
+  }
+
+  /** One group to start with, for the system mail in the studio's inbox (see demo-data). */
+  private senderGroupList: SenderGroup[] = [
+    {
+      id: "grp-systems",
+      name: lang() === "de" ? "Systeme" : "Systems",
+      icon: "server",
+      rules: ["@storage.example", "alerts@monitoring.example"],
+      unread: 0,
+    },
+  ];
+
+  /** Grouped senders' inbox mail: it is in the group's view instead. */
+  private hiddenInInbox = (message: Message) =>
+    this.roleOf(message) === "inbox" && groupOf(this.senderGroupList, message.from.email) !== null;
+
+  private groupsChanged() {
+    for (const account of this.accounts) this.emit({ type: "mail:changed", accountId: account.id });
+  }
+
+  async senderGroups(): Promise<SenderGroup[]> {
+    await wait(40);
+    return this.senderGroupList.map((group) => ({
+      ...group,
+      rules: [...group.rules].sort(),
+      unread: this.messages.filter(
+        (m) =>
+          !m.flags.seen &&
+          this.inView(m, { view: { kind: "group", groupId: group.id }, filter: "all", conversations: false, limit: 0 }),
+      ).length,
+    }));
+  }
+
+  async saveSenderGroup(group: SenderGroup): Promise<SenderGroup> {
+    await wait(60);
+    const name = group.name.trim();
+    if (!name || [...name].length > 60)
+      throw new BackendError("invalid_input", "A group's name has 1 to 60 characters.");
+    const rules = [...new Set(group.rules.map((rule) => rule.trim().toLowerCase()))];
+    const id = group.id || `grp-${this.nextId++}`;
+    if (group.id && !this.senderGroupList.some((each) => each.id === id)) {
+      throw new BackendError("not_found", "The group is gone.");
+    }
+    for (const other of this.senderGroupList) other.rules = other.rules.filter((rule) => !rules.includes(rule));
+    const saved = { id, name, icon: group.icon, rules, unread: 0 };
+    const index = this.senderGroupList.findIndex((each) => each.id === id);
+    if (index >= 0) this.senderGroupList[index] = saved;
+    else this.senderGroupList.push(saved);
+    this.groupsChanged();
+    return (await this.senderGroups()).find((each) => each.id === id)!;
+  }
+
+  async deleteSenderGroup(id: string) {
+    this.senderGroupList = this.senderGroupList.filter((group) => group.id !== id);
+    this.groupsChanged();
+  }
+
+  async addGroupRule(groupId: string, rule: string) {
+    const group = this.senderGroupList.find((each) => each.id === groupId);
+    if (!group) throw new BackendError("not_found", "The group is gone.");
+    const clean = rule.trim().toLowerCase();
+    for (const other of this.senderGroupList) other.rules = other.rules.filter((each) => each !== clean);
+    group.rules.push(clean);
+    this.groupsChanged();
+  }
+
+  async removeGroupRule(groupId: string, rule: string) {
+    const group = this.senderGroupList.find((each) => each.id === groupId);
+    if (group) group.rules = group.rules.filter((each) => each !== rule.trim().toLowerCase());
+    this.groupsChanged();
   }
 
   async shipments(hidden = false) {
@@ -1501,7 +1585,9 @@ export class DemoBackend implements Backend {
       if (message.flags.seen || !writable(message.accountId)) return false;
       if (scope.kind === "account") {
         const role = this.roleOf(message);
-        return message.accountId === scope.accountId && role !== "trash" && role !== "junk";
+        return (
+          message.accountId === scope.accountId && role !== "trash" && role !== "junk" && !this.hiddenInInbox(message)
+        );
       }
       return this.inView(message, {
         view: scope.view,
@@ -2426,6 +2512,21 @@ export class DemoBackend implements Backend {
     for (const account of this.accounts) this.emit({ type: "mail:changed", accountId: account.id });
   }
 
+  async setAssignee(messageIds: string[], keyword: string | null) {
+    const others = this.messages
+      .filter((m) => messageIds.includes(m.id))
+      .flatMap((m) => m.keywords ?? [])
+      .filter((k) => k.startsWith(ASSIGNED_PREFIX) && k !== keyword);
+    await this.setKeywords(messageIds, {
+      ...Object.fromEntries(others.map((k) => [k, false])),
+      ...(keyword ? { [keyword]: true } : {}),
+    });
+  }
+
+  async setDone(messageIds: string[], done: boolean) {
+    await this.setKeywords(messageIds, { [DONE_KEYWORD]: done });
+  }
+
   async companyDomain(email: string) {
     // Good enough for made-up addresses; the real engine uses the public suffix list.
     const labels = (email.split("@")[1] ?? "").toLowerCase().split(".").filter(Boolean);
@@ -2583,9 +2684,20 @@ export class DemoBackend implements Backend {
   private inView(message: Message, query: ThreadQuery) {
     const { view } = query;
     if (query.accountIds && !query.accountIds.includes(message.accountId)) return false;
-    if (view.kind === "folder") return message.folderId === view.folderId;
+    if (view.kind === "folder") return message.folderId === view.folderId && !this.hiddenInInbox(message);
     const role = this.roleOf(message);
     if (view.kind === "label") return role !== "trash" && role !== "junk" && hasLabel(message, view);
+    if (view.kind === "group") {
+      const rules = this.senderGroupList.find((group) => group.id === view.groupId)?.rules ?? [];
+      return (
+        role !== "trash" &&
+        role !== "junk" &&
+        role !== "sent" &&
+        role !== "drafts" &&
+        rules.some((rule) => matchesRule(rule, message.from.email))
+      );
+    }
+    if ((view.role === "inbox" || view.role === "unread") && this.hiddenInInbox(message)) return false;
     const included = query.includeFolderIds?.includes(message.folderId) ?? false;
     switch (view.role) {
       case "inbox":

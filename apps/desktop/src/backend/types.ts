@@ -143,7 +143,9 @@ export type MailboxView =
   | { kind: "unified"; role: "inbox" | "unread" | "flagged" | "drafts" | "sent" }
   | { kind: "folder"; accountId: string; folderId: string }
   /** Mail with a label, in every folder but trash and junk of the mailboxes the label belongs to. */
-  | { kind: "label"; scope: string; labelId: string; keyword: string; accountIds: string[] };
+  | { kind: "label"; scope: string; labelId: string; keyword: string; accountIds: string[] }
+  /** A sender group's mail, in every folder but trash, junk, sent and drafts. */
+  | { kind: "group"; groupId: string };
 
 /**
  * A label as a filter: its keyword, on mail of the mailboxes whose label it is. Labels live per
@@ -2181,6 +2183,22 @@ export interface ShipmentNotice {
 }
 
 export type ReportKind = "dmarc" | "tlsrpt" | "forensic";
+
+/**
+ * Senders the person put together (this device only): their inbox mail leaves the inboxes for the
+ * group's own view and doesn't notify. It stays where it is on the server.
+ */
+export interface SenderGroup {
+  /** Empty for a new group. */
+  id: string;
+  name: string;
+  /** A key of GROUP_ICONS. */
+  icon: string;
+  /** Lowercase addresses and `@domain`s; a domain takes in its subdomains. */
+  rules: string[];
+  /** Unread mail in the group's view. */
+  unread: number;
+}
 
 /** Per mailbox whether its DMARC/TLS reports go to the report overview instead of the list. */
 export interface ReportAccount {

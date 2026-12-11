@@ -70,6 +70,8 @@ export const queryKeys = {
   shipmentAccounts: ["shipments", "accounts"] as const,
   /** Per mailbox whether its DMARC/TLS reports go to the report overview. */
   reportAccounts: ["reports", "accounts"] as const,
+  /** The sender groups with their unread counts. */
+  senderGroups: ["senderGroups"] as const,
   /** Under "reports", so new report mail refreshes the overview too. */
   reportOverview: (days: number) => ["reports", "overview", days] as const,
   maskedAddresses: (accountId: string) => ["maskedAddresses", accountId] as const,
@@ -638,6 +640,8 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
           // New report mail, or a mailbox's reports now go to the overview.
           void client.invalidateQueries({ queryKey: ["reports"] });
+          // New grouped mail, or the groups changed.
+          void client.invalidateQueries({ queryKey: queryKeys.senderGroups });
           break;
         case "send:done":
           toast(t("toast.sent"), "success", "sent");

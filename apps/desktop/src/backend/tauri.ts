@@ -116,6 +116,7 @@ import type {
   Shipment,
   ReportAccount,
   ReportOverview,
+  SenderGroup,
   ShipmentAccount,
   ShipmentInput,
   ShipmentPatch,
@@ -714,6 +715,30 @@ export class TauriBackend implements Backend {
     return call<ReportOverview>("report_overview", { days });
   }
 
+  showReportDigest(title: string, body: string) {
+    return call<boolean>("show_report_digest", { title, body });
+  }
+
+  senderGroups() {
+    return call<SenderGroup[]>("sender_groups");
+  }
+
+  saveSenderGroup(group: SenderGroup) {
+    return call<SenderGroup>("save_sender_group", { group });
+  }
+
+  deleteSenderGroup(id: string) {
+    return call<void>("delete_sender_group", { id });
+  }
+
+  addGroupRule(groupId: string, rule: string) {
+    return call<void>("add_group_rule", { groupId, rule });
+  }
+
+  removeGroupRule(groupId: string, rule: string) {
+    return call<void>("remove_group_rule", { groupId, rule });
+  }
+
   createShipment({ accountId, carrier, number, title }: ShipmentInput) {
     return call<string>("create_shipment", { accountId, carrier, number, title: title || null });
   }
@@ -1209,6 +1234,14 @@ export class TauriBackend implements Backend {
 
   setKeywords(messageIds: string[], keywords: Record<string, boolean>) {
     return call<void>("set_keywords", { messageIds, keywords });
+  }
+
+  setAssignee(messageIds: string[], keyword: string | null) {
+    return call<void>("set_assignee", { messageIds, keyword });
+  }
+
+  setDone(messageIds: string[], done: boolean) {
+    return call<void>("set_done", { messageIds, done });
   }
 
   labelCounts(labels: LabelRef[]) {

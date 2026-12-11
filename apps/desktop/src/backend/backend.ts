@@ -100,6 +100,7 @@ import type {
   Shipment,
   ReportAccount,
   ReportOverview,
+  SenderGroup,
   ShipmentAccount,
   ShipmentInput,
   ShipmentPatch,
@@ -420,6 +421,17 @@ export interface Backend {
   setReportsSeparate(accountId: string, separate: boolean): Promise<void>;
   /** The reports of the last `days` days, of the mailboxes that collect them; reads up to 25 new ones per call. */
   reportOverview(days: number): Promise<ReportOverview>;
+  /** Desktop: the report summary as a notification; false when quiet hours hold it back (or on a phone). */
+  showReportDigest(title: string, body: string): Promise<boolean>;
+  /** The sender groups in their order, with their rules and unread mail. */
+  senderGroups(): Promise<SenderGroup[]>;
+  /** Creates (empty id) or changes a group, rules included; a sender in another group moves here. */
+  saveSenderGroup(group: SenderGroup): Promise<SenderGroup>;
+  /** Its senders' mail is back in the inboxes. */
+  deleteSenderGroup(id: string): Promise<void>;
+  /** Puts an address or `@domain` in a group, out of any other one. */
+  addGroupRule(groupId: string, rule: string): Promise<void>;
+  removeGroupRule(groupId: string, rule: string): Promise<void>;
   shipments(hidden?: boolean): Promise<Shipment[]>;
   /** Adds one by hand; returns its id. */
   createShipment(input: ShipmentInput): Promise<string>;
@@ -695,6 +707,10 @@ export interface Backend {
    * keep own keywords refuse with `not_supported`.
    */
   setKeywords(messageIds: string[], keywords: Record<string, boolean>): Promise<void>;
+  /** Assigns mail to someone (`zugewiesen:<name>`, lib/assignment.ts) or to no one; other assignments come off. */
+  setAssignee(messageIds: string[], keyword: string | null): Promise<void>;
+  /** Marks mail done (`erledigt`), or open again. */
+  setDone(messageIds: string[], done: boolean): Promise<void>;
   /** Per label, how much mail outside trash and junk carries it, and how much of that is unread. */
   labelCounts(labels: LabelRef[]): Promise<LabelCount[]>;
   /** Main domain of a company address (`news.shop.example` → `shop.example`); null for mail providers. */

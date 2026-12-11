@@ -34,6 +34,8 @@ import { ThreadList } from "../mail/ThreadList";
 import { ThreadReader } from "../mail/ThreadReader";
 import { SettingsDialog } from "../settings/SettingsDialog";
 import { SectionRail } from "./SectionRail";
+import { GroupDialog } from "../groups/GroupDialog";
+import { AssignDialog } from "../assign/Assign";
 import { useWorkspaceGuard } from "../workspaces/workspaces";
 import { buildCommands } from "./commands";
 import { CommandPalette } from "./CommandPalette";
@@ -41,6 +43,7 @@ import { LazyCalendar, LazyCalendarDialogs } from "./LazyCalendar";
 import { LazyContactDialogs, LazyContacts } from "./LazyContacts";
 import { LazyReports } from "./LazyReports";
 import { LazyShipments } from "./LazyShipments";
+import { useReportDigest } from "../reports/useReportDigest";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useMacMenu } from "./useMacShell";
 import { searchInTitleBar } from "./WindowTitleBar";
@@ -127,6 +130,7 @@ function useWindowWidth() {
 
 export function MailShell() {
   const { t } = useT();
+  useReportDigest();
   const client = useQueryClient();
   const layout = useLayout();
   const tone = useSettings((s) => s.tone);
@@ -339,6 +343,8 @@ export function MailShell() {
       <MoveDialog />
       <SnoozeDialog />
       <LabelPicker />
+      <GroupDialog />
+      <AssignDialog />
       <ApprovalsDialog />
     </div>
   );

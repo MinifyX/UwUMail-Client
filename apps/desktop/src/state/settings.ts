@@ -8,6 +8,7 @@ import { isFontChoice, isSenderFonts, type FontChoice, type SenderFonts } from "
 export type { ContrastSetting, MotionSetting, ThemeSetting };
 
 export type LayoutMode = "simple" | "pro";
+export type ReportDigest = "off" | "daily" | "weekly";
 /**
  * Simple or Pro only means something with room for columns: a phone always has its own one-column
  * layout, so it offers no choice and ignores the stored one (which still travels to the desktop
@@ -173,6 +174,10 @@ export interface Settings {
   assistCurrency: CurrencyChoice;
   /** The mail list in sections per label. This device only. */
   groupByLabel: boolean;
+  /** How often the report overview's summary notifies, see lib/reportDigest. This device only. */
+  reportDigest: ReportDigest;
+  /** When it last did (ms); 0 until the first look, which only starts the count. */
+  reportDigestAt: number;
   /** The sidebar's labels are folded away. */
   labelsCollapsed: boolean;
   /** The font of the interface and of mails, see lib/fonts. This device only. */
@@ -267,6 +272,8 @@ export const DEFAULT_SETTINGS: Settings = {
   detectEvents: true,
   assistCurrency: "EUR",
   groupByLabel: false,
+  reportDigest: "weekly",
+  reportDigestAt: 0,
   labelsCollapsed: false,
   font: "uwu",
   senderFonts: "replace",

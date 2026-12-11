@@ -257,6 +257,10 @@ pub enum MailboxView {
         keyword: String,
         account_ids: Vec<String>,
     },
+    /// The mail of a sender group's senders in every folder but trash, junk, sent and drafts.
+    Group {
+        group_id: String,
+    },
 }
 
 /// A label as a filter: its keyword, on mail of the mailboxes whose label it is (labels live per
@@ -1217,6 +1221,25 @@ pub enum ReportKind {
     Dmarc,
     Tlsrpt,
     Forensic,
+}
+
+/// Senders the person put together (`crate::store::groups`): their inbox mail leaves the inboxes
+/// for the group's own view and doesn't notify. Kept on this device.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SenderGroup {
+    /// Empty for a new group.
+    #[serde(default)]
+    pub id: String,
+    pub name: String,
+    /// A key of the app's icon set.
+    pub icon: String,
+    /// Lowercase addresses and `@domain`s (a domain takes in its subdomains).
+    #[serde(default)]
+    pub rules: Vec<String>,
+    /// Unread mail in the group's view; ignored when saving.
+    #[serde(default)]
+    pub unread: u32,
 }
 
 /// A mailbox and whether its report mail goes to the report overview instead of its lists.

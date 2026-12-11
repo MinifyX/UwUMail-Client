@@ -31,6 +31,7 @@ import {
   type Verdict,
 } from "@/lib/reports";
 import { toast } from "@/state/toasts";
+import { useSettings } from "@/state/settings";
 import { useUi } from "@/state/ui";
 import { openReportMail, useReportAccounts, useReportOverview } from "./useReports";
 
@@ -83,6 +84,7 @@ export function ReportsView() {
             label: t("reports.days", { count: Number(value) }),
           }))}
         />
+        <DigestChoice />
         <OpenAsMailbox />
       </header>
 
@@ -156,6 +158,37 @@ export function ReportsView() {
 }
 
 /** "Open as mailbox": the inbox with its reports as a normal list; a menu when several mailboxes collect them. */
+/** How often the summary notifies (useReportDigest): daily, on Mondays or not at all. */
+function DigestChoice() {
+  const { t } = useT();
+  const mode = useSettings((s) => s.reportDigest);
+  const update = useSettings((s) => s.update);
+  return (
+    <Menu
+      align="end"
+      items={(["weekly", "daily", "off"] as const).map((choice) => ({
+        label: t(`reports.digest.choice.${choice}`),
+        icon: choice === mode ? ICONS.done : undefined,
+        onSelect: () => update({ reportDigest: choice }),
+      }))}
+      trigger={(menu) => (
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={mode === "off" ? ICONS.notificationsOff : ICONS.notifications}
+          title={t("reports.digest.hint")}
+          onClick={menu.toggle}
+          aria-haspopup={menu["aria-haspopup"]}
+          aria-expanded={menu["aria-expanded"]}
+          aria-controls={menu["aria-controls"]}
+        >
+          {t(`reports.digest.current.${mode}`)}
+        </Button>
+      )}
+    />
+  );
+}
+
 function OpenAsMailbox() {
   const { t } = useT();
   const { data: reportAccounts = [] } = useReportAccounts();

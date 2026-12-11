@@ -117,3 +117,114 @@ tests.
 - **UI**: every report value (domains, IPs, org names, forensic From and Subject) is React text;
   no `href`, no HTML, no link built from report data. i18n's `escapeValue: false` is safe since
   React escapes. "Open latest" opens a local message id from the store.
+
+---
+
+# Security review — UwUMail client, sender groups, assigning/done and report summary, 11 December 2026
+
+A second pass on the same day, over `feat/business-groups` since `77c6ac2`
+(`git diff 77c6ac2..HEAD -- . ':!Cargo.lock' ':!pnpm-lock.yaml'`, about 3.5k lines): the report
+summary as a local notification (`show_report_digest` in `src-tauri/src/lib.rs`,
+`features/reports/useReportDigest.ts`, `lib/reportDigest.ts`), sender groups
+(`store/groups.rs`, `engine/group_ops.rs`, the five commands in `src-tauri/src/account.rs`),
+assigning and done as IMAP/JMAP keywords and as Outlook categories over EWS (`categories.rs`,
+`engine/assign_ops.rs`, `store/assist.rs` `set_marks`) and the keyword exception for Microsoft
+accounts in `imap.rs` `sync_folder`. Neighbouring code read where the new code leans on it
+(`vacation.rs` `ews_call`, `shared.rs` `client`, `calendar/xml.rs`, `notify.rs`,
+`mail_notifications.rs`, `reports.rs`).
+
+Done with Claude, like the passes before; not an independent firm. Code review plus targeted
+tests. It leaves out step-by-step exploits. To report something new see [SECURITY.md](../SECURITY.md).
+
+## Counts
+
+| Severity | Found | Fixed | Open |
+|---|---|---|---|
+| Critical | 0 | 0 | 0 |
+| High | 0 | 0 | 0 |
+| Medium | 0 | 0 | 0 |
+| Low | 3 | 1 | 2 |
+| Info | 3 | 0 | 3 |
+
+## Findings
+
+| ID | Severity | Area | Location | Cause | Fix | Status |
+|---|---|---|---|---|---|---|
+| BG-1 | Low | Categories | `categories.rs` `keywords_of`, `engine/assign_ops.rs` `read_categories` | Exchange maps the `Keywords` header of incoming mail to its categories (MS-OXCMAIL, `PidNameKeywords`). A sender can deliver mail already marked "Erledigt" (it drops out of the *Open* filter) or "Zugewiesen: <name>", in UwUMail and in Outlook alike. The client can't tell these categories from ones a colleague set. | Tenant side: a transport rule that removes the `Keywords` header from mail from outside the organisation; mention it in the shared-mailbox docs. Client side at most a hint that marks of Microsoft 365 mail come from Outlook. | open |
+| BG-2 | Low | Notification | `lib/reportDigest.ts` `digestLines`, `src-tauri/src/lib.rs` `show_report_digest` | The summary puts each report's domain into a system notification. That domain is any text up to 255 characters from a stranger's (unauthenticated) report mail, so the notification could carry their words under UwUMail's name. Markup and control characters were already handled (`notification_text`, `markup_escape`). | Only domains that are host names (A-labels, at least one dot, ≤ 253) make a line; others stay in the overview. | fixed |
+| BG-3 | Low | EWS | `engine/assign_ops.rs` `read_categories`, `vacation.rs` `ews_call` (`MAX_ANSWER` 512 KiB) | One FindItem reads up to 500 categorised inbox mails with all their categories. A mail may carry many categories of up to 255 characters, and via BG-1 a stranger can set them; one or two such mails push every answer over 512 KiB, so each round fails and the marks here stay as they were (logged, no loss). | Read in pages (`Offset`, e.g. 100 per call); a page that is too big marks the round incomplete (`complete = false`) instead of failing it; or a higher cap for this call only. | open |
+| BG-4 | Info | Categories | `categories.rs` `marks_by_message_id`, `store/assist.rs` `set_marks`, `assign_ops.rs` `write_categories` | Mail is matched by Message-ID, which the sender picks. A second mail with a known Message-ID (anyone in the thread knows it) shares marks with the real one: on reading, the entries collapse in a map (the older one, listed last, wins); on writing, every item with that ID in the folder is updated. | Accept (needs a sender in the thread, changes only marks); optionally prefer the item that matches the local mail's date/size, or skip IDs that occur twice. | open |
+| BG-5 | Info | Groups/Store | `store/groups.rs` `rule_match` (used by `hidden_clause`, `view_clause`, `folders`, `list_threads`, `unread_ids`) | The `EXISTS` subquery compares each inbox message against all rules: the `OR` with the domain test keeps `sender_group_rules_by_rule` from being used, and `json_extract` of the sender runs per rule row. With the allowed 50 × 500 rules every list and count does messages × 25 000 comparisons. Only the person sets rules; not measured. | Exact addresses through the index (`r.rule = sender`), domains through the sender's own domain and its parents (`r.rule IN ('@a.b.example', '@b.example', …)`), or a stored lowercase sender column. | open |
+| BG-6 | Info | Groups | `store/groups.rs` `hidden_clause`, `engine/group_ops.rs` `without_hidden` | Groups match the `From` address, which a sender can forge: mail that claims a grouped sender leaves the inbox and doesn't notify. Same model as blocked senders. | Accepted (the person chose the sender; the mail is in the group's view and still in the folder lists outside the inbox). | open |
+
+### BG-1 — Senders can preset Outlook categories
+
+- **Severity**: Low — CVSS 3.1 `AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N` (5.3, rated down: marks only, mail stays visible under *All*)
+- **Component**: `crates/uwumail-core/src/categories.rs`, `engine/assign_ops.rs`
+- **Impact**: In a shared Microsoft 365 mailbox a stranger's mail can arrive as done (hidden by
+  the *Open* filter) or assigned to someone, so nobody picks it up. Outlook shows the same, so it
+  is not UwUMail's own weakness, but the new feature now relies on these categories.
+- **Recommended fix**: strip `Keywords` from inbound external mail with an Exchange transport rule
+  and say so in the docs; the client has no way to see who set a category.
+
+### BG-2 — A report's domain as notification text
+
+- **Severity**: Low — CVSS 3.1 `AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N` (4.3)
+- **Component**: `apps/desktop/src/lib/reportDigest.ts`
+- **Impact**: Report detection only looks at subject and attachment names (BR-4), and
+  `policy_published/domain` is free text. With the summary switched on, a made-up report put up to
+  120 characters of the sender's text per line into a desktop notification that comes from
+  UwUMail, outside the report view.
+- **Fix**: `digestLines` keeps only domains matching a host-name pattern (labels of letters,
+  digits, `-`, `_`, at least one dot, at most 253 characters). Stored reports from before are
+  covered too, since the filter runs on the overview.
+- **Regression test**: `reportDigest.test.ts` "leaves out domains that aren't host names".
+
+### BG-3 — Big category lists stop the read-back
+
+- **Severity**: Low — CVSS 3.1 `AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L` (5.3, rated down: only the marks' freshness)
+- **Component**: `engine/assign_ops.rs` `read_categories`
+- **Impact**: the categories read back every 5 minutes fail for as long as the stuffed mails are
+  among the newest 500 categorised inbox mails; Outlook's changes don't arrive meanwhile.
+- **Recommended fix**: paged FindItem as above; an oversized page counts as incomplete.
+
+## Fixes
+
+On `feat/business-groups`, uncommitted in the worktree at the time of this review.
+
+- **BG-2**: host-name filter in `apps/desktop/src/lib/reportDigest.ts` with a test.
+
+`pnpm --filter @uwumail/desktop test`, `typecheck`, root `pnpm format:check`, `cargo fmt --all
+--check`, `cargo clippy -p uwumail-core --all-targets -- -D warnings` and `cargo test -p
+uwumail-core` pass (Rust unchanged by this pass).
+
+## What held up
+
+- **SQL**: `rule_match`, `hidden_clause` and `view_clause` are built from constants; the group id
+  of a view is a bound parameter (`?N`), rules and names are bound everywhere. Domain rules
+  compare by length with `substr`, not `LIKE`, so `_`/`%` in a domain are no wildcards and
+  `evil-example.com` doesn't pass for `@example.com` (tested).
+- **Tauri commands**: no new capability. Group names 1–60 characters, icon keys ASCII
+  letters/digits/`-` up to 32, rules through the same `sender_entry` as blocked senders (address
+  or `@domain` that parses as a host), at most 50 groups and 500 rules each, the group must exist.
+  `set_assignee` takes only `zugewiesen:` keywords that pass `is_own_keyword` (≤ 64 bytes, IMAP
+  atom characters); the name sent to Outlook goes through `checked_name` (no control characters,
+  ≤ 64 characters, ≤ 255 bytes with the prefix).
+- **Keyword encoding**: `keyword_of` writes only `a-z0-9.-@_+` and `+hh`, ≤ 64 bytes, the same as
+  `lib/assignment.ts`; `name_of` reads `+hh` with `get` (no slicing past the end) and invalid UTF-8
+  lossily.
+- **EWS requests**: every value from the account, the store or a server answer (address,
+  Message-ID, folder name, folder id, item id, change key, category) goes through `xml::escape`;
+  the element name an update repeats (`kind`) is kept only when it is ASCII letters in the types
+  namespace.
+- **EWS answers**: `ews_call` reads at most 512 KiB with 20 s timeouts; `xml::parse` has depth,
+  element and text limits; quick-xml expands no custom entities; `ResponseClass="Error"` anywhere
+  fails the call. No `unwrap` or indexing on answer data (`assigned_name` uses `get(..)`).
+- **Token**: goes only to the built-in `EWS_URL` (the `ews_url` field is changed in tests only),
+  over the shared client with redirects off; `X-AnchorMailbox` is the account's own mailbox
+  address; personal Microsoft accounts are left out by address and by the token's owner.
+- **Notifications**: title cut to 80, body to 5 lines of 120 characters with control and hidden
+  characters removed, Pango markup escaped on Linux, XML escaped in Windows toasts, held back in
+  quiet hours.
+- **IMAP exception**: Microsoft accounts only skip reconciling keywords from the server (Exchange
+  keeps none); flags and deletions sync as before.

@@ -13,6 +13,9 @@ import { MessageView } from "../mail/MessageView";
 import { requestMove } from "../mail/selection";
 import { requestSnooze, someSnoozed, useSnooze } from "../mail/snooze";
 import { useNyuOnOpen } from "../mail/nyuOnOpen";
+import { AssignBar } from "../assign/Assign";
+import { keepsMarks, marksShown, useAssignActions, useAssignDialog } from "../assign/useAssign";
+import { isDone } from "@/lib/assignment";
 
 /** Messages that start expanded: the newest one plus every unread one. */
 function initiallyExpanded(messages: Message[]) {
@@ -44,6 +47,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
   const { data: accounts = [] } = useAccounts();
   const { data: folders = [] } = useFolders();
   const actions = useMessageActions();
+  const assignActions = useAssignActions();
   const [menuOpen, setMenuOpen] = useState(false);
   const [barHidden, setBarHidden] = useState(false);
   const lastScroll = useRef(0);
@@ -114,6 +118,9 @@ export function MobileReader({ threadId }: { threadId: string }) {
   const inJunk = all.every((m) => folders.find((f) => f.id === m.folderId)?.role === "junk");
   // A read-only shared mailbox's mail only reads: no flag, move, spam, archive or trash.
   const readOnly = isReadOnly(accounts, latest.accountId);
+  const account = accounts.find((a) => a.id === latest.accountId);
+  const markable = marksShown(account) && keepsMarks(account);
+  const done = isDone(data.thread.keywords);
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-canvas" aria-label={data.thread.subject}>
@@ -156,6 +163,32 @@ export function MobileReader({ threadId }: { threadId: string }) {
               onClick={() => setMenuOpen(false)}
             />
             <div className="absolute top-12 right-2 z-30 min-w-[220px] animate-pop overflow-hidden rounded-2xl border border-hairline bg-elevated py-1 shadow-float">
+              {markable && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      useAssignDialog.getState().open([data.thread.id], latest.accountId);
+                    }}
+                    className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-pink-tint"
+                  >
+                    <Icon icon={ICONS.account} size="md" className="text-muted" />
+                    {t("assign.menu")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void assignActions.setDone([data.thread.id], !done);
+                    }}
+                    className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-pink-tint"
+                  >
+                    <Icon icon={ICONS.done} size="md" className="text-muted" />
+                    {done ? t("assign.markOpen") : t("assign.markDone")}
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -229,6 +262,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
           <h2 className="selectable px-1.5 pb-1 text-[20px] leading-tight font-extrabold tracking-[-0.01em]">
             {data.thread.subject || t("reader.noSubject")}
           </h2>
+          <AssignBar thread={data.thread} account={account} />
           <AssistForAccount accountId={latest.accountId}>
             <ThreadSummary threadId={latest.threadId} count={all.length} />
           </AssistForAccount>
