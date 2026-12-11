@@ -11,7 +11,7 @@ import { useResolvedTheme } from "@/lib/theme";
 import { toast } from "@/state/toasts";
 import { MessageBody, resolveAppearance } from "../mail/MessageBody";
 import { MessageView } from "../mail/MessageView";
-import { itemDate, sourceName, withPictures } from "./news";
+import { itemDate, sourceName, webLink, withPictures } from "./news";
 import { useNewsActions, useNewsEmail, useNewsItem, useNewsPictures, useNewsSources } from "./useNews";
 
 /** The item as a mail, so the mail display shows it: same sanitizing, sandbox, links and dark mode. */
@@ -38,12 +38,13 @@ function asMessage(item: NewsItem, accountId: string, html: string, from: string
 
 /** Shares the link: the system's sheet where there is one, else it is copied. */
 async function share(item: NewsItem, copied: string) {
-  if (!item.link) return;
+  const link = webLink(item.link);
+  if (!link) return;
   if (navigator.share) {
-    await navigator.share({ title: item.title, url: item.link }).catch(() => {});
+    await navigator.share({ title: item.title, url: link }).catch(() => {});
     return;
   }
-  await navigator.clipboard?.writeText(item.link);
+  await navigator.clipboard?.writeText(link);
   toast(copied, "success");
 }
 
@@ -92,7 +93,7 @@ export function NewsReader({
           className={item.isStarred ? "text-pink-ink" : undefined}
           onClick={() => void actions.setStarred(item, !item.isStarred)}
         />
-        {item.link && nativeMobile && (
+        {webLink(item.link) && nativeMobile && (
           <IconButton
             icon={ICONS.share}
             label={t("news.share")}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NewsSource } from "@/backend/types";
-import { createdId, groupSources, NewsError, splitWords, viewFilter, withPictures } from "./news";
+import { createdId, groupSources, NewsError, splitWords, viewFilter, webLink, withPictures } from "./news";
 
 const source = (id: string, folder: string | null, position: number) => ({ id, folder, position }) as NewsSource;
 
@@ -35,5 +35,21 @@ describe("News helpers", () => {
     expect(viewFilter({ kind: "collection", id: "nc1" })).toEqual({ collectionId: "nc1" });
     expect(viewFilter({ kind: "unread" })).toEqual({ isUnread: true });
     expect(splitWords("rust, linux\n , ")).toEqual(["rust", "linux"]);
+  });
+
+  it("web link: only http(s) with a host can be shared", () => {
+    expect(webLink("https://example.com/a")).toBe("https://example.com/a");
+    expect(webLink("http://example.org")).toBe("http://example.org/");
+    for (const bad of [
+      "javascript:alert(1)",
+      "file:///etc/passwd",
+      "data:text/html,x",
+      "http://",
+      "nonsense",
+      "",
+      null,
+    ]) {
+      expect(webLink(bad)).toBeNull();
+    }
   });
 });
