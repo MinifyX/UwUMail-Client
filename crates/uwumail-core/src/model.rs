@@ -353,6 +353,10 @@ pub struct ThreadSummary {
     /// The own keywords of its messages (lower case, no `$` system ones), e.g. assistant labels.
     #[serde(default)]
     pub keywords: Vec<String>,
+    /// Lowercase sender address to the address whose picture stands for it, for shops sending
+    /// through a service (see [`Message::picture_address`]).
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
+    pub picture_addresses: std::collections::HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -475,6 +479,10 @@ pub struct Message {
     /// Its own keywords (lower case, no `$` system ones), e.g. assistant labels.
     #[serde(default)]
     pub keywords: Vec<String>,
+    /// Whose picture stands for the sender when it's a shop sending through a service (see
+    /// [`crate::pictures::brand_address`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture_address: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

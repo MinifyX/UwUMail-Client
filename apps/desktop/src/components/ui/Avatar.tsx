@@ -19,10 +19,12 @@ interface AvatarProps {
   address: Address;
   size?: "xs" | "sm" | "list" | "md" | "lg";
   className?: string;
+  /** Whose picture to show instead of the address's own, e.g. a shop's for its mail sent through a service. */
+  pictureAddress?: string;
 }
 
-export function Avatar({ address, size = "md", className }: AvatarProps) {
-  const picture = useSenderPicture(address.email);
+export function Avatar({ address, size = "md", className, pictureAddress }: AvatarProps) {
+  const picture = useSenderPicture(pictureAddress ?? address.email);
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   // A picture that didn't load with CORS gets one more try without, it just can't be looked at then.

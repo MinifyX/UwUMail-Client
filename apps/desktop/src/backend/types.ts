@@ -209,6 +209,8 @@ export interface ThreadSummary {
    * the AI assistant set. Missing where the engine keeps none.
    */
   keywords?: string[];
+  /** Lowercase sender address → the shop address whose picture stands for it (shop mail sent through a service). */
+  pictureAddresses?: Record<string, string>;
 }
 
 export interface ThreadPage {
@@ -273,6 +275,8 @@ export interface Message {
   unsubscribe?: Unsubscribe;
   /** Its own keywords (lower case, without `$` system ones except `$notforai` and `$aidraft`), e.g. labels. */
   keywords?: string[];
+  /** For shop mail sent through a service (Shopify, Sendcloud, …): the shop address whose picture stands for the sender. */
+  pictureAddress?: string;
 }
 
 export interface ThreadDetail {

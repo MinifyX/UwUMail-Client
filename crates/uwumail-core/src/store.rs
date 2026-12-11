@@ -1871,6 +1871,11 @@ impl Store {
             attachments: from_json(&row.get::<_, String>(18)?),
             unsubscribe: row.get::<_, Option<String>>(20)?.and_then(|text| serde_json::from_str(&text).ok()),
             keywords: assist::keywords_list(&row.get::<_, String>(22)?),
+            picture_address: None,
+        })
+        .map(|mut message| {
+            message.picture_address = crate::pictures::brand_address(&message.from, &message.reply_to);
+            message
         })
     }
 
@@ -2149,10 +2154,14 @@ impl Store {
 fn summarize(id: &str, messages: &[Message]) -> Option<ThreadSummary> {
     let last = messages.last()?;
     let mut participants: Vec<Address> = Vec::new();
+    let mut picture_addresses = std::collections::HashMap::new();
     let mut seen = HashSet::new();
     for message in messages {
         if seen.insert(message.from.email.to_lowercase()) {
             participants.push(message.from.clone());
+            if let Some(picture) = &message.picture_address {
+                picture_addresses.insert(message.from.email.to_lowercase(), picture.clone());
+            }
         }
     }
     let mut accounts = HashSet::new();
@@ -2163,6 +2172,7 @@ fn summarize(id: &str, messages: &[Message]) -> Option<ThreadSummary> {
         account_ids,
         subject: messages[0].subject.clone(),
         participants,
+        picture_addresses,
         snippet: last.snippet.clone(),
         last_date: last.date.clone(),
         message_count: messages.len() as u32,
