@@ -91,7 +91,7 @@ export type SettingsSection =
   | "about";
 
 /** The two halves of the app. */
-export type AppSection = "mail" | "calendar" | "contacts" | "shipments";
+export type AppSection = "mail" | "calendar" | "contacts" | "shipments" | "reports";
 
 interface UiState {
   section: AppSection;
@@ -126,6 +126,8 @@ interface UiState {
   /** The approvals of AI assistants are open: the list, or one of them (`approvalFocus`). */
   approvalsOpen: boolean;
   approvalFocus: ApprovalRef | null;
+  /** The list also shows the DMARC/TLS reports that otherwise only the report overview shows. */
+  showReports: boolean;
 
   setSection: (section: AppSection) => void;
   /** Also switches back to the mail. */
@@ -162,6 +164,9 @@ interface UiState {
   /** Opens the approvals, at one of them when given. */
   openApprovals: (focus?: ApprovalRef | null) => void;
   closeApprovals: () => void;
+  /** Opens a mailbox's inbox with its reports in the list ("Open as mailbox"). */
+  openWithReports: (view: MailboxView) => void;
+  setShowReports: (show: boolean) => void;
 }
 
 export const useUi = create<UiState>()((set, get) => ({
@@ -189,13 +194,22 @@ export const useUi = create<UiState>()((set, get) => ({
   labeling: null,
   approvalsOpen: false,
   approvalFocus: null,
+  showReports: false,
 
-  setSection: (section) => set({ section, folderDrawerOpen: false, paletteOpen: false, settingsListOpen: false }),
+  setSection: (section) =>
+    set((state) => ({
+      section,
+      folderDrawerOpen: false,
+      paletteOpen: false,
+      settingsListOpen: false,
+      showReports: section === "mail" && state.showReports,
+    })),
   setView: (view) =>
     set({
       section: "mail",
       settingsListOpen: false,
       view,
+      showReports: false,
       selectedThreadId: null,
       labelFilter: null,
       folderDrawerOpen: false,
@@ -259,4 +273,16 @@ export const useUi = create<UiState>()((set, get) => ({
   closeLabeling: () => set({ labeling: null }),
   openApprovals: (focus = null) => set({ approvalsOpen: true, approvalFocus: focus, paletteOpen: false }),
   closeApprovals: () => set({ approvalsOpen: false, approvalFocus: null }),
+  openWithReports: (view) => {
+    get().setView(view);
+    set({ showReports: true });
+  },
+  setShowReports: (show) =>
+    set({
+      showReports: show,
+      selectedThreadId: null,
+      checkedThreadIds: [],
+      selectionAnchor: null,
+      selectionCursor: null,
+    }),
 }));

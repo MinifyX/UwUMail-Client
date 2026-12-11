@@ -146,6 +146,8 @@ export interface ThreadQuery {
   labels?: LabelRef[][];
   /** More folders the unified inbox (and its unread view) takes in, see lib/unifiedScope. */
   includeFolderIds?: string[];
+  /** Also the DMARC/TLS reports of mailboxes that collect them in the report overview. */
+  showReports?: boolean;
 }
 
 /**
@@ -2146,4 +2148,80 @@ export interface ShipmentNotice {
   shipmentId: string;
   status: ShipmentStatus;
   name: string;
+}
+
+export type ReportKind = "dmarc" | "tlsrpt" | "forensic";
+
+/** Per mailbox whether its DMARC/TLS reports go to the report overview instead of the list. */
+export interface ReportAccount {
+  accountId: string;
+  /** null = not asked yet */
+  separate: boolean | null;
+  /** Report mails in the last 30 days */
+  recent: number;
+  /** Share of report mails among all inbox mail of the last 30 days, 0..1 */
+  share: number;
+  /** The mailbox's inbox, for "Open as mailbox" */
+  inboxFolderId: string | null;
+}
+
+export interface ReportOverview {
+  days: number;
+  /** Report mails not read yet (the UI asks again while > 0) */
+  pending: number;
+  /** Report mails that couldn't be read */
+  unreadable: number;
+  domains: DomainReport[];
+}
+
+export interface DomainReport {
+  domain: string;
+  /** The DMARC policy last published according to the reports */
+  policy: { p: string; sp: string | null; pct: number | null; adkim: string | null; aspf: string | null } | null;
+  /** DMARC aggregate: sum of counts */
+  messages: number;
+  /** DMARC passed (DKIM or SPF of policy_evaluated = pass) */
+  passed: number;
+  dkimPassed: number;
+  spfPassed: number;
+  quarantined: number;
+  rejected: number;
+  reporters: { org: string; reports: number; messages: number }[];
+  /** At most 100, failures first, then by messages */
+  sources: ReportSource[];
+  daily: { day: string; messages: number; passed: number }[];
+  /** TLS-RPT, null when none */
+  tls: {
+    successful: number;
+    failed: number;
+    failures: { resultType: string; receivingMx: string | null; count: number }[];
+    reporters: string[];
+  } | null;
+  forensic: {
+    date: string;
+    sourceIp: string | null;
+    from: string | null;
+    subject: string | null;
+    authFailure: string | null;
+    messageId: string;
+  }[];
+  /** ISO time of the newest report */
+  lastReport: string | null;
+  /** The report mails, newest first, at most 50 */
+  messageIds: string[];
+}
+
+export type ReportResult = "pass" | "fail" | "mixed";
+
+export interface ReportSource {
+  ip: string;
+  messages: number;
+  passed: number;
+  dkim: ReportResult;
+  spf: ReportResult;
+  disposition: "none" | "quarantine" | "reject" | "mixed";
+  headerFrom: string[];
+  envelopeFrom: string[];
+  dkimDomains: string[];
+  reporters: string[];
 }

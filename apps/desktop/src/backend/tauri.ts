@@ -112,6 +112,8 @@ import type {
   ServerAccountFeatures,
   IgnoredSender,
   Shipment,
+  ReportAccount,
+  ReportOverview,
   ShipmentAccount,
   ShipmentInput,
   ShipmentPatch,
@@ -688,6 +690,18 @@ export class TauriBackend implements Backend {
 
   shipments(hidden = false) {
     return call<Shipment[]>("shipments", { hidden });
+  }
+
+  reportAccounts() {
+    return call<ReportAccount[]>("report_accounts");
+  }
+
+  setReportsSeparate(accountId: string, separate: boolean) {
+    return call<void>("set_reports_separate", { accountId, separate });
+  }
+
+  reportOverview(days: number) {
+    return call<ReportOverview>("report_overview", { days });
   }
 
   createShipment({ accountId, carrier, number, title }: ShipmentInput) {

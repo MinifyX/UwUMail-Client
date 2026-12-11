@@ -17,7 +17,8 @@
       "mail": "Mail",
       "calendar": "Calendar",
       "contacts": "Contacts",
-      "shipments": "Parcels"
+      "shipments": "Parcels",
+      "reports": "Reports"
     },
     "scheduled": "Scheduled",
     "favorites": "Favorites"
@@ -653,7 +654,8 @@
     "label": "Label",
     "markAllRead": "Mark all as read",
     "snooze": "Snooze",
-    "goShipments": "Go to parcels"
+    "goShipments": "Go to parcels",
+    "goReports": "Go to reports"
   },
   "palette": {
     "placeholder": "Type a command",
@@ -992,7 +994,9 @@
     "hide": "Hide folder",
     "unhide": "Show folder again",
     "showHidden": "Show hidden folders",
-    "hideHidden": "Hide hidden folders"
+    "hideHidden": "Hide hidden folders",
+    "moreFolders": "More folders ({{count}})",
+    "moreFoldersHint": "Calendar, contacts, notes and similar Exchange folders. They hold no mail."
   },
   "calendar": {
     "title": "Calendar",
@@ -3087,5 +3091,145 @@
     "writtenBy": "Written by {{name}}",
     "writtenByUnknown": "Written by an AI assistant",
     "check": "Read it before you send it. Once you change it, it's yours."
+  },
+  "reports": {
+    "error": "Couldn't save: {{reason}}",
+    "shown": "Reports are shown",
+    "hide": "Hide",
+    "prompt": {
+      "label": "DMARC and TLS reports",
+      "text_one": "{{name}} regularly gets DMARC/TLS reports ({{count}} in 30 days). Collect them in the report overview instead of the mailbox?",
+      "text_other": "{{name}} regularly gets DMARC/TLS reports ({{count}} in 30 days). Collect them in the report overview instead of the mailbox?",
+      "mostly_one": "{{name}} gets almost nothing but DMARC/TLS reports ({{count}} in 30 days). Show them evaluated in the report overview instead of as mail?",
+      "mostly_other": "{{name}} gets almost nothing but DMARC/TLS reports ({{count}} in 30 days). Show them evaluated in the report overview instead of as mail?",
+      "keep": "Keep in mailbox",
+      "collect": "Collect in overview"
+    },
+    "setting": {
+      "title": "DMARC/TLS reports in the report overview",
+      "description": "Reports no longer show in the mail list but evaluated under “Reports”. They stay on the server and aren't marked as read. Only on this device."
+    },
+    "period": "Period",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "pending_one": "Still reading {{count}} report…",
+    "pending_other": "Still reading {{count}} reports…",
+    "loading": "Loading reports",
+    "loadError": "The reports couldn't be loaded.",
+    "retry": "Try again",
+    "empty": {
+      "title": "No reports in this period",
+      "body_one": "No DMARC or TLS reports came in the last day. Pick a longer period.",
+      "body_other": "No DMARC or TLS reports came in the last {{count}} days. Pick a longer period."
+    },
+    "overall": {
+      "good_one": "All good: {{messages}} messages, {{rate}} passed DMARC.",
+      "good_other": "All good: {{count}} domains, {{messages}} messages, {{rate}} passed DMARC.",
+      "needs_one": "{{count}} of {{total}} domains needs attention. The card has the details.",
+      "needs_other": "{{count}} of {{total}} domains need attention. The cards have the details."
+    },
+    "unreadable_one": "{{count}} report couldn't be read.",
+    "unreadable_other": "{{count}} reports couldn't be read.",
+    "openAsMailbox": "Open as mailbox",
+    "verdict": {
+      "good": "All passed",
+      "empty": "No data",
+      "sources_one": "{{count}} source fails",
+      "sources_other": "{{count}} sources fail",
+      "tls_one": "{{count}} TLS failure",
+      "tls_other": "{{count}} TLS failures",
+      "forensic_one": "{{count}} failure report",
+      "forensic_other": "{{count}} failure reports"
+    },
+    "policy": {
+      "title": "Published DMARC policy",
+      "raise": "The policy is p=none (monitor only). Every source passes: raise it to p=quarantine so forged mail goes to spam.",
+      "fixFirst": "The policy is p=none (monitor only). Fix your own failing sources first, then raise it to p=quarantine."
+    },
+    "stat": {
+      "rate": "Passed DMARC",
+      "messages": "Messages",
+      "failed": "Failed",
+      "held": "Held back by receivers",
+      "heldValue": "{{quarantined}} spam · {{rejected}} rejected"
+    },
+    "reporters": "Reported by {{list}}",
+    "details_one": "Details · {{count}} source",
+    "details_other": "Details · {{count}} sources",
+    "lastReport": "Newest report: {{date}}",
+    "openLatest": "Open newest report",
+    "daily": {
+      "alt_one": "History over {{count}} day, {{failedDays}} days with failures.",
+      "alt_other": "History over {{count}} days, {{failedDays}} days with failures.",
+      "bar": "{{day}}: {{messages}} messages, {{failed}} failed",
+      "caption_one": "{{count}} day with failures",
+      "caption_other": "{{count}} days with failures"
+    },
+    "result": {
+      "pass": "OK",
+      "fail": "Fail",
+      "mixed": "Partly"
+    },
+    "reason": {
+      "noDkim": "No DKIM signature. If this is your service, set up DKIM for {{domain}} there.",
+      "dkimForeign": "Signed with {{domain}} instead of your domain. Set up a DKIM signature for your own domain in that service.",
+      "dkimFail": "The DKIM signature is invalid, for example because the mail was changed on the way or the key in DNS no longer matches.",
+      "spfForeign": "The envelope sender is {{domain}}, not your domain – so SPF doesn't count for DMARC. Set up your own bounce domain in that service.",
+      "spfFail": "{{ip}} isn't in your SPF record. If it's your server, add it there.",
+      "unknown": "If you don't know this source, someone is probably trying to send in your name. A stricter policy (quarantine or reject) stops that."
+    },
+    "copyIp": "Copy IP {{ip}}",
+    "copied": "{{ip}} copied.",
+    "copyFailed": "Couldn't copy.",
+    "sources": {
+      "title": "Sending sources",
+      "ip": "Source (IP)",
+      "messages": "Messages",
+      "disposition": "Handling",
+      "headerFrom": "Sender",
+      "dkimDomains": "DKIM domains",
+      "reporters": "Reported by",
+      "failedCount_one": "{{count}} failed",
+      "failedCount_other": "{{count}} failed",
+      "capped": "Showing the 100 most important sources."
+    },
+    "disposition": {
+      "none": "Delivered",
+      "quarantine": "Spam",
+      "reject": "Rejected",
+      "mixed": "Mixed"
+    },
+    "tls": {
+      "title": "Encrypted delivery (TLS)",
+      "summary": "{{successful}} connections encrypted, {{failed}} failed",
+      "count_one": "{{count}} time",
+      "count_other": "{{count}} times",
+      "type": {
+        "starttls-not-supported": "Your mail server doesn't offer STARTTLS.",
+        "certificate-host-mismatch": "The certificate doesn't match the mail server's name.",
+        "certificate-expired": "The mail server's certificate has expired. Renew it.",
+        "certificate-not-trusted": "The certificate isn't trusted (self-signed or missing intermediate).",
+        "validation-failure": "The certificate couldn't be checked.",
+        "sts-policy-fetch-error": "The MTA-STS policy couldn't be fetched.",
+        "sts-policy-invalid": "The MTA-STS policy is invalid.",
+        "sts-webpki-invalid": "The MTA-STS site's certificate is invalid.",
+        "tlsa-invalid": "The TLSA record (DANE) doesn't match the certificate.",
+        "dnssec-invalid": "The DNSSEC check failed.",
+        "dane-required": "DANE is required but can't be used."
+      }
+    },
+    "forensic": {
+      "title": "Failure reports on single messages",
+      "noSubject": "(no subject)",
+      "ip": "from {{ip}}",
+      "failure": "Reason: {{what}}"
+    },
+    "todo": {
+      "title": "What to do",
+      "failed_one": "{{failed}} of {{count}} message failed",
+      "failed_other": "{{failed}} of {{count}} messages failed",
+      "more_one": "{{count}} more source fails, see the table.",
+      "more_other": "{{count}} more sources fail, see the table."
+    }
   }
 }

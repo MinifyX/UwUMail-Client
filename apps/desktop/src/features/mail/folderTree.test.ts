@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Folder } from "@/backend/types";
-import { buildFolderTree, type FolderNode } from "./folderTree";
+import { buildFolderTree, isExchangeClutter, type FolderNode } from "./folderTree";
 
 function folder(id: string, patch: Partial<Folder> = {}): Folder {
   return {
@@ -67,5 +67,22 @@ describe("buildFolderTree", () => {
 
   it("puts folders with a missing parent at the top level", () => {
     expect(outline(buildFolderTree([folder("Orphan", { parentId: "gone" })]))).toEqual(["Orphan"]);
+  });
+});
+
+describe("isExchangeClutter", () => {
+  it("hides Exchange's empty calendar, contacts and similar folders, but not one with mail", () => {
+    const tree = buildFolderTree([
+      folder("Kalender"),
+      folder("Geburtstage", { parentId: "Kalender" }),
+      folder("Conversation History"),
+      folder("Notizen", { total: 3 }),
+      folder("Kunden"),
+      folder("Tasks", { role: "archive" }),
+    ]);
+    expect(tree.filter(isExchangeClutter).map((node) => node.folder.name)).toEqual([
+      "Conversation History",
+      "Kalender",
+    ]);
   });
 });

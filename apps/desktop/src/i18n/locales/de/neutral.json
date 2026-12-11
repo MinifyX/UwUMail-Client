@@ -17,7 +17,8 @@
       "mail": "Mail",
       "calendar": "Kalender",
       "contacts": "Kontakte",
-      "shipments": "Pakete"
+      "shipments": "Pakete",
+      "reports": "Reports"
     },
     "scheduled": "Geplant",
     "favorites": "Favoriten"
@@ -653,7 +654,8 @@
     "label": "Label vergeben",
     "markAllRead": "Alle als gelesen markieren",
     "snooze": "Zurückstellen",
-    "goShipments": "Zu den Paketen"
+    "goShipments": "Zu den Paketen",
+    "goReports": "Zu den Reports"
   },
   "palette": {
     "placeholder": "Befehl eingeben",
@@ -992,7 +994,9 @@
     "hide": "Ordner ausblenden",
     "unhide": "Ordner wieder einblenden",
     "showHidden": "Ausgeblendete zeigen",
-    "hideHidden": "Ausgeblendete verbergen"
+    "hideHidden": "Ausgeblendete verbergen",
+    "moreFolders": "Weitere Ordner ({{count}})",
+    "moreFoldersHint": "Kalender, Kontakte, Notizen und ähnliche Exchange-Ordner. Sie enthalten keine Mails."
   },
   "calendar": {
     "title": "Kalender",
@@ -3087,5 +3091,145 @@
     "writtenBy": "Geschrieben von {{name}}",
     "writtenByUnknown": "Geschrieben von einem KI-Assistenten",
     "check": "Lies ihn, bevor du ihn sendest. Sobald du ihn änderst, ist es deiner."
+  },
+  "reports": {
+    "error": "Konnte nicht gespeichert werden: {{reason}}",
+    "shown": "Reports werden angezeigt",
+    "hide": "Ausblenden",
+    "prompt": {
+      "label": "DMARC- und TLS-Reports",
+      "text_one": "In {{name}} kommen regelmäßig DMARC-/TLS-Reports an ({{count}} in 30 Tagen). Sollen sie gesammelt in der Report-Übersicht statt im Postfach erscheinen?",
+      "text_other": "In {{name}} kommen regelmäßig DMARC-/TLS-Reports an ({{count}} in 30 Tagen). Sollen sie gesammelt in der Report-Übersicht statt im Postfach erscheinen?",
+      "mostly_one": "{{name}} empfängt fast nur DMARC-/TLS-Reports ({{count}} in 30 Tagen). Sollen sie ausgewertet in der Report-Übersicht statt als Mails erscheinen?",
+      "mostly_other": "{{name}} empfängt fast nur DMARC-/TLS-Reports ({{count}} in 30 Tagen). Sollen sie ausgewertet in der Report-Übersicht statt als Mails erscheinen?",
+      "keep": "Im Postfach lassen",
+      "collect": "In Übersicht sammeln"
+    },
+    "setting": {
+      "title": "DMARC-/TLS-Reports in der Report-Übersicht",
+      "description": "Reports erscheinen nicht mehr in der Mail-Liste, sondern ausgewertet unter „Reports“. Sie bleiben auf dem Server und werden nicht als gelesen markiert. Gilt nur auf diesem Gerät."
+    },
+    "period": "Zeitraum",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage",
+    "pending_one": "{{count}} Report wird noch ausgewertet …",
+    "pending_other": "{{count}} Reports werden noch ausgewertet …",
+    "loading": "Reports werden geladen",
+    "loadError": "Die Reports konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "empty": {
+      "title": "Keine Reports in diesem Zeitraum",
+      "body_one": "Im letzten Tag kamen keine DMARC- oder TLS-Reports an. Wähle einen längeren Zeitraum.",
+      "body_other": "In den letzten {{count}} Tagen kamen keine DMARC- oder TLS-Reports an. Wähle einen längeren Zeitraum."
+    },
+    "overall": {
+      "good_one": "Alles in Ordnung: {{messages}} Mails, {{rate}} DMARC bestanden.",
+      "good_other": "Alles in Ordnung: {{count}} Domains, {{messages}} Mails, {{rate}} DMARC bestanden.",
+      "needs_one": "{{count}} von {{total}} Domains braucht Aufmerksamkeit. Details stehen in der Karte.",
+      "needs_other": "{{count}} von {{total}} Domains brauchen Aufmerksamkeit. Details stehen in den Karten."
+    },
+    "unreadable_one": "{{count}} Report konnte nicht gelesen werden.",
+    "unreadable_other": "{{count}} Reports konnten nicht gelesen werden.",
+    "openAsMailbox": "Als Postfach öffnen",
+    "verdict": {
+      "good": "Alles bestanden",
+      "empty": "Keine Daten",
+      "sources_one": "{{count}} Quelle schlägt fehl",
+      "sources_other": "{{count}} Quellen schlagen fehl",
+      "tls_one": "{{count}} TLS-Fehler",
+      "tls_other": "{{count}} TLS-Fehler",
+      "forensic_one": "{{count}} Fehlerbericht",
+      "forensic_other": "{{count}} Fehlerberichte"
+    },
+    "policy": {
+      "title": "Veröffentlichte DMARC-Policy",
+      "raise": "Die Policy steht auf p=none (nur beobachten). Alle Quellen bestehen: Hebe sie auf p=quarantine an, damit gefälschte Mails im Spam landen.",
+      "fixFirst": "Die Policy steht auf p=none (nur beobachten). Bring erst die fehlschlagenden eigenen Quellen in Ordnung, dann hebe sie auf p=quarantine an."
+    },
+    "stat": {
+      "rate": "DMARC bestanden",
+      "messages": "Mails",
+      "failed": "Fehlgeschlagen",
+      "held": "Vom Empfänger aussortiert",
+      "heldValue": "{{quarantined}} Spam · {{rejected}} abgelehnt"
+    },
+    "reporters": "Gemeldet von {{list}}",
+    "details_one": "Details · {{count}} Quelle",
+    "details_other": "Details · {{count}} Quellen",
+    "lastReport": "Neuester Report: {{date}}",
+    "openLatest": "Neuesten Report öffnen",
+    "daily": {
+      "alt_one": "Verlauf über {{count}} Tag, an {{failedDays}} Tagen mit Fehlschlägen.",
+      "alt_other": "Verlauf über {{count}} Tage, an {{failedDays}} Tagen mit Fehlschlägen.",
+      "bar": "{{day}}: {{messages}} Mails, {{failed}} fehlgeschlagen",
+      "caption_one": "{{count}} Tag mit Fehlschlägen",
+      "caption_other": "{{count}} Tage mit Fehlschlägen"
+    },
+    "result": {
+      "pass": "OK",
+      "fail": "Fehler",
+      "mixed": "Teils"
+    },
+    "reason": {
+      "noDkim": "Keine DKIM-Signatur. Ist das dein Dienst, richte dort DKIM für {{domain}} ein.",
+      "dkimForeign": "Signiert mit {{domain}} statt mit deiner Domain. Richte im Dienst eine DKIM-Signatur für deine eigene Domain ein.",
+      "dkimFail": "Die DKIM-Signatur ist ungültig, etwa weil die Mail unterwegs verändert wurde oder der Schlüssel im DNS nicht mehr passt.",
+      "spfForeign": "Absender im Umschlag ist {{domain}}, nicht deine Domain – SPF zählt dann nicht für DMARC. Stell im Dienst eine eigene Bounce-Domain ein.",
+      "spfFail": "{{ip}} steht nicht in deinem SPF-Eintrag. Ist das dein Server, nimm ihn dort auf.",
+      "unknown": "Kennst du diese Quelle nicht, versucht vermutlich jemand, in deinem Namen zu senden. Eine strengere Policy (quarantine oder reject) hält das auf."
+    },
+    "copyIp": "IP {{ip}} kopieren",
+    "copied": "{{ip}} kopiert.",
+    "copyFailed": "Kopieren hat nicht geklappt.",
+    "sources": {
+      "title": "Absendende Quellen",
+      "ip": "Quelle (IP)",
+      "messages": "Mails",
+      "disposition": "Behandlung",
+      "headerFrom": "Absender",
+      "dkimDomains": "DKIM-Domains",
+      "reporters": "Gemeldet von",
+      "failedCount_one": "{{count}} fehlgeschlagen",
+      "failedCount_other": "{{count}} fehlgeschlagen",
+      "capped": "Es werden die 100 wichtigsten Quellen gezeigt."
+    },
+    "disposition": {
+      "none": "Zugestellt",
+      "quarantine": "Spam",
+      "reject": "Abgelehnt",
+      "mixed": "Gemischt"
+    },
+    "tls": {
+      "title": "Verschlüsselte Zustellung (TLS)",
+      "summary": "{{successful}} Verbindungen verschlüsselt, {{failed}} fehlgeschlagen",
+      "count_one": "{{count}}-mal",
+      "count_other": "{{count}}-mal",
+      "type": {
+        "starttls-not-supported": "Dein Mailserver bietet kein STARTTLS an.",
+        "certificate-host-mismatch": "Das Zertifikat passt nicht zum Namen des Mailservers.",
+        "certificate-expired": "Das Zertifikat des Mailservers ist abgelaufen. Erneuere es.",
+        "certificate-not-trusted": "Dem Zertifikat wird nicht vertraut (selbst signiert oder Zwischenzertifikat fehlt).",
+        "validation-failure": "Das Zertifikat konnte nicht geprüft werden.",
+        "sts-policy-fetch-error": "Die MTA-STS-Policy war nicht abrufbar.",
+        "sts-policy-invalid": "Die MTA-STS-Policy ist fehlerhaft.",
+        "sts-webpki-invalid": "Das Zertifikat der MTA-STS-Seite ist ungültig.",
+        "tlsa-invalid": "Der TLSA-Eintrag (DANE) passt nicht zum Zertifikat.",
+        "dnssec-invalid": "Die DNSSEC-Prüfung ist fehlgeschlagen.",
+        "dane-required": "DANE ist verlangt, aber nicht nutzbar."
+      }
+    },
+    "forensic": {
+      "title": "Fehlerberichte zu einzelnen Mails",
+      "noSubject": "(ohne Betreff)",
+      "ip": "von {{ip}}",
+      "failure": "Grund: {{what}}"
+    },
+    "todo": {
+      "title": "Was zu tun ist",
+      "failed_one": "{{failed}} von {{count}} Mail fehlgeschlagen",
+      "failed_other": "{{failed}} von {{count}} Mails fehlgeschlagen",
+      "more_one": "{{count}} weitere Quelle schlägt fehl, siehe Tabelle.",
+      "more_other": "{{count}} weitere Quellen schlagen fehl, siehe Tabelle."
+    }
   }
 }

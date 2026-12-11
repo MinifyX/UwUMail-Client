@@ -39,6 +39,7 @@ fn folder_query(account_id: &str, folder_id: &str) -> ThreadQuery {
         limit: 50,
         labels: Vec::new(),
         include_folder_ids: Vec::new(),
+        show_reports: false,
     }
 }
 

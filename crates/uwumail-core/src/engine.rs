@@ -227,6 +227,7 @@ mod price_ops;
 mod prm_ops;
 mod push_ops;
 mod refresh_ops;
+mod report_ops;
 pub use prm_ops::{ContactMailItem, ContactMails};
 pub use refresh_ops::RefreshOutcome;
 mod jmap_shared_ops;
@@ -2313,8 +2314,12 @@ impl Inner {
                 let ids: Vec<String> = arrived.iter().map(|m| m.id.clone()).collect();
                 self.queue_auto_labels(account_id, &ids);
             }
-            let unseen: Vec<String> =
-                arrived.into_iter().filter(|m| !m.flags.seen && result.had_messages).map(|m| m.id).collect();
+            let unseen: Vec<String> = self
+                .without_reports(account_id, arrived)
+                .into_iter()
+                .filter(|m| !m.flags.seen && result.had_messages)
+                .map(|m| m.id)
+                .collect();
             if !unseen.is_empty() {
                 self.emit(EngineEvent::MailReceived { account_id: account_id.to_string(), message_ids: unseen });
             }
@@ -2407,8 +2412,12 @@ impl Inner {
                 let ids: Vec<String> = arrived.iter().map(|m| m.id.clone()).collect();
                 self.queue_auto_labels(&folder.account_id, &ids);
             }
-            let unseen: Vec<String> =
-                arrived.into_iter().filter(|m| !m.flags.seen && result.had_messages).map(|m| m.id).collect();
+            let unseen: Vec<String> = self
+                .without_reports(&folder.account_id, arrived)
+                .into_iter()
+                .filter(|m| !m.flags.seen && result.had_messages)
+                .map(|m| m.id)
+                .collect();
             if !unseen.is_empty() {
                 self.emit(EngineEvent::MailReceived { account_id: folder.account_id.clone(), message_ids: unseen });
             }

@@ -31,6 +31,7 @@ import { useCalendarsAvailable } from "../calendar/useCalendarData";
 import { useContactsAvailable } from "../contacts/useContactsData";
 import { LazyCalendar } from "../shell/LazyCalendar";
 import { LazyContacts } from "../shell/LazyContacts";
+import { LazyReports } from "../shell/LazyReports";
 import { LazyShipments } from "../shell/LazyShipments";
 import { SECTIONS, useAvailableSections } from "../shell/AppSwitch";
 import { MobileList } from "./MobileList";
@@ -288,6 +289,8 @@ export function MobileShell() {
         )
       ) : tab === "shipments" ? (
         <LazyShipments />
+      ) : tab === "reports" ? (
+        <LazyReports />
       ) : (
         <>
           {listOpen ? (

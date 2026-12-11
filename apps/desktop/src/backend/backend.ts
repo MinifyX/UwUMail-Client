@@ -96,6 +96,8 @@ import type {
   ServerAccountFeatures,
   IgnoredSender,
   Shipment,
+  ReportAccount,
+  ReportOverview,
   ShipmentAccount,
   ShipmentInput,
   ShipmentPatch,
@@ -407,6 +409,11 @@ export interface Backend {
    */
   /** Per mailbox whether it has parcels; unreachable servers and shares are left out. */
   shipmentAccounts(): Promise<ShipmentAccount[]>;
+  /** Per mailbox whether its DMARC/TLS reports go to the report overview (asked once per device). */
+  reportAccounts(): Promise<ReportAccount[]>;
+  setReportsSeparate(accountId: string, separate: boolean): Promise<void>;
+  /** The reports of the last `days` days, of the mailboxes that collect them; reads up to 25 new ones per call. */
+  reportOverview(days: number): Promise<ReportOverview>;
   shipments(hidden?: boolean): Promise<Shipment[]>;
   /** Adds one by hand; returns its id. */
   createShipment(input: ShipmentInput): Promise<string>;

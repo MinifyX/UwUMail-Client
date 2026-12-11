@@ -28,6 +28,7 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 chrono-tz = "0.10"
 # Text in Windows code pages (uwumail-tnef).
 encoding_rs = "0.8"
+flate2 = "1"
 futures = "0.3"
 hickory-resolver = "0.26"
 keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native-async-persistent", "tokio", "crypto-rust"] }
