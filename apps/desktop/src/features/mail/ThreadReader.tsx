@@ -15,6 +15,7 @@ import { requestSnooze, someSnoozed, useSnooze } from "./snooze";
 import { useVerificationCodes } from "../verification/useVerificationCodes";
 import { ReaderCodeHint } from "../verification/VerificationCodeBar";
 import { useNyuOnOpen } from "./nyuOnOpen";
+import { AssignBar } from "../assign/Assign";
 
 interface ThreadReaderProps {
   variant: "simple" | "pro";
@@ -215,6 +216,7 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
           <h2 className="selectable px-1 pt-1 pb-2 text-[22px] leading-tight font-extrabold tracking-[-0.01em]">
             {data.thread.subject || t("reader.noSubject")}
           </h2>
+          <AssignBar thread={data.thread} account={accounts.find((a) => a.id === latest.accountId)} />
           {code && <ReaderCodeHint code={code} />}
           <AssistForAccount accountId={latest.accountId}>
             <ThreadSummary threadId={latest.threadId} count={all.length} />

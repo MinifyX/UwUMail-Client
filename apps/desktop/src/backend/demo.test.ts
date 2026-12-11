@@ -278,7 +278,7 @@ describe("DemoBackend assistant", () => {
     const scopes = await demo.assistScopes();
     expect(scopes.map((scope) => [scope.id, scope.accountIds])).toEqual([
       ["acc-private", ["acc-private"]],
-      ["device", ["acc-studio", "acc-studio-team"]],
+      ["device", ["acc-support", "acc-studio", "acc-studio-team"]],
     ]);
     expect((await demo.assistProviders("acc-private"))[0]!.scope).toBe("server");
     expect((await demo.assistProviders("device"))[0]!.kind).toBe("ollama");
@@ -322,6 +322,7 @@ describe("DemoBackend shared mailboxes", () => {
     const accounts = await demo.listAccounts();
     expect(accounts.map((a) => [a.id, a.parentId ?? null])).toEqual([
       ["acc-private", null],
+      ["acc-support", "acc-private"],
       ["acc-studio", null],
       ["acc-studio-team", "acc-studio"],
     ]);
@@ -330,7 +331,7 @@ describe("DemoBackend shared mailboxes", () => {
 
     await demo.removeAccount("acc-studio-team");
     expect((await demo.findSharedMailboxes("acc-studio")).added).toEqual([]);
-    expect((await demo.listAccounts()).some((a) => a.parentId)).toBe(false);
+    expect((await demo.listAccounts()).some((a) => a.parentId === "acc-studio")).toBe(false);
 
     const added = await demo.addSharedMailbox("acc-studio", "team@pixelstudio.example", "Team");
     expect(added.parentId).toBe("acc-studio");
@@ -343,10 +344,29 @@ describe("DemoBackend shared mailboxes", () => {
     await demo.removeAccount("acc-studio", { keepShared: true });
     expect((await demo.listAccounts()).map((a) => [a.id, a.parentId ?? null])).toEqual([
       ["acc-private", null],
+      ["acc-support", "acc-private"],
       ["acc-studio-team", null],
     ]);
     const again = new DemoBackend();
     await again.removeAccount("acc-studio");
-    expect((await again.listAccounts()).map((a) => a.id)).toEqual(["acc-private"]);
+    expect((await again.listAccounts()).map((a) => a.id)).toEqual(["acc-private", "acc-support"]);
+  });
+});
+
+describe("DemoBackend assignments", () => {
+  it("assigns mail to one person at a time and marks it done", async () => {
+    const demo = new DemoBackend();
+    const { threads } = await demo.listThreads(inbox("acc-support"));
+    const thread = threads.find((each) => each.keywords?.includes("zugewiesen:leni_wanders"))!;
+    const { messages } = await demo.getThread(thread.id, false);
+    const ids = messages.map((m) => m.id);
+    await demo.setAssignee(ids, "zugewiesen:mini");
+    await demo.setDone(ids, true);
+    const again = (await demo.listThreads(inbox("acc-support"))).threads.find((each) => each.id === thread.id);
+    expect(again?.keywords).toEqual(["erledigt", "zugewiesen:mini"]);
+    await demo.setAssignee(ids, null);
+    await demo.setDone(ids, false);
+    const cleared = (await demo.listThreads(inbox("acc-support"))).threads.find((each) => each.id === thread.id);
+    expect(cleared?.keywords ?? []).toEqual([]);
   });
 });

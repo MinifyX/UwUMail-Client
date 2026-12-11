@@ -31,6 +31,9 @@ import { ApprovalsBanner } from "../approvals/ApprovalsBanner";
 import { removeFromGroup, useGroupDialog, useSenderGroups } from "../groups/useSenderGroups";
 import { ReportsBanner } from "../reports/ReportsBanner";
 import { VacationBanner } from "./VacationBanner";
+import { keepsMarks, marksShown, myName, useAssignActions, useAssignDialog } from "../assign/useAssign";
+import { assigneeKeyword, DONE_KEYWORD, isDone } from "@/lib/assignment";
+import type { AssignFilter } from "@/state/ui";
 import { VerificationCodeBar } from "../verification/VerificationCodeBar";
 import { MailSearch, SEARCH_INPUT_ID } from "./MailSearch";
 import { useSelectionActions } from "./selection";
@@ -39,6 +42,7 @@ import { ThreadRow } from "./ThreadRow";
 import { useViewInfo } from "./view";
 
 const FILTERS: ListFilter[] = ["all", "unread", "flagged", "attachments"];
+const ASSIGN_FILTERS: AssignFilter[] = ["open", "mine", "done"];
 
 const EMPTY_SCENES = {
   noAccount: "noAccount",
@@ -103,13 +107,29 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
     ? chipEntries.find((entry) => entry.scope === labelFilter.scope && entry.label.id === labelFilter.labelId)
     : undefined;
   const { text: searchText, names: labelNames } = splitLabelSearch(search);
+  // A shared mailbox whose server keeps marks gets the "open / mine / done" chips.
+  const viewAccount = view.kind === "folder" ? accounts.find((a) => a.id === view.accountId) : undefined;
+  const marked = marksShown(viewAccount) && keepsMarks(viewAccount);
+  const assignFilter = useUi((s) => (marked ? s.assignFilter : null));
+  const setAssignFilter = useUi((s) => s.setAssignFilter);
+  const assignActions = useAssignActions();
+  const markKeyword =
+    assignFilter === "done"
+      ? DONE_KEYWORD
+      : assignFilter === "mine"
+        ? assigneeKeyword(myName(accounts, viewAccount?.id))
+        : null;
   const labelFilters: LabelRef[][] = [
     ...labelGroups(labelNames, labelEntries),
     ...(chipEntry ? [[labelRef(chipEntry)]] : []),
+    ...(markKeyword && viewAccount ? [[{ keyword: markKeyword, accountIds: [viewAccount.id] }]] : []),
   ];
   // `label:` waits for the labels, rather than briefly finding nothing.
   const query = useThreads(view, filter, searchText, labelFilters, labelNames.length === 0 || labelsLoaded);
-  const loaded = flattenThreads(query.data?.pages);
+  // shortcut: "open" filters the pages loaded so far (the engine has no "without keyword" filter); a short page loads more by hand.
+  const loaded = flattenThreads(query.data?.pages).filter(
+    (thread) => assignFilter !== "open" || !isDone(thread.keywords),
+  );
   const sections = groupedByLabel ? groupByLabel(loaded, labelEntries) : null;
   const codes = useVerificationCodes();
   const threads = sections ? sections.flatMap((section) => section.items) : loaded;
@@ -144,7 +164,27 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
     const unread = rows.some((thread) => thread.unreadCount > 0);
     const done = () => setChecked([]);
     const senders = sendersOf(rows, accounts);
+    // Assigning and done: rows of one shared mailbox whose server keeps them.
+    const rowAccount = accounts.find((a) => a.id === rows[0]?.accountIds[0]);
+    const markable =
+      rowAccount &&
+      marksShown(rowAccount) &&
+      keepsMarks(rowAccount) &&
+      rows.every((row) => row.accountIds.length === 1 && row.accountIds[0] === rowAccount.id);
+    const allDone = rows.length > 0 && rows.every((row) => isDone(row.keywords));
     return [
+      ...(markable
+        ? [
+            {
+              label: t("assign.menu"),
+              onSelect: () => useAssignDialog.getState().open(threadIds, rowAccount.id),
+            },
+            {
+              label: allDone ? t("assign.markOpen") : t("assign.markDone"),
+              onSelect: () => void assignActions.setDone(threadIds, !allDone).then(done),
+            },
+          ]
+        : []),
       ...(senders.length === 0
         ? []
         : shownGroup
@@ -239,7 +279,7 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
       ? "noAccount"
       : accountsLoaded && shown.length === 0
         ? "workspace"
-        : search || chipEntry
+        : search || chipEntry || assignFilter
           ? "search"
           : shown.length > 0 && shown.every((account) => account.status.state === "offline")
             ? "offline"
@@ -373,6 +413,18 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
             role="toolbar"
             aria-label={t("list.search")}
           >
+            {/* A shared mailbox's own filters come first: who has what is what its team looks for. */}
+            {marked &&
+              ASSIGN_FILTERS.map((item) => (
+                <Pill
+                  key={item}
+                  active={assignFilter === item}
+                  onClick={() => setAssignFilter(assignFilter === item ? null : item)}
+                >
+                  {t(`assign.filter.${item}`)}
+                </Pill>
+              ))}
+            {marked && <span className="mx-0.5 h-5 w-px shrink-0 self-center bg-line" aria-hidden />}
             {FILTERS.map((item) => (
               <Pill key={item} active={filter === item} onClick={() => setFilter(item)}>
                 {t(`filter.${item}`)}

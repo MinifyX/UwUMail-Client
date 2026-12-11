@@ -1236,6 +1236,14 @@ export class TauriBackend implements Backend {
     return call<void>("set_keywords", { messageIds, keywords });
   }
 
+  setAssignee(messageIds: string[], keyword: string | null) {
+    return call<void>("set_assignee", { messageIds, keyword });
+  }
+
+  setDone(messageIds: string[], done: boolean) {
+    return call<void>("set_done", { messageIds, done });
+  }
+
   labelCounts(labels: LabelRef[]) {
     return call<LabelCount[]>("label_counts", { labels });
   }

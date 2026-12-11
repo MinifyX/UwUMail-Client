@@ -27,10 +27,12 @@ interface SampleMessage {
   folder?: FolderRole;
   /** A custom folder key from CUSTOM_FOLDERS instead of a role folder. */
   customFolder?: string;
+  /** Own keywords on the server, e.g. `erledigt` or `zugewiesen:<name>` (lib/assignment.ts). */
+  keywords?: string[];
 }
 
 interface SampleThread {
-  account: "private" | "studio" | "team";
+  account: "private" | "studio" | "team" | "support";
   subject: Localized;
   messages: SampleMessage[];
 }
@@ -39,6 +41,8 @@ export const ME_PRIVATE: Address = { name: "Mini", email: "mini@uwumail.example"
 export const ME_STUDIO: Address = { name: "Mini", email: "mini@pixelstudio.example" };
 /** The studio's shared mailbox, opened with Mini's Microsoft sign-in. */
 export const ME_TEAM: Address = { name: "Pixel Studio Team", email: "team@pixelstudio.example" };
+/** The support mailbox Mini's UwUMail server shares with her login. */
+export const ME_SUPPORT: Address = { name: "UwUMail Support", email: "support@uwumail.example" };
 
 const leni: Address = { name: "Leni Wanders", email: "leni@wanders.example" };
 const noah: Address = { name: "Noah Zockt", email: "noah@zockt.example" };
@@ -435,6 +439,67 @@ export const SAMPLE_THREADS: SampleThread[] = [
       },
     ],
   },
+  // The support mailbox the UwUMail server shares with Mini: assigned and done marks of the team.
+  {
+    account: "support",
+    subject: p("Passwort vergessen", "Forgot my password"),
+    messages: [
+      {
+        from: noah,
+        minutesAgo: 50,
+        keywords: ["zugewiesen:mini"],
+        body: p(
+          "Hallo,\n\nich komme nicht mehr in mein Postfach, das Passwort wird nicht angenommen. Könnt ihr helfen?\n\nNoah",
+          "Hi,\n\nI can't get into my mailbox any more, the password isn't accepted. Can you help?\n\nNoah",
+        ),
+      },
+    ],
+  },
+  {
+    account: "support",
+    subject: p("Rechnung doppelt abgebucht", "Charged twice"),
+    messages: [
+      {
+        from: mia,
+        minutesAgo: 140,
+        keywords: ["zugewiesen:leni_wanders"],
+        body: p(
+          "Hallo Support,\n\ndiesen Monat wurde mein Abo zweimal abgebucht. Bitte erstattet mir eine Zahlung.\n\nDanke, Mia",
+          "Hi support,\n\nmy subscription was charged twice this month. Please refund one payment.\n\nThanks, Mia",
+        ),
+      },
+    ],
+  },
+  {
+    account: "support",
+    subject: p("Danke für die schnelle Hilfe!", "Thanks for the quick help!"),
+    messages: [
+      {
+        from: finn,
+        minutesAgo: 600,
+        seen: true,
+        keywords: ["erledigt", "zugewiesen:mini"],
+        body: p(
+          "Hat alles geklappt, meine Mails sind wieder da. Danke euch!\n\nFinn",
+          "Everything worked, my mail is back. Thank you!\n\nFinn",
+        ),
+      },
+    ],
+  },
+  {
+    account: "support",
+    subject: p("Frage zu eigenen Domains", "Question about custom domains"),
+    messages: [
+      {
+        from: leni,
+        minutesAgo: 25,
+        body: p(
+          "Hi,\n\nkann ich meine eigene Domain mit UwUMail nutzen? Wenn ja, wie richte ich das ein?\n\nLeni",
+          "Hi,\n\ncan I use my own domain with UwUMail? If so, how do I set it up?\n\nLeni",
+        ),
+      },
+    ],
+  },
 ];
 
 // Calendar mail (see features/calendar/Invitation): an answer to Mini's own event, and a
@@ -686,6 +751,19 @@ export const DEMO_ACCOUNTS: Account[] = [
     protocols: ["imap", "jmap"],
   },
   {
+    id: "acc-support",
+    name: ME_SUPPORT.email,
+    email: ME_SUPPORT.email,
+    displayName: ME_SUPPORT.name!,
+    color: "pink",
+    auth: "password",
+    status: { state: "idle" },
+    protocol: "jmap",
+    protocols: ["jmap"],
+    parentId: "acc-private",
+    serverShared: true,
+  },
+  {
     id: "acc-studio",
     name: "Studio",
     email: ME_STUDIO.email,
@@ -774,8 +852,13 @@ export function buildMessages(lang: Lang, now = Date.now()): Message[] {
   const messages: Message[] = [];
   let counter = 0;
   SAMPLE_THREADS.forEach((thread, threadIndex) => {
-    const accountId = { private: "acc-private", studio: "acc-studio", team: "acc-studio-team" }[thread.account];
-    const me = { private: ME_PRIVATE, studio: ME_STUDIO, team: ME_TEAM }[thread.account];
+    const accountId = {
+      private: "acc-private",
+      studio: "acc-studio",
+      team: "acc-studio-team",
+      support: "acc-support",
+    }[thread.account];
+    const me = { private: ME_PRIVATE, studio: ME_STUDIO, team: ME_TEAM, support: ME_SUPPORT }[thread.account];
     const threadId = `thr-${threadIndex + 1}`;
     for (const sample of thread.messages) {
       counter += 1;
@@ -811,6 +894,7 @@ export function buildMessages(lang: Lang, now = Date.now()): Message[] {
         bodyText: sample.html ? text : body,
         hasRemoteContent: sample.remote ?? false,
         attachments: (sample.attachments ?? []).map((a, i) => ({ ...a, id: `att-${counter}-${i}` })),
+        ...(sample.keywords ? { keywords: sample.keywords } : {}),
       });
       if (sample.imageText) DEMO_IMAGE_TEXT.set(`msg-${counter}`, sample.imageText(lang, now));
     }

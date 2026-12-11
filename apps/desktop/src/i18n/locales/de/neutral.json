@@ -3317,6 +3317,35 @@
       "open": "Ändern"
     }
   },
+  "assign": {
+    "action": "Zuweisen",
+    "title": "Zuweisen",
+    "bar": "Zuweisung und Erledigt",
+    "to": "→ {{name}}",
+    "me": "Mir ({{name}})",
+    "other": "Name eingeben …",
+    "name": "Name",
+    "nameHint": "Für alle sichtbar, die das Postfach haben.",
+    "nameInvalid": "Der Name ist zu lang.",
+    "submit": "Zuweisen",
+    "remove": "Zuweisung entfernen",
+    "assigned": "{{name}} zugewiesen",
+    "removed": "Zuweisung entfernt",
+    "done": "Erledigt",
+    "menu": "Zuweisen …",
+    "markDone": "Als erledigt markieren",
+    "markOpen": "Wieder offen",
+    "doneToast_one": "Als erledigt markiert",
+    "doneToast_other": "{{count}} als erledigt markiert",
+    "openToast_one": "Wieder offen",
+    "openToast_other": "{{count}} wieder offen",
+    "unsupported": "Dieser Server speichert keine Markierungen.",
+    "filter": {
+      "open": "Offen",
+      "mine": "Mir zugewiesen",
+      "done": "Erledigt"
+    }
+  },
   "groups": {
     "kind": "Absendergruppe",
     "title": "Gruppen",

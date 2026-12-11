@@ -121,6 +121,7 @@ import type {
   UpdateInfo,
 } from "./types";
 import { matchesSearch, parseSearch } from "@/lib/searchQuery";
+import { ASSIGNED_PREFIX, DONE_KEYWORD } from "@/lib/assignment";
 
 const OAUTH_DOMAINS: Record<string, "microsoft" | "google"> = {
   "gmail.com": "google",
@@ -435,7 +436,10 @@ export class DemoBackend implements Backend {
 
   async ruleAccounts() {
     await wait(100);
-    return this.accounts.filter((account) => account.protocol === "jmap").map((account) => account.id);
+    // A shared mailbox's rules are its server's, not the login's.
+    return this.accounts
+      .filter((account) => account.protocol === "jmap" && !account.serverShared)
+      .map((account) => account.id);
   }
 
   async mailRulesAvailable(accountId?: string) {
@@ -2506,6 +2510,21 @@ export class DemoBackend implements Backend {
     this.assistServer.keywordsChanged(messageIds, keywords);
     this.assistDevice.keywordsChanged(messageIds, keywords);
     for (const account of this.accounts) this.emit({ type: "mail:changed", accountId: account.id });
+  }
+
+  async setAssignee(messageIds: string[], keyword: string | null) {
+    const others = this.messages
+      .filter((m) => messageIds.includes(m.id))
+      .flatMap((m) => m.keywords ?? [])
+      .filter((k) => k.startsWith(ASSIGNED_PREFIX) && k !== keyword);
+    await this.setKeywords(messageIds, {
+      ...Object.fromEntries(others.map((k) => [k, false])),
+      ...(keyword ? { [keyword]: true } : {}),
+    });
+  }
+
+  async setDone(messageIds: string[], done: boolean) {
+    await this.setKeywords(messageIds, { [DONE_KEYWORD]: done });
   }
 
   async companyDomain(email: string) {

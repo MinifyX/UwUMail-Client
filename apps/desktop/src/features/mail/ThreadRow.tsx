@@ -8,6 +8,8 @@ import type { useThreadActions } from "@/lib/queries";
 import type { ListDensity } from "@/state/settings";
 import { isReadOnly } from "@/state/sharedMailboxes";
 import { ThreadLabelChips } from "../assist/LabelChips";
+import { RowMarks } from "../assign/Assign";
+import { isDone } from "@/lib/assignment";
 import type { VerificationCode } from "../verification/types";
 import { SubjectCodeChip } from "../verification/VerificationCodeBar";
 import { formatSnoozeTime } from "./snooze";
@@ -119,6 +121,8 @@ export function ThreadRow({
         compact ? "gap-2.5 rounded-xl py-2 pr-3 pl-1.5" : "gap-3 rounded-2xl py-3 pr-3 pl-1.5",
         selected || checked ? "bg-pink-tint" : "hover:bg-pink-tint/45",
         checked && "ring-1 ring-pink/40",
+        // Done mail of a shared mailbox steps back.
+        isDone(thread.keywords) && !selected && !checked && "opacity-60",
       )}
     >
       {/* The whole card opens the thread; the quick actions sit above this button. */}
@@ -197,6 +201,7 @@ export function ThreadRow({
           <span className="flex min-w-0 items-center gap-1.5 text-[13px]">
             {code && <SubjectCodeChip code={code} />}
             <ThreadLabelChips accountId={thread.accountIds[0]} keywords={thread.keywords} />
+            <RowMarks keywords={thread.keywords} />
             <span className="min-w-0 truncate">
               <span className={clsx(unread ? "font-semibold text-ink" : "text-ink/80")}>{subject}</span>
               <span className="text-muted"> · {thread.snippet}</span>
@@ -207,6 +212,7 @@ export function ThreadRow({
             <span className="flex min-w-0 items-center gap-1.5">
               {code && <SubjectCodeChip code={code} />}
               <ThreadLabelChips accountId={thread.accountIds[0]} keywords={thread.keywords} />
+              <RowMarks keywords={thread.keywords} />
               <span
                 className={clsx("min-w-0 truncate text-[13.5px]", unread ? "font-semibold text-ink" : "text-ink/80")}
               >

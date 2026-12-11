@@ -931,6 +931,22 @@ async fn set_keywords(
     engine.set_keywords(&message_ids, &keywords).await
 }
 
+/// Assigns mail to someone (`zugewiesen:<name>`), or to no one.
+#[tauri::command]
+async fn set_assignee(
+    engine: State<'_, Engine>,
+    message_ids: Vec<String>,
+    keyword: Option<String>,
+) -> CommandResult<()> {
+    engine.set_assignee(&message_ids, keyword.as_deref()).await
+}
+
+/// Marks mail done (`erledigt`), or open again.
+#[tauri::command]
+async fn set_done(engine: State<'_, Engine>, message_ids: Vec<String>, done: bool) -> CommandResult<()> {
+    engine.set_done(&message_ids, done).await
+}
+
 /// Recipient suggestions: the address books first, then addresses learned from mail.
 #[tauri::command]
 async fn search_contacts(engine: State<'_, Engine>, query: String) -> CommandResult<Vec<Contact>> {
@@ -1661,6 +1677,8 @@ pub fn run() {
             assist_local_models,
             assist_probe_models,
             set_keywords,
+            set_assignee,
+            set_done,
             label_counts,
             get_attachment,
             open_attachment,

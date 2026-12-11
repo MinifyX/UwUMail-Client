@@ -3317,6 +3317,35 @@
       "open": "Change"
     }
   },
+  "assign": {
+    "action": "Assign",
+    "title": "Assign",
+    "bar": "Assignment and done",
+    "to": "→ {{name}}",
+    "me": "Me ({{name}})",
+    "other": "Enter a name …",
+    "name": "Name",
+    "nameHint": "Everyone with this mailbox sees it.",
+    "nameInvalid": "That name is too long.",
+    "submit": "Assign",
+    "remove": "Remove assignment",
+    "assigned": "Assigned to {{name}}",
+    "removed": "Assignment removed",
+    "done": "Done",
+    "menu": "Assign …",
+    "markDone": "Mark as done",
+    "markOpen": "Reopen",
+    "doneToast_one": "Marked as done",
+    "doneToast_other": "{{count}} marked as done",
+    "openToast_one": "Reopened",
+    "openToast_other": "{{count}} reopened",
+    "unsupported": "This server doesn't keep marks.",
+    "filter": {
+      "open": "Open",
+      "mine": "Assigned to me",
+      "done": "Done"
+    }
+  },
   "groups": {
     "kind": "Sender group",
     "title": "Groups",
