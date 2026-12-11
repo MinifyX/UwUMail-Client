@@ -81,6 +81,12 @@ Both signing jobs run on a fresh runner that builds and installs nothing, with a
 own that is deleted at the end (`scripts/apple-ci.sh`). The build jobs hold no signing secret (the
 Mac build gets the OAuth client IDs that every build compiles in).
 
+**Xcode**: every Apple job runs on GitHub's `xcode-27` image (macOS 27) and picks its newest Xcode
+with `scripts/apple-ci.sh xcode`, which stops the job when that is older than Xcode 27. App Store
+Connect wants builds made with the current SDK (ITMS-90725: from April 2027 the iOS 27 SDK);
+`macos-latest` still had Xcode 26 at the end of 2026. When Apple asks for the next SDK, move the
+`runs-on` labels and `XCODE_MIN` along.
+
 - **Build number** (`CFBundleVersion`): `<run number>.<attempt>` of the workflow (`ios.yml` for the
   iPhone, `mas.yml` for the Mac). It grows with every run and every re-run, separately per
   platform, as App Store Connect wants.

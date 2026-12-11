@@ -46,7 +46,9 @@ jobs:
         include:
           - name: macOS universal
             id: macos-universal
-            os: macos-15
+            # GitHub's Xcode 27 image (macOS 27): the same SDK as the App Store builds (mas.yml),
+            # which also read this build's Rust cache. The Intel smoke test still runs on macOS 15.
+            os: xcode-27
             # Tauri builds both and joins them into one universal app.
             targets: aarch64-apple-darwin,x86_64-apple-darwin
           # The oldest supported Ubuntu, so the packages run on newer systems too. arm64 is built
@@ -90,6 +92,9 @@ jobs:
           key: setup-${{ matrix.id }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: pnpm install --frozen-lockfile
+      - name: Xcode
+        if: runner.os == 'macOS'
+        run: bash scripts/apple-ci.sh xcode
       - id: version
         run: echo "version=$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)" >> "$GITHUB_OUTPUT"
 
