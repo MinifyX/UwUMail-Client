@@ -93,3 +93,27 @@ export function findSnooze(
 ): [string, SnoozeEntry] | undefined {
   return Object.entries(snoozes).find(([, entry]) => entry.account === address && entry.messageId === headerId);
 }
+
+export type ReminderPreset = "weekBefore" | "threeDaysBefore" | "dayBefore" | "onTheDay";
+
+const REMINDER_DAYS: [ReminderPreset, number][] = [
+  ["weekBefore", 7],
+  ["threeDaysBefore", 3],
+  ["dayBefore", 1],
+  ["onTheDay", 0],
+];
+
+/**
+ * When to be reminded of a deadline starting at the wall time `start` ("2026-10-20T00:00:00", or
+ * with the hour it is due): at 8 a week, three days and a day before and on the day itself, as far
+ * as that still lies ahead of `now` and before the deadline. `dayBefore` is the default.
+ */
+export function reminderPresets(start: string, allDay: boolean, now: Date): { preset: ReminderPreset; at: Date }[] {
+  const [y, m, d] = start.slice(0, 10).split("-").map(Number);
+  const day = new Date(y!, m! - 1, d!);
+  const [h = 0, min = 0] = start.slice(11, 16).split(":").map(Number);
+  const due = allDay ? at(day, 1, 0) : new Date(y!, m! - 1, d!, h, min);
+  return REMINDER_DAYS.map(([preset, days]) => ({ preset, at: at(day, -days, 8) })).filter(
+    (choice) => choice.at > now && choice.at < due,
+  );
+}

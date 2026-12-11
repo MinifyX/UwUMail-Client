@@ -784,7 +784,19 @@
     "noSubject": "(kein Betreff)",
     "findAppointment": "Termin suchen",
     "searching": "Die KI sucht nach Terminen …",
-    "noneFound": "In dieser Mail steht kein anstehender Termin."
+    "noneFound": "In dieser Mail steht kein anstehender Termin.",
+    "deadline": "Frist {{when}}",
+    "deadlinesFound_one": "{{count}} Frist erkannt",
+    "deadlinesFound_other": "{{count}} Fristen erkannt",
+    "remind": "Erinnern",
+    "remindHint": "Mail bis {{time}} zurückstellen, dann kommt sie ungelesen wieder",
+    "remindChoose": "Anderen Zeitpunkt wählen",
+    "remindAt": {
+      "weekBefore": "1 Woche vorher",
+      "threeDaysBefore": "3 Tage vorher",
+      "dayBefore": "1 Tag vorher",
+      "onTheDay": "Am Tag der Frist"
+    }
   },
   "density": {
     "relaxed": "Entspannt",

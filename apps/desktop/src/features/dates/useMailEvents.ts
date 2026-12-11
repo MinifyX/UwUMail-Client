@@ -36,6 +36,8 @@ export interface MailEvents {
   /** The hits in the mail's text to underline; `index` points into `textEvents`. */
   marks: Mark[];
   textEvents: DetectedEvent[];
+  /** Some calendar can take appointments; without one only deadlines are offered, as reminders. */
+  calendars: boolean;
   /** The assistant can read this mail for appointments. */
   canRefine: boolean;
   /** The person asked for this mail by a click ("Find appointment", "Check with AI"). */
@@ -75,7 +77,9 @@ export function useMailEvents(message: Message, { open, allowRemote, inJunk }: M
   const refineAlways = useSettings((s) => s.assistRefineEvents);
   const { data: calendars = false } = useCalendarsAvailable();
   // A mail with an iCalendar part has the invitation card, which names the event itself.
-  const on = open && detect && calendars && !inJunk && !message.flags.draft && !carriesInvitation(message);
+  const scan = open && detect && !inJunk && !message.flags.draft && !carriesInvitation(message);
+  // Pictures and the assistant only look for appointments when there is a calendar for them.
+  const on = scan && calendars;
 
   const context = useMemo<MailContext>(
     () => ({
@@ -86,7 +90,10 @@ export function useMailEvents(message: Message, { open, allowRemote, inJunk }: M
     [message.subject, message.date],
   );
 
-  const textEvents = useMemo(() => (on ? eventsInMail(readableBody(message), context) : NONE), [on, message, context]);
+  const textEvents = useMemo(
+    () => (scan ? eventsInMail(readableBody(message), context) : NONE),
+    [scan, message, context],
+  );
 
   // Remote pictures only once they may load for the person anyway.
   const remote = allowRemote && message.hasRemoteContent;
@@ -139,14 +146,17 @@ export function useMailEvents(message: Message, { open, allowRemote, inJunk }: M
     [assistant.data, context],
   );
 
-  const events = useMemo(() => mergeEvents(textEvents, imageEvents, aiEvents), [textEvents, imageEvents, aiEvents]);
+  const events = useMemo(
+    () => (calendars ? mergeEvents(textEvents, imageEvents, aiEvents) : textEvents.filter((event) => event.deadline)),
+    [calendars, textEvents, imageEvents, aiEvents],
+  );
 
   const language = i18n.language;
   const marks = useMemo(
     () =>
       textEvents.flatMap((event, index) =>
-        // What was over before the mail came is history, not an offer.
-        event.past
+        // What was over before the mail came is history, not an offer. A mark offers the calendar.
+        event.past || !calendars
           ? []
           : [
               {
@@ -158,12 +168,13 @@ export function useMailEvents(message: Message, { open, allowRemote, inJunk }: M
             ],
       ),
     // `t` changes with the language and the tone.
-    [textEvents, t, language],
+    [textEvents, calendars, t, language],
   );
 
   return {
     events,
     marks,
+    calendars,
     textEvents,
     canRefine,
     asked,

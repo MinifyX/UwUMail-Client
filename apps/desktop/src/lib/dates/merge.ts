@@ -6,7 +6,7 @@
 
 import { dateOf, diffMinutes, isWallTime, type WallTime } from "@/lib/calendarDates";
 import type { AssistEvent } from "@/backend/types";
-import type { DetectedEvent } from "./detect";
+import { isDeadline, type DetectedEvent } from "./detect";
 
 /** "2026-10-06T00:00" or with seconds, as the assistant may write it; null when it's no wall time. */
 function wall(value: string): WallTime | null {
@@ -61,6 +61,7 @@ export function fromAssist(event: AssistEvent, reference: WallTime): DetectedEve
     source: "ai",
     description: event.description ? clip(event.description, MAX_FIELD) : null,
     url: safeUrl(event.url),
+    deadline: isDeadline(`${event.title} ${event.quote}`),
   };
 }
 
@@ -148,6 +149,7 @@ export function mergeEvents(
       ambiguous: false,
       weekdayMismatch: false,
       refined: true,
+      deadline: known.deadline || event.deadline,
     };
   }
   return merged.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.end < b.end ? -1 : 1));

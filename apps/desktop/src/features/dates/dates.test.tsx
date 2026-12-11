@@ -191,6 +191,7 @@ function found(events: DetectedEvent[], patch: Partial<MailEvents> = {}): MailEv
     events,
     marks: [],
     textEvents: events,
+    calendars: true,
     canRefine: false,
     asked: false,
     refining: false,
@@ -205,10 +206,39 @@ function found(events: DetectedEvent[], patch: Partial<MailEvents> = {}): MailEv
 describe("EventsBar", () => {
   const future = (text: string) => ({ ...event(text), past: false, end: "2099-01-01T00:00:00" });
 
+  it("offers a reminder a day before a deadline, other times in the menu, and no calendar without one", () => {
+    const onRemind = vi.fn();
+    const due = { ...event("Zahlbar bis 20.10.2026"), start: "2099-10-20T00:00:00", end: "2099-10-21T00:00:00" };
+    expect(due.deadline).toBe(true);
+    render(
+      <EventsBar
+        accountId="a1"
+        messageId="m1"
+        found={found([due], { calendars: false })}
+        onAdd={vi.fn()}
+        onRemind={onRemind}
+      />,
+      { wrapper: wrapper() },
+    );
+    expect(screen.getByText(/^Due /)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add to calendar" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remind me" }));
+    expect(onRemind).toHaveBeenCalledWith(new Date(2099, 9, 19, 8));
+    fireEvent.click(screen.getByRole("button", { name: "Pick another time" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^1 week before/ }));
+    expect(onRemind).toHaveBeenLastCalledWith(new Date(2099, 9, 13, 8));
+  });
+
   it("offers a single appointment right away", () => {
     const onAdd = vi.fn();
     render(
-      <EventsBar accountId="a1" messageId="m1" found={found([future("Pixel Days vom 6. – 9. Okt")])} onAdd={onAdd} />,
+      <EventsBar
+        onRemind={vi.fn()}
+        accountId="a1"
+        messageId="m1"
+        found={found([future("Pixel Days vom 6. – 9. Okt")])}
+        onAdd={onAdd}
+      />,
       { wrapper: wrapper() },
     );
     const bar = screen.getByRole("region", { name: "Appointments in this mail" });
@@ -219,7 +249,9 @@ describe("EventsBar", () => {
 
   it("folds several and lists them on request", () => {
     const events = [future("Lesung am 16.10. um 19 Uhr"), future("Kino am 20.10. um 20 Uhr")];
-    render(<EventsBar accountId="a1" messageId="m1" found={found(events)} onAdd={vi.fn()} />, { wrapper: wrapper() });
+    render(<EventsBar onRemind={vi.fn()} accountId="a1" messageId="m1" found={found(events)} onAdd={vi.fn()} />, {
+      wrapper: wrapper(),
+    });
     const toggle = screen.getByRole("button", { name: /2 appointments found/ });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("list")).toBeNull();
@@ -233,6 +265,7 @@ describe("EventsBar", () => {
   it("shows nothing for what's over, and stays away once put away for the mail", () => {
     const { rerender } = render(
       <EventsBar
+        onRemind={vi.fn()}
         accountId="a1"
         messageId="m1"
         found={found([{ ...future("Party am 16.10."), end: "2000-01-01T00:00:00" }])}
@@ -241,22 +274,45 @@ describe("EventsBar", () => {
       { wrapper: wrapper() },
     );
     expect(screen.queryByRole("region")).toBeNull();
-    rerender(<EventsBar accountId="a1" messageId="m1" found={found([future("Party am 16.10.")])} onAdd={vi.fn()} />);
+    rerender(
+      <EventsBar
+        onRemind={vi.fn()}
+        accountId="a1"
+        messageId="m1"
+        found={found([future("Party am 16.10.")])}
+        onAdd={vi.fn()}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Hide for this mail" }));
     expect(screen.queryByRole("region")).toBeNull();
-    rerender(<EventsBar accountId="a1" messageId="m2" found={found([future("Party am 16.10.")])} onAdd={vi.fn()} />);
+    rerender(
+      <EventsBar
+        onRemind={vi.fn()}
+        accountId="a1"
+        messageId="m2"
+        found={found([future("Party am 16.10.")])}
+        onAdd={vi.fn()}
+      />,
+    );
     expect(screen.getByRole("region")).toBeTruthy();
   });
 
   it("asks the assistant only on a click, and only where it can", () => {
     const refine = vi.fn();
     const { rerender } = render(
-      <EventsBar accountId="a1" messageId="m1" found={found([future("Party am 16.10.")])} onAdd={vi.fn()} />,
+      <EventsBar
+        onRemind={vi.fn()}
+        accountId="a1"
+        messageId="m1"
+        found={found([future("Party am 16.10.")])}
+        onAdd={vi.fn()}
+      />,
       { wrapper: wrapper() },
     );
     expect(screen.queryByRole("button", { name: "Check with AI" })).toBeNull();
     rerender(
       <EventsBar
+        onRemind={vi.fn()}
         accountId="a1"
         messageId="m1"
         found={found([future("Party am 16.10.")], { canRefine: true, refine })}
@@ -269,13 +325,20 @@ describe("EventsBar", () => {
   it("says what the assistant does when asked by a click, and when it found nothing", () => {
     const refine = vi.fn();
     const { rerender } = render(
-      <EventsBar accountId="a1" messageId="m1" found={found([], { canRefine: true })} onAdd={vi.fn()} />,
+      <EventsBar
+        onRemind={vi.fn()}
+        accountId="a1"
+        messageId="m1"
+        found={found([], { canRefine: true })}
+        onAdd={vi.fn()}
+      />,
       { wrapper: wrapper() },
     );
     // Not asked: no bar for a mail without dates.
     expect(screen.queryByRole("region")).toBeNull();
     rerender(
       <EventsBar
+        onRemind={vi.fn()}
         accountId="a1"
         messageId="m1"
         found={found([], { canRefine: true, asked: true, refining: true })}
@@ -285,6 +348,7 @@ describe("EventsBar", () => {
     expect(screen.getByRole("status").textContent).toContain("The AI is looking for appointments");
     rerender(
       <EventsBar
+        onRemind={vi.fn()}
         accountId="a1"
         messageId="m1"
         found={found([], { canRefine: true, asked: true, refined: true })}
@@ -294,6 +358,7 @@ describe("EventsBar", () => {
     expect(screen.getByRole("status").textContent).toContain("No upcoming appointment");
     rerender(
       <EventsBar
+        onRemind={vi.fn()}
         accountId="a1"
         messageId="m1"
         found={found([], { canRefine: true, asked: true, refineFailed: true, refine })}
@@ -315,7 +380,7 @@ describe("useMailEvents", () => {
     const { result } = renderHook(() => useMailEvents(mail, options), { wrapper: wrapper() });
     // Once it's known there is a calendar to offer them for.
     await waitFor(() => expect(result.current.textEvents).toHaveLength(1));
-    expect(result.current.marks).toHaveLength(1);
+    await waitFor(() => expect(result.current.marks).toHaveLength(1));
     await waitFor(() => expect(result.current.events).toHaveLength(2));
     expect(fake.imageText).toHaveBeenCalledWith("m1", false);
     // The assistant is asked about the mail's own account.
