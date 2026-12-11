@@ -31,7 +31,7 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 /// The JMAP type of the shared settings.
 const USER_SETTINGS: &str = "UserSettings";
 /// JMAP types whose changes are nothing for the mail.
-const NOT_MAIL: [&str; 8] = [
+const NOT_MAIL: [&str; 11] = [
     USER_SETTINGS,
     "Calendar",
     "CalendarEvent",
@@ -40,6 +40,9 @@ const NOT_MAIL: [&str; 8] = [
     "ContactCard",
     "ContactEntry",
     "SieveScript",
+    "NewsSource",
+    "NewsCollection",
+    "NewsItem",
 ];
 /// JMAP servers without push are asked for changes this often.
 const JMAP_POLL_EVERY: Duration = Duration::from_secs(60);
@@ -237,6 +240,7 @@ mod report_ops;
 pub use prm_ops::{ContactMailItem, ContactMails};
 pub use refresh_ops::RefreshOutcome;
 mod jmap_shared_ops;
+mod news_ops;
 mod send_later_ops;
 mod shared_ops;
 mod shipment_ops;
@@ -2378,6 +2382,9 @@ impl Inner {
             // The next sync (this one, as "Shipment" isn't in NOT_MAIL) looks for notifications.
             self.shipments_checked.lock().unwrap().remove(account_id);
             self.emit(EngineEvent::ShipmentsChanged { notices: Vec::new() });
+        }
+        if client.session.news && crate::jmap_news::TYPES.iter().any(|kind| change.state_of(kind).is_some()) {
+            self.emit(EngineEvent::NewsChanged { notices: Vec::new() });
         }
         if client.session.mcp.is_some() && change.state_of("McpApproval").is_some() {
             // The next sync (this one, as "McpApproval" isn't in NOT_MAIL) looks at them again.

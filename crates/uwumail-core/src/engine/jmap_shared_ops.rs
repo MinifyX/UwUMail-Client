@@ -230,6 +230,10 @@ impl Engine {
             if old.session.shipments_by() != fresh.session.shipments_by() {
                 self.inner.shipments_switched(account_id, fresh.session.shipments);
             }
+            // The News section shows only while some mailbox has it.
+            if old.session.news != fresh.session.news {
+                self.inner.emit(EngineEvent::NewsChanged { notices: Vec::new() });
+            }
         }
         Ok(fresh)
     }

@@ -148,6 +148,26 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
                         }
                     }
                 }
+                // New news items: Kotlin shows them unless UwUMail is on screen; a tap opens the
+                // one item, or the list of its source or collection.
+                Ok(EngineEvent::NewsChanged { notices }) => {
+                    let prefs = notify_prefs();
+                    for notice in &notices {
+                        let Some((title, body)) = notify::news_notification(&prefs, notice) else { continue };
+                        let action = notice.action();
+                        let args = json!({
+                            "accountId": notice.account_id,
+                            "itemId": action.get("itemId"),
+                            "sourceId": notice.source_id,
+                            "collectionId": notice.collection_id,
+                            "title": title,
+                            "body": body,
+                        });
+                        if let Err(error) = bridge::call("notifyNews", &args) {
+                            tracing::warn!("Couldn't show the news notification: {error}");
+                        }
+                    }
+                }
                 // An AI assistant waits for a yes: Kotlin shows it with "Look" and "Reject" unless
                 // UwUMail is on screen (where the banner shows it).
                 Ok(EngineEvent::ApprovalsChanged { notices, .. }) => {

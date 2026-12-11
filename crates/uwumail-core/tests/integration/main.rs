@@ -18,6 +18,7 @@ mod jmap_prm;
 mod jmap_push;
 mod jmap_scheduled;
 mod mcp_approvals;
+mod news;
 mod pictures_live;
 mod stalwart;
 mod uwumail_login;

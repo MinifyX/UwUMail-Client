@@ -7,6 +7,7 @@ import { useAccounts } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
+import { openNewsTarget } from "../news/useNews";
 import { revealWorkspaceOf } from "../workspaces/workspaces";
 
 const ASKED_FOR_NOTIFICATIONS = "uwumail.askedNotifications";
@@ -71,6 +72,11 @@ export function useMobileBridge() {
       const action = await mobile.takeLaunchAction();
       if (!action) return;
       const ui = useUi.getState();
+      if (action.kind === "news") {
+        ui.setFolderDrawerOpen(false);
+        openNewsTarget(action);
+        return;
+      }
       if (action.kind === "approval") {
         ui.setFolderDrawerOpen(false);
         ui.openApprovals({ accountId: action.accountId, approvalId: action.approvalId });

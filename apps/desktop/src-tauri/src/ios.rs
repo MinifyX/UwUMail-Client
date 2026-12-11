@@ -125,6 +125,21 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         }
         return;
     }
+    // New news items: a tap opens the one item, or the list of its source or collection
+    // (ios_notifications.rs).
+    if let EngineEvent::NewsChanged { notices } = event {
+        let prefs = crate::notify_prefs::get();
+        for notice in notices {
+            if let Some((title, body)) = notify::news_notification(&prefs, notice) {
+                let mut builder = app.notification().builder().title(title).body(body);
+                for (key, value) in crate::ios_notifications::news_extras(notice) {
+                    builder = builder.extra(key, value);
+                }
+                let _ = builder.show();
+            }
+        }
+        return;
+    }
     // An AI assistant waits for a yes. No "Look" and "Reject" buttons (the notification plugin
     // registers no action types); a tap opens UwUMail, whose banner leads to the approval.
     if let EngineEvent::ApprovalsChanged { notices, .. } = event {

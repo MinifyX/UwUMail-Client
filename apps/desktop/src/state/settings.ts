@@ -140,6 +140,8 @@ export interface Settings {
   notifyCodeOnLockScreen: boolean;
   /** Parcels ring when they come today, are delivered or wait to be picked up. */
   notifyShipments: boolean;
+  /** New News items of sources and collections that notify. */
+  notifyNews: boolean;
   /** Mailboxes (lower-case addresses) whose new mail doesn't notify. Follows the account as `notify.muted:<addr>`. */
   notifyMuted: string[];
   quietHours: QuietHours;
@@ -252,6 +254,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyShowContent: true,
   notifyCodeOnLockScreen: false,
   notifyShipments: true,
+  notifyNews: true,
   notifyMuted: [],
   quietHours: { enabled: false, from: "22:00", to: "07:00", days: [0, 1, 2, 3, 4, 5, 6] },
   snoozes: {},

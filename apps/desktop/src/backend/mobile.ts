@@ -13,7 +13,9 @@ export type LaunchAction =
     }
   | { kind: "open"; threadId: string; messageId: string }
   /** "Look" or a tap on an AI assistant's approval request. */
-  | { kind: "approval"; accountId: string; approvalId: string };
+  | { kind: "approval"; accountId: string; approvalId: string }
+  /** A News notification: one item opens it, more open the list of the source or collection. */
+  | { kind: "news"; accountId: string; itemId?: string; sourceId?: string; collectionId?: string };
 
 /** UnifiedPush on Android: new mail for JMAP accounts through a distributor app. */
 export interface PushStatus {

@@ -18,7 +18,8 @@
       "calendar": "Calendar",
       "contacts": "Contacts",
       "shipments": "Parcels",
-      "reports": "Reports"
+      "reports": "Reports",
+      "news": "News"
     },
     "scheduled": "Scheduled",
     "favorites": "Favorites"
@@ -2592,7 +2593,9 @@
     "days": "Days",
     "noDays": "Pick at least one day, otherwise the quiet hours never start.",
     "shipments": "Parcel notifications",
-    "shipmentsDesc": "Let you know when a parcel is out for delivery, delivered or ready for pickup."
+    "shipmentsDesc": "Let you know when a parcel is out for delivery, delivered or ready for pickup.",
+    "news": "News",
+    "newsDesc": "New articles of sources and collections that notify."
   },
   "codes": {
     "bar": "Sign-in codes",
@@ -3409,6 +3412,136 @@
       "people": "People",
       "bot": "Bot",
       "cloud": "Cloud"
+    }
+  },
+  "news": {
+    "back": "Back",
+    "account": "Mailbox",
+    "actions": "Article actions",
+    "reader": "Article",
+    "pick": "Pick an article on the left",
+    "sources": "Sources",
+    "collections": "Collections",
+    "unread": "unread",
+    "starred": "starred",
+    "markAllRead": "Mark all as read",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "star": "Star",
+    "unstar": "Unstar",
+    "share": "Share",
+    "linkCopied": "Link copied",
+    "openBrowser": "Open in browser",
+    "showFeed": "Show feed text",
+    "showFullText": "Show full article",
+    "noContent": "This article has no text in its feed.",
+    "newsletterMissing": "This newsletter's mail isn't on this device yet.",
+    "undo": "Undo",
+    "view": {
+      "all": "All",
+      "unread": "Unread",
+      "starred": "Starred"
+    },
+    "empty": {
+      "all": "No articles yet",
+      "unread": "All read",
+      "starred": "Nothing starred",
+      "source": "No articles in this source",
+      "collection": "Nothing matches this collection",
+      "noSources": "No sources yet",
+      "noSourcesBody": "Add a feed or a website and the server fetches its articles."
+    },
+    "toast": {
+      "allRead_one": "{{count}} article marked as read",
+      "allRead_other": "{{count}} articles marked as read"
+    },
+    "error": {
+      "feedNotFound": "No feed was found there.",
+      "alreadyExists": "You already have this source.",
+      "overQuota": "You have as many sources as the server allows.",
+      "notFound": "This article is gone.",
+      "connection_failed": "The server can't be reached right now.",
+      "invalidProperties": "That doesn't work like this.",
+      "generic": "That didn't work."
+    },
+    "matcher": {
+      "sender": "Sender {{value}}",
+      "domain": "Everything from {{value}}",
+      "listId": "List {{value}}"
+    },
+    "source": {
+      "add": "Add source",
+      "added": "Source added",
+      "subscribe": "Subscribe",
+      "url": "Address",
+      "urlHint": "A feed, a website or just the site's name.",
+      "urlMissing": "Enter an address.",
+      "pickFeed": "The page has several feeds. Which one?",
+      "folder": "Folder (optional)",
+      "folderHint": "Sources with the same folder stay together.",
+      "edit": "Edit source",
+      "more": "More for {{name}}",
+      "name": "Name",
+      "nameOptional": "Name (optional)",
+      "notify": "Notify about new articles",
+      "notifyHint": "One notification per fetch when there is something new.",
+      "fullText": "Fetch full articles",
+      "fullTextHint": "The server loads the article page and keeps only the text.",
+      "error_one": "Last error: {{error}} ({{count}} time in a row)",
+      "error_other": "Last error: {{error}} ({{count}} times in a row)",
+      "failing": "Fetching fails: {{error}}",
+      "lastFetch": "Last fetched: {{when}}",
+      "notFetched": "Not fetched yet; that happens within a minute.",
+      "remove": "Remove source",
+      "removeTitle": "Remove {{name}}?",
+      "removeBody": "Its articles go with it, starred ones too.",
+      "removed": "{{name}} removed",
+      "none": "No sources yet.",
+      "mailAdded": "Newsletters now go to News."
+    },
+    "collection": {
+      "add": "New collection",
+      "edit": "Edit collection",
+      "more": "More for {{name}}",
+      "remove": "Delete collection",
+      "name": "Name",
+      "nameMissing": "Give the collection a name.",
+      "sources": "Sources",
+      "allSources": "All sources",
+      "any": "Any of these words",
+      "all": "All of these words",
+      "exclude": "None of these words",
+      "wordsHint": "Separated by commas.",
+      "searchIn": "Search in",
+      "inTitle": "Title",
+      "inContent": "Title and text",
+      "notify": "Notify about new articles",
+      "preview_one": "{{count}} match right now",
+      "preview_other": "{{count}} matches right now"
+    },
+    "fromMail": {
+      "action": "Add as News source",
+      "title": "Subscribe as a News source",
+      "body": "Mail like this then goes to the Newsletter folder and to News instead of the inbox.",
+      "exists": "already subscribed",
+      "allExist": "You already get all of these in News."
+    },
+    "retention": {
+      "label": "Keep articles for",
+      "hint": "Starred ones always stay.",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days"
+    },
+    "opml": {
+      "import": "Import OPML",
+      "export": "Export OPML",
+      "exported": "OPML saved",
+      "tooBig": "The file is larger than 2 MB.",
+      "imported": "{{created}} sources subscribed, {{failed}} not"
+    },
+    "notification": {
+      "title": "{{n}} new articles in {{title}}",
+      "count": "{{n}} new articles"
     }
   }
 }

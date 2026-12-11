@@ -215,6 +215,15 @@ impl Engine {
                 }
                 Ok(())
             }
+            // New news items: notify right away, no sync (the StateChange along with it says
+            // `news:changed`). Only for the login's own account, where News lives.
+            Message::NewsNotification(mut notice) => {
+                if client.session.news && notice.account_id == client.session.account_id {
+                    notice.account_id = account_id.to_string();
+                    inner.emit(EngineEvent::NewsChanged { notices: vec![notice] });
+                }
+                Ok(())
+            }
         }
     }
 

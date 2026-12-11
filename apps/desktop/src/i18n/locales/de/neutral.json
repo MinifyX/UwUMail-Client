@@ -18,7 +18,8 @@
       "calendar": "Kalender",
       "contacts": "Kontakte",
       "shipments": "Pakete",
-      "reports": "Reports"
+      "reports": "Reports",
+      "news": "News"
     },
     "scheduled": "Geplant",
     "favorites": "Favoriten"
@@ -2592,7 +2593,9 @@
     "days": "Tage",
     "noDays": "Wähle mindestens einen Tag, sonst beginnen die Ruhezeiten nie.",
     "shipments": "Paketmitteilungen",
-    "shipmentsDesc": "Bescheid geben, wenn ein Paket in Zustellung, zugestellt oder abholbereit ist."
+    "shipmentsDesc": "Bescheid geben, wenn ein Paket in Zustellung, zugestellt oder abholbereit ist.",
+    "news": "News",
+    "newsDesc": "Neue Artikel aus Quellen und Sammlungen mit Mitteilung."
   },
   "codes": {
     "bar": "Anmeldecodes",
@@ -3409,6 +3412,136 @@
       "people": "Personen",
       "bot": "Bot",
       "cloud": "Cloud"
+    }
+  },
+  "news": {
+    "back": "Zurück",
+    "account": "Postfach",
+    "actions": "Aktionen zum Artikel",
+    "reader": "Artikel",
+    "pick": "Wähl links einen Artikel aus",
+    "sources": "Quellen",
+    "collections": "Sammlungen",
+    "unread": "ungelesen",
+    "starred": "gemerkt",
+    "markAllRead": "Alles als gelesen markieren",
+    "markRead": "Als gelesen markieren",
+    "markUnread": "Als ungelesen markieren",
+    "star": "Merken",
+    "unstar": "Nicht mehr merken",
+    "share": "Teilen",
+    "linkCopied": "Link kopiert",
+    "openBrowser": "Im Browser öffnen",
+    "showFeed": "Feed-Text zeigen",
+    "showFullText": "Ganzen Artikel zeigen",
+    "noContent": "Dieser Artikel hat keinen Text im Feed.",
+    "newsletterMissing": "Die Mail zu diesem Newsletter ist noch nicht auf diesem Gerät.",
+    "undo": "Rückgängig",
+    "view": {
+      "all": "Alle",
+      "unread": "Ungelesen",
+      "starred": "Gemerkt"
+    },
+    "empty": {
+      "all": "Noch keine Artikel",
+      "unread": "Alles gelesen",
+      "starred": "Nichts gemerkt",
+      "source": "Keine Artikel in dieser Quelle",
+      "collection": "Nichts passt zu dieser Sammlung",
+      "noSources": "Noch keine Quellen",
+      "noSourcesBody": "Füg einen Feed oder eine Website hinzu, dann holt der Server die Artikel."
+    },
+    "toast": {
+      "allRead_one": "{{count}} Artikel als gelesen markiert",
+      "allRead_other": "{{count}} Artikel als gelesen markiert"
+    },
+    "error": {
+      "feedNotFound": "Dort wurde kein Feed gefunden.",
+      "alreadyExists": "Diese Quelle hast du schon.",
+      "overQuota": "Du hast schon so viele Quellen, wie der Server erlaubt.",
+      "notFound": "Den Artikel gibt es nicht mehr.",
+      "connection_failed": "Der Server ist gerade nicht erreichbar.",
+      "invalidProperties": "Das passt so nicht.",
+      "generic": "Das hat nicht geklappt."
+    },
+    "matcher": {
+      "sender": "Absender {{value}}",
+      "domain": "Alles von {{value}}",
+      "listId": "Liste {{value}}"
+    },
+    "source": {
+      "add": "Quelle hinzufügen",
+      "added": "Quelle hinzugefügt",
+      "subscribe": "Abonnieren",
+      "url": "Adresse",
+      "urlHint": "Ein Feed, eine Website oder nur der Name der Seite.",
+      "urlMissing": "Gib eine Adresse ein.",
+      "pickFeed": "Die Seite hat mehrere Feeds. Welchen?",
+      "folder": "Ordner (optional)",
+      "folderHint": "Quellen mit gleichem Ordner stehen zusammen.",
+      "edit": "Quelle bearbeiten",
+      "more": "Mehr zu {{name}}",
+      "name": "Name",
+      "nameOptional": "Name (optional)",
+      "notify": "Mitteilung bei neuen Artikeln",
+      "notifyHint": "Eine Mitteilung pro Abruf, wenn Neues da ist.",
+      "fullText": "Ganzen Artikel holen",
+      "fullTextHint": "Der Server lädt die Artikelseite und zeigt nur den Text.",
+      "error_one": "Letzter Fehler: {{error}} ({{count}} Mal in Folge)",
+      "error_other": "Letzter Fehler: {{error}} ({{count}} Mal in Folge)",
+      "failing": "Abruf schlägt fehl: {{error}}",
+      "lastFetch": "Zuletzt abgerufen: {{when}}",
+      "notFetched": "Noch nicht abgerufen, das passiert innerhalb einer Minute.",
+      "remove": "Quelle entfernen",
+      "removeTitle": "{{name}} entfernen?",
+      "removeBody": "Ihre Artikel verschwinden mit, auch gemerkte.",
+      "removed": "{{name}} entfernt",
+      "none": "Noch keine Quellen.",
+      "mailAdded": "Newsletter kommen jetzt in News."
+    },
+    "collection": {
+      "add": "Sammlung anlegen",
+      "edit": "Sammlung bearbeiten",
+      "more": "Mehr zu {{name}}",
+      "remove": "Sammlung löschen",
+      "name": "Name",
+      "nameMissing": "Gib der Sammlung einen Namen.",
+      "sources": "Quellen",
+      "allSources": "Alle Quellen",
+      "any": "Eins dieser Wörter",
+      "all": "Alle diese Wörter",
+      "exclude": "Keins dieser Wörter",
+      "wordsHint": "Mit Komma getrennt.",
+      "searchIn": "Suchen in",
+      "inTitle": "Titel",
+      "inContent": "Titel und Text",
+      "notify": "Mitteilung bei neuen Artikeln",
+      "preview_one": "Gerade {{count}} Treffer",
+      "preview_other": "Gerade {{count}} Treffer"
+    },
+    "fromMail": {
+      "action": "Als News-Quelle",
+      "title": "Als News-Quelle abonnieren",
+      "body": "Solche Mails landen dann im Ordner Newsletter und in News statt im Posteingang.",
+      "exists": "schon abonniert",
+      "allExist": "Das alles bekommst du schon in News."
+    },
+    "retention": {
+      "label": "Artikel behalten",
+      "hint": "Gemerkte bleiben immer.",
+      "days_one": "{{count}} Tag",
+      "days_other": "{{count}} Tage"
+    },
+    "opml": {
+      "import": "OPML importieren",
+      "export": "OPML exportieren",
+      "exported": "OPML gespeichert",
+      "tooBig": "Die Datei ist größer als 2 MB.",
+      "imported": "{{created}} Quellen abonniert, {{failed}} nicht"
+    },
+    "notification": {
+      "title": "{{n}} neue Artikel in {{title}}",
+      "count": "{{n}} neue Artikel"
     }
   }
 }

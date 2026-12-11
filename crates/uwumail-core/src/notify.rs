@@ -96,6 +96,11 @@ pub struct NotifyPrefs {
     pub out_for_delivery: String,
     pub delivered: String,
     pub ready_for_pickup: String,
+    /// Whether new news items notify (on unless switched off), and the titles for that: with the
+    /// source's name (`{n}`, `{title}`) and without (`{n}`).
+    pub news: bool,
+    pub news_title: String,
+    pub news_count: String,
     /// The title of an AI assistant's approval request: "An AI assistant asks for your approval".
     pub approval_title: String,
     /// Its text without content: "Open UwUMail to see what it wants to do."
@@ -196,6 +201,9 @@ impl Default for NotifyPrefs {
             out_for_delivery: "Your parcel comes today".into(),
             delivered: "Parcel delivered".into(),
             ready_for_pickup: "Parcel ready for pickup".into(),
+            news: true,
+            news_title: "{n} new articles in {title}".into(),
+            news_count: "{n} new articles".into(),
             approval_title: "An AI assistant asks for your approval".into(),
             approval_hidden: "Open UwUMail to see what it wants to do.".into(),
             approval_look: "Look".into(),
@@ -263,6 +271,19 @@ impl NotifyPrefs {
         self.out_for_delivery = line(out_for_delivery, fallback.out_for_delivery);
         self.delivered = line(delivered, fallback.delivered);
         self.ready_for_pickup = line(ready_for_pickup, fallback.ready_for_pickup);
+        self
+    }
+
+    /// The same prefs with whether news notifies and its titles (one without `{n}`, or a titled
+    /// one without `{title}`, keeps the default).
+    pub fn with_news(mut self, on: bool, title: &str, count: &str) -> Self {
+        let fallback = Self::default();
+        let line = |text: &str, needs: &[&str], fallback: String| {
+            Some(notification_text(text, MAX_LINE)).filter(|t| needs.iter().all(|n| t.contains(n))).unwrap_or(fallback)
+        };
+        self.news = on;
+        self.news_title = line(title, &["{n}", "{title}"], fallback.news_title);
+        self.news_count = line(count, &["{n}"], fallback.news_count);
         self
     }
 
@@ -401,6 +422,24 @@ pub fn shipment_notification(
     };
     let body = if prefs.show_content { notification_text(&notice.name, MAX_LINE) } else { prefs.hidden.clone() };
     Some((title.clone(), body))
+}
+
+/// The notification of new news items, as title and text; `None` when news or the account keep
+/// quiet. The source's name is the person's or the feed's, so it is made plain and short, and
+/// only shown with "Show sender and subject".
+pub fn news_notification(prefs: &NotifyPrefs, notice: &crate::jmap_news::NewsNotice) -> Option<(String, String)> {
+    if !prefs.news || !prefs.rings_now(&notice.account_id) {
+        return None;
+    }
+    let count = notice.count.to_string();
+    let title = match notice.title.as_deref().map(|title| notification_text(title, MAX_NAME)) {
+        Some(name) if prefs.show_content && !name.is_empty() => {
+            // `{title}` last, so a name that says "{n}" stays a name.
+            prefs.news_title.replace("{n}", &count).replace("{title}", &name)
+        }
+        _ => prefs.news_count.replace("{n}", &count),
+    };
+    Some((title, String::new()))
 }
 
 /// The notification of an AI assistant's approval request, as title and text; `None` in quiet
@@ -826,6 +865,28 @@ mod tests {
 
     #[test]
     fn parcels_notify_with_their_status_unless_switched_off() {
+        let news = crate::jmap_news::NewsNotice {
+            account_id: "a1".into(),
+            source_id: Some("ns1".into()),
+            collection_id: None,
+            title: Some("Katzen {n}".into()),
+            count: 3,
+            item_ids: vec!["ni1".into()],
+        };
+        let prefs = NotifyPrefs::default().with_news(true, "{n} neue Artikel in {title}", "{n} neue Artikel");
+        assert_eq!(news_notification(&prefs, &news).unwrap().0, "3 neue Artikel in Katzen {n}");
+        let hidden = NotifyPrefs::new(false, "", "", "").with_news(true, "{n} in {title}", "{n} neu");
+        assert_eq!(news_notification(&hidden, &news).unwrap().0, "3 neu");
+        let untitled = crate::jmap_news::NewsNotice { title: None, ..news.clone() };
+        assert_eq!(news_notification(&NotifyPrefs::default(), &untitled).unwrap().0, "3 new articles");
+        assert_eq!(
+            NotifyPrefs::default().with_news(true, "no count", "").news_title,
+            NotifyPrefs::default().news_title
+        );
+        assert_eq!(news_notification(&prefs.clone().with_news(false, "", ""), &news), None);
+        let muted = prefs.clone().with_filter(vec!["a1".into()], None);
+        assert_eq!(news_notification(&muted, &news), None);
+
         let notice = crate::shipments::ShipmentNotice {
             account_id: "a1".into(),
             shipment_id: "s1".into(),

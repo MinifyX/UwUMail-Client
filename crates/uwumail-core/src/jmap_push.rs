@@ -190,12 +190,14 @@ pub struct Extras {
     /// Approvals AI assistants wait for (`McpApproval` changes and `McpApprovalRequest`,
     /// UwUMail-Server docs/jmap-mcp.md).
     pub approvals: bool,
+    /// News and its announcements of new items (`NewsNotification`, UwUMail-Server docs/news.md).
+    pub news: bool,
 }
 
 impl Extras {
     /// What the session of `client` offers.
     pub fn of(client: &Client) -> Self {
-        Self { codes: client.session.verification, approvals: client.session.mcp.is_some() }
+        Self { codes: client.session.verification, approvals: client.session.mcp.is_some(), news: client.session.news }
     }
 }
 
@@ -212,6 +214,9 @@ pub fn types(extras: Extras) -> Value {
     let mut named: Vec<&str> = TYPES_WITH_CODES.to_vec();
     if extras.approvals {
         named.extend_from_slice(APPROVAL_TYPES);
+    }
+    if extras.news {
+        named.extend_from_slice(&crate::jmap_news::PUSH_TYPES);
     }
     json!(named)
 }
@@ -266,6 +271,9 @@ pub enum Message {
     /// An AI assistant asks for an approval (UwUMail-Server docs/jmap-mcp.md). The approval is
     /// read again from the server; the pushed `summary` only stands in when that fails.
     McpApprovalRequest { account_id: String, approval_id: String, kind: String, summary: String },
+    /// New news items (UwUMail-Server docs/news.md), for a notification; its `account_id` is the
+    /// server's.
+    NewsNotification(crate::jmap_news::NewsNotice),
 }
 
 /// Reads a decrypted push message.
@@ -307,6 +315,9 @@ pub fn parse_message(body: &[u8]) -> Result<Message> {
             kind: text("kind").unwrap_or_default().to_string(),
             summary: crate::notify::notification_text(text("summary").unwrap_or_default(), crate::notify::MAX_LINE),
         }),
+        Some("NewsNotification") => {
+            crate::jmap_news::parse_notification(&document).map(Message::NewsNotification).ok_or_else(unreadable)
+        }
         _ => Err(unreadable()),
     }
 }
@@ -442,7 +453,7 @@ mod tests {
         );
         assert!(create.get("accountId").is_none(), "push subscriptions belong to no account");
         // A server that finds sign-in codes gets every type by name, the codes among them.
-        let codes = Extras { codes: true, approvals: false };
+        let codes = Extras { codes: true, ..Extras::default() };
         let with_codes = create_arguments(&device, &endpoint, "2026-10-04T12:00:00Z", codes);
         let types = with_codes.pointer("/create/push/types").and_then(Value::as_array).unwrap();
         assert!(types.contains(&json!("VerificationCode")));
@@ -453,13 +464,13 @@ mod tests {
             Some(&json!(TYPES_WITH_CODES))
         );
         // Approvals are named like the codes, the request and the changes both.
-        let both = Extras { codes: true, approvals: true };
+        let both = Extras { codes: true, approvals: true, news: false };
         let named = renew_arguments("P43", "2026-10-11T00:00:00Z", both);
         let types = named.pointer("/update/P43/types").and_then(Value::as_array).unwrap();
         assert!(types.contains(&json!("McpApprovalRequest")) && types.contains(&json!("McpApproval")));
         assert!(types.contains(&json!("VerificationCode")));
         // Without codes the subscription names no types: `null` brings approval requests too.
-        let approvals_only = Extras { codes: false, approvals: true };
+        let approvals_only = Extras { approvals: true, ..Extras::default() };
         assert_eq!(
             create_arguments(&device, &endpoint, "x", approvals_only).pointer("/create/push/types"),
             Some(&Value::Null)
@@ -546,6 +557,22 @@ mod tests {
             }
         );
         assert!(parse_message(br#"{ "@type": "McpApprovalRequest", "accountId": "a3" }"#).is_err());
+    }
+
+    #[test]
+    fn reads_news_announcements_and_names_news_types() {
+        let body = br#"{ "@type": "NewsNotification", "accountId": "a1", "sourceId": "ns4", "collectionId": null,
+            "title": "Katzen", "count": 2, "itemIds": ["ni9", "ni8"] }"#;
+        let Message::NewsNotification(notice) = parse_message(body).unwrap() else { panic!("expected news") };
+        assert_eq!((notice.account_id.as_str(), notice.count), ("a1", 2));
+        assert!(parse_message(br#"{ "@type": "NewsNotification", "accountId": "a1", "count": 2 }"#).is_err());
+        assert!(parse_message(br#"{ "@type": "NewsNotification", "sourceId": "ns1", "count": 2 }"#).is_err());
+
+        let news = Extras { codes: true, news: true, ..Extras::default() };
+        let named = types(news);
+        let named = named.as_array().unwrap();
+        assert!(named.contains(&json!("NewsNotification")) && named.contains(&json!("NewsItem")));
+        assert!(!types(Extras { codes: true, ..Extras::default() }).as_array().unwrap().contains(&json!("NewsItem")));
     }
 
     #[test]

@@ -22,6 +22,7 @@ pub mod jmap;
 pub mod jmap_backups;
 pub mod jmap_masked;
 pub mod jmap_mcp;
+pub mod jmap_news;
 pub mod jmap_prm;
 pub mod jmap_profile;
 pub mod jmap_push;

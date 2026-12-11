@@ -1062,6 +1062,8 @@ export type BackendEvent =
   | { type: "assist:changed"; accountId?: string | null }
   /** Parcels changed, here, on the server or found in new mail; `notices` already rang where the shell rings. */
   | { type: "shipments:changed"; notices?: ShipmentNotice[] }
+  /** News sources, collections or items changed on the server. */
+  | { type: "news:changed" }
   /** Approvals AI assistants wait for changed; `notices` already rang where the shell rings. */
   | { type: "approvals:changed"; accountId: string; notices?: McpApprovalNotice[] }
   | ({ type: "update:ready" } & UpdateInfo);
@@ -2272,4 +2274,99 @@ export interface ReportSource {
   envelopeFrom: string[];
   dkimDomains: string[];
   reporters: string[];
+}
+
+/* News (`urn:uwumail:jmap:news`): feeds the UwUMail server fetches, see UwUMail-Server docs/news.md. */
+
+/** A mailbox whose own UwUMail account has News. */
+export interface NewsAccount {
+  accountId: string;
+}
+
+/** One JMAP method call without its call id: `[name, args]`; `accountId` is filled in by the app. */
+export type NewsInvocation = [string, Record<string, unknown>];
+
+export type NewsMatcherType = "sender" | "domain" | "listId";
+
+export interface NewsMatcher {
+  type: NewsMatcherType;
+  value: string;
+}
+
+export interface NewsSource {
+  id: string;
+  kind: "feed" | "mail";
+  matcher: NewsMatcher | null;
+  url: string | null;
+  /** The person's own name; null shows `feedTitle`. */
+  title: string | null;
+  feedTitle: string | null;
+  siteUrl: string | null;
+  /** Relative to the server (`/jmap/image/…`), see `Backend.newsImage`. */
+  iconUrl: string | null;
+  notify: boolean;
+  fullText: boolean;
+  position: number;
+  folder: string | null;
+  lastFetchAt: string | null;
+  lastError: string | null;
+  failures: number;
+  created: string;
+}
+
+export interface NewsRules {
+  any: string[];
+  all: string[];
+  exclude: string[];
+  searchIn: "title" | "titleAndContent";
+}
+
+export interface NewsCollection {
+  id: string;
+  name: string;
+  symbol: string | null;
+  color: string | null;
+  /** null: every source. */
+  sourceIds: string[] | null;
+  rules: NewsRules;
+  notify: boolean;
+  position: number;
+}
+
+export interface NewsItem {
+  id: string;
+  sourceId: string;
+  /** A newsletter: the server's mail to show (`Backend.newsEmail`). */
+  emailId: string | null;
+  title: string;
+  link: string | null;
+  author: string | null;
+  publishedAt: string | null;
+  receivedAt: string;
+  summary: string;
+  imageUrl: string | null;
+  hasFullText: boolean;
+  isRead: boolean;
+  isStarred: boolean;
+  starredAt: string | null;
+  /** Only when asked for. */
+  contentHtml?: string;
+  fullTextHtml?: string | null;
+}
+
+/** A feed a page names, from `multipleFeeds` or `NewsSource/discover`. */
+export interface NewsFeedChoice {
+  url: string;
+  title: string | null;
+  siteUrl: string | null;
+}
+
+/** `NewsItem/query` filter: every condition must hold. */
+export interface NewsItemFilter {
+  sourceId?: string;
+  collectionId?: string;
+  isUnread?: boolean;
+  isStarred?: boolean;
+  text?: string;
+  before?: string;
 }
