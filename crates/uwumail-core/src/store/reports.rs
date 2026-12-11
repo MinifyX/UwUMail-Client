@@ -51,6 +51,9 @@ pub struct ReportRow {
     pub retry_at: Option<i64>,
 }
 
+/// Far more report mails than real senders send in 400 days (a few a day per reporter).
+const MAX_REPORT_ROWS: u32 = 5_000;
+
 impl Store {
     /// Every mailbox with its choice and how many reports its inbox got in the 30 days to `now`.
     pub fn report_accounts(&self, now: i64) -> Result<Vec<ReportAccount>> {
@@ -101,7 +104,7 @@ impl Store {
     }
 
     /// The report mails since `since` (Unix seconds) of the collecting mailboxes, but in trash,
-    /// newest first.
+    /// newest first, at most [`MAX_REPORT_ROWS`]: a flood of them costs no more.
     pub fn report_rows(&self, since: i64) -> Result<Vec<ReportRow>> {
         let sql = format!(
             "SELECT m.id, m.account_id, m.subject, m.attachments_json, m.date, m.size, d.json, d.error, d.retry_at
@@ -110,7 +113,7 @@ impl Store {
              WHERE m.date >= ?1 AND COALESCE(f.role, '') <> 'trash'
                AND m.account_id IN (SELECT account_id FROM report_accounts WHERE separate = 1)
                AND {SQL_MATCH}
-             ORDER BY m.date DESC"
+             ORDER BY m.date DESC LIMIT {MAX_REPORT_ROWS}"
         );
         let conn = self.conn();
         let mut stmt = conn.prepare(&sql)?;

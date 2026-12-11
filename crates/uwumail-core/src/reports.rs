@@ -309,8 +309,41 @@ fn clean(text: &str) -> String {
     text.trim().chars().take(MAX_FIELD).collect()
 }
 
+/// An IP address as the report states it, or nothing: the UI shows and copies it as one.
+fn ip_address(text: &str) -> Option<String> {
+    text.trim().parse::<std::net::IpAddr>().ok().map(|ip| ip.to_string())
+}
+
 fn some(text: &str) -> Option<String> {
     Some(clean(text)).filter(|t| !t.is_empty())
+}
+
+/// A list of which only the first `N` items are kept; the rest is skipped as it is read, so a
+/// report of millions of tiny entries never sits in memory whole.
+fn capped<'de, D, T, const N: usize>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    struct Capped<T, const N: usize>(std::marker::PhantomData<T>);
+    impl<'de, T: Deserialize<'de>, const N: usize> serde::de::Visitor<'de> for Capped<T, N> {
+        type Value = Vec<T>;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a list")
+        }
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<T>, A::Error> {
+            let mut items = Vec::new();
+            while items.len() < N {
+                match seq.next_element()? {
+                    Some(item) => items.push(item),
+                    None => return Ok(items),
+                }
+            }
+            while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+            Ok(items)
+        }
+    }
+    deserializer.deserialize_seq(Capped::<T, N>(std::marker::PhantomData))
 }
 
 // DMARC aggregate XML. Every field is optional: reporters leave out what they like.
@@ -319,6 +352,7 @@ fn some(text: &str) -> Option<String> {
 struct Feedback {
     report_metadata: Metadata,
     policy_published: Published,
+    #[serde(deserialize_with = "capped::<_, _, MAX_RECORDS>")]
     record: Vec<XmlRecord>,
 }
 #[derive(Deserialize, Default)]
@@ -373,6 +407,7 @@ struct Identifiers {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct AuthResults {
+    #[serde(deserialize_with = "capped::<_, _, MAX_NAMES>")]
     dkim: Vec<AuthResult>,
 }
 #[derive(Deserialize, Default)]
@@ -402,7 +437,7 @@ fn aggregate(xml: &str) -> Result<Aggregate, String> {
         .map(|r| {
             let evaluated = &r.row.policy_evaluated;
             Record {
-                ip: clean(&r.row.source_ip),
+                ip: ip_address(&r.row.source_ip).unwrap_or_default(),
                 count: r.row.count.trim().parse().unwrap_or(0),
                 disposition: clean(&evaluated.disposition).to_ascii_lowercase(),
                 dkim: evaluated.dkim.trim().eq_ignore_ascii_case("pass"),
@@ -436,6 +471,7 @@ fn aggregate(xml: &str) -> Result<Aggregate, String> {
 struct TlsJson {
     organization_name: String,
     date_range: TlsRange,
+    #[serde(deserialize_with = "capped::<_, _, MAX_RECORDS>")]
     policies: Vec<TlsPolicyJson>,
 }
 #[derive(Deserialize, Default)]
@@ -449,6 +485,7 @@ struct TlsRange {
 struct TlsPolicyJson {
     policy: TlsPolicyName,
     summary: TlsCounts,
+    #[serde(deserialize_with = "capped::<_, _, MAX_RECORDS>")]
     failure_details: Vec<TlsDetail>,
 }
 #[derive(Deserialize, Default)]
@@ -550,7 +587,7 @@ fn forensic(message: &mail_parser::Message<'_>, report: &[u8]) -> Forensic {
     Forensic {
         domain,
         arrival: field("arrival-date").and_then(|d| mail_parser::DateTime::parse_rfc822(&d)).map(|d| d.to_timestamp()),
-        source_ip: field("source-ip"),
+        source_ip: field("source-ip").and_then(|ip| ip_address(&ip)),
         from,
         subject,
         auth_failure: field("auth-failure"),
@@ -596,8 +633,6 @@ struct DomainAcc {
     report: DomainReport,
     daily: BTreeMap<String, ReportDay>,
     sources: HashMap<String, ReportSource>,
-    /// When the period of the report its policy comes from began.
-    policy_at: Option<i64>,
     tls: Option<TlsSummary>,
 }
 
@@ -613,9 +648,11 @@ impl DomainAcc {
     }
 
     fn add_dmarc(&mut self, a: &Aggregate, date: i64) {
-        let begin = a.begin.unwrap_or(date);
-        if a.policy.is_some() && self.policy_at.is_none_or(|at| begin > at) {
-            self.policy_at = Some(begin);
+        // A period can't begin after the mail reporting it (made-up far-future days).
+        let begin = a.begin.map_or(date, |begin| begin.min(date));
+        // The policy of the newest mail (reports come newest first), not of the latest claimed
+        // period: a made-up far-future period would keep its policy over every real report.
+        if self.report.policy.is_none() {
             self.report.policy = a.policy.clone();
         }
         let org = if a.org.is_empty() { "?" } else { a.org.as_str() };
@@ -977,14 +1014,16 @@ Original-Mail-From: <bounce@spoof.example>\r\nArrival-Date: Tue, 01 Dec 2026 08:
 
     #[test]
     fn sums_reports_per_domain() {
+        // When the DMARC report's period ended.
+        const SENT: i64 = 1796515199;
         let dmarc = parse(&mail("x", "application/gzip", "a!b!c!d.xml.gz", &gzip(DMARC_XML.as_bytes()))).unwrap();
         let tls = parse(&mail("x", "application/tlsrpt+json", "a!b!c!d.json", TLS_JSON.as_bytes())).unwrap();
         let forensic = parse(&arf()).unwrap();
         let reads = vec![
-            ReadReport { message_id: "m1".into(), date: 100, report: dmarc.clone() },
-            ReadReport { message_id: "m2".into(), date: 300, report: dmarc },
-            ReadReport { message_id: "m3".into(), date: 200, report: tls },
-            ReadReport { message_id: "m4".into(), date: 50, report: forensic },
+            ReadReport { message_id: "m1".into(), date: SENT + 100, report: dmarc.clone() },
+            ReadReport { message_id: "m2".into(), date: SENT + 300, report: dmarc },
+            ReadReport { message_id: "m3".into(), date: SENT + 200, report: tls },
+            ReadReport { message_id: "m4".into(), date: SENT + 50, report: forensic },
         ];
         let view = overview(30, 1, 2, reads);
         assert_eq!((view.days, view.pending, view.unreadable), (30, 1, 2));
@@ -1001,7 +1040,46 @@ Original-Mail-From: <bounce@spoof.example>\r\nArrival-Date: Tue, 01 Dec 2026 08:
         assert_eq!((tls.successful, tls.failed), (40, 2));
         assert_eq!(d.forensic.len(), 1);
         assert_eq!(d.message_ids, ["m2", "m3", "m1", "m4"]);
-        assert_eq!(d.last_report, Some(crate::mime::iso8601(300)));
+        assert_eq!(d.last_report, Some(crate::mime::iso8601(SENT + 300)));
+
+        // A report claiming a period far after its mail counts on the mail's day, and its
+        // policy doesn't beat the newer real one.
+        let mut future =
+            parse(&mail("x", "text/xml", "a!b!c!d.xml", DMARC_XML.replace("<p>none</p>", "<p>reject</p>").as_bytes()))
+                .unwrap();
+        let Parsed::Dmarc(a) = &mut future else { panic!("not DMARC") };
+        a.begin = Some(4_000_000_000);
+        let real = parse(&mail("x", "text/xml", "a!b!c!d.xml", DMARC_XML.as_bytes())).unwrap();
+        let view = overview(
+            30,
+            0,
+            0,
+            vec![
+                ReadReport { message_id: "old".into(), date: SENT, report: future },
+                ReadReport { message_id: "new".into(), date: SENT + 86_400, report: real },
+            ],
+        );
+        let [d] = view.domains.as_slice() else { panic!("one domain") };
+        assert_eq!(d.policy.as_ref().map(|p| p.p.as_str()), Some("none"));
+        assert!(d.daily.iter().all(|day| day.day.as_str() < "2027"));
+    }
+
+    #[test]
+    fn huge_lists_are_not_kept_whole() {
+        // A report unpacked to the limit with tiny entries: millions of them must not all be
+        // held in memory before being cut to MAX_RECORDS.
+        let xml = format!(
+            "<feedback><policy_published><domain>example.com</domain></policy_published>{}</feedback>",
+            "<record/>".repeat(MAX_UNPACKED / 9 - 20)
+        );
+        let Ok(Parsed::Dmarc(a)) = read_file(xml.as_bytes()) else { panic!("not read") };
+        assert_eq!(a.records.len(), MAX_RECORDS);
+        let json = format!(
+            "{{\"policies\":[{{\"policy\":{{\"policy-domain\":\"example.com\"}},\"failure-details\":[{}{{}}]}}]}}",
+            "{},".repeat(MAX_UNPACKED / 3 - 30)
+        );
+        let Ok(Parsed::Tlsrpt(t)) = read_file(json.as_bytes()) else { panic!("not read") };
+        assert_eq!(t.policies[0].failures.len(), MAX_RECORDS);
     }
 
     #[test]
