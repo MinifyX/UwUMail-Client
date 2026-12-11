@@ -36,15 +36,25 @@ impl Engine {
         let open = |row: &crate::store::ReportRow| {
             row.json.is_none() && (row.error.is_none() || row.retry_at.is_some_and(|at| at <= now))
         };
-        let todo: Vec<&crate::store::ReportRow> = rows.iter().filter(|r| open(r)).take(READ_PER_CALL).collect();
-        let mut fresh: HashMap<String, Option<reports::Parsed>> = HashMap::new();
+        let (mut todo, mut rest) = (Vec::new(), Vec::new());
+        for row in rows {
+            if todo.len() < READ_PER_CALL && open(&row) { todo.push(row) } else { rest.push(row) }
+        }
+        // Owned rows: a stream of borrowed ones makes the future too picky about lifetimes to
+        // be `Send` for a Tauri command.
         let reads = futures::stream::iter(todo)
-            .map(|row| async move { (row, self.read_report(row).await) })
+            .map(|row| async move {
+                let read = self.read_report(&row).await;
+                (row, read)
+            })
             .buffer_unordered(PARALLEL)
             .collect::<Vec<_>>()
             .await;
-        for (row, read) in reads {
-            let saved = match &read {
+
+        let (mut pending, mut unreadable) = (0u32, 0u32);
+        let mut read = Vec::new();
+        for (row, result) in reads {
+            let saved = match &result {
                 Ok(parsed) => self.inner.store.save_report(&row.message_id, &row.account_id, Ok(parsed), None),
                 Err((error, retry)) => {
                     let retry_at = retry.then_some(now + RETRY_AFTER);
@@ -55,21 +65,17 @@ impl Engine {
                 // E.g. the mail went meanwhile.
                 tracing::debug!("Couldn't keep a read report: {error}");
             }
-            fresh.insert(row.message_id.clone(), read.ok());
+            match result {
+                Ok(report) => read.push(ReadReport { message_id: row.message_id, date: row.date, report }),
+                Err(_) => unreadable += 1,
+            }
         }
-
-        let (mut pending, mut unreadable) = (0u32, 0u32);
-        let mut read = Vec::new();
-        for row in rows {
-            let parsed = match fresh.remove(&row.message_id) {
-                Some(parsed) => parsed,
-                None if open(&row) => {
-                    pending += 1;
-                    continue;
-                }
-                None => row.json.as_deref().and_then(|json| serde_json::from_str(json).ok()),
-            };
-            match parsed {
+        for row in rest {
+            if open(&row) {
+                pending += 1;
+                continue;
+            }
+            match row.json.as_deref().and_then(|json| serde_json::from_str(json).ok()) {
                 Some(report) => read.push(ReadReport { message_id: row.message_id, date: row.date, report }),
                 None => unreadable += 1,
             }
@@ -99,5 +105,17 @@ impl Inner {
             mails.retain(|m| reports::kind_of(&m.subject, &m.attachments).is_none());
         }
         mails
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Tauri runs commands as spawned futures: this must stay `Send` (a stream of borrowed rows
+    /// once made it fail there, and only there).
+    #[allow(dead_code)]
+    fn overview_can_be_spawned(engine: Engine) {
+        drop(tokio::spawn(async move { engine.report_overview(7).await }));
     }
 }
