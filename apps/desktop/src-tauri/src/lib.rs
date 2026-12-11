@@ -68,6 +68,21 @@ async fn domain_signatures(engine: State<'_, Engine>) -> CommandResult<Vec<Accou
     engine.domain_signatures().await
 }
 
+/// The out-of-office reply of every mailbox, or why it can't be set here.
+#[tauri::command]
+async fn vacations(engine: State<'_, Engine>) -> CommandResult<Vec<uwumail_core::engine::AccountVacation>> {
+    engine.vacations().await
+}
+
+#[tauri::command]
+async fn save_vacation(
+    engine: State<'_, Engine>,
+    account_id: String,
+    vacation: uwumail_core::vacation::Vacation,
+) -> CommandResult<uwumail_core::engine::AccountVacation> {
+    engine.save_vacation(&account_id, &vacation).await
+}
+
 #[tauri::command]
 async fn save_domain_signatures(
     engine: State<'_, Engine>,
@@ -1448,6 +1463,8 @@ pub fn run() {
             put_synced_signature,
             domain_signatures,
             save_domain_signatures,
+            vacations,
+            save_vacation,
             settings_sync_accounts,
             load_user_settings,
             save_user_settings,

@@ -235,8 +235,10 @@ mod send_later_ops;
 mod shared_ops;
 mod shipment_ops;
 mod snooze_ops;
+mod vacation_ops;
 mod verification_ops;
 pub use snooze_ops::{SNOOZED_FOLDER, SnoozedMessage, UnsnoozeOutcome};
+pub use vacation_ops::{AccountVacation, VacationSupport};
 
 impl Engine {
     /// Must be called inside a Tokio runtime.

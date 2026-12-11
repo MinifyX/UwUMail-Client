@@ -49,6 +49,7 @@ pub const WEBPUSH_VAPID: &str = "urn:ietf:params:jmap:webpush-vapid";
 /// Signatures per domain and company signatures (`SignatureSettings/get`/`set`, UwUMail-Server
 /// docs/jmap-signatures.md), from UwUMail-Server 0.22 on.
 pub const SIGNATURES: &str = "urn:uwumail:jmap:signatures";
+pub const VACATION: &str = "urn:ietf:params:jmap:vacationresponse";
 /// Masked addresses (Fastmail's MaskedEmail extension, which UwUMail Server speaks; its
 /// docs/jmap-masked-email.md).
 pub const MASKED: &str = "https://www.fastmail.com/dev/maskedemail";
@@ -181,6 +182,8 @@ pub struct Session {
     pub prm_calendars: bool,
     /// The account whose signatures per domain this login manages (`urn:uwumail:jmap:signatures`).
     pub signatures_account_id: Option<String>,
+    /// The out-of-office reply of `account_id` can be read and set (`VacationResponse`, RFC 8621 §8).
+    pub vacation: bool,
     /// The session's `state`: API answers carry it as `sessionState`, and a different one there
     /// means the session changed (RFC 8620 §2).
     pub state: Option<String>,
@@ -233,6 +236,8 @@ pub struct SharedAccount {
     pub name: String,
     /// The login may only read it (`isReadOnly`).
     pub read_only: bool,
+    /// The login may set its out-of-office reply (`VacationResponse` in its `accountCapabilities`).
+    pub vacation: bool,
 }
 
 /// The JMAP ids of other accounts are at most this long (RFC 8620 §1.2); a longer one isn't taken.
@@ -256,11 +261,11 @@ fn shared_accounts_of(document: &Value, account_id: &str) -> Vec<SharedAccount> 
             if name.is_empty() || name.len() > 320 || name.chars().any(char::is_control) {
                 return None;
             }
-            Some(SharedAccount {
-                id: id.clone(),
-                name: name.to_string(),
-                read_only: account.get("isReadOnly").and_then(Value::as_bool).unwrap_or(false),
-            })
+            let read_only = account.get("isReadOnly").and_then(Value::as_bool).unwrap_or(false);
+            let vacation = !read_only
+                && account.get("accountCapabilities").and_then(|c| c.get(VACATION)).is_some()
+                && document.get("capabilities").and_then(|c| c.get(VACATION)).is_some();
+            Some(SharedAccount { id: id.clone(), name: name.to_string(), read_only, vacation })
         })
         .collect();
     shared.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.id.cmp(&b.id)));
@@ -318,6 +323,8 @@ impl Session {
         let contacts_account_id = extension_account(CONTACTS);
         let birthdays_account_id = extension_account(BIRTHDAYS);
         let signatures_account_id = extension_account(SIGNATURES);
+        // The reply belongs to the mail account: only when the server keeps it right there.
+        let vacation = extension_account(VACATION).is_some_and(|id| id == account_id);
         let limit = |key: &str, fallback: usize| {
             core.and_then(|c| c.get(key)).and_then(Value::as_u64).map_or(fallback, |n| n.clamp(1, 10_000) as usize)
         };
@@ -447,6 +454,7 @@ impl Session {
             prm,
             prm_calendars,
             signatures_account_id,
+            vacation,
             state: text("state").map(String::from),
             assist,
             max_delayed_send,
@@ -491,6 +499,7 @@ impl Session {
             contacts_account_id: None,
             birthdays_account_id: None,
             signatures_account_id: None,
+            vacation: shared.vacation,
             vapid_key: None,
             // Sign-in codes are the login's own: never offered for someone else's mail.
             verification: false,
@@ -811,6 +820,9 @@ impl Client {
         }
         if self.session.signatures_account_id.is_some() {
             using.push(SIGNATURES);
+        }
+        if self.session.vacation {
+            using.push(VACATION);
         }
         if self.session.masked.is_some() {
             using.push(MASKED);
@@ -1651,8 +1663,13 @@ mod tests {
         assert_eq!(
             session.shared_accounts,
             vec![
-                SharedAccount { id: "a3".into(), name: "Leni@uwumail.test".into(), read_only: true },
-                SharedAccount { id: "a7".into(), name: "support@uwumail.test".into(), read_only: false },
+                SharedAccount { id: "a3".into(), name: "Leni@uwumail.test".into(), read_only: true, vacation: false },
+                SharedAccount {
+                    id: "a7".into(),
+                    name: "support@uwumail.test".into(),
+                    read_only: false,
+                    vacation: false
+                },
             ]
         );
 

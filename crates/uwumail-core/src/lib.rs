@@ -52,6 +52,7 @@ pub mod store;
 pub mod tls;
 pub mod tnef;
 pub mod uwumail_login;
+pub mod vacation;
 
 pub use engine::{Engine, EngineOptions, SNOOZED_FOLDER, SnoozedMessage, UnsnoozeOutcome};
 pub use error::{Error, ErrorCode, Result};

@@ -7,6 +7,8 @@ import type {
   AiDestinationState,
   AssistFeature,
   AccountDomainSignatures,
+  AccountVacation,
+  Vacation,
   LabelCount,
   LabelRef,
   BlockedSender,
@@ -243,6 +245,10 @@ export interface Backend {
   domainSignatures(): Promise<AccountDomainSignatures[]>;
   /** Sets or removes an account's signatures on its server, all or none; returns them after the change. */
   saveDomainSignatures(accountId: string, change: DomainSignatureChange): Promise<AccountDomainSignatures>;
+  /** The out-of-office reply of every mailbox, or why it can't be set here (lib/vacation). */
+  vacations(): Promise<AccountVacation[]>;
+  /** Sets a mailbox's out-of-office reply; returns it as the server keeps it now. */
+  saveVacation(accountId: string, vacation: Vacation): Promise<AccountVacation>;
   /** Accounts whose UwUMail server keeps settings for its apps; unreachable ones are left out. */
   settingsSyncAccounts(): Promise<string[]>;
   /** The settings an account's server keeps for all devices, see lib/settingsSync. */

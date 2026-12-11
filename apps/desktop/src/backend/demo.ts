@@ -52,6 +52,8 @@ import type {
   LabelRef,
   BlockedSender,
   Account,
+  AccountVacation,
+  Vacation,
   AssistComposeRequest,
   AssistEstimateMethod,
   AssistEventsResult,
@@ -335,6 +337,52 @@ export class DemoBackend implements Backend {
       accountId,
       overview: this.serverSignatures.overview(identities.filter((identity) => identity.accountId === accountId)),
     }));
+  }
+
+  /** The demo's replies: the JMAP mailbox and Microsoft 365 with its shared mailbox. */
+  private demoVacations = new Map<string, Vacation>();
+
+  async vacations() {
+    await wait(150);
+    return this.accounts.map((account) => this.vacationOf(account));
+  }
+
+  async saveVacation(accountId: string, vacation: Vacation) {
+    await wait(150);
+    const account = this.accounts.find((a) => a.id === accountId);
+    if (!account) throw new BackendError("not_found", "This mailbox no longer exists.");
+    const kept = this.vacationOf(account);
+    if (!kept.vacation)
+      throw new BackendError("not_supported", "UwUMail can't set the out-of-office reply of this mailbox.");
+    const exchange = kept.support === "exchange";
+    this.demoVacations.set(accountId, {
+      ...vacation,
+      subject: exchange ? null : vacation.subject?.trim() || null,
+      external: exchange ? (vacation.external ?? { audience: "all", text: "" }) : null,
+    });
+    return this.vacationOf(account);
+  }
+
+  private vacationOf(account: Account): AccountVacation {
+    const support =
+      account.protocol === "jmap"
+        ? "jmap"
+        : account.auth === "microsoft"
+          ? "exchange"
+          : account.auth === "google"
+            ? "google"
+            : "imap";
+    if (support !== "jmap" && support !== "exchange")
+      return { accountId: account.id, support, vacation: null, error: null };
+    const empty: Vacation = {
+      enabled: false,
+      from: null,
+      to: null,
+      subject: null,
+      text: "",
+      external: support === "exchange" ? { audience: "all", text: "" } : null,
+    };
+    return { accountId: account.id, support, vacation: this.demoVacations.get(account.id) ?? empty, error: null };
   }
 
   async saveDomainSignatures(accountId: string, change: DomainSignatureChange) {

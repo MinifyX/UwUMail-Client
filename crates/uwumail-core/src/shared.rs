@@ -135,7 +135,7 @@ fn local_part(email: &str) -> String {
 }
 
 /// The client for Autodiscover: the token only ever goes to the address asked, so no redirects.
-fn client() -> Option<reqwest::Client> {
+pub(crate) fn client() -> Option<reqwest::Client> {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     if let Some(client) = CLIENT.get() {
         return Some(client.clone());

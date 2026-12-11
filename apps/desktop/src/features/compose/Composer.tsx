@@ -981,7 +981,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
                 .filter((signature) => signature.email.toLowerCase() === senderEmail.toLowerCase())
                 .map((signature) => ({ label: signature.name, onSelect: () => pickSignature(signature) })),
               { label: t("compose.noSignature"), onSelect: () => pickSignature(null) },
-              { label: t("compose.editSignatures"), onSelect: () => useUi.getState().openSettings("compose") },
+              { label: t("compose.editSignatures"), onSelect: () => useUi.getState().openSettings("signaturesAway") },
             ]}
             trigger={(menu) => (
               <IconButton

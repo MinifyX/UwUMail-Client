@@ -9,7 +9,6 @@ import { queryKeys, useAccounts, useIdentities } from "@/lib/queries";
 import { UNDO_SEND_CHOICES, useSettings, type UndoSendSeconds } from "@/state/settings";
 import { toast } from "@/state/toasts";
 import { Row } from "./Row";
-import { Signatures } from "./Signatures";
 import { Templates } from "./Templates";
 
 export function Writing() {
@@ -39,7 +38,6 @@ export function Writing() {
         />
       </div>
       <Senders />
-      <Signatures />
       <Templates />
     </>
   );

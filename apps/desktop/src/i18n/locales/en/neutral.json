@@ -582,7 +582,8 @@
     "inUnified": "Under All mailboxes",
     "inUnifiedDesc": "Its mail shows in the inbox, unread, flagged, drafts and sent of All mailboxes and counts towards their badges.",
     "showHiddenFolders": "Show hidden folders",
-    "showHiddenFoldersDesc": "Hidden folders show dimmed in the sidebar."
+    "showHiddenFoldersDesc": "Hidden folders show dimmed in the sidebar.",
+    "signaturesAway": "Signatures & out of office"
   },
   "theme": {
     "system": "System",
@@ -3242,6 +3243,58 @@
       "failed_other": "{{failed}} of {{count}} messages failed",
       "more_one": "{{count}} more source fails, see the table.",
       "more_other": "{{count}} more sources fail, see the table."
+    }
+  },
+  "vacation": {
+    "title": "Out-of-office reply",
+    "desc": "Answers automatically while you're away. Per mailbox, right on the server, so it keeps answering while UwUMail is closed.",
+    "loading": "Asking your mailboxes …",
+    "noneSettable": "UwUMail can't set the out-of-office reply of any of your mailboxes.",
+    "unreachable": "Unreachable",
+    "state": {
+      "off": "Off",
+      "on": "On",
+      "onUntil": "On until {{date}}",
+      "planned": "From {{date}}",
+      "over": "Ended"
+    },
+    "enabled": "Turn on the out-of-office reply",
+    "timed": "Only for a while",
+    "timedDesc": "Nobody gets an answer outside it. One day alone is fine too.",
+    "timedExchange": "Exchange needs a start and an end for that.",
+    "from": "From",
+    "until": "Until and including",
+    "missingDay": "Please pick the days.",
+    "backwards": "The end has to come after the start.",
+    "subject": "Subject",
+    "subjectHint": "Leave empty for “Re:” and the mail's subject.",
+    "text": "Text",
+    "textInternal": "Text",
+    "textExternal": "Text for people outside",
+    "emptyText": "Without a text the reply would be empty.",
+    "placeholder": "I'm away until … and will answer when I'm back.",
+    "audience": "Reply to people outside",
+    "audienceAll": "Everyone",
+    "audienceKnown": "Only my contacts",
+    "audienceNone": "Nobody outside",
+    "ownExternal": "Own text for people outside",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saved": "Out-of-office reply saved.",
+    "openProvider": "Open at the provider",
+    "why": {
+      "notOffered": "This server has no out-of-office reply for this mailbox.",
+      "microsoftPersonal": "Personal Outlook.com accounts set it on outlook.com.",
+      "google": "Gmail sets it in Gmail's settings.",
+      "imap": "Not possible over IMAP. Please set it at your provider.",
+      "jmap": "",
+      "exchange": ""
+    },
+    "banner": {
+      "one": "Out-of-office reply is on",
+      "other": "{{count}} out-of-office replies are on",
+      "until": "{{mailbox}} until {{date}}",
+      "open": "Change"
     }
   }
 }
