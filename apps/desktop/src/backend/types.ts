@@ -87,6 +87,36 @@ export interface AccountDomainSignatures {
   overview: DomainSignatureOverview;
 }
 
+/** Who outside the organisation gets Exchange's out-of-office reply. */
+export type VacationAudience = "none" | "known" | "all";
+
+/** An out-of-office reply (engine `vacation::Vacation`). Dates are UTC, RFC 3339. */
+export interface Vacation {
+  enabled: boolean;
+  from: string | null;
+  to: string | null;
+  /** JMAP only: Exchange answers with the original subject. */
+  subject: string | null;
+  text: string;
+  /** Exchange only: who outside gets a reply, and its own text (empty: the same as inside). */
+  external: { audience: VacationAudience; text: string } | null;
+}
+
+/**
+ * Where a mailbox keeps its out-of-office reply (`jmap`, `exchange`), or why UwUMail can't set
+ * it: a JMAP server without one for it, a personal Microsoft account, Gmail, plain IMAP.
+ */
+export type VacationSupport = "jmap" | "exchange" | "notOffered" | "microsoftPersonal" | "google" | "imap";
+
+export interface AccountVacation {
+  accountId: string;
+  support: VacationSupport;
+  /** As the server keeps it; null where unsupported or unreachable. */
+  vacation: Vacation | null;
+  /** Why it couldn't be read just now. */
+  error: string | null;
+}
+
 export type FolderRole = "inbox" | "sent" | "drafts" | "archive" | "trash" | "junk";
 
 export interface Folder {

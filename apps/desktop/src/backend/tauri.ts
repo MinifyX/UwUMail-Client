@@ -46,6 +46,8 @@ import type {
   AiDraft,
   McpApproval,
   AccountDomainSignatures,
+  AccountVacation,
+  Vacation,
   LabelCount,
   LabelRef,
   BlockedSender,
@@ -339,6 +341,14 @@ export class TauriBackend implements Backend {
   async domainSignatures() {
     const found = await call<{ accountId: string; overview: unknown }[]>("domain_signatures");
     return found.map(accountSignaturesFrom);
+  }
+
+  vacations() {
+    return call<AccountVacation[]>("vacations");
+  }
+
+  saveVacation(accountId: string, vacation: Vacation) {
+    return call<AccountVacation>("save_vacation", { accountId, vacation });
   }
 
   async saveDomainSignatures(accountId: string, change: DomainSignatureChange) {

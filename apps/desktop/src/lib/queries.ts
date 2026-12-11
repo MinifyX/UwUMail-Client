@@ -37,6 +37,7 @@ export const queryKeys = {
   identities: ["identities"] as const,
   signatures: ["signatures"] as const,
   domainSignatures: ["domainSignatures"] as const,
+  vacations: ["vacations"] as const,
   calendars: ["calendars"] as const,
   calendarEvents: ["calendarEvents"] as const,
   calendarAccounts: ["calendarAccounts"] as const,
@@ -156,6 +157,19 @@ export function useSignatures() {
 /** Signatures per domain of the accounts whose UwUMail server has them (lib/localSignatures). */
 export function useDomainSignatures() {
   return useQuery({ queryKey: queryKeys.domainSignatures, queryFn: () => backend().domainSignatures() });
+}
+
+/**
+ * The out-of-office reply of every mailbox (lib/vacation). Asked again now and then, since the
+ * webmail, Outlook or an AI assistant may switch it too.
+ */
+export function useVacations() {
+  return useQuery({
+    queryKey: queryKeys.vacations,
+    queryFn: () => backend().vacations(),
+    staleTime: 5 * 60_000,
+    refetchInterval: 15 * 60_000,
+  });
 }
 
 /** How long the composer waits for the servers' signatures before it goes with the device's. */

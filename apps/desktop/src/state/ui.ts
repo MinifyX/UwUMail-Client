@@ -81,6 +81,7 @@ export type SettingsSection =
   | "appearance"
   | "mail"
   | "compose"
+  | "signaturesAway"
   | "rules"
   | "labels"
   | "assistant"

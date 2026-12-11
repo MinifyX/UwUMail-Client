@@ -41,6 +41,7 @@ import { useSnoozedRows } from "../mail/snooze";
 import { useWorkspaceName } from "../workspaces/workspaces";
 import { ApprovalsBanner } from "../approvals/ApprovalsBanner";
 import { ReportsBanner } from "../reports/ReportsBanner";
+import { VacationBanner } from "../mail/VacationBanner";
 import { VerificationCodeBar } from "../verification/VerificationCodeBar";
 import { useVerificationCodes } from "../verification/useVerificationCodes";
 import { codeFor } from "../verification/format";
@@ -280,6 +281,7 @@ export function MobileList({
         </div>
         <ApprovalsBanner className="mt-2" />
         <ReportsBanner className="mt-2" />
+        <VacationBanner className="mt-2" />
         <VerificationCodeBar codes={codes} className="-mx-3 px-3" />
       </div>
 

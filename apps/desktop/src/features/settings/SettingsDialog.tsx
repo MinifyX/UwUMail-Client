@@ -51,6 +51,8 @@ import { SettingsSyncRow } from "./SettingsSync";
 import { Row } from "./Row";
 import { MaskedSettings, ProfileSettings, useServerAccounts } from "./ServerAccountSettings";
 import { PUSH_STATUS_KEY, UnifiedPush } from "./UnifiedPush";
+import { Signatures } from "./Signatures";
+import { Vacations } from "./Vacations";
 import { Writing } from "./Writing";
 import { useUi, type SettingsSection } from "@/state/ui";
 import { FontPicker, SenderFontsSetting } from "./FontPicker";
@@ -62,6 +64,7 @@ const SECTIONS: { id: SettingsSection; icon: IconProps["icon"]; phoneOnly?: bool
   { id: "appearance", icon: ICONS.appearance },
   { id: "mail", icon: ICONS.mail },
   { id: "compose", icon: ICONS.compose },
+  { id: "signaturesAway", icon: ICONS.vacation },
   { id: "profile", icon: ICONS.profile },
   { id: "rules", icon: ICONS.rules },
   { id: "masked", icon: ICONS.maskedAddress },
@@ -783,6 +786,12 @@ export function SettingsSectionBody({ section }: { section: SettingsSection }) {
       {section === "appearance" && <Appearance />}
       {section === "mail" && <Reading />}
       {section === "compose" && <Writing />}
+      {section === "signaturesAway" && (
+        <>
+          <Vacations />
+          <Signatures />
+        </>
+      )}
       {section === "rules" && (
         <Suspense fallback={null}>
           <MailRules />

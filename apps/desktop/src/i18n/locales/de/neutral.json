@@ -582,7 +582,8 @@
     "inUnified": "Unter „Alle Postfächer“",
     "inUnifiedDesc": "Die Mails erscheinen in Posteingang, Ungelesen, Markiert, Entwürfe und Gesendet von „Alle Postfächer“ und zählen zu deren Zahlen.",
     "showHiddenFolders": "Ausgeblendete Ordner zeigen",
-    "showHiddenFoldersDesc": "Ausgeblendete Ordner erscheinen abgeblendet in der Seitenleiste."
+    "showHiddenFoldersDesc": "Ausgeblendete Ordner erscheinen abgeblendet in der Seitenleiste.",
+    "signaturesAway": "Signaturen & Abwesenheit"
   },
   "theme": {
     "system": "System",
@@ -3242,6 +3243,58 @@
       "failed_other": "{{failed}} von {{count}} Mails fehlgeschlagen",
       "more_one": "{{count}} weitere Quelle schlägt fehl, siehe Tabelle.",
       "more_other": "{{count}} weitere Quellen schlagen fehl, siehe Tabelle."
+    }
+  },
+  "vacation": {
+    "title": "Abwesenheitsnotiz",
+    "desc": "Antwortet automatisch, während du weg bist. Je Postfach, direkt auf dem Server: sie läuft also auch, wenn UwUMail zu ist.",
+    "loading": "Ich frage die Postfächer …",
+    "noneSettable": "Bei keinem deiner Postfächer kann UwUMail die Abwesenheitsnotiz einstellen.",
+    "unreachable": "Nicht erreichbar",
+    "state": {
+      "off": "Aus",
+      "on": "An",
+      "onUntil": "An bis {{date}}",
+      "planned": "Ab {{date}}",
+      "over": "Abgelaufen"
+    },
+    "enabled": "Abwesenheitsnotiz einschalten",
+    "timed": "Nur in einem Zeitraum",
+    "timedDesc": "Außerhalb davon antwortet niemand. Ein Tag allein reicht auch.",
+    "timedExchange": "Exchange braucht dafür Anfang und Ende.",
+    "from": "Von",
+    "until": "Bis einschließlich",
+    "missingDay": "Bitte gib die Tage an.",
+    "backwards": "Das Ende muss nach dem Anfang liegen.",
+    "subject": "Betreff",
+    "subjectHint": "Leer lassen für „Re:“ mit dem Betreff der Mail.",
+    "text": "Text",
+    "textInternal": "Text",
+    "textExternal": "Text für Externe",
+    "emptyText": "Ohne Text wäre die Antwort leer.",
+    "placeholder": "Ich bin bis … nicht da und antworte danach.",
+    "audience": "Antwort an Externe",
+    "audienceAll": "An alle",
+    "audienceKnown": "Nur an meine Kontakte",
+    "audienceNone": "An niemanden außerhalb",
+    "ownExternal": "Eigener Text für Externe",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "saved": "Abwesenheitsnotiz gespeichert.",
+    "openProvider": "Beim Anbieter öffnen",
+    "why": {
+      "notOffered": "Dieser Server bietet für dieses Postfach keine Abwesenheitsnotiz an.",
+      "microsoftPersonal": "Bei privaten Outlook.com-Konten nur auf outlook.com einstellbar.",
+      "google": "Bei Gmail nur in den Gmail-Einstellungen einstellbar.",
+      "imap": "Über IMAP nicht möglich. Bitte beim Anbieter einstellen.",
+      "jmap": "",
+      "exchange": ""
+    },
+    "banner": {
+      "one": "Abwesenheitsnotiz ist an",
+      "other": "{{count}} Abwesenheitsnotizen sind an",
+      "until": "{{mailbox}} bis {{date}}",
+      "open": "Ändern"
     }
   }
 }

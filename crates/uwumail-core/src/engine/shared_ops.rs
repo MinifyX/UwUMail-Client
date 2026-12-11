@@ -206,7 +206,7 @@ impl Engine {
         Ok((record, link))
     }
 
-    async fn microsoft_token(&self, record: &AccountRecord) -> Result<String> {
+    pub(super) async fn microsoft_token(&self, record: &AccountRecord) -> Result<String> {
         match self.inner.credential(record).await? {
             Credential::Token(token) => Ok(token),
             Credential::Password(_) => Err(Error::not_supported("This mailbox doesn't sign in with Microsoft.")),
