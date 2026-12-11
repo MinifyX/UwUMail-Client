@@ -1042,7 +1042,7 @@ and never reach the page or the log; what it sends and accepts is listed under
   (including integration tests against GreenMail and Stalwart), `cargo audit`
   and `pnpm audit --prod`. All actions are pinned to commit SHAs.
 - Every push to `main`: the Windows setup as a workflow artifact; the
-  universal macOS setup (built on `macos-15`, installed, started, updated and
+  universal macOS setup (built on `xcode-27`, installed, started, updated and
   uninstalled in a throwaway home folder there and on `macos-15-intel`), and
   for Linux x64 and arm64 the `.deb`, `.rpm` and portable folder (the `.deb`
   installed and started, the portable folder started, on Ubuntu 22.04 and

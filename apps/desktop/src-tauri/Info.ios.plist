@@ -45,6 +45,15 @@
 		</dict>
 	</array>
 
+	<!-- The UIScene life cycle: an app built with the iOS 27 SDK (Xcode 27) without it doesn't
+	     start on iOS 27 ("UIScene life cycle is required"). Its presence alone switches tao
+	     (Tauri 2.12 and later) to its own scene delegate; one scene, the iPad included. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+
 	<!-- UwUMail only uses TLS the way every mail app does. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

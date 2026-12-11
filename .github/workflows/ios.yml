@@ -55,7 +55,8 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ github.event_name == 'pull_request' && fromJSON('[{"name":"simulator","build":"simulator"}]') || fromJSON('[{"name":"iPhone","build":"iphone"},{"name":"simulator","build":"simulator"}]') }}
-    runs-on: macos-latest
+    # GitHub's Xcode 27 image (macOS 27); macos-latest still has Xcode 26.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -68,6 +69,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           targets: ${{ matrix.build == 'simulator' && 'aarch64-apple-ios-sim' || 'aarch64-apple-ios' }}
+          # llvm-objcopy for swift-rs: Xcode 27's Swift keeps the plugins' @_cdecl symbols internal
+          # in their static libraries, and without it the Rust library fails to link.
+          components: llvm-tools
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           prefix-key: v2-rust
@@ -86,10 +90,9 @@ jobs:
             console.log(`build=${process.env.GITHUB_RUN_NUMBER}`);
           ' >> "$GITHUB_OUTPUT"
 
-      - name: Xcode versions
-        run: |
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+      # The newest Xcode of the image, at least 27: App Store Connect wants the current SDK (ITMS-90725).
+      - name: Xcode
+        run: bash scripts/apple-ci.sh xcode
 
       # The web view's files have to exist before Xcode builds the app around them.
       - run: pnpm --filter @uwumail/desktop exec vite build
@@ -168,7 +171,8 @@ jobs:
     name: TestFlight (iOS)
     needs: app
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: macos-latest
+    # GitHub's Xcode 27 image (macOS 27); macos-latest still has Xcode 26.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -183,6 +187,9 @@ jobs:
         with:
           name: UwUMail-iOS-${{ github.sha }}
           path: unsigned
+      # Signs and uploads with the same Xcode the app was built with; the newest Xcode of the image, at least 27.
+      - name: Xcode
+        run: bash scripts/apple-ci.sh xcode
 
       - name: Certificate and the App Store Connect key
         env:

@@ -50,7 +50,8 @@ jobs:
   # Named `build` like the disk image's job in desktop.yml: rust-cache keys carry the job's name.
   build:
     name: Build (universal)
-    runs-on: macos-15
+    # GitHub's Xcode 27 image (macOS 27), like the disk image in desktop.yml.
+    runs-on: xcode-27
     steps:
       # Every `uses:` is pinned to a commit, with the version in the comment.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -71,6 +72,9 @@ jobs:
           key: setup-macos-universal
           save-if: false
       - run: pnpm install --frozen-lockfile
+      # The newest Xcode of the image, at least 27: App Store Connect wants the current SDK (ITMS-90725).
+      - name: Xcode
+        run: bash scripts/apple-ci.sh xcode
 
       - name: Build the store app, unsigned
         env:
@@ -99,7 +103,7 @@ jobs:
     name: TestFlight (macOS)
     needs: build
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       # Only the scripts, not the workspace: nothing here installs or builds.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -116,6 +120,9 @@ jobs:
         with:
           name: UwUMail-mas-unsigned-${{ github.sha }}
           path: unsigned
+      # Signs and uploads with the same Xcode the app was built with; the newest Xcode of the image, at least 27.
+      - name: Xcode
+        run: bash scripts/apple-ci.sh xcode
 
       - name: Certificates and the App Store Connect key
         env:

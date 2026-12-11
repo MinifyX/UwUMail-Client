@@ -16,6 +16,10 @@
 #                                  goes to TestFlight once Apple has processed it. Needs
 #                                  ASC_KEY_ID and ASC_ISSUER_ID besides the key.
 #   scripts/apple-ci.sh cleanup    Removes the keychain and the key, however the job ended.
+#   scripts/apple-ci.sh xcode      Picks the newest Xcode on the runner (DEVELOPER_DIR for the
+#                                  following steps) and stops when it is older than XCODE_MIN.
+#                                  App Store Connect takes only builds made with the current
+#                                  SDK (ITMS-90725; Xcode 27 / iOS 27 SDK from April 2027).
 set -euo pipefail
 
 : "${RUNNER_TEMP:?runs on a GitHub runner}"
@@ -82,8 +86,23 @@ cleanup)
   security delete-keychain "$keychain" 2>/dev/null || true
   rm -rf "$keys" "$RUNNER_TEMP/distribution.pem" "$RUNNER_TEMP/profiles" "$RUNNER_TEMP/wwdr.cer"
   ;;
+xcode)
+  min="${XCODE_MIN:-27}"
+  # Only released ones (Xcode_27.2.app, not Xcode_27_beta_3.app); the symlinks name the same apps.
+  app="$(find "${XCODE_APPS:-/Applications}" -maxdepth 1 -name 'Xcode_*.app' | grep -E '/Xcode_[0-9.]+\.app$' | sort -V | tail -1)"
+  [ -n "$app" ] || { echo "No Xcode in ${XCODE_APPS:-/Applications}" >&2; exit 1; }
+  echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
+  export DEVELOPER_DIR="$app/Contents/Developer"
+  xcodebuild -version
+  echo "iOS SDK $(xcrun --sdk iphoneos --show-sdk-version), macOS SDK $(xcrun --sdk macosx --show-sdk-version)"
+  major="$(xcodebuild -version | awk 'NR == 1 { split($2, v, "."); print v[1] }')"
+  if [ "$major" -lt "$min" ]; then
+    echo "Xcode $major is older than $min: App Store Connect would refuse the build (ITMS-90725)." >&2
+    exit 1
+  fi
+  ;;
 *)
-  echo "Usage: scripts/apple-ci.sh keychain | api-key | upload <file> <ios|macos> | cleanup" >&2
+  echo "Usage: scripts/apple-ci.sh keychain | api-key | upload <file> <ios|macos> | cleanup | xcode" >&2
   exit 2
   ;;
 esac
