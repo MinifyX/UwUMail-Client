@@ -32,32 +32,54 @@ function SidebarLink({ icon: Glyph, label, onClick }: { icon: IconProps["icon"];
 }
 
 /** Beside the calendar: the switch back to mail, a new event, a small month and the calendars. */
-export function CalendarSidebar({ className, onNavigate }: { className?: string; onNavigate?: () => void }) {
+export function CalendarSidebar({
+  className,
+  onNavigate,
+  inSheet = false,
+}: {
+  className?: string;
+  onNavigate?: () => void;
+  /** In the phone's picker sheet: no wordmark and no "new" button, the screen has its own. */
+  inSheet?: boolean;
+}) {
   const { t } = useT();
   const openSettings = useUi((s) => s.openSettings);
   return (
     <nav className={clsx("flex h-full flex-col gap-4 px-3 pt-4 pb-3", className)} aria-label={t("calendar.title")}>
-      <div className="flex items-center justify-between px-2">
-        <Wordmark product="Mail" shell="mail" className="text-[19px]" />
-      </div>
-      <Button
-        variant="primary"
-        size="lg"
-        icon={ICONS.add}
-        onClick={() => {
-          onNavigate?.();
-          startNewEvent();
-        }}
-        className="w-full"
-      >
-        {t("calendar.newEvent")}
-      </Button>
+      {!inSheet && (
+        <>
+          <div className="flex items-center justify-between px-2">
+            <Wordmark product="Mail" shell="mail" className="text-[19px]" />
+          </div>
+          <Button
+            variant="primary"
+            size="lg"
+            icon={ICONS.add}
+            onClick={() => {
+              onNavigate?.();
+              startNewEvent();
+            }}
+            className="w-full"
+          >
+            {t("calendar.newEvent")}
+          </Button>
+        </>
+      )}
       <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-1">
         <MiniMonth onPick={onNavigate} />
         <CalendarList />
       </div>
       <div className="flex flex-col gap-0.5 border-t border-hairline pt-3">
-        <SidebarLink icon={ICONS.settings} label={t("nav.settings")} onClick={() => openSettings()} />
+        <SidebarLink
+          icon={ICONS.settings}
+          label={t("nav.settings")}
+          onClick={() => {
+            onNavigate?.();
+            // Phones show the list of sections first, as from the account avatar.
+            if (inSheet) useUi.getState().setSettingsListOpen(true);
+            else openSettings();
+          }}
+        />
       </div>
     </nav>
   );

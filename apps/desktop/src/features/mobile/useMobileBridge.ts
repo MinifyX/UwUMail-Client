@@ -73,6 +73,9 @@ export function useMobileBridge() {
       const ui = useUi.getState();
       if (action.kind === "open") {
         ui.setFolderDrawerOpen(false);
+        // From any tab, the settings too: the reader only shows over the mail.
+        ui.closeSettings();
+        ui.setSection("mail");
         ui.selectThread(action.threadId);
         // Notifications come for every mailbox; the list behind the mail follows to its workspace.
         void revealWorkspaceOf(client, action.threadId);

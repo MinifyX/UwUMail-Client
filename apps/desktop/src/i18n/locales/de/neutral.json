@@ -665,7 +665,8 @@
     "remove": "Entfernen",
     "retry": "Nochmal versuchen",
     "yesterday": "Gestern",
-    "save": "Speichern"
+    "save": "Speichern",
+    "done": "Fertig"
   },
   "folder": {
     "inbox": "Posteingang",
@@ -834,7 +835,12 @@
       "nothingMore": "Auf dem Server gibt es keine weiteren Treffer.",
       "failed": "Die Suche auf dem Server hat nicht geklappt. {{reason}}"
     },
-    "mailboxes": "Postfächer"
+    "mailboxes": "Postfächer",
+    "unavailable": {
+      "calendar": "Noch kein Kalender",
+      "contacts": "Noch kein Adressbuch",
+      "open": "Postfächer öffnen"
+    }
   },
   "move": {
     "title": "Verschieben nach …",

@@ -168,17 +168,19 @@ export function MailShell() {
   // No mailbox has calendars: the search that ran when the calendar opened found none, or the last
   // one was removed. Back to the mail.
   useEffect(() => {
-    if (!calendarKnown || calendarAvailable || section !== "calendar") return;
+    // Phones keep the tab and say there what is missing (MobileShell).
+    if (phone || !calendarKnown || calendarAvailable || section !== "calendar") return;
     useUi.getState().setSection("mail");
     toast(t("calendar.noneFound"), "info");
-  }, [calendarKnown, calendarAvailable, section, t]);
+  }, [phone, calendarKnown, calendarAvailable, section, t]);
   const { data: contactsAvailable = false, isSuccess: contactsKnown } = useContactsAvailable();
   // Likewise for the contacts: no address book found when they opened, or the last one went.
   useEffect(() => {
-    if (!contactsKnown || contactsAvailable || section !== "contacts") return;
+    // Phones keep the tab and say there what is missing (MobileShell).
+    if (phone || !contactsKnown || contactsAvailable || section !== "contacts") return;
     useUi.getState().setSection("mail");
     toast(t("contacts.noneFound"), "info");
-  }, [contactsKnown, contactsAvailable, section, t]);
+  }, [phone, contactsKnown, contactsAvailable, section, t]);
   const shipmentsAvailable = useShipmentsAvailable();
   // Every mailbox switched its parcels off: no parcel view any more.
   useEffect(() => {

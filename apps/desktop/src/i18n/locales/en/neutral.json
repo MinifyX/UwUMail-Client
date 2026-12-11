@@ -665,7 +665,8 @@
     "remove": "Remove",
     "retry": "Try again",
     "yesterday": "Yesterday",
-    "save": "Save"
+    "save": "Save",
+    "done": "Done"
   },
   "folder": {
     "inbox": "Inbox",
@@ -834,7 +835,12 @@
       "nothingMore": "The server has no further matches.",
       "failed": "Searching the server didn't work. {{reason}}"
     },
-    "mailboxes": "Mailboxes"
+    "mailboxes": "Mailboxes",
+    "unavailable": {
+      "calendar": "No calendar yet",
+      "contacts": "No address book yet",
+      "open": "Open mailboxes"
+    }
   },
   "move": {
     "title": "Move to …",

@@ -97,6 +97,8 @@ interface UiState {
   compose: ComposeRequest | null;
   composeMinimized: boolean;
   settingsOpen: SettingsSection | null;
+  /** Phones: the list of settings sections is on screen (a tab on Android, from the avatar on iOS). */
+  settingsListOpen: boolean;
   /** A form inside the settings dialog (e.g. a signature being edited) has unsaved input. */
   settingsFormDirty: boolean;
   addAccountOpen: boolean;
@@ -128,6 +130,7 @@ interface UiState {
   setComposeMinimized: (minimized: boolean) => void;
   openSettings: (section?: SettingsSection) => void;
   closeSettings: () => void;
+  setSettingsListOpen: (open: boolean) => void;
   setSettingsFormDirty: (dirty: boolean) => void;
   setAddAccountOpen: (open: boolean) => void;
   setPaletteOpen: (open: boolean) => void;
@@ -158,6 +161,7 @@ export const useUi = create<UiState>()((set, get) => ({
   compose: null,
   composeMinimized: false,
   settingsOpen: null,
+  settingsListOpen: false,
   settingsFormDirty: false,
   addAccountOpen: false,
   paletteOpen: false,
@@ -170,10 +174,11 @@ export const useUi = create<UiState>()((set, get) => ({
   labelFilter: null,
   labeling: null,
 
-  setSection: (section) => set({ section, folderDrawerOpen: false, paletteOpen: false }),
+  setSection: (section) => set({ section, folderDrawerOpen: false, paletteOpen: false, settingsListOpen: false }),
   setView: (view) =>
     set({
       section: "mail",
+      settingsListOpen: false,
       view,
       selectedThreadId: null,
       labelFilter: null,
@@ -199,6 +204,7 @@ export const useUi = create<UiState>()((set, get) => ({
   setComposeMinimized: (minimized) => set({ composeMinimized: minimized }),
   openSettings: (section = "appearance") => set({ settingsOpen: section, paletteOpen: false }),
   closeSettings: () => set({ settingsOpen: null, settingsFormDirty: false }),
+  setSettingsListOpen: (open) => set({ settingsListOpen: open }),
   setSettingsFormDirty: (dirty) => set({ settingsFormDirty: dirty }),
   setAddAccountOpen: (open) => set({ addAccountOpen: open }),
   setPaletteOpen: (open) => set({ paletteOpen: open }),
