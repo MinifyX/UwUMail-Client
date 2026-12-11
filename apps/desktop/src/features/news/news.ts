@@ -130,3 +130,14 @@ export function withPictures(html: string, loaded: ReadonlyMap<string, string>):
   for (const source of doc.querySelectorAll("picture source, video, audio")) source.remove();
   return doc.body.innerHTML;
 }
+
+/** The item's link if it is a web address with a host (like open_link checks), else null: feeds pick their links. */
+export function webLink(link: string | null | undefined): string | null {
+  if (!link) return null;
+  try {
+    const url = new URL(link);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.hostname ? url.href : null;
+  } catch {
+    return null;
+  }
+}
