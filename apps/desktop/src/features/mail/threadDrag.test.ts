@@ -1,42 +1,36 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { THREAD_DRAG_TYPE, droppedThreads, endThreadDrag, isThreadDrag, startThreadDrag } from "./threadDrag";
+import { describe, expect, it } from "vitest";
+import type { Folder } from "@/backend/types";
+import { takesThreadDrag, type ThreadDrag } from "./threadDrag";
 
-function transfer(data: Record<string, string> = {}) {
-  const store = new Map(Object.entries(data));
-  return {
-    get types() {
-      return [...store.keys()];
-    },
-    setData: (type: string, value: string) => void store.set(type, value),
-    getData: (type: string) => store.get(type) ?? "",
-    effectAllowed: "none",
-  } as unknown as DataTransfer;
-}
+const folder = (id: string, extra: Partial<Folder> = {}): Folder => ({
+  id,
+  accountId: "a1",
+  name: id,
+  path: id,
+  role: null,
+  parentId: null,
+  selectable: true,
+  unread: 0,
+  total: 0,
+  ...extra,
+});
 
-afterEach(endThreadDrag);
+const drag = (from: ThreadDrag["from"], accountId = "a1"): ThreadDrag => ({ threads: [{ id: "t1", accountId }], from });
+const own = { id: "a1" };
 
-describe("dragging mail list rows", () => {
-  it("drops the rows the list started dragging", () => {
-    const own = transfer();
-    startThreadDrag(own, ["t1", "t2"]);
-    expect(isThreadDrag(own)).toBe(true);
-    expect(droppedThreads(own)).toEqual(["t1", "t2"]);
-    // A drop takes them once.
-    expect(droppedThreads(own)).toEqual([]);
+describe("takesThreadDrag", () => {
+  it("takes mail into another folder of the same account", () => {
+    expect(takesThreadDrag(drag({ folderId: "inbox" }), folder("archive"), own)).toBe(true);
   });
 
-  it("ignores a drag of the same type from another app, whatever ids it names", () => {
-    const foreign = transfer({ [THREAD_DRAG_TYPE]: JSON.stringify(["someone-elses-thread"]) });
-    expect(isThreadDrag(foreign)).toBe(false);
-    expect(droppedThreads(foreign)).toEqual([]);
-    const broken = transfer({ [THREAD_DRAG_TYPE]: "{not json" });
-    expect(droppedThreads(broken)).toEqual([]);
+  it("refuses the folder the mail is in, also the inbox of All inboxes", () => {
+    expect(takesThreadDrag(drag({ folderId: "archive" }), folder("archive"), own)).toBe(false);
+    expect(takesThreadDrag(drag({ role: "inbox" }), folder("in", { role: "inbox" }), own)).toBe(false);
   });
 
-  it("forgets the rows once the drag ends without a drop", () => {
-    const own = transfer();
-    startThreadDrag(own, ["t1"]);
-    endThreadDrag();
-    expect(droppedThreads(own)).toEqual([]);
+  it("refuses containers, read-only shared mailboxes and other accounts", () => {
+    expect(takesThreadDrag(drag({}), folder("root", { selectable: false }), own)).toBe(false);
+    expect(takesThreadDrag(drag({}), folder("team"), { id: "a1", readOnly: true })).toBe(false);
+    expect(takesThreadDrag(drag({}, "a2"), folder("archive"), own)).toBe(false);
   });
 });

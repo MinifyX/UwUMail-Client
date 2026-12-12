@@ -1,5 +1,15 @@
 import clsx from "clsx";
-import { Button, EmptyState, Icon, IconButton, ICONS, Menu as PopupMenu, type MenuItem, Pill } from "@uwusuite/design";
+import {
+  Button,
+  EmptyState,
+  Icon,
+  IconButton,
+  ICONS,
+  Menu as PopupMenu,
+  type MenuItem,
+  Pill,
+  useFlip,
+} from "@uwusuite/design";
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Address, LabelRef, ListFilter, ThreadSummary } from "@/backend/types";
 import type { SceneName } from "@/components/nyu/scenes";
@@ -127,9 +137,18 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
   // `label:` waits for the labels, rather than briefly finding nothing.
   const query = useThreads(view, filter, searchText, labelFilters, labelNames.length === 0 || labelsLoaded);
   // shortcut: "open" filters the pages loaded so far (the engine has no "without keyword" filter); a short page loads more by hand.
-  const loaded = flattenThreads(query.data?.pages).filter(
-    (thread) => assignFilter !== "open" || !isDone(thread.keywords),
+  const hidden = useUi((s) => s.hiddenThreadIds);
+  const everything = flattenThreads(query.data?.pages);
+  // Mail dropped on a folder leaves at once; the server's answer follows.
+  const loaded = everything.filter(
+    (thread) => (assignFilter !== "open" || !isDone(thread.keywords)) && !hidden.includes(thread.id),
   );
+  useEffect(() => {
+    if (hidden.length === 0) return;
+    const there = new Set(everything.map((thread) => thread.id));
+    const gone = hidden.filter((id) => !there.has(id));
+    if (gone.length > 0) useUi.getState().showThreads(gone);
+  });
   const sections = groupedByLabel ? groupByLabel(loaded, labelEntries) : null;
   const codes = useVerificationCodes();
   const threads = sections ? sections.flatMap((section) => section.items) : loaded;
@@ -139,6 +158,8 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
   }, [ids, setVisibleThreadIds]);
 
   const listRef = useRef<HTMLDivElement>(null);
+  // Rows close the gap a move left, instead of jumping.
+  useFlip(listRef, ids);
   // Keeps the row the keyboard moved to in sight.
   const focusRow = cursor ?? selectedThreadId;
   useEffect(() => {
@@ -147,6 +168,8 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
   }, [focusRow]);
 
   const showAccount = shown.length > 1 && view.kind === "unified";
+  const dragSource =
+    view.kind === "folder" ? { folderId: view.folderId } : view.kind === "unified" ? { role: view.role } : {};
   const checkedThreads = threads.filter((thread) => checked.includes(thread.id));
   const anyUnread = checkedThreads.some((thread) => thread.unreadCount > 0);
   const allFlagged = checkedThreads.length > 0 && checkedThreads.every((thread) => thread.flagged);
@@ -239,7 +262,13 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
       showAccount={showAccount}
       actions={threadActions}
       checked={checked.includes(thread.id)}
-      dragIds={checked.includes(thread.id) ? checked : [thread.id]}
+      drag={{
+        threads: (checked.includes(thread.id) ? checkedThreads : [thread]).map((item) => ({
+          id: item.id,
+          accountId: item.accountIds[0] ?? "",
+        })),
+        from: dragSource,
+      }}
       inTrash={info.isTrash}
       inJunk={info.isJunk}
       snoozedUntil={snoozedRows?.get(thread.id)}
