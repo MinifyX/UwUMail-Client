@@ -150,7 +150,11 @@ export function Onboarding() {
               <Button variant="ghost" size="sm" icon={ICONS.back} onClick={back}>
                 {t("onboarding.back")}
               </Button>
-              <div className="flex gap-1.5" aria-label={t("onboarding.step", { current: index, total: COUNTED })}>
+              <div
+                className="flex gap-1.5"
+                role="img"
+                aria-label={t("onboarding.step", { current: index, total: COUNTED })}
+              >
                 {Array.from({ length: COUNTED }, (_, i) => i + 1).map((i) => (
                   <span
                     key={i}
