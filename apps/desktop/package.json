@@ -24,7 +24,7 @@
     "@tauri-apps/plugin-dialog": "~2.8.4",
     "@tauri-apps/plugin-haptics": "^2.4.2",
     "@tauri-apps/plugin-opener": "^2.7.3",
-    "@uwusuite/design": "https://github.com/MinifyX/UwUSuite-Design/releases/download/v1.20.0/uwusuite-design-1.20.0.tgz",
+    "@uwusuite/design": "https://github.com/MinifyX/UwUSuite-Design/releases/download/v1.25.0/uwusuite-design-1.25.0.tgz",
     "clsx": "^2.1.1",
     "dompurify": "^3.5.1",
     "i18next": "^26.4.2",
