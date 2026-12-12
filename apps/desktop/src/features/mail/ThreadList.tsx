@@ -296,12 +296,24 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
       <header className={clsx("flex flex-col gap-3 pt-4", variant === "pro" ? "px-5 pb-3" : "px-4 pb-2")}>
         <div className="flex items-center gap-2">
           {variant === "simple" && (
-            <IconButton
-              icon={ICONS.menu}
-              label={t("nav.menu")}
-              onClick={() => setFolderDrawerOpen(true)}
-              className="-ml-1"
-            />
+            <>
+              <IconButton
+                icon={ICONS.menu}
+                label={t("nav.menu")}
+                onClick={() => setFolderDrawerOpen(true)}
+                className="-ml-1"
+              />
+              {/* Pro shows it in the sidebar; Simple folds that away, so it stays here. */}
+              <Button
+                variant="primary"
+                size="sm"
+                icon={ICONS.compose}
+                onClick={() => useUi.getState().openCompose({ mode: "new" })}
+                className="mr-1 shrink-0"
+              >
+                {t("nav.compose")}
+              </Button>
+            </>
           )}
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[20px] leading-tight font-extrabold tracking-[-0.01em]">{info.title}</h1>
