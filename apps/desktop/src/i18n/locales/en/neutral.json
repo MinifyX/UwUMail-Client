@@ -665,6 +665,7 @@
     "goReports": "Go to reports"
   },
   "palette": {
+    "title": "Commands",
     "placeholder": "Type a command",
     "empty": "No matching command"
   },
@@ -1409,7 +1410,7 @@
       "body": "Add contacts here or save senders from your mail."
     },
     "nameless": "(No name)",
-    "pick": "Pick a contact on the left.",
+    "pick": "Pick a contact on the left",
     "groupReadOnly": "This is a group. Groups can only be viewed here.",
     "showContact": "Show contact",
     "addSender": "Add to contacts",

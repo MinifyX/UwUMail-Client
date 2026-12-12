@@ -665,6 +665,7 @@
     "goReports": "Zu den Reports"
   },
   "palette": {
+    "title": "Befehle",
     "placeholder": "Befehl eingeben",
     "empty": "Kein passender Befehl"
   },
@@ -1409,7 +1410,7 @@
       "body": "Leg Kontakte hier an oder speichere Absender aus deinen Mails."
     },
     "nameless": "(Ohne Namen)",
-    "pick": "Wähl links einen Kontakt aus.",
+    "pick": "Wähl links einen Kontakt aus",
     "groupReadOnly": "Das ist eine Gruppe. Gruppen kannst du hier nur ansehen.",
     "showContact": "Kontakt anzeigen",
     "addSender": "Zu Kontakten hinzufügen",
