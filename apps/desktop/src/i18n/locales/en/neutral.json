@@ -2614,6 +2614,9 @@
     "link": "Sign-in link",
     "open": "Open",
     "openLabel": "Open sign-in link for {{origin}}",
+    "openOn": "Open link – {{host}}",
+    "foreignHint": "The target domain {{host}} differs from the sender. Only open the link if you just asked for it.",
+    "foreignTag": "Other domain",
     "chip": "Code",
     "banner": {
       "signed": "Signed origin (verification info, DKIM checked). Autofill possible on {{origin}}.",
@@ -2621,6 +2624,7 @@
       "link": "Signed origin. You open links yourself.",
       "heuristic": "Found in the text. Origin not confirmed, so it isn't filled in automatically.",
       "guessedSigned": "Found in the text, sender verified by DKIM. Autofill on {{origin}} is possible.",
+      "linkGuessed": "Read from the text, sender verified by DKIM. You open links yourself.",
       "expired": "This code has expired."
     },
     "notification": {
