@@ -359,6 +359,9 @@ export component AppWindow inherits Window {
     out property <length> body-width: body.width;
     out property <length> body-height: body.height;
     out property <bool> reading: current-thread >= 0 && current-thread < threads.length;
+    // shortcut until the adaptive shell (Phase 1): below 700 px one pane at a time, the list or
+    // the open mail with a way back; no folder switching.
+    out property <bool> phone: root.width < 700px;
 
     callback folder-activated(int);
     callback thread-activated(int);
@@ -366,7 +369,7 @@ export component AppWindow inherits Window {
     title: "UwUMail";
     preferred-width: 1280px;
     preferred-height: 820px;
-    min-width: 640px;
+    min-width: 320px;
     min-height: 440px;
     background: Tokens.canvas;
     default-font-family: "UwU Sans";
@@ -378,16 +381,28 @@ export component AppWindow inherits Window {
     }
 
     HorizontalLayout {
+        // Placed, so the window's size does not come from this layout ('phone' depends on it).
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        // The notch, the home indicator and rounded corners on phones; zero on the desktop.
+        padding-top: root.safe-area-insets.top;
+        padding-bottom: root.safe-area-insets.bottom;
+        padding-left: root.safe-area-insets.left;
+        padding-right: root.safe-area-insets.right;
         Sidebar {
-            width: 248px;
+            width: phone ? 0 : 248px;
+            visible: !phone;
             rows: sidebar;
             current <=> current-folder;
             activated(i) => { folder-activated(i); }
         }
         VerticalLayout {
             padding: Tokens.space-2;
-            padding-left: 0;
-            width: 400px;
+            padding-left: phone ? Tokens.space-2 : 0;
+            width: phone ? (reading ? 0 : root.width - root.safe-area-insets.left - root.safe-area-insets.right) : 400px;
+            visible: !(phone && reading);
             messages := MessageList {
                 rows: threads;
                 nyu: nyu;
@@ -397,8 +412,10 @@ export component AppWindow inherits Window {
         }
         VerticalLayout {
             padding: Tokens.space-2;
-            padding-left: 0;
+            padding-left: phone ? Tokens.space-2 : 0;
             horizontal-stretch: 1;
+            max-width: phone && !reading ? 0 : 100000px;
+            visible: !phone || reading;
             Rectangle {
                 background: Tokens.surface;
                 border-radius: Tokens.radius-card;
@@ -409,8 +426,25 @@ export component AppWindow inherits Window {
                 accessible-label: "Nachricht";
 
                 VerticalLayout {
-                    padding: Tokens.space-6;
+                    padding: phone ? Tokens.space-4 : Tokens.space-6;
                     spacing: Tokens.space-2;
+                    if phone: Rectangle {
+                        height: 44px;
+                        accessible-role: AccessibleRole.button;
+                        accessible-label: "Zurück zur Liste";
+                        accessible-action-default => { current-thread = -1; }
+                        back := TouchArea {
+                            clicked => { current-thread = -1; }
+                        }
+                        Text {
+                            x: 0;
+                            text: "‹ Zurück";
+                            vertical-alignment: center;
+                            font-size: Type.section;
+                            color: Tokens.accent-ink;
+                            accessible-role: AccessibleRole.none;
+                        }
+                    }
                     Text {
                         text: subject;
                         wrap: word-wrap;

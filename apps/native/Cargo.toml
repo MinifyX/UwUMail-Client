@@ -8,6 +8,10 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+[lib]
+# cdylib: the library Android's NativeActivity loads (libuwumail_native.so).
+crate-type = ["rlib", "cdylib"]
+
 [dependencies]
 slint = { version = "1.19", default-features = false, features = ["std", "backend-default", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "unstable-winit-030", "image-default-formats"] }
 tempfile.workspace = true
@@ -16,6 +20,17 @@ uwumail-core.workspace = true
 # The mail body: the system web view as a child window over the reader pane.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 wry = "0.57"
+
+[target.'cfg(target_os = "ios")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-ui-kit = "0.3"
+objc2-core-foundation = "0.3"
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "1.19", default-features = false, features = ["backend-android-activity-06"] }
+jni = "0.21"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
