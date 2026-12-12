@@ -308,6 +308,7 @@ fn endpoint(path: &str) -> Endpoint {
         url: format!("https://push.example.net/up/{path}"),
         p256dh: B64.encode(key),
         auth: B64.encode([9u8; 16]),
+        alerts_only: false,
     }
 }
 

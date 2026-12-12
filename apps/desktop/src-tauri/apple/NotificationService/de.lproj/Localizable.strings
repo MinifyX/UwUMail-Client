@@ -1,0 +1,9 @@
+"PUSH_NEW" = "Neue Nachricht";
+"PUSH_NEW_MAIL" = "Neue Mail";
+"PUSH_READY" = "Mitteilungen für dieses Konto sind an.";
+"PUSH_ALERT" = "Erinnerung an einen Termin";
+"PUSH_CODE" = "Neuer Anmeldecode";
+"PUSH_CODE_IS" = "Anmeldecode: %@";
+"PUSH_NEWS" = "Neue Nachrichten";
+"PUSH_NEWS_FROM" = "Neues von %@";
+"PUSH_APPROVAL" = "Ein KI-Assistent wartet auf dein Ja";

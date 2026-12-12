@@ -13,5 +13,11 @@ fn main() {
     if std::env::var_os("CARGO_FEATURE_SELF_UPDATE").is_some() && !matches!(target.as_str(), "android" | "ios") {
         println!("cargo:rustc-cfg=self_update");
     }
+    // `apple_push`: new mail through Apple's push service and UwUPush Relay (apple_push.rs): the
+    // iPhone app and the Mac App Store build, the ones signed with the push entitlement.
+    println!("cargo::rustc-check-cfg=cfg(apple_push)");
+    if target == "ios" || (target == "macos" && std::env::var_os("CARGO_FEATURE_STORE").is_some()) {
+        println!("cargo:rustc-cfg=apple_push");
+    }
     tauri_build::build()
 }

@@ -32,6 +32,7 @@ on:
       - "Cargo.lock"
       - "pnpm-lock.yaml"
       - "scripts/ios-*.sh"
+      - "scripts/apple-notify-ext.sh"
       - "scripts/opaque-png.mjs"
       - "scripts/apple-ci.sh"
       - "scripts/asc.mjs"

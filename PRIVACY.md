@@ -56,6 +56,12 @@ UwUMail connects to:
   App Store and make no such checks.
 - **Push on Android** (optional): for JMAP servers that support it, your mail server sends encrypted change
   notifications through the UnifiedPush distributor you chose on your device.
+- **Push on iPhone, iPad and the App Store Mac**: for JMAP servers that support Web Push, UwUMail registers
+  your device's push token with the developer's relay (push.minifyx.de), and your mail server sends its
+  notifications there; the relay passes them on to Apple's push service. They are encrypted on your mail
+  server for your device: neither the relay nor Apple can read them. The relay sees the push token, your mail
+  server's address and when a notification goes out; it keeps none of it and logs no tokens or addresses.
+  Your device decrypts the notification itself and shows which account has new mail.
 - **AI cost estimates**, only when an AI provider is set up and costs are shown: public price lists
   (LiteLLM's list on GitHub, OpenRouter's model list) and the European Central Bank's exchange rates. No personal
   data is sent with these requests.
@@ -95,7 +101,7 @@ for your consent for that provider; you can withdraw it at any time under Settin
 
 - **Notifications**: to tell you about new mail and reminders. They are created on the device.
 - **Background activity**: Android keeps checking for mail in a background service; iOS lets the app check for
-  mail from time to time in the background and shows local notifications. On iOS no push service is used.
+  mail from time to time in the background and shows local notifications. New mail can also arrive through Apple's push service (see above).
 - **Camera** (iOS): only when you take a photo for a contact or your profile picture.
 - **Face ID / biometrics**: for the optional app lock. The check is done by the operating system; UwUMail never
   sees biometric data.
@@ -191,6 +197,12 @@ UwUMail verbindet sich mit:
   den App Store aktualisiert und fragen nicht selbst nach.
 - **Push unter Android** (optional): Bei JMAP-Servern, die es unterstützen, schickt dein Mailserver
   verschlüsselte Änderungsmeldungen über den UnifiedPush-Verteiler, den du auf deinem Gerät gewählt hast.
+- **Push auf iPhone, iPad und dem Mac aus dem App Store**: Bei JMAP-Servern mit Web Push meldet UwUMail das
+  Push-Token deines Geräts beim Relay des Entwicklers (push.minifyx.de) an, und dein Mailserver schickt seine
+  Mitteilungen dorthin; das Relay reicht sie an Apples Push-Dienst weiter. Sie sind auf deinem Mailserver für dein
+  Gerät verschlüsselt: Weder das Relay noch Apple kann sie lesen. Das Relay sieht das Push-Token, die Adresse
+  deines Mailservers und wann eine Mitteilung rausgeht; es speichert nichts davon und protokolliert weder Tokens
+  noch Adressen. Dein Gerät entschlüsselt die Mitteilung selbst und zeigt, welches Konto neue Mail hat.
 - **KI-Kostenschätzungen**, nur wenn ein KI-Anbieter eingerichtet ist und Kosten angezeigt werden: öffentliche
   Preislisten (die Liste von LiteLLM auf GitHub, die Modellliste von OpenRouter) und die Wechselkurse der
   Europäischen Zentralbank. Dabei werden keine personenbezogenen Daten übertragen.
@@ -236,7 +248,7 @@ KI-Assistent widerrufen.
 
 - **Mitteilungen**: um dich über neue Mails und Erinnerungen zu informieren. Sie entstehen auf dem Gerät.
 - **Hintergrundaktivität**: Android prüft in einem Hintergrunddienst weiter auf neue Mails; iOS lässt die App ab
-  und zu im Hintergrund nach Mails sehen und zeigt lokale Mitteilungen. Unter iOS wird kein Push-Dienst genutzt.
+  und zu im Hintergrund nach Mails sehen und zeigt lokale Mitteilungen. Neue Mail kann auch über Apples Push-Dienst kommen (siehe oben).
 - **Kamera** (iOS): nur wenn du ein Foto für einen Kontakt oder dein Profilbild aufnimmst.
 - **Face ID / Biometrie**: für die optionale App-Sperre. Die Prüfung übernimmt das Betriebssystem; UwUMail
   bekommt keine biometrischen Daten.

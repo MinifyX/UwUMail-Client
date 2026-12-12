@@ -81,6 +81,7 @@ if [ "$what" != iphone ]; then
   sim=$(find "$gen/build" -type d -name '*.app' -path '*sim*' 2>/dev/null | head -n 1)
   test -n "$sim" || { echo "::error::The simulator build produced no app"; exit 1; }
   cp apps/desktop/src-tauri/apple/PrivacyInfo.xcprivacy "$sim/"
+  bash scripts/apple-notify-ext.sh simulator "$sim"
   rm -rf "$out/simulator"
   mkdir -p "$out/simulator"
   cp -R "$sim" "$out/simulator/"
@@ -101,6 +102,8 @@ fi
 echo "iPhone app: $app"
 # The privacy manifest at the app's top, where iOS and App Store Connect look for it.
 cp apps/desktop/src-tauri/apple/PrivacyInfo.xcprivacy "$app/"
+# The notification service extension, for pushes through UwUPush Relay (src/apple_push.rs).
+bash scripts/apple-notify-ext.sh iphone "$app"
 rm -rf "$RUNNER_TEMP/Payload"
 mkdir -p "$RUNNER_TEMP/Payload"
 cp -R "$app" "$RUNNER_TEMP/Payload/"

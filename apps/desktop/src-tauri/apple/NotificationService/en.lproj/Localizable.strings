@@ -1,0 +1,9 @@
+"PUSH_NEW" = "New message";
+"PUSH_NEW_MAIL" = "New mail";
+"PUSH_READY" = "Notifications for this account are on.";
+"PUSH_ALERT" = "Reminder for an event";
+"PUSH_CODE" = "New sign-in code";
+"PUSH_CODE_IS" = "Sign-in code: %@";
+"PUSH_NEWS" = "New news";
+"PUSH_NEWS_FROM" = "New from %@";
+"PUSH_APPROVAL" = "An AI assistant is waiting for your yes";

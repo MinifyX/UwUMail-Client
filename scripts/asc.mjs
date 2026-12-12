@@ -2,12 +2,14 @@
 // store builds are signed with, and the builds TestFlight has.
 //
 //   node scripts/asc.mjs bundle
-//       Registers the bundle ID app.uwumail (iPhone, iPad and Mac: one app)
-//       unless it is there. It needs no capability: notifications are local,
-//       background refresh is an Info.plist key, the Keychain is the app's own.
+//       Registers the bundle IDs app.uwumail (iPhone, iPad and Mac: one app) and
+//       app.uwumail.notify (its notification service extension) unless they are
+//       there, with their capabilities: push for the app, App Groups for both
+//       (src/apple_push.rs). Which group (group.app.uwumail) is picked in the
+//       developer portal; the API can't (docs/app-store.md).
 //   node scripts/asc.mjs profiles <ios|macos> <certificate.pem> <folder>
-//       The App Store profile for app.uwumail, made for that certificate,
-//       written to <folder>/app.uwumail.mobileprovision (iOS) or
+//       The App Store profiles for app.uwumail and app.uwumail.notify, made for
+//       that certificate, written to <folder>/<bundle ID>.mobileprovision (iOS) or
 //       .provisionprofile (macOS). A profile that exists, is valid and names
 //       the certificate is taken as it is; one that doesn't is made anew (the
 //       old one of the same name deleted first). So a profile Apple
@@ -27,7 +29,12 @@ import { join } from "node:path";
 
 const API = "https://api.appstoreconnect.apple.com";
 const APP = "app.uwumail";
-const BUNDLES = [APP];
+const BUNDLES = [APP, `${APP}.notify`];
+/** What each bundle ID needs switched on. A change invalidates its profiles; `profiles` remakes them. */
+const CAPABILITIES = {
+  [APP]: ["PUSH_NOTIFICATIONS", "APP_GROUPS"],
+  [`${APP}.notify`]: ["APP_GROUPS"],
+};
 const PLATFORMS = {
   ios: { type: "IOS_APP_STORE", name: "iOS", extension: "mobileprovision" },
   macos: { type: "MAC_APP_STORE", name: "macOS", extension: "provisionprofile" },
@@ -87,19 +94,29 @@ async function findBundle(identifier) {
 
 /** The bundle ID, registered for every platform (one app on iPhone, iPad and Mac) if missing. */
 async function ensureBundle(identifier) {
-  const found = await findBundle(identifier);
-  if (found) {
-    console.log(`Bundle ID ${identifier}: registered (${found.attributes.platform})`);
-    return found;
+  let bundle = await findBundle(identifier);
+  if (bundle) {
+    console.log(`Bundle ID ${identifier}: registered (${bundle.attributes.platform})`);
+  } else {
+    const name = identifier === APP ? "UwUMail" : "UwUMail Notifications";
+    ({ data: bundle } = await api("POST", "/v1/bundleIds", {
+      data: { type: "bundleIds", attributes: { identifier, name, platform: "UNIVERSAL" } },
+    }));
+    console.log(`Bundle ID ${identifier}: registered now (${bundle.attributes.platform})`);
   }
-  const { data } = await api("POST", "/v1/bundleIds", {
-    data: {
-      type: "bundleIds",
-      attributes: { identifier, name: "UwUMail", platform: "UNIVERSAL" },
-    },
-  });
-  console.log(`Bundle ID ${identifier}: registered now (${data.attributes.platform})`);
-  return data;
+  const { data: have } = await api("GET", `/v1/bundleIds/${bundle.id}/bundleIdCapabilities`);
+  for (const capabilityType of CAPABILITIES[identifier] ?? []) {
+    if (have.some((c) => c.attributes.capabilityType === capabilityType)) continue;
+    await api("POST", "/v1/bundleIdCapabilities", {
+      data: {
+        type: "bundleIdCapabilities",
+        attributes: { capabilityType },
+        relationships: { bundleId: { data: { type: "bundleIds", id: bundle.id } } },
+      },
+    });
+    console.log(`  ${identifier}: ${capabilityType} switched on`);
+  }
+  return bundle;
 }
 
 async function profiles(platform, certificatePem, folder) {
@@ -186,7 +203,7 @@ async function builds(count = "10") {
 }
 
 const [command, ...args] = process.argv.slice(2);
-if (command === "bundle") await ensureBundle(APP);
+if (command === "bundle") for (const identifier of BUNDLES) await ensureBundle(identifier);
 else if (command === "profiles") await profiles(...args);
 else if (command === "builds") await builds(...args);
 else fail("Usage: node scripts/asc.mjs bundle | profiles <ios|macos> <certificate.pem> <folder> | builds [count]");
