@@ -65,15 +65,18 @@ impl Body {
         }
     }
 
-    /// Makes the web view once the window exists, then keeps it over the placeholder.
+    /// Makes the web view once the window exists and a mail is waiting, then keeps it over the
+    /// placeholder.
     fn sync(&self, ui: &AppWindow) {
         let reading = ui.get_reading();
         let bounds = (ui.get_body_x(), ui.get_body_y(), ui.get_body_width(), ui.get_body_height(), reading);
         let mut view = self.0.view.borrow_mut();
         if view.is_none() {
+            // Only once there is a mail to show: the web view's own processes (seven for WebView2)
+            // cost more memory than the whole Slint interface.
+            let Some(html) = self.0.pending.borrow().clone() else { return };
             // slint::Window::window_handle() kept answering NotSupported on X11 (Slint 1.19), so the
             // winit window itself is the parent; `None` until winit has made it.
-            let html = self.0.pending.borrow().clone().unwrap_or_default();
             let mut context = self.0.context.borrow_mut();
             let builder = WebViewBuilder::new_with_web_context(&mut context)
                 .with_html(html)
