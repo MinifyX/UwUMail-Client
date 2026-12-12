@@ -6,7 +6,7 @@ import { backend } from "@/backend/backend";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
-import { isAndroid, PRO_QUERY, useIsPhone, useMediaQuery } from "@/lib/device";
+import { isAndroid, isIos, PRO_QUERY, useIsPhone, useMediaQuery } from "@/lib/device";
 import { useHotkeys, type HotkeyMap } from "@/lib/hotkeys";
 import { fitPanes, PANE_LIMITS, PANE_STEP, usePaneWidths, type Pane } from "@/lib/paneWidths";
 import { useAccounts, useBackendEvents, useDomainSignatures, useIdentities, useSignatures } from "@/lib/queries";
@@ -359,7 +359,8 @@ export function MailShell() {
         </div>
       )}
 
-      <Composer />
+      {/* The iPhone sheet lives in the mobile shell. */}
+      {!(phone && isIos) && <Composer />}
       {/* Phones have their settings tab instead. */}
       {!phone && <SettingsDialog />}
       <LazyContactDialogs />
