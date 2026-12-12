@@ -277,7 +277,7 @@ export function MobileList({
           </div>
         )}
 
-        <div className="-mx-3 flex [scrollbar-width:none] gap-2 overflow-x-auto px-3 pb-0.5" role="toolbar">
+        <div className="uwu-scroller -mx-3 gap-2 px-3 pb-0.5" role="toolbar">
           {FILTERS.map((item) => (
             <Pill key={item} active={filter === item} onClick={() => setFilter(item)}>
               {t(`filter.${item}`)}

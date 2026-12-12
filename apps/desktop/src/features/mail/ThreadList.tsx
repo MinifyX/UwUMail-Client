@@ -408,11 +408,7 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
             />
           </div>
         ) : (
-          <div
-            className="-mx-1 flex [scrollbar-width:none] gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)] px-1 pb-1 [&::-webkit-scrollbar]:hidden"
-            role="toolbar"
-            aria-label={t("list.search")}
-          >
+          <div className="uwu-scroller -mx-1 gap-2 px-1 pb-1" role="toolbar" aria-label={t("list.search")}>
             {/* A shared mailbox's own filters come first: who has what is what its team looks for. */}
             {marked &&
               ASSIGN_FILTERS.map((item) => (

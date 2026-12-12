@@ -127,10 +127,7 @@ export function VerificationCodeBar({ codes, className }: { codes: readonly Veri
   const active = activeCodes(codes, now);
   if (active.length === 0) return null;
   return (
-    <ul
-      aria-label={t("codes.bar")}
-      className={clsx("flex [scrollbar-width:none] gap-2 overflow-x-auto [&::-webkit-scrollbar]:hidden", className)}
-    >
+    <ul aria-label={t("codes.bar")} className={clsx("uwu-scroller gap-2", className)}>
       {active.map((code) => (
         <CodeChip
           key={code.id}
