@@ -1,9 +1,9 @@
 {
-  "version": "0.13.0-beta.6",
-  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.13.0-beta.6/UwUMail-android.apk",
-  "sha256": "f6c5b0e3ef4616ace69b64680cc4881723429df79b213885184a6c2e334b674c",
+  "version": "0.13.0-beta.8",
+  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.13.0-beta.8/UwUMail-android.apk",
+  "sha256": "7611575497d4cd1e87617173dd6b70e4b3cd1aceec8a9b5dc49993434558ab77",
   "notes": {
-    "de": "- Neuer Bereich News: Quellen und Sammlungen vom UwUMail-Server lesen, Newsletter landen auf Wunsch dort statt im Posteingang, Mitteilungen bei neuen Beiträgen\n- Läuft auf iOS 27 und mit dem neuen Xcode",
-    "en": "- New News section: read sources and collections from your UwUMail server, newsletters can land there instead of the inbox, and you get notified about new posts\n- Runs on iOS 27 and is built with the new Xcode"
+    "de": "- Push auf iPhone und Mac (App Store) über Apple: Mitteilungen auch bei geschlossener App, mit Absender und Betreff, beachtet „Inhalt zeigen“, stumme Postfächer und Ruhezeiten\n- Schreiben: fester Knopf oben links im einfachen Layout, auf dem iPhone als iOS-Blatt mit Abbrechen und Senden\n- Viele Korrekturen aus dem UI-Check: abgeschnittene Menüs, Kontrast, Tooltips, Leerzustände\n- iPhone: keine schwarzen Balken mehr oben und unten\n- Geteilte Postfächer und Verteiler gelten nicht mehr als „an mich“\n- Sicherheit: Shop-Logos nur noch bei bestätigter Absenderdomain, keine Pakete aus gefälschten Versand-Mails, „Beim Shop ansehen“ fragt wie andere Links nach, „Ablehnen“ bei KI-Freigaben nur entsperrt (Android), aktualisierte Bibliotheken",
+    "en": "- Push on iPhone and Mac (App Store) through Apple: notifications while the app is closed, with sender and subject, respecting \"Show content\", muted mailboxes and quiet hours\n- Compose: a fixed button at the top left in the simple layout, on iPhone an iOS sheet with Cancel and Send\n- Many fixes from the UI check: cut-off menus, contrast, tooltips, empty states\n- iPhone: no more black bars at the top and bottom\n- Shared mailboxes and distribution lists no longer count as \"to me\"\n- Security: shop logos only with a confirmed sender domain, no parcels from forged shipping mails, \"Track at shop\" asks like other links, \"Reject\" on AI approvals only when unlocked (Android), updated libraries"
   }
 }
