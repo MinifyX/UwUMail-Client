@@ -361,6 +361,10 @@ pub struct ThreadSummary {
     /// shown with the UwUMail icon (see [`Message::system_notice`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub system_senders: Vec<String>,
+    /// Lowercase sender address → the id of its newest mail in the conversation, whose
+    /// authentication decides its company logo.
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
+    pub picture_messages: std::collections::HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

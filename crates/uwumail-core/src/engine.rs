@@ -1724,12 +1724,29 @@ impl Engine {
     /// up per address, whichever account the mail came to: a contact's photo or the person's own
     /// picture first, then a company's logo, and the sender never sees this device. Otherwise the
     /// brand logo or website icon of a company address, fetched once per domain from here.
-    pub async fn sender_picture(&self, email: &str, lookup: PictureLookup) -> Result<Option<SenderPicture>> {
+    ///
+    /// `message`, the id of the mail the sender is shown for, lets the server show a company's logo
+    /// only as far as that mail authenticated: asked through the server the mail is on, by its id
+    /// there. A mail no UwUMail server can check (IMAP, another provider) gets no company logo from
+    /// the server (UwUMail-Server security-audit-0.51.0 SL-4).
+    pub async fn sender_picture(
+        &self,
+        email: &str,
+        lookup: PictureLookup,
+        message: Option<&str>,
+    ) -> Result<Option<SenderPicture>> {
         if crate::pictures::picture_address(email).is_none() {
             return Ok(None);
         }
-        let server = self.inner.picture_server().await.map(|server| server as Arc<dyn PictureServer>);
-        self.inner.pictures.get(email, server, lookup).await
+        let (server, message) = match message {
+            Some(message) => match self.inner.picture_server_of_message(message).await {
+                Some((server, remote_id)) => (Some(server), Some(remote_id)),
+                None => (self.inner.picture_server().await, Some(crate::pictures::UNCHECKED_MESSAGE.to_owned())),
+            },
+            None => (self.inner.picture_server().await, None),
+        };
+        let server = server.map(|server| server as Arc<dyn PictureServer>);
+        self.inner.pictures.get_for(email, server, lookup, message.as_deref()).await
     }
 
     /// A remote picture of a mail, with its type. A UwUMail server fetches it for its own accounts;
@@ -2048,6 +2065,24 @@ impl Inner {
                 && client.session.picture_url.is_some()
             {
                 return Some(client);
+            }
+        }
+        None
+    }
+
+    /// The UwUMail server a mail is on, with the mail's id there: only for a JMAP account, whose
+    /// server checks the mail's authentication for its sender's logo.
+    async fn picture_server_of_message(&self, message_id: &str) -> Option<(Arc<JmapClient>, String)> {
+        for location in self.store.locations(&[message_id.to_owned()]).ok()? {
+            let Some(remote_id) = location.remote_id else { continue };
+            let Ok(account) = self.store.account(&location.account_id) else { continue };
+            if account.protocol != Protocol::Jmap {
+                continue;
+            }
+            if let Some(client) = self.picture_server_for(&account).await
+                && client.session.picture_url.is_some()
+            {
+                return Some((client, remote_id));
             }
         }
         None

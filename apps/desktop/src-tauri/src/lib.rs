@@ -1060,9 +1060,10 @@ async fn get_sender_picture(
     engine: State<'_, Engine>,
     email: String,
     lookup: Option<PictureLookup>,
+    message: Option<String>,
 ) -> CommandResult<Option<SenderPicture>> {
     // The engine checks the address; anything that isn't one gets no picture.
-    engine.sender_picture(&email, lookup.unwrap_or_default()).await
+    engine.sender_picture(&email, lookup.unwrap_or_default(), message.as_deref()).await
 }
 
 /// A remote image of a mail as raw bytes, so the reader can recolor it for dark mode.

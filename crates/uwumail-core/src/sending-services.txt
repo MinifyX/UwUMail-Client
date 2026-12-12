@@ -1,8 +1,9 @@
 # Services shops and newsletters send through: their address says nothing about whose mail it is.
 # One registrable domain per line; subdomains count too. Marketplaces (Amazon, eBay, Etsy, Zalando)
 # don't belong here: there the platform itself is the sender and keeps its own logo.
-# The same list is in UwUMail-Client (crates/uwumail-core/src/sending-services.txt) and
-# UwUMail-Webmail (src/backend/jmap/sending-services.txt): change both.
+# The same list is in UwUMail-Client (crates/uwumail-core/src/sending-services.txt),
+# UwUMail-Webmail (src/backend/jmap/sending-services.txt) and UwUMail-Server
+# (crates/uwumail-jmap/src/sending-services.txt, which decides for logos): change all three.
 
 # Shop systems
 bigcommerce.com
