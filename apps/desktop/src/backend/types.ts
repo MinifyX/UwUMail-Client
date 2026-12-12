@@ -1953,6 +1953,8 @@ export interface VerificationCode {
   source: "header" | "heuristic";
   /** Whether the system may offer it for autofill on `origin`. */
   autofill: boolean;
+  /** A sign-in link to another domain than the sender's (`origin` is the link's). */
+  foreign?: boolean;
   /** When it stops working (ISO 8601). */
   expiresAt: string;
 }

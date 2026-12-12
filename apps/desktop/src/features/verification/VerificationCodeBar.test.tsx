@@ -76,8 +76,7 @@ describe("VerificationCodeBar", () => {
   it("offers to open a sign-in link instead of copying it", () => {
     const link = code({ kind: "link", code: undefined, url: "https://forum.example.net/login", autofill: false });
     render(<VerificationCodeBar codes={[link]} />);
-    const open = screen.getByRole("button", { name: "Open sign-in link for bank.example" });
-    expect(open.textContent).toBe("Open");
+    const open = screen.getByRole("button", { name: "Open link – forum.example.net" });
     expect(screen.queryByRole("button", { name: /Copy/ })).toBeNull();
     // Through the reader's link checks and dialog, never straight to the browser.
     fireEvent.click(open);
@@ -85,6 +84,25 @@ describe("VerificationCodeBar", () => {
       "https://forum.example.net/login",
       "https://forum.example.net/login",
     );
+  });
+
+  it("opens a guessed link from DKIM-signed mail and warns when it leaves the sender's domain", () => {
+    const foreign = code({
+      kind: "link",
+      code: undefined,
+      url: "https://platform.target.example/magic-link#0123:abc",
+      origin: "target.example",
+      source: "heuristic",
+      autofill: true,
+      foreign: true,
+    });
+    render(<VerificationCodeBar codes={[foreign]} />);
+    expect(screen.getByText("Other domain")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open link – platform.target.example" }));
+    expect(links.requestOpenLink).toHaveBeenCalledWith(foreign.url, foreign.url);
+    cleanup();
+    render(<ReaderCodeHint code={foreign} />);
+    expect(screen.getAllByText(/differs from the sender/).length).toBeGreaterThan(0);
   });
 
   it("offers no Open for a sign-in link the server only guessed", () => {
