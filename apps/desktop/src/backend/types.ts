@@ -211,6 +211,8 @@ export interface ThreadSummary {
   keywords?: string[];
   /** Lowercase sender address → the shop address whose picture stands for it (shop mail sent through a service). */
   pictureAddresses?: Record<string, string>;
+  /** Lowercase sender addresses whose mail here the account's UwUMail server wrote itself: shown with the UwUMail icon. */
+  systemSenders?: string[];
 }
 
 export interface ThreadPage {
@@ -277,6 +279,8 @@ export interface Message {
   keywords?: string[];
   /** For shop mail sent through a service (Shopify, Sendcloud, …): the shop address whose picture stands for the sender. */
   pictureAddress?: string;
+  /** The account's UwUMail server wrote it itself (a security notice, an alert): shown with the UwUMail icon. */
+  systemNotice?: boolean;
 }
 
 export interface ThreadDetail {
