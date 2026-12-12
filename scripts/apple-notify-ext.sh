@@ -79,6 +79,9 @@ else
   pb "Add :UIDeviceFamily array"
   pb "Add :UIDeviceFamily:0 integer 1"
   pb "Add :UIDeviceFamily:1 integer 2"
+  # App Store rejects a 64-bit extension without it (ITMS 90502).
+  pb "Add :UIRequiredDeviceCapabilities array"
+  pb "Add :UIRequiredDeviceCapabilities:0 string arm64"
 fi
 plutil -lint "$info" >/dev/null
 echo "Notification extension: $ext ($(lipo -archs "$exe_dir/$name"), $id $version ($build))"
