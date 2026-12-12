@@ -93,7 +93,11 @@ impl Engine {
             Err(error) => return Err((error.to_string(), true)),
         };
         let raw = self.inner.raw_message(&location).await.map_err(|error| (error.to_string(), true))?;
-        reports::parse(&raw).map_err(|error| (error, false))
+        // Unpacking and deserializing up to 8 MB stays off the async workers.
+        tokio::task::spawn_blocking(move || reports::parse(&raw))
+            .await
+            .map_err(|error| (error.to_string(), true))?
+            .map_err(|error| (error, false))
     }
 }
 
