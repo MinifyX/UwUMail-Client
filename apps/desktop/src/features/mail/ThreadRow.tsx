@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Icon, type IconProps, ICONS } from "@uwusuite/design";
+import { Icon, type IconProps, ICONS, startDrag } from "@uwusuite/design";
 import type { Account, ThreadSummary } from "@/backend/types";
 import { AccountDot, Avatar } from "@/components/ui/Avatar";
 import { useT } from "@/i18n";
@@ -13,7 +13,7 @@ import { isDone } from "@/lib/assignment";
 import type { VerificationCode } from "../verification/types";
 import { SubjectCodeChip } from "../verification/VerificationCodeBar";
 import { formatSnoozeTime } from "./snooze";
-import { endThreadDrag, startThreadDrag } from "./threadDrag";
+import { THREAD_DRAG_TYPE, type ThreadDrag } from "./threadDrag";
 
 interface ThreadRowProps {
   thread: ThreadSummary;
@@ -26,8 +26,8 @@ interface ThreadRowProps {
   onSelect: (event: React.MouseEvent) => void;
   /** Ticked for actions on several conversations. */
   checked?: boolean;
-  /** Thread ids a drag from this row carries (desktop), or none to not drag. */
-  dragIds?: string[];
+  /** What a drag from this row carries (desktop): this row, or every ticked one. None to not drag. */
+  drag?: ThreadDrag;
   /** The row sits in the trash, where deleting means for good. */
   inTrash?: boolean;
   /** The row sits in junk, where "spam" means "not spam". */
@@ -81,7 +81,7 @@ export function ThreadRow({
   actions,
   onSelect,
   checked = false,
-  dragIds,
+  drag,
   inTrash = false,
   inJunk = false,
   snoozedUntil,
@@ -110,12 +110,19 @@ export function ThreadRow({
     <div
       data-thread-id={thread.id}
       onContextMenu={onContextMenu}
-      draggable={dragIds !== undefined}
+      data-uwu-flip={thread.id}
+      draggable={drag !== undefined}
       onDragStart={(event) => {
-        if (!dragIds) return;
-        startThreadDrag(event.dataTransfer, dragIds);
+        if (!drag) return;
+        startDrag(event, {
+          data: drag,
+          cards: [{ title: names || lead.email, detail: subject }],
+          count: drag.threads.length,
+          type: THREAD_DRAG_TYPE,
+          // Onto a folder it moves, onto a label it copies (the label goes on).
+          effectAllowed: "copyMove",
+        });
       }}
-      onDragEnd={endThreadDrag}
       className={clsx(
         "group relative flex text-left transition-colors",
         compact ? "gap-2.5 rounded-xl py-2 pr-3 pl-1.5" : "gap-3 rounded-2xl py-3 pr-3 pl-1.5",
