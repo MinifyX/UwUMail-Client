@@ -149,7 +149,7 @@ pub fn seconds(at: &str) -> i64 {
 
 /// Cut to `max` characters, for what comes from mail and must not refuse the mail.
 fn clipped(value: &str, max: usize) -> Option<String> {
-    let value: String = value.chars().filter(|c| !c.is_control()).take(max).collect();
+    let value: String = value.chars().filter(|&c| !c.is_control() && !crate::notify::is_hidden(c)).take(max).collect();
     let value = value.trim();
     (!value.is_empty()).then(|| value.to_owned())
 }
@@ -510,6 +510,11 @@ pub fn prune(list: &mut Vec<Shipment>, now: DateTime<Utc>) -> bool {
 mod tests {
     use super::*;
     use uwumail_labels::{DateWindow, PickupKind};
+
+    #[test]
+    fn mail_texts_lose_direction_marks() {
+        assert_eq!(clipped("Schuhe\u{202E}fdp.exe\u{2069}", 40).as_deref(), Some("Schuhefdp.exe"));
+    }
 
     fn at(text: &str) -> DateTime<Utc> {
         DateTime::parse_from_rfc3339(text).unwrap().with_timezone(&Utc)
