@@ -8,3 +8,4 @@
 "PUSH_NEWS_FROM" = "New from %@";
 "PUSH_APPROVAL" = "An AI assistant is waiting for your yes";
 "PUSH_APPROVAL_IS" = "AI assistant: %@";
+"PUSH_NO_SUBJECT" = "(No subject)";

@@ -39,6 +39,14 @@ precondition(hidden.shown(news, for: account) == .init(key: "PUSH_NEWS"))
 let approval: [String: Any] = ["@type": "McpApprovalRequest", "summary": String(repeating: "x", count: 500)]
 precondition(store.shown(approval, for: account).argument?.count == 120)
 precondition(hidden.shown(approval, for: account) == .init(key: "PUSH_APPROVAL"))
+// Sender and subject only with "show content".
+let preview: [String: Any] = [
+    "@type": "EmailPreview", "count": 3, "subject": "Wochen\nplan", "from": ["name": "", "email": "nyu@example.net"],
+]
+precondition(store.shown(preview, for: account) == .init(key: "%@", argument: "Wochen plan · +2", title: "nyu@example.net"))
+precondition(hidden.shown(preview, for: account) == .init(key: "PUSH_NEW_MAIL"))
+let bare: [String: Any] = ["@type": "EmailPreview", "from": ["name": "Nyu"]]
+precondition(store.shown(bare, for: account) == .init(key: "PUSH_NO_SUBJECT", title: "Nyu"))
 // Muted accounts and quiet hours ring without sound.
 let mail: [String: Any] = ["@type": "StateChange"]
 precondition(store.shown(mail, for: account) == .init(key: "PUSH_NEW_MAIL"))

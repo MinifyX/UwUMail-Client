@@ -212,9 +212,11 @@ impl Extras {
     }
 }
 
-/// What an `alerts_only` subscription always asks for: new mail and calendar alerts. Sign-in
-/// codes, approvals and news come along when the server has them.
-pub const ALERT_TYPES: &[&str] = &["EmailDelivery", "CalendarAlert"];
+/// What an `alerts_only` subscription always asks for: new mail, with sender and subject where the
+/// server has them (`EmailPreview` replaces `EmailDelivery` there, UwUMail-Server
+/// docs/jmap-push.md), and calendar alerts. Sign-in codes, approvals and news come along when the
+/// server has them.
+pub const ALERT_TYPES: &[&str] = &["EmailDelivery", "EmailPreview", "CalendarAlert"];
 
 /// The types of the approvals of AI assistants, named for a subscription that names its types.
 pub const APPROVAL_TYPES: &[&str] = &["McpApproval", "McpApprovalRequest"];
@@ -592,16 +594,23 @@ mod tests {
     #[test]
     fn alerts_only_asks_for_what_rings_and_keeps_asking() {
         let alerts = Extras { alerts_only: true, ..Extras::default() };
-        assert_eq!(types(alerts), json!(["EmailDelivery", "CalendarAlert"]));
+        assert_eq!(types(alerts), json!(["EmailDelivery", "EmailPreview", "CalendarAlert"]));
         let all = Extras { alerts_only: true, codes: true, approvals: true, news: true };
         assert_eq!(
             types(all),
-            json!(["EmailDelivery", "CalendarAlert", "VerificationCode", "McpApprovalRequest", "NewsNotification"])
+            json!([
+                "EmailDelivery",
+                "EmailPreview",
+                "CalendarAlert",
+                "VerificationCode",
+                "McpApprovalRequest",
+                "NewsNotification"
+            ])
         );
         // Named again on every renewal, even on a server without sign-in codes.
         assert_eq!(
             renew_arguments("P1", "x", alerts).pointer("/update/P1/types"),
-            Some(&json!(["EmailDelivery", "CalendarAlert"]))
+            Some(&json!(["EmailDelivery", "EmailPreview", "CalendarAlert"]))
         );
         let endpoint: Endpoint =
             serde_json::from_value(json!({ "url": "https://a.example", "p256dh": "k", "auth": "a" })).unwrap();
