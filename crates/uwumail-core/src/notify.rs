@@ -43,7 +43,7 @@ pub fn notification_text(text: &str, max: usize) -> String {
 }
 
 /// Direction marks, isolates and invisible spaces.
-fn is_hidden(c: char) -> bool {
+pub(crate) fn is_hidden(c: char) -> bool {
     matches!(
         c,
         '\u{00AD}'

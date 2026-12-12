@@ -42,7 +42,7 @@ fn refusal(problem: &Value) -> Error {
 
 fn clip(value: &mut Option<String>, max: usize) {
     if let Some(text) = value {
-        *text = text.chars().filter(|c| !c.is_control()).take(max).collect();
+        *text = text.chars().filter(|&c| !c.is_control() && !crate::notify::is_hidden(c)).take(max).collect();
     }
 }
 

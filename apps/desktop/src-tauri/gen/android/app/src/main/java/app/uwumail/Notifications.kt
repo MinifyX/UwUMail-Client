@@ -265,7 +265,12 @@ object Notifications {
             .setAutoCancel(true)
             .setContentIntent(open)
             .addAction(0, args.getString("look"), open)
-            .addAction(0, args.getString("reject"), rejectIntent(context, accountId, approvalId))
+            .addAction(
+                // Declining from the lock screen asks to unlock the phone first.
+                NotificationCompat.Action.Builder(0, args.getString("reject"), rejectIntent(context, accountId, approvalId))
+                    .setAuthenticationRequired(true)
+                    .build(),
+            )
             .build()
         NotificationManagerCompat.from(context).notify(approvalTag(accountId, approvalId), 0, notification)
     }

@@ -304,9 +304,9 @@ fn unzip(data: &[u8], budget: &mut usize) -> Result<Vec<Vec<u8>>, String> {
     Ok(files)
 }
 
-/// Text of a report field, trimmed and cut to a sane length.
+/// Text of a report field, without control or direction characters, trimmed and cut to a sane length.
 fn clean(text: &str) -> String {
-    text.trim().chars().take(MAX_FIELD).collect()
+    text.trim().chars().filter(|&c| !c.is_control() && !crate::notify::is_hidden(c)).take(MAX_FIELD).collect()
 }
 
 /// An IP address as the report states it, or nothing: the UI shows and copies it as one.
@@ -815,6 +815,11 @@ pub(crate) mod tests {
     use base64::Engine as _;
 
     use super::*;
+
+    #[test]
+    fn report_fields_lose_direction_marks() {
+        assert_eq!(clean(" bank\u{202E}moc.example\u{2066} "), "bankmoc.example");
+    }
 
     pub(crate) const DMARC_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 <feedback>

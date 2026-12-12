@@ -246,7 +246,8 @@ fn is_sending_service(domain: &str) -> bool {
 /// The address whose picture stands for a mail from a sending service: its Reply-To at the shop's
 /// own domain, e.g. `call@fainz.de` for "fainz® Shop" <store+1@g.shopifyemail.com>. Only when the
 /// sender's name carries that domain's name, so a Reply-To alone can't borrow another brand's logo.
-/// `None` for everything else, which keeps the sender's own address.
+/// `None` for everything else, which keeps the sender's own address. Both are the sender's to
+/// choose: `mime::parse` only keeps the result with the brand's DKIM and no phishing finding.
 pub fn brand_address(from: &crate::model::Address, reply_to: &[crate::model::Address]) -> Option<String> {
     if !picture_domain(&from.email).is_some_and(|domain| is_sending_service(&domain)) {
         return None;

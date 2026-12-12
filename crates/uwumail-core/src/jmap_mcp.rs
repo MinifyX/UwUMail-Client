@@ -461,8 +461,8 @@ pub fn read_list(account_id: &str, answer: &Value) -> Vec<Approval> {
         .filter_map(|raw| read_approval(account_id, raw))
         .collect();
     let mut approvals: Vec<Approval> = first_of_each(read, |approval| &approval.id);
-    approvals.truncate(MAX_APPROVALS);
     approvals.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.id.cmp(&a.id)));
+    approvals.truncate(MAX_APPROVALS);
     approvals
 }
 

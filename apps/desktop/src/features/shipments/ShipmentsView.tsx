@@ -35,6 +35,7 @@ import {
   STEPS,
   stepOf,
 } from "@/lib/shipments";
+import { requestOpenLink } from "@/state/links";
 import { useUi } from "@/state/ui";
 import {
   useHiddenShipments,
@@ -483,7 +484,8 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
             size="sm"
             variant="secondary"
             icon={ICONS.openExternal}
-            onClick={() => void openExternal(shipment.shopTrackingUrl!)}
+            // The shop's link comes from a mail: the reader's link check applies.
+            onClick={() => requestOpenLink(shipment.shopTrackingUrl!, shipment.shopTrackingUrl!)}
           >
             {t("shipments.trackAtShop")}
             <span className="sr-only">{t("shipments.inBrowser")}</span>
