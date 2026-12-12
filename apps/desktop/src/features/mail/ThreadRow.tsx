@@ -158,6 +158,7 @@ export function ThreadRow({
         <Avatar
           address={lead}
           pictureAddress={thread.pictureAddresses?.[lead.email.toLowerCase()]}
+          messageId={thread.pictureMessages?.[lead.email.toLowerCase()]}
           size={compact ? "sm" : variant === "pro" ? "list" : "md"}
         />
         {checked && (

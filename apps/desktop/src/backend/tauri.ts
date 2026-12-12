@@ -1015,7 +1015,7 @@ export class TauriBackend implements Backend {
   async getSenderPicture(email: string, lookup: SenderPictureLookup = {}): Promise<SenderPicture | null> {
     const picture = await call<{ path: string | null; dataUrl: string | null; kind: SenderPicture["kind"] } | null>(
       "get_sender_picture",
-      { email, lookup },
+      { email, lookup: { local: lookup.local, logo: lookup.logo, fresh: lookup.fresh }, message: lookup.message },
     );
     // SVGs and the server's pictures come as data, never as a file of the app's own origin (W-35).
     const url = picture?.dataUrl ?? (picture?.path ? convertFileSrc(picture.path) : null);

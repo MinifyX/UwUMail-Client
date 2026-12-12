@@ -196,15 +196,34 @@ pub type ServerPicture = (PictureKind, Vec<u8>);
 /// in for the server.
 pub trait PictureServer: Send + Sync {
     /// The picture kind and bytes for an address; `Ok(None)` for none, an error when the server
-    /// could not be asked.
-    fn picture<'a>(&'a self, email: &'a str, lookup: PictureLookup) -> BoxFuture<'a, Result<Option<ServerPicture>>>;
+    /// could not be asked. `message`, the server's id of the mail the sender is shown for, lets a
+    /// company's logo show only as far as that mail authenticated (UwUMail-Server
+    /// docs/sender-logos.md).
+    fn picture<'a>(
+        &'a self,
+        email: &'a str,
+        lookup: PictureLookup,
+        message: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<Option<ServerPicture>>>;
 }
 
 impl PictureServer for crate::jmap::Client {
-    fn picture<'a>(&'a self, email: &'a str, lookup: PictureLookup) -> BoxFuture<'a, Result<Option<ServerPicture>>> {
-        Box::pin(self.sender_picture(email, lookup.local, lookup.logo, None))
+    fn picture<'a>(
+        &'a self,
+        email: &'a str,
+        lookup: PictureLookup,
+        message: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<Option<ServerPicture>>> {
+        Box::pin(self.sender_picture(email, lookup.local, lookup.logo, message))
     }
 }
+
+/// The `message=` for a mail the server can't check (not on it, or fetched over IMAP): no company
+/// logo, a person's picture still (security-audit-0.51.0 SL-4, UwUMail-Server).
+pub const UNCHECKED_MESSAGE: &str = "none";
+
+/// What a server's answer is kept under: address, local only, logo only, the mail.
+type AddressKey = (String, bool, bool, Option<String>);
 
 /// The address as pictures are looked up and kept: trimmed, lowercase, a local part and a
 /// domain name. `None` for anything else, so hostile input never reaches a server.
@@ -533,8 +552,8 @@ enum Lookup {
 }
 
 /// What a UwUMail server has for an address, checked like any picture from elsewhere.
-async fn from_server(server: &dyn PictureServer, email: &str, lookup: PictureLookup) -> Lookup {
-    match server.picture(email, lookup).await {
+async fn from_server(server: &dyn PictureServer, email: &str, lookup: PictureLookup, message: Option<&str>) -> Lookup {
+    match server.picture(email, lookup, message).await {
         Ok(Some((kind, bytes))) if bytes.len() <= MAX_SERVER_PICTURE => match sniff_image(&bytes) {
             Some(format) if !too_many_pixels(&bytes, format) => Lookup::Found(Found { kind, format, bytes }),
             _ => Lookup::Nothing,
@@ -579,8 +598,8 @@ pub struct SenderPictures {
     resolver: OnceCell<Option<hickory_resolver::TokioResolver>>,
     locks: Mutex<HashMap<String, Arc<AsyncMutex<()>>>>,
     unreachable: Mutex<HashMap<String, Instant>>,
-    /// A server's answers per (address, local, logo only).
-    addresses: Mutex<HashMap<(String, bool, bool), Remembered>>,
+    /// A server's answers per (address, local, logo only, mail).
+    addresses: Mutex<HashMap<AddressKey, Remembered>>,
     permits: Semaphore,
     /// Whether old domains were removed from the disk cache in this run yet.
     pruned: std::sync::atomic::AtomicBool,
@@ -627,9 +646,22 @@ impl SenderPictures {
         server: Option<Arc<dyn PictureServer>>,
         lookup: PictureLookup,
     ) -> Result<Option<SenderPicture>> {
+        self.get_for(email, server, lookup, None).await
+    }
+
+    /// [`SenderPictures::get`] for the sender of one mail: `message` is the server's id of that
+    /// mail, or [`UNCHECKED_MESSAGE`]. Without a server nothing can check the mail, and a company's
+    /// logo is looked up from here as before.
+    pub async fn get_for(
+        &self,
+        email: &str,
+        server: Option<Arc<dyn PictureServer>>,
+        lookup: PictureLookup,
+        message: Option<&str>,
+    ) -> Result<Option<SenderPicture>> {
         let Some(address) = picture_address(email) else { return Ok(None) };
         match server {
-            Some(server) => self.of_address(&address, server.as_ref(), lookup).await,
+            Some(server) => self.of_address(&address, server.as_ref(), lookup, message).await,
             None => self.of_domain(&address, lookup.local).await,
         }
     }
@@ -640,8 +672,9 @@ impl SenderPictures {
         address: &str,
         server: &dyn PictureServer,
         lookup: PictureLookup,
+        message: Option<&str>,
     ) -> Result<Option<SenderPicture>> {
-        let key = (address.to_string(), lookup.local, lookup.logo);
+        let key = (address.to_string(), lookup.local, lookup.logo, message.map(str::to_owned));
         let known =
             self.addresses.lock().unwrap().get(&key).map(|known| (known.found.clone(), known.at, known.answered));
         if let Some((found, at, answered)) = &known
@@ -652,7 +685,7 @@ impl SenderPictures {
         }
         let answer = {
             let _permit = self.permits.acquire().await.map_err(|_| Error::internal("Picture fetching stopped."))?;
-            from_server(server, address, lookup).await
+            from_server(server, address, lookup, message).await
         };
         let (found, answered) = match answer {
             Lookup::Found(found) => (Some(Arc::new(found)), true),
@@ -662,7 +695,8 @@ impl SenderPictures {
         };
         let picture = found.as_deref().map(|found| shown(address, found));
         self.remember(key, Remembered { found, at: Instant::now(), answered });
-        if picture.is_none() && !answered && !lookup.logo {
+        // Not for one mail: a logo kept here was never checked against it.
+        if picture.is_none() && !answered && !lookup.logo && message.is_none() {
             // Nothing known for the address yet: a company's logo kept here from before will do.
             return self.of_domain(address, true).await;
         }
@@ -670,7 +704,7 @@ impl SenderPictures {
     }
 
     /// Keeps a server's answer, forgetting the oldest ones past the bounds.
-    fn remember(&self, key: (String, bool, bool), remembered: Remembered) {
+    fn remember(&self, key: AddressKey, remembered: Remembered) {
         let mut addresses = self.addresses.lock().unwrap();
         addresses.insert(key, remembered);
         let bytes = |addresses: &HashMap<_, Remembered>| {
@@ -1062,6 +1096,7 @@ mod tests {
     struct FakeServer {
         answers: HashMap<String, (PictureKind, Vec<u8>)>,
         asked: Mutex<Vec<(String, PictureLookup)>>,
+        messages: Mutex<Vec<Option<String>>>,
         down: std::sync::atomic::AtomicBool,
     }
 
@@ -1082,9 +1117,11 @@ mod tests {
             &'a self,
             email: &'a str,
             lookup: PictureLookup,
+            message: Option<&'a str>,
         ) -> BoxFuture<'a, Result<Option<ServerPicture>>> {
             Box::pin(async move {
                 self.asked.lock().unwrap().push((email.to_string(), lookup));
+                self.messages.lock().unwrap().push(message.map(str::to_owned));
                 if self.down.load(std::sync::atomic::Ordering::SeqCst) {
                     return Err(Error::connection("The fake server is away."));
                 }
@@ -1096,6 +1133,21 @@ mod tests {
 
     fn server(fake: &Arc<FakeServer>) -> Option<Arc<dyn PictureServer>> {
         Some(fake.clone() as Arc<dyn PictureServer>)
+    }
+
+    /// UwUMail-Server security-audit-0.51.0 SL-4: the sender of a mail is asked for with that mail,
+    /// and each mail's answer is its own.
+    #[tokio::test]
+    async fn a_senders_picture_is_asked_for_its_mail() {
+        let dir = tempfile::tempdir().unwrap();
+        let pictures = SenderPictures::new(dir.path()).unwrap();
+        let fake = FakeServer::with(&[("news@example.com", PictureKind::Logo, png(64, 64))]);
+        let all = PictureLookup::default();
+        for message in [Some("e1"), Some("e2"), Some("e1"), None] {
+            pictures.get_for("news@example.com", server(&fake), all, message).await.unwrap().unwrap();
+        }
+        let messages = fake.messages.lock().unwrap().clone();
+        assert_eq!(messages, [Some("e1".to_owned()), Some("e2".to_owned()), None], "e1 a second time is known");
     }
 
     #[test]

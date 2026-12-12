@@ -2159,8 +2159,11 @@ fn summarize(id: &str, messages: &[Message]) -> Option<ThreadSummary> {
     let last = messages.last()?;
     let mut participants: Vec<Address> = Vec::new();
     let mut picture_addresses = std::collections::HashMap::new();
+    let mut picture_messages = std::collections::HashMap::new();
     let mut seen = HashSet::new();
     for message in messages {
+        // Oldest first, so each sender's newest mail stays.
+        picture_messages.insert(message.from.email.to_lowercase(), message.id.clone());
         if seen.insert(message.from.email.to_lowercase()) {
             participants.push(message.from.clone());
             if let Some(picture) = &message.picture_address {
@@ -2177,6 +2180,7 @@ fn summarize(id: &str, messages: &[Message]) -> Option<ThreadSummary> {
         subject: messages[0].subject.clone(),
         participants,
         picture_addresses,
+        picture_messages,
         snippet: last.snippet.clone(),
         last_date: last.date.clone(),
         message_count: messages.len() as u32,

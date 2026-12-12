@@ -357,6 +357,10 @@ pub struct ThreadSummary {
     /// through a service (see [`Message::picture_address`]).
     #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
     pub picture_addresses: std::collections::HashMap<String, String>,
+    /// Lowercase sender address → the id of its newest mail in the conversation, whose
+    /// authentication decides its company logo.
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
+    pub picture_messages: std::collections::HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

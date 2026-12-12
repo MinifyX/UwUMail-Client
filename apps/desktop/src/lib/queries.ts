@@ -275,8 +275,8 @@ export function useAttachment(attachmentId: string | null) {
  * The query key of an address's picture: one per address, whatever its case, and one per kind of
  * lookup (everything, or only what is known without asking another server).
  */
-export function senderPictureKey(email: string, local: boolean) {
-  return ["senderPicture", email.trim().toLowerCase(), local ? "local" : "all"] as const;
+export function senderPictureKey(email: string, local: boolean, message?: string) {
+  return ["senderPicture", email.trim().toLowerCase(), local ? "local" : "all", message ?? ""] as const;
 }
 
 /** How often pictures changed this session; after a change the engine asks again past its memory. */
@@ -323,7 +323,7 @@ export function contactPhotoFor(contacts: readonly ContactRecord[] | undefined, 
  * engine finds (with a UwUMail server a person's own picture first, then a company's logo). With
  * pictures for company senders off, only people's pictures that need no other server.
  */
-export function useSenderPicture(email: string): SenderPicture | null {
+export function useSenderPicture(email: string, message?: string): SenderPicture | null {
   const everywhere = useSettings((s) => s.senderPictures);
   const address = email.trim().toLowerCase();
   const at = address.lastIndexOf("@");
@@ -336,8 +336,13 @@ export function useSenderPicture(email: string): SenderPicture | null {
   });
   const own = valid ? contactPhotoFor(contacts, address) : null;
   const { data } = useQuery({
-    queryKey: senderPictureKey(address, !everywhere),
-    queryFn: () => backend().getSenderPicture(address, { local: !everywhere, fresh: pictureRound > 0 }),
+    queryKey: senderPictureKey(address, !everywhere, message),
+    queryFn: () =>
+      backend().getSenderPicture(address, {
+        local: !everywhere,
+        fresh: pictureRound > 0,
+        ...(message ? { message } : {}),
+      }),
     enabled: valid && own === null,
     staleTime: Infinity,
     gcTime: 60 * 60 * 1000,
