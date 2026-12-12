@@ -61,7 +61,9 @@ UwUMail connects to:
   notifications there; the relay passes them on to Apple's push service. They are encrypted on your mail
   server for your device: neither the relay nor Apple can read them. The relay sees the push token, your mail
   server's address and when a notification goes out; it keeps none of it and logs no tokens or addresses.
-  Your device decrypts the notification itself and shows which account has new mail.
+  Your device decrypts the notification itself and shows which account has new mail and, as your notification
+  settings allow, a sign-in code, the name of a news source or what an AI assistant asks you to approve. For these
+  accounts UwUMail shows no notifications of its own, so nothing comes twice.
 - **AI cost estimates**, only when an AI provider is set up and costs are shown: public price lists
   (LiteLLM's list on GitHub, OpenRouter's model list) and the European Central Bank's exchange rates. No personal
   data is sent with these requests.
@@ -202,7 +204,10 @@ UwUMail verbindet sich mit:
   Mitteilungen dorthin; das Relay reicht sie an Apples Push-Dienst weiter. Sie sind auf deinem Mailserver für dein
   Gerät verschlüsselt: Weder das Relay noch Apple kann sie lesen. Das Relay sieht das Push-Token, die Adresse
   deines Mailservers und wann eine Mitteilung rausgeht; es speichert nichts davon und protokolliert weder Tokens
-  noch Adressen. Dein Gerät entschlüsselt die Mitteilung selbst und zeigt, welches Konto neue Mail hat.
+  noch Adressen. Dein Gerät entschlüsselt die Mitteilung selbst und zeigt, welches Konto neue Mail hat und, soweit
+  deine Mitteilungseinstellungen es erlauben, einen Anmeldecode, den Namen einer Nachrichtenquelle oder was ein
+  KI-Assistent freigegeben haben möchte. Für diese Konten zeigt UwUMail keine eigenen Mitteilungen, damit nichts
+  doppelt kommt.
 - **KI-Kostenschätzungen**, nur wenn ein KI-Anbieter eingerichtet ist und Kosten angezeigt werden: öffentliche
   Preislisten (die Liste von LiteLLM auf GitHub, die Modellliste von OpenRouter) und die Wechselkurse der
   Europäischen Zentralbank. Dabei werden keine personenbezogenen Daten übertragen.

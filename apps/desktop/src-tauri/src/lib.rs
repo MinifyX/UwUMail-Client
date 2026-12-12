@@ -1,6 +1,14 @@
 mod account;
 #[cfg(apple_push)]
 mod apple_push;
+/// Without Apple's push service every notification is one of UwUMail's own.
+#[cfg(not(any(apple_push, target_os = "android")))]
+mod apple_push {
+    pub fn covers(_account_id: &str) -> bool {
+        false
+    }
+    pub fn prefs_changed() {}
+}
 #[cfg(desktop)]
 mod background;
 #[cfg(target_os = "ios")]

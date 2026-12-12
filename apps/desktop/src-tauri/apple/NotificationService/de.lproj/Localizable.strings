@@ -7,3 +7,4 @@
 "PUSH_NEWS" = "Neue Nachrichten";
 "PUSH_NEWS_FROM" = "Neues von %@";
 "PUSH_APPROVAL" = "Ein KI-Assistent wartet auf dein Ja";
+"PUSH_APPROVAL_IS" = "KI-Assistent: %@";

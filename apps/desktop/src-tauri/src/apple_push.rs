@@ -12,14 +12,17 @@
 //!    notification (`alerts_only`), since Apple shows every push.
 //! 3. The pushes go to the notification service extension (apple/NotificationService), which
 //!    decrypts them with the keys from `push.json` in the shared app group and says which account
-//!    has new mail. Verifications it leaves in `push-inbox.jsonl`; they are answered here.
+//!    has new mail, following the notification settings mirrored there. Verifications it leaves
+//!    in the `push-inbox` folder, one file each; they are answered here.
+//! 4. An account whose server pushes gets its notifications only that way: the local ones of
+//!    desktop.rs and ios.rs step aside ([`covers`]), so no mail rings twice.
 //!
 //! Neither the relay nor Apple can read a push; the relay learns that a server has news for a
 //! device, and when. See UwUPush-Relay docs/design.md.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use aws_lc_rs::agreement::{ECDH_P256, PrivateKey};
@@ -63,6 +66,9 @@ struct Shared {
     /// Stays the same for this installation; makes the `deviceClientId` with the account.
     install: String,
     accounts: BTreeMap<String, Entry>,
+    /// The notification settings the extension follows (notify_prefs.rs), written on every save.
+    #[serde(default)]
+    prefs: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -78,6 +84,9 @@ struct Entry {
     url: String,
     token: String,
     vapid: String,
+    /// The server took the subscription: its mail rings through the push, not locally.
+    #[serde(default)]
+    subscribed: bool,
 }
 
 /// Runs in `didFinishLaunching`, on the main thread.
@@ -134,7 +143,7 @@ unsafe extern "C-unwind" fn did_register(_: *mut AnyObject, _: Sel, _: *mut AnyO
         }
         std::slice::from_raw_parts(bytes, length).iter().map(|b| format!("{b:02x}")).collect::<String>()
     };
-    *TOKEN.lock().unwrap() = Some(token);
+    *TOKEN.lock().unwrap_or_else(PoisonError::into_inner) = Some(token);
     resync();
 }
 
@@ -177,10 +186,58 @@ fn load(dir: &std::path::Path) -> Shared {
     std::fs::read(dir.join("push.json")).ok().and_then(|raw| serde_json::from_slice(&raw).ok()).unwrap_or_default()
 }
 
-fn save(dir: &std::path::Path, shared: &Shared) -> std::io::Result<()> {
+fn save(dir: &std::path::Path, shared: &mut Shared) -> std::io::Result<()> {
+    let prefs = crate::notify_prefs::get();
+    shared.prefs = serde_json::json!({
+        "showContent": prefs.show_content,
+        "codeOnLockScreen": prefs.code_on_lock_screen,
+        "news": prefs.news,
+        "muted": prefs.muted,
+        "quiet": prefs.quiet.map(|q| serde_json::json!({ "from": q.from, "to": q.to, "days": q.days })),
+    });
     let temp = dir.join("push.json.tmp");
     std::fs::write(&temp, serde_json::to_vec(shared)?)?;
-    std::fs::rename(temp, dir.join("push.json"))
+    let file = dir.join("push.json");
+    std::fs::rename(temp, &file)?;
+    exclude_from_backup(&file);
+    Ok(())
+}
+
+/// The keys only open pushes, and a restored device makes new ones: they stay out of backups.
+/// On the Mac, other programs of the same user can read the group container; that is accepted
+/// (docs/apple-push.md).
+fn exclude_from_backup(file: &std::path::Path) {
+    // SAFETY: plain Foundation calls with the types they are declared with; nil is checked.
+    unsafe {
+        let (Some(url_class), Some(number)) = (AnyClass::get(c"NSURL"), AnyClass::get(c"NSNumber")) else { return };
+        let path = NSString::from_str(&file.to_string_lossy());
+        let url: *mut AnyObject = msg_send![url_class, fileURLWithPath: &*path];
+        let yes: *mut AnyObject = msg_send![number, numberWithBool: true];
+        let key = NSString::from_str("NSURLIsExcludedFromBackupKey");
+        if let (Some(url), Some(yes)) = (url.as_ref(), yes.as_ref()) {
+            let _: bool =
+                msg_send![url, setResourceValue: yes, forKey: &*key, error: std::ptr::null_mut::<*mut AnyObject>()];
+        }
+    }
+}
+
+/// Whether `account_id`'s notifications come as pushes, so UwUMail shows none of its own.
+pub fn covers(account_id: &str) -> bool {
+    shared_dir().is_some_and(|dir| load(&dir).accounts.get(account_id).is_some_and(|entry| entry.subscribed))
+}
+
+/// The notification settings changed: the extension reads them from `push.json`.
+pub fn prefs_changed() {
+    tauri::async_runtime::spawn(async {
+        let _round = ROUND.lock().await;
+        let Some(dir) = shared_dir() else { return };
+        if !dir.join("push.json").exists() {
+            return;
+        }
+        if let Err(error) = save(&dir, &mut load(&dir)) {
+            tracing::warn!("Apple push settings: {error}");
+        }
+    });
 }
 
 /// A new Web Push key pair and auth secret, base64url: (private, public, auth).
@@ -215,7 +272,7 @@ async fn relay_endpoint(token: &str, vapid: &str) -> Result<String, String> {
 /// Brings every JMAP account with Web Push onto the relay, and the shared file in line.
 async fn sync() -> Result<(), String> {
     let _round = ROUND.lock().await;
-    let Some(token) = TOKEN.lock().unwrap().clone() else { return Ok(()) };
+    let Some(token) = TOKEN.lock().unwrap_or_else(PoisonError::into_inner).clone() else { return Ok(()) };
     let app = APP.get().ok_or("not started")?;
     let engine = app.try_state::<Engine>().ok_or("no engine")?.inner().clone();
     let dir = shared_dir().ok_or("no app group")?;
@@ -241,6 +298,7 @@ async fn sync() -> Result<(), String> {
                     url: String::new(),
                     token: String::new(),
                     vapid: String::new(),
+                    subscribed: false,
                 }
             }
         };
@@ -251,6 +309,7 @@ async fn sync() -> Result<(), String> {
                     entry.url = url;
                     entry.token = token.clone();
                     entry.vapid = target.vapid_key.clone();
+                    entry.subscribed = false;
                 }
                 Err(error) => {
                     tracing::warn!("Apple push for {}: {error}", target.account_id);
@@ -261,13 +320,17 @@ async fn sync() -> Result<(), String> {
         // Saved before subscribing: the verification can come before the server's answer does,
         // and the extension needs the keys to read it.
         shared.accounts.insert(target.account_id.clone(), entry.clone());
-        save(&dir, &shared).map_err(|error| error.to_string())?;
+        save(&dir, &mut shared).map_err(|error| error.to_string())?;
         let endpoint = Endpoint { url: entry.url, p256dh: entry.p256dh, auth: entry.auth, alerts_only: true };
-        if let Err(error) = engine.push_subscribe(&target.account_id, &shared.install, endpoint).await {
+        let subscribed = engine.push_subscribe(&target.account_id, &shared.install, endpoint).await;
+        if let Err(error) = &subscribed {
             tracing::warn!("Apple push for {}: {error}", target.account_id);
         }
+        if let Some(entry) = shared.accounts.get_mut(&target.account_id) {
+            entry.subscribed = subscribed.is_ok();
+        }
     }
-    save(&dir, &shared).map_err(|error| error.to_string())
+    save(&dir, &mut shared).map_err(|error| error.to_string())
 }
 
 /// Hands the verifications the extension kept to the engine, which answers them.
@@ -278,16 +341,16 @@ async fn answer_inbox() {
         body: String,
     }
     let (Some(dir), Some(app)) = (shared_dir(), APP.get()) else { return };
-    let inbox = dir.join("push-inbox.jsonl");
-    let taken = dir.join("push-inbox.taken");
-    if std::fs::rename(&inbox, &taken).is_err() {
-        return;
-    }
     let Some(engine) = app.try_state::<Engine>().map(|e| e.inner().clone()) else { return };
-    let lines = std::fs::read_to_string(&taken).unwrap_or_default();
-    let _ = std::fs::remove_file(&taken);
-    for line in lines.lines().take(100) {
-        let Ok(kept) = serde_json::from_str::<Kept>(line) else { continue };
+    // One file per message, written whole by the extension (which keeps at most 50).
+    let Ok(files) = std::fs::read_dir(dir.join("push-inbox")) else { return };
+    for file in files.flatten().map(|file| file.path()) {
+        if file.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        let raw = std::fs::read(&file).unwrap_or_default();
+        let _ = std::fs::remove_file(&file);
+        let Ok(kept) = serde_json::from_slice::<Kept>(&raw) else { continue };
         if let Err(error) = engine.push_received(&kept.account, kept.body.as_bytes()).await {
             tracing::info!("A kept push of {} went unanswered: {error}", kept.account);
         }

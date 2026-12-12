@@ -14,7 +14,7 @@ let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().u
 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 let other = Data(repeating: 7, count: 32).base64EncodedString()
 let json = """
-{"accounts":{"a":{"name":"x@example.org","key":"\(other)","auth":"\(rfcAuth)"},
+{"prefs":{"showContent":true,"news":true,"muted":[],"quiet":null},"accounts":{"a":{"name":"x@example.org","key":"\(other)","auth":"\(rfcAuth)"},
  "b":{"name":"me@example.org","key":"\(rfcKey)","auth":"\(rfcAuth)"}}}
 """
 try Data(json.utf8).write(to: dir.appendingPathComponent("push.json"))
@@ -23,6 +23,30 @@ let (account, _) = store.open(message)!
 precondition(account.id == "b" && account.name == "me@example.org")
 store.leaveForApp(account: account, message: Data(#"{"@type":"PushVerification"}"#.utf8))
 store.leaveForApp(account: account, message: Data("{}".utf8))
-let inbox = try String(contentsOf: dir.appendingPathComponent("push-inbox.jsonl"), encoding: .utf8)
-precondition(inbox.split(separator: "\n").count == 2, inbox)
+let inbox = try FileManager.default.contentsOfDirectory(atPath: dir.appendingPathComponent("push-inbox").path)
+precondition(inbox.count == 2 && inbox.allSatisfy { $0.hasSuffix(".json") }, "\(inbox)")
+// What the lock screen shows, as the settings let it.
+let code: [String: Any] = ["@type": "VerificationCode", "verification": ["code": "123456"]]
+var hidden = store
+precondition(store.shown(code, for: account) == .init(key: "PUSH_CODE"), "code only with codeOnLockScreen")
+hidden.prefs.codeOnLockScreen = true
+precondition(hidden.shown(code, for: account) == .init(key: "PUSH_CODE_IS", argument: "123456"))
+hidden.prefs.showContent = false
+precondition(hidden.shown(code, for: account) == .init(key: "PUSH_CODE"))
+let news: [String: Any] = ["@type": "NewsNotification", "title": "Feed\u{202E}\nName"]
+precondition(store.shown(news, for: account) == .init(key: "PUSH_NEWS_FROM", argument: "Feed Name"))
+precondition(hidden.shown(news, for: account) == .init(key: "PUSH_NEWS"))
+let approval: [String: Any] = ["@type": "McpApprovalRequest", "summary": String(repeating: "x", count: 500)]
+precondition(store.shown(approval, for: account).argument?.count == 120)
+precondition(hidden.shown(approval, for: account) == .init(key: "PUSH_APPROVAL"))
+// Muted accounts and quiet hours ring without sound.
+let mail: [String: Any] = ["@type": "StateChange"]
+precondition(store.shown(mail, for: account) == .init(key: "PUSH_NEW_MAIL"))
+hidden.prefs.muted = ["b"]
+precondition(hidden.shown(mail, for: account).quiet)
+var night = store
+night.prefs.quiet = (from: 22 * 60, to: 7 * 60, days: 0b1111111)
+let late = Calendar.current.date(bySettingHour: 23, minute: 0, second: 0, of: Date())!
+let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
+precondition(night.shown(mail, for: account, at: late).quiet && !night.shown(mail, for: account, at: noon).quiet)
 print("ok")

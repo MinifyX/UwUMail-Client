@@ -1,7 +1,8 @@
 // UwUMail's notification service extension: every push from UwUPush Relay comes through here
 // before it is shown. The relay's placeholder ("New mail") is replaced by what the decrypted
-// message says, without going to the network: which account, and what kind of news.
-// Absender und Betreff kommen in einer späteren Stufe (docs/apple-push.md).
+// message says, without going to the network: which account, and what kind of news, as the
+// app's notification settings let it (PushStore.shown). Sender and subject come in a second step
+// (docs/apple-push.md).
 
 import Foundation
 import UserNotifications
@@ -49,24 +50,17 @@ final class NotificationService: UNNotificationServiceExtension {
         content.title = account.name
         content.threadIdentifier = account.id
         content.userInfo["uwumailAccount"] = account.id
-        switch message["@type"] as? String {
-        case "PushVerification":
+        let shown = store.shown(message, for: account)
+        if shown.keep {
             // The app answers it the next time it runs; the server waits a day.
             store.leaveForApp(account: account, message: plain)
-            content.body = text("PUSH_READY")
+        }
+        content.body = shown.argument.map { String(format: text(shown.key), $0) } ?? text(shown.key)
+        if shown.quiet {
             content.sound = nil
-        case "CalendarAlert":
-            content.body = text("PUSH_ALERT")
-        case "VerificationCode":
-            let code = (message["verification"] as? [String: Any])?["code"] as? String
-            content.body = code.map { String(format: text("PUSH_CODE_IS"), $0) } ?? text("PUSH_CODE")
-        case "NewsNotification":
-            content.body = (message["title"] as? String).map { String(format: text("PUSH_NEWS_FROM"), $0) }
-                ?? text("PUSH_NEWS")
-        case "McpApprovalRequest":
-            content.body = (message["summary"] as? String) ?? text("PUSH_APPROVAL")
-        default:
-            content.body = text("PUSH_NEW_MAIL")
+            if #available(iOS 15.0, macOS 12.0, *) {
+                content.interruptionLevel = .passive
+            }
         }
     }
 }

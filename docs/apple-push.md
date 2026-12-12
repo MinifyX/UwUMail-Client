@@ -19,12 +19,22 @@ server ── Web Push, encrypted for the device ──▶ relay ──▶ APNs 
   the server has them, sign-in codes, approvals and news. Apple shows every push, so changes that
   aren't worth a notification are never asked for.
 - The keys and the account names are in `push.json` in the app group (`group.app.uwumail` on
-  iOS, `7N8YX2CL7J.app.uwumail` on the Mac), never the mail passwords.
+  iOS, `7N8YX2CL7J.app.uwumail` on the Mac), never the mail passwords, together with the
+  notification settings the extension follows (`prefs`: show content, code on the lock screen,
+  news, muted accounts, quiet hours; rewritten when they change). The file is kept out of
+  backups; a restored device makes new keys. On the Mac, other unsandboxed programs of the same
+  user can read the group container: accepted, the keys only open pushes, never mail.
+- An account the server took the subscription for (`subscribed` in `push.json`) rings through
+  the push alone: desktop.rs and ios.rs show no notification of their own for its mail, news
+  and approvals, so nothing comes twice.
 - `src-tauri/apple/NotificationService` is the notification service extension (Swift, built by
   `scripts/apple-notify-ext.sh`, no Xcode project). It decrypts the push (RFC 8291) with the key
   that opens it, which also says whose it is, and shows "New mail" with the account as title, the
-  sign-in code, the news source and so on. The relay's own text ("New message") stays when
-  nothing can be read. A verification it leaves in `push-inbox.jsonl`; the app answers it the next
+  sign-in code, the news source and so on, as the settings let it (`PushStore.shown`, like
+  uwumail_core::notify: other people's texts only with "show content", cleaned and cut to 120
+  characters; the code only with "code on the lock screen"; no sound for muted accounts and in
+  quiet hours). The relay's own text ("New message") stays when nothing can be read. A
+  verification it leaves as one file in `push-inbox/` (at most 50); the app answers it the next
   time it runs (every 30 seconds while it does).
 - The background refresh stays: it is how IMAP accounts and servers without Web Push get mail.
 
@@ -33,7 +43,8 @@ account's password, which means sharing the Keychain with it.
 
 ## Tests
 
-`Tests/main.swift` checks the decryption against RFC 8291's example and the shared files; on
+`Tests/main.swift` checks the decryption against RFC 8291's example, the shared files and what
+the settings let a notification show; on
 Linux with swift-crypto:
 
 ```bash

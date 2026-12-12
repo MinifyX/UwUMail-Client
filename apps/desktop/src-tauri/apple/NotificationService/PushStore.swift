@@ -13,8 +13,41 @@ struct PushStore {
         let auth: Data
     }
 
+    /// The app's notification settings (`prefs` in push.json, from notify_prefs.rs).
+    struct Prefs {
+        var showContent = true
+        var codeOnLockScreen = false
+        var news = true
+        var muted: Set<String> = []
+        /// Minutes after midnight and the days (bit 0 = Sunday), as uwumail_core::notify::QuietHours.
+        var quiet: (from: Int, to: Int, days: Int)?
+
+        func isQuiet(at date: Date) -> Bool {
+            guard let quiet else { return false }
+            let calendar = Calendar.current
+            let day = calendar.component(.weekday, from: date) - 1
+            let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+            let listed = { (day: Int) in quiet.days & (1 << (day % 7)) != 0 }
+            if quiet.from == quiet.to { return listed(day) }
+            if quiet.from < quiet.to { return listed(day) && quiet.from <= minute && minute < quiet.to }
+            // Past midnight: belongs to the day it starts on.
+            return (listed(day) && minute >= quiet.from) || (listed((day + 6) % 7) && minute < quiet.to)
+        }
+    }
+
+    /// What a notification says: a text key, with what goes into its `%@`.
+    struct Shown: Equatable {
+        var key: String
+        var argument: String?
+        /// No sound and no lighting up: a muted account, quiet hours, news switched off.
+        var quiet = false
+        /// A verification for the app to answer.
+        var keep = false
+    }
+
     let accounts: [Account]
     let directory: URL
+    var prefs = Prefs()
 
     /// The app group: "group.app.uwumail" on iOS, team-prefixed on the Mac.
     static var group: String {
@@ -48,7 +81,69 @@ struct PushStore {
             else { return nil }
             return Account(id: id, name: name, privateKey: key, auth: auth)
         }
-        return PushStore(accounts: list.sorted { $0.id < $1.id }, directory: directory)
+        var store = PushStore(accounts: list.sorted { $0.id < $1.id }, directory: directory)
+        let prefs = json["prefs"] as? [String: Any] ?? [:]
+        store.prefs.showContent = prefs["showContent"] as? Bool ?? true
+        store.prefs.codeOnLockScreen = prefs["codeOnLockScreen"] as? Bool ?? false
+        store.prefs.news = prefs["news"] as? Bool ?? true
+        store.prefs.muted = Set(prefs["muted"] as? [String] ?? [])
+        if let quiet = prefs["quiet"] as? [String: Any],
+            let from = quiet["from"] as? Int, let to = quiet["to"] as? Int, let days = quiet["days"] as? Int
+        {
+            store.prefs.quiet = (from, to, days)
+        }
+        return store
+    }
+
+    /// What the notification for `message` of `account` says, as the settings let it: like the
+    /// app's own (uwumail_core::notify), texts of others only with "show content", the code only
+    /// with "code on the lock screen", and nothing rings for a muted account or in quiet hours.
+    func shown(_ message: [String: Any], for account: Account, at date: Date = Date()) -> Shown {
+        let quiet = prefs.muted.contains(account.id) || prefs.isQuiet(at: date)
+        let content = { (text: Any?) in prefs.showContent ? Self.plain(text as? String) : nil }
+        switch message["@type"] as? String {
+        case "PushVerification":
+            return Shown(key: "PUSH_READY", quiet: true, keep: true)
+        case "CalendarAlert":
+            return Shown(key: "PUSH_ALERT", quiet: quiet)
+        case "VerificationCode":
+            let code = (message["verification"] as? [String: Any])?["code"]
+            if prefs.codeOnLockScreen, let code = content(code) {
+                return Shown(key: "PUSH_CODE_IS", argument: code, quiet: quiet)
+            }
+            return Shown(key: "PUSH_CODE", quiet: quiet)
+        case "NewsNotification":
+            let source = content(message["title"])
+            return Shown(key: source == nil ? "PUSH_NEWS" : "PUSH_NEWS_FROM", argument: source, quiet: quiet || !prefs.news)
+        case "McpApprovalRequest":
+            let summary = content(message["summary"])
+            return Shown(key: summary == nil ? "PUSH_APPROVAL" : "PUSH_APPROVAL_IS", argument: summary, quiet: quiet)
+        default:
+            return Shown(key: "PUSH_NEW_MAIL", quiet: quiet)
+        }
+    }
+
+    /// Text written by others on one line, as uwumail_core::notify::notification_text has it:
+    /// no control, direction or invisible characters (the joiner stays, emoji need it), at most
+    /// 120 characters. `nil` when nothing is left.
+    static func plain(_ text: String?) -> String? {
+        guard let text else { return nil }
+        var kept = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            switch scalar.properties.generalCategory {
+            case .control, .lineSeparator, .paragraphSeparator, .spaceSeparator:
+                kept.append(" ")
+            case .format:
+                if scalar == "\u{200D}" { kept.append(scalar) }
+            case .privateUse, .surrogate, .unassigned:
+                continue
+            default:
+                kept.append(scalar)
+            }
+        }
+        let line = String(kept).split(separator: " ").joined(separator: " ")
+        if line.isEmpty { return nil }
+        return line.count > 120 ? String(line.prefix(119)) + "…" : line
     }
 
     /// The account whose key opens `body`, and what it says.
@@ -61,21 +156,19 @@ struct PushStore {
         return nil
     }
 
-    /// Keeps a message for the app: one JSON object per line.
+    /// Keeps a message for the app: one whole file each in `push-inbox`, at most 50, so the app
+    /// can take them one by one while more come.
     func leaveForApp(account: Account, message: Data) {
-        let line: [String: String] = [
+        let kept: [String: String] = [
             "account": account.id,
             "body": String(decoding: message, as: UTF8.self),
         ]
-        guard var data = try? JSONSerialization.data(withJSONObject: line) else { return }
-        data.append(0x0A)
-        let url = directory.appendingPathComponent("push-inbox.jsonl")
-        if let handle = try? FileHandle(forWritingTo: url) {
-            handle.seekToEndOfFile()
-            handle.write(data)
-            handle.closeFile()
-        } else {
-            try? data.write(to: url, options: .atomic)
-        }
+        let inbox = directory.appendingPathComponent("push-inbox", isDirectory: true)
+        try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        guard
+            ((try? FileManager.default.contentsOfDirectory(atPath: inbox.path))?.count ?? 0) < 50,
+            let data = try? JSONSerialization.data(withJSONObject: kept)
+        else { return }
+        try? data.write(to: inbox.appendingPathComponent(UUID().uuidString + ".json"), options: .atomic)
     }
 }
