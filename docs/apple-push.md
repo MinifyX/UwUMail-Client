@@ -38,13 +38,28 @@ server ── Web Push, encrypted for the device ──▶ relay ──▶ APNs 
   time it runs (every 30 seconds while it does).
 - The background refresh stays: it is how IMAP accounts and servers without Web Push get mail.
 
-Sender and subject in the notification come in a second step: the extension then needs the
-account's password, which means sharing the Keychain with it.
+- Sender and subject: for an `EmailDelivery` push, with "Show sender and subject" on and the
+  account not muted (`PushStore.wantsMail`), the extension asks the account's server itself for
+  the newest mail in the inbox (`Email/query` + `Email/get`: from, subject, preview, receivedAt,
+  keywords, and `verification` where the server finds sign-in codes). Only an unread mail received
+  in the last ten minutes counts; the notification then reads sender (title), account (subtitle)
+  and subject, cleaned like the other texts. A mail with a sign-in code says only "New sign-in
+  code" unless "code on the lock screen" is on. Five seconds at most, 64 KiB at most, status 200,
+  no redirects, no cookies; whatever fails leaves "New mail". The "Show sender and subject"
+  switch is what turns it off; no setting of its own.
+- The login for that comes from apple_push.rs (`keep_access`, `Engine::push_access`): API address
+  (https only), JMAP account, inbox id and the `Authorization` header the server took, one
+  Keychain item per account (service `app.uwumail.push`) in the group
+  `7N8YX2CL7J.app.uwumail.push`, readable after the first unlock. The app has it as its second
+  `keychain-access-groups` entry (its own items stay in the first), the extension as its only
+  one (scripts/ios-sign.sh, scripts/build-mas.mjs). The item is rewritten on every registration
+  round and removed with the account. Never in `push.json`.
 
 ## Tests
 
-`Tests/main.swift` checks the decryption against RFC 8291's example, the shared files and what
-the settings let a notification show; on
+`Tests/main.swift` checks the decryption against RFC 8291's example, the shared files, what
+the settings let a notification show, and the request for the newest mail and reading its answer;
+on
 Linux with swift-crypto:
 
 ```bash

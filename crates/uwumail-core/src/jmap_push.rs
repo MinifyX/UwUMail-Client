@@ -85,6 +85,22 @@ pub struct Target {
     pub vapid_key: String,
 }
 
+/// What Apple's notification extension needs to read an account's newest mail itself, for
+/// sender and subject in the notification (apple_push.rs keeps it in the Keychain). Holds the
+/// login: never written anywhere else.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Access {
+    /// The API address, always https.
+    pub api: String,
+    /// The JMAP account and its inbox (a mailbox id).
+    pub account: String,
+    pub inbox: String,
+    /// The `Authorization` header the server took.
+    pub auth: String,
+    /// The server finds sign-in codes (`verification` on Email), so the extension can hold them back.
+    pub codes: bool,
+}
+
 /// How many accounts get new mail through the push service.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

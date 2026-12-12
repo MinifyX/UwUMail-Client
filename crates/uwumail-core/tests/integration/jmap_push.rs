@@ -325,6 +325,8 @@ async fn subscribes_verifies_renews_and_ends() {
     assert_eq!(targets[0].account_id, account);
     assert_eq!(targets[0].vapid_key, VAPID_KEY);
     assert!(unreachable.is_empty());
+    // The login goes to Apple's notification extension only for an https server (this one is http).
+    assert_eq!(engine.push_access(account).await.unwrap(), None);
 
     // Subscribing: the endpoint, its keys and a week, for every type and this device.
     engine.push_subscribe(account, "install-1", endpoint("one")).await.unwrap();

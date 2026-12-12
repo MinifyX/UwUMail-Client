@@ -11,7 +11,8 @@
     for that one sign-in (OAuth loopback redirect, RFC 8252); nothing else listens.
   - files.user-selected.read-write: attachments the user picks to send, and saving an
     attachment where the user chose in the save panel.
-  The Keychain needs no entitlement: the passwords are the app's own items.
+  The passwords are the app's own Keychain items; keychain-access-groups (added at signing time)
+  only adds the group the notification extension reads the logins for sender and subject from.
 
   Deliberately absent: Downloads (every save goes through the save panel), and everything that runs or controls other programs — no updater, no setup,
   no LaunchAgent in this build (docs/app-store.md).

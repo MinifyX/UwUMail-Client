@@ -90,8 +90,10 @@ objc2-user-notifications = { version = "0.3", default-features = false, features
 uwumail-android.workspace = true
 
 # New mail through Apple's push service and UwUPush Relay (apple_push.rs, iOS and the App Store Mac):
-# the Web Push keys made on the device, the registration with the relay.
+# the Web Push keys made on the device, the registration with the relay, the
+# Keychain item the notification extension reads the newest mail with.
 [target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
 aws-lc-rs = "1"
 base64.workspace = true
 reqwest.workspace = true
+security-framework = { version = "3", features = ["OSX_10_15"] }

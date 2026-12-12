@@ -1,4 +1,5 @@
 "PUSH_NEW" = "New message";
+"PUSH_TEXT" = "%@";
 "PUSH_NEW_MAIL" = "New mail";
 "PUSH_READY" = "Notifications for this account are on.";
 "PUSH_ALERT" = "Reminder for an event";

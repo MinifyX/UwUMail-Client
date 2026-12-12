@@ -735,6 +735,11 @@ impl Client {
         Ok(())
     }
 
+    /// The `Authorization` header of this login, for Apple's notification extension (`Engine::push_access`).
+    pub fn authorization(&self) -> String {
+        self.auth.header()
+    }
+
     pub fn account_id(&self) -> &str {
         &self.session.account_id
     }

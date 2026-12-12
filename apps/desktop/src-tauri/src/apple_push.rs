@@ -13,7 +13,9 @@
 //! 3. The pushes go to the notification service extension (apple/NotificationService), which
 //!    decrypts them with the keys from `push.json` in the shared app group and says which account
 //!    has new mail, following the notification settings mirrored there. Verifications it leaves
-//!    in the `push-inbox` folder, one file each; they are answered here.
+//!    in the `push-inbox` folder, one file each; they are answered here. For new mail it reads
+//!    sender and subject of the newest mail in the inbox itself, with the login kept for it in a
+//!    Keychain group only the app and the extension share ([`keep_access`]), never in the file.
 //! 4. An account whose server pushes gets its notifications only that way: the local ones of
 //!    desktop.rs and ios.rs step aside ([`covers`]), so no mail rings twice.
 //!
@@ -34,6 +36,8 @@ use objc2::ffi::class_addMethod;
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
 use objc2::{msg_send, sel};
 use objc2_foundation::NSString;
+use security_framework::access_control::{ProtectionMode, SecAccessControl};
+use security_framework::passwords::{PasswordOptions, delete_generic_password_options, set_generic_password_options};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use uwumail_core::Engine;
@@ -47,6 +51,10 @@ const RELAY: &str = "https://push.minifyx.de";
 const GROUP: &str = "group.app.uwumail";
 #[cfg(target_os = "macos")]
 const GROUP: &str = "7N8YX2CL7J.app.uwumail";
+/// The Keychain group of the logins the extension reads the newest mail with (entitlements of
+/// both; the app's own items stay in its first group).
+const KEYCHAIN_GROUP: &str = "7N8YX2CL7J.app.uwumail.push";
+const KEYCHAIN_SERVICE: &str = "app.uwumail.push";
 /// Development-signed builds get their pushes from Apple's sandbox.
 const ENV: &str = if cfg!(debug_assertions) { "sandbox" } else { "production" };
 /// How often the inbox of the extension is looked at while UwUMail runs.
@@ -284,7 +292,13 @@ async fn sync() -> Result<(), String> {
     }
     let (targets, unreachable) = engine.push_targets().await.map_err(|error| error.to_string())?;
     // Accounts that are gone, or whose server no longer pushes; one that didn't answer keeps its entry.
-    shared.accounts.retain(|id, _| unreachable.contains(id) || targets.iter().any(|t| &t.account_id == id));
+    shared.accounts.retain(|id, _| {
+        let keep = unreachable.contains(id) || targets.iter().any(|t| &t.account_id == id);
+        if !keep {
+            keep_access(id, None);
+        }
+        keep
+    });
     for target in targets {
         let mut entry = match shared.accounts.get(&target.account_id) {
             Some(entry) => entry.clone(),
@@ -329,8 +343,39 @@ async fn sync() -> Result<(), String> {
         if let Some(entry) = shared.accounts.get_mut(&target.account_id) {
             entry.subscribed = subscribed.is_ok();
         }
+        match engine.push_access(&target.account_id).await {
+            Ok(access) => keep_access(&target.account_id, access.as_ref()),
+            Err(error) => tracing::info!("No sender and subject in pushes of {}: {error}", target.account_id),
+        }
     }
     save(&dir, &mut shared).map_err(|error| error.to_string())
+}
+
+fn keychain_item(account_id: &str) -> PasswordOptions {
+    let mut item = PasswordOptions::new_generic_password(KEYCHAIN_SERVICE, account_id);
+    item.set_access_group(KEYCHAIN_GROUP);
+    item.use_protected_keychain();
+    item
+}
+
+/// Keeps what the extension needs to read `account_id`'s newest mail (the login, see
+/// `Engine::push_access`) in the shared Keychain group, readable after the first unlock, so a
+/// push on a locked phone still finds it; `None` removes it.
+fn keep_access(account_id: &str, access: Option<&uwumail_core::jmap_push::Access>) {
+    // Replaced whole: an update can't change how an item may be read.
+    let _ = delete_generic_password_options(keychain_item(account_id));
+    let Some(access) = access else { return };
+    let mut item = keychain_item(account_id);
+    let kept = SecAccessControl::create_with_protection(Some(ProtectionMode::AccessibleAfterFirstUnlock), 0)
+        .map_err(|error| error.to_string())
+        .and_then(|control| {
+            item.set_access_control(control);
+            let raw = serde_json::to_vec(access).map_err(|error| error.to_string())?;
+            set_generic_password_options(&raw, item).map_err(|error| error.to_string())
+        });
+    if let Err(error) = kept {
+        tracing::warn!("Apple push login for {account_id}: {error}");
+    }
 }
 
 /// Hands the verifications the extension kept to the engine, which answers them.

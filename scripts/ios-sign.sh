@@ -43,14 +43,15 @@ test -f "$app/PrivacyInfo.xcprivacy" || cp "$src/apple/PrivacyInfo.xcprivacy" "$
 
 # The entitlements: what the profile allows, each named in full. Push (APNs, through UwUPush
 # Relay) and the app group the notification service extension reads its keys from
-# (src/apple_push.rs); the Keychain items stay the app's own.
+# (src/apple_push.rs). The Keychain items stay the app's own (its first group), except the logins
+# the extension reads the newest mail with, in a group of their own the extension shares.
 cat >"$work/app.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>application-identifier</key><string>$team.$id</string>
 <key>com.apple.developer.team-identifier</key><string>$team</string>
-<key>keychain-access-groups</key><array><string>$team.$id</string></array>
+<key>keychain-access-groups</key><array><string>$team.$id</string><string>$team.$id.push</string></array>
 <key>get-task-allow</key><false/>
 <key>beta-reports-active</key><true/>
 <key>aps-environment</key><string>production</string>
@@ -67,6 +68,7 @@ cat >"$work/ext.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>application-identifier</key><string>$team.$id.notify</string>
 <key>com.apple.developer.team-identifier</key><string>$team</string>
+<key>keychain-access-groups</key><array><string>$team.$id.push</string></array>
 <key>get-task-allow</key><false/>
 <key>beta-reports-active</key><true/>
 <key>com.apple.security.application-groups</key><array><string>group.$id</string></array>

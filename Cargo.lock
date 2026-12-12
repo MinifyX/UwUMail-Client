@@ -6253,6 +6253,7 @@ dependencies = [
  "objc2-user-notifications",
  "reqwest",
  "rfd 0.16.0",
+ "security-framework 3.7.0",
  "semver",
  "serde",
  "serde_json",

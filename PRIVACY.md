@@ -62,8 +62,11 @@ UwUMail connects to:
   server for your device: neither the relay nor Apple can read them. The relay sees the push token, your mail
   server's address and when a notification goes out; it keeps none of it and logs no tokens or addresses.
   Your device decrypts the notification itself and shows which account has new mail and, as your notification
-  settings allow, a sign-in code, the name of a news source or what an AI assistant asks you to approve. For these
-  accounts UwUMail shows no notifications of its own, so nothing comes twice.
+  settings allow, a sign-in code, the name of a news source or what an AI assistant asks you to approve. For new
+  mail, with "Show sender and subject" on, your device then asks your own mail server directly for the sender and
+  subject of the newest mail in your inbox; the login for that is kept in your device's Keychain, shared only
+  between UwUMail and its notification extension. For these accounts UwUMail shows no notifications of its own,
+  so nothing comes twice.
 - **AI cost estimates**, only when an AI provider is set up and costs are shown: public price lists
   (LiteLLM's list on GitHub, OpenRouter's model list) and the European Central Bank's exchange rates. No personal
   data is sent with these requests.
@@ -206,8 +209,10 @@ UwUMail verbindet sich mit:
   deines Mailservers und wann eine Mitteilung rausgeht; es speichert nichts davon und protokolliert weder Tokens
   noch Adressen. Dein Gerät entschlüsselt die Mitteilung selbst und zeigt, welches Konto neue Mail hat und, soweit
   deine Mitteilungseinstellungen es erlauben, einen Anmeldecode, den Namen einer Nachrichtenquelle oder was ein
-  KI-Assistent freigegeben haben möchte. Für diese Konten zeigt UwUMail keine eigenen Mitteilungen, damit nichts
-  doppelt kommt.
+  KI-Assistent freigegeben haben möchte. Bei neuer Mail fragt dein Gerät danach, wenn „Absender und Betreff
+  zeigen“ an ist, direkt bei deinem eigenen Mailserver Absender und Betreff der neuesten Mail im Posteingang ab;
+  die Anmeldung dafür liegt im Schlüsselbund deines Geräts, geteilt nur zwischen UwUMail und seiner
+  Mitteilungserweiterung. Für diese Konten zeigt UwUMail keine eigenen Mitteilungen, damit nichts doppelt kommt.
 - **KI-Kostenschätzungen**, nur wenn ein KI-Anbieter eingerichtet ist und Kosten angezeigt werden: öffentliche
   Preislisten (die Liste von LiteLLM auf GitHub, die Modellliste von OpenRouter) und die Wechselkurse der
   Europäischen Zentralbank. Dabei werden keine personenbezogenen Daten übertragen.

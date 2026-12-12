@@ -199,6 +199,12 @@ function sign(app) {
     `Add :com.apple.security.application-groups:0 string ${team}.${BUNDLE_ID}`,
     entitlements,
   ]);
+  // The app's own Keychain group first (where its passwords go), then the one it shares with the
+  // extension for the logins it reads the newest mail with.
+  run("/usr/libexec/PlistBuddy", ["-c", "Add :keychain-access-groups array", entitlements]);
+  for (const [index, group] of [`${team}.${BUNDLE_ID}`, `${team}.${BUNDLE_ID}.push`].entries()) {
+    run("/usr/libexec/PlistBuddy", ["-c", `Add :keychain-access-groups:${index} string ${group}`, entitlements]);
+  }
 
   // The notification service extension first, inside out: its own profile and entitlements, in
   // the sandbox, sharing the app group its keys are in.
@@ -220,6 +226,7 @@ function sign(app) {
 <plist version="1.0"><dict>
 <key>com.apple.security.app-sandbox</key><true/>
 <key>com.apple.security.application-groups</key><array><string>${team}.${BUNDLE_ID}</string></array>
+<key>keychain-access-groups</key><array><string>${team}.${BUNDLE_ID}.push</string></array>
 <key>com.apple.application-identifier</key><string>${team}.${BUNDLE_ID}.notify</string>
 <key>com.apple.developer.team-identifier</key><string>${team}</string>
 </dict></plist>

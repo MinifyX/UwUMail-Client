@@ -49,4 +49,75 @@ night.prefs.quiet = (from: 22 * 60, to: 7 * 60, days: 0b1111111)
 let late = Calendar.current.date(bySettingHour: 23, minute: 0, second: 0, of: Date())!
 let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
 precondition(night.shown(mail, for: account, at: late).quiet && !night.shown(mail, for: account, at: noon).quiet)
+// Sender and subject of new mail: only for mail, with "show content", not for a muted account.
+let delivery: [String: Any] = ["@type": "StateChange", "changed": ["a1": ["Email": "s2", "EmailDelivery": "s2"]]]
+precondition(store.wantsMail(delivery, for: account) && !store.wantsMail(mail, for: account))
+precondition(!store.wantsMail(code, for: account))
+var muted = store
+muted.prefs.muted = ["b"]
+precondition(!muted.wantsMail(delivery, for: account))
+var closed = store
+closed.prefs.showContent = false
+precondition(!closed.wantsMail(delivery, for: account))
+// The request: https only, the codes only where the server finds them.
+let access: [String: Any] = [
+    "api": "https://mail.example.com/jmap/", "account": "u1", "inbox": "m1", "auth": "Basic eDp5", "codes": true,
+]
+let ask = PushStore.newestMailRequest(access)!
+precondition(ask.url.absoluteString == "https://mail.example.com/jmap/" && ask.auth == "Basic eDp5")
+let sent = try JSONSerialization.jsonObject(with: ask.body) as! [String: Any]
+precondition((sent["using"] as! [String]).contains("urn:uwumail:jmap:verification"))
+let calls = sent["methodCalls"] as! [[Any]]
+precondition(calls.map { $0[0] as! String } == ["Email/query", "Email/get"])
+precondition(((calls[0][1] as! [String: Any])["filter"] as! [String: String]) == ["inMailbox": "m1"])
+precondition(((calls[1][1] as! [String: Any])["properties"] as! [String]).contains("verification"))
+var plainServer = access
+plainServer["codes"] = false
+let plainSent = try JSONSerialization.jsonObject(with: PushStore.newestMailRequest(plainServer)!.body) as! [String: Any]
+precondition(!(plainSent["using"] as! [String]).contains("urn:uwumail:jmap:verification"))
+for api in ["http://mail.example.com/jmap/", "https://", "file:///etc/passwd", "mail.example.com"] {
+    var bad = access
+    bad["api"] = api
+    precondition(PushStore.newestMailRequest(bad) == nil, api)
+}
+precondition(PushStore.newestMailRequest(["api": "https://mail.example.com/"]) == nil)
+// The answer: the newest mail when it is new, cleaned and cut like other texts.
+let now = ISO8601DateFormatter().date(from: "2026-12-12T10:05:00Z")!
+func answer(_ email: [String: Any]) -> Data {
+    let list: [String: Any] = ["accountId": "u1", "list": [email], "notFound": []]
+    let query: [String: Any] = ["ids": ["e1"]]
+    let json: [String: Any] = ["methodResponses": [["Email/query", query, "0"], ["Email/get", list, "1"]]]
+    return try! JSONSerialization.data(withJSONObject: json)
+}
+let fresh: [String: Any] = [
+    "id": "e1", "receivedAt": "2026-12-12T10:04:30Z", "keywords": [:] as [String: Any],
+    "from": [["name": "Shop\u{202E}\n Team", "email": "shop@example.com"]],
+    "subject": "Deine Bestellung", "preview": "Hallo", "verification": NSNull(),
+]
+precondition(PushStore.newestMail(in: answer(fresh), now: now) == .init(sender: "Shop Team", text: "Deine Bestellung"))
+var bare = fresh
+bare["from"] = [["name": NSNull(), "email": "shop@example.com"]]
+bare["subject"] = " "
+bare["receivedAt"] = "2026-12-12T10:04:30.250Z"
+precondition(PushStore.newestMail(in: answer(bare), now: now) == .init(sender: "shop@example.com", text: "Hallo"))
+var read = fresh
+read["keywords"] = ["$seen": true]
+precondition(PushStore.newestMail(in: answer(read), now: now) == nil, "already read")
+var old = fresh
+old["receivedAt"] = "2026-12-12T09:00:00Z"
+precondition(PushStore.newestMail(in: answer(old), now: now) == nil, "not the one just delivered")
+precondition(PushStore.newestMail(in: Data(#"{"methodResponses":[["error",{"type":"invalidArguments"},"0"]]}"#.utf8), now: now) == nil)
+var huge = fresh
+huge["preview"] = String(repeating: "x", count: PushStore.maxAnswer)
+precondition(PushStore.newestMail(in: answer(huge), now: now) == nil, "too big")
+// A mail with a sign-in code shows the code only where the settings let it.
+var coded = fresh
+coded["verification"] = ["kind": "otp", "code": "123456"]
+let codeMail = PushStore.newestMail(in: answer(coded), now: now)!
+precondition(codeMail.code)
+precondition(store.shown(codeMail) == .init(key: "PUSH_CODE"))
+var lockScreen = store
+lockScreen.prefs.codeOnLockScreen = true
+precondition(lockScreen.shown(codeMail) == .init(key: "PUSH_TEXT", argument: "Deine Bestellung"))
+precondition(store.shown(PushStore.Mail(sender: "x", text: nil)) == .init(key: "PUSH_NEW_MAIL"))
 print("ok")

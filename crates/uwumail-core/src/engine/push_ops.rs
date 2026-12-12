@@ -10,7 +10,7 @@
 use chrono::Utc;
 
 use super::*;
-use crate::jmap_push::{self, Endpoint, Message, Overview, Renewal, Subscription, Target};
+use crate::jmap_push::{self, Access, Endpoint, Message, Overview, Renewal, Subscription, Target};
 
 const RECORD: &str = "PushSubscription";
 /// How long `push_targets` and `push_maintain` wait for one account's server.
@@ -48,6 +48,23 @@ impl Engine {
             }
         }
         Ok((targets, unreachable))
+    }
+
+    /// What the notification extension on Apple devices needs to read the account's newest mail
+    /// itself; `None` without a known inbox or an https API address.
+    pub async fn push_access(&self, account_id: &str) -> Result<Option<Access>> {
+        let client = self.inner.jmap_client(account_id).await?;
+        let Some(inbox) = self.inner.store.folder_by_role(account_id, FolderRole::Inbox)? else { return Ok(None) };
+        if !client.session.api_url.starts_with("https://") {
+            return Ok(None);
+        }
+        Ok(Some(Access {
+            api: client.session.api_url.clone(),
+            account: client.account_id().to_string(),
+            inbox: inbox.path,
+            auth: client.authorization(),
+            codes: client.session.verification,
+        }))
     }
 
     /// Makes sure the server pushes the account's changes to `endpoint`: keeps and renews the
