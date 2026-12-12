@@ -9,17 +9,49 @@ import type { VerificationCode } from "./types";
 import { useNow } from "./useVerificationCodes";
 
 /**
- * Opens a sign-in link the sender declared (DKIM/DMARC-checked on the server) the way the reader
- * opens links: through its checks and, where the settings say so, the link dialog. A link the
- * server only guessed from the text gets no button at all (security review: code bar links).
+ * Opens a sign-in link the sender declared, or one the server guessed from mail the sender's own
+ * DKIM signature vouches for (`autofill`), the way the reader opens links: through its checks and,
+ * where the settings say so, the link dialog. A guess without that gets no button at all (security
+ * review: code bar links).
  */
 function openSignInLink(code: VerificationCode) {
-  if (code.source !== "header" || !code.url) return;
+  if (!opensLink(code) || !code.url) return;
   requestOpenLink(code.url, code.url);
 }
 
 /** Whether a link chip offers "Open". */
-const opensLink = (code: VerificationCode) => code.source === "header" && Boolean(code.url);
+const opensLink = (code: VerificationCode) => (code.source === "header" || code.autofill) && Boolean(code.url);
+
+/** The host a link leads to, for its button. */
+function hostOf(code: VerificationCode) {
+  try {
+    return new URL(code.url ?? "").hostname;
+  } catch {
+    return code.origin;
+  }
+}
+
+/** "Link öffnen – platform.example": the host always in sight, a foreign one with a warning. */
+function OpenLinkButton({ code, className }: { code: VerificationCode; className: string }) {
+  const { t } = useT();
+  const full = hostOf(code);
+  // The end of the host (its registrable domain) must stay in sight, not the start (ML-7).
+  const host = full.length > 40 ? `…${full.slice(-39)}` : full;
+  const button = (
+    <button type="button" onClick={() => openSignInLink(code)} className={className}>
+      {t("codes.openOn", { host })}
+    </button>
+  );
+  if (!code.foreign) return button;
+  return (
+    <>
+      <Tooltip content={t("codes.foreignHint", { host: full })}>
+        <Tag tone="warning">{t("codes.foreignTag")}</Tag>
+      </Tooltip>
+      {button}
+    </>
+  );
+}
 
 /** Copies a code: a toast says so, and the button shows a tick for a moment. */
 function useCopy() {
@@ -100,14 +132,10 @@ function CodeChip({
       )}
       {link ? (
         opensLink(code) && (
-          <button
-            type="button"
-            aria-label={t("codes.openLabel", { origin: code.origin })}
-            onClick={() => openSignInLink(code)}
+          <OpenLinkButton
+            code={code}
             className="h-8 rounded-xl bg-pink-tint px-3 text-[12.5px] font-bold text-pink-ink hover:bg-pink-tint-strong focus-visible:shadow-focus focus-visible:outline-none"
-          >
-            {t("codes.open")}
-          </button>
+          />
         )
       ) : (
         <IconButton
@@ -176,11 +204,15 @@ export function ReaderCodeHint({ code, className }: { code: VerificationCode; cl
       ? t("codes.banner.heuristic")
       : code.source === "heuristic" && code.kind === "otp"
         ? t("codes.banner.guessedSigned", { origin: code.origin })
-        : code.kind === "link"
-          ? t("codes.banner.link")
-          : code.autofill
-            ? t("codes.banner.signed", { origin: code.origin })
-            : t("codes.banner.signedNoAutofill");
+        : code.kind === "link" && code.foreign
+          ? t("codes.foreignHint", { host: hostOf(code) })
+          : code.kind === "link" && code.source === "heuristic"
+            ? t("codes.banner.linkGuessed")
+            : code.kind === "link"
+              ? t("codes.banner.link")
+              : code.autofill
+                ? t("codes.banner.signed", { origin: code.origin })
+                : t("codes.banner.signedNoAutofill");
   return (
     <Hint tone={tone} className={clsx("flex items-center gap-3", className)}>
       <CodeIcon code={code} />
@@ -193,14 +225,10 @@ export function ReaderCodeHint({ code, className }: { code: VerificationCode; cl
       {!expired &&
         (code.kind === "link" ? (
           opensLink(code) && (
-            <button
-              type="button"
-              aria-label={t("codes.openLabel", { origin: code.origin })}
-              onClick={() => openSignInLink(code)}
+            <OpenLinkButton
+              code={code}
               className="h-8 shrink-0 rounded-xl px-3 text-[12.5px] font-bold hover:bg-ink/5"
-            >
-              {t("codes.open")}
-            </button>
+            />
           )
         ) : (
           <IconButton

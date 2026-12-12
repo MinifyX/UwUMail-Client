@@ -2614,6 +2614,9 @@
     "link": "Anmeldelink",
     "open": "Öffnen",
     "openLabel": "Anmeldelink für {{origin}} öffnen",
+    "openOn": "Link öffnen – {{host}}",
+    "foreignHint": "Ziel-Domain {{host}} weicht vom Absender ab. Öffne den Link nur, wenn du ihn gerade angefordert hast.",
+    "foreignTag": "Andere Domain",
     "chip": "Code",
     "banner": {
       "signed": "Signierte Herkunft (Verification-Info, DKIM geprüft). Autofill auf {{origin}} möglich.",
@@ -2621,6 +2624,7 @@
       "link": "Signierte Herkunft. Links öffnest du selbst.",
       "heuristic": "Aus dem Text erkannt. Herkunft nicht bestätigt, darum kein automatisches Einfügen.",
       "guessedSigned": "Aus dem Text erkannt, Absender per DKIM bestätigt. Autofill auf {{origin}} möglich.",
+      "linkGuessed": "Aus dem Text erkannt, Absender per DKIM bestätigt. Links öffnest du selbst.",
       "expired": "Dieser Code ist abgelaufen."
     },
     "notification": {

@@ -41,6 +41,8 @@ pub struct ServerCode {
     /// `header`: the sender declared it; `heuristic`: read from the text.
     pub heuristic: bool,
     pub autofill: bool,
+    /// A link to another domain than the sender's (`origin` is the link's): the bar names the host.
+    pub foreign: bool,
     pub expires_at: DateTime<Utc>,
 }
 
@@ -67,6 +69,8 @@ pub struct VerificationCode {
     /// `header` or `heuristic`.
     pub source: &'static str,
     pub autofill: bool,
+    /// A sign-in link to another domain than the sender's.
+    pub foreign: bool,
     /// RFC 3339, UTC.
     pub expires_at: String,
 }
@@ -89,6 +93,7 @@ impl VerificationCode {
             purpose: code.purpose.clone(),
             source: if code.heuristic { "heuristic" } else { "header" },
             autofill: code.autofill,
+            foreign: code.foreign,
             expires_at: code.expires_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
         }
     }
@@ -182,6 +187,7 @@ fn parse_at(value: &Value, received: Option<DateTime<Utc>>, now: DateTime<Utc>) 
         // Autofill only where the server says so: a declared code, or a guess from mail the From
         // domain's own DKIM signature vouches for (UwUMail-Server docs/verification-codes.md).
         autofill: value.get("autofill").and_then(Value::as_bool) == Some(true),
+        foreign: kind == VerificationKind::Link && value.get("foreign").and_then(Value::as_bool) == Some(true),
         expires_at,
     })
 }
@@ -277,6 +283,10 @@ mod tests {
         let mut unsigned = value("https://login.shop.example/confirm?t=1");
         unsigned["autofill"] = false.into();
         assert!(!parse(&unsigned, None).unwrap().autofill, "SPF alone: shown, not filled in");
+        assert!(!parse(&unsigned, None).unwrap().foreign);
+        let mut foreign = value("https://login.shop.example/confirm?t=1");
+        foreign["foreign"] = true.into();
+        assert!(parse(&foreign, None).unwrap().foreign, "a link to another domain than the sender's");
         assert!(parse(&value("https://shop.example/"), None).is_some());
         for refused in [
             "http://shop.example/confirm",
