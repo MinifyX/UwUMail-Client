@@ -237,7 +237,7 @@ export function MobileShell() {
         label: t(`nav.section.${id}`),
       }),
     ),
-    ...(platform === "ios" ? [] : [{ id: "settings" as Tab, icon: ICONS.settings, label: t("nav.settings") }]),
+    ...(platform === "ios" ? [] : [{ id: "settings" as Tab, icon: ICONS.settings, label: t("mobile.more") }]),
   ];
   const closeSettingsTab = () => {
     setOnSettingsTab(false);
