@@ -1312,21 +1312,23 @@ mod tests {
         for index in 0..MAX_ADDRESSES + 10 {
             let at = start + Duration::from_millis(index as u64);
             pictures.remember(
-                (format!("p{index}@example.com"), false, false),
+                (format!("p{index}@example.com"), false, false, None),
                 Remembered { found: None, at, answered: true },
             );
         }
         let addresses = pictures.addresses.lock().unwrap();
         assert_eq!(addresses.len(), MAX_ADDRESSES);
-        assert!(!addresses.contains_key(&("p0@example.com".to_string(), false, false)), "the oldest go first");
+        assert!(!addresses.contains_key(&("p0@example.com".to_string(), false, false, None)), "the oldest go first");
         drop(addresses);
         // And a bounded number of bytes.
         let big = Arc::new(Found { kind: PictureKind::Photo, format: "png", bytes: vec![0; MAX_SERVER_PICTURE] });
         for index in 0..(MAX_ADDRESS_BYTES / MAX_SERVER_PICTURE + 5) {
             let at = start + Duration::from_secs(10 + index as u64);
             let found = Some(big.clone());
-            pictures
-                .remember((format!("big{index}@example.com"), false, false), Remembered { found, at, answered: true });
+            pictures.remember(
+                (format!("big{index}@example.com"), false, false, None),
+                Remembered { found, at, answered: true },
+            );
         }
         let addresses = pictures.addresses.lock().unwrap();
         let bytes: usize =

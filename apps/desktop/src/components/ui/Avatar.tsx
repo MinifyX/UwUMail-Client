@@ -48,13 +48,7 @@ export function Avatar({ system, ...props }: AvatarProps) {
   );
 }
 
-function SenderAvatar({
-  address,
-  size = "md",
-  className,
-  pictureAddress,
-  messageId,
-}: Omit<AvatarProps, "system">) {
+function SenderAvatar({ address, size = "md", className, pictureAddress, messageId }: Omit<AvatarProps, "system">) {
   const picture = useSenderPicture(pictureAddress ?? address.email, messageId);
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
