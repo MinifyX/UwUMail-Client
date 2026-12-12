@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { backend } from "@/backend/backend";
-import { Button, Field, TextInput } from "@uwusuite/design";
+import { Button, TextInput } from "@uwusuite/design";
 import { useT } from "@/i18n";
 import { hideProxyPassword, withSavedProxyPassword } from "@/lib/proxyLogin";
 import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
+import { Row } from "./Row";
 
 /**
  * The proxy a mail's remote pictures, sender pictures and one-click unsubscribes take, e.g. a VPN's
@@ -18,6 +19,7 @@ export function PrivacyProxy() {
   const [text, setText] = useState(() => hideProxyPassword(saved));
   const [invalid, setInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
+  const errorId = useId();
   const trimmed = withSavedProxyPassword(text.trim(), saved);
 
   const save = async () => {
@@ -36,37 +38,38 @@ export function PrivacyProxy() {
   };
 
   return (
-    <form
-      className="flex flex-col gap-2 border-b border-hairline py-4"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <Field
-        label={t("settings.proxy")}
-        hint={t("settings.proxyDesc")}
-        error={invalid ? t("settings.proxyInvalid") : undefined}
+    <Row label={t("settings.proxy")} description={t("settings.proxyDesc")}>
+      <form
+        className="flex flex-col gap-2"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
       >
-        {(id) => (
-          <TextInput
-            id={id}
-            type="text"
-            inputMode="url"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="socks5://127.0.0.1:1080"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
+        <TextInput
+          type="text"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label={t("settings.proxy")}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? errorId : undefined}
+          placeholder="socks5://127.0.0.1:1080"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        {invalid && (
+          <p id={errorId} role="alert" className="text-meta text-danger-ink">
+            {t("settings.proxyInvalid")}
+          </p>
         )}
-      </Field>
-      {trimmed !== saved && (
-        <Button type="submit" size="sm" variant="primary" busy={busy} className="self-start">
-          {t("common.save")}
-        </Button>
-      )}
-    </form>
+        {trimmed !== saved && (
+          <Button type="submit" size="sm" variant="primary" busy={busy} className="self-start">
+            {t("common.save")}
+          </Button>
+        )}
+      </form>
+    </Row>
   );
 }
