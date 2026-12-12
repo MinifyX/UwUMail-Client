@@ -601,7 +601,7 @@ fn picture_target(
     message: Option<&str>,
 ) -> String {
     let mut target = fill(template, &[("accountId", account_id), ("email", email)]);
-    let message = message.map(|id| format!("message={}", percent_encoding::utf8_percent_encode(id, COMPONENT)));
+    let message = message.map(|id| fill("message={id}", &[("id", id)]));
     let extra: Vec<&str> = [logo_only.then_some("source=logo"), local.then_some("local=1"), message.as_deref()]
         .into_iter()
         .flatten()
