@@ -741,7 +741,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
           />
         </>
       )}
-      <div className="flex h-11 items-center gap-2 border-b border-hairline px-4">
+      <div className="uwu-bare-field flex h-11 items-center gap-2 border-b border-hairline px-4">
         <label htmlFor="compose-subject" className="w-14 shrink-0 text-[13px] font-semibold text-muted">
           {t("compose.subject")}
         </label>
