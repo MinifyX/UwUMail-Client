@@ -69,7 +69,8 @@ Not there:
   wake-up every account looks for mail once (at most 25 seconds) and new mail
   rings as a local notification. iOS decides when — it learns when you use the
   app, and skips it in Low Power Mode or with Settings → General → Background App
-  Refresh off. Real push would need APNs and a server.
+  Refresh off. JMAP accounts on servers with Web Push also get real pushes
+  through Apple and UwUPush Relay ([apple-push.md](apple-push.md)).
 - **Attachments only open inside UwUMail.** Pictures, PDFs and text show in the
   viewer; handing a file to another app needs iOS' share sheet, which isn't
   wired up yet. "Save" puts the file into UwUMail's folder in the Files app

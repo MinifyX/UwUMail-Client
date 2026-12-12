@@ -11,8 +11,8 @@
 # and the privacy manifest is put in if the build left it out.
 #
 # Usage: scripts/ios-sign.sh <unsigned.ipa> <profiles folder> <signed.ipa>
-#   The profiles folder holds app.uwumail.mobileprovision
-#   (node scripts/asc.mjs profiles ios …).
+#   The profiles folder holds app.uwumail.mobileprovision and, for the notification
+#   service extension, app.uwumail.notify.mobileprovision (node scripts/asc.mjs profiles ios …).
 # Environment: APPLE_TEAM_ID, APPLE_SIGNING_IDENTITY (the "Apple Distribution"
 # certificate, in a keychain codesign can reach), BUILD_NUMBER.
 set -euo pipefail
@@ -41,8 +41,9 @@ actual=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$info")
   { echo "::error::BGTaskSchedulerPermittedIdentifiers is missing"; exit 1; }
 test -f "$app/PrivacyInfo.xcprivacy" || cp "$src/apple/PrivacyInfo.xcprivacy" "$app/"
 
-# The entitlements: what the profile allows, each named in full. No App Group, no Keychain
-# sharing, no push: notifications are local and the Keychain items are the app's own.
+# The entitlements: what the profile allows, each named in full. Push (APNs, through UwUPush
+# Relay) and the app group the notification service extension reads its keys from
+# (src/apple_push.rs); the Keychain items stay the app's own.
 cat >"$work/app.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -52,9 +53,27 @@ cat >"$work/app.plist" <<PLIST
 <key>keychain-access-groups</key><array><string>$team.$id</string></array>
 <key>get-task-allow</key><false/>
 <key>beta-reports-active</key><true/>
+<key>aps-environment</key><string>production</string>
+<key>com.apple.security.application-groups</key><array><string>group.$id</string></array>
 </dict></plist>
 PLIST
 plutil -lint "$work/app.plist" >/dev/null
+ext="$app/PlugIns/UwUMailNotify.appex"
+test -d "$ext" || { echo "::error::The notification extension is missing"; exit 1; }
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build" "$ext/Info.plist"
+cat >"$work/ext.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>application-identifier</key><string>$team.$id.notify</string>
+<key>com.apple.developer.team-identifier</key><string>$team</string>
+<key>get-task-allow</key><false/>
+<key>beta-reports-active</key><true/>
+<key>com.apple.security.application-groups</key><array><string>group.$id</string></array>
+</dict></plist>
+PLIST
+plutil -lint "$work/ext.plist" >/dev/null
+cp "$profiles/$id.notify.mobileprovision" "$ext/embedded.mobileprovision"
 
 cp "$profiles/$id.mobileprovision" "$app/embedded.mobileprovision"
 
@@ -63,6 +82,7 @@ cp "$profiles/$id.mobileprovision" "$app/embedded.mobileprovision"
 sign() { codesign --force --timestamp=none --generate-entitlement-der --sign "$identity" "$@"; }
 find "$app" \( -name '*.framework' -o -name '*.dylib' \) -print0 |
   while IFS= read -r -d '' nested; do sign "$nested"; done
+sign --entitlements "$work/ext.plist" "$ext"
 sign --entitlements "$work/app.plist" "$app"
 
 codesign --verify --deep --strict --verbose=2 "$app"

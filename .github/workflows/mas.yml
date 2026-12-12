@@ -22,6 +22,8 @@ on:
     paths:
       - ".github/workflows/mas.yml"
       - "scripts/build-mas.mjs"
+      - "scripts/apple-notify-ext.sh"
+      - "apps/desktop/src-tauri/src/apple_push.rs"
       - "scripts/apple-ci.sh"
       - "scripts/asc.mjs"
       - "apps/desktop/src-tauri/Cargo.toml"

@@ -150,6 +150,9 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     if let EngineEvent::NewsChanged { notices } = event {
         let prefs = crate::notify_prefs::get();
         for notice in notices {
+            if crate::apple_push::covers(&notice.account_id) {
+                continue; // the push brings it (apple_push.rs)
+            }
             if let Some((title, body)) = notify::news_notification(&prefs, notice) {
                 let list = notice.source_id.as_deref().or(notice.collection_id.as_deref()).unwrap_or_default();
                 let place = format!("news:{}:{list}", notice.account_id);
@@ -164,6 +167,9 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     if let EngineEvent::ApprovalsChanged { notices, .. } = event {
         let prefs = crate::notify_prefs::get();
         for notice in notices {
+            if crate::apple_push::covers(&notice.account_id) {
+                continue; // the push brings it (apple_push.rs)
+            }
             if let Some((title, body)) = notify::approval_notification(&prefs, notice) {
                 #[cfg(target_os = "linux")]
                 let body = notify::markup_escape(&body);
@@ -174,6 +180,10 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         return;
     }
     let EngineEvent::MailReceived { account_id, message_ids } = event else { return };
+    // An account whose server pushes rings through the push alone (apple_push.rs).
+    if crate::apple_push::covers(account_id) {
+        return;
+    }
     // Muted accounts and quiet hours (Settings → Notifications) keep the mail silent.
     let prefs = crate::notify_prefs::get();
     if !prefs.rings_now(account_id) {

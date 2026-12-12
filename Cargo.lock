@@ -6242,6 +6242,7 @@ dependencies = [
 name = "uwumail-desktop"
 version = "0.13.0-beta.6"
 dependencies = [
+ "aws-lc-rs",
  "base64 0.23.1",
  "block2",
  "libc",
@@ -6250,6 +6251,7 @@ dependencies = [
  "objc2-background-tasks",
  "objc2-foundation",
  "objc2-user-notifications",
+ "reqwest",
  "rfd 0.16.0",
  "semver",
  "serde",

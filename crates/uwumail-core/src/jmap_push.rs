@@ -47,6 +47,10 @@ pub struct Endpoint {
     pub p256dh: String,
     /// The authentication secret, 16 bytes.
     pub auth: String,
+    /// Only what is worth a notification (see [`ALERT_TYPES`]): for Apple's push service, where
+    /// every push shows one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub alerts_only: bool,
 }
 
 fn base64url(text: &str) -> Option<Vec<u8>> {
@@ -192,14 +196,25 @@ pub struct Extras {
     pub approvals: bool,
     /// News and its announcements of new items (`NewsNotification`, UwUMail-Server docs/news.md).
     pub news: bool,
+    /// Only the types worth a notification (the endpoint's `alerts_only`).
+    pub alerts_only: bool,
 }
 
 impl Extras {
     /// What the session of `client` offers.
     pub fn of(client: &Client) -> Self {
-        Self { codes: client.session.verification, approvals: client.session.mcp.is_some(), news: client.session.news }
+        Self {
+            codes: client.session.verification,
+            approvals: client.session.mcp.is_some(),
+            news: client.session.news,
+            alerts_only: false,
+        }
     }
 }
+
+/// What an `alerts_only` subscription always asks for: new mail and calendar alerts. Sign-in
+/// codes, approvals and news come along when the server has them.
+pub const ALERT_TYPES: &[&str] = &["EmailDelivery", "CalendarAlert"];
 
 /// The types of the approvals of AI assistants, named for a subscription that names its types.
 pub const APPROVAL_TYPES: &[&str] = &["McpApproval", "McpApprovalRequest"];
@@ -208,6 +223,19 @@ pub const APPROVAL_TYPES: &[&str] = &["McpApproval", "McpApprovalRequest"];
 /// when the server finds sign-in codes, every type by name with the codes, and the approvals when
 /// the server has them. The endpoint always has keys, so all of it only ever travels encrypted.
 pub fn types(extras: Extras) -> Value {
+    if extras.alerts_only {
+        let mut named: Vec<&str> = ALERT_TYPES.to_vec();
+        if extras.codes {
+            named.push("VerificationCode");
+        }
+        if extras.approvals {
+            named.push("McpApprovalRequest");
+        }
+        if extras.news {
+            named.push("NewsNotification");
+        }
+        return json!(named);
+    }
     if !extras.codes {
         return Value::Null;
     }
@@ -247,7 +275,7 @@ pub fn verify_arguments(id: &str, code: &str) -> Value {
 /// types gets them named again, so one made before the server found codes or had approvals asks
 /// for them from then on.
 pub fn renew_arguments(id: &str, expires: &str, extras: Extras) -> Value {
-    if extras.codes {
+    if extras.codes || extras.alerts_only {
         json!({ "update": { id: { "expires": expires, "types": types(extras) } } })
     } else {
         json!({ "update": { id: { "expires": expires } } })
@@ -362,7 +390,8 @@ pub async fn create(
     endpoint: &Endpoint,
     expires: &str,
 ) -> Result<(String, Option<String>)> {
-    let arguments = create_arguments(device_client_id, endpoint, expires, Extras::of(client));
+    let extras = Extras { alerts_only: endpoint.alerts_only, ..Extras::of(client) };
+    let arguments = create_arguments(device_client_id, endpoint, expires, extras);
     let responses = client.call(vec![("PushSubscription/set", arguments)]).await?;
     let answer = responses.get(0, "PushSubscription/set")?;
     let Some(created) = answer.pointer("/created/push") else {
@@ -396,8 +425,8 @@ pub enum Renewal {
     Gone,
 }
 
-pub async fn renew(client: &Client, id: &str, expires: &str) -> Result<Renewal> {
-    let arguments = renew_arguments(id, expires, Extras::of(client));
+pub async fn renew(client: &Client, id: &str, expires: &str, alerts_only: bool) -> Result<Renewal> {
+    let arguments = renew_arguments(id, expires, Extras { alerts_only, ..Extras::of(client) });
     let responses = client.call(vec![("PushSubscription/set", arguments)]).await?;
     let answer = responses.get(0, "PushSubscription/set")?;
     match jmap::set_errors(answer) {
@@ -433,6 +462,7 @@ mod tests {
             url: "https://push.uwumail.test/up/AbC?x=1".into(),
             p256dh: base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key),
             auth: base64::engine::general_purpose::URL_SAFE_NO_PAD.encode([9u8; 16]),
+            alerts_only: false,
         }
     }
 
@@ -464,7 +494,7 @@ mod tests {
             Some(&json!(TYPES_WITH_CODES))
         );
         // Approvals are named like the codes, the request and the changes both.
-        let both = Extras { codes: true, approvals: true, news: false };
+        let both = Extras { codes: true, approvals: true, news: false, alerts_only: false };
         let named = renew_arguments("P43", "2026-10-11T00:00:00Z", both);
         let types = named.pointer("/update/P43/types").and_then(Value::as_array).unwrap();
         assert!(types.contains(&json!("McpApprovalRequest")) && types.contains(&json!("McpApproval")));
@@ -557,6 +587,25 @@ mod tests {
             }
         );
         assert!(parse_message(br#"{ "@type": "McpApprovalRequest", "accountId": "a3" }"#).is_err());
+    }
+
+    #[test]
+    fn alerts_only_asks_for_what_rings_and_keeps_asking() {
+        let alerts = Extras { alerts_only: true, ..Extras::default() };
+        assert_eq!(types(alerts), json!(["EmailDelivery", "CalendarAlert"]));
+        let all = Extras { alerts_only: true, codes: true, approvals: true, news: true };
+        assert_eq!(
+            types(all),
+            json!(["EmailDelivery", "CalendarAlert", "VerificationCode", "McpApprovalRequest", "NewsNotification"])
+        );
+        // Named again on every renewal, even on a server without sign-in codes.
+        assert_eq!(
+            renew_arguments("P1", "x", alerts).pointer("/update/P1/types"),
+            Some(&json!(["EmailDelivery", "CalendarAlert"]))
+        );
+        let endpoint: Endpoint =
+            serde_json::from_value(json!({ "url": "https://a.example", "p256dh": "k", "auth": "a" })).unwrap();
+        assert!(!endpoint.alerts_only, "Android's endpoints stay as they were");
     }
 
     #[test]

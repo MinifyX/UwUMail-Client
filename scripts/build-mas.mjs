@@ -46,6 +46,7 @@ import { parseArgs } from "node:util";
 const root = join(fileURLToPath(import.meta.url), "..", "..");
 const tauriDir = join(root, "apps/desktop/src-tauri");
 const BUNDLE_ID = "app.uwumail";
+const EXTENSION = "UwUMailNotify";
 const TARGET = "universal-apple-darwin";
 
 function fail(message) {
@@ -110,6 +111,8 @@ function build() {
     "--no-default-features",
   ]);
   if (!existsSync(bundle)) fail(`The build left no ${bundle}.`);
+  // The notification service extension, for pushes through UwUPush Relay (src/apple_push.rs).
+  run("bash", [join(root, "scripts", "apple-notify-ext.sh"), "mac", bundle]);
   return bundle;
 }
 
@@ -147,6 +150,7 @@ function check(app) {
   }
   if (!plist(info, "LSMinimumSystemVersion")) fail("Info.plist has no LSMinimumSystemVersion.");
   if (!existsSync(join(contents, "Resources", "PrivacyInfo.xcprivacy"))) fail("The privacy manifest is missing.");
+  if (!existsSync(join(contents, "PlugIns", `${EXTENSION}.appex`))) fail("The notification extension is missing.");
 
   // The updater must be gone, not merely unused: its feed in the program would be a way to
   // update outside the store as far as App Review can tell (guideline 2.5.2).
@@ -184,11 +188,56 @@ function sign(app) {
   for (const [key, value] of [
     ["com.apple.application-identifier", `${team}.${BUNDLE_ID}`],
     ["com.apple.developer.team-identifier", team],
+    // Pushes through UwUPush Relay (src/apple_push.rs).
+    ["com.apple.developer.aps-environment", "production"],
   ]) {
     run("/usr/libexec/PlistBuddy", ["-c", `Add :${key} string ${value}`, entitlements]);
   }
+  run("/usr/libexec/PlistBuddy", ["-c", "Add :com.apple.security.application-groups array", entitlements]);
+  run("/usr/libexec/PlistBuddy", [
+    "-c",
+    `Add :com.apple.security.application-groups:0 string ${team}.${BUNDLE_ID}`,
+    entitlements,
+  ]);
+
+  // The notification service extension first, inside out: its own profile and entitlements, in
+  // the sandbox, sharing the app group its keys are in.
+  const extension = join(contents, "PlugIns", `${EXTENSION}.appex`);
+  run("/usr/libexec/PlistBuddy", [
+    "-c",
+    `Set :CFBundleVersion ${env.MAS_BUILD_NUMBER}`,
+    join(extension, "Contents", "Info.plist"),
+  ]);
+  copyFileSync(
+    join(env.MAS_PROFILES, `${BUNDLE_ID}.notify.provisionprofile`),
+    join(extension, "Contents", "embedded.provisionprofile"),
+  );
+  const extensionEntitlements = join(scratch, `${BUNDLE_ID}.notify.entitlements`);
+  writeFileSync(
+    extensionEntitlements,
+    `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>com.apple.security.app-sandbox</key><true/>
+<key>com.apple.security.application-groups</key><array><string>${team}.${BUNDLE_ID}</string></array>
+<key>com.apple.application-identifier</key><string>${team}.${BUNDLE_ID}.notify</string>
+<key>com.apple.developer.team-identifier</key><string>${team}</string>
+</dict></plist>
+`,
+  );
 
   console.log("\n▸ Signing");
+  run("codesign", [
+    "--force",
+    "--timestamp",
+    "--options",
+    "runtime",
+    "--entitlements",
+    extensionEntitlements,
+    "--sign",
+    env.APPLE_SIGNING_IDENTITY,
+    extension,
+  ]);
   run("codesign", [
     "--force",
     "--timestamp",

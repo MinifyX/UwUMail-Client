@@ -1,4 +1,14 @@
 mod account;
+#[cfg(apple_push)]
+mod apple_push;
+/// Without Apple's push service every notification is one of UwUMail's own.
+#[cfg(not(any(apple_push, target_os = "android")))]
+mod apple_push {
+    pub fn covers(_account_id: &str) -> bool {
+        false
+    }
+    pub fn prefs_changed() {}
+}
 #[cfg(desktop)]
 mod background;
 #[cfg(target_os = "ios")]
@@ -1497,6 +1507,8 @@ pub fn run() {
                     match events.recv().await {
                         Ok(event) => {
                             platform::on_engine_event(&handle, &forwarding, &event);
+                            #[cfg(apple_push)]
+                            apple_push::on_engine_event(&event);
                             let _ = handle.emit(event.name(), &event);
                         }
                         Err(RecvError::Lagged(_)) => continue,
@@ -1508,6 +1520,8 @@ pub fn run() {
             app.manage(engine);
             app.manage(ImageProbes::default());
             platform::after_start(app)?;
+            #[cfg(apple_push)]
+            apple_push::register(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

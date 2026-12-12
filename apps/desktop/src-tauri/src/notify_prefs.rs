@@ -44,6 +44,8 @@ pub fn set(prefs: NotifyPrefs) {
         tracing::warn!("Couldn't keep the notification settings: {error}");
     }
     state.prefs = Some(prefs);
+    drop(state);
+    crate::apple_push::prefs_changed();
 }
 
 pub fn get() -> NotifyPrefs {

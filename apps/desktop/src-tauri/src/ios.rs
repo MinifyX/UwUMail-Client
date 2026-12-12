@@ -153,6 +153,9 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     if let EngineEvent::NewsChanged { notices } = event {
         let prefs = crate::notify_prefs::get();
         for notice in notices {
+            if crate::apple_push::covers(&notice.account_id) {
+                continue; // the push brings it (apple_push.rs)
+            }
             if let Some((title, body)) = notify::news_notification(&prefs, notice) {
                 let mut builder = app.notification().builder().title(title).body(body);
                 for (key, value) in crate::ios_notifications::news_extras(notice) {
@@ -168,6 +171,9 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     if let EngineEvent::ApprovalsChanged { notices, .. } = event {
         let prefs = crate::notify_prefs::get();
         for notice in notices {
+            if crate::apple_push::covers(&notice.account_id) {
+                continue; // the push brings it (apple_push.rs)
+            }
             if let Some((title, body)) = notify::approval_notification(&prefs, notice) {
                 let _ = app.notification().builder().title(title).body(body).show();
             }
@@ -175,8 +181,12 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         return;
     }
     let EngineEvent::MailReceived { account_id, message_ids } = event else { return };
-    // Muted accounts and quiet hours (Settings → Notifications) keep the mail silent. All of
-    // UwUMail's notifications on iOS are local ones from here, so this covers them all.
+    // An account whose server pushes rings through the push alone (apple_push.rs).
+    if crate::apple_push::covers(account_id) {
+        return;
+    }
+    // Muted accounts and quiet hours (Settings → Notifications) keep the mail silent; the
+    // extension follows them too for what comes as a push.
     let prefs = crate::notify_prefs::get();
     if !prefs.rings_now(account_id) {
         return;

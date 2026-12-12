@@ -311,7 +311,7 @@ impl Inner {
             return Ok(());
         }
         let wanted = jmap_push::utc_date(now + jmap_push::LIFETIME);
-        match jmap_push::renew(client, &record.id, &wanted).await? {
+        match jmap_push::renew(client, &record.id, &wanted, record.endpoint.alerts_only).await? {
             Renewal::Renewed(expires) => {
                 record.expires = expires.or(Some(wanted));
                 record.renewed_at = now.timestamp();
