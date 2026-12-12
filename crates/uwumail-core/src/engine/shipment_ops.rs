@@ -243,7 +243,13 @@ impl Engine {
         let found: Vec<_> = messages
             .iter()
             .filter_map(|message| {
-                let facts = uwumail_labels::shipment(&self.label_mail(message).ok()?)?;
+                let mail = self.label_mail(message).ok()?;
+                // Anyone can write a carrier into From: only mail the receiving server vouches for
+                // makes a parcel and rings.
+                if !mail.from_trusted {
+                    return None;
+                }
+                let facts = uwumail_labels::shipment(&mail)?;
                 (facts.confidence >= shipments::MIN_CONFIDENCE).then_some((message, facts))
             })
             .collect();
@@ -514,6 +520,23 @@ Message-ID: <{uid}@dhl.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r
         assert!(
             matches!(events.recv().await.unwrap(), EngineEvent::ShipmentsChanged { notices } if notices.is_empty())
         );
+    }
+
+    #[tokio::test]
+    async fn spoofed_carrier_mail_makes_no_parcel() {
+        let (_dir, engine, inbox) = engine();
+        let raw = "From: DHL Paket <noreply@dhl.example>\r\nTo: leni@example.org\r\n\
+Subject: Ihr DHL Paket liegt zur Abholung bereit\r\nMessage-ID: <9@dhl.example>\r\n\
+Content-Type: text/plain; charset=utf-8\r\n\r\nIhr Paket JJD000390000000000001 liegt bereit.\r\n";
+        let parsed = crate::mime::parse(raw.as_bytes());
+        let id = engine
+            .inner
+            .store
+            .insert_message("acc", &inbox, 9, MessageFlags::default(), raw.len() as u64, None, &parsed)
+            .unwrap()
+            .unwrap();
+        engine.detect_shipments("acc", &[id]).await;
+        assert!(engine.shipments(true).await.unwrap().is_empty());
     }
 
     #[tokio::test]
