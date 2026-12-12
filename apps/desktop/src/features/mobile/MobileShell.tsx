@@ -22,9 +22,10 @@ import { MobileToaster } from "@/components/ui/Toaster";
 import { useT } from "@/i18n";
 import { accountLabel } from "@/lib/accountLabel";
 import { useBackLayer } from "@/lib/backStack";
-import { isAndroid } from "@/lib/device";
+import { isAndroid, isIos } from "@/lib/device";
 import { useFolders, useVisibleAccounts } from "@/lib/queries";
 import { useUi, type AppSection } from "@/state/ui";
+import { Composer } from "../compose/Composer";
 import { loadLocalDraft } from "../compose/localDraft";
 import { reopenSavedDraft } from "../compose/openDraft";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
@@ -351,6 +352,7 @@ export function MobileShell() {
         onOpen={openView}
         onSettings={platform === "ios" ? () => setOnSettingsTab(true) : undefined}
       />
+      {isIos && <Composer />}
       <MobileToaster platform={platform} />
     </Shell>
   );
