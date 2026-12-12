@@ -46,6 +46,9 @@ pub struct ParsedMessage {
     /// The receiving server's `Authentication-Results` vouch for the From address's domain
     /// ([`crate::assist::signals::from_vouched`]); learned senders only label such mail.
     pub from_trusted: bool,
+    /// The address whose picture stands for this mail from a sending service (see
+    /// [`brand_address`]), `None` for the sender's own.
+    pub brand_address: Option<String>,
 }
 
 /// Characters of a header value kept in [`ParsedMessage::label_headers`].
@@ -85,13 +88,9 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|window| window == needle)
 }
 
-/// Parses a full message or just its header block.
-/// Whether the receiving server vouches for the From address (see [`ParsedMessage::from_trusted`]).
-fn from_trusted(message: &mail_parser::Message<'_>) -> bool {
-    let Some(from) = message.from().and_then(|from| from.first()).and_then(|addr| addr.address.as_deref()) else {
-        return false;
-    };
-    let headers: Vec<(String, String)> = message
+/// The `Received` and `Authentication-Results` headers the trust checks read, top first.
+fn trace_headers(message: &mail_parser::Message<'_>) -> Vec<(String, String)> {
+    message
         .headers_raw()
         .filter(|(name, _)| {
             name.eq_ignore_ascii_case("Received") || name.eq_ignore_ascii_case("Authentication-Results")
@@ -103,10 +102,40 @@ fn from_trusted(message: &mail_parser::Message<'_>) -> bool {
             // (C5-6, C6-3).
             (name.to_owned(), crate::assist::signals::whole_or_empty(&crate::assist::mail::unfold(value)))
         })
-        .collect();
-    crate::assist::signals::from_vouched(&headers, from)
+        .collect()
 }
 
+/// Whether the receiving server vouches for the From address (see [`ParsedMessage::from_trusted`]).
+fn from_trusted(from: Option<&Address>, headers: &[(String, String)]) -> bool {
+    from.is_some_and(|from| crate::assist::signals::from_vouched(headers, &from.email))
+}
+
+/// [`crate::pictures::brand_address`], only when a passed DKIM signature belongs to that address's
+/// registrable domain and the phishing checks find nothing: the display name and the Reply-To alone
+/// are the sender's to choose, so they must not borrow a bank's logo.
+fn brand_address(
+    message: &mail_parser::Message<'_>,
+    headers: &[(String, String)],
+    from: Option<&Address>,
+    reply_to: &[Address],
+    from_trusted: bool,
+) -> Option<String> {
+    let from = from?;
+    let brand = crate::pictures::brand_address(from, reply_to)?;
+    let site = psl::domain_str(brand.rsplit_once('@')?.1)?;
+    let auth = crate::assist::signals::authentication(headers, &from.email);
+    let signed = auth.dkim_pass_domains.iter().any(|domain| psl::domain_str(domain) == Some(site));
+    if !signed {
+        return None;
+    }
+    let read = crate::phishing::read_message(message);
+    let input = crate::phishing::Input { contact_domains: &[], from_authenticated: from_trusted, ..read.input() };
+    // Answers going to the brand's own (signed) site is what makes it a brand mail here.
+    let findings = crate::phishing::check(&input);
+    findings.iter().all(|finding| finding.rule == "REPLY_TO_OTHER_SITE").then_some(brand)
+}
+
+/// Parses a full message or just its header block.
 pub fn parse(raw: &[u8]) -> ParsedMessage {
     let Some(message) = MessageParser::default().parse(raw) else {
         return ParsedMessage::default();
@@ -158,16 +187,22 @@ pub fn parse(raw: &[u8]) -> ParsedMessage {
         })
         .collect();
 
+    let from = addresses(message.from()).into_iter().next();
+    let reply_to = addresses(message.reply_to());
+    let headers = trace_headers(&message);
+    let from_trusted = from_trusted(from.as_ref(), &headers);
+    let brand_address = brand_address(&message, &headers, from.as_ref(), &reply_to, from_trusted);
+
     ParsedMessage {
         message_id: message.message_id().map(clean_id),
         in_reply_to: ids(message.in_reply_to()).into_iter().next(),
         references: ids(message.references()),
         subject: message.subject().unwrap_or_default().trim().to_string(),
-        from: addresses(message.from()).into_iter().next(),
+        from,
         to: addresses(message.to()),
         cc: addresses(message.cc()),
         bcc: addresses(message.bcc()),
-        reply_to: addresses(message.reply_to()),
+        reply_to,
         date: message.date().map(|d| d.to_timestamp()),
         has_body: text.is_some() || html.is_some(),
         snippet: snippet(&snippet_source),
@@ -188,7 +223,8 @@ pub fn parse(raw: &[u8]) -> ParsedMessage {
                 (name.to_ascii_lowercase(), value.chars().take(MAX_LABEL_HEADER_CHARS).collect())
             })
             .collect(),
-        from_trusted: from_trusted(&message),
+        from_trusted,
+        brand_address,
         calendar: message.parts.iter().any(|part| {
             part.content_type().is_some_and(|ct| {
                 let subtype = ct.subtype().unwrap_or_default();
@@ -471,6 +507,27 @@ pub fn now() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn brand_picture_needs_the_brands_dkim() {
+        let mail_from = |name: &str, signer: &str| {
+            format!(
+                "Authentication-Results: mx.example.org; dkim=pass header.d={signer}; spf=pass \
+smtp.mailfrom=sendgrid.net\r\n\
+Received: from a.example (a.example [192.0.2.1]) by mx.example.org\r\n\
+From: {name} <x@sendgrid.net>\r\nReply-To: call@example.com\r\nTo: leni@example.org\r\n\
+Subject: Bestellung\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nDanke!\r\n"
+            )
+        };
+        let mail = |signer: &str| mail_from("Example Shop", signer);
+        assert_eq!(parse(mail("example.com").as_bytes()).brand_address.as_deref(), Some("call@example.com"));
+        assert_eq!(parse(mail("mail.example.com").as_bytes()).brand_address.as_deref(), Some("call@example.com"));
+        // Signed by the service alone: name and Reply-To are the sender's to choose.
+        assert_eq!(parse(mail("sendgrid.net").as_bytes()).brand_address, None);
+        assert_eq!(parse(mail("example.net").as_bytes()).brand_address, None);
+        // A phishing finding (a bank's name on a sending service) keeps the sender's picture.
+        assert_eq!(parse(mail_from("PayPal Example", "example.com").as_bytes()).brand_address, None);
+    }
 
     #[test]
     fn reads_the_ways_to_unsubscribe() {
