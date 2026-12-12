@@ -1,15 +1,14 @@
 import clsx from "clsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { revealFrom } from "@uwusuite/design";
+import { ResizeHandle, revealFrom } from "@uwusuite/design";
 import { backend } from "@/backend/backend";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
 import { Dialog } from "@/components/ui/Dialog";
-import { ResizeHandle } from "@/components/ui/ResizeHandle";
 import { useT } from "@/i18n";
 import { isAndroid, PRO_QUERY, useIsPhone, useMediaQuery } from "@/lib/device";
 import { useHotkeys, type HotkeyMap } from "@/lib/hotkeys";
-import { fitPanes, usePaneWidths } from "@/lib/paneWidths";
+import { fitPanes, PANE_LIMITS, PANE_STEP, usePaneWidths, type Pane } from "@/lib/paneWidths";
 import { useAccounts, useBackendEvents, useDomainSignatures, useIdentities, useSignatures } from "@/lib/queries";
 import { useLocked } from "@/state/lock";
 import { useLayout, useSettings } from "@/state/settings";
@@ -105,7 +104,7 @@ function ProColumns() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 pt-2 pr-3 pb-3">
       <MailboxNav workspaceSwitch className="min-h-0 shrink-0 bg-canvas" style={{ width: nav }} />
-      <ResizeHandle pane="nav" width={nav} label={t("layout.resizeNav")} />
+      <PaneHandle pane="nav" width={nav} label={t("layout.resizeNav")} />
       <div className="flex min-w-0 flex-1 overflow-hidden rounded-[16px] border border-hairline bg-surface">
         <ThreadList
           variant="pro"
@@ -113,10 +112,29 @@ function ProColumns() {
           className="min-h-0 shrink-0 border-r border-hairline"
           style={{ width: list }}
         />
-        <ResizeHandle pane="list" width={list} label={t("layout.resizeList")} />
+        <PaneHandle pane="list" width={list} label={t("layout.resizeList")} />
         <ThreadReader variant="pro" className="min-h-0 min-w-0 flex-1" />
       </div>
     </div>
+  );
+}
+
+/** The gap between two columns; drags the left one. Takes no room of its own. */
+function PaneHandle({ pane, width, label }: { pane: Pane; width: number; label: string }) {
+  const setWidth = usePaneWidths((s) => s.setWidth);
+  const reset = usePaneWidths((s) => s.reset);
+  const { min, max } = PANE_LIMITS[pane];
+  return (
+    <ResizeHandle
+      label={label}
+      width={width}
+      min={min}
+      max={max}
+      step={PANE_STEP}
+      onResize={(next) => setWidth(pane, next)}
+      onReset={() => reset(pane)}
+      className="z-10 -mx-1.5"
+    />
   );
 }
 
