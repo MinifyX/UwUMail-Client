@@ -49,6 +49,9 @@ pub struct ParsedMessage {
     /// The address whose picture stands for this mail from a sending service (see
     /// [`brand_address`]), `None` for the sender's own.
     pub brand_address: Option<String>,
+    /// A UwUMail server wrote it itself (`uwuSystemNotice`): set only by the JMAP sync from what
+    /// the account's server says, never from the message, so the UwUMail icon can't be faked.
+    pub system_notice: bool,
 }
 
 /// Characters of a header value kept in [`ParsedMessage::label_headers`].
@@ -225,6 +228,7 @@ pub fn parse(raw: &[u8]) -> ParsedMessage {
             .collect(),
         from_trusted,
         brand_address,
+        system_notice: false,
         calendar: message.parts.iter().any(|part| {
             part.content_type().is_some_and(|ct| {
                 let subtype = ct.subtype().unwrap_or_default();

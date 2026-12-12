@@ -357,6 +357,10 @@ pub struct ThreadSummary {
     /// through a service (see [`Message::picture_address`]).
     #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
     pub picture_addresses: std::collections::HashMap<String, String>,
+    /// Lowercase sender addresses whose mail here the account's UwUMail server wrote itself:
+    /// shown with the UwUMail icon (see [`Message::system_notice`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub system_senders: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -483,6 +487,10 @@ pub struct Message {
     /// [`crate::pictures::brand_address`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture_address: Option<String>,
+    /// The account's UwUMail server wrote it itself (a security notice, an alert): the UwUMail
+    /// icon stands for the sender. Only ever from the server's word, see [`crate::mime::ParsedMessage`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub system_notice: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

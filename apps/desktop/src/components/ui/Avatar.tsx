@@ -21,9 +21,32 @@ interface AvatarProps {
   className?: string;
   /** Whose picture to show instead of the address's own, e.g. a shop's for its mail sent through a service. */
   pictureAddress?: string;
+  /** The account's UwUMail server wrote the mail itself (`uwuSystemNotice`): the UwUMail icon, never the sender's picture. */
+  system?: boolean;
 }
 
-export function Avatar({ address, size = "md", className, pictureAddress }: AvatarProps) {
+const SIZES = {
+  xs: "size-5",
+  list: "size-9",
+  sm: "size-7",
+  md: "size-10",
+  lg: "size-12",
+} as const;
+
+export function Avatar({ system, ...props }: AvatarProps) {
+  if (!system) return <SenderAvatar {...props} />;
+  return (
+    <img
+      aria-hidden
+      src={`${import.meta.env.BASE_URL}uwumail-app-icon.svg`}
+      alt=""
+      draggable={false}
+      className={clsx("shrink-0 rounded-full object-cover", SIZES[props.size ?? "md"], props.className)}
+    />
+  );
+}
+
+function SenderAvatar({ address, size = "md", className, pictureAddress }: Omit<AvatarProps, "system">) {
   const picture = useSenderPicture(pictureAddress ?? address.email);
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -43,11 +66,7 @@ export function Avatar({ address, size = "md", className, pictureAddress }: Avat
       aria-hidden
       className={clsx(
         "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full",
-        size === "xs" && "size-5",
-        size === "list" && "size-9",
-        size === "sm" && "size-7",
-        size === "md" && "size-10",
-        size === "lg" && "size-12",
+        SIZES[size],
         className,
       )}
     >

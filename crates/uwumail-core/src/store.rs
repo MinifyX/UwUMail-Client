@@ -239,6 +239,11 @@ WHERE lower(name) = lower(substr(email, instr(email, '@') + 1));
 -- the brand's domain, no phishing finding). Mail from before keeps the sender's own picture.
 ALTER TABLE messages ADD COLUMN brand_address TEXT;
 "#,
+    r#"
+-- The account's UwUMail server wrote the mail itself (`uwuSystemNotice`): the UwUMail icon as its
+-- sender's picture. Set only from the server's word when the mail is stored, never from the mail.
+ALTER TABLE messages ADD COLUMN system_notice INTEGER NOT NULL DEFAULT 0;
+"#,
 ];
 
 /// What this device remembers about one calendar.
@@ -1068,9 +1073,9 @@ impl Store {
             "INSERT INTO messages (id, account_id, folder_id, uid, message_id, in_reply_to, refs, thread_id, subject,
                 from_json, to_json, cc_json, reply_to_json, date, seen, flagged, answered, draft, snippet, size,
                 has_body, body_html, body_text, has_remote, attachments_json, remote_id, blob_id, unsubscribe_json, bcc_json,
-                label_headers, calendar, from_trusted, brand_address)
+                label_headers, calendar, from_trusted, brand_address, system_notice)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20,
-                ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33)",
+                ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34)",
             params![
                 id,
                 account_id,
@@ -1105,6 +1110,7 @@ impl Store {
                 parsed.calendar,
                 parsed.from_trusted,
                 parsed.brand_address,
+                parsed.system_notice,
             ],
         )?;
 
@@ -1850,7 +1856,7 @@ impl Store {
         "m.id, m.thread_id, m.account_id, m.folder_id, m.from_json, m.to_json, m.cc_json,
         m.reply_to_json, m.subject, m.date, m.seen, m.flagged, m.answered, m.draft, m.snippet, m.body_html,
         m.body_text, m.has_remote, m.attachments_json, m.message_id, m.unsubscribe_json, m.bcc_json, m.keywords,
-        m.brand_address";
+        m.brand_address, m.system_notice";
 
     fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         Ok(Message {
@@ -1880,6 +1886,7 @@ impl Store {
             unsubscribe: row.get::<_, Option<String>>(20)?.and_then(|text| serde_json::from_str(&text).ok()),
             keywords: assist::keywords_list(&row.get::<_, String>(22)?),
             picture_address: row.get(23)?,
+            system_notice: row.get(24)?,
         })
     }
 
@@ -2159,8 +2166,12 @@ fn summarize(id: &str, messages: &[Message]) -> Option<ThreadSummary> {
     let last = messages.last()?;
     let mut participants: Vec<Address> = Vec::new();
     let mut picture_addresses = std::collections::HashMap::new();
+    // A sender counts as the server only when every one of its mails here is the server's notice.
+    let mut notices = std::collections::HashMap::new();
     let mut seen = HashSet::new();
     for message in messages {
+        let notice = notices.entry(message.from.email.to_lowercase()).or_insert(true);
+        *notice &= message.system_notice;
         if seen.insert(message.from.email.to_lowercase()) {
             participants.push(message.from.clone());
             if let Some(picture) = &message.picture_address {
@@ -2177,6 +2188,12 @@ fn summarize(id: &str, messages: &[Message]) -> Option<ThreadSummary> {
         subject: messages[0].subject.clone(),
         participants,
         picture_addresses,
+        system_senders: {
+            let mut senders: Vec<String> =
+                notices.into_iter().filter(|(_, notice)| *notice).map(|(sender, _)| sender).collect();
+            senders.sort();
+            senders
+        },
         snippet: last.snippet.clone(),
         last_date: last.date.clone(),
         message_count: messages.len() as u32,
