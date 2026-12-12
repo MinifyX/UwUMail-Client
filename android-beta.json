@@ -1,9 +1,9 @@
 {
-  "version": "0.13.0-beta.5",
-  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.13.0-beta.5/UwUMail-android.apk",
-  "sha256": "e0c02cfe3ba251f841c5ab5668185a925cf3595741aafff54099b5499e5cc309",
+  "version": "0.13.0-beta.6",
+  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.13.0-beta.6/UwUMail-android.apk",
+  "sha256": "f6c5b0e3ef4616ace69b64680cc4881723429df79b213885184a6c2e334b674c",
   "notes": {
-    "de": "- Eigene Absendergruppen: Per Rechtsklick „Zu Gruppe …“ landen Mails einer Adresse oder ganzen Domain hinter einem eigenen Symbol in der Seitenleiste statt im Posteingang. Verwalten unter Einstellungen → Gruppen\n- Zuweisen und Erledigt: Mails lassen sich einer Person zuweisen und abhaken, mit Filtern „Offen“, „Mir zugewiesen“ und „Erledigt“. In Microsoft 365 als Outlook-Kategorien, damit das ganze Team es sieht\n- Report-Zusammenfassung: Statt einzelner Reports kommt eine Mitteilung pro Woche (montags 8 Uhr), umstellbar auf täglich oder aus\n- Abwesenheitsnotiz je Postfach und alle Signaturen an einer Stelle in den Einstellungen",
-    "en": "- Your own sender groups: right-click \"Add to group …\" and mail from an address or a whole domain lands behind its own icon in the sidebar instead of the inbox. Manage them in Settings → Groups\n- Assign and done: give mail to someone and tick it off, with \"Open\", \"Assigned to me\" and \"Done\" filters. In Microsoft 365 as Outlook categories, so the whole team sees it\n- Report digest: instead of single reports you get one notification a week (Mondays at 8), or daily, or none\n- Out-of-office reply per mailbox, and all signatures in one place in Settings"
+    "de": "- Neuer Bereich News: Quellen und Sammlungen vom UwUMail-Server lesen, Newsletter landen auf Wunsch dort statt im Posteingang, Mitteilungen bei neuen Beiträgen\n- Läuft auf iOS 27 und mit dem neuen Xcode",
+    "en": "- New News section: read sources and collections from your UwUMail server, newsletters can land there instead of the inbox, and you get notified about new posts\n- Runs on iOS 27 and is built with the new Xcode"
   }
 }
