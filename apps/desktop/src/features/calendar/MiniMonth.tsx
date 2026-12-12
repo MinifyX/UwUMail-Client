@@ -72,7 +72,7 @@ export function MiniMonth({ onPick }: { onPick?: () => void }) {
                           ? "bg-pink-tint text-pink-ink"
                           : day.slice(0, 7) === month.slice(0, 7)
                             ? "text-ink hover:bg-pink-tint/60"
-                            : "text-faint hover:bg-pink-tint/60",
+                            : "text-muted hover:bg-pink-tint/60",
                     )}
                   >
                     {Number(day.slice(8))}

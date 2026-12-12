@@ -557,7 +557,7 @@ function SectionHeading({ entry, count }: { entry: LabelEntry | null; count: num
       <span className="min-w-0 truncate tracking-normal normal-case">
         {entry ? entry.label.name : t("labels.none")}
       </span>
-      <span className="font-semibold tracking-normal text-faint">{count}</span>
+      <span className="font-semibold tracking-normal text-muted">{count}</span>
     </h2>
   );
 }

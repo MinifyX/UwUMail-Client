@@ -382,7 +382,7 @@ function MaskedList({ onDirty }: { onDirty: (dirty: boolean) => void }) {
             value,
             label: (
               <>
-                {t(`masked.filter.${value}`)} <span className="text-faint">{counts[value]}</span>
+                {t(`masked.filter.${value}`)} <span className="text-muted">{counts[value]}</span>
               </>
             ),
           }))}
