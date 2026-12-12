@@ -82,6 +82,7 @@ pub fn after_start(app: &mut App) -> tauri::Result<()> {
     crate::ios_refresh::register(app.handle());
     crate::ios_notifications::register(app.handle());
     disable_pinch_zoom(app);
+    paint_under_the_bars(app);
     Ok(())
 }
 
@@ -106,6 +107,28 @@ fn disable_pinch_zoom(app: &App) {
     });
     if let Err(error) = done {
         tracing::warn!("could not switch off pinch zoom: {error}");
+    }
+}
+
+/// The page's background reaches under the status bar and the home indicator, as before wry 0.57.
+/// The page stays inside the safe area (no `viewport-fit=cover`); WebKit paints the strips above
+/// and below it with the page's background only while the web view is opaque. wry 0.57 makes it
+/// see-through on the system background instead, which showed as a black (or white) bar at the
+/// top and the bottom.
+fn paint_under_the_bars(app: &App) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    let done = window.with_webview(|webview| {
+        let view = webview.inner().cast::<AnyObject>();
+        // SAFETY: `inner` is the window's live WKWebView and this runs on the main thread; it is
+        // checked for nil before the message goes to it.
+        unsafe {
+            if let Some(view) = view.as_ref() {
+                let _: () = msg_send![view, setOpaque: true];
+            }
+        }
+    });
+    if let Err(error) = done {
+        tracing::warn!("could not make the web view opaque: {error}");
     }
 }
 
