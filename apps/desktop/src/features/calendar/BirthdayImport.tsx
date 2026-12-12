@@ -255,7 +255,7 @@ function ImportBody({ accountId, onClose }: { accountId: string; onClose: () => 
                           include: event.target.checked,
                         })
                       }
-                      className="mt-0.5 size-4 accent-pink"
+                      className="mt-0.5 size-4"
                       aria-label={`${t("calendar.birthdays.include")}: ${candidate.title}`}
                     />
                     <span className="min-w-0 flex-1">

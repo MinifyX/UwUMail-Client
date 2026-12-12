@@ -373,7 +373,7 @@ export function ComposeAssistPanel({
                     type="checkbox"
                     checked={wantSubject}
                     onChange={(event) => setWantSubject(event.target.checked)}
-                    className="size-3.5 accent-pink"
+                    className="size-3.5"
                   />
                   {t("assist.compose.wantSubject")}
                 </label>

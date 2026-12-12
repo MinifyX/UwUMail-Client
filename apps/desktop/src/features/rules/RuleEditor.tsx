@@ -358,7 +358,7 @@ function ActionRow({
               type="checkbox"
               checked={action.keepCopy}
               onChange={(event) => onChange({ ...action, keepCopy: event.target.checked })}
-              className="size-4 accent-pink"
+              className="size-4"
             />
             {t("rules.keepCopy")}
           </label>

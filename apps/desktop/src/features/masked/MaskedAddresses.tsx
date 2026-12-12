@@ -405,7 +405,7 @@ function MaskedList({ onDirty }: { onDirty: (dirty: boolean) => void }) {
             }}
             placeholder={t("masked.search")}
             aria-label={t("masked.search")}
-            className="h-10 w-full rounded-full border border-transparent bg-canvas pr-10 pl-10 text-[13.5px] placeholder:text-muted focus:border-pink focus:bg-surface focus:shadow-focus focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="h-10 w-full rounded-full border border-transparent bg-canvas pr-10 pl-10 text-[13.5px] placeholder:text-muted focus:border-pink focus:bg-surface focus:shadow-focus focus:outline-none"
           />
           {search && (
             <IconButton

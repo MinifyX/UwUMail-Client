@@ -52,7 +52,7 @@ function ScopeChoice({ title, onCancel }: { title: string; onCancel: () => void 
               value={option}
               checked={scope === option}
               onChange={() => setScope(option)}
-              className="size-4 accent-pink"
+              className="size-4"
               autoFocus={option === "occurrence"}
             />
             {t(`calendar.deleteScope.${option}`)}

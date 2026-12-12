@@ -215,7 +215,7 @@ export function RemindersField({
               type="checkbox"
               checked={has(reminder)}
               onChange={(event) => toggle(reminder, event.target.checked)}
-              className="size-4 accent-pink"
+              className="size-4"
             />
             {reminderLabel(reminder, t)}
           </label>

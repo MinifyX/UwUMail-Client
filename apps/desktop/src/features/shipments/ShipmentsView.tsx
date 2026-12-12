@@ -547,7 +547,7 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
             <label className="mt-3 flex gap-2 text-reading">
               <input
                 type="checkbox"
-                className="mt-1 size-4 shrink-0 accent-pink"
+                className="mt-1 size-4 shrink-0"
                 checked={ignoreSenders}
                 onChange={(event) => setIgnoreSenders(event.target.checked)}
               />

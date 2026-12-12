@@ -263,7 +263,7 @@ function LinkQuestion({ check, onDone }: { check: LinkCheck; onDone: () => void 
             type="checkbox"
             checked={remember}
             onChange={(event) => setRemember(event.currentTarget.checked)}
-            className="size-4 shrink-0 accent-pink-solid"
+            className="size-4 shrink-0"
           />
           <span className="min-w-0 break-words">{t("link.remember", { domain: check.rememberable })}</span>
         </label>

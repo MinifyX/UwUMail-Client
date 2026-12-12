@@ -288,7 +288,7 @@ function Cropper({
           value={zoom}
           aria-label={t("picture.crop.zoom")}
           onChange={(event) => zoomTo(Number(event.target.value))}
-          className="min-w-0 flex-1 accent-pink"
+          className="min-w-0 flex-1"
         />
         <IconButton
           icon={ICONS.zoomIn}

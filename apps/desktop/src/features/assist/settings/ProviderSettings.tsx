@@ -575,7 +575,7 @@ function ProviderEditor({
                 type="checkbox"
                 checked={form.removeKey}
                 onChange={(event) => change({ removeKey: event.target.checked, apiKey: "" })}
-                className="size-3.5 accent-pink"
+                className="size-3.5"
               />
               {t("assist.providers.removeKey")}
             </label>

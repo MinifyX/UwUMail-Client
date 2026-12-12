@@ -47,7 +47,7 @@ export function PlanTab({ contact }: { contact: ContactRecord }) {
             type="checkbox"
             checked={entry.done}
             aria-label={t("prm.taskDone", { title: entry.title })}
-            className="size-5 accent-pink"
+            className="size-5"
             onChange={() => void saveEntry(entry, { ...entry, done: !entry.done })}
           />
         </span>
