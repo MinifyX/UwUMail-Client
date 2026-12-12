@@ -1,3 +1,5 @@
 # Made-up keys in tests, flagged in the commit that added them (the lines now carry gitleaks:allow).
 785c42c7f86462a5c97993be1816c94c7031ddb0:crates/uwumail-core/src/assist/local.rs:generic-api-key:600
 785c42c7f86462a5c97993be1816c94c7031ddb0:crates/uwumail-core/src/assist/local.rs:generic-api-key:607
+64f3f9950a452b39d0c406bb6c64cfd772256de1:apps/desktop/src-tauri/apple/NotificationService/Tests/main.swift:generic-api-key:14
+64f3f9950a452b39d0c406bb6c64cfd772256de1:apps/desktop/src-tauri/apple/NotificationService/Tests/main.swift:generic-api-key:15

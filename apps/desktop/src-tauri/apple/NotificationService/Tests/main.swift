@@ -1,7 +1,10 @@
 import Foundation
 let message = Data(base64url: "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN")!
-let key = Data(base64url: "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94")!
-let auth = Data(base64url: "BTBZMqHH6r4Tts7J_aSIgg")!
+// RFC 8291's example keys, not secrets.
+let rfcKey = "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94"  // gitleaks:allow
+let rfcAuth = "BTBZMqHH6r4Tts7J_aSIgg"  // gitleaks:allow
+let key = Data(base64url: rfcKey)!
+let auth = Data(base64url: rfcAuth)!
 let plain = try WebPush.decrypt(message, privateKey: key, auth: auth)
 precondition(String(decoding: plain, as: UTF8.self) == "When I grow up, I want to be a watermelon")
 var wrong = auth; wrong[0] ^= 1
@@ -11,8 +14,8 @@ let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().u
 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 let other = Data(repeating: 7, count: 32).base64EncodedString()
 let json = """
-{"accounts":{"a":{"name":"x@example.org","key":"\(other)","auth":"BTBZMqHH6r4Tts7J_aSIgg"},
- "b":{"name":"me@example.org","key":"q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94","auth":"BTBZMqHH6r4Tts7J_aSIgg"}}}
+{"accounts":{"a":{"name":"x@example.org","key":"\(other)","auth":"\(rfcAuth)"},
+ "b":{"name":"me@example.org","key":"\(rfcKey)","auth":"\(rfcAuth)"}}}
 """
 try Data(json.utf8).write(to: dir.appendingPathComponent("push.json"))
 let store = PushStore.load(from: dir)!
