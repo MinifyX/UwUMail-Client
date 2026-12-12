@@ -1959,6 +1959,10 @@ impl Inner {
         self.emit(EngineEvent::AccountStatus { account_id: account_id.to_string(), status });
     }
 
+    fn status(&self, account_id: &str) -> Option<AccountStatus> {
+        self.accounts.lock().unwrap().get(account_id).map(|runtime| runtime.status.clone())
+    }
+
     fn wake(&self, account_id: &str) {
         if let Some(runtime) = self.accounts.lock().unwrap().get(account_id) {
             runtime.wake.notify_one();
@@ -2463,6 +2467,11 @@ impl Inner {
     }
 }
 
+/// Wait before retry number `failures` (from 1): 10 s, doubling, at most 5 min.
+fn retry_delay(failures: u32) -> Duration {
+    Duration::from_secs((5u64 << failures.min(6)).min(300))
+}
+
 async fn sync_loop(inner: Arc<Inner>, account_id: String, wake: Arc<Notify>) {
     let mut failures: u32 = 0;
     loop {
@@ -2471,6 +2480,10 @@ async fn sync_loop(inner: Arc<Inner>, account_id: String, wake: Arc<Notify>) {
             Err(error) => {
                 if inner.store.account(&account_id).is_err() {
                     return;
+                }
+                // A dropped connection after a finished sync is a fresh outage: retry soon again.
+                if inner.status(&account_id) == Some(AccountStatus::Idle) {
+                    failures = 0;
                 }
                 failures = failures.saturating_add(1);
                 tracing::warn!("Sync of {account_id} failed: {error}");
@@ -2481,7 +2494,7 @@ async fn sync_loop(inner: Arc<Inner>, account_id: String, wake: Arc<Notify>) {
                     _ => AccountStatus::Error { message: error.message.clone() },
                 };
                 inner.set_status(&account_id, status);
-                let delay = Duration::from_secs((5u64 << failures.min(6)).min(300));
+                let delay = retry_delay(failures);
                 tokio::select! {
                     _ = tokio::time::sleep(delay) => {}
                     _ = wake.notified() => {}
@@ -2738,6 +2751,12 @@ fn reread_tnef() -> &'static Mutex<HashSet<String>> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn retry_delay_doubles_from_ten_seconds_up_to_five_minutes() {
+        let secs: Vec<u64> = (1..=8).map(|n| retry_delay(n).as_secs()).collect();
+        assert_eq!(secs, [10, 20, 40, 80, 160, 300, 300, 300]);
+    }
 
     #[test]
     fn unsubscribing_by_mail_takes_one_address_and_a_subject() {

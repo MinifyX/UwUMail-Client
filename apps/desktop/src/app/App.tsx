@@ -20,6 +20,7 @@ import { useMobileBridge } from "@/features/mobile/useMobileBridge";
 import { UpdateHint } from "@/features/updates/UpdateHint";
 import { i18n, resolveLanguage } from "@/i18n";
 import { useUpdateSettings } from "@/lib/queries";
+import { useReconnectWhenBack } from "@/lib/reconnect";
 import { useApplyTheme } from "@/lib/theme";
 import { useSettings } from "@/state/settings";
 
@@ -31,6 +32,7 @@ export function App() {
   useMobileBridge();
   useUpdateSettings();
   useMacLifecycle();
+  useReconnectWhenBack();
   // Before the first account; MailShell fills the menu bar with the mail's commands afterwards.
   useMacMenu(null, !onboarded);
 

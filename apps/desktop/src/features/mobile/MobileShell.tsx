@@ -60,9 +60,10 @@ function AccountButton({ onClick }: { onClick: () => void }) {
       aria-label={t("nav.accounts")}
       platform={platform}
       onClick={onClick}
-      className="overflow-hidden p-0!"
+      // Fixed 44-px circle: without an icon NavButton sets data-label (width: auto), which shrank it to a tall capsule.
+      className="size-11! overflow-hidden p-0!"
     >
-      {first ? <Avatar address={{ name: first.displayName || first.name, email: first.email }} size="sm" /> : undefined}
+      {first ? <Avatar address={{ name: first.displayName || first.name, email: first.email }} size="md" /> : undefined}
     </NavButton>
   );
 }
