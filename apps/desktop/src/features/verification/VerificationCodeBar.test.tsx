@@ -63,6 +63,16 @@ describe("VerificationCodeBar", () => {
     expect(screen.getAllByRole("listitem")[1]!.className).toContain("border-dashed");
   });
 
+  it("shows a code read from DKIM-signed mail as an autofill code", () => {
+    const signed = code({ id: "vc-3", source: "heuristic", autofill: true });
+    render(<VerificationCodeBar codes={[signed]} />);
+    expect(screen.queryByText("No autofill")).toBeNull();
+    expect(screen.getByRole("listitem").className).not.toContain("border-dashed");
+    cleanup();
+    render(<ReaderCodeHint code={signed} />);
+    expect(screen.getByText(/sender verified by DKIM/)).toBeTruthy();
+  });
+
   it("offers to open a sign-in link instead of copying it", () => {
     const link = code({ kind: "link", code: undefined, url: "https://forum.example.net/login", autofill: false });
     render(<VerificationCodeBar codes={[link]} />);

@@ -179,8 +179,9 @@ fn parse_at(value: &Value, received: Option<DateTime<Utc>>, now: DateTime<Utc>) 
         origin,
         purpose,
         heuristic,
-        // Autofill only for a code the sender declared and DMARC confirmed (the server says so).
-        autofill: value.get("autofill").and_then(Value::as_bool) == Some(true) && !heuristic,
+        // Autofill only where the server says so: a declared code, or a guess from mail the From
+        // domain's own DKIM signature vouches for (UwUMail-Server docs/verification-codes.md).
+        autofill: value.get("autofill").and_then(Value::as_bool) == Some(true),
         expires_at,
     })
 }
@@ -270,9 +271,12 @@ mod tests {
         let code = parse(&value("https://login.shop.example/confirm?t=1"), None).unwrap();
         assert_eq!(code.url.as_deref(), Some("https://login.shop.example/confirm?t=1"));
         assert_eq!(code.code, None);
-        // A guess is never offered for autofill, whatever the server says.
+        // A guess the server vouches for (DKIM of the From domain) is offered for autofill.
         assert!(code.heuristic);
-        assert!(!code.autofill);
+        assert!(code.autofill);
+        let mut unsigned = value("https://login.shop.example/confirm?t=1");
+        unsigned["autofill"] = false.into();
+        assert!(!parse(&unsigned, None).unwrap().autofill, "SPF alone: shown, not filled in");
         assert!(parse(&value("https://shop.example/"), None).is_some());
         for refused in [
             "http://shop.example/confirm",
