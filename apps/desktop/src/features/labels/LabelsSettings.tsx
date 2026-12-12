@@ -107,10 +107,10 @@ function LabelLog() {
                     <span className="text-[11px] font-bold tracking-wide text-muted uppercase">
                       {t(`labels.source.${source}`)}
                     </span>
-                    {entry.undone && <span className="text-[11px] text-faint">{t("labels.log.undone")}</span>}
+                    {entry.undone && <span className="text-[11px] text-muted">{t("labels.log.undone")}</span>}
                   </p>
                   <p className="text-[12.5px] break-words">{labelReason(entry, t)}</p>
-                  <p className="text-[11px] text-faint">
+                  <p className="text-[11px] text-muted">
                     {[
                       entry.providerName &&
                         (entry.model ? `${entry.providerName} · ${entry.model}` : entry.providerName),

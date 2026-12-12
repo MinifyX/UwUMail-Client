@@ -265,7 +265,7 @@ function BackupRow({
         type="checkbox"
         checked={checked}
         onChange={(event) => onToggle(event.target.checked)}
-        className="mt-1 size-4 accent-pink"
+        className="mt-1 size-4"
       />
       <label htmlFor={inputId} className="min-w-0 flex-1">
         <span className="block font-semibold break-words">{mail.subject || t("backups.noSubject")}</span>

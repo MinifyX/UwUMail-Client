@@ -130,7 +130,9 @@ function DesktopNews() {
             backClassName="lg:hidden"
           />
         ) : (
-          <EmptyState art={<NyuScene name="pick" />} title={t("news.pick")} />
+          <div className="grid h-full place-items-center">
+            <EmptyState art={<NyuScene name="pick" />} title={t("news.pick")} />
+          </div>
         )}
       </section>
     </div>

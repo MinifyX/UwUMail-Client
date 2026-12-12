@@ -183,7 +183,7 @@ export function LabelSuggestCard({ message }: { message: Message }) {
                         checked={checked}
                         disabled={!entry || busy !== null}
                         onChange={(event) => setChoice({ ...choice, [verdict.labelId]: event.target.checked })}
-                        className="mt-0.5 size-4 shrink-0 accent-pink"
+                        className="mt-0.5 size-4 shrink-0"
                       />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="flex flex-wrap items-center gap-1.5">
@@ -201,7 +201,7 @@ export function LabelSuggestCard({ message }: { message: Message }) {
                           >
                             {verdict.fits ? t("assist.labelAgain.fits") : t("assist.labelAgain.fitsNot")}
                           </span>
-                          {on && <span className="text-[11px] text-faint">{t("assist.labelAgain.isSet")}</span>}
+                          {on && <span className="text-[11px] text-muted">{t("assist.labelAgain.isSet")}</span>}
                           {entry && checked !== on && (
                             <span className="text-[11px] font-semibold text-pink-ink">
                               {checked ? t("assist.labelAgain.willAdd") : t("assist.labelAgain.willRemove")}

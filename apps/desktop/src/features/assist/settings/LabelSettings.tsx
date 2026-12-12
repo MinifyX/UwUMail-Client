@@ -1,5 +1,17 @@
 import clsx from "clsx";
-import { Button, Field, Icon, IconButton, ICONS, Select, Spinner, Switch, TextInput, Toggle } from "@uwusuite/design";
+import {
+  Button,
+  Field,
+  Icon,
+  IconButton,
+  ICONS,
+  Select,
+  Spinner,
+  Switch,
+  TextArea,
+  TextInput,
+  Toggle,
+} from "@uwusuite/design";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AssistError, backend } from "@/backend/backend";
 import { confirmAiDestination, withAiConsent } from "../consent";
@@ -530,13 +542,13 @@ function LabelEditor({
           error={problemText("description")}
         >
           {(id) => (
-            <textarea
+            <TextArea
               id={id}
               rows={2}
               value={form.description}
               placeholder={t("assist.labels.descriptionPlaceholder")}
               onChange={(event) => change({ description: event.target.value })}
-              className="w-full resize-y rounded-control border border-line bg-surface px-3.5 py-2.5 text-sm placeholder:text-faint focus:border-pink focus:shadow-focus focus:outline-none"
+              className="resize-y"
             />
           )}
         </Field>
@@ -631,7 +643,7 @@ function LabelAutomatic({ label }: { label: AssistLabel }) {
   // A base label shows its own switch; an own one says it here.
   if (!label.auto && !label.base) {
     return (
-      <p className="mt-0.5 text-[11.5px] break-words text-faint">
+      <p className="mt-0.5 text-[11.5px] break-words text-muted">
         {[count, t("labels.base.autoOff")].filter(Boolean).join(" · ")}
       </p>
     );
@@ -649,7 +661,7 @@ function LabelAutomatic({ label }: { label: AssistLabel }) {
         : t("labels.settings.classifierLearning", { count: label.examples, needed: CLASSIFIER_MIN })),
   ].filter(Boolean);
   if (parts.length === 0 && !count) return null;
-  return <p className="mt-0.5 text-[11.5px] break-words text-faint">{[count, ...parts].filter(Boolean).join(" · ")}</p>;
+  return <p className="mt-0.5 text-[11.5px] break-words text-muted">{[count, ...parts].filter(Boolean).join(" · ")}</p>;
 }
 
 /** Examples the classifier needs before it puts a label on (docs/labels.md of UwUMail Server). */

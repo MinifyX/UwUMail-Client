@@ -18,11 +18,7 @@ export function PrmFilters() {
     set({ tags: tags.includes(tag) ? tags.filter((other) => other !== tag) : [...tags, tag] });
 
   return (
-    <div
-      className="-mx-4 flex [scrollbar-width:none] items-center gap-1.5 overflow-x-auto px-4 pb-0.5"
-      role="group"
-      aria-label={t("prm.filters")}
-    >
+    <div className="uwu-scroller -mx-4 items-center gap-1.5 px-4 pb-0.5" role="group" aria-label={t("prm.filters")}>
       <Pill active={onlyFavorites} onClick={() => set({ onlyFavorites: !onlyFavorites })} className="shrink-0">
         <Icon icon={ICONS.favorite} size="xs" />
         {t("prm.onlyFavorites")}

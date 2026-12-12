@@ -83,7 +83,7 @@ export function EntryRow({
 /** A fold for what is done: settled debts, finished tasks. */
 export function Collapsed({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <details className="group">
+    <details className="uwu-disclosure group">
       <summary className="flex min-h-11 cursor-pointer items-center rounded-2xl px-3 text-meta font-semibold text-muted hover:bg-canvas">
         {label}
       </summary>

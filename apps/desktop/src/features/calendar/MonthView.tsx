@@ -96,7 +96,7 @@ export function MonthView({ weeks, month, occurrences, calendars }: MonthViewPro
                       day === today
                         ? "bg-pink-solid text-on-pink"
                         : outside
-                          ? "text-faint hover:bg-pink-tint/60"
+                          ? "text-muted hover:bg-pink-tint/60"
                           : "text-ink hover:bg-pink-tint/60",
                     )}
                   >

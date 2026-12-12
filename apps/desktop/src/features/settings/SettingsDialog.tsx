@@ -842,7 +842,8 @@ export function SettingsDialog() {
   return (
     <>
       <Dialog open={section !== null} onClose={requestClose} title={t("settings.title")} width="lg">
-        <div className="flex min-h-[460px] flex-col gap-2 px-4 pb-5 sm:flex-row sm:gap-6 sm:px-6">
+        {/* Fixed height with its own scroll area: the navigation stays put and the window does not jump. */}
+        <div className="flex min-h-[460px] flex-col gap-2 px-4 pb-5 sm:h-[min(640px,calc(100svh-140px))] sm:flex-row sm:gap-6 sm:px-6">
           <nav className="flex shrink-0 gap-1 overflow-x-auto sm:w-48 sm:flex-col" aria-label={t("settings.title")}>
             {sections.map(({ id, icon: Glyph }) => (
               <button
@@ -860,7 +861,10 @@ export function SettingsDialog() {
               </button>
             ))}
           </nav>
-          <div className="min-w-0 flex-1">{section && <SettingsSectionBody section={section} />}</div>
+          {/* key: a new section starts at the top. */}
+          <div key={section} className="min-w-0 flex-1 sm:-m-1 sm:-mr-6 sm:overflow-y-auto sm:p-1 sm:pr-6">
+            {section && <SettingsSectionBody section={section} />}
+          </div>
         </div>
       </Dialog>
       <ConfirmDiscardDialog open={pending !== null} onKeepEditing={() => setPending(null)} onDiscard={discard} />

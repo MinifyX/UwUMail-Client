@@ -314,7 +314,7 @@ function DomainCard({ domain, summary }: { domain: DomainReport; summary: Domain
       )}
 
       <details className="group border-t border-hairline pt-3" open={attention}>
-        <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg text-meta font-semibold text-muted select-none hover:text-ink focus-visible:shadow-focus focus-visible:outline-none">
+        <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg text-meta font-semibold text-muted select-none hover:text-ink focus-visible:shadow-focus focus-visible:outline-none [&::-webkit-details-marker]:hidden">
           <Icon icon={ICONS.next} size="sm" className="shrink-0 transition-transform group-open:rotate-90" />
           {t("reports.details", { count: domain.sources.length })}
         </summary>

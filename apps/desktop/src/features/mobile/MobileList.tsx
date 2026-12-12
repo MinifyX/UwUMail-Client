@@ -253,7 +253,12 @@ export function MobileList({
       platform={platform}
       className="uwu-push-in"
     >
-      <div className="sticky top-0 z-10 flex flex-col gap-2.5 bg-[inherit] px-3 pb-2">
+      <div
+        className={clsx(
+          "sticky top-0 z-10 flex flex-col gap-2.5 px-3 pb-2",
+          platform === "android" ? "bg-[var(--uwu-m3-surface)]" : "bg-canvas",
+        )}
+      >
         {selecting && (
           <div className="flex h-12 items-center gap-1 rounded-2xl bg-pink-tint px-1 text-pink-ink">
             <IconButton icon={ICONS.close} label={t("mobile.selection.clear")} onClick={() => setSelected(new Set())} />
@@ -272,13 +277,17 @@ export function MobileList({
           </div>
         )}
 
-        <div className="-mx-3 flex [scrollbar-width:none] gap-2 overflow-x-auto px-3 pb-0.5" role="toolbar">
+        <div className="uwu-scroller -mx-3 gap-2 px-3 pb-0.5" role="toolbar">
           {FILTERS.map((item) => (
             <Pill key={item} active={filter === item} onClick={() => setFilter(item)}>
               {t(`filter.${item}`)}
             </Pill>
           ))}
         </div>
+      </div>
+
+      {/* Banners scroll with the list; only the chips stay pinned. */}
+      <div className="flex flex-col gap-2.5 px-3 empty:hidden">
         <ApprovalsBanner className="mt-2" />
         <ReportsBanner className="mt-2" />
         <VacationBanner className="mt-2" />

@@ -294,8 +294,9 @@ function ServerDomain({
   return (
     <DomainEditor overview={server.overview} domain={domain} onSave={save}>
       {addresses.length > 0 && (
-        <details className="rounded-2xl border border-hairline px-3 py-1.5" open={exceptions > 0}>
-          <summary className="cursor-pointer py-1 text-[13.5px] font-semibold">
+        <details className="group rounded-2xl border border-hairline px-3 py-1.5" open={exceptions > 0}>
+          <summary className="flex cursor-pointer list-none items-center gap-2 py-1 text-[13.5px] font-semibold [&::-webkit-details-marker]:hidden">
+            <Icon icon={ICONS.next} size="sm" className="shrink-0 transition-transform group-open:rotate-90" />
             {t("settings.signatureExceptions", { count: exceptions })}
           </summary>
           <ul className="flex flex-col divide-y divide-hairline">
@@ -415,8 +416,9 @@ function DeviceDomain({
   return (
     <DomainEditor overview={overview} domain={domain} maxBytes={DEVICE_MAX_BYTES} onSave={save}>
       {addresses.length > 0 && (
-        <details className="rounded-2xl border border-hairline px-3 py-1.5" open={exceptions > 0}>
-          <summary className="cursor-pointer py-1 text-[13.5px] font-semibold">
+        <details className="group rounded-2xl border border-hairline px-3 py-1.5" open={exceptions > 0}>
+          <summary className="flex cursor-pointer list-none items-center gap-2 py-1 text-[13.5px] font-semibold [&::-webkit-details-marker]:hidden">
+            <Icon icon={ICONS.next} size="sm" className="shrink-0 transition-transform group-open:rotate-90" />
             {t("settings.signatureExceptions", { count: exceptions })}
           </summary>
           <div className="flex flex-col gap-2 py-2">

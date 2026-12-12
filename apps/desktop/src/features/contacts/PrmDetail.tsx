@@ -94,22 +94,20 @@ export function PrmDetail({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 sm:px-8">
         <PrmHeader contact={contact} />
         <div className="mx-auto flex max-w-[640px] flex-col gap-4">
-          <div className="-mx-4 [scrollbar-width:none] overflow-x-auto px-4">
-            <Tabs
-              label={t("prm.tabs")}
-              idPrefix={tabsId}
-              variant={phone ? "segmented" : "line"}
-              // The design's segmented tabs are 32 px; touch needs 44.
-              className={phone ? "[&_[role=tab]]:min-h-11" : undefined}
-              value={tab}
-              onChange={setTab}
-              tabs={[
-                { id: "overview", label: t("prm.tab.overview") },
-                { id: "history", label: t("prm.tab.history") },
-                { id: "plan", label: t("prm.tab.plan") },
-              ]}
-            />
-          </div>
+          <Tabs
+            label={t("prm.tabs")}
+            idPrefix={tabsId}
+            variant={phone ? "segmented" : "line"}
+            // The design's segmented tabs are 32 px; touch needs 44.
+            className={phone ? "[&_[role=tab]]:min-h-11" : undefined}
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { id: "overview", label: t("prm.tab.overview") },
+              { id: "history", label: t("prm.tab.history") },
+              { id: "plan", label: t("prm.tab.plan") },
+            ]}
+          />
           <TabPanel idPrefix={tabsId} tab={tab}>
             {tab === "overview" && <OverviewTab contact={contact} />}
             {tab === "history" && <HistoryTab contact={contact} />}

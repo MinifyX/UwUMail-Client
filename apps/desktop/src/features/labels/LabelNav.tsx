@@ -139,7 +139,7 @@ export function LabelNav() {
           scopes.map((scope) => (
             <div key={scope} className="flex flex-col gap-0.5">
               {scopes.length > 1 && (
-                <p className="truncate px-3 pt-1 text-[11.5px] font-semibold text-faint">{placeName(scope)}</p>
+                <p className="truncate px-3 pt-1 text-[11.5px] font-semibold text-muted">{placeName(scope)}</p>
               )}
               <ul
                 aria-label={scopes.length > 1 ? `${t("labels.title")}: ${placeName(scope)}` : t("labels.title")}

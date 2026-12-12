@@ -1,10 +1,10 @@
 import clsx from "clsx";
-import { Button, Icon, IconButton, ICONS, Segmented } from "@uwusuite/design";
+import { Button, Fab, IconButton, ICONS, Segmented } from "@uwusuite/design";
 import { useMemo } from "react";
 import { useT } from "@/i18n";
 import { useBackLayer } from "@/lib/backStack";
 import { monthWeeks } from "@/lib/calendarDates";
-import { useIsPhone, useMediaQuery } from "@/lib/device";
+import { isAndroid, useIsPhone, useMediaQuery } from "@/lib/device";
 import { useHotkeys, type HotkeyMap } from "@/lib/hotkeys";
 import { useUi } from "@/state/ui";
 import { useContactsAvailable } from "../contacts/useContactsData";
@@ -210,13 +210,7 @@ function PhoneCalendar() {
     <div className="relative flex h-full flex-col overflow-hidden bg-surface">
       <header className="flex h-14 shrink-0 items-center gap-1 px-2">
         <PickerButton label={t("calendar.menu")} onClick={() => setDrawerOpen(true)} />
-        {view === "day" && (
-          <IconButton icon={ICONS.previous} label={t("calendar.previous.day")} onClick={() => step(-1)} />
-        )}
-        <h1 className="min-w-0 flex-1 truncate px-1 text-[18px] leading-tight font-extrabold">
-          {view === "day" ? formatDayLong(date) : formatMonthTitle(date)}
-        </h1>
-        {view === "day" && <IconButton icon={ICONS.next} label={t("calendar.next.day")} onClick={() => step(1)} />}
+        <span className="flex-1" />
         <Button size="sm" variant="ghost" onClick={goToday}>
           {t("calendar.today")}
         </Button>
@@ -226,16 +220,33 @@ function PhoneCalendar() {
           onClick={() => setView(view === "day" ? "agenda" : "day")}
           active={view === "day"}
         />
+        {/* iPhone: new events start top right; Android has the FAB. */}
+        {!isAndroid && <IconButton icon={ICONS.add} label={t("calendar.newEvent")} onClick={startNewEvent} />}
       </header>
+      {/* The title gets its own line, so a long day name never shrinks to "Sa…". */}
+      <div className="flex shrink-0 items-center gap-1 px-2 pb-1">
+        {view === "day" && (
+          <IconButton icon={ICONS.previous} label={t("calendar.previous.day")} onClick={() => step(-1)} />
+        )}
+        <h1
+          className={clsx(
+            "min-w-0 flex-1 truncate px-2 text-[20px] leading-tight font-extrabold",
+            view === "day" && "text-center",
+          )}
+        >
+          {view === "day" ? formatDayLong(date) : formatMonthTitle(date)}
+        </h1>
+        {view === "day" && <IconButton icon={ICONS.next} label={t("calendar.next.day")} onClick={() => step(1)} />}
+      </div>
       <CalendarBody view={view} />
-      <button
-        type="button"
-        onClick={startNewEvent}
-        aria-label={t("calendar.newEvent")}
-        className="fixed right-4 bottom-[calc(var(--uwu-safe-bottom,0px)+96px)] z-20 grid size-14 place-items-center rounded-2xl bg-pink-solid text-on-pink shadow-primary active:scale-95"
-      >
-        <Icon icon={ICONS.add} size="xl" />
-      </button>
+      {isAndroid && (
+        <Fab
+          icon={ICONS.add}
+          label={t("calendar.newEvent")}
+          className="fixed right-4 bottom-[calc(var(--uwu-safe-bottom,0px)+96px)] z-20"
+          onClick={startNewEvent}
+        />
+      )}
       <PickerSheet open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t("calendar.menu")}>
         <CalendarSidebar inSheet className="h-auto px-2 pt-0" onNavigate={() => setDrawerOpen(false)} />
       </PickerSheet>

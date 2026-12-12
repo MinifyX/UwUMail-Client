@@ -330,7 +330,7 @@ function ForeignScript({
         autoCorrect="off"
         aria-label={t("rules.scriptLabel")}
         rows={14}
-        className="w-full resize-y rounded-control border border-line bg-surface px-3.5 py-3 font-mono text-[12.5px] leading-relaxed text-ink focus:border-pink focus:shadow-focus focus:outline-none"
+        className="w-full resize-y rounded-control border border-control bg-surface px-3.5 py-3 font-mono text-[12.5px] leading-relaxed text-ink focus:border-pink focus:shadow-focus focus:outline-none"
       />
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" busy={busy} disabled={draft === text} onClick={() => void onSaveText(draft)}>

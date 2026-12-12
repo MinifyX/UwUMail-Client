@@ -54,7 +54,7 @@ export function SectionRail({ className }: { className?: string }) {
         // A group is a view of the mail, but its own icon is the one that lights up.
         const active = section === id && !(id === "mail" && activeGroup);
         return (
-          <Tooltip key={id} content={label}>
+          <Tooltip key={id} content={label} side="right" wrapsControl>
             <button
               type="button"
               aria-label={label}
@@ -79,7 +79,7 @@ export function SectionRail({ className }: { className?: string }) {
         const active = activeGroup === group.id;
         const label = group.unread > 0 ? `${group.name} (${group.unread})` : group.name;
         return (
-          <Tooltip key={group.id} content={label}>
+          <Tooltip key={group.id} content={label} side="right" wrapsControl>
             <button
               type="button"
               aria-label={label}
@@ -125,7 +125,7 @@ export function SectionRail({ className }: { className?: string }) {
         const active = section === "mail" && view.kind === "folder" && view.accountId === account.id;
         const label = accountLabel(account);
         return (
-          <Tooltip key={account.id} content={label}>
+          <Tooltip key={account.id} content={label} side="right" wrapsControl>
             <button
               type="button"
               aria-label={label}

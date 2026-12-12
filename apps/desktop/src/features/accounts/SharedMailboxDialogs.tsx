@@ -183,7 +183,7 @@ function RemoveQuestion({ account, onDone }: { account: Account; onDone: () => v
             type="checkbox"
             checked={withShared}
             onChange={(event) => setWithShared(event.target.checked)}
-            className="size-4 accent-pink"
+            className="size-4"
           />
           <span>{t("shared.removeWithShared", { count: keepable.length })}</span>
         </label>

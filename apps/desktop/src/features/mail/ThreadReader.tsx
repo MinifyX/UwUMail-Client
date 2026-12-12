@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Button, EmptyState, IconButton, ICONS } from "@uwusuite/design";
+import { Button, EmptyState, IconButton, ICONS, Menu } from "@uwusuite/design";
 import { useEffect, useMemo, useState } from "react";
 import type { Message } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
@@ -122,7 +122,8 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
       className={clsx("flex h-full min-w-0 flex-col bg-canvas", className)}
       aria-label={data.thread.subject}
     >
-      <header className="flex flex-wrap items-center gap-1 border-b border-hairline bg-surface px-3 py-2">
+      {/* One row: narrow panes drop the button labels, then move rare actions into "More". */}
+      <header className="@container flex items-center gap-1 border-b border-hairline bg-surface px-3 py-2">
         {variant === "simple" && (
           <IconButton icon={ICONS.back} label={t("reader.back")} onClick={() => selectThread(null)} className="mr-1" />
         )}
@@ -142,15 +143,17 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
           title={t("reader.replyAll")}
           onClick={() => openCompose({ mode: "replyAll", source: latest })}
         >
-          {t("reader.replyAllShort")}
+          <span className="@max-3xl:hidden">{t("reader.replyAllShort")}</span>
         </Button>
         <Button
           size="sm"
           variant="ghost"
           icon={ICONS.forward}
+          aria-label={t("reader.forward")}
+          title={t("reader.forward")}
           onClick={() => openCompose({ mode: "forward", source: latest })}
         >
-          {t("reader.forward")}
+          <span className="@max-3xl:hidden">{t("reader.forward")}</span>
         </Button>
         <span className="mx-1.5 h-5 w-px bg-line" aria-hidden />
         {!readOnly && (
@@ -173,18 +176,21 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
             <IconButton
               icon={ICONS.reminder}
               label={t("snooze.action")}
+              className="@max-3xl:hidden"
               onClick={() => requestSnooze(all, () => selectThread(null))}
             />
             {snoozed && (
               <IconButton
                 icon={ICONS.inbox}
                 label={t("snooze.unsnooze")}
+                className="@max-3xl:hidden"
                 onClick={() => void unsnooze(all, [data.thread.id]).then(() => selectThread(null))}
               />
             )}
             <IconButton
               icon={inJunk ? ICONS.notSpam : ICONS.spam}
               label={inJunk ? t("reader.notSpam") : t("reader.spam")}
+              className="@max-3xl:hidden"
               onClick={() => void actions.spam(ids, !inJunk).then(() => selectThread(null))}
             />
             <IconButton
@@ -196,7 +202,48 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
             <IconButton
               icon={ICONS.unread}
               label={t("reader.markUnread")}
+              className="@max-3xl:hidden"
               onClick={() => void actions.setFlags([latest.id], { seen: false }).then(() => selectThread(null))}
+            />
+            <Menu
+              align="end"
+              className="@3xl:hidden"
+              items={[
+                {
+                  label: t("snooze.action"),
+                  icon: ICONS.reminder,
+                  onSelect: () => requestSnooze(all, () => selectThread(null)),
+                },
+                ...(snoozed
+                  ? [
+                      {
+                        label: t("snooze.unsnooze"),
+                        icon: ICONS.inbox,
+                        onSelect: () => void unsnooze(all, [data.thread.id]).then(() => selectThread(null)),
+                      },
+                    ]
+                  : []),
+                {
+                  label: inJunk ? t("reader.notSpam") : t("reader.spam"),
+                  icon: inJunk ? ICONS.notSpam : ICONS.spam,
+                  onSelect: () => void actions.spam(ids, !inJunk).then(() => selectThread(null)),
+                },
+                {
+                  label: t("reader.markUnread"),
+                  icon: ICONS.unread,
+                  onSelect: () => void actions.setFlags([latest.id], { seen: false }).then(() => selectThread(null)),
+                },
+              ]}
+              trigger={(menu) => (
+                <IconButton
+                  icon={ICONS.more}
+                  label={t("reader.more")}
+                  onClick={menu.toggle}
+                  aria-haspopup={menu["aria-haspopup"]}
+                  aria-expanded={menu["aria-expanded"]}
+                  aria-controls={menu["aria-controls"]}
+                />
+              )}
             />
           </>
         )}
