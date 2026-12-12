@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addressRows, fullAddress } from "./addresses";
+import type { Account, Address, Message } from "@/backend/types";
+import { addressRows, fullAddress, notDirectNote } from "./addresses";
 
 const leni = { name: "Leni Wanders", email: "leni@wanders.example" };
 const mia = { name: "Mia", email: "mia@mood.example" };
@@ -37,5 +38,28 @@ describe("fullAddress", () => {
     expect(fullAddress({ name: `Bank${rlo}gnp.exe`, email: "x@evil.example" })).toBe(
       "Bank<U+202E>gnp.exe <x@evil.example>",
     );
+  });
+});
+
+describe("notDirectNote", () => {
+  const own = { email: "mini@jjk.example" } as Account;
+  const shared = { email: "it@jjk.example", parentId: "a1" } as Account;
+  const accounts = [own, shared];
+  const flags = { draft: false } as Message["flags"];
+  const mail = (to: Address[], cc: Address[] = []) => ({ from: leni, to, cc, flags });
+
+  it("is quiet when an own address is in To or Cc", () => {
+    expect(notDirectNote(mail([{ email: "MINI@jjk.example" }]), accounts)).toBeNull();
+    expect(notDirectNote(mail([shared], [own]), accounts)).toBeNull();
+  });
+
+  it("names a shared mailbox, and otherwise a list, alias or Bcc", () => {
+    expect(notDirectNote(mail([shared]), accounts)).toBe("viaShared");
+    expect(notDirectNote(mail([mia]), accounts)).toBe("notDirect");
+  });
+
+  it("says nothing about own mail or drafts", () => {
+    expect(notDirectNote({ ...mail([mia]), from: own }, accounts)).toBeNull();
+    expect(notDirectNote({ ...mail([mia]), flags: { draft: true } as Message["flags"] }, accounts)).toBeNull();
   });
 });
