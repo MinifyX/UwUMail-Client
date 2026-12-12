@@ -62,7 +62,8 @@ UwUMail connects to:
   server for your device: neither the relay nor Apple can read them. The relay sees the push token, your mail
   server's address and when a notification goes out; it keeps none of it and logs no tokens or addresses.
   Your device decrypts the notification itself and shows which account has new mail and, as your notification
-  settings allow, a sign-in code, the name of a news source or what an AI assistant asks you to approve. For these
+  settings allow, sender and subject of the new mail, a sign-in code, the name of a news source or what an AI
+  assistant asks you to approve. For these
   accounts UwUMail shows no notifications of its own, so nothing comes twice.
 - **AI cost estimates**, only when an AI provider is set up and costs are shown: public price lists
   (LiteLLM's list on GitHub, OpenRouter's model list) and the European Central Bank's exchange rates. No personal
@@ -205,7 +206,8 @@ UwUMail verbindet sich mit:
   Gerät verschlüsselt: Weder das Relay noch Apple kann sie lesen. Das Relay sieht das Push-Token, die Adresse
   deines Mailservers und wann eine Mitteilung rausgeht; es speichert nichts davon und protokolliert weder Tokens
   noch Adressen. Dein Gerät entschlüsselt die Mitteilung selbst und zeigt, welches Konto neue Mail hat und, soweit
-  deine Mitteilungseinstellungen es erlauben, einen Anmeldecode, den Namen einer Nachrichtenquelle oder was ein
+  deine Mitteilungseinstellungen es erlauben, Absender und Betreff der neuen Mail, einen Anmeldecode, den Namen
+  einer Nachrichtenquelle oder was ein
   KI-Assistent freigegeben haben möchte. Für diese Konten zeigt UwUMail keine eigenen Mitteilungen, damit nichts
   doppelt kommt.
 - **KI-Kostenschätzungen**, nur wenn ein KI-Anbieter eingerichtet ist und Kosten angezeigt werden: öffentliche

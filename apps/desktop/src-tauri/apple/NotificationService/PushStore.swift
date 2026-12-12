@@ -39,6 +39,8 @@ struct PushStore {
     struct Shown: Equatable {
         var key: String
         var argument: String?
+        /// Who wrote it, in place of the account's name, which then goes below.
+        var title: String?
         /// No sound and no lighting up: a muted account, quiet hours, news switched off.
         var quiet = false
         /// A verification for the app to answer.
@@ -115,6 +117,19 @@ struct PushStore {
         case "NewsNotification":
             let source = content(message["title"])
             return Shown(key: source == nil ? "PUSH_NEWS" : "PUSH_NEWS_FROM", argument: source, quiet: quiet || !prefs.news)
+        case "EmailPreview":
+            // Sender and subject of the newest new mail (UwUMail-Server docs/jmap-push.md).
+            let from = message["from"] as? [String: Any]
+            guard let sender = content(from?["name"]) ?? content(from?["email"]) else {
+                return Shown(key: "PUSH_NEW_MAIL", quiet: quiet)
+            }
+            guard var subject = content(message["subject"]) else {
+                return Shown(key: "PUSH_NO_SUBJECT", title: sender, quiet: quiet)
+            }
+            if let count = message["count"] as? Int, count > 1 {
+                subject += " · +\(count - 1)"
+            }
+            return Shown(key: "%@", argument: subject, title: sender, quiet: quiet)
         case "McpApprovalRequest":
             let summary = content(message["summary"])
             return Shown(key: summary == nil ? "PUSH_APPROVAL" : "PUSH_APPROVAL_IS", argument: summary, quiet: quiet)

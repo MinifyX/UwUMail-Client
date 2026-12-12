@@ -1,8 +1,8 @@
 // UwUMail's notification service extension: every push from UwUPush Relay comes through here
 // before it is shown. The relay's placeholder ("New mail") is replaced by what the decrypted
 // message says, without going to the network: which account, and what kind of news, as the
-// app's notification settings let it (PushStore.shown). Sender and subject come in a second step
-// (docs/apple-push.md).
+// app's notification settings let it (PushStore.shown), with sender and subject when the server
+// sends them (`EmailPreview`, docs/apple-push.md).
 
 import Foundation
 import UserNotifications
@@ -54,6 +54,10 @@ final class NotificationService: UNNotificationServiceExtension {
         if shown.keep {
             // The app answers it the next time it runs; the server waits a day.
             store.leaveForApp(account: account, message: plain)
+        }
+        if let title = shown.title {
+            content.subtitle = account.name
+            content.title = title
         }
         content.body = shown.argument.map { String(format: text(shown.key), $0) } ?? text(shown.key)
         if shown.quiet {

@@ -29,8 +29,8 @@ server ── Web Push, encrypted for the device ──▶ relay ──▶ APNs 
   and approvals, so nothing comes twice.
 - `src-tauri/apple/NotificationService` is the notification service extension (Swift, built by
   `scripts/apple-notify-ext.sh`, no Xcode project). It decrypts the push (RFC 8291) with the key
-  that opens it, which also says whose it is, and shows "New mail" with the account as title, the
-  sign-in code, the news source and so on, as the settings let it (`PushStore.shown`, like
+  that opens it, which also says whose it is, and shows sender and subject (or "New mail" with the
+  account as title), the sign-in code, the news source and so on, as the settings let it (`PushStore.shown`, like
   uwumail_core::notify: other people's texts only with "show content", cleaned and cut to 120
   characters; the code only with "code on the lock screen"; no sound for muted accounts and in
   quiet hours). The relay's own text ("New message") stays when nothing can be read. A
@@ -38,8 +38,12 @@ server ── Web Push, encrypted for the device ──▶ relay ──▶ APNs 
   time it runs (every 30 seconds while it does).
 - The background refresh stays: it is how IMAP accounts and servers without Web Push get mail.
 
-Sender and subject in the notification come in a second step: the extension then needs the
-account's password, which means sharing the Keychain with it.
+Sender and subject come from the server itself, encrypted like everything else: the subscription
+names `EmailPreview` next to `EmailDelivery`, and a server that knows it sends sender, subject and
+how many came in place of `EmailDelivery` (UwUMail-Server docs/jmap-push.md). The extension shows
+the sender as title, the account below and the subject as text, only with "show content"; a server
+without previews still rings with "New mail". This way the extension needs no password and no
+network, also while the device is locked.
 
 ## Tests
 
