@@ -202,7 +202,7 @@ pub trait PictureServer: Send + Sync {
 
 impl PictureServer for crate::jmap::Client {
     fn picture<'a>(&'a self, email: &'a str, lookup: PictureLookup) -> BoxFuture<'a, Result<Option<ServerPicture>>> {
-        Box::pin(self.sender_picture(email, lookup.local, lookup.logo))
+        Box::pin(self.sender_picture(email, lookup.local, lookup.logo, None))
     }
 }
 

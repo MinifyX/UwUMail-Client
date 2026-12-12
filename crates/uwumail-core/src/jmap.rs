@@ -590,10 +590,22 @@ fn fill(template: &str, values: &[(&str, &str)]) -> String {
 }
 
 /// The filled-in `pictureUrl` with the lookup's options appended, like the webmail asks.
-fn picture_target(template: &str, account_id: &str, email: &str, local: bool, logo_only: bool) -> String {
+/// `message` is the JMAP id of the mail the sender is shown for (`message=`): the server then gives
+/// a company's logo only as far as that mail authenticated (UwUMail-Server docs/sender-logos.md).
+fn picture_target(
+    template: &str,
+    account_id: &str,
+    email: &str,
+    local: bool,
+    logo_only: bool,
+    message: Option<&str>,
+) -> String {
     let mut target = fill(template, &[("accountId", account_id), ("email", email)]);
-    let extra: Vec<&str> =
-        [logo_only.then_some("source=logo"), local.then_some("local=1")].into_iter().flatten().collect();
+    let message = message.map(|id| format!("message={}", percent_encoding::utf8_percent_encode(id, COMPONENT)));
+    let extra: Vec<&str> = [logo_only.then_some("source=logo"), local.then_some("local=1"), message.as_deref()]
+        .into_iter()
+        .flatten()
+        .collect();
     if !extra.is_empty() {
         target.push(if target.contains('?') { '&' } else { '?' });
         target.push_str(&extra.join("&"));
@@ -1034,18 +1046,21 @@ impl Client {
     /// The picture the server has for an address (`pictureUrl`): a person's photo (a contact's, or
     /// their own profile picture), a company's logo or a website icon, with its bytes. `local` takes
     /// only what the server has without asking another server (`local=1`); `logo_only` skips
-    /// people's pictures (`source=logo`). `Ok(None)` when the server has none; an error when it
-    /// could not be asked.
+    /// people's pictures (`source=logo`). `message`, the JMAP id of the mail the sender is shown
+    /// for, lets a company's logo show only as far as that mail authenticated (BIMI with DMARC, the
+    /// website icon with an aligned DKIM signature). `Ok(None)` when the server has none; an error
+    /// when it could not be asked.
     pub async fn sender_picture(
         &self,
         email: &str,
         local: bool,
         logo_only: bool,
+        message: Option<&str>,
     ) -> Result<Option<(crate::pictures::PictureKind, Vec<u8>)>> {
         let Some(template) = &self.session.picture_url else {
             return Err(Error::not_supported("No sender pictures here."));
         };
-        let target = picture_target(template, &self.session.home_account_id, email, local, logo_only);
+        let target = picture_target(template, &self.session.home_account_id, email, local, logo_only, message);
         let Some((headers, bytes)) = self.get_from_server(&target).await? else { return Ok(None) };
         let kind = crate::pictures::PictureKind::from_header(
             headers.get("x-picture-kind").and_then(|kind| kind.to_str().ok()),
@@ -1593,16 +1608,27 @@ mod tests {
     fn asks_for_pictures_per_address_with_the_lookups_options() {
         let template = "https://mail.example.com/jmap/picture/{accountId}?email={email}";
         assert_eq!(
-            picture_target(template, "a1", "Kai+x@example.com", false, false),
+            picture_target(template, "a1", "Kai+x@example.com", false, false, None),
             "https://mail.example.com/jmap/picture/a1?email=Kai%2Bx%40example.com"
         );
         assert_eq!(
-            picture_target(template, "a1", "kai@example.com", true, true),
+            picture_target(template, "a1", "kai@example.com", true, true, None),
             "https://mail.example.com/jmap/picture/a1?email=kai%40example.com&source=logo&local=1"
         );
         assert_eq!(
-            picture_target("https://mail.example.com/p/{accountId}/{email}", "a1", "kai@example.com", true, false),
+            picture_target(
+                "https://mail.example.com/p/{accountId}/{email}",
+                "a1",
+                "kai@example.com",
+                true,
+                false,
+                None
+            ),
             "https://mail.example.com/p/a1/kai%40example.com?local=1"
+        );
+        assert_eq!(
+            picture_target(template, "a1", "news@shop.example", false, false, Some("e42")),
+            "https://mail.example.com/jmap/picture/a1?email=news%40shop.example&message=e42"
         );
     }
 
