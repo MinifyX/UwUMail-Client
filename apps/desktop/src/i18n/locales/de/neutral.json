@@ -2620,6 +2620,7 @@
       "signedNoAutofill": "Signierte Herkunft (Verification-Info, DKIM geprüft).",
       "link": "Signierte Herkunft. Links öffnest du selbst.",
       "heuristic": "Aus dem Text erkannt. Herkunft nicht bestätigt, darum kein automatisches Einfügen.",
+      "guessedSigned": "Aus dem Text erkannt, Absender per DKIM bestätigt. Autofill auf {{origin}} möglich.",
       "expired": "Dieser Code ist abgelaufen."
     },
     "notification": {

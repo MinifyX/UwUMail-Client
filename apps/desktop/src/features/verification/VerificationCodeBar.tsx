@@ -41,13 +41,18 @@ function useCopy() {
   return { copied, copy };
 }
 
+/** A guess the sender did not vouch for: a guess from mail its own DKIM signature covers is an autofill code. */
+function guessed(code: VerificationCode) {
+  return code.source === "heuristic" && !code.autofill;
+}
+
 function CodeIcon({ code, className }: { code: VerificationCode; className?: string }) {
-  const icon = code.kind === "link" ? ICONS.link : code.source === "heuristic" ? ICONS.warning : ICONS.securityCheck;
+  const icon = code.kind === "link" ? ICONS.link : guessed(code) ? ICONS.warning : ICONS.securityCheck;
   return (
     <Icon
       icon={icon}
       size="sm"
-      className={clsx(code.source === "heuristic" ? "text-warning" : "text-pink-ink", "shrink-0", className)}
+      className={clsx(guessed(code) ? "text-warning" : "text-pink-ink", "shrink-0", className)}
     />
   );
 }
@@ -65,13 +70,13 @@ function CodeChip({
 }) {
   const { t } = useT();
   const link = code.kind === "link";
-  const unconfirmed = code.source === "heuristic" || !code.autofill;
+  const unconfirmed = !code.autofill;
   return (
     <li
       data-code-chip
       className={clsx(
         "flex h-11 shrink-0 items-center gap-2.5 rounded-2xl border bg-surface py-1 pr-1 pl-3",
-        code.source === "heuristic" ? "border-dashed border-warning/60" : "border-hairline",
+        guessed(code) ? "border-dashed border-warning/60" : "border-hairline",
       )}
     >
       <CodeIcon code={code} />
@@ -148,7 +153,7 @@ export function SubjectCodeChip({ code }: { code: VerificationCode }) {
     <span
       className={clsx(
         "inline-flex h-[18px] shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-bold",
-        code.source === "heuristic" ? "bg-warning-tint text-warning-ink" : "bg-pink-tint text-pink-ink",
+        guessed(code) ? "bg-warning-tint text-warning-ink" : "bg-pink-tint text-pink-ink",
       )}
     >
       <Icon icon={code.kind === "link" ? ICONS.link : ICONS.oneTimeCode} size="xs" />
@@ -164,16 +169,18 @@ export function ReaderCodeHint({ code, className }: { code: VerificationCode; cl
   const { copied, copy } = useCopy();
   const seconds = secondsLeft(code, now);
   const expired = seconds === 0;
-  const tone = expired ? "info" : code.source === "heuristic" ? "warning" : "success";
+  const tone = expired ? "info" : guessed(code) ? "warning" : "success";
   const text = expired
     ? t("codes.banner.expired")
-    : code.source === "heuristic"
+    : guessed(code)
       ? t("codes.banner.heuristic")
-      : code.kind === "link"
-        ? t("codes.banner.link")
-        : code.autofill
-          ? t("codes.banner.signed", { origin: code.origin })
-          : t("codes.banner.signedNoAutofill");
+      : code.source === "heuristic" && code.kind === "otp"
+        ? t("codes.banner.guessedSigned", { origin: code.origin })
+        : code.kind === "link"
+          ? t("codes.banner.link")
+          : code.autofill
+            ? t("codes.banner.signed", { origin: code.origin })
+            : t("codes.banner.signedNoAutofill");
   return (
     <Hint tone={tone} className={clsx("flex items-center gap-3", className)}>
       <CodeIcon code={code} />
