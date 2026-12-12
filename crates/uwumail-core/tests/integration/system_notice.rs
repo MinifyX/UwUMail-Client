@@ -63,6 +63,9 @@ fn answer(uwumail: bool, request: &Request) -> Response {
             "Email/query" => json!({ "accountId": "a1", "ids": ["e1", "e2"], "position": 0, "queryState": "q1" }),
             "Email/get" => json!({ "accountId": "a1", "state": "e1", "notFound": [],
                 "list": [email("e1", true), email("e2", false)] }),
+            "Core/echo" => call[1].clone(),
+            "Email/changes" => json!({ "accountId": "a1", "oldState": "e1", "newState": "e1", "hasMoreChanges": false,
+                "created": [], "updated": [], "destroyed": [] }),
             "Identity/get" => json!({ "accountId": "a1", "state": "i1", "list": [], "notFound": [] }),
             _ => {
                 responses.push(json!(["error", { "type": "unknownMethod" }, id]));
