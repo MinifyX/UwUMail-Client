@@ -9,7 +9,7 @@ use std::time::Duration;
 use slint::ComponentHandle;
 use slint::winit_030::WinitWindowAccessor;
 use wry::dpi::{LogicalPosition, LogicalSize};
-use wry::{Rect, WebView, WebViewBuilder};
+use wry::{Rect, WebContext, WebView, WebViewBuilder};
 
 use crate::{AppWindow, Tokens};
 
@@ -18,6 +18,7 @@ pub struct Body(Rc<Inner>);
 
 struct Inner {
     view: RefCell<Option<WebView>>,
+    context: RefCell<WebContext>,
     pending: RefCell<Option<String>>,
     bounds: Cell<(f32, f32, f32, f32, bool)>,
     timer: slint::Timer,
@@ -32,6 +33,7 @@ impl Body {
         gtk::init()?;
         let body = Body(Rc::new(Inner {
             view: RefCell::new(None),
+            context: RefCell::new(WebContext::new(data_directory())),
             pending: RefCell::new(None),
             bounds: Cell::new((0.0, 0.0, 0.0, 0.0, false)),
             timer: slint::Timer::default(),
@@ -72,7 +74,8 @@ impl Body {
             // slint::Window::window_handle() kept answering NotSupported on X11 (Slint 1.19), so the
             // winit window itself is the parent; `None` until winit has made it.
             let html = self.0.pending.borrow().clone().unwrap_or_default();
-            let builder = WebViewBuilder::new()
+            let mut context = self.0.context.borrow_mut();
+            let builder = WebViewBuilder::new_with_web_context(&mut context)
                 .with_html(html)
                 .with_javascript_disabled()
                 .with_devtools(false)
@@ -112,6 +115,20 @@ impl Body {
     }
 }
 
+/// WebView2 keeps its profile in a folder; by default that is `<exe>.WebView2` next to the binary,
+/// which fails under Program Files. The other platforms' web views write nothing in incognito.
+fn data_directory() -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    {
+        std::env::var_os("LOCALAPPDATA")
+            .map(|dir| std::path::Path::new(&dir).join("app.uwumail.native").join("WebView2"))
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 fn rect((x, y, width, height, _): (f32, f32, f32, f32, bool)) -> Rect {
     Rect { position: LogicalPosition::new(x, y).into(), size: LogicalSize::new(width.max(1.0), height.max(1.0)).into() }
 }
@@ -120,12 +137,14 @@ fn hex(color: slint::Color) -> String {
     format!("#{:02x}{:02x}{:02x}", color.red(), color.green(), color.blue())
 }
 
-/// The sanitized HTML from the core in a page with the reader's colours and the CSP.
+/// The sanitized HTML from the core in a page with the reader's colours and the CSP. The title is
+/// what screen readers announce for the web view (WebView2 would otherwise read out the data: URL).
 fn page(ui: &AppWindow, html: &str) -> String {
     let tokens = ui.global::<Tokens>();
     format!(
         "<!doctype html><html><head><meta charset=\"utf-8\">\
          <meta http-equiv=\"Content-Security-Policy\" content=\"{CSP}\">\
+         <title>Nachrichtentext</title>\
          <style>html{{color-scheme:light dark}}body{{margin:0;font:16px/1.55 \"UwU Sans\",system-ui,sans-serif;\
          color:{ink};background:{surface};overflow-wrap:break-word}}a{{color:{link}}}img{{max-width:100%}}</style>\
          </head><body>{html}</body></html>",

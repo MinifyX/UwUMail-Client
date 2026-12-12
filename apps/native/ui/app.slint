@@ -218,7 +218,7 @@ component MessageList inherits Rectangle {
             for row[i] in rows: Rectangle {
                 height: row-height;
                 accessible-role: AccessibleRole.list-item;
-                accessible-label: "\{row.unread ? "Ungelesen, " : ""}\{row.sender}, \{row.subject}, \{row.date}";
+                accessible-label: "\{row.unread ? "Ungelesen, " : ""}\{row.flagged ? "Markiert, " : ""}\{row.sender}, \{row.subject}, \{row.date}";
                 accessible-description: row.snippet;
                 accessible-item-index: i;
                 accessible-item-selectable: true;
