@@ -111,8 +111,9 @@ export function ShipmentsView() {
 
   const body = (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-4 pb-8 sm:px-6">
-      <header className="flex items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-large leading-tight font-extrabold tracking-[-0.02em]">
+      <header className="flex flex-wrap items-center gap-2">
+        {/* min-w-fit: on phones the buttons wrap below instead of cutting the title */}
+        <h1 className="min-w-fit flex-1 text-large leading-tight font-extrabold tracking-[-0.02em]">
           {t("nav.section.shipments")}
         </h1>
         {receipts && (
