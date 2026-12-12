@@ -37,6 +37,8 @@ import {
 } from "@/lib/shipments";
 import { requestOpenLink } from "@/state/links";
 import { useUi } from "@/state/ui";
+import { ShipmentReceipts } from "../receipts/ShipmentReceipts";
+import { useReceiptsAvailable } from "../receipts/useReceipts";
 import {
   useHiddenShipments,
   useMergeRefused,
@@ -102,6 +104,8 @@ export function ShipmentsView() {
   const { data: hidden = [] } = useHiddenShipments();
   const [adding, setAdding] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
+  // Phones have no receipts tab: they open from here.
+  const receipts = (useReceiptsAvailable() ?? false) && phone;
   const groups = groupShipments(shipments ?? []);
   const empty = !isLoading && groups.today.length + groups.onTheWay.length + groups.delivered.length === 0;
 
@@ -111,6 +115,16 @@ export function ShipmentsView() {
         <h1 className="min-w-0 flex-1 truncate text-large leading-tight font-extrabold tracking-[-0.02em]">
           {t("nav.section.shipments")}
         </h1>
+        {receipts && (
+          <Button
+            icon={ICONS.receipt}
+            size="sm"
+            variant="ghost"
+            onClick={() => useUi.getState().setSection("receipts")}
+          >
+            {t("nav.section.receipts")}
+          </Button>
+        )}
         <Button icon={ICONS.add} size="sm" onClick={() => setAdding(true)}>
           {t("shipments.add")}
         </Button>
@@ -384,6 +398,8 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
           {shipment.lookupError && t(`shipments.lookupError.${shipment.lookupError}`)}
         </p>
       )}
+
+      <ShipmentReceipts receipts={shipment.receipts} />
 
       {shipment.events.length > 0 && (
         <details className="group text-meta">

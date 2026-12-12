@@ -44,6 +44,7 @@ import {
   type Appearance,
 } from "./MessageBody";
 import { useMailDates } from "../dates/useMailDates";
+import { ReceiptMailCard } from "../receipts/ReceiptMailCard";
 import { ShipmentChip } from "../shipments/ShipmentChip";
 import { AiDraftChip } from "../approvals/AiDraftNote";
 
@@ -357,6 +358,7 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
 
         {!message.flags.draft && <MessageLabels message={message} canEdit />}
         {!message.flags.draft && <ShipmentChip emailId={message.id} />}
+        {!message.flags.draft && <ReceiptMailCard emailId={message.id} />}
         <MessageAssistCards message={message} inJunk={inJunk} />
 
         {message.hasRemoteContent && !allowRemote && (
