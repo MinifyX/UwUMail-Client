@@ -158,7 +158,7 @@ function InvitationAnswer({ messageId, found }: { messageId: string; found: Mail
             disabled={busy !== null}
             placeholder={t("invitation.commentPlaceholder")}
             onChange={(event) => setComment(event.target.value)}
-            className="w-full resize-y rounded-xl border border-line bg-surface px-3 py-2 text-[13.5px] outline-none focus:border-pink"
+            className="w-full resize-y rounded-xl border border-control bg-surface px-3 py-2 text-[13.5px] placeholder:text-muted focus:border-pink focus:shadow-focus focus:outline-none"
           />
         </div>
       )}

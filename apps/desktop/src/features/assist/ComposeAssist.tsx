@@ -362,7 +362,7 @@ export function ComposeAssistPanel({
                         : t("assist.compose.writePlaceholder")
                       : t("assist.compose.adjustPlaceholder")
                   }
-                  className="w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-[13.5px] placeholder:text-faint focus:border-pink focus:shadow-focus focus:outline-none"
+                  className="w-full resize-none rounded-xl border border-control bg-surface px-3 py-2 text-[13.5px] placeholder:text-muted focus:border-pink focus:shadow-focus focus:outline-none"
                 />
               </>
             )}
@@ -481,7 +481,7 @@ export function ComposeAssistPanel({
             </div>
           </div>
         )}
-        <p className="text-[11.5px] text-faint">{t("assist.compose.reviewNote")}</p>
+        <p className="text-[11.5px] text-muted">{t("assist.compose.reviewNote")}</p>
       </div>
     </section>
   );

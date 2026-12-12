@@ -69,6 +69,7 @@ function EditorDialog({ request, onClose }: { request: ContactEditorRequest | nu
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  const formId = useId();
   // Fields that give a day that doesn't exist (31 April): saving waits until they're fixed.
   const [badDays, setBadDays] = useState<{ birthday?: boolean; anniversary?: boolean }>({});
   const actions = useContactActions();
@@ -114,8 +115,32 @@ function EditorDialog({ request, onClose }: { request: ContactEditorRequest | nu
         onClose={requestClose}
         title={contact ? t("contacts.editContact") : t("contacts.newContact")}
         width="md"
+        footer={
+          <>
+            {contact && (
+              <Button
+                variant="danger"
+                icon={ICONS.delete}
+                onClick={() => {
+                  onClose();
+                  useContactsUi.getState().askDelete(contact);
+                }}
+              >
+                {t("contacts.delete")}
+              </Button>
+            )}
+            <span className="flex-1 phone:hidden" />
+            <Button variant="ghost" onClick={requestClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form={formId} variant="primary" busy={busy} disabled={!bookId}>
+              {t("common.save")}
+            </Button>
+          </>
+        }
       >
         <form
+          id={formId}
           className="flex flex-col gap-4 px-6 pt-2 pb-6"
           onSubmit={(event) => {
             event.preventDefault();
@@ -340,38 +365,16 @@ function EditorDialog({ request, onClose }: { request: ContactEditorRequest | nu
 
           <Field label={t("contacts.note")}>
             {(id) => (
-              <textarea
+              <TextArea
                 id={id}
                 value={form.note}
                 rows={3}
                 maxLength={10000}
                 onChange={(event) => setForm({ note: event.target.value })}
-                className="w-full resize-y rounded-control border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-faint focus:border-pink focus:shadow-focus focus:outline-none"
+                className="resize-y"
               />
             )}
           </Field>
-
-          <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
-            {contact && (
-              <Button
-                variant="danger"
-                icon={ICONS.delete}
-                onClick={() => {
-                  onClose();
-                  useContactsUi.getState().askDelete(contact);
-                }}
-              >
-                {t("contacts.delete")}
-              </Button>
-            )}
-            <span className="flex-1" />
-            <Button variant="ghost" onClick={requestClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" variant="primary" busy={busy} disabled={!bookId}>
-              {t("common.save")}
-            </Button>
-          </div>
         </form>
       </Dialog>
       <ConfirmDiscardDialog

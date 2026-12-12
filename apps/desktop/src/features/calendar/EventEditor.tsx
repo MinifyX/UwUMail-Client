@@ -1,6 +1,6 @@
 import clsx from "clsx";
-import { Button, Field, ICONS, Segmented, Select, TextInput, Toggle } from "@uwusuite/design";
-import { useState } from "react";
+import { Button, Field, ICONS, Segmented, Select, TextArea, TextInput, Toggle } from "@uwusuite/design";
+import { useId, useState } from "react";
 import type { CalendarOccurrence, EventInput, Recurrence, Weekday } from "@/backend/types";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
 import { Dialog } from "@/components/ui/Dialog";
@@ -140,6 +140,7 @@ function EditorDialog({ request, onClose }: { request: EditorRequest | null; onC
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  const formId = useId();
   const actions = useEventActions();
   if (!request || !form)
     return (
@@ -203,8 +204,33 @@ function EditorDialog({ request, onClose }: { request: EditorRequest | null; onC
         onClose={requestClose}
         title={occurrence ? t("calendar.editEvent") : t("calendar.newEvent")}
         width="md"
+        footer={
+          <>
+            {occurrence && !occurrence.readOnly && (
+              <Button
+                variant="danger"
+                icon={ICONS.delete}
+                onClick={() =>
+                  void actions.remove(occurrence).then((removed) => {
+                    if (removed) onClose();
+                  })
+                }
+              >
+                {t("calendar.delete")}
+              </Button>
+            )}
+            <span className="flex-1 phone:hidden" />
+            <Button variant="ghost" onClick={requestClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form={formId} variant="primary" busy={busy} disabled={writable.length === 0}>
+              {t("common.save")}
+            </Button>
+          </>
+        }
       >
         <form
+          id={formId}
           className="flex flex-col gap-4 px-6 pt-2 pb-6"
           onSubmit={(event) => {
             event.preventDefault();
@@ -423,39 +449,16 @@ function EditorDialog({ request, onClose }: { request: EditorRequest | null; onC
           </Field>
           <Field label={t("calendar.description")}>
             {(id) => (
-              <textarea
+              <TextArea
                 id={id}
                 value={form.description}
                 rows={4}
                 maxLength={10000}
                 onChange={(event) => setForm({ description: event.target.value })}
-                className="w-full resize-y rounded-control border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-faint focus:border-pink focus:shadow-focus focus:outline-none"
+                className="resize-y"
               />
             )}
           </Field>
-
-          <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
-            {occurrence && !occurrence.readOnly && (
-              <Button
-                variant="danger"
-                icon={ICONS.delete}
-                onClick={() =>
-                  void actions.remove(occurrence).then((removed) => {
-                    if (removed) onClose();
-                  })
-                }
-              >
-                {t("calendar.delete")}
-              </Button>
-            )}
-            <span className="flex-1" />
-            <Button variant="ghost" onClick={requestClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" variant="primary" busy={busy} disabled={writable.length === 0}>
-              {t("common.save")}
-            </Button>
-          </div>
         </form>
       </Dialog>
       <ConfirmDiscardDialog
