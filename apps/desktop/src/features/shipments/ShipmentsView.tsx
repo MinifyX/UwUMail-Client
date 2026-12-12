@@ -217,7 +217,6 @@ function Progress({ shipment }: { shipment: Shipment }) {
                 // On phones the status tag above already names the step; the bars alone fit.
                 "text-caption hyphens-auto max-sm:sr-only",
                 current ? "font-semibold text-ink" : "text-muted",
-                index > step && "sm:text-faint",
               )}
             >
               {current && (shipment.status === "readyForPickup" || failed)
@@ -387,7 +386,8 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
 
       {shipment.events.length > 0 && (
         <details className="group text-meta">
-          <summary className="cursor-pointer rounded-control font-semibold text-muted hover:text-ink">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-control font-semibold text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+            <Icon icon={ICONS.next} size="sm" className="shrink-0 transition-transform group-open:rotate-90" />
             {t("shipments.history", { n: shipment.events.length })}
           </summary>
           <ol className="mt-2 flex flex-col gap-2 border-l border-hairline pl-3">
