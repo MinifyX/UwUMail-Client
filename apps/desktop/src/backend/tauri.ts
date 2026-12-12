@@ -122,6 +122,12 @@ import type {
   ShipmentPatch,
   ShipmentRefusal,
   ShipmentStatus,
+  ReceiptList,
+  ReceiptAccount,
+  ReceiptDocument,
+  ReceiptExportInput,
+  ReceiptFilter,
+  ReceiptPatch,
   BackupFilter,
   BackupPreview,
   BackupRestoreOutcome,
@@ -298,6 +304,7 @@ const EVENT_NAMES = [
   "assist:changed",
   "shipments:changed",
   "news:changed",
+  "receipts:changed",
   "approvals:changed",
 ] as const;
 
@@ -802,6 +809,30 @@ export class TauriBackend implements Backend {
 
   shipmentIgnored(accountId: string, remove: string[] = []) {
     return call<IgnoredSender[]>("shipment_ignored", { accountId, remove });
+  }
+
+  receiptAccounts() {
+    return call<ReceiptAccount[]>("receipt_accounts");
+  }
+
+  receipts(filter: ReceiptFilter, accountId?: string) {
+    return call<ReceiptList>("receipts", { filter, accountId: accountId ?? null });
+  }
+
+  updateReceipt(accountId: string, id: string, patch: ReceiptPatch) {
+    return call<void>("update_receipt", { accountId, id, patch });
+  }
+
+  deleteReceipt(accountId: string, id: string) {
+    return call<string | null>("delete_receipt", { accountId, id });
+  }
+
+  saveReceiptDocument(accountId: string, document: ReceiptDocument) {
+    return call<boolean>("save_receipt_document", { accountId, blobId: document.blobId, name: document.name });
+  }
+
+  exportReceipts(accountId: string, input: ReceiptExportInput) {
+    return call<boolean>("export_receipts", { accountId, input });
   }
 
   maskedAddresses(accountId: string) {
