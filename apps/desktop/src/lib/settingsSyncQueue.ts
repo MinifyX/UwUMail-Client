@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/settings_sync/queue.rs
 /**
  * Keeps this device's settings and the server's in step: reads them when sync starts and when
  * the server says they changed, and sends changes made here, batched, once they settle.

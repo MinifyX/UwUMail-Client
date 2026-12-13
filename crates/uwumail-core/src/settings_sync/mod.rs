@@ -9,6 +9,8 @@
 //! are one key per entry (`trustedSenders:@shop.example`), so two devices adding to a list at the
 //! same time never overwrite each other. Removing an entry sets its key to `null`.
 
+pub mod queue;
+
 use std::collections::{BTreeMap, HashSet};
 
 use serde::de::DeserializeOwned;
