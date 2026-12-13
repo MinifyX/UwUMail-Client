@@ -8,6 +8,7 @@
 //! JSContact with ids of its own, the same shape the webmail reads.
 
 pub mod carddav;
+pub mod cards;
 pub mod cloud_cards;
 pub mod jmap_contacts;
 pub mod vcard;

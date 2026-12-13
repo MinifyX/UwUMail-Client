@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/contacts/cards.rs
 /**
  * Turning contact cards (JSContact, RFC 9553) into the shapes the contacts view works with, and
  * back. The engine hands out every card as JSContact: as a UwUMail server sends it over JMAP

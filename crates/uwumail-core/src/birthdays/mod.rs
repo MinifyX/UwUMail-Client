@@ -394,10 +394,41 @@ pub fn occurrences(dates: &[CardDate], from: NaiveDate, to: NaiveDate) -> Vec<Da
     found
 }
 
+/// A contact's reminder of their birthday and anniversary: days before, at a time of day
+/// ("09:00"). A UwUMail server keeps them in the card's `uwuReminders` and rings them.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BirthdayReminder {
+    pub days_before: i64,
+    pub time: String,
+}
+
+/// Reminders in the order the server keeps them (days before, then time), each once.
+pub fn normalize_reminders(list: &[BirthdayReminder]) -> Vec<BirthdayReminder> {
+    let mut sorted = list.to_vec();
+    sorted.sort_by(|a, b| a.days_before.cmp(&b.days_before).then_with(|| a.time.cmp(&b.time)));
+    sorted.dedup();
+    sorted
+}
+
+/// The same reminders, whatever their order and doubles.
+pub fn same_reminders(a: &[BirthdayReminder], b: &[BirthdayReminder]) -> bool {
+    normalize_reminders(a) == normalize_reminders(b)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn compares_reminders_without_order_or_doubles() {
+        let day = BirthdayReminder { days_before: 0, time: "09:00".into() };
+        let week = BirthdayReminder { days_before: 7, time: "09:00".into() };
+        assert_eq!(normalize_reminders(&[week.clone(), day.clone(), week.clone()]), [day.clone(), week.clone()]);
+        assert!(same_reminders(&[week.clone(), day.clone()], &[day.clone(), week.clone()]));
+        assert!(!same_reminders(&[day], &[week]));
+    }
 
     fn day(text: &str) -> NaiveDate {
         NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap()
