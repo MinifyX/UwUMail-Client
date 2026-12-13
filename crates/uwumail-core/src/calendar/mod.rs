@@ -16,6 +16,7 @@ pub mod invite;
 pub mod itip;
 pub mod jmap_cal;
 pub mod jscal;
+pub mod recurrence;
 pub mod xml;
 
 use std::sync::Arc;
