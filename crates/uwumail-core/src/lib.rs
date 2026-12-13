@@ -47,6 +47,7 @@ pub mod reports;
 pub mod search_query;
 pub mod secrets;
 pub mod send_later;
+pub mod settings_sync;
 pub mod shared;
 pub mod shipments;
 pub mod smtp;
