@@ -6,6 +6,7 @@
 //! written into a mail (quotes, spaces, line breaks) reaches the command line that starts it.
 
 pub mod domains;
+pub mod redirects;
 mod text;
 
 use url::Url;
