@@ -50,6 +50,7 @@ pub mod send_later;
 pub mod settings_sync;
 pub mod shared;
 pub mod shipments;
+pub mod sieve_rules;
 pub mod smtp;
 pub mod store;
 pub mod tls;
