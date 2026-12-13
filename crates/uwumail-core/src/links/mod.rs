@@ -7,6 +7,7 @@
 
 pub mod domains;
 pub mod redirects;
+pub mod safe_links;
 mod text;
 
 use url::Url;
