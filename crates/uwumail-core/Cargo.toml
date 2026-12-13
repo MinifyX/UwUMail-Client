@@ -20,6 +20,7 @@ hickory-resolver.workspace = true
 keyring.workspace = true
 lettre.workspace = true
 mail-builder.workspace = true
+icu_properties.workspace = true
 idna.workspace = true
 mail-parser.workspace = true
 memchr.workspace = true

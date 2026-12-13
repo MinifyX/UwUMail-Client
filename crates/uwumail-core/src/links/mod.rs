@@ -5,6 +5,9 @@
 //! form. That way the browser gets exactly the address the dialog showed, and nothing in a link
 //! written into a mail (quotes, spaces, line breaks) reaches the command line that starts it.
 
+pub mod domains;
+mod text;
+
 use url::Url;
 
 use crate::error::{Error, Result};

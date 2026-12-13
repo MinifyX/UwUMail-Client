@@ -6209,6 +6209,7 @@ dependencies = [
  "futures",
  "getrandom 0.4.3",
  "hickory-resolver",
+ "icu_properties",
  "idna",
  "keyring",
  "lettre",
