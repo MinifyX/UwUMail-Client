@@ -4,11 +4,21 @@
 //! operating system is checked here: only `https` and `http`, and always in the parsed, normalized
 //! form. That way the browser gets exactly the address the dialog showed, and nothing in a link
 //! written into a mail (quotes, spaces, line breaks) reaches the command line that starts it.
+//!
+//! The checks behind that dialog live here too, ported from the web view so a native reader asks
+//! the same questions: [`check_link`] and [`needs_confirmation`] (from `lib/links.ts`), with
+//! [`domains`], [`redirects`] and [`safe_links`]. They only read the link; nothing is fetched.
 
+mod check;
 pub mod domains;
 pub mod redirects;
 pub mod safe_links;
 mod text;
+
+pub use check::{
+    LinkCheck, LinkKind, LinkPreferences, Misleading, UrlParts, check_link, claimed_host, is_openable_link,
+    misleading_link, needs_confirmation, target_host, url_parts, visible_text,
+};
 
 use url::Url;
 

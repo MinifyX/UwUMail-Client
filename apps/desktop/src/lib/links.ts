@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/links/check.rs
 // Links from mail: only web and mail links open. By default every link asks first (checkLink and
 // needsConfirmation below); links whose visible text names a different address than their target
 // (a typical phishing trick) always do.
