@@ -93,6 +93,19 @@ fn role_rank(role: Option<FolderRole>) -> u8 {
     }
 }
 
+/// A folder with a role goes by the role's name, as in the Tauri app (`folder.*` in its locales):
+/// servers name them in their own language ("Deleted Items").
+fn role_name(role: Option<FolderRole>) -> Option<&'static str> {
+    Some(match role? {
+        FolderRole::Inbox => "Posteingang",
+        FolderRole::Drafts => "Entwürfe",
+        FolderRole::Sent => "Gesendet",
+        FolderRole::Archive => "Archiv",
+        FolderRole::Junk => "Spam",
+        FolderRole::Trash => "Papierkorb",
+    })
+}
+
 /// `#rrggbb` as a number, for a label's colour.
 fn hex_color(color: &str) -> Option<u32> {
     let hex = color.strip_prefix('#')?;
@@ -149,7 +162,7 @@ pub fn sidebar(store: &Store) -> Result<Vec<Entry>> {
                 parent = id.parent_id.as_deref();
             }
             entries.push(Entry {
-                label: folder.name.clone(),
+                label: role_name(folder.role).map_or_else(|| folder.name.clone(), str::to_string),
                 unread: folder.unread,
                 icon: Icon::of(folder.role, &folder.name),
                 depth,
@@ -369,7 +382,11 @@ pub enum Remote {
     /// Each message back into the folder it was in.
     Back(Vec<MessageLocation>),
     DeleteForever(Vec<String>),
-    Keyword { keyword: String, set: Vec<String>, clear: Vec<String> },
+    Keyword {
+        keyword: String,
+        set: Vec<String>,
+        clear: Vec<String>,
+    },
 }
 
 impl Remote {
@@ -557,7 +574,11 @@ impl Mailbox {
     pub fn archive(&self, thread_ids: &[String]) -> Result<Done> {
         let ids = self.message_ids(thread_ids)?;
         if self.online {
-            return self.move_remote(ids, Remote::Archive, Self::count_text("Archiviert", "archiviert", thread_ids.len()));
+            return self.move_remote(
+                ids,
+                Remote::Archive,
+                Self::count_text("Archiviert", "archiviert", thread_ids.len()),
+            );
         }
         let moved = self.move_each(&ids, |account| self.role_folder(account, FolderRole::Archive).map(Some))?;
         Ok(self.moved(moved, "Archiviert", "archiviert", thread_ids.len()))

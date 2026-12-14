@@ -152,7 +152,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     show_view(&ui, &mut app.borrow_mut());
 
     let today = uwumail_core::calendar::dates::today_key(chrono::Local::now().naive_local());
-    let calendar = match engine::Online::from_env()? {
+    // One engine for the mail and the calendar.
+    let calendar = match online.clone() {
         Some(online) => calendar::Calendar::new(calendar::Source::Online(online), today),
         None => calendar::Calendar::demo(today),
     };
@@ -623,21 +624,27 @@ impl Ctx {
 
     /// After an action: the list and counts follow the store, the toast says what happened.
     fn finish(&self, result: uwumail_core::Result<Done>, undoable: bool) {
+        let Some(ui) = self.ui() else { return };
+        // Which conversation was open before the action: the engine's change may reload the list first.
+        let open = ui.get_current_thread();
+        let open_id = self.app.borrow().open.clone();
         // Mail on a server: the engine changes it there and in the store, then the page follows.
         if let Ok(Done { remote: Some(_), .. }) = &result {
             let Ok(mut done) = result else { return };
             let remote = done.remote.take().expect("checked above");
             return self.remote(
                 move |engine| async move { remote.run(&engine).await },
-                move |ctx, sent| ctx.finish(sent.map(|()| done), undoable),
+                move |ctx, sent| ctx.settle(sent.map(|()| done), undoable, open, open_id),
             );
         }
+        self.settle(result, undoable, open, open_id);
+    }
+
+    fn settle(&self, result: uwumail_core::Result<Done>, undoable: bool, open: i32, open_id: Option<String>) {
         let Some(ui) = self.ui() else { return };
         match result {
             Ok(done) => {
                 let mut app = self.app.borrow_mut();
-                let open = ui.get_current_thread();
-                let open_id = app.open.clone();
                 app.checked.clear();
                 app.undo = if undoable { done.undo } else { None };
                 let can_undo = app.undo.is_some();
@@ -695,10 +702,7 @@ impl Ctx {
         let result = self.app.borrow_mut().mailbox.undo(undo);
         self.hide_toast();
         if let Ok(Some(remote)) = result {
-            return self.remote(
-                move |engine| async move { remote.run(&engine).await },
-                |ctx, sent| ctx.undone(sent),
-            );
+            return self.remote(move |engine| async move { remote.run(&engine).await }, |ctx, sent| ctx.undone(sent));
         }
         self.undone(result.map(drop));
     }
@@ -1163,6 +1167,7 @@ fn show_status(ui: &AppWindow, app: &App) {
     let status = match &app.listing.query.search {
         Some(_) if count == 1 => "1 Treffer".to_string(),
         Some(_) => format!("{count}{more} Treffer"),
+        None if app.online.is_some() => format!("{count}{more} · Stand {}", app.refreshed.format("%H:%M")),
         None => format!("{count}{more} · Demo-Daten, Stand {}", app.refreshed.format("%H:%M")),
     };
     ui.set_sync_status(status.into());

@@ -74,6 +74,11 @@ impl Online {
         if let Some(account) = account {
             runtime.block_on(add_test_account(&engine, account))?;
         }
+        // The page is German: base labels made from now on are named in German, as the Tauri
+        // app asks with its language.
+        if let Err(err) = runtime.block_on(engine.assist_labels("device", Some("de"))) {
+            crate::body::log(&format!("labels: {err}"));
+        }
         {
             let _inside = runtime.enter();
             engine.start()?;
@@ -94,6 +99,18 @@ impl Online {
         F: Future<Output = T> + Send + 'static,
     {
         self.runtime.spawn(work)
+    }
+
+    /// Runs `work` on the engine's runtime and hands its result to `done` on Slint's event loop.
+    pub fn run<T, F>(&self, work: F, done: impl FnOnce(T) + Send + 'static)
+    where
+        T: Send + 'static,
+        F: Future<Output = T> + Send + 'static,
+    {
+        self.runtime.spawn(async move {
+            let value = work.await;
+            let _ = slint::invoke_from_event_loop(move || done(value));
+        });
     }
 }
 

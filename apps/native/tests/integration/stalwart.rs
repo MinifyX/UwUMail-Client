@@ -101,7 +101,8 @@ async fn page_actions_reach_the_server_and_server_changes_reach_the_page() {
     engine.start().unwrap();
 
     // The page reads the engine's database, as `Online::database` gives it to the app.
-    let mut mailbox = Mailbox::new(Store::open(&data.path().join("uwumail.db")).unwrap(), data.path(), Box::new(|_| None));
+    let mut mailbox =
+        Mailbox::new(Store::open(&data.path().join("uwumail.db")).unwrap(), data.path(), Box::new(|_| None));
     mailbox.online = true;
 
     let unique = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
@@ -122,7 +123,8 @@ async fn page_actions_reach_the_server_and_server_changes_reach_the_page() {
         })
         .await
         .unwrap();
-    let inbox = wait_for("Mini's inbox", || mailbox.store.folder_by_role(&mini.id, FolderRole::Inbox).ok().flatten()).await;
+    let inbox =
+        wait_for("Mini's inbox", || mailbox.store.folder_by_role(&mini.id, FolderRole::Inbox).ok().flatten()).await;
     let view = MailboxView::Folder { account_id: mini.id.clone(), folder_id: inbox.id.clone() };
     let find = |mailbox: &Mailbox, view: &MailboxView| {
         let mut listing = Listing::new(view.clone(), None);
@@ -169,24 +171,25 @@ async fn page_actions_reach_the_server_and_server_changes_reach_the_page() {
         )])
         .await
         .unwrap();
-    wait_for("the server's change on the page", || find(&mailbox, &view).filter(|t| t.flagged && t.unread_count == 1)).await;
+    wait_for("the server's change on the page", || find(&mailbox, &view).filter(|t| t.flagged && t.unread_count == 1))
+        .await;
 
     // Move, then trash and delete for good.
     let trash_id = mailbox
         .move_targets(&mini.id)
         .unwrap()
         .into_iter()
-        .find(|(_, name)| name.trim() == "Trash")
+        .find(|(_, name)| name.trim() == "Papierkorb")
         .map(|(id, _)| id)
         .unwrap();
     let thread = find(&mailbox, &view).unwrap();
-    let done = mailbox.move_to(&[thread.id.clone()], &trash_id).unwrap();
+    let done = mailbox.move_to(std::slice::from_ref(&thread.id), &trash_id).unwrap();
     done.remote.unwrap().run(&engine).await.unwrap();
-    assert_eq!(on_server(&server, &subject).await[0].1, ["Trash"]);
+    assert_eq!(on_server(&server, &subject).await[0].1, ["Deleted Items"]);
     let trash = MailboxView::Folder { account_id: mini.id.clone(), folder_id: trash_id.clone() };
     let trashed = find(&mailbox, &trash).unwrap();
-    assert!(mailbox.all_in_trash(&[trashed.id.clone()]).unwrap());
-    let done = mailbox.delete_forever(&[trashed.id.clone()]).unwrap();
+    assert!(mailbox.all_in_trash(std::slice::from_ref(&trashed.id)).unwrap());
+    let done = mailbox.delete_forever(std::slice::from_ref(&trashed.id)).unwrap();
     done.remote.unwrap().run(&engine).await.unwrap();
     assert!(on_server(&server, &subject).await.is_empty());
     assert!(find(&mailbox, &trash).is_none());
