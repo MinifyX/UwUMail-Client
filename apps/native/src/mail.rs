@@ -37,6 +37,7 @@ pub enum Icon {
     Folder,
     Snoozed,
     Label,
+    Group,
 }
 
 impl Icon {
@@ -107,7 +108,7 @@ fn role_name(role: Option<FolderRole>) -> Option<&'static str> {
 }
 
 /// `#rrggbb` as a number, for a label's colour.
-fn hex_color(color: &str) -> Option<u32> {
+pub(crate) fn hex_color(color: &str) -> Option<u32> {
     let hex = color.strip_prefix('#')?;
     (hex.len() == 6).then(|| u32::from_str_radix(hex, 16).ok()).flatten()
 }
@@ -169,6 +170,22 @@ pub fn sidebar(store: &Store) -> Result<Vec<Entry>> {
                 color: None,
                 view: Some(MailboxView::Folder { account_id: account.id.clone(), folder_id: folder.id.clone() }),
                 role: folder.role,
+            });
+        }
+    }
+    // Sender groups: their senders' mail waits there instead of in the inboxes.
+    let groups = store.sender_groups()?;
+    if !groups.is_empty() {
+        entries.push(Entry::heading("Gruppen", None));
+        for group in groups {
+            entries.push(Entry {
+                label: group.name,
+                unread: group.unread,
+                icon: Icon::Group,
+                depth: 0,
+                color: None,
+                view: Some(MailboxView::Group { group_id: group.id }),
+                role: None,
             });
         }
     }
@@ -309,7 +326,7 @@ pub fn day_group(iso: &str, now: DateTime<Local>) -> DayGroup {
 
 const WEEKDAYS: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const WEEKDAYS_LONG: [&str; 7] = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-const MONTHS: [&str; 12] = [
+pub(crate) const MONTHS: [&str; 12] = [
     "Januar",
     "Februar",
     "März",
@@ -816,6 +833,18 @@ impl Mailbox {
             .and_then(|header| (self.raw)(header))
             .ok_or_else(|| Error::not_found("Der Anhang ist hier nicht verfügbar."))?;
         self.attachments.store_from_raw(&message_id, index, &raw)
+    }
+
+    /// A mail's files as attachments of a new one (forwarding it), from its raw message.
+    pub fn forward_files(&self, message_id: &str) -> Result<Vec<uwumail_core::model::OutgoingAttachment>> {
+        let raw = self
+            .store
+            .locations(&[message_id.to_string()])?
+            .pop()
+            .and_then(|location| location.message_id)
+            .and_then(|header| (self.raw)(&header))
+            .ok_or_else(|| Error::not_found("Die Anhänge sind hier nicht verfügbar."))?;
+        Ok(uwumail_core::mime::forward_attachments(&raw))
     }
 }
 

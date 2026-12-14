@@ -56,7 +56,7 @@ fn people(list: &[Address]) -> String {
     list.iter().map(person).collect::<Vec<_>>().join(", ")
 }
 
-fn size(bytes: u64) -> String {
+pub(crate) fn size(bytes: u64) -> String {
     match bytes {
         0..1_000 => format!("{bytes} B"),
         1_000..1_000_000 => format!("{} KB", bytes.div_ceil(1_000)),

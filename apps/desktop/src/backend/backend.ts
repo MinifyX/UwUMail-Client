@@ -106,6 +106,12 @@ import type {
   ShipmentPatch,
   ShipmentRefusal,
   ShipmentStatus,
+  ReceiptList,
+  ReceiptAccount,
+  ReceiptDocument,
+  ReceiptExportInput,
+  ReceiptFilter,
+  ReceiptPatch,
   BackupFilter,
   BackupPreview,
   BackupRestoreOutcome,
@@ -448,6 +454,18 @@ export interface Backend {
   deleteShipment(accountId: string, id: string, ignoreSenders?: boolean): Promise<void>;
   /** The senders whose mail makes no parcel, after taking `remove` off the list. */
   shipmentIgnored(accountId: string, remove?: string[]): Promise<IgnoredSender[]>;
+  /** Mailboxes whose UwUMail server keeps receipts (they come and go with its parcel switch). */
+  receiptAccounts(): Promise<ReceiptAccount[]>;
+  /** The receipts the filter names, of one mailbox or of all, newest first (trashed ones only with `trashed: true`). */
+  receipts(filter: ReceiptFilter, accountId?: string): Promise<ReceiptList>;
+  /** Marks it business, remembers its payee or takes it back from the trash. */
+  updateReceipt(accountId: string, id: string, patch: ReceiptPatch): Promise<void>;
+  /** Gone at once, or (business) into the trash: until when it waits there, null when gone. */
+  deleteReceipt(accountId: string, id: string): Promise<string | null>;
+  /** Saves a receipt's PDF where the user picks; false when they cancelled. */
+  saveReceiptDocument(accountId: string, document: ReceiptDocument): Promise<boolean>;
+  /** Makes the CSV or ZIP on the server and saves it where the user picks; false when cancelled. */
+  exportReceipts(accountId: string, input: ReceiptExportInput): Promise<boolean>;
   /** Mailboxes whose own UwUMail account has News (never shares). */
   newsAccounts(): Promise<NewsAccount[]>;
   /**

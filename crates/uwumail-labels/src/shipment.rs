@@ -287,6 +287,9 @@ pub struct ShipmentFacts {
     /// In capitals; one mail can name several shipments of one carrier.
     pub numbers: Vec<String>,
     pub tracking_url: Option<String>,
+    /// The shop's own tracking page, from authenticated mail only and on the From address's
+    /// domain, without tracking parameters. Only read, never opened.
+    pub shop_tracking_url: Option<String>,
     pub status: Option<ShipmentStatus>,
     pub expected: Option<DateWindow>,
     pub merchant: Option<String>,
@@ -308,7 +311,23 @@ pub(crate) fn shipment_of(mail: &Mail, subject: &str, text: &str, facts: &Facts)
     if facts.mass_mail() && facts.sales.len() >= 2 {
         return None;
     }
-    let status = status_of(subject).or_else(|| status_of(text));
+    // These make no card, but their numbers are still read: delivery asks the carrier about an
+    // unauthenticated mail's numbers and junks it if the carrier never heard of them, and the model
+    // is not asked either (confidence 0, security review 0.38.1).
+    // A carrier's name on mail from somewhere else is an impostor's: carriers write from their own,
+    // authenticated domains. Fees for a parcel are the carrier's to ask, and phishing's.
+    let carrier_sends = facts.authenticated && Carrier::of_host(mail.from_domain()).is_some();
+    let from_name = fold(&mail.from_name);
+    let mut no_card = (!carrier_sends
+        && (CARRIER_NAMES.iter().any(|name| has_word(&from_name, name))
+            || from_name.contains("fed-ex")
+            || find_any(text, FEE_WORDS).is_some()))
+        // A parcel the person sends themselves, a request to "verify your details", a quote.
+        || find_any(subject, NO_SHIPMENT_SUBJECT_WORDS).is_some()
+        // A subject with the recipient's own address in it is a mass mailing's.
+        || mail.to.iter().any(|to| !to.is_empty() && subject.contains(to.as_str()));
+    let status =
+        status_of(subject).or_else(|| confirmed_order(subject)).or_else(|| status_of(&without_progress_bar(text)));
     // A label for a return the person still has to send is no shipment yet.
     if status != Some(ShipmentStatus::Returned)
         && (find_any(subject, RETURN_LABEL_WORDS).is_some() || find_any(text, RETURN_LABEL_WORDS).is_some())
@@ -328,46 +347,88 @@ pub(crate) fn shipment_of(mail: &Mail, subject: &str, text: &str, facts: &Facts)
             add(link.carrier.clone(), number.clone(), 0.95, &mut numbers);
         }
     }
+    // A shop's tracking page on a shipping platform (Sendcloud, AfterShip …) names the number but
+    // not the carrier: the number's own shape or the carrier the mail names. Authenticated mail
+    // only, as anyone can link there.
+    let named = carrier_in(mail, subject, text).filter(|name| *name != "Amazon");
+    let platform_numbers: Vec<String> = if facts.authenticated {
+        mail.links.iter().filter_map(|link| platform_number(link)).collect()
+    } else {
+        Vec::new()
+    };
+    let mut platform_vouches = false;
+    for number in &platform_numbers {
+        let carrier = own_number(&number.to_ascii_lowercase()).map(|(carrier, _)| carrier).or(named);
+        if let Some(carrier) = carrier {
+            add(Carrier::from_name(carrier), number.clone(), 0.9, &mut numbers);
+            platform_vouches = true;
+        }
+    }
+    let order_ref = amazon_order(subject)
+        .or_else(|| amazon_order(text))
+        .or_else(|| order_number(subject))
+        .or_else(|| order_number(text));
+    // Bare digits count beside a second sign: a link to the carrier, the carrier as sender, or the
+    // shop's order they belong to. Phishing copies real number formats.
+    let vouched = !links.is_empty() || platform_vouches || carrier_sends || order_ref.is_some();
+    let mut guessed = false;
     for (_, word) in words(subject).chain(words(text)) {
         if let Some((carrier, number)) = own_number(word) {
             add(Carrier::from_name(carrier), number, 0.9, &mut numbers);
         }
     }
+    // Unvouched, a labelled number of an unauthenticated mail is still worth asking the carrier about.
     if numbers.is_empty()
+        && (vouched || !facts.authenticated)
         && !facts.mass_mail()
         && let Some((carrier, number)) = tracking(mail, subject, text)
     {
         add(Carrier::from_name(carrier), number.to_ascii_uppercase(), 0.85, &mut numbers);
+        guessed = !vouched;
     }
+    no_card |= guessed;
 
-    let order_ref = amazon_order(subject)
-        .or_else(|| amazon_order(text))
-        .or_else(|| order_number(subject))
-        .or_else(|| order_number(text));
     let order_subject = find_any(subject, ORDER_SUBJECT_WORDS).is_some() || find_any(subject, SHIPPING_WORDS).is_some();
     let mut confidence;
     if numbers.is_empty() {
+        // Food from a delivery service and things that only download never travel as a parcel: no
+        // card, and the model is not asked either.
+        let sender = format!("{from_name} {}", mail.from_domain());
+        no_card |= [subject, sender.as_str()].iter().any(|part| find_any(part, NO_PARCEL_SENDER_WORDS).is_some())
+            || find_any(text, NO_PARCEL_TEXT_WORDS).is_some();
         // An order confirmation or a shop's shipping notice without a number: by shop and order.
-        if order_ref.is_none() || facts.mass_mail() || !order_subject {
+        // Without a status it says nothing a card could show ("Deine Bestellung bei …").
+        if !no_card
+            && (order_ref.is_none()
+                || status.is_none()
+                || facts.mass_mail()
+                || !order_subject
+                || is_ticket(mail, subject, text)
+                || is_contract(subject, text))
+        {
             return None;
         }
         confidence = 0.8;
     } else {
-        // An invoice that names the shipment in the small print.
-        if !order_subject && status.is_none() && find_any(subject, INVOICE_WORDS).is_some() {
-            return None;
-        }
+        // A number in a mail about something else: an invoice's small print, a shop's promotion.
+        // A carrier writes about nothing else, Amazon about much else.
+        let carrier_writes =
+            carrier_sends && matches!(Carrier::of_host(mail.from_domain()), Some(c) if c != Carrier::AmazonLogistics);
+        no_card |= !order_subject && status.is_none() && !carrier_writes;
         confidence = numbers.iter().map(|(_, _, c)| *c).fold(0.0, f32::max);
     }
     if !facts.authenticated {
         confidence -= 0.1;
+    }
+    if no_card {
+        confidence = 0.0;
     }
 
     let carrier = numbers
         .first()
         .map(|(carrier, _, _)| carrier.clone())
         .or_else(|| links.iter().find(|link| link.carrier != Carrier::AmazonLogistics).map(|link| link.carrier.clone()))
-        .or_else(|| carrier_in(mail, subject, text).filter(|name| *name != "Amazon").map(Carrier::from_name));
+        .or_else(|| named.map(Carrier::from_name));
     let numbers: Vec<String> =
         numbers.into_iter().filter(|(of, _, _)| Some(of) == carrier.as_ref()).map(|(_, number, _)| number).collect();
     // With a number, the carrier's own page, never the mail's link; without one, a link on the
@@ -377,7 +438,11 @@ pub(crate) fn shipment_of(mail: &Mail, subject: &str, text: &str, facts: &Facts)
         (Some(carrier), None) => {
             links.iter().find(|link| link.number.is_none() && link.carrier == *carrier).map(|link| link.url.clone())
         }
-        (None, _) => None,
+        // Amazon delivering itself: its own progress tracker is all there is to follow.
+        (None, _) => links
+            .iter()
+            .find(|link| link.number.is_none() && link.carrier == Carrier::AmazonLogistics)
+            .map(|link| link.url.clone()),
     };
 
     // Out for delivery means today unless the mail names another day.
@@ -388,17 +453,123 @@ pub(crate) fn shipment_of(mail: &Mail, subject: &str, text: &str, facts: &Facts)
     let pickup = matches!(status, Some(ShipmentStatus::ReadyForPickup | ShipmentStatus::DeliveryFailed))
         .then(|| pickup_of(text))
         .flatten();
+    let shop_tracking_url = if facts.authenticated { shop_link(mail) } else { None };
     Some(ShipmentFacts {
-        merchant: merchant_of(mail),
+        merchant: merchant_of(mail).or_else(|| if carrier_sends { shop_in_subject(&mail.subject) } else { None }),
         carrier,
         numbers,
         tracking_url,
+        shop_tracking_url,
         status,
         expected,
         order_ref,
         pickup,
         confidence,
     })
+}
+
+/// Senders (name, domain) and subjects of orders that never become a parcel: food, audio books.
+const NO_PARCEL_SENDER_WORDS: &[&str] =
+    &["lieferando", "wolt", "uber eats", "ubereats", "deliveroo", "restaurant", "pizzeria", "audible", "hörbuch"];
+
+/// Words in the text of an order that only downloads.
+const NO_PARCEL_TEXT_WORDS: &[&str] =
+    &["gleich loshören", "jetzt loshören", "download-link", "downloadlink", "lizenzschlüssel", "product key"];
+
+/// The progress bar of a shop's mail names every status at once; folded, with any white space between.
+const PROGRESS_BARS: &[&[&str]] = &[
+    &["bestellt", "versendet", "in zustellung", "zugestellt"],
+    &["bestellt", "versandt", "in zustellung", "zugestellt"],
+    &["ordered", "shipped", "out for delivery", "delivered"],
+];
+
+/// `folded` without such progress bars.
+fn without_progress_bar(folded: &str) -> std::borrow::Cow<'_, str> {
+    // The first bar in `rest`, as (start, end).
+    let first_bar = |rest: &str| {
+        PROGRESS_BARS.iter().find_map(|bar| {
+            rest.match_indices(bar[0]).find_map(|(at, _)| {
+                let mut end = at;
+                let whole = bar.iter().all(|step| {
+                    let after = rest[end..].trim_start();
+                    let fits = after.starts_with(step);
+                    end = rest.len() - after.len() + if fits { step.len() } else { 0 };
+                    fits
+                });
+                whole.then_some((at, end))
+            })
+        })
+    };
+    let Some(mut bar) = first_bar(folded) else { return folded.into() };
+    let mut out = String::with_capacity(folded.len());
+    let mut rest = folded;
+    loop {
+        let (at, end) = bar;
+        out.push_str(&rest[..at]);
+        out.push(' ');
+        rest = &rest[end..];
+        match first_bar(rest) {
+            Some(next) => bar = next,
+            None => break,
+        }
+    }
+    out.push_str(rest);
+    out.into()
+}
+
+/// The shop in a carrier's announcement: "Ihre <Shop> Sendung ist unterwegs".
+fn shop_in_subject(subject: &str) -> Option<String> {
+    let rest = ["Ihre ", "Deine ", "Your "].iter().find_map(|start| subject.trim().strip_prefix(start))?;
+    let end = [" Sendung", " Bestellung", " Lieferung", " shipment", " order"]
+        .iter()
+        .filter_map(|word| rest.find(word))
+        .min()?;
+    let shop = rest[..end].trim();
+    let fits = !shop.is_empty()
+        && shop.chars().count() <= MAX_NAME_CHARS
+        && !CARRIER_NAMES.iter().any(|name| has_word(&fold(shop), name));
+    fits.then(|| shop.to_owned())
+}
+
+/// A ticket for an event: an order with a number but nothing that ever travels.
+const TICKET_WORDS: &[&str] = &[
+    "print@home",
+    "e-ticket",
+    "eintrittskarte",
+    "einlass",
+    "deine tickets",
+    "ihre tickets",
+    "your tickets",
+    "mobile ticket",
+];
+
+/// Whether `mail` (subject and text folded) sells a ticket rather than ships something.
+fn is_ticket(mail: &Mail, subject: &str, text: &str) -> bool {
+    has_word(subject, "ticket")
+        || subject.contains("ticketbestellung")
+        || fold(&mail.from_name).contains("ticket")
+        || mail.from_domain().to_ascii_lowercase().contains("ticket")
+        || find_any(text, TICKET_WORDS).is_some()
+}
+
+/// Words of a contract (hosting, phone, subscription) rather than goods: such mail has an order
+/// number too and calls the product a "Paket".
+const CONTRACT_SUBJECT_WORDS: &[&str] =
+    &["kündigung", "gekündigt", "vertrag", "abonnement", "subscription", "tarifwechsel"];
+const CONTRACT_WORDS: &[&str] = &[
+    "kündigung erfolgt zum",
+    "kündigungsbestätigung",
+    "vertragslaufzeit",
+    "mindestlaufzeit",
+    "monatliche gebühr",
+    "monatlichen gebühr",
+    "webspace",
+    "your subscription",
+];
+
+/// Whether `subject` and `text` (folded) are about a contract rather than something shipped.
+fn is_contract(subject: &str, text: &str) -> bool {
+    find_any(subject, CONTRACT_SUBJECT_WORDS).is_some() || find_any(text, CONTRACT_WORDS).is_some()
 }
 
 /// Words of a status, the most telling first: a mail about a failed delivery also tells what was
@@ -465,6 +636,8 @@ const STATUS_WORDS: &[(ShipmentStatus, &[&str])] = &[
             "erfolgreich zugestellt",
             "zugestellt:",
             "wurde geliefert",
+            "geliefert:",
+            "paket ist da",
             "ist angekommen",
             "wurde bei deinem nachbarn",
             "wurde bei ihrem nachbarn",
@@ -518,6 +691,9 @@ const STATUS_WORDS: &[(ShipmentStatus, &[&str])] = &[
         ShipmentStatus::InTransit,
         &[
             "in transit",
+            // Read from the subject before the text's "falls … zurück an den Absender".
+            "beim transport beschädigt",
+            "auf dem transportweg beschädigt",
             "im paketzentrum",
             "im zielpaketzentrum",
             "im start-paketzentrum",
@@ -525,6 +701,10 @@ const STATUS_WORDS: &[(ShipmentStatus, &[&str])] = &[
             "wurde sortiert",
             "im depot",
             "im paketverteilzentrum",
+            "ist fast bei dir",
+            "ist fast bei ihnen",
+            "ist bald bei dir",
+            "ist bald bei ihnen",
         ],
     ),
     (
@@ -534,6 +714,11 @@ const STATUS_WORDS: &[(ShipmentStatus, &[&str])] = &[
             "wurde versendet",
             "ist versandt",
             "wurde verschickt",
+            "wurden versandt",
+            "wurden versendet",
+            "wurden verschickt",
+            "sind unterwegs",
+            "sind auf dem weg",
             "versandbestätigung",
             "versendet:",
             "verschickt:",
@@ -555,12 +740,20 @@ const STATUS_WORDS: &[(ShipmentStatus, &[&str])] = &[
             "is on its way",
             "dispatched",
             "shipping confirmation",
+            // Packed and labelled, handed to the carrier next (Sendcloud's „versandbereit“).
+            "versandbereit",
+            "ready for shipment",
         ],
     ),
     (
         ShipmentStatus::Ordered,
         &[
             "bestellbestätigung",
+            "auftragsbestätigung",
+            "bestätigung für deine bestellung",
+            "bestätigung für ihre bestellung",
+            "bestätigung deiner bestellung",
+            "bestätigung ihrer bestellung",
             "vielen dank für deine bestellung",
             "vielen dank für ihre bestellung",
             "danke für deine bestellung",
@@ -573,6 +766,15 @@ const STATUS_WORDS: &[(ShipmentStatus, &[&str])] = &[
             "thanks for your order",
             "we've received your order",
             "we have received your order",
+            // Shopify: „Vielen Dank für deinen Einkauf!“; „… ist bestätigt“ see `confirmed_order`.
+            "vielen dank für deinen einkauf",
+            "vielen dank für ihren einkauf",
+            "danke für deinen einkauf",
+            "danke für ihren einkauf",
+            "order is confirmed",
+            "order has been confirmed",
+            "order confirmed",
+            "thank you for your purchase",
         ],
     ),
 ];
@@ -581,15 +783,97 @@ const STATUS_WORDS: &[(ShipmentStatus, &[&str])] = &[
 const RETURN_LABEL_WORDS: &[&str] =
     &["rücksendeetikett", "retourenlabel", "retourenschein", "rücksendelabel", "return label", "return shipping label"];
 
-const INVOICE_WORDS: &[&str] = &["rechnung", "invoice", "receipt", "beleg", "quittung"];
+/// Words in a subject that rule a shipment out: a parcel the person sends (DHL's receipt at the
+/// counter, a label bought online), a request to check one's details, a quote, an account notice.
+const NO_SHIPMENT_SUBJECT_WORDS: &[&str] = &[
+    "einlieferungsbeleg",
+    "einlieferungsquittung",
+    "online-frankierung",
+    "online frankierung",
+    "paketmarke",
+    "internetmarke",
+    "prüfen sie",
+    "überprüfen sie",
+    "bestätigen sie",
+    "aktualisieren sie",
+    "verify your",
+    "confirm your",
+    "review your",
+    "check your",
+    "update your",
+    "review requested",
+    "request for quote",
+    "quotation",
+    "your account",
+    "ihr konto",
+    // A shop's reminder of a cart never ordered.
+    "warenkorb",
+    "your cart",
+    "in your bag",
+];
+
+/// A parcel waiting for money, folded. Not „Versandgebühr“: a shop's order names its shipping cost.
+const FEE_WORDS: &[&str] = &[
+    "zollgebühr",
+    "einfuhrabgabe",
+    "nachgebühr",
+    "zustellgebühr",
+    "lagergebühr",
+    "ausstehende gebühr",
+    "offene gebühr",
+    "customs fee",
+    "customs duty",
+    "redelivery fee",
+    "outstanding fee",
+    "additional shipping fee",
+    "amount due",
+];
+
+/// Carriers by name, each a word of its own, in a sender's name.
+const CARRIER_NAMES: &[&str] = &["dhl", "dpd", "hermes", "gls", "ups", "fedex", "deutsche post"];
+
+/// Shopify's „Deine Bestellung 1234 ist bestätigt!“: confirmed, in the subject, of an order, not
+/// of an appointment or an address (security audit 0.47.1 SP-4).
+fn confirmed_order(subject: &str) -> Option<ShipmentStatus> {
+    let confirmed = ["ist bestätigt", "wurde bestätigt"].iter().any(|phrase| subject.contains(phrase));
+    let order = ["bestellung", "auftrag"].iter().any(|word| subject.contains(word));
+    (confirmed && order).then_some(ShipmentStatus::Ordered)
+}
 
 /// The most telling status `folded` names.
 fn status_of(folded: &str) -> Option<ShipmentStatus> {
     STATUS_WORDS
         .iter()
-        .find(|(_, phrases)| phrases.iter().any(|phrase| folded.contains(phrase)))
+        .find(|(_, phrases)| phrases.iter().any(|phrase| said(folded, phrase)))
         .map(|(status, _)| *status)
 }
+
+/// Whether `folded` says `phrase` as a fact, not as a promise: „Sobald deine Bestellung versendet
+/// wird, senden wir dir eine Versandbestätigung“ is an order confirmation.
+fn said(folded: &str, phrase: &str) -> bool {
+    folded.match_indices(phrase).any(|(at, _)| {
+        // The sentence so far, at most 120 characters back.
+        let start = folded[..at].char_indices().rev().nth(120).map_or(0, |(i, _)| i);
+        let before = &folded[start..at];
+        let clause = before.rfind(['.', '!', '?', '\n']).map_or(before, |end| &before[end + 1..]);
+        !PROMISE_WORDS.iter().any(|word| has_word(clause, word))
+    })
+}
+
+/// Words that make what follows in the sentence a promise.
+const PROMISE_WORDS: &[&str] = &[
+    "bald",
+    "in kürze",
+    "sobald",
+    "wenn",
+    "bevor",
+    "once",
+    "when",
+    "as soon as",
+    "senden wir",
+    "erhältst du",
+    "erhalten sie",
+];
 
 /// Words before an expected day or time window.
 const EXPECTED_WORDS: &[&str] = &[
@@ -599,6 +883,7 @@ const EXPECTED_WORDS: &[&str] = &[
     "liefertermin",
     "lieferdatum",
     "zustelltag",
+    "ankunft",
     "zeitfenster",
     "wird am",
     "kommt am",
@@ -613,7 +898,7 @@ const EXPECTED_WORDS: &[&str] = &[
 ];
 
 /// `text` from byte `at` (a char boundary) on, at most `chars` characters.
-fn window(text: &str, at: usize, chars: usize) -> &str {
+pub(crate) fn window(text: &str, at: usize, chars: usize) -> &str {
     let rest = &text[at..];
     rest.char_indices().nth(chars).map_or(rest, |(end, _)| &rest[..end])
 }
@@ -687,7 +972,7 @@ fn parse_time(written: &str, after: &str) -> Option<(u32, u32)> {
 }
 
 /// A date as [`crate::date`] finds it, with a year written just after it in `context`.
-fn parse_date(written: &str, context: &str) -> Option<Day> {
+pub(crate) fn parse_date(written: &str, context: &str) -> Option<Day> {
     let number = |s: &str| s.trim_end_matches('.').parse::<u32>().ok();
     let (day, month, year) = if let [y, m, d] = written.split('-').collect::<Vec<_>>().as_slice()
         && y.len() == 4
@@ -778,7 +1063,7 @@ fn pickup_of(folded: &str) -> Option<Pickup> {
 }
 
 /// An Amazon order number, `123-1234567-1234567`, in `text`.
-fn amazon_order(text: &str) -> Option<String> {
+pub(crate) fn amazon_order(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let digits =
         |from: usize, count: usize| bytes.get(from..from + count).is_some_and(|run| run.iter().all(u8::is_ascii_digit));
@@ -822,7 +1107,12 @@ fn order_number(folded: &str) -> Option<String> {
                 .take(MAX_REF_CHARS + 1)
                 .collect();
             let candidate = candidate.trim_matches('-');
-            if (3..=MAX_REF_CHARS).contains(&candidate.len()) && candidate.bytes().any(|b| b.is_ascii_digit()) {
+            // Not `1px` from a style sheet, not a date such as `2025-september-17`.
+            let letters = candidate.split(|c: char| !c.is_ascii_alphabetic()).map(str::len).max().unwrap_or(0);
+            if (4..=MAX_REF_CHARS).contains(&candidate.len())
+                && candidate.bytes().filter(u8::is_ascii_digit).count() >= 3
+                && letters < 5
+            {
                 return Some(candidate.to_ascii_uppercase());
             }
         }
@@ -831,21 +1121,127 @@ fn order_number(folded: &str) -> Option<String> {
 }
 
 /// The shop: Amazon by its domain, else the sender's name, unless a carrier sends.
-fn merchant_of(mail: &Mail) -> Option<String> {
+pub(crate) fn merchant_of(mail: &Mail) -> Option<String> {
     match Carrier::of_host(mail.from_domain()) {
         Some(Carrier::AmazonLogistics) => return Some("Amazon".to_owned()),
         Some(_) => return None,
         None => {}
     }
     let name = mail.from_name.trim();
+    // A platform sends for the shop (Shopify, Sendcloud): the shop answers at its own domain.
+    // One address only, its registrable domain, never freemail or another platform (security
+    // audit 0.47.1 SP-1); else the platform's own name, never none.
+    let reply_site = || {
+        let to = mail.header("reply-to")?;
+        let (_, host) = to.split_once('@').filter(|_| to.matches('@').count() == 1)?;
+        let host = host.trim_end_matches(['>', ' ', '"']).to_ascii_lowercase();
+        let site = psl::domain_str(&host)?;
+        (!is_platform(site) && !crate::facts::FREEMAIL.contains(&site)).then(|| site.to_owned())
+    };
+    let site = if is_platform(mail.from_domain()) { reply_site() } else { None };
+    let domain = site.as_deref().unwrap_or_else(|| mail.from_domain());
     let name = if name.is_empty() {
-        let labels: Vec<&str> = mail.from_domain().split('.').collect();
+        let labels: Vec<&str> = domain.split('.').collect();
         labels.len().checked_sub(2).map(|i| labels[i]).unwrap_or_default()
     } else {
         name
     };
     let name: String = name.chars().take(MAX_NAME_CHARS).collect();
     (!name.is_empty()).then_some(name)
+}
+
+/// Platforms that send mail or host tracking pages for many shops, by registrable domain: never
+/// the shop itself.
+const PLATFORM_DOMAINS: &[&str] = &[
+    "shopifyemail.com",
+    "shopify.com",
+    "myshopify.com",
+    "sendcloud.com",
+    "sendcloud.sc",
+    "shipping-portal.com",
+    "parcelpanel.com",
+    "aftership.com",
+    "narvar.com",
+    "17track.net",
+    "shipstation.com",
+    "parcellab.com",
+    "trackingmore.com",
+    "shipup.co",
+    "returnista.com",
+];
+
+/// Whether `host` is one of [`PLATFORM_DOMAINS`] or under one.
+fn is_platform(host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    PLATFORM_DOMAINS
+        .iter()
+        .any(|domain| host.strip_suffix(domain).is_some_and(|rest| rest.is_empty() || rest.ends_with('.')))
+}
+
+/// The tracking number a link to a shipping platform's tracking page names.
+fn platform_number(link: &str) -> Option<String> {
+    let parts = Url::split(link).filter(|parts| link.starts_with("https://") && is_platform(&parts.host))?;
+    number_in(&parts)
+}
+
+/// Path words of a shop's own tracking page.
+const SHOP_TRACKING_WORDS: &[&str] =
+    &["sendungsverfolgung", "track", "verfolg", "bestellstatus", "lieferstatus", "order-status", "orderstatus"];
+/// Query keys of newsletter and click trackers, dropped from a shop's link.
+const TRACKER_PREFIXES: &[&str] = &[
+    "utm_",
+    "oxm_",
+    "mc_",
+    "_hs",
+    "mkt_tok",
+    "fbclid",
+    "gclid",
+    "gbraid",
+    "wbraid",
+    "dclid",
+    "msclkid",
+    "igshid",
+    "yclid",
+    "twclid",
+    "ttclid",
+    "li_fat_id",
+    "_ga",
+    "_gl",
+];
+
+/// The first https link to a tracking page on the From address's own registrable domain.
+fn shop_link(mail: &Mail) -> Option<String> {
+    let from_host = mail.from.rsplit_once('@')?.1.to_ascii_lowercase();
+    let site = psl::domain_str(&from_host)?;
+    mail.links.iter().find_map(|link| {
+        if !link.starts_with("https://") {
+            return None;
+        }
+        let parts = Url::split(link)?;
+        // The same characters `Carrier::of_host` allows, so no look-alike host is shown.
+        if !parts.host.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-') {
+            return None;
+        }
+        let on_site = parts.host == site || parts.host.ends_with(&format!(".{site}"));
+        let path = parts.path.to_ascii_lowercase();
+        if !on_site || Carrier::of_host(&parts.host).is_some() || find_any(&path, SHOP_TRACKING_WORDS).is_none() {
+            return None;
+        }
+        let query: Vec<&str> = parts
+            .query
+            .split('&')
+            .filter(|pair| {
+                let key = pair.split('=').next().unwrap_or_default().to_ascii_lowercase();
+                !pair.is_empty() && !TRACKER_PREFIXES.iter().any(|prefix| key.starts_with(prefix))
+            })
+            .collect();
+        let mut url = format!("https://{}{}", parts.host, parts.path);
+        if !query.is_empty() {
+            url.push('?');
+            url.push_str(&query.join("&"));
+        }
+        Some(url)
+    })
 }
 
 /// A link on a carrier's own host, with the number it names.
@@ -872,6 +1268,11 @@ const NUMBER_KEYS: &[&str] = &[
     "match",
     "trknbr",
     "sendungsnummer",
+    "tracking_number",
+    "tracking-number",
+    "tracknumber",
+    "tracking_code",
+    "trackingcode",
 ];
 const NUMBER_PATH_WORDS: &[&str] = &["parcel", "sendungsinformation", "tracking", "track", "sendungsverfolgung"];
 /// Query keys of redirects that name their target.
@@ -980,4 +1381,21 @@ fn percent_decode(value: &str) -> Option<String> {
         }
     }
     String::from_utf8(out).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_progress_bar;
+
+    #[test]
+    fn progress_bars_are_cut_out_one_after_another() {
+        let bar = "bestellt versendet  in zustellung zugestellt";
+        assert_eq!(without_progress_bar("nichts"), "nichts");
+        assert_eq!(
+            without_progress_bar(&format!("a {bar} b ordered shipped out for delivery delivered c")),
+            "a   b   c"
+        );
+        let many = format!("{bar} ").repeat(5_000);
+        assert_eq!(without_progress_bar(&many).trim(), "");
+    }
 }

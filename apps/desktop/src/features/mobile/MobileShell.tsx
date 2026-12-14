@@ -34,7 +34,7 @@ import { LazyCalendar } from "../shell/LazyCalendar";
 import { LazyContacts } from "../shell/LazyContacts";
 import { LazyReports } from "../shell/LazyReports";
 import { LazyNews } from "../shell/LazyNews";
-import { LazyShipments } from "../shell/LazyShipments";
+import { LazyReceipts, LazyShipments } from "../shell/LazyShipments";
 import { SECTIONS, useAvailableSections } from "../shell/AppSwitch";
 import { MobileList } from "./MobileList";
 import { MobileMailboxes } from "./MobileMailboxes";
@@ -232,13 +232,14 @@ export function MobileShell() {
 
   const tabs: TabItem<Tab>[] = [
     // Calendar and contacts are always there, so the bar doesn't change under the thumb.
-    ...SECTIONS.filter(({ id }) => !["shipments", "news", "reports"].includes(id) || available.includes(id)).map(
-      ({ id, icon }) => ({
-        id: id as Tab,
-        icon,
-        label: t(`nav.section.${id}`),
-      }),
-    ),
+    // Receipts have no tab of their own: they open from the parcels (three to five tabs).
+    ...SECTIONS.filter(
+      ({ id }) => id !== "receipts" && (!["shipments", "news", "reports"].includes(id) || available.includes(id)),
+    ).map(({ id, icon }) => ({
+      id: id as Tab,
+      icon,
+      label: t(`nav.section.${id}`),
+    })),
     ...(platform === "ios" ? [] : [{ id: "settings" as Tab, icon: ICONS.settings, label: t("mobile.more") }]),
   ];
   const closeSettingsTab = () => {
@@ -294,6 +295,8 @@ export function MobileShell() {
         )
       ) : tab === "shipments" ? (
         <LazyShipments />
+      ) : tab === "receipts" ? (
+        <LazyReceipts />
       ) : tab === "news" ? (
         <LazyNews />
       ) : tab === "reports" ? (
@@ -330,7 +333,7 @@ export function MobileShell() {
       {!readerOpen && (
         <TabBar
           tabs={tabs}
-          value={tab}
+          value={tab === "receipts" ? "shipments" : tab}
           onChange={changeTab}
           platform={platform}
           label={t("nav.apps")}
