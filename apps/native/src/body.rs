@@ -42,15 +42,26 @@ struct Inner {
 /// Remote images, fonts, frames and scripts stay out even if the sanitizer let something through.
 pub const CSP: &str = "default-src 'none'; img-src data: cid:; style-src 'unsafe-inline'; font-src data:";
 
-/// The page's policy: [`CSP`], and with `pictures` the app's picture address too.
+/// The page's policy: [`CSP`], and with `pictures` the app's picture address too: its origin for
+/// an http(s) address (Windows, Android), its scheme for `uwuimg:` (a source like `uwuimg:/` is
+/// no valid source expression).
 pub fn csp(pictures: bool) -> String {
     match (pictures, platform::PICTURE_BASE) {
         (true, Some(base)) => {
-            let origin = base.split("/picture").next().unwrap_or(base);
-            CSP.replace("img-src data: cid:", &format!("img-src data: cid: {origin}"))
+            let source = match base.split_once("://") {
+                Some((scheme, _)) if !scheme.starts_with("http") => format!("{scheme}:"),
+                _ => base.split("/picture").next().unwrap_or(base).to_string(),
+            };
+            CSP.replace("img-src data: cid:", &format!("img-src data: cid: {source}"))
         }
         _ => CSP.to_string(),
     }
+}
+
+/// Opens a web or mail address in the system's browser or mail app (iOS, Android).
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn open_url(url: &str) -> Result<(), String> {
+    platform::open_url(url)
 }
 
 /// The app's address of a remote picture (`uwuimg:`), for `reader::page`.
@@ -70,6 +81,78 @@ fn percent_encode(text: &str) -> String {
     }
     out
 }
+
+/// The largest remote picture handed to the page (as in the Tauri app).
+const MAX_PICTURE: usize = 10 * 1024 * 1024;
+
+type Pictures = (tokio::runtime::Runtime, std::sync::Arc<uwumail_core::mail_images::MailImages>);
+
+/// The runtime and fetcher behind the picture address, made on the first picture. Remote pictures
+/// come from the app (`uwumail_core::mail_images`, public addresses only, sizes capped), never
+/// from the web view straight from the sender.
+fn pictures() -> Option<&'static Pictures> {
+    static PICTURES: std::sync::OnceLock<Option<Pictures>> = std::sync::OnceLock::new();
+    PICTURES
+        .get_or_init(|| {
+            // The fetcher waits up to 15 s for the app to say which proxy it wants, then gives up;
+            // the native app has no proxy setting yet, so it says: none.
+            if let Err(err) = uwumail_core::tls::set_privacy_proxy("") {
+                log(&format!("no picture proxy setting: {err}"));
+            }
+            let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().ok()?;
+            let images = runtime.block_on(async { uwumail_core::mail_images::MailImages::new() }).ok()?;
+            Some((runtime, std::sync::Arc::new(images)))
+        })
+        .as_ref()
+}
+
+/// A remote picture for the page: its type and bytes, `None` when the address is not one of ours,
+/// not public, nothing answered or it is no picture of a sensible size.
+pub type Picture = (&'static str, std::sync::Arc<Vec<u8>>);
+
+/// Fetches the picture a page asked for with `query` (the picture address's query) and hands it to
+/// `done` on a thread of the picture runtime.
+#[cfg_attr(target_os = "android", allow(dead_code))]
+pub fn fetch_picture(query: String, done: impl FnOnce(Option<Picture>) + Send + 'static) {
+    let Some((runtime, images)) = pictures() else { return done(None) };
+    let images = images.clone();
+    runtime.spawn(async move { done(picture(&images, &query).await) });
+}
+
+/// [`fetch_picture`], waiting for it (on a thread that may block, like Android's loader thread).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn picture_now(query: &str) -> Option<Picture> {
+    let (runtime, images) = pictures()?;
+    runtime.block_on(picture(images, query))
+}
+
+async fn picture(images: &uwumail_core::mail_images::MailImages, query: &str) -> Option<Picture> {
+    let (_, url) = uwumail_core::mail_images::picture_request(query)?;
+    let bytes = images.get(&url).await?;
+    (bytes.len() <= MAX_PICTURE).then(|| (picture_type(&bytes), bytes))
+}
+
+/// The type a picture is served with: what its bytes are, never anything that runs as a page.
+pub fn picture_type(bytes: &[u8]) -> &'static str {
+    match uwumail_core::pictures::sniff_image(bytes) {
+        Some("png") => "image/png",
+        Some("jpg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("ico") => "image/x-icon",
+        Some("svg") => "image/svg+xml",
+        _ => "application/octet-stream",
+    }
+}
+
+/// The headers every picture is served with: kept privately, never sniffed into something else,
+/// and an SVG opened on its own runs nothing. (Android's Java helper spells them out itself.)
+#[cfg_attr(target_os = "android", allow(dead_code))]
+pub const PICTURE_HEADERS: [(&str, &str); 3] = [
+    ("Cache-Control", "private, max-age=86400"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("Content-Security-Policy", "default-src 'none'; sandbox"),
+];
 
 /// Whether remote pictures can be shown here at all.
 pub fn pictures_supported() -> bool {
@@ -183,9 +266,12 @@ mod tests {
     #[test]
     fn pictures_open_the_policy_for_the_app_only() {
         assert_eq!(csp(false), CSP);
+        assert_eq!(picture_type(b"\x89PNG\r\n\x1a\n...."), "image/png");
+        assert_eq!(picture_type(b"<html>"), "application/octet-stream");
         if pictures_supported() {
             let open = csp(true);
             assert!(open.contains("uwuimg"), "{open}");
+            assert!(!open.contains("uwuimg:/ "), "{open}");
             assert!(!open.contains("https:"), "{open}");
             assert!(
                 picture_address("https://example.com/a b.png").ends_with("?url=https%3A%2F%2Fexample.com%2Fa%20b.png")
