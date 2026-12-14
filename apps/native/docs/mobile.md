@@ -20,7 +20,7 @@ Android-Emulator „Medium Phone“ mit API 37 (arm64, Google-Play-Image). Demo-
 |---|---|---|
 | Läuft, Phone-Layout, Safe Area | ja | ja |
 | Mail-Body im System-WebView | WKWebView, ohne JS, ohne Website-Daten, Navigation blockiert | android.webkit.WebView in einem PopupWindow, ohne JS/Netz, Navigation blockiert |
-| Screenreader, Slint-Oberfläche | **ja**, AccessKit (accesskit_ios): Listenzeilen mit Label, Button „Zurück zur Liste“, Texte | **nein**: Slints Android-Backend hat keine Accessibility, TalkBack sieht nur eine leere View |
+| Screenreader, Slint-Oberfläche | **ja**, AccessKit (accesskit_ios): Listenzeilen mit Label, Button „Zurück zur Liste“, Texte | **ja**, mit Slint-Patch (siehe unten): Listenzeilen mit Label, „Zurück zur Liste. Button“, Region „Nachricht“ |
 | Screenreader, Mail-Body | ja, wenn der WKWebView *neben* winits View liegt (darin würde AccessKit ihn verdecken) | ja (Chromium-Baum) |
 | Start bis „ready“ (5000 Mails) | ~1,4 s im Prozess, ~1,9 s ab Launch | `am start` TotalTime 1,5–1,6 s |
 | Start bis „ready“ (200 Mails) | 70 ms im Prozess, ~0,5 s ab Launch | – |
@@ -31,11 +31,22 @@ Der Start besteht fast nur aus dem Parsen der Demo-Mails. Ein echter Store wird 
 
 ## Offene Punkte
 
-- **TalkBack ist der Blocker auf Android.** In Slint 1.19 ist das winit-Backend auf Android
-  ausdrücklich ausgeschlossen (`i-slint-backend-selector`: `cfg(not(target_os = "android"))`), obwohl
-  accesskit_winit und accesskit_android Android können. Mögliche Wege: das Android-Backend von Slint
-  um einen AccessibilityNodeProvider erweitern (über AccessKit) oder das winit-Backend auf Android
-  freischalten, jeweils bei Slint upstream oder als Patch.
+- **TalkBack auf Android (Stand 2026-12-14): gelöst per Patch.** Slints Android-Backend hat in 1.19
+  keine Accessibility. Upstream liegt dafür eine offene Serie (slint-ui/slint #15055 gemergt, #15056,
+  #15057, #14977, #15058, #14976, #15059), die das Backend über `accesskit_android` anbindet. Sie ist
+  auf 1.19.1 zurückportiert und liegt als Branch `vendor/slint-1.19-a11y` in diesem Repo (nur die
+  Rust-Crates, Einzelcommits unter `patches/`). Das Root-`Cargo.toml` bindet ihn per
+  `[patch.crates-io]` ein. Fällt weg, sobald Slint die Serie veröffentlicht.
+  Geprüft im Emulator (API 37, TalkBack 17): Antippen liest die Zeile („Ungelesen, UwUMail Team,
+  Rechnung Dezember (#3), 12.12. 11:39. In list“), Wischen vor/zurück geht Zeile für Zeile, über die
+  letzte sichtbare Zeile hinaus scrollt die Liste mit, Doppeltippen öffnet die Mail, „Zurück zur
+  Liste“ ist ein Button und führt zurück. uiautomator findet die Zeilen per `content-desc`.
+  Rest: Die Liste meldet sich als „Nachrichten. List. List“ (ListView und innere Flickable sind beide
+  `List`); im Mail-Kopf sind Betreff und Absender nicht einzeln erreichbar (`accessible-role: none`
+  in app.slint); Zeilen gelten in uiautomator als `clickable=false`, obwohl sie ACTION_CLICK haben
+  (accesskit_android setzt `setClickable` nicht).
+  Testen ohne Gerät: Gesten müssen über die Emulator-Konsole kommen
+  (`adb emu event mouse <x> <y> 0 1|0`), `adb shell input` umgeht TalkBacks Touch-Explorer.
 - iOS: Listenzeilen haben noch keinen Button-/Selected-Trait. Die UI-Rolle `list-item` wird auf iOS zu
   „Other“.
 - iPhone-Gerät: gebaut und signiert, aber nicht installiert, weil das Gerät offline war und das

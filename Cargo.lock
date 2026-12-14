@@ -28,6 +28,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "accesskit_android"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "039f2421a22320d0c3ceee3f388a3bd01fe7aeb528b996c3ae34da8ad40a45d5"
+dependencies = [
+ "accesskit",
+ "accesskit_consumer",
+ "jni 0.21.1",
+ "log",
+]
+
+[[package]]
 name = "accesskit_atspi_common"
 version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1371,8 +1383,7 @@ dependencies = [
 [[package]]
 name = "const-field-offset"
 version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d535c69e75b4e3c69e17205b5b37a91936c54086cecd339b70071500786acb9c"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "const-field-offset-macro",
  "field-offset",
@@ -1381,8 +1392,7 @@ dependencies = [
 [[package]]
 name = "const-field-offset-macro"
 version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93d5848843a221ac268cfdd6bfd14e68d5d3dfa79d52c880aafab93f9517fb74"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3333,15 +3343,17 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-android-activity"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee75286caf6135e251f83e1494631a625e2f80b1b435037f3d344138134fd0f6"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
+ "accesskit",
+ "accesskit_android",
  "android-activity 0.5.2",
  "android-activity 0.6.1",
  "android-build",
  "i-slint-common",
  "i-slint-core",
  "i-slint-renderer-skia",
+ "jni 0.21.1",
  "jni 0.22.4",
  "ndk 0.9.0",
  "raw-window-handle",
@@ -3350,8 +3362,7 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-linuxkms"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8d422c55c4b1b564d5622edfbb99036a68b558dbfee3f48257cc11c6cd4ba105"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "bytemuck",
  "calloop 0.14.5",
@@ -3377,8 +3388,7 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-selector"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "413d6a72d11da38259d1b53c6a32b60dbf820aef6b95d73fc236bdf76bdae316"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "cfg_aliases",
  "i-slint-backend-android-activity",
@@ -3394,8 +3404,7 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-testing"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "930e2c0fc1722c5e14b5dca9ac3e1f11e7cf60f5f8ba50bc208b0671cebcdbe2"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "cfg_aliases",
  "i-slint-common",
@@ -3407,8 +3416,7 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-winit"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d170c0918bd38f3afd3dcced2056f8741b8652867ab2554d58a47ad870eab09"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -3454,8 +3462,7 @@ dependencies = [
 [[package]]
 name = "i-slint-common"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "676891b286d16a92564780d48b8890f2eca3a49f02b5ecdaa0201e84cb9c10b0"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "derive_more",
  "euclid",
@@ -3473,8 +3480,7 @@ dependencies = [
 [[package]]
 name = "i-slint-compiler"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1667da24d1930e9f28e41a987e74611c6c923598d7c67a338ed585ad8b43a900"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "annotate-snippets",
  "by_address",
@@ -3512,8 +3518,7 @@ dependencies = [
 [[package]]
 name = "i-slint-core"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8764dedbc051cd5813c320dfe91e0c5be99169f171e1385c6fc183ae7e1b90ba"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "accesskit",
  "bitflags 2.13.2",
@@ -3565,8 +3570,7 @@ dependencies = [
 [[package]]
 name = "i-slint-core-macros"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3321045008b1322dec5101fb5de8ebd32b28862ebefe4ef65ab30b6096e09ac"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "quote",
  "serde_json",
@@ -3576,8 +3580,7 @@ dependencies = [
 [[package]]
 name = "i-slint-renderer-femtovg"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f4efddbd0a02cc8f0ea1b9bb308e3ec7fe2feefdcf1bc43fb17d450e8285573"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "const-field-offset",
  "femtovg",
@@ -3596,8 +3599,7 @@ dependencies = [
 [[package]]
 name = "i-slint-renderer-skia"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8cfe63a57dc99c4a502b5cd805458380a98bcd30c80b21260d40597026fea11b"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "bytemuck",
  "cfg_aliases",
@@ -3634,8 +3636,7 @@ dependencies = [
 [[package]]
 name = "i-slint-renderer-software"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5ec483856c0dc16a6ad3d9048162231db2e018a389625967ce975ad8025d9b33"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "bytemuck",
  "clru",
@@ -5170,7 +5171,7 @@ version = "0.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "680998035259dcfcafe653688bf2aa6d3e2dc05e98be6ab46afb089dc84f1df8"
 dependencies = [
- "proc-macro-crate 3.5.0",
+ "proc-macro-crate 2.0.2",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -7581,8 +7582,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 [[package]]
 name = "slint"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c513481458768be8e3521948c1d00d3b90b6a56df93790a77773c69cbda1a60"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "const-field-offset",
  "i-slint-backend-android-activity",
@@ -7603,8 +7603,7 @@ dependencies = [
 [[package]]
 name = "slint-build"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b4f942e3dff10848c7027e465ecdde27297cff5f8db597800d61922e8c083931"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "derive_more",
  "fontique",
@@ -7616,8 +7615,7 @@ dependencies = [
 [[package]]
 name = "slint-macros"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "100eae657ddb5e10b8f3a5d61ac11ee6c8a9690d832673e89f117f1425259a66"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "i-slint-compiler",
  "proc-macro2",
@@ -9452,8 +9450,7 @@ dependencies = [
 [[package]]
 name = "vtable"
 version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b61cfbcacfc3669ee9afb88566e2b5eb7de86ebcf7b81409c3f8a767e0e0e7ce"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "const-field-offset",
  "portable-atomic",
@@ -9464,8 +9461,7 @@ dependencies = [
 [[package]]
 name = "vtable-macro"
 version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66a8daeaea1a2d710306a00be752bda09b11011e4aa0e816ad768348491a1ab6"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "proc-macro2",
  "quote",
