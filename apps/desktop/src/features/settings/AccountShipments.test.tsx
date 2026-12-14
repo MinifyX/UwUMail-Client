@@ -68,7 +68,7 @@ describe("a mailbox's parcel detection", () => {
 
   it("asks before switching off, starts on Cancel and keeps them on when cancelled", async () => {
     renderBlock("uwu");
-    fireEvent.click(await screen.findByRole("switch", { name: /Parcel detection/ }));
+    fireEvent.click(await screen.findByRole("switch", { name: /Parcels & receipts/ }));
     expect(await screen.findByText(/uwu@example\.org/)).toBeTruthy();
     const cancel = screen.getByRole("button", { name: "Cancel" });
     await waitFor(() => expect(document.activeElement).toBe(cancel));
@@ -79,7 +79,7 @@ describe("a mailbox's parcel detection", () => {
 
   it("switches off on the server after the confirmation", async () => {
     renderBlock("uwu");
-    fireEvent.click(await screen.findByRole("switch", { name: /Parcel detection/ }));
+    fireEvent.click(await screen.findByRole("switch", { name: /Parcels & receipts/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Turn off and delete" }));
     await waitFor(() => expect(fake.saveUserSettings).toHaveBeenCalledWith("uwu", { shipments: "off" }));
     await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"));

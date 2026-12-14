@@ -9356,6 +9356,7 @@ name = "uwumail-labels"
 version = "0.13.0-beta.9"
 dependencies = [
  "mail-parser",
+ "psl",
  "serde",
  "serde_json",
 ]
