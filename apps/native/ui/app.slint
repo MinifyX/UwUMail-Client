@@ -12,6 +12,7 @@ import {
 } from "components/index.slint";
 import { CalendarPage } from "calendar.slint";
 import { Invitation, InvitationCard } from "invitation.slint";
+import { ExtrasBar, ExtrasDialogs } from "extras.slint";
 import "../fonts/UwUSans.ttf";
 
 export struct SidebarRow {
@@ -866,6 +867,10 @@ export component AppWindow inherits Window {
                                 status: invitation-status;
                                 answer(choice, comment) => { root.invitation-answered(choice, comment); }
                             }
+                            // Newsletter, codes, dates, parcel, out-of-office (src/extras.rs).
+                            ExtrasBar {
+                                vertical-stretch: 0;
+                            }
                         }
                     }
 
@@ -987,6 +992,14 @@ export component AppWindow inherits Window {
                 dismissed => { root.toast-dismissed(); }
             }
         }
+    }
+
+    // Unsubscribe, a dangerous file, the attachment preview (src/extras.rs).
+    ExtrasDialogs {
+        width: root.width;
+        height: root.height;
+        phone: phone;
+        cover(on) => { root.covered = on; }
     }
 
     choice := Dialog {
