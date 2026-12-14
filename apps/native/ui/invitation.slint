@@ -1,0 +1,157 @@
+// UwUMail, native: a mail's invitation above its body (UwUSuite Design 2.1), as the desktop
+// app's MailInvitationCard. Rust (src/invitation.rs) fills `Invitation`; the reader places the
+// card and answers through `answer`.
+
+import { Tokens, Type, Icons, Icon, Button, ButtonKind, ButtonSize, TextField } from "components/index.slint";
+
+export struct Invitation {
+    shown: bool,
+    // "Einladung", "Geänderte Einladung", "Termin abgesagt", "Mia hat zugesagt".
+    heading: string,
+    title: string,
+    when: string,
+    place: string,
+    // "Von Jana Lange".
+    organizer: string,
+    people: string,
+    // Doubts about the sender, an outdated mail, a single day of a series.
+    note: string,
+    // The sender isn't the organizer.
+    warning: bool,
+    cancelled: bool,
+    can-answer: bool,
+    can-comment: bool,
+    // 0 none yet, 1 accepted, 2 maybe, 3 declined.
+    answered: int,
+    // Who tells the organizer.
+    answered-by: string,
+    in-calendar: bool,
+    spoken: string,
+}
+
+export component InvitationCard inherits Rectangle {
+    in property <Invitation> invitation;
+    // The answer is on its way.
+    in property <bool> busy;
+    // What happened ("Antwort gesendet: zugesagt"), read out politely.
+    in property <string> status;
+    // 1 accept, 2 maybe, 3 decline, with the comment (empty when there is none).
+    callback answer(int, string);
+
+    property <string> comment;
+
+    visible: invitation.shown;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: invitation.warning ? Tokens.warning : Tokens.hairline;
+    background: Tokens.surface;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: invitation.spoken;
+
+    VerticalLayout {
+        padding: Tokens.space-4;
+        spacing: Tokens.space-2;
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            Icon {
+                source: invitation.cancelled ? Icons.error : Icons.calendar;
+                tint: invitation.cancelled ? Tokens.danger : Tokens.accent-ink;
+                size: 18px;
+            }
+            Text {
+                text: invitation.heading;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                font-size: Type.meta;
+                font-weight: 650;
+                color: invitation.cancelled ? Tokens.danger : Tokens.accent-ink;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        Text {
+            text: invitation.title;
+            wrap: word-wrap;
+            font-size: Type.section;
+            font-weight: 700;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.none;
+        }
+        if invitation.when != "": Text {
+            text: invitation.when;
+            wrap: word-wrap;
+            font-size: Type.body;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.none;
+        }
+        if invitation.place != "" || invitation.organizer != "": Text {
+            text: invitation.place != "" && invitation.organizer != "" ? invitation.place + "  ·  " + invitation.organizer : invitation.place + invitation.organizer;
+            wrap: word-wrap;
+            font-size: Type.meta;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.text;
+        }
+        if invitation.people != "": Text {
+            text: invitation.people;
+            wrap: word-wrap;
+            font-size: Type.meta;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.text;
+            accessible-label: "Teilnehmer: " + invitation.people;
+        }
+        if invitation.note != "": Text {
+            text: invitation.note;
+            wrap: word-wrap;
+            font-size: Type.meta;
+            color: invitation.warning ? Tokens.warning-ink : Tokens.muted;
+            accessible-role: AccessibleRole.text;
+        }
+        if invitation.can-answer && invitation.can-comment: TextField {
+            label: "Kommentar (optional)";
+            enabled: !busy;
+            text <=> comment;
+        }
+        if invitation.can-answer: HorizontalLayout {
+            spacing: Tokens.space-2;
+            alignment: start;
+            Button {
+                text: invitation.answered == 1 ? "Zugesagt" : "Zusagen";
+                icon: invitation.answered == 1 ? Icons.check : @image-url("");
+                kind: invitation.answered == 1 ? ButtonKind.primary : ButtonKind.secondary;
+                size: ButtonSize.small;
+                enabled: !busy;
+                busy: busy;
+                clicked => { root.answer(1, comment); }
+            }
+            Button {
+                text: invitation.answered == 2 ? "Vielleicht (gewählt)" : "Vielleicht";
+                kind: invitation.answered == 2 ? ButtonKind.primary : ButtonKind.secondary;
+                size: ButtonSize.small;
+                enabled: !busy;
+                clicked => { root.answer(2, comment); }
+            }
+            Button {
+                text: invitation.answered == 3 ? "Abgesagt" : "Absagen";
+                kind: invitation.answered == 3 ? ButtonKind.danger : ButtonKind.secondary;
+                size: ButtonSize.small;
+                enabled: !busy;
+                clicked => { root.answer(3, comment); }
+            }
+        }
+        if invitation.can-answer: Text {
+            text: invitation.answered-by;
+            wrap: word-wrap;
+            font-size: Type.caption;
+            color: Tokens.faint;
+            accessible-role: AccessibleRole.none;
+        }
+        Text {
+            text: status;
+            wrap: word-wrap;
+            font-size: Type.caption;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.text;
+            accessible-label: status;
+            accessible-live-region: AccessibleLiveness.polite;
+        }
+    }
+}

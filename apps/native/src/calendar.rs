@@ -262,7 +262,7 @@ fn time_span(occurrence: &CalendarOccurrence, day: &str) -> String {
     }
 }
 
-fn answer(status: Partstat) -> &'static str {
+pub(crate) fn answer(status: Partstat) -> &'static str {
     match status {
         Partstat::Accepted => "zugesagt",
         Partstat::Tentative => "vielleicht",

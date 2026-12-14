@@ -35,6 +35,8 @@ mod demo;
 mod engine;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod gallery;
+/// A mail's invitation as a card for the reader, and its answer.
+pub mod invitation;
 pub mod look;
 
 use std::cell::RefCell;
