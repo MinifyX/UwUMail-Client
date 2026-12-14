@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The native app's Info.plist on iPhone and iPad. apps/native/scripts/ios-app.sh fills in the
+     version, the SDK and the icon. The keys after the bundle's own follow the Tauri app's
+     apps/desktop/src-tauri/Info.ios.plist, which this app replaces. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>de</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.uwumail</string>
+	<key>CFBundleName</key>
+	<string>UwUMail</string>
+	<key>CFBundleDisplayName</key>
+	<string>UwUMail</string>
+	<key>CFBundleExecutable</key>
+	<string>UwUMail</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>MinimumOSVersion</key>
+	<string>17.0</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+		<integer>2</integer>
+	</array>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UIRequiresFullScreen</key>
+	<false/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+
+	<!-- iOS 27 stops apps without the scene life cycle; Slint's winit backend names this delegate. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default</string>
+					<key>UISceneDelegateClassName</key>
+					<string>SlintWindowSceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+
+	<!-- Lets iOS wake UwUMail up now and then to look for mail (BGAppRefreshTask,
+	     src/ios/refresh.rs). The identifier must be listed here, or iOS ends the app the moment
+	     it registers the task. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>app.uwumail.refresh</string>
+	</array>
+
+	<!-- Signing in with Microsoft comes back to the app through app.uwumail://oauth (docs/oauth.md). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.uwumail.oauth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>app.uwumail</string>
+			</array>
+		</dict>
+	</array>
+
+	<!-- Shown by iOS when UwUMail asks for Face ID, with the app lock switched on. -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>UwUMail prüft, dass du es bist, bevor es deine Mails zeigt.</string>
+	<!-- "Take photo" for a contact or profile picture. -->
+	<key>NSCameraUsageDescription</key>
+	<string>UwUMail nutzt die Kamera nur, wenn du ein Foto für einen Kontakt oder dein Profilbild aufnimmst.</string>
+
+	<!-- Saved attachments land in UwUMail's own folder in the Files app. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+
+	<!-- UwUMail only uses TLS the way every mail app does. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>

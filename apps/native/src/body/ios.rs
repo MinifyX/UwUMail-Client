@@ -209,6 +209,10 @@ impl Host {
             let web: Retained<UIView> =
                 msg_send![msg_send![web_class, alloc], initWithFrame: rect(bounds), configuration: &*config];
             let _: () = msg_send![&*web, setNavigationDelegate: &*delegate];
+            // See-through until the page draws: otherwise WebKit shows black while it loads (a
+            // mail opened from a notification, whose body is still on its way).
+            web.setOpaque(false);
+            web.setBackgroundColor(Some(&objc2_ui_kit::UIColor::clearColor()));
             web
         };
         web.setHidden(!bounds.4);

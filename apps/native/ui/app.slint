@@ -251,10 +251,14 @@ component MessageList inherits Rectangle {
                 }
             }
         }
-        HorizontalLayout {
+        // The search row. Hidden it takes no room: an invisible element keeps its place in a
+        // layout, and the text field's minimum height outweighed a max-height of 0 (the gap of
+        // about 60 pt under the list's head on phones).
+        Rectangle {
+            height: search-open ? search-row.preferred-height : 0px;
             visible: search-open;
-            vertical-stretch: 0;
-            max-height: search-open ? 1000px : 0;
+            clip: true;
+            search-row := HorizontalLayout {
             padding-left: Tokens.space-3;
             padding-right: Tokens.space-2;
             padding-bottom: Tokens.space-1;
@@ -271,6 +275,7 @@ component MessageList inherits Rectangle {
                 icon: Icons.help;
                 label: "Suchoperatoren";
                 clicked => { root.search-help(); }
+            }
             }
         }
         // Where the list stands: the sync state or the search's hits, and the day at its top.
