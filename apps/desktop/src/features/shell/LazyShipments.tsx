@@ -5,6 +5,19 @@ const ShipmentsView = lazy(() =>
   import("../shipments/ShipmentsView").then((module) => ({ default: module.ShipmentsView })),
 );
 
+const ReceiptsView = lazy(() =>
+  import("../receipts/ReceiptsView").then((module) => ({ default: module.ReceiptsView })),
+);
+
+/** The receipts in place of the mail (see ReceiptsView). */
+export function LazyReceipts() {
+  return (
+    <Suspense fallback={null}>
+      <ReceiptsView />
+    </Suspense>
+  );
+}
+
 /** The parcels in place of the mail (see ShipmentsView). */
 export function LazyShipments() {
   return (

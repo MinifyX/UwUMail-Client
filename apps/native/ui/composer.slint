@@ -1,0 +1,446 @@
+// The composer: a new mail, a reply or a forward, as a page in place of the mail panes (one column
+// on every form factor). The text itself is not drawn here: a second system web view with an
+// editable page sits over `editor` (see editor.rs). Rust fills and reads `Compose`.
+
+import {
+    Tokens, Type, Metrics, Icons, Button, ButtonKind, ButtonSize, IconButton, TextField, Select, MenuEntry, MenuList,
+} from "components/index.slint";
+
+// A file that goes with the mail: its name and its size as text ("2,3 MB").
+export struct FileChip {
+    name: string,
+    size: string,
+}
+
+export global Compose {
+    in-out property <bool> open;
+    in property <string> heading: "Neue Nachricht";
+    // The account (and later: identity) it is sent from.
+    in property <[MenuEntry]> senders;
+    in-out property <int> sender;
+    in-out property <string> to;
+    in-out property <string> cc;
+    in-out property <string> bcc;
+    // Cc and Bcc are shown (always when one of them holds something).
+    in-out property <bool> copies;
+    in-out property <string> subject;
+    // "Keine Signatur" first, then the sender's signatures.
+    in property <[MenuEntry]> signatures;
+    in-out property <int> signature;
+    in property <string> to-error;
+    in property <string> cc-error;
+    in property <string> bcc-error;
+    // "Entwurf gespeichert um 13:05", or what went wrong.
+    in property <string> status;
+    in property <bool> busy;
+    // The quick times of "send later", already as text.
+    in property <[MenuEntry]> later;
+    in-out property <bool> choosing-later;
+    // The files that go with it; on phones none can be picked yet.
+    in property <[FileChip]> files;
+    in property <bool> can-attach;
+    // A forward's files are still loading (sending waits for them).
+    in property <bool> loading-files;
+    // The attachment reminder asks in place of the editor.
+    in-out property <bool> reminding;
+
+    callback send();
+    callback send-later(int);
+    // The reminder's "send without attachment".
+    callback send-anyway();
+    callback attach();
+    callback remove-file(int);
+    callback save();
+    // Closes and keeps the draft.
+    callback close();
+    callback discard();
+    // "Send later" shows its times in place of the editor (or hides them again).
+    callback choose-later();
+    callback sender-picked(int);
+    callback signature-picked(int);
+    // A formatting command for the editor (document.execCommand).
+    callback format(string);
+    // Keyboard focus moves into the web view.
+    callback focus-editor();
+    // A field changed: the draft is saved a little later.
+    callback changed();
+}
+
+export component Composer inherits Rectangle {
+    in property <bool> phone;
+    // Where the editor's web view goes, in logical pixels of the window.
+    // Inside its border and clear of the rounded corners: the web view itself is square.
+    out property <length> editor-x: editor.absolute-position.x + 4px;
+    out property <length> editor-y: editor.absolute-position.y + 4px;
+    out property <length> editor-width: editor.width - 8px;
+    out property <length> editor-height: editor.height - 8px;
+    out property <bool> editing: self.visible && !Compose.choosing-later && !Compose.reminding;
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    clip: true;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: Compose.heading;
+
+    // 0: the first empty field, 1: after the editor (Tab), 2: before the editor (Shift+Tab).
+    public function focus-part(part: int) {
+        if (part == 1) {
+            send.focus();
+        } else if (part == 2) {
+            numbered.focus();
+        } else if (Compose.to == "") {
+            to.focus();
+        } else if (Compose.subject == "") {
+            subject.focus();
+        } else {
+            // Slint's focus goes to the placeholder (Escape and Ctrl+Enter still reach this page),
+            // which hands the keyboard on to the web view.
+            editor-focus.focus();
+        }
+    }
+
+    keys := FocusScope {
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (Compose.choosing-later) {
+                    Compose.choosing-later = false;
+                    later-button.focus();
+                } else if (Compose.reminding) {
+                    Compose.reminding = false;
+                    send.focus();
+                } else {
+                    Compose.close();
+                }
+                return accept;
+            }
+            if (event.modifiers.control || event.modifiers.meta) {
+                if (event.text == Key.Return) {
+                    Compose.send();
+                    return accept;
+                }
+                if (event.text == "s" || event.text == "S") {
+                    Compose.save();
+                    return accept;
+                }
+            }
+            reject
+        }
+
+        VerticalLayout {
+            padding: phone ? Tokens.space-4 : Tokens.space-6;
+            padding-top: Tokens.space-2;
+            spacing: Tokens.space-3;
+
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                min-height: 52px;
+                Text {
+                    text: Compose.heading;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                    font-size: Type.section;
+                    font-weight: 700;
+                    color: Tokens.ink;
+                    accessible-role: AccessibleRole.none;
+                }
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.close;
+                    label: "Schließen, der Entwurf bleibt";
+                    clicked => { Compose.close(); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Tokens.space-3;
+                Select {
+                    horizontal-stretch: 1;
+                    label: "Von";
+                    options: Compose.senders;
+                    current <=> Compose.sender;
+                    selected(i) => { Compose.sender-picked(i); }
+                }
+                Select {
+                    horizontal-stretch: 1;
+                    label: "Signatur";
+                    options: Compose.signatures;
+                    current <=> Compose.signature;
+                    selected(i) => { Compose.signature-picked(i); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                to := TextField {
+                    horizontal-stretch: 1;
+                    label: "An";
+                    placeholder: "Name <adresse@beispiel.de>, …";
+                    input-type: InputType.text;
+                    text <=> Compose.to;
+                    error: Compose.to-error;
+                    edited => { Compose.changed(); }
+                }
+                VerticalLayout {
+                    alignment: end;
+                    Button {
+                        text: Compose.copies ? "Cc/Bcc ausblenden" : "Cc/Bcc";
+                        kind: ButtonKind.ghost;
+                        size: ButtonSize.small;
+                        enabled: !Compose.copies || (Compose.cc == "" && Compose.bcc == "");
+                        clicked => { Compose.copies = !Compose.copies; }
+                    }
+                }
+            }
+            if Compose.copies: TextField {
+                vertical-stretch: 0;
+                label: "Cc";
+                text <=> Compose.cc;
+                error: Compose.cc-error;
+                edited => { Compose.changed(); }
+            }
+            if Compose.copies: TextField {
+                vertical-stretch: 0;
+                label: "Bcc";
+                hint: "Die anderen Empfänger sehen diese Adressen nicht.";
+                text <=> Compose.bcc;
+                error: Compose.bcc-error;
+                edited => { Compose.changed(); }
+            }
+            subject := TextField {
+                vertical-stretch: 0;
+                label: "Betreff";
+                text <=> Compose.subject;
+                edited => { Compose.changed(); }
+                accepted => { editor-focus.focus(); }
+            }
+
+            // Formatting: the editor also knows Ctrl+B, Ctrl+I and Ctrl+U itself.
+            HorizontalLayout {
+                spacing: Tokens.space-1;
+                alignment: start;
+                accessible-role: AccessibleRole.groupbox;
+                accessible-label: "Format";
+                IconButton {
+                    small: true;
+                    icon: Icons.bold;
+                    label: "Fett";
+                    enabled: !Compose.choosing-later;
+                    clicked => { Compose.format("bold"); }
+                }
+                IconButton {
+                    small: true;
+                    icon: Icons.italic;
+                    label: "Kursiv";
+                    enabled: !Compose.choosing-later;
+                    clicked => { Compose.format("italic"); }
+                }
+                IconButton {
+                    small: true;
+                    icon: Icons.underline;
+                    label: "Unterstrichen";
+                    enabled: !Compose.choosing-later;
+                    clicked => { Compose.format("underline"); }
+                }
+                IconButton {
+                    small: true;
+                    icon: Icons.list;
+                    label: "Aufzählung";
+                    enabled: !Compose.choosing-later;
+                    clicked => { Compose.format("insertUnorderedList"); }
+                }
+                numbered := IconButton {
+                    small: true;
+                    icon: Icons.list-ordered;
+                    label: "Nummerierte Liste";
+                    enabled: !Compose.choosing-later;
+                    clicked => { Compose.format("insertOrderedList"); }
+                }
+                if Compose.can-attach: IconButton {
+                    small: true;
+                    icon: Icons.attachment;
+                    label: "Datei anhängen";
+                    enabled: !Compose.choosing-later && !Compose.busy;
+                    clicked => { Compose.attach(); }
+                }
+            }
+
+            // The files, one row each, with a button to take one out again.
+            if Compose.files.length > 0 || Compose.loading-files: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Tokens.space-1;
+                accessible-role: AccessibleRole.list;
+                accessible-label: "Anhänge";
+                if Compose.loading-files: Text {
+                    text: "Die Anhänge der weitergeleiteten Mail kommen …";
+                    font-size: Type.meta;
+                    color: Tokens.muted;
+                }
+                for file[i] in Compose.files: HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    accessible-role: AccessibleRole.list-item;
+                    accessible-label: "\{file.name}, \{file.size}";
+                    Image {
+                        y: (parent.height - self.height) / 2;
+                        width: 16px;
+                        height: 16px;
+                        source: Icons.attachment;
+                        colorize: Tokens.muted;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    Text {
+                        text: file.name;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        font-size: Type.meta;
+                        font-weight: 600;
+                        color: Tokens.ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    Text {
+                        text: file.size;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        font-size: Type.meta;
+                        color: Tokens.muted;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    IconButton {
+                        small: true;
+                        icon: Icons.close;
+                        label: "„\{file.name}“ entfernen";
+                        enabled: !Compose.busy;
+                        clicked => { Compose.remove-file(i); }
+                    }
+                }
+            }
+
+            // Placeholder the web view is laid over. Tab into it hands the keyboard to the web view.
+            editor := Rectangle {
+                vertical-stretch: 1;
+                min-height: 160px;
+                border-radius: Tokens.radius-control;
+                border-width: 1px;
+                border-color: Tokens.control;
+                background: Tokens.surface;
+
+                editor-focus := FocusScope {
+                    accessible-role: AccessibleRole.text-input;
+                    accessible-label: "Nachrichtentext";
+                    focus-gained => { Compose.focus-editor(); }
+                }
+
+                // "Send later": the times in place of the editor, so no menu has to lie over the
+                // web view (it would cover a menu).
+                if Compose.choosing-later: Rectangle {
+                    background: Tokens.surface;
+                    border-radius: Tokens.radius-control;
+                    VerticalLayout {
+                        padding: Tokens.space-4;
+                        spacing: Tokens.space-3;
+                        Text {
+                            text: "Wann soll die Mail rausgehen?";
+                            font-size: Type.body;
+                            font-weight: 700;
+                            color: Tokens.ink;
+                        }
+                        times := MenuList {
+                            entries: Compose.later;
+                            label: "Später senden";
+                            current: 0;
+                            activated(i) => { Compose.send-later(i); }
+                            dismissed => {
+                                Compose.choosing-later = false;
+                                later-button.focus();
+                            }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                        }
+                    }
+                }
+
+                // The attachment reminder, also in place of the editor.
+                if Compose.reminding: Rectangle {
+                    background: Tokens.surface;
+                    border-radius: Tokens.radius-control;
+                    accessible-role: AccessibleRole.groupbox;
+                    accessible-label: "Anhang vergessen?";
+                    VerticalLayout {
+                        padding: Tokens.space-4;
+                        spacing: Tokens.space-3;
+                        Text {
+                            text: "Anhang vergessen?";
+                            font-size: Type.body;
+                            font-weight: 700;
+                            color: Tokens.ink;
+                        }
+                        Text {
+                            text: "Im Text ist von einem Anhang die Rede, aber es hängt keine Datei an der Mail.";
+                            wrap: word-wrap;
+                            font-size: Type.body;
+                            color: Tokens.ink;
+                            accessible-role: AccessibleRole.text;
+                            accessible-live-region: AccessibleLiveness.assertive;
+                        }
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            alignment: start;
+                            if Compose.can-attach: attach-button := Button {
+                                text: "Datei anhängen";
+                                icon: Icons.attachment;
+                                kind: ButtonKind.primary;
+                                clicked => { Compose.attach(); }
+                                init => { self.focus(); }
+                            }
+                            Button {
+                                text: "Ohne Anhang senden";
+                                kind: Compose.can-attach ? ButtonKind.secondary : ButtonKind.primary;
+                                clicked => { Compose.send-anyway(); }
+                            }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                min-height: 52px;
+                Text {
+                    text: Compose.status;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                    font-size: Type.meta;
+                    color: Tokens.muted;
+                    accessible-role: AccessibleRole.text;
+                    accessible-live-region: AccessibleLiveness.polite;
+                }
+                Button {
+                    text: "Verwerfen";
+                    icon: Icons.delete;
+                    kind: ButtonKind.ghost;
+                    clicked => { Compose.discard(); }
+                }
+                later-button := Button {
+                    text: "Später senden";
+                    icon: Icons.clock;
+                    enabled: !Compose.busy;
+                    clicked => { Compose.choose-later(); }
+                }
+                send := Button {
+                    text: "Senden";
+                    icon: Icons.send;
+                    kind: ButtonKind.primary;
+                    busy: Compose.busy;
+                    clicked => { Compose.send(); }
+                }
+            }
+        }
+    }
+}

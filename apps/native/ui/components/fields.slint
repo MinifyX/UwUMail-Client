@@ -4,6 +4,64 @@ import { Tokens, Type, Motion, Ease, Metrics, Shade } from "theme.slint";
 import { FocusRing, Icon } from "basics.slint";
 import { Icons } from "theme.slint";
 
+// The search of a list (as in the Tauri client): a 40 px pill in canvas with the magnifier in
+// front, no outline until it has the focus. The placeholder is its accessible name.
+export component SearchField inherits Rectangle {
+    in property <string> placeholder;
+    in-out property <string> text <=> input.text;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted(string);
+    callback edited(string);
+
+    min-height: Metrics.touch ? 44px : 40px;
+    border-radius: self.height / 2;
+    background: Tokens.canvas;
+    border-width: input.has-focus ? 1px : 0;
+    border-color: Tokens.accent;
+    forward-focus: input;
+
+    TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+    Icon {
+        x: 14px;
+        y: (parent.height - self.height) / 2;
+        source: Icons.search;
+        tint: Tokens.muted;
+    }
+    if input.text == "": Text {
+        x: 40px;
+        width: parent.width - 54px;
+        text: placeholder;
+        vertical-alignment: center;
+        overflow: elide;
+        font-size: Type.body - 0.5px;
+        color: Tokens.muted;
+        accessible-role: AccessibleRole.none;
+    }
+    input := TextInput {
+        x: 40px;
+        width: parent.width - 54px;
+        height: parent.height;
+        vertical-alignment: center;
+        single-line: true;
+        font-size: Type.body - 0.5px;
+        color: Tokens.ink;
+        selection-background-color: Tokens.accent-tint-strong;
+        selection-foreground-color: Tokens.ink;
+        accessible-role: AccessibleRole.text-input;
+        accessible-label: placeholder;
+        accessible-placeholder-text: placeholder;
+        accepted => { root.accepted(self.text); }
+        edited => { root.edited(self.text); }
+    }
+    FocusRing {
+        shown: input.has-focus;
+        radius: root.height / 2;
+    }
+}
+
 // A `Field` with a text input: label above (meta, 600, muted), the 44 px input, then an error
 // (danger-ink, announced) or a hint (caption, muted), 6 px apart.
 export component TextField inherits VerticalLayout {

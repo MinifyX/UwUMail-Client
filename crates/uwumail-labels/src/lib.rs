@@ -16,6 +16,7 @@ mod detect;
 mod facts;
 mod mail;
 mod overlap;
+mod receipt;
 mod rules;
 mod shipment;
 pub mod similar;
@@ -31,13 +32,14 @@ pub use classifier::{
     BACKGROUND_CANDIDATES, BACKGROUND_DAYS, MAX_EXAMPLES, MAX_TOKENS, MIN_EVIDENCE, MIN_EXAMPLES, MIN_TOKEN_EXAMPLES,
     Model, THRESHOLD, TOKEN_TEXT_CHARS, TOP_TOKENS, Verdict, token_hash, tokens,
 };
-pub use detect::{Detector, Finding, amount, date, detect, time};
+pub use detect::{Detector, Finding, amount, check_digit_holds, date, detect, time};
 pub use facts::{FREEMAIL, Facts, SenderKind, has_one_time_code};
 pub use mail::{
     Attachment, HEADERS, MAX_ATTACHMENTS, MAX_FIELD_CHARS, MAX_LINK_CHARS, MAX_LINKS, MAX_RECIPIENTS, MAX_TEXT_CHARS,
     Mail, links_in,
 };
 pub use overlap::{Overlap, OverlapLabel, overlaps};
+pub use receipt::{Provider, ReceiptFacts, ReceiptKind, receipt};
 pub use rules::{Condition, Field, MAX_CONDITIONS, MAX_VALUE_CHARS, Match, Rules};
 pub use shipment::{
     Carrier, DateWindow, Day, MAX_NUMBERS, Pickup, PickupKind, ShipmentFacts, ShipmentStatus, shipment,

@@ -182,6 +182,8 @@ export component ListRow inherits Rectangle {
     callback picked(bool, bool);
     // The avatar was clicked: tick or untick the row.
     callback toggled();
+    // A right click, where in the row (for a context menu).
+    callback context(length, length);
 
     property <bool> three-line: detail != "";
     property <string> name: spoken != "" ? spoken : count > 0 ? "\{title}, \{count} ungelesen" : title;
@@ -216,12 +218,13 @@ export component ListRow inherits Rectangle {
         }
     }
 
+    // Mail rows as in Tauri: 16 px cards 4 px apart; one-line rows 12 px, 2 px apart.
     body := Rectangle {
         x: three-line ? Tokens.space-2 : 0;
-        y: 1px;
+        y: three-line ? 2px : 1px;
         width: parent.width - 2 * self.x;
-        height: parent.height - 2px;
-        border-radius: Type.radius-row;
+        height: parent.height - 2 * self.y;
+        border-radius: three-line ? Tokens.radius-card : Type.radius-row;
         background: heading ? transparent : selected ? Tokens.accent-tint : ta.has-hover ? Tokens.accent-tint.with-alpha(0.5) : transparent;
         animate background { duration: Motion.fast; }
 
@@ -233,6 +236,9 @@ export component ListRow inherits Rectangle {
                     ctrl = event.modifiers.control || event.modifiers.meta;
                     shift = event.modifiers.shift;
                 }
+                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+                    root.context(self.mouse-x, self.mouse-y);
+                }
             }
             clicked => {
                 root.clicked();
@@ -240,13 +246,27 @@ export component ListRow inherits Rectangle {
             }
         }
 
+        // Unread dot | avatar | sender and time, subject, snippet (Tauri: 12 px around, 6 px left).
         if three-line: HorizontalLayout {
             padding: Tokens.space-3;
+            padding-left: 6px;
             spacing: Tokens.space-3;
+            Rectangle {
+                width: 8px;
+                if unread: Rectangle {
+                    x: 0;
+                    y: 6px;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: Tokens.accent-solid;
+                }
+            }
             Rectangle {
                 width: 36px;
                 height: 36px;
-                y: 0;
+                // Top-aligned with the sender (a y in a layout is from the row's edge).
+                y: Tokens.space-3;
                 if !checked: Avatar {
                     initials: root.initials;
                     tint: root.avatar-color;
@@ -267,26 +287,18 @@ export component ListRow inherits Rectangle {
                 }
             }
             VerticalLayout {
+                alignment: start;
                 spacing: 2px;
                 HorizontalLayout {
-                    spacing: Tokens.space-2;
+                    spacing: 6px;
                     Text {
                         text: title;
                         overflow: elide;
                         horizontal-stretch: 1;
                         font-size: Type.body;
-                        font-weight: unread ? 700 : 400;
-                        color: Tokens.ink;
+                        font-weight: unread ? 700 : 600;
+                        color: unread ? Tokens.ink : Tokens.ink.with-alpha(0.85);
                         accessible-role: AccessibleRole.none;
-                    }
-                    if unread: Rectangle {
-                        width: 8px;
-                        Rectangle {
-                            width: 8px;
-                            height: 8px;
-                            border-radius: 4px;
-                            background: Tokens.accent-solid;
-                        }
                     }
                     if attachment: Icon {
                         y: (parent.height - self.height) / 2;
@@ -295,17 +307,19 @@ export component ListRow inherits Rectangle {
                     }
                     Text {
                         text: meta;
-                        font-size: Type.meta;
-                        color: Tokens.muted;
+                        vertical-alignment: center;
+                        font-size: Type.caption;
+                        font-weight: unread ? 700 : 500;
+                        color: unread ? Tokens.accent-ink : Tokens.muted;
                         accessible-role: AccessibleRole.none;
                     }
                 }
                 Text {
                     text: (flagged ? "★ " : "") + subtitle;
                     overflow: elide;
-                    font-size: Type.body;
+                    font-size: Type.body - 0.5px;
                     font-weight: unread ? 600 : 400;
-                    color: Tokens.ink;
+                    color: unread ? Tokens.ink : Tokens.ink.with-alpha(0.8);
                     accessible-role: AccessibleRole.none;
                 }
                 HorizontalLayout {

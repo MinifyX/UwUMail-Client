@@ -1,8 +1,19 @@
 // Everything Rust builds: the app's window and the component gallery.
 
 export { AppWindow, SidebarRow, ThreadRow, ReaderState } from "app.slint";
+export { SummaryView, ConsentView, AssistFeatureRow, AssistScopeView } from "assist.slint";
+export { ProviderRow, LocalOffer, ProviderEditorView } from "providers.slint";
 export { CalendarData, Chip, DayCell, TimedEvent, WeekDay, AgendaRow, Participant } from "calendar.slint";
 export { Invitation } from "invitation.slint";
+export { OrganizeData, OrganizeRow } from "organize.slint";
+export { ReaderExtras, CodeChip, DateItem } from "extras.slint";
+export { Compose, FileChip } from "composer.slint";
+export { Scheduled, ScheduledRow } from "scheduled.slint";
+export { Templates } from "templates.slint";
+export {
+    AssistCan, CheckView, SpamView, SpamReason, SpamFact, SpamSignal, LabelsView, LabelRow, LabelIdea, EventsView,
+    EventRow,
+} from "checks.slint";
 export { GalleryWindow } from "gallery.slint";
 export { Tokens, Type, Motion, Metrics, MenuEntry, Icons } from "components/index.slint";
 export { PaletteData, PaletteRow } from "palette.slint";
@@ -11,3 +22,6 @@ export { BackupsData, BackupRow } from "backups.slint";
 export { ApprovalsData, ApprovalRow, DetailLine } from "approvals.slint";
 export { SharedData, SharedRow } from "shared.slint";
 export { WorkspacesData, WorkspaceAccount } from "workspaces.slint";
+export { ShipmentsData, ShipmentCard, ShipmentLine } from "shipments.slint";
+export { ReportsData, ReportDomain, ReportTag, ReportBar } from "reports.slint";
+export { NewsData, NewsViewRow, NewsItemRow, NewsArticle } from "news.slint";

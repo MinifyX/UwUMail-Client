@@ -128,7 +128,7 @@ pub fn log(text: &str) {
 
 /// WebView2 keeps its profile in a folder; by default that is `<exe>.WebView2` next to the binary,
 /// which fails under Program Files. The other platforms' web views write nothing in incognito.
-fn data_directory() -> Option<std::path::PathBuf> {
+pub fn data_directory() -> Option<std::path::PathBuf> {
     #[cfg(windows)]
     {
         std::env::var_os("LOCALAPPDATA")
