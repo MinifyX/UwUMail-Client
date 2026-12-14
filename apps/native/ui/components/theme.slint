@@ -1,51 +1,22 @@
-// What the components share besides the colour tokens: type sizes, motion, target sizes, the
-// focus ring's colour and the icons. Values from DESIGN.md (UwUSuite Design 2.1); tokens.slint
-// holds the generated colours and lengths.
+// What the components share besides the suite's library: form factor, motion switch, target sizes,
+// the focus ring and the few colours tokens.css has no token for. Tokens, Ease, Type and Icons
+// come from UwUSuite Design (crate uwu-slint, `@uwusuite`, docs/design-export.md).
 
-import { Tokens } from "../tokens.slint";
-export { Tokens }
+import { Tokens, Ease, Type, Icons } from "@uwusuite";
+export { Tokens, Ease, Type, Icons }
 
 // The form factor the shell lays out for: three panes, two or one (below 700 px).
 export enum Form { desktop, tablet, phone }
-
-// Desktop points (Windows/Linux) of DESIGN.md's size scale; tokens.slint leaves out the calc() ones.
-// `Platform.os` picks the iOS and Android points, `scale` is the system's text size.
-export global Type {
-    in-out property <float> scale: 1;
-    property <bool> ios: Platform.os == OperatingSystemType.ios;
-    property <bool> android: Platform.os == OperatingSystemType.android;
-    property <bool> mac: Platform.os == OperatingSystemType.macos;
-    // UwU Sans is matched to the system font by x-height on Apple systems and Android.
-    property <float> optical: ios || android || mac ? 1.06 : 1;
-    property <float> f: optical * scale;
-    out property <length> large: (ios ? 34px : android ? 32px : mac ? 26px : 28px) * f;
-    out property <length> title: (ios ? 28px : android ? 24px : 22px) * f;
-    out property <length> section: (ios ? 20px : android ? 22px : mac ? 17px : 18px) * f;
-    out property <length> reading: (ios ? 17px : mac ? 15px : 16px) * f;
-    out property <length> body: (ios ? 17px : android ? 16px : mac ? 13px : 14px) * f;
-    out property <length> meta: (ios ? 15px : android ? 14px : mac ? 12px : 13px) * f;
-    out property <length> caption: (ios ? 13px : mac ? 11px : 12px) * f;
-    out property <length> badge: (mac ? 10px : 11px) * f;
-    // rounded-xl: sidebar rows, menu items (DESIGN.md, Shapes).
-    out property <length> radius-row: 12px;
-    out property <length> radius-menu: 16px;
-}
 
 // Durations of DESIGN.md's motion tokens. `reduced` (the system's setting or UWUMAIL_MOTION) makes
 // every one of them zero: nothing moves and nothing waits.
 export global Motion {
     in-out property <bool> reduced;
-    out property <duration> fast: reduced ? 0ms : 150ms;
-    out property <duration> base: reduced ? 0ms : 200ms;
-    out property <duration> enter: reduced ? 0ms : 220ms;
-    out property <duration> leave: reduced ? 0ms : 160ms;
-    out property <duration> theme: reduced ? 0ms : 240ms;
-}
-
-// The curves (kept apart from Motion, which Rust sees and which cannot carry easings).
-export global Ease {
-    out property <easing> out: cubic-bezier(0.2, 0.9, 0.3, 1);
-    out property <easing> pop: cubic-bezier(0.2, 0.9, 0.3, 1.3);
+    out property <duration> fast: reduced ? 0ms : Tokens.duration-fast;
+    out property <duration> base: reduced ? 0ms : Tokens.duration-base;
+    out property <duration> enter: reduced ? 0ms : Tokens.duration-enter;
+    out property <duration> leave: reduced ? 0ms : Tokens.duration-leave;
+    out property <duration> theme: reduced ? 0ms : Tokens.duration-theme;
 }
 
 // Target sizes: 32 px is the floor on the desktop, 44 px on touch (DESIGN.md, Accessibility).
@@ -57,15 +28,18 @@ export global Metrics {
     out property <length> button: touch ? 44px : 40px;
     out property <length> field: 44px;
     out property <length> row: touch ? 48px : 36px;
+    // rounded-xl: sidebar rows, menu items (DESIGN.md, Shapes).
+    out property <length> radius-row: 12px;
+    out property <length> radius-menu: 16px;
 }
 
 // `--uwu-focus`: a 3 px ring in accent-solid, black or white in high contrast.
 export global Focus {
-    out property <color> ring: Tokens.theme == 2 ? #000000 : Tokens.theme == 3 ? #ffffff : Tokens.accent-solid;
-    out property <length> width: 3px;
+    out property <color> ring: Tokens.focus;
+    out property <length> width: Tokens.focus-width;
 }
 
-// The few colours DESIGN.md names that tokens.slint has no token for.
+// The few colours DESIGN.md names that the suite has no token for.
 export global Shade {
     // --uwu-shadow-float, light and dark.
     out property <color> float: Tokens.theme == 1 || Tokens.theme == 3 ? #00000073 : #1c14201f;
@@ -74,58 +48,9 @@ export global Shade {
     out property <color> knob: Tokens.theme == 3 ? #000000 : #ffffff;
 }
 
-// Lucide icons by meaning (DESIGN.md, Iconography); monochrome, coloured with `colorize`.
-export global Icons {
-    out property <image> add: @image-url("../icons/add.svg");
-    out property <image> ai: @image-url("../icons/ai.svg");
-    out property <image> archive: @image-url("../icons/archive.svg");
-    out property <image> attachment: @image-url("../icons/attachment.svg");
-    out property <image> back: @image-url("../icons/back.svg");
-    out property <image> calendar: @image-url("../icons/calendar.svg");
-    out property <image> check: @image-url("../icons/check.svg");
-    out property <image> chevron-down: @image-url("../icons/chevron-down.svg");
-    out property <image> chevron-left: @image-url("../icons/chevron-left.svg");
-    out property <image> chevron-right: @image-url("../icons/chevron-right.svg");
-    out property <image> close: @image-url("../icons/close.svg");
-    out property <image> contacts: @image-url("../icons/contacts.svg");
-    out property <image> delete: @image-url("../icons/delete.svg");
-    out property <image> download: @image-url("../icons/download.svg");
-    out property <image> drafts: @image-url("../icons/drafts.svg");
-    out property <image> error: @image-url("../icons/error.svg");
-    out property <image> flag: @image-url("../icons/flag.svg");
-    out property <image> folder: @image-url("../icons/folder.svg");
-    out property <image> help: @image-url("../icons/help.svg");
-    out property <image> image: @image-url("../icons/image.svg");
-    out property <image> inbox: @image-url("../icons/inbox.svg");
-    out property <image> info: @image-url("../icons/info.svg");
-    out property <image> label: @image-url("../icons/label.svg");
-    out property <image> mail: @image-url("../icons/mail.svg");
-    out property <image> menu: @image-url("../icons/menu.svg");
-    out property <image> more: @image-url("../icons/more.svg");
-    out property <image> move: @image-url("../icons/move.svg");
-    out property <image> open: @image-url("../icons/open.svg");
-    out property <image> pencil: @image-url("../icons/pencil.svg");
-    out property <image> read: @image-url("../icons/read.svg");
-    out property <image> refresh: @image-url("../icons/refresh.svg");
-    out property <image> reply: @image-url("../icons/reply.svg");
-    out property <image> search: @image-url("../icons/search.svg");
-    out property <image> sent: @image-url("../icons/sent.svg");
-    out property <image> settings: @image-url("../icons/settings.svg");
-    out property <image> shield: @image-url("../icons/shield.svg");
-    out property <image> snooze: @image-url("../icons/snooze.svg");
-    out property <image> spam: @image-url("../icons/spam.svg");
-    out property <image> stop: @image-url("../icons/stop.svg");
-    out property <image> success: @image-url("../icons/success.svg");
-    out property <image> tag: @image-url("../icons/tag.svg");
-    out property <image> warning: @image-url("../icons/warning.svg");
-    out property <image> bold: @image-url("../icons/bold.svg");
-    out property <image> clock: @image-url("../icons/clock.svg");
-    out property <image> compose: @image-url("../icons/compose.svg");
-    out property <image> forward: @image-url("../icons/forward.svg");
-    out property <image> italic: @image-url("../icons/italic.svg");
-    out property <image> list: @image-url("../icons/list.svg");
-    out property <image> list-ordered: @image-url("../icons/list-ordered.svg");
-    out property <image> reply-all: @image-url("../icons/reply-all.svg");
-    out property <image> send: @image-url("../icons/send.svg");
+// Editor marks the suite's vocabulary has no meaning for yet (Lucide, monochrome).
+// shortcut: local copies; move them into UwUSuite Design's vocabulary when the next release goes out.
+export global EditorIcons {
     out property <image> underline: @image-url("../icons/underline.svg");
+    out property <image> list-ordered: @image-url("../icons/list-ordered.svg");
 }

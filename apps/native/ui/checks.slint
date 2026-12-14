@@ -511,7 +511,7 @@ component LabelsBody inherits VerticalLayout {
         }
         Button {
             text: labels.apply;
-            icon: Icons.check;
+            icon: Icons.done;
             kind: ButtonKind.primary;
             size: ButtonSize.small;
             enabled: labels.changes > 0;
@@ -650,7 +650,7 @@ export component CheckCard inherits Rectangle {
             spacing: Tokens.space-2;
             Icon {
                 y: (parent.height - self.height) / 2;
-                source: check.which == 0 ? Icons.shield : check.which == 1 ? Icons.tag : Icons.calendar;
+                source: check.which == 0 ? Icons.security-check : check.which == 1 ? Icons.label : Icons.calendar;
                 tint: Tokens.accent-ink;
             }
             Text {
