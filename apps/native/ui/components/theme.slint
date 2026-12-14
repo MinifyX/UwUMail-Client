@@ -1,0 +1,56 @@
+// What the components share besides the suite's library: form factor, motion switch, target sizes,
+// the focus ring and the few colours tokens.css has no token for. Tokens, Ease, Type and Icons
+// come from UwUSuite Design (crate uwu-slint, `@uwusuite`, docs/design-export.md).
+
+import { Tokens, Ease, Type, Icons } from "@uwusuite";
+export { Tokens, Ease, Type, Icons }
+
+// The form factor the shell lays out for: three panes, two or one (below 700 px).
+export enum Form { desktop, tablet, phone }
+
+// Durations of DESIGN.md's motion tokens. `reduced` (the system's setting or UWUMAIL_MOTION) makes
+// every one of them zero: nothing moves and nothing waits.
+export global Motion {
+    in-out property <bool> reduced;
+    out property <duration> fast: reduced ? 0ms : Tokens.duration-fast;
+    out property <duration> base: reduced ? 0ms : Tokens.duration-base;
+    out property <duration> enter: reduced ? 0ms : Tokens.duration-enter;
+    out property <duration> leave: reduced ? 0ms : Tokens.duration-leave;
+    out property <duration> theme: reduced ? 0ms : Tokens.duration-theme;
+}
+
+// Target sizes: 32 px is the floor on the desktop, 44 px on touch (DESIGN.md, Accessibility).
+export global Metrics {
+    // A touch device, or UWUMAIL_FORM=phone|tablet: every target grows to 44 px.
+    in-out property <bool> touch: Platform.os == OperatingSystemType.ios || Platform.os == OperatingSystemType.android;
+    out property <length> target-small: touch ? 44px : 32px;
+    out property <length> target: touch ? 44px : 36px;
+    out property <length> button: touch ? 44px : 40px;
+    out property <length> field: 44px;
+    out property <length> row: touch ? 48px : 36px;
+    // rounded-xl: sidebar rows, menu items (DESIGN.md, Shapes).
+    out property <length> radius-row: 12px;
+    out property <length> radius-menu: 16px;
+}
+
+// `--uwu-focus`: a 3 px ring in accent-solid, black or white in high contrast.
+export global Focus {
+    out property <color> ring: Tokens.focus;
+    out property <length> width: Tokens.focus-width;
+}
+
+// The few colours DESIGN.md names that the suite has no token for.
+export global Shade {
+    // --uwu-shadow-float, light and dark.
+    out property <color> float: Tokens.theme == 1 || Tokens.theme == 3 ? #00000073 : #1c14201f;
+    out property <color> primary: Tokens.theme == 1 ? #ff7fac33 : #e11d7440;
+    // The knob of a switch: white on the accent and on `control`, in every theme.
+    out property <color> knob: Tokens.theme == 3 ? #000000 : #ffffff;
+}
+
+// Editor marks the suite's vocabulary has no meaning for yet (Lucide, monochrome).
+// shortcut: local copies; move them into UwUSuite Design's vocabulary when the next release goes out.
+export global EditorIcons {
+    out property <image> underline: @image-url("../icons/underline.svg");
+    out property <image> list-ordered: @image-url("../icons/list-ordered.svg");
+}

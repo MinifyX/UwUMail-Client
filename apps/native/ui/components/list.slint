@@ -1,0 +1,411 @@
+// A virtualised list with one tab stop and the focus on its row, and the row that goes in it.
+//
+// Why not std-widgets' ListView: that one is an accessible `list` of its own, so a FocusScope
+// around it (for the keys) made a second list node and a second tab stop, and AccessKit could not
+// hand the focus on to the row (the rows were not the scope's accessible children). Here the
+// FocusScope *is* the list: the rows are its direct accessible descendants, `accessible-delegate-
+// focus` names the current one, and screen readers land on the row (UIA: the ListItem gets focus).
+// The component is called `ListView` on purpose: the Slint compiler virtualises a `for` only
+// directly inside an element of that name with content-* and visible-* lengths.
+
+import { Tokens, Type, Motion, Metrics, Icons } from "theme.slint";
+import { FocusRing, Icon } from "basics.slint";
+import { Avatar, Badge } from "display.slint";
+
+export component ListView inherits Rectangle {
+    in property <string> label;
+    // The number of rows and their (fixed) height, for the item count and for paging.
+    in property <int> count;
+    in property <length> row-height: 36px;
+    in-out property <int> current: -1;
+    out property <bool> has-focus: scope.has-focus;
+    // The list has the keyboard focus because of the keyboard: rows draw their focus ring.
+    out property <bool> keyboard-focus: scope.has-focus && keyboard;
+    // Selection follows focus: arrows move `current` and report it here.
+    callback current-changed(int);
+    // Enter on the current row.
+    callback activated(int);
+    // Rows the keys pass over (group headings); answers false unless the app says otherwise.
+    pure callback skip(int) -> bool;
+    // Fewer than three screens of rows are left below the view: time to load the next page.
+    callback near-end();
+    // End was pressed: the app may load the rest first (the row count follows at once).
+    callback wants-end();
+    // Shift with an arrow moved from one row to the next: the app extends its selection.
+    callback extended(int, int);
+
+    in-out property <length> content-y <=> flick.content-y;
+    in-out property <length> content-height <=> flick.content-height;
+    in-out property <length> content-width <=> flick.content-width;
+    out property <length> visible-height <=> flick.height;
+    out property <length> visible-width <=> flick.width;
+
+    property <bool> keyboard;
+    property <int> page: max(1, floor(flick.height / row-height));
+    property <bool> at-end: count > 0 && -flick.content-y + 4 * flick.height >= flick.content-height;
+    changed at-end => {
+        if (at-end) {
+            root.near-end();
+        }
+    }
+
+    forward-focus: scope;
+
+    scope := FocusScope {
+        accessible-role: AccessibleRole.list;
+        accessible-label: label;
+        accessible-item-count: count;
+        accessible-delegate-focus: current;
+        focus-gained(reason) => { keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            if (event.text == Key.DownArrow || event.text == Key.UpArrow) {
+                let from = current;
+                root.move-to(current < 0 ? 0 : event.text == Key.DownArrow ? current + 1 : current - 1);
+                if (event.modifiers.shift && from >= 0 && from != current) {
+                    root.extended(from, current);
+                }
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                root.move-to(0);
+                return accept;
+            }
+            if (event.text == Key.End) {
+                root.wants-end();
+                root.move-to(count - 1);
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                root.move-to(current + page);
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                root.move-to(current - page);
+                return accept;
+            }
+            if ((event.text == Key.Return || event.text == " ") && current >= 0) {
+                root.activated(current);
+                return accept;
+            }
+            reject
+        }
+
+        flick := Flickable {
+            @children
+        }
+    }
+
+    // A thin scroll indicator; the wheel, touch and the keys scroll.
+    if flick.content-height > flick.height: Rectangle {
+        x: parent.width - 6px;
+        width: 4px;
+        height: max(24px, flick.height * flick.height / flick.content-height);
+        y: (flick.height - self.height) * (-flick.content-y / (flick.content-height - flick.height));
+        border-radius: 2px;
+        background: Tokens.faint;
+        opacity: 0.6;
+        accessible-role: AccessibleRole.none;
+    }
+
+    // Moves to row `i` (clamped), keeps it in view and reports it.
+    public function move-to(i: int) {
+        if (count == 0) {
+            return;
+        }
+        let clamped = max(0, min(count - 1, i));
+        // Over a heading in the direction of travel (headings are never two in a row).
+        let ahead = clamped + (clamped < current ? -1 : 1);
+        let row = !root.skip(clamped) ? clamped : ahead >= 0 && ahead < count ? ahead : current;
+        if (row < 0 || root.skip(row)) {
+            return;
+        }
+        current = row;
+        root.show-row(row);
+        current-changed(row);
+    }
+
+    // Scrolls just enough that row `i` is in view.
+    public function show-row(i: int) {
+        if (i * row-height < -flick.content-y) {
+            flick.content-y = -i * row-height;
+        } else if ((i + 1) * row-height > -flick.content-y + flick.height) {
+            flick.content-y = -((i + 1) * row-height - flick.height);
+        }
+    }
+
+    // A row was clicked: take the focus (without a ring) and pick it.
+    public function clicked-row(i: int) {
+        keyboard = false;
+        scope.focus();
+        root.move-to(i);
+    }
+}
+
+// One row: 12 px radius, selected in accent-tint, hover at 50 %, no dividers. With `detail` it is a
+// three-line mail row (avatar, sender and date, subject, snippet), otherwise a one-line row (an
+// icon, the title, a count). The accessible node is a `list-item` with its index and selection;
+// on iOS, where AccessKit reports a list item as "Other" without traits, it is a button with the
+// selected state, so VoiceOver says "Taste, ausgewählt" and a double tap opens it.
+export component ListRow inherits Rectangle {
+    in property <int> index;
+    in property <bool> selected;
+    // The list has keyboard focus: the selected row shows the ring.
+    in property <bool> ring;
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> detail;
+    in property <string> meta;
+    in property <image> icon;
+    in property <string> initials;
+    in property <int> avatar-color;
+    in property <bool> unread;
+    in property <bool> flagged;
+    in property <int> count;
+    // A group heading (caption, bold, uppercase, muted): not selectable, no target.
+    in property <bool> heading;
+    in property <color> dot: transparent;
+    // Spoken instead of the visible text, e.g. "Ungelesen, Leni Lange, Treffen am Freitag, 12.12.".
+    in property <string> spoken;
+    // A mail row ticked for an action on several (the avatar becomes a check).
+    in property <bool> checked;
+    // The first mail of a day group: its name over the row ("Gestern").
+    in property <string> group;
+    // Label names in front of the snippet, and a paperclip for attachments.
+    in property <string> labels;
+    in property <bool> attachment;
+    // How deep a one-line row (a folder) is nested.
+    in property <int> depth;
+    callback clicked();
+    // A click with the modifiers held: Ctrl (or Cmd) ticks, Shift ticks a range.
+    callback picked(bool, bool);
+    // The avatar was clicked: tick or untick the row.
+    callback toggled();
+    // A right click, where in the row (for a context menu).
+    callback context(length, length);
+
+    property <bool> three-line: detail != "";
+    property <string> name: spoken != "" ? spoken : count > 0 ? "\{title}, \{count} ungelesen" : title;
+    property <bool> ios: Platform.os == OperatingSystemType.ios;
+    property <bool> ctrl;
+    property <bool> shift;
+
+    background: transparent;
+
+    // The day group's name across the gap above the row (drawn over the row before it).
+    if three-line && group != "": HorizontalLayout {
+        x: Tokens.space-2 + Tokens.space-3;
+        y: -9px;
+        width: parent.width - 2 * self.x;
+        height: 16px;
+        spacing: Tokens.space-2;
+        Text {
+            text: group;
+            vertical-alignment: center;
+            font-size: Type.caption;
+            font-weight: 700;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.none;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            Rectangle {
+                y: parent.height / 2;
+                height: 1px;
+                background: Tokens.hairline;
+            }
+        }
+    }
+
+    // Mail rows as in Tauri: 16 px cards 4 px apart; one-line rows 12 px, 2 px apart.
+    body := Rectangle {
+        x: three-line ? Tokens.space-2 : 0;
+        y: three-line ? 2px : 1px;
+        width: parent.width - 2 * self.x;
+        height: parent.height - 2 * self.y;
+        border-radius: three-line ? Tokens.radius-card : Metrics.radius-row;
+        background: heading ? transparent : selected ? Tokens.accent-tint : ta.has-hover ? Tokens.accent-tint.with-alpha(0.5) : transparent;
+        animate background { duration: Motion.fast; }
+
+        ta := TouchArea {
+            enabled: !heading;
+            mouse-cursor: MouseCursor.pointer;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    ctrl = event.modifiers.control || event.modifiers.meta;
+                    shift = event.modifiers.shift;
+                }
+                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+                    root.context(self.mouse-x, self.mouse-y);
+                }
+            }
+            clicked => {
+                root.clicked();
+                root.picked(ctrl, shift);
+            }
+        }
+
+        // Unread dot | avatar | sender and time, subject, snippet (Tauri: 12 px around, 6 px left).
+        if three-line: HorizontalLayout {
+            padding: Tokens.space-3;
+            padding-left: 6px;
+            spacing: Tokens.space-3;
+            Rectangle {
+                width: 8px;
+                if unread: Rectangle {
+                    x: 0;
+                    y: 6px;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: Tokens.accent-solid;
+                }
+            }
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                // Top-aligned with the sender (a y in a layout is from the row's edge).
+                y: Tokens.space-3;
+                if !checked: Avatar {
+                    initials: root.initials;
+                    tint: root.avatar-color;
+                    size: 36px;
+                }
+                if checked: Rectangle {
+                    border-radius: 18px;
+                    background: Tokens.accent-solid;
+                    Icon {
+                        source: Icons.done;
+                        tint: Tokens.on-accent;
+                        size: 20px;
+                    }
+                }
+                TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.toggled(); }
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                spacing: 2px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: title;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                        font-size: Type.body;
+                        font-weight: unread ? 700 : 600;
+                        color: unread ? Tokens.ink : Tokens.ink.with-alpha(0.85);
+                        accessible-role: AccessibleRole.none;
+                    }
+                    if attachment: Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.attachment;
+                        size: 14px;
+                    }
+                    Text {
+                        text: meta;
+                        vertical-alignment: center;
+                        font-size: Type.caption;
+                        font-weight: unread ? 700 : 500;
+                        color: unread ? Tokens.accent-ink : Tokens.muted;
+                        accessible-role: AccessibleRole.none;
+                    }
+                }
+                Text {
+                    text: (flagged ? "★ " : "") + subtitle;
+                    overflow: elide;
+                    font-size: Type.body - 0.5px;
+                    font-weight: unread ? 600 : 400;
+                    color: unread ? Tokens.ink : Tokens.ink.with-alpha(0.8);
+                    accessible-role: AccessibleRole.none;
+                }
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    if labels != "": Text {
+                        text: labels;
+                        font-size: Type.meta;
+                        font-weight: 600;
+                        color: Tokens.accent-ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    Text {
+                        text: detail;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                        font-size: Type.meta;
+                        color: Tokens.muted;
+                        accessible-role: AccessibleRole.none;
+                    }
+                }
+            }
+        }
+
+        if !three-line: HorizontalLayout {
+            padding-left: Tokens.space-3 + depth * 16px;
+            padding-right: Tokens.space-2;
+            spacing: Tokens.space-2;
+            if heading && dot != transparent: Rectangle {
+                width: 8px;
+                Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: dot;
+                }
+            }
+            if !heading && icon.width > 0: Icon {
+                y: (parent.height - self.height) / 2;
+                source: icon;
+                tint: selected ? Tokens.accent-ink : dot != transparent ? dot : Tokens.muted;
+            }
+            Text {
+                text: heading ? title.to-uppercase() : title;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+                font-size: heading ? Type.caption : Type.body;
+                font-weight: heading ? 650 : 400;
+                color: heading ? Tokens.muted : selected ? Tokens.accent-ink : Tokens.ink;
+                accessible-role: AccessibleRole.none;
+            }
+            Badge {
+                y: (parent.height - self.height) / 2;
+                count: count;
+                silent: true;
+            }
+        }
+
+        FocusRing {
+            shown: ring && selected;
+            radius: Metrics.radius-row;
+            inset: true;
+        }
+    }
+
+    // The accessible node, laid over the row. Headings are plain text.
+    if heading: Rectangle {
+        accessible-role: AccessibleRole.text;
+        accessible-label: title;
+    }
+    if !heading && !ios: Rectangle {
+        accessible-role: AccessibleRole.list-item;
+        accessible-label: name;
+        accessible-description: three-line ? detail : "";
+        accessible-item-index: index;
+        accessible-item-selectable: true;
+        accessible-item-selected: selected || checked;
+        accessible-action-default => { root.clicked(); }
+    }
+    if !heading && ios: Rectangle {
+        accessible-role: AccessibleRole.button;
+        accessible-label: name;
+        accessible-description: three-line ? detail : "";
+        accessible-item-index: index;
+        accessible-item-selectable: true;
+        accessible-item-selected: selected;
+        accessible-action-default => { root.clicked(); }
+    }
+}

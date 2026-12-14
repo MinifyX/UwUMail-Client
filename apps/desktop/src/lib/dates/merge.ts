@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/mail_dates/merge.rs
 /**
  * The appointments of one mail from all three places together: the rules on its text, the rules on
  * the text in its pictures, and (only when the person asked for it) the assistant's reading. The

@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/links/safe_links.rs
 // Microsoft Safe Links: Exchange Online / Microsoft Defender for Office 365 rewrites every link in a
 // mail to `https://<region>.safelinks.protection.outlook.com/?url=<original>&data=…`. The reader
 // shows and opens the original address instead. Display only: the stored mail stays as it came,

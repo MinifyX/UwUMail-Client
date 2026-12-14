@@ -1,0 +1,189 @@
+// Button and IconButton (DESIGN.md, Components → Buttons).
+
+import { Tokens, Type, Motion, Ease, Metrics, Shade } from "theme.slint";
+import { FocusRing, Icon, Spinner } from "basics.slint";
+
+export enum ButtonKind { primary, secondary, ghost, danger }
+export enum ButtonSize { small, medium, large }
+
+// Always a pill, semibold; presses to 0.97, disabled at 55 %. `primary` is the one action a view is
+// for, so one per view.
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <ButtonKind> kind: ButtonKind.secondary;
+    in property <ButtonSize> size: ButtonSize.medium;
+    in property <bool> enabled: true;
+    // Shows a spinner and takes no clicks; screen readers hear "busy" in the description.
+    in property <bool> busy;
+    out property <bool> has-focus: scope.has-focus;
+    callback clicked();
+
+    property <bool> live: enabled && !busy;
+    property <bool> keyboard;
+    property <bool> hover: touch.has-hover && live;
+    property <length> natural: size == ButtonSize.small ? 32px : size == ButtonSize.large ? 48px : 40px;
+    property <color> ink: kind == ButtonKind.primary ? Tokens.on-accent : kind == ButtonKind.danger ? Tokens.danger-ink : Tokens.ink;
+
+    min-height: max(natural, Metrics.target-small);
+    // Not taller than that in a row of bigger buttons, unless the label wraps.
+    max-height: max(self.min-height, content.preferred-height);
+    min-width: self.min-height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    background: kind == ButtonKind.primary ? (hover ? Tokens.accent-solid-hover : Tokens.accent-solid)
+        : kind == ButtonKind.ghost ? (hover ? Tokens.accent-tint.with-alpha(0.6) : transparent)
+        : kind == ButtonKind.danger ? (hover ? Tokens.danger-tint : Tokens.surface)
+        : (hover ? Tokens.elevated : Tokens.surface);
+    border-width: kind == ButtonKind.secondary || kind == ButtonKind.danger ? 1px : 0;
+    border-color: hover && kind == ButtonKind.secondary ? Tokens.faint.with-alpha(0.5).mix(Tokens.border, 0.5) : Tokens.border;
+    // While focused the ring replaces the primary's shadow.
+    drop-shadow-color: kind == ButtonKind.primary && !(scope.has-focus && keyboard) ? Shade.primary : transparent;
+    drop-shadow-blur: 10px;
+    drop-shadow-offset-y: 2px;
+    opacity: enabled ? 1 : 0.55;
+    transform-scale: touch.pressed && live ? 0.97 : 1;
+    transform-origin: { x: self.width / 2, y: self.height / 2 };
+    animate background, border-color { duration: Motion.fast; }
+    animate transform-scale { duration: Motion.fast; easing: Ease.out; }
+
+    forward-focus: scope;
+    accessible-role: AccessibleRole.button;
+    accessible-label: text;
+    accessible-enabled: live;
+    accessible-description: busy ? "Wird ausgeführt" : "";
+    accessible-action-default => { root.activate(); }
+
+    scope := FocusScope {
+        enabled: live;
+        focus-gained(reason) => { keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            if (event.text == Key.Return || event.text == " ") {
+                root.activate();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    touch := TouchArea {
+        enabled: live;
+        mouse-cursor: live ? MouseCursor.pointer : MouseCursor.default;
+        clicked => { root.activate(); }
+    }
+
+    content := HorizontalLayout {
+        padding-left: size == ButtonSize.small ? 12px : size == ButtonSize.large ? 24px : 16px;
+        padding-right: self.padding-left;
+        spacing: 8px;
+        alignment: center;
+        if busy: Spinner {
+            y: (parent.height - self.height) / 2;
+            tint: ink;
+        }
+        if !busy && icon.width > 0: Icon {
+            y: (parent.height - self.height) / 2;
+            source: icon;
+            tint: ink;
+            size: 16px;
+        }
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            color: ink;
+            font-size: size == ButtonSize.small ? Type.meta : size == ButtonSize.large ? Type.body + 1px : Type.body;
+            font-weight: 600;
+            // A button grows in height and wraps instead of overflowing on narrow screens.
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+
+    FocusRing {
+        shown: scope.has-focus && keyboard;
+        radius: root.height / 2;
+    }
+
+    function activate() {
+        if (live) {
+            root.clicked();
+        }
+    }
+}
+
+// A round button with only an icon. `label` is required: it is the accessible name (and would be
+// the tooltip). `pressed` makes it a toggle (pink-tint with pink-ink).
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> small;
+    in property <bool> enabled: true;
+    in property <bool> toggle;
+    in-out property <bool> pressed;
+    in property <color> ink: Tokens.muted;
+    out property <bool> has-focus: scope.has-focus;
+    callback clicked();
+
+    property <bool> keyboard;
+    property <bool> hover: touch.has-hover && enabled;
+
+    width: max(small ? 32px : 36px, Metrics.target-small);
+    height: self.width;
+    border-radius: self.width / 2;
+    background: pressed ? Tokens.accent-tint : hover ? Tokens.accent-tint.with-alpha(0.6) : transparent;
+    opacity: enabled ? 1 : 0.55;
+    animate background { duration: Motion.fast; }
+
+    forward-focus: scope;
+    accessible-role: AccessibleRole.button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-checkable: toggle;
+    accessible-checked: toggle && pressed;
+    accessible-action-default => { root.activate(); }
+
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-gained(reason) => { keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            if (event.text == Key.Return || event.text == " ") {
+                root.activate();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.activate(); }
+    }
+
+    Icon {
+        source: icon;
+        size: small ? 16px : 18px;
+        tint: pressed ? Tokens.accent-ink : hover ? Tokens.ink : ink;
+    }
+
+    FocusRing {
+        shown: scope.has-focus && keyboard;
+        radius: root.width / 2;
+    }
+
+    function activate() {
+        if (!enabled) {
+            return;
+        }
+        if (toggle) {
+            pressed = !pressed;
+        }
+        root.clicked();
+    }
+}

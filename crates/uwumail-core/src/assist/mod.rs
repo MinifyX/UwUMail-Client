@@ -21,6 +21,7 @@ pub mod server;
 pub mod signals;
 pub mod spam;
 pub mod sse;
+pub mod summary;
 pub mod validate;
 
 use serde::{Deserialize, Serialize};

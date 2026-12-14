@@ -1,0 +1,1209 @@
+// UwUMail, native: the calendar page in UwUSuite Design 2.1. A month or a week grid, and beside
+// it (below it on a phone) the selected day's events. Rust (calendar.rs) fills `CalendarData`
+// from uwumail-core's dates and recurrences; this file only draws and reports keys and drags.
+//
+// Keys: in the grid the arrows move the day (up and down by a week in the month, an hour of
+// scrolling in the week), Page Up and Page Down turn the month or week, Home goes to today,
+// Enter in the month opens the week. In the day's list Alt with the arrows moves a single event
+// by 15 minutes or a day, Alt+Shift with up and down makes it shorter or longer, Enter opens it.
+// A double click on an event in the week opens it too; "Neuer Termin" in the bar makes one.
+
+import { Tokens, Type, Motion, Metrics, Icons, FocusRing, Spinner, Button, ButtonKind, ButtonSize, IconButton, Tabs, ListView, TextField, Checkbox, Switch, MenuEntry, Select, Dialog, DialogSize } from "components/index.slint";
+
+// An event in a month cell or the all-day strip.
+export struct Chip {
+    title: string,
+    // The start, if it starts that day and isn't all day.
+    time: string,
+    color: color,
+}
+
+export struct DayCell {
+    key: string,
+    day: int,
+    in-month: bool,
+    today: bool,
+    chips: [Chip],
+    // Events beyond the chips.
+    more: int,
+    count: int,
+    spoken: string,
+}
+
+// A timed event in the week grid; minutes from the day's midnight.
+export struct TimedEvent {
+    // Its index in calendar.rs `found`, for drags and the editor.
+    id: int,
+    title: string,
+    time: string,
+    color: color,
+    top: int,
+    length: int,
+    // Side by side with the events it overlaps.
+    lane: int,
+    lanes: int,
+    // Not read-only (a series moves as a whole).
+    movable: bool,
+    spoken: string,
+}
+
+export struct WeekDay {
+    key: string,
+    name: string,
+    day: int,
+    today: bool,
+    all-day: [Chip],
+    events: [TimedEvent],
+    spoken: string,
+}
+
+export struct AgendaRow {
+    // As `TimedEvent.id`.
+    id: int,
+    title: string,
+    time: string,
+    place: string,
+    color: color,
+    movable: bool,
+    spoken: string,
+}
+
+// Someone invited to an event, in the editor.
+export struct Participant {
+    name: string,
+    // "zugesagt", "organisiert", …
+    status: string,
+    answered: bool,
+}
+
+export global CalendarData {
+    in-out property <int> view;
+    in property <string> title;
+    in property <[DayCell]> month;
+    in property <[WeekDay]> week;
+    // The selected cell of the month, or column of the week.
+    in property <int> selected;
+    in property <string> day-title;
+    in property <bool> is-today;
+    in property <[AgendaRow]> agenda;
+    // The row of the day's list to select after a change (the event just moved), or -1.
+    in-out property <int> agenda-current: -1;
+    // What just happened, for the live region ("Zahnarzt verschoben auf …").
+    in property <string> status;
+    // Where the clock is now, minutes after midnight, for the line in today's column.
+    in property <int> now-minutes: -1;
+    // The accounts' events are on their way.
+    in property <bool> loading;
+
+    // The event editor. Dates and times are typed ("14.12.2026", "9:30"); calendar.rs checks them.
+    in-out property <bool> ed-open;
+    in property <bool> ed-new;
+    in property <string> ed-heading;
+    in-out property <string> ed-title;
+    in-out property <bool> ed-all-day;
+    in-out property <string> ed-start-date;
+    in-out property <string> ed-start-time;
+    in-out property <string> ed-end-date;
+    in-out property <string> ed-end-time;
+    // 0 never, daily, weekly, monthly, yearly.
+    in-out property <int> ed-repeat;
+    in-out property <string> ed-interval;
+    // Monday first.
+    in-out property <[bool]> ed-days;
+    // 0 never, on a date, after a number of times.
+    in-out property <int> ed-ends;
+    in-out property <string> ed-until;
+    in-out property <string> ed-count;
+    in property <[MenuEntry]> ed-calendars;
+    in-out property <int> ed-calendar;
+    in-out property <string> ed-location;
+    in-out property <string> ed-description;
+    in property <string> ed-error;
+    // Saving or deleting is on its way.
+    in property <bool> ed-busy;
+    // Shown, not edited (a holiday calendar, someone else's invitation).
+    in property <bool> ed-read-only;
+    in property <bool> ed-series;
+    // A rule the editor can't show (several weekdays a month, …): it is kept as it is.
+    in property <bool> ed-complex;
+    in property <[Participant]> ed-people;
+
+    callback step(int);
+    callback page(int);
+    callback go-today();
+    callback set-view(int);
+    callback pick(string);
+    // Load the shown days again.
+    callback reload();
+    // Event `id` (`TimedEvent.id`, `AgendaRow.id`): moved by days and minutes; made longer or shorter.
+    callback shift(int, int, int);
+    callback stretch(int, int);
+    callback new-event();
+    callback open-event(int);
+    callback save-event();
+    // Only this day of a series (false) or the whole event (true).
+    callback delete-event(bool);
+    callback close-editor();
+}
+
+component ChipView inherits Rectangle {
+    in property <Chip> chip;
+    height: 20px;
+    border-radius: 6px;
+    background: chip.color.with-alpha(0.18);
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: 3px;
+        background: chip.color;
+    }
+    HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 4px;
+        spacing: 4px;
+        if chip.time != "": Text {
+            text: chip.time;
+            vertical-alignment: center;
+            font-size: Type.caption;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.none;
+        }
+        Text {
+            text: chip.title;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            font-size: Type.caption;
+            font-weight: 600;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+}
+
+component MonthGrid inherits Rectangle {
+    // Dots instead of titles (phones).
+    in property <bool> compact;
+    callback open-week();
+
+    property <int> rows: max(1, ceil(CalendarData.month.length / 7));
+    property <length> head: 28px;
+    property <length> cell-w: self.width / 7;
+    property <length> cell-h: (self.height - head) / rows;
+    property <bool> keyboard;
+
+    forward-focus: scope;
+
+    for day[i] in CalendarData.week: Text {
+        x: i * cell-w;
+        y: 0;
+        width: cell-w;
+        height: head;
+        text: day.name;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-size: Type.caption;
+        font-weight: 650;
+        color: Tokens.muted;
+        accessible-role: AccessibleRole.none;
+    }
+
+    scope := FocusScope {
+        y: head;
+        height: parent.height - head;
+        accessible-role: AccessibleRole.list;
+        accessible-label: "Monat " + CalendarData.title;
+        accessible-item-count: CalendarData.month.length;
+        accessible-delegate-focus: CalendarData.selected;
+        focus-gained(reason) => { keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            if (event.modifiers.alt || event.modifiers.control) {
+                return reject;
+            }
+            if (event.text == Key.LeftArrow) {
+                CalendarData.step(-1);
+                return accept;
+            }
+            if (event.text == Key.RightArrow) {
+                CalendarData.step(1);
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                CalendarData.step(-7);
+                return accept;
+            }
+            if (event.text == Key.DownArrow) {
+                CalendarData.step(7);
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                CalendarData.page(-1);
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                CalendarData.page(1);
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                CalendarData.go-today();
+                return accept;
+            }
+            if (event.text == Key.Return) {
+                root.open-week();
+                return accept;
+            }
+            reject
+        }
+
+        for cell[i] in CalendarData.month: Rectangle {
+            x: mod(i, 7) * cell-w;
+            y: floor(i / 7) * cell-h;
+            width: cell-w;
+            height: cell-h;
+            clip: true;
+            background: i == CalendarData.selected ? Tokens.accent-tint : ta.has-hover ? Tokens.accent-tint.with-alpha(0.4) : transparent;
+            animate background { duration: Motion.fast; }
+
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: Tokens.hairline;
+            }
+            if mod(i, 7) > 0: Rectangle {
+                x: 0;
+                width: 1px;
+                background: Tokens.hairline;
+            }
+
+            ta := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => {
+                    keyboard = false;
+                    scope.focus();
+                    CalendarData.pick(cell.key);
+                }
+                double-clicked => { root.open-week(); }
+            }
+
+            number := Rectangle {
+                x: compact ? (parent.width - self.width) / 2 : 6px;
+                y: 5px;
+                width: 26px;
+                height: 26px;
+                border-radius: 13px;
+                background: cell.today ? Tokens.accent-solid : transparent;
+                Text {
+                    text: cell.day;
+                    font-size: Type.meta;
+                    font-weight: cell.today ? 700 : 500;
+                    color: cell.today ? Tokens.on-accent : cell.in-month ? Tokens.ink : Tokens.faint;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+
+            if !compact: VerticalLayout {
+                x: 4px;
+                y: 34px;
+                width: parent.width - 8px;
+                height: parent.height - 36px;
+                spacing: 2px;
+                alignment: start;
+                for chip in cell.chips: ChipView {
+                    chip: chip;
+                }
+                if cell.more > 0: Text {
+                    text: "+\{cell.more} weitere";
+                    font-size: Type.caption;
+                    color: Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+            if compact && cell.count > 0: HorizontalLayout {
+                y: 34px;
+                height: 6px;
+                alignment: center;
+                spacing: 3px;
+                for chip in cell.chips: Rectangle {
+                    width: 6px;
+                    border-radius: 3px;
+                    background: chip.color;
+                }
+            }
+
+            FocusRing {
+                shown: scope.has-focus && keyboard && i == CalendarData.selected;
+                radius: 0;
+                inset: true;
+            }
+
+            Rectangle {
+                accessible-role: AccessibleRole.list-item;
+                accessible-label: cell.spoken;
+                accessible-item-index: i;
+                accessible-item-selectable: true;
+                accessible-item-selected: i == CalendarData.selected;
+                accessible-action-default => { CalendarData.pick(cell.key); }
+            }
+        }
+    }
+}
+
+// A timed event: drag it to move it, drag its lower edge to change its end (single events only).
+component EventBlock inherits Rectangle {
+    in property <TimedEvent> event;
+    in property <string> day;
+    in property <length> hour;
+    in property <length> col-w;
+
+    property <length> drag-x;
+    property <length> drag-y;
+    property <length> grow;
+    property <bool> dragging;
+    property <bool> resizing;
+    property <int> drag-days: round(drag-x / col-w);
+    property <int> drag-minutes: round(drag-y / hour * 4) * 15;
+
+    x: event.lane * (col-w / event.lanes) + 1px + drag-x;
+    y: event.top * hour / 60 + 1px + drag-y;
+    width: col-w / event.lanes - 3px;
+    height: max(18px, event.length * hour / 60 - 2px + grow);
+    border-radius: 6px;
+    background: event.color.with-alpha(dragging || resizing ? 0.36 : 0.2);
+    border-width: dragging || resizing ? 1px : 0;
+    border-color: event.color;
+    clip: true;
+    accessible-role: AccessibleRole.none;
+
+    Rectangle {
+        x: 0;
+        width: 3px;
+        background: event.color;
+    }
+    VerticalLayout {
+        padding: 3px;
+        padding-left: 7px;
+        alignment: start;
+        Text {
+            text: event.title;
+            overflow: elide;
+            wrap: root.height > 40px ? word-wrap : no-wrap;
+            font-size: Type.caption;
+            font-weight: 650;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.none;
+        }
+        if root.height > 34px: Text {
+            text: dragging ? "\{drag-days != 0 ? (drag-days > 0 ? "+" : "") + drag-days + " T, " : ""}\{drag-minutes > 0 ? "+" : ""}\{drag-minutes} min" : event.time;
+            overflow: elide;
+            font-size: Type.caption;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+
+    move := TouchArea {
+        mouse-cursor: event.movable ? MouseCursor.move : MouseCursor.pointer;
+        clicked => { CalendarData.pick(day); }
+        double-clicked => { CalendarData.open-event(event.id); }
+        moved => {
+            if (self.pressed && event.movable) {
+                dragging = true;
+                // The block follows the pointer, so what is left over is the new part of the move.
+                drag-x += self.mouse-x - self.pressed-x;
+                drag-y += self.mouse-y - self.pressed-y;
+            }
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.up && dragging) {
+                let days = drag-days;
+                let minutes = drag-minutes;
+                dragging = false;
+                drag-x = 0;
+                drag-y = 0;
+                CalendarData.shift(event.id, days, minutes);
+            }
+        }
+    }
+    if event.movable: TouchArea {
+        y: parent.height - 8px;
+        height: 8px;
+        mouse-cursor: MouseCursor.ns-resize;
+        moved => {
+            if (self.pressed) {
+                resizing = true;
+                grow += self.mouse-y - self.pressed-y;
+            }
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.up && resizing) {
+                let minutes = round(grow / hour * 4) * 15;
+                resizing = false;
+                grow = 0;
+                CalendarData.stretch(event.id, minutes);
+            }
+        }
+    }
+}
+
+component WeekGrid inherits Rectangle {
+    property <length> gutter: 52px;
+    property <length> hour: Metrics.touch ? 52px : 44px;
+    property <length> col-w: (self.width - gutter) / 7;
+    property <length> head: 68px;
+    property <int> strip-rows: max(
+        CalendarData.week[0].all-day.length, CalendarData.week[1].all-day.length, CalendarData.week[2].all-day.length,
+        CalendarData.week[3].all-day.length, CalendarData.week[4].all-day.length, CalendarData.week[5].all-day.length,
+        CalendarData.week[6].all-day.length);
+    property <length> strip: strip-rows > 0 ? strip-rows * 22px + 4px : 0;
+    property <bool> keyboard;
+
+    forward-focus: scope;
+
+    init => {
+        // The working day in view: from 7 o'clock.
+        flick.content-y = -7 * hour;
+    }
+
+    scope := FocusScope {
+        accessible-role: AccessibleRole.list;
+        accessible-label: "Woche " + CalendarData.title;
+        accessible-item-count: CalendarData.week.length;
+        accessible-delegate-focus: CalendarData.selected;
+        focus-gained(reason) => { keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            if (event.modifiers.alt || event.modifiers.control) {
+                return reject;
+            }
+            if (event.text == Key.LeftArrow) {
+                CalendarData.step(-1);
+                return accept;
+            }
+            if (event.text == Key.RightArrow) {
+                CalendarData.step(1);
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                flick.content-y = min(0, flick.content-y + hour);
+                return accept;
+            }
+            if (event.text == Key.DownArrow) {
+                flick.content-y = max(flick.height - flick.content-height, flick.content-y - hour);
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                CalendarData.page(-1);
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                CalendarData.page(1);
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                CalendarData.go-today();
+                return accept;
+            }
+            reject
+        }
+
+        // The days' heads with their all-day events; each is the day's list item.
+        for day[i] in CalendarData.week: Rectangle {
+            x: gutter + i * col-w;
+            y: 0;
+            width: col-w;
+            height: head + strip;
+            background: i == CalendarData.selected ? Tokens.accent-tint : head-ta.has-hover ? Tokens.accent-tint.with-alpha(0.4) : transparent;
+            animate background { duration: Motion.fast; }
+            head-ta := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => {
+                    keyboard = false;
+                    scope.focus();
+                    CalendarData.pick(day.key);
+                }
+            }
+            VerticalLayout {
+                padding-top: 4px;
+                spacing: 2px;
+                alignment: start;
+                height: head;
+                Text {
+                    text: day.name;
+                    horizontal-alignment: center;
+                    font-size: Type.caption;
+                    font-weight: 650;
+                    color: day.today ? Tokens.accent-ink : Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 14px;
+                        background: day.today ? Tokens.accent-solid : transparent;
+                        Text {
+                            text: day.day;
+                            font-size: Type.body;
+                            font-weight: 700;
+                            color: day.today ? Tokens.on-accent : Tokens.ink;
+                            accessible-role: AccessibleRole.none;
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                x: 2px;
+                y: head;
+                width: parent.width - 4px;
+                height: strip;
+                spacing: 2px;
+                alignment: start;
+                for chip in day.all-day: ChipView {
+                    chip: chip;
+                }
+            }
+            FocusRing {
+                shown: scope.has-focus && keyboard && i == CalendarData.selected;
+                radius: Tokens.radius-small;
+                inset: true;
+            }
+            Rectangle {
+                accessible-role: AccessibleRole.list-item;
+                accessible-label: day.spoken;
+                accessible-item-index: i;
+                accessible-item-selectable: true;
+                accessible-item-selected: i == CalendarData.selected;
+                accessible-action-default => { CalendarData.pick(day.key); }
+            }
+        }
+        Rectangle {
+            y: head + strip;
+            height: 1px;
+            background: Tokens.hairline;
+        }
+
+        flick := Flickable {
+            y: head + strip + 1px;
+            height: parent.height - self.y;
+            content-height: 24 * hour + 8px;
+            // A mouse drag moves events; the wheel and touch still scroll.
+            mouse-drag-pan-enabled: false;
+
+            for h in 24: Rectangle {
+                y: h * hour;
+                height: 1px;
+                x: gutter;
+                width: parent.width - gutter;
+                background: h == 0 ? transparent : Tokens.hairline;
+            }
+            for h in 24: Text {
+                x: 0;
+                y: h * hour - 7px;
+                width: gutter - 8px;
+                text: h == 0 ? "" : (h < 10 ? "0" : "") + h + ":00";
+                horizontal-alignment: right;
+                font-size: Type.caption;
+                color: Tokens.muted;
+                accessible-role: AccessibleRole.none;
+            }
+            for day[i] in CalendarData.week: Rectangle {
+                x: gutter + i * col-w;
+                y: 0;
+                width: col-w;
+                height: 24 * hour;
+                background: i == CalendarData.selected ? Tokens.accent-tint.with-alpha(0.35) : transparent;
+                Rectangle {
+                    x: 0;
+                    width: 1px;
+                    background: Tokens.hairline;
+                }
+                TouchArea {
+                    clicked => {
+                        keyboard = false;
+                        scope.focus();
+                        CalendarData.pick(day.key);
+                    }
+                }
+                for event in day.events: EventBlock {
+                    event: event;
+                    day: day.key;
+                    hour: hour;
+                    col-w: col-w;
+                }
+                if day.today && CalendarData.now-minutes >= 0: Rectangle {
+                    y: CalendarData.now-minutes * hour / 60 - 1px;
+                    height: 2px;
+                    background: Tokens.danger;
+                    Rectangle {
+                        x: -4px;
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: Tokens.danger;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The selected day's events.
+component Agenda inherits Rectangle {
+    property <bool> keyboard;
+    forward-focus: list;
+
+    VerticalLayout {
+        padding: Tokens.space-3;
+        spacing: Tokens.space-2;
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            Text {
+                text: CalendarData.day-title;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+                font-size: Type.body;
+                font-weight: 700;
+                color: Tokens.ink;
+                accessible-role: AccessibleRole.none;
+            }
+            if CalendarData.is-today: Rectangle {
+                width: today-text.preferred-width + 16px;
+                height: 22px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 11px;
+                background: Tokens.accent-tint;
+                today-text := Text {
+                    text: "Heute";
+                    font-size: Type.caption;
+                    font-weight: 650;
+                    color: Tokens.accent-ink;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+        }
+        keys := FocusScope {
+            vertical-stretch: 1;
+            // Only listens; the list inside is the tab stop.
+            focus-on-tab-navigation: false;
+            focus-on-click: false;
+            // Alt and the arrows move the current event before the list sees the arrows.
+            capture-key-pressed(event) => {
+                if (!event.modifiers.alt || list.current < 0) {
+                    return reject;
+                }
+                let id = CalendarData.agenda[list.current].id;
+                if (event.modifiers.shift && event.text == Key.UpArrow) {
+                    CalendarData.stretch(id, -15);
+                    return accept;
+                }
+                if (event.modifiers.shift && event.text == Key.DownArrow) {
+                    CalendarData.stretch(id, 15);
+                    return accept;
+                }
+                if (event.text == Key.UpArrow) {
+                    CalendarData.shift(id, 0, -15);
+                    return accept;
+                }
+                if (event.text == Key.DownArrow) {
+                    CalendarData.shift(id, 0, 15);
+                    return accept;
+                }
+                if (event.text == Key.LeftArrow) {
+                    CalendarData.shift(id, -1, 0);
+                    return accept;
+                }
+                if (event.text == Key.RightArrow) {
+                    CalendarData.shift(id, 1, 0);
+                    return accept;
+                }
+                reject
+            }
+            list := ListView {
+                label: "Termine am " + CalendarData.day-title;
+                count: CalendarData.agenda.length;
+                row-height: 60px;
+                current <=> CalendarData.agenda-current;
+                activated(i) => { CalendarData.open-event(CalendarData.agenda[i].id); }
+                for row[i] in CalendarData.agenda: Rectangle {
+                    height: 60px;
+                    body := Rectangle {
+                        y: 1px;
+                        height: parent.height - 2px;
+                        border-radius: Metrics.radius-row;
+                        background: i == list.current ? Tokens.accent-tint : row-ta.has-hover ? Tokens.accent-tint.with-alpha(0.5) : transparent;
+                        row-ta := TouchArea {
+                            clicked => { list.clicked-row(i); }
+                            double-clicked => { CalendarData.open-event(row.id); }
+                        }
+                        HorizontalLayout {
+                            padding: Tokens.space-2;
+                            padding-left: Tokens.space-3;
+                            spacing: Tokens.space-3;
+                            Rectangle {
+                                width: 4px;
+                                border-radius: 2px;
+                                background: row.color;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                Text {
+                                    text: row.title;
+                                    overflow: elide;
+                                    font-size: Type.body;
+                                    font-weight: 600;
+                                    color: Tokens.ink;
+                                    accessible-role: AccessibleRole.none;
+                                }
+                                Text {
+                                    text: row.place == "" ? row.time : row.time + "  ·  " + row.place;
+                                    overflow: elide;
+                                    font-size: Type.meta;
+                                    color: Tokens.muted;
+                                    accessible-role: AccessibleRole.none;
+                                }
+                            }
+                        }
+                        FocusRing {
+                            shown: list.keyboard-focus && i == list.current;
+                            radius: Metrics.radius-row;
+                            inset: true;
+                        }
+                    }
+                    Rectangle {
+                        accessible-role: AccessibleRole.list-item;
+                        accessible-label: row.spoken;
+                        accessible-description: row.movable ? "Eingabe öffnet den Termin, Alt und Pfeiltasten verschieben, Alt, Umschalt und Pfeil hoch oder runter ändern die Dauer" : "Eingabe öffnet den Termin";
+                        accessible-item-index: i;
+                        accessible-item-selectable: true;
+                        accessible-item-selected: i == list.current;
+                        accessible-action-default => { CalendarData.open-event(row.id); }
+                    }
+                }
+            }
+        }
+        // Also what a screen reader says after a move.
+        Text {
+            text: CalendarData.status;
+            wrap: word-wrap;
+            font-size: Type.caption;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.text;
+            accessible-label: CalendarData.status;
+            accessible-live-region: AccessibleLiveness.polite;
+        }
+    }
+    if CalendarData.agenda.length == 0: Text {
+        y: 56px;
+        width: parent.width;
+        height: 60px;
+        text: "Keine Termine";
+        horizontal-alignment: center;
+        font-size: Type.meta;
+        color: Tokens.muted;
+    }
+}
+
+// A date and a time side by side (the time hidden for all-day events).
+component WhenRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> enabled;
+    in-out property <string> date;
+    in-out property <string> time;
+    spacing: Tokens.space-2;
+    TextField {
+        label: label;
+        placeholder: "14.12.2026";
+        enabled: enabled;
+        horizontal-stretch: 2;
+        text <=> date;
+    }
+    if !CalendarData.ed-all-day: TextField {
+        label: label + ", Uhrzeit";
+        placeholder: "9:30";
+        enabled: enabled;
+        horizontal-stretch: 1;
+        text <=> time;
+    }
+}
+
+// Making or changing an event; read-only events show their details and who is invited.
+export component EventEditor inherits Dialog {
+    property <bool> on: !CalendarData.ed-read-only && !CalendarData.ed-busy;
+    property <bool> rule: !CalendarData.ed-complex;
+
+    title: CalendarData.ed-heading;
+    size: DialogSize.medium;
+    // Our own footer: Save must not close before calendar.rs has checked the fields.
+    primary: "";
+    cancelled => {
+        CalendarData.ed-open = false;
+        CalendarData.close-editor();
+    }
+
+    Flickable {
+        vertical-stretch: 1;
+        preferred-height: fields.preferred-height;
+        min-height: min(fields.preferred-height, 160px);
+        content-height: fields.preferred-height;
+        fields := VerticalLayout {
+            spacing: Tokens.space-3;
+            alignment: start;
+            TextField {
+                label: "Titel";
+                placeholder: "Was steht an?";
+                enabled: on;
+                text <=> CalendarData.ed-title;
+                accepted => { if (on) { CalendarData.save-event(); } }
+            }
+            Switch {
+                text: "Ganztägig";
+                enabled: on;
+                checked <=> CalendarData.ed-all-day;
+            }
+            WhenRow {
+                label: "Beginn";
+                enabled: on;
+                date <=> CalendarData.ed-start-date;
+                time <=> CalendarData.ed-start-time;
+            }
+            WhenRow {
+                label: "Ende";
+                enabled: on;
+                date <=> CalendarData.ed-end-date;
+                time <=> CalendarData.ed-end-time;
+            }
+            if CalendarData.ed-complex: Text {
+                text: "Diese Serie hat eine Regel, die hier nicht einstellbar ist. Sie bleibt, wie sie ist.";
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.muted;
+            }
+            Select {
+                label: "Wiederholen";
+                enabled: on && rule;
+                options: [{ label: "Nie" }, { label: "Täglich" }, { label: "Wöchentlich" }, { label: "Monatlich" }, { label: "Jährlich" }];
+                current <=> CalendarData.ed-repeat;
+            }
+            if CalendarData.ed-repeat > 0: HorizontalLayout {
+                spacing: Tokens.space-2;
+                TextField {
+                    label: CalendarData.ed-repeat == 1 ? "Alle … Tage" : CalendarData.ed-repeat == 2 ? "Alle … Wochen" : CalendarData.ed-repeat == 3 ? "Alle … Monate" : "Alle … Jahre";
+                    input-type: InputType.number;
+                    enabled: on && rule;
+                    horizontal-stretch: 1;
+                    text <=> CalendarData.ed-interval;
+                }
+                Select {
+                    label: "Endet";
+                    enabled: on && rule;
+                    horizontal-stretch: 2;
+                    options: [{ label: "Nie" }, { label: "Am Datum" }, { label: "Nach Anzahl" }];
+                    current <=> CalendarData.ed-ends;
+                }
+            }
+            if CalendarData.ed-repeat == 2: VerticalLayout {
+                spacing: 6px;
+                Text {
+                    text: "An diesen Tagen";
+                    font-size: Type.meta;
+                    font-weight: 600;
+                    color: Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                }
+                HorizontalLayout {
+                    spacing: Tokens.space-1;
+                    for name[i] in ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]: Checkbox {
+                        text: name;
+                        enabled: on && rule;
+                        checked: CalendarData.ed-days[i];
+                        toggled(value) => { CalendarData.ed-days[i] = value; }
+                    }
+                }
+            }
+            if CalendarData.ed-repeat > 0 && CalendarData.ed-ends == 1: TextField {
+                label: "Wiederholen bis";
+                placeholder: "31.12.2026";
+                enabled: on && rule;
+                text <=> CalendarData.ed-until;
+            }
+            if CalendarData.ed-repeat > 0 && CalendarData.ed-ends == 2: TextField {
+                label: "Wie oft";
+                input-type: InputType.number;
+                enabled: on && rule;
+                text <=> CalendarData.ed-count;
+            }
+            Select {
+                label: "Kalender";
+                // An event changes its calendar only on the device; the accounts keep it where it is.
+                enabled: on && CalendarData.ed-new;
+                options: CalendarData.ed-calendars;
+                current <=> CalendarData.ed-calendar;
+            }
+            TextField {
+                label: "Ort";
+                enabled: on;
+                text <=> CalendarData.ed-location;
+            }
+            TextField {
+                label: "Notiz";
+                enabled: on;
+                text <=> CalendarData.ed-description;
+            }
+            if CalendarData.ed-people.length > 0: VerticalLayout {
+                spacing: 4px;
+                accessible-role: AccessibleRole.list;
+                accessible-label: "Teilnehmer";
+                accessible-item-count: CalendarData.ed-people.length;
+                Text {
+                    text: "Teilnehmer";
+                    font-size: Type.meta;
+                    font-weight: 600;
+                    color: Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                }
+                for person[i] in CalendarData.ed-people: HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    accessible-role: AccessibleRole.list-item;
+                    accessible-label: person.name + ", " + person.status;
+                    accessible-item-index: i;
+                    Text {
+                        text: person.name;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                        font-size: Type.body;
+                        color: Tokens.ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    Text {
+                        text: person.status;
+                        font-size: Type.meta;
+                        color: person.answered ? Tokens.muted : Tokens.warning-ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                }
+            }
+        }
+    }
+    if CalendarData.ed-error != "": Text {
+        text: CalendarData.ed-error;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.danger;
+        accessible-role: AccessibleRole.text;
+        accessible-label: CalendarData.ed-error;
+        accessible-live-region: AccessibleLiveness.assertive;
+    }
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        alignment: root.phone ? LayoutAlignment.stretch : LayoutAlignment.end;
+        if !CalendarData.ed-new && !CalendarData.ed-read-only && CalendarData.ed-series: Button {
+            text: "Diesen Tag löschen";
+            kind: ButtonKind.danger;
+            enabled: !CalendarData.ed-busy;
+            clicked => { CalendarData.delete-event(false); }
+        }
+        if !CalendarData.ed-new && !CalendarData.ed-read-only: Button {
+            text: CalendarData.ed-series ? "Serie löschen" : "Löschen";
+            kind: ButtonKind.danger;
+            enabled: !CalendarData.ed-busy;
+            clicked => { CalendarData.delete-event(true); }
+        }
+        if !root.phone: Rectangle {
+            horizontal-stretch: 1;
+        }
+        Button {
+            text: CalendarData.ed-read-only ? "Schließen" : "Abbrechen";
+            clicked => {
+                root.close();
+                root.cancelled();
+            }
+        }
+        if !CalendarData.ed-read-only: Button {
+            text: "Speichern";
+            kind: ButtonKind.primary;
+            busy: CalendarData.ed-busy;
+            enabled: !CalendarData.ed-busy;
+            clicked => { CalendarData.save-event(); }
+        }
+    }
+}
+
+export component CalendarPage inherits Rectangle {
+    in property <bool> phone;
+    // The window's size, for the editor over all of it.
+    in property <length> window-width;
+    in property <length> window-height;
+
+    property <bool> narrow: phone || root.width < 760px;
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    clip: true;
+    accessible-role: AccessibleRole.main;
+    accessible-label: "Kalender";
+    forward-focus: month;
+
+    // Whichever grid is shown takes the focus.
+    public function focus-grid() {
+        if (CalendarData.view == 0) {
+            month.focus();
+        } else {
+            week.focus();
+        }
+    }
+
+    bar := HorizontalLayout {
+        y: 0;
+        height: 56px;
+        padding: Tokens.space-2;
+        padding-left: Tokens.space-3;
+        spacing: Tokens.space-1;
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.previous;
+            label: CalendarData.view == 0 ? "Voriger Monat" : "Vorige Woche";
+            clicked => { CalendarData.page(-1); }
+        }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.next;
+            label: CalendarData.view == 0 ? "Nächster Monat" : "Nächste Woche";
+            clicked => { CalendarData.page(1); }
+        }
+        // On a phone a round button, so the title keeps its room.
+        if phone: IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.calendar;
+            label: "Heute";
+            clicked => { CalendarData.go-today(); }
+        }
+        if phone: Rectangle {
+            horizontal-stretch: 1;
+        }
+        if !phone: VerticalLayout {
+            alignment: center;
+            Button {
+                text: "Heute";
+                size: ButtonSize.small;
+                clicked => { CalendarData.go-today(); }
+            }
+        }
+        if CalendarData.loading: VerticalLayout {
+            alignment: center;
+            Spinner {
+                accessible-role: AccessibleRole.progress-indicator;
+                accessible-label: "Termine werden geladen";
+            }
+        }
+        if !phone: Text {
+            text: CalendarData.title;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            font-size: Type.section;
+            font-weight: 700;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.text;
+            accessible-label: CalendarData.title;
+        }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.add;
+            label: "Neuer Termin";
+            clicked => { CalendarData.new-event(); }
+        }
+        VerticalLayout {
+            alignment: center;
+            Tabs {
+                label: "Ansicht";
+                tabs: ["Monat", "Woche"];
+                current: CalendarData.view;
+                selected(i) => {
+                    CalendarData.set-view(i);
+                }
+            }
+        }
+    }
+
+    // On a phone the title gets a line of its own under the buttons.
+    if phone: Text {
+        x: Tokens.space-4;
+        y: bar.height;
+        width: root.width - 2 * Tokens.space-4;
+        height: 32px;
+        text: CalendarData.title;
+        vertical-alignment: center;
+        overflow: elide;
+        font-size: Type.section;
+        font-weight: 700;
+        color: Tokens.ink;
+        accessible-role: AccessibleRole.text;
+        accessible-label: CalendarData.title;
+    }
+
+    property <length> body-y: bar.height + (phone ? 32px : 0);
+    property <length> body-h: root.height - body-y;
+    property <length> agenda-w: narrow ? root.width : min(320px, root.width * 0.32);
+    property <length> agenda-h: narrow ? body-h * 0.4 : body-h;
+    property <length> grid-w: narrow ? root.width : root.width - agenda-w;
+    property <length> grid-h: narrow ? body-h - agenda-h : body-h;
+
+    month := MonthGrid {
+        visible: CalendarData.view == 0;
+        x: Tokens.space-2;
+        y: body-y;
+        width: grid-w - 2 * Tokens.space-2;
+        height: grid-h - Tokens.space-2;
+        compact: phone;
+        open-week => {
+            CalendarData.set-view(1);
+            week.focus();
+        }
+    }
+    week := WeekGrid {
+        visible: CalendarData.view == 1;
+        x: 0;
+        y: body-y;
+        width: grid-w - Tokens.space-2;
+        height: grid-h;
+    }
+    Rectangle {
+        x: narrow ? 0 : grid-w;
+        y: narrow ? body-y + grid-h : body-y;
+        width: narrow ? root.width : 1px;
+        height: narrow ? 1px : body-h;
+        background: Tokens.hairline;
+    }
+    Agenda {
+        x: narrow ? 0 : grid-w + 1px;
+        y: narrow ? body-y + grid-h + 1px : body-y;
+        width: agenda-w - (narrow ? 0 : 1px);
+        height: agenda-h - (narrow ? 1px : 0);
+    }
+
+    // Over the whole window, wherever the page sits in it.
+    editor := EventEditor {
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: window-width;
+        height: window-height;
+        phone: phone;
+    }
+    property <bool> editing: CalendarData.ed-open;
+    changed editing => {
+        if (editing) {
+            editor.show();
+        } else {
+            editor.close();
+            root.focus-grid();
+        }
+    }
+}

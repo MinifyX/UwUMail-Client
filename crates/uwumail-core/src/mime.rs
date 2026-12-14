@@ -138,6 +138,16 @@ fn brand_address(
     findings.iter().all(|finding| finding.rule == "REPLY_TO_OTHER_SITE").then_some(brand)
 }
 
+/// Whether the message has a text part of its own, not one mail-parser made up from its HTML.
+fn has_text_part(message: &mail_parser::Message<'_>) -> bool {
+    message.text_body_count() > 0
+        && message.text_part(0).is_some_and(|part| {
+            part.content_type().is_none_or(|ct| {
+                ct.ctype().eq_ignore_ascii_case("text") && ct.subtype().is_none_or(|s| !s.eq_ignore_ascii_case("html"))
+            })
+        })
+}
+
 /// Parses a full message or just its header block.
 pub fn parse(raw: &[u8]) -> ParsedMessage {
     let Some(message) = MessageParser::default().parse(raw) else {
@@ -154,7 +164,10 @@ pub fn parse(raw: &[u8]) -> ParsedMessage {
 
     let text = match tnef_text {
         Some(body) => body.text.clone().or_else(|| body.html.as_deref().map(html_to_text)),
-        None => message.body_text(0).map(|t| t.into_owned()).filter(|_| body_present),
+        // mail-parser makes up text from an HTML-only message, gluing the words of neighbouring
+        // blocks together (`<div>Hallo</div><div>Welt</div>` gives "HalloWelt"): only a real
+        // text part counts, HTML goes through html_to_text below.
+        None => message.body_text(0).map(|t| t.into_owned()).filter(|_| body_present && has_text_part(&message)),
     };
     let raw_html = message.body_html(0).map(|h| h.into_owned()).filter(|_| body_present);
     // mail-parser synthesizes HTML from text parts; only keep real HTML.
@@ -175,7 +188,8 @@ pub fn parse(raw: &[u8]) -> ParsedMessage {
         None => (None, false),
     };
 
-    let snippet_source = text.clone().or_else(|| html.as_deref().map(html_to_text)).unwrap_or_default();
+    let text = text.or_else(|| html.as_deref().map(html_to_text).filter(|t| !t.trim().is_empty()));
+    let snippet_source = text.clone().unwrap_or_default();
     // The preview reads Microsoft Safe Links as the links they wrap.
     let snippet_source = uwumail_tnef::safelinks::unwrap_in_text(&snippet_source).into_owned();
 
@@ -334,6 +348,64 @@ pub fn has_remote_references(html: &str) -> bool {
 /// mail layouts depend on them; the UI renders the result in a script-less
 /// sandbox with a CSP that blocks remote loads.
 pub fn sanitize_html(html: &str) -> String {
+    clean_html(html, None)
+}
+
+/// A mail's remote pictures through the app (`proxy` makes the app's address of one): the `src` of
+/// `<img>`, the `background` of tables and cells and `url(...)` in `style` attributes, in HTML the
+/// sanitizer already cleaned. Addresses that already name the app's own picture scheme `uwuimg:`
+/// load nothing, so a mail can't pick the account its pictures go through (webmail W-40). Links
+/// stay as they are, and so does CSS in `<style>` elements: the reader's CSP keeps that blocked.
+/// For readers without scripts of their own; the Tauri page does the same in TypeScript.
+pub fn proxy_remote_images(html: &str, proxy: impl Fn(&str) -> String + Send + Sync + 'static) -> String {
+    clean_html(html, Some(std::sync::Arc::new(proxy)))
+}
+
+type Proxy = std::sync::Arc<dyn Fn(&str) -> String + Send + Sync>;
+
+/// An `http(s):` address, after the spaces and controls a browser skips.
+fn is_remote_address(value: &str) -> bool {
+    let value = value.trim_start_matches(|c: char| c <= ' ');
+    value.get(..7).is_some_and(|start| start.eq_ignore_ascii_case("http://"))
+        || value.get(..8).is_some_and(|start| start.eq_ignore_ascii_case("https://"))
+}
+
+fn is_app_picture(value: &str) -> bool {
+    let value = value.trim_start_matches(|c: char| c <= ' ');
+    value.get(..7).is_some_and(|start| start.eq_ignore_ascii_case("uwuimg:"))
+}
+
+/// Every `url(...)` in an inline style that points at the web, through `proxy`.
+fn proxy_style(style: &str, proxy: &Proxy) -> String {
+    let lower = style.to_ascii_lowercase();
+    let mut out = String::with_capacity(style.len());
+    let mut at = 0;
+    while let Some(found) = lower[at..].find("url(") {
+        let open = at + found + 4;
+        out.push_str(&style[at..open]);
+        let Some(close) = lower[open..].find(')').map(|end| open + end) else {
+            at = open;
+            break;
+        };
+        let inner = style[open..close].trim();
+        let address = inner.trim_matches(|c| c == '"' || c == '\'');
+        if is_app_picture(address) {
+            out.push_str("''");
+        } else if is_remote_address(address) {
+            // The app's address is percent-encoded, so it needs no escaping inside the quotes.
+            out.push('\'');
+            out.push_str(&proxy(address.trim()));
+            out.push('\'');
+        } else {
+            out.push_str(&style[open..close]);
+        }
+        at = close;
+    }
+    out.push_str(&style[at..]);
+    out
+}
+
+fn clean_html(html: &str, proxy: Option<Proxy>) -> String {
     let mut builder = ammonia::Builder::default();
     builder
         .rm_clean_content_tags(&["style"])
@@ -360,12 +432,25 @@ pub fn sanitize_html(html: &str) -> String {
         .add_tag_attributes("table", &["background"])
         .url_schemes(HashSet::from(["http", "https", "mailto", "cid", "data"]))
         .link_rel(Some("noopener noreferrer"))
-        .attribute_filter(|element, attribute, value| {
+        .attribute_filter(move |element, attribute, value| {
             // `data:` is for pictures inside the mail; as a link it would open a page the mail
             // itself wrote (a fake login, say) under an address that names no site.
             let data = value.trim_start().get(..5).is_some_and(|scheme| scheme.eq_ignore_ascii_case("data:"));
             let picture = matches!((element, attribute), ("img", "src") | ("td" | "th" | "table", "background"));
-            (!data || picture).then_some(value.into())
+            if data && !picture {
+                return None;
+            }
+            let Some(proxy) = &proxy else { return Some(value.into()) };
+            if picture && is_app_picture(value) {
+                return Some("".into());
+            }
+            if picture && is_remote_address(value) {
+                return Some(proxy(value.trim()).into());
+            }
+            if attribute == "style" && value.to_ascii_lowercase().contains("url(") {
+                return Some(proxy_style(value, proxy).into());
+            }
+            Some(value.into())
         })
         .strip_comments(true);
     // The sanitizer drops <body>, and with it the background many newsletters set
@@ -401,6 +486,50 @@ fn body_background(html: &str) -> Option<String> {
     (!style.is_empty()).then_some(style)
 }
 
+/// Elements whose start and end break the text into lines.
+const BLOCK_TAGS: &[&str] = &[
+    "address",
+    "article",
+    "aside",
+    "blockquote",
+    "br",
+    "caption",
+    "dd",
+    "details",
+    "dialog",
+    "div",
+    "dl",
+    "dt",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "footer",
+    "form",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "header",
+    "hr",
+    "li",
+    "main",
+    "nav",
+    "ol",
+    "p",
+    "pre",
+    "section",
+    "summary",
+    "table",
+    "tbody",
+    "tfoot",
+    "thead",
+    "title",
+    "tr",
+    "ul",
+];
+
 /// Rough HTML to text conversion for snippets and search.
 pub fn html_to_text(html: &str) -> String {
     let mut out = String::with_capacity(html.len() / 2);
@@ -433,12 +562,15 @@ pub fn html_to_text(html: &str) -> String {
         match ch {
             '<' => {
                 in_tag = true;
-                if rest.starts_with("<br")
-                    || rest.starts_with("<p")
-                    || rest.starts_with("<div")
-                    || rest.starts_with("<tr")
-                {
+                // Blocks (opening or closing) end a line and table cells end a word, or the words
+                // on either side run together: `<p>Hallo</p><p>Welt</p>`, `<td>A</td><td>B</td>`.
+                let name: String =
+                    rest[1..].trim_start_matches('/').chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+                // One line break between blocks; only `<br>`s add up to empty lines.
+                if name == "br" || (BLOCK_TAGS.contains(&name.as_str()) && !out.ends_with('\n')) {
                     out.push('\n');
+                } else if matches!(name.as_str(), "td" | "th") {
+                    out.push(' ');
                 }
             }
             '>' if in_tag => in_tag = false,
@@ -584,6 +716,27 @@ Content-Type: text/html; charset=utf-8\r\n\
     }
 
     #[test]
+    fn remote_pictures_go_through_the_proxy() {
+        let html = sanitize_html(
+            "<p><a href=\"https://example.com/\">Link</a><img src=\" https://example.com/a.png\" alt=\"a\">\
+             <img src=\"cid:logo\"><img src=\"uwuimg://picture?url=x\"><img src=\"data:image/png;base64,AA==\">\
+             <table background=\"http://example.com/bgg.gif\"><tr><td style=\"background:url('https://example.com/c.png') no-repeat;color:red\">x</td></tr></table></p>",
+        );
+        let proxied = proxy_remote_images(&html, |url| format!("uwuimg://picture?url={}", url.len()));
+        // The picture's address is 25 characters, the table's 26, the cell's 25.
+        assert!(proxied.contains("src=\"uwuimg://picture?url=25\""), "{proxied}");
+        assert!(proxied.contains("background=\"uwuimg://picture?url=26\""), "{proxied}");
+        assert!(proxied.contains("url('uwuimg://picture?url=25') no-repeat;color:red"), "{proxied}");
+        // Links, inline pictures and data: stay; the mail's own app address loads nothing.
+        assert!(proxied.contains("href=\"https://example.com/\""), "{proxied}");
+        assert!(proxied.contains("src=\"cid:logo\""), "{proxied}");
+        assert!(proxied.contains("src=\"data:image/png;base64,AA==\""), "{proxied}");
+        assert!(!proxied.contains("uwuimg://picture?url=x"), "{proxied}");
+        // Without a proxy nothing changes.
+        assert_eq!(sanitize_html(&html), html);
+    }
+
+    #[test]
     fn sanitizer_removes_scripts_and_handlers_but_keeps_styles() {
         let html = parse(SAMPLE.as_bytes()).html.unwrap();
         assert!(!html.contains("script"));
@@ -657,6 +810,33 @@ Content-Type: text/html; charset=utf-8\r\n\
         let parsed = parse(raw.as_bytes());
         assert!(parsed.html.is_none());
         assert_eq!(parsed.text.as_deref().map(str::trim), Some("Just text"));
+    }
+
+    #[test]
+    fn snippets_keep_words_of_neighbouring_blocks_apart() {
+        let cases = [
+            ("<p>Hallo</p><p>Welt</p>", "Hallo Welt"),
+            ("<div>Hallo</div>Welt", "Hallo Welt"),
+            ("<h1>Hallo</h1>Welt", "Hallo Welt"),
+            ("<ul><li>Hallo</li><li>Welt</li></ul>", "Hallo Welt"),
+            ("<table><tr><td>Hallo</td><td>Welt</td></tr></table>", "Hallo Welt"),
+            ("Hallo<br>Welt", "Hallo Welt"),
+            ("Hallo<br/>Welt", "Hallo Welt"),
+            ("<blockquote>Hallo</blockquote><span>Welt</span>", "Hallo Welt"),
+            // Inline elements stay inside the word.
+            ("<p>Hal<b>lo</b> <i>Welt</i></p>", "Hallo Welt"),
+            ("<p>Hal<span>lo</span></p><pre>Welt</pre>", "Hallo Welt"),
+        ];
+        for (html, expected) in cases {
+            assert_eq!(snippet(&html_to_text(html)), expected, "{html}");
+        }
+        // Whole messages with only HTML, as sync stores them.
+        for (html, expected) in cases {
+            let raw = format!(
+                "From: a@b.example\r\nSubject: Hi\r\nContent-Type: text/html\r\n\r\n<html><body>{html}</body></html>\r\n"
+            );
+            assert_eq!(parse(raw.as_bytes()).snippet, expected, "{html}");
+        }
     }
 
     #[test]

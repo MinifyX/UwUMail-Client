@@ -1,0 +1,240 @@
+// Dialog, Sheet and Toast (DESIGN.md, Components → Overlays).
+
+import { Tokens, Type, Motion, Metrics, Shade, Icons } from "theme.slint";
+import { Icon } from "basics.slint";
+import { Button, ButtonKind, IconButton } from "button.slint";
+
+export enum DialogSize { small, medium, large }
+
+// A modal dialog over the backdrop: surface, 1 px border, 22 px radius, the float shadow, a bold
+// section title, the body (@children) and a footer with the primary button last above a hairline.
+// Widths sm 420, md 560, lg 860; full screen on phones except `small`. As a `sheet` it rises from
+// the bottom edge instead (phones: grabber, rounded top). Escape and a click on the backdrop close
+// it; while it is open the focus stays inside (it is a popup of its own).
+export component Dialog inherits PopupWindow {
+    in property <string> title;
+    in property <DialogSize> size: DialogSize.medium;
+    in property <bool> sheet;
+    // A destructive question: a 4 px warning top border and a warning-ink title.
+    in property <bool> warning;
+    in property <bool> phone;
+    in property <string> primary;
+    in property <string> secondary: "Abbrechen";
+    in property <bool> danger;
+    callback accepted();
+    callback cancelled();
+
+    property <bool> full: phone && size != DialogSize.small && !sheet;
+    property <length> wanted: size == DialogSize.small ? 420px : size == DialogSize.large ? 860px : 560px;
+
+    x: 0;
+    y: 0;
+    close-policy: PopupClosePolicy.no-auto-close;
+
+    Rectangle {
+        background: Tokens.backdrop;
+        TouchArea {
+            clicked => { root.cancel(); }
+        }
+    }
+
+    panel := Rectangle {
+        width: full || (sheet && phone) ? root.width : min(wanted, root.width - 32px);
+        height: full ? root.height : min(body.preferred-height, root.height - (sheet ? 48px : 64px));
+        x: (root.width - self.width) / 2;
+        y: sheet ? root.height - self.height : full ? 0 : (root.height - self.height) / 2;
+        background: Tokens.surface;
+        border-top-left-radius: full ? 0 : Tokens.radius-dialog;
+        border-top-right-radius: full ? 0 : Tokens.radius-dialog;
+        // A sheet sits on the bottom edge.
+        border-bottom-left-radius: full || sheet ? 0 : Tokens.radius-dialog;
+        border-bottom-right-radius: full || sheet ? 0 : Tokens.radius-dialog;
+        border-width: full ? 0 : 1px;
+        border-color: Tokens.border;
+        drop-shadow-color: Shade.float;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 12px;
+        clip: true;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: title;
+
+        // Swallow clicks so they do not reach the backdrop.
+        TouchArea { }
+
+        scope := FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.cancel();
+                    return accept;
+                }
+                reject
+            }
+
+            body := VerticalLayout {
+                if warning: Rectangle {
+                    height: 4px;
+                    background: Tokens.warning;
+                }
+                if sheet: Rectangle {
+                    height: 20px;
+                    Rectangle {
+                        width: 36px;
+                        height: 5px;
+                        border-radius: 3px;
+                        background: Tokens.faint;
+                    }
+                }
+                HorizontalLayout {
+                    padding: Tokens.space-6;
+                    padding-bottom: Tokens.space-3;
+                    padding-top: sheet ? Tokens.space-2 : Tokens.space-6;
+                    spacing: Tokens.space-3;
+                    Text {
+                        text: title;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        wrap: word-wrap;
+                        font-size: Type.section;
+                        font-weight: 700;
+                        color: warning ? Tokens.warning-ink : Tokens.ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    IconButton {
+                        icon: Icons.close;
+                        label: "Schließen";
+                        clicked => { root.cancel(); }
+                    }
+                }
+                VerticalLayout {
+                    padding-left: Tokens.space-6;
+                    padding-right: Tokens.space-6;
+                    padding-bottom: Tokens.space-5;
+                    spacing: Tokens.space-3;
+                    vertical-stretch: 1;
+                    @children
+                }
+                if primary != "": Rectangle {
+                    height: 1px;
+                    background: Tokens.hairline;
+                }
+                if primary != "": HorizontalLayout {
+                    padding: Tokens.space-4;
+                    padding-left: Tokens.space-6;
+                    padding-right: Tokens.space-6;
+                    // On phones the buttons share the row.
+                    alignment: phone ? LayoutAlignment.stretch : LayoutAlignment.end;
+                    spacing: Tokens.space-2;
+                    Button {
+                        text: secondary;
+                        horizontal-stretch: phone ? 1 : 0;
+                        clicked => { root.cancel(); }
+                    }
+                    Button {
+                        text: primary;
+                        kind: danger ? ButtonKind.danger : ButtonKind.primary;
+                        horizontal-stretch: phone ? 1 : 0;
+                        // The callback first: closing the popup may tear down this button
+                        // and the rest of the handler with it (seen on iOS).
+                        clicked => {
+                            root.accepted();
+                            root.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function cancel() {
+        root.cancelled();
+        root.close();
+    }
+}
+
+export enum ToastTone { info, success, error }
+
+// An inverted note at the bottom centre (top on phones), at most 440 px wide, 16 px radius, the
+// float shadow; one optional action in toast-accent. Screen readers announce it (polite, or
+// assertive for errors). The shell's Toaster shows it and hides it after 5 s (errors 9 s).
+export component Toast inherits Rectangle {
+    in property <string> text;
+    in property <string> detail;
+    in property <ToastTone> tone: ToastTone.info;
+    in property <string> action;
+    callback action-clicked();
+    callback dismissed();
+
+    max-width: 440px;
+    min-height: 44px;
+    border-radius: Metrics.radius-menu;
+    background: Tokens.toast;
+    drop-shadow-color: Shade.float;
+    drop-shadow-blur: 32px;
+    drop-shadow-offset-y: 12px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: detail != "" ? "\{text}. \{detail}" : text;
+    accessible-live-region: tone == ToastTone.error ? AccessibleLiveness.assertive : AccessibleLiveness.polite;
+
+    HorizontalLayout {
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-2;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: Tokens.space-3;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            size: 18px;
+            source: tone == ToastTone.error ? Icons.error : tone == ToastTone.success ? Icons.success : Icons.info;
+            tint: tone == ToastTone.error ? Tokens.toast-danger : Tokens.toast-accent;
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.text;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                font-weight: 500;
+                color: Tokens.toast-ink;
+                accessible-role: AccessibleRole.none;
+            }
+            if detail != "": Text {
+                text: detail;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.toast-ink.with-alpha(0.75);
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        if action != "": Rectangle {
+            y: (parent.height - self.height) / 2;
+            height: max(32px, Metrics.target-small);
+            width: label.preferred-width + 24px;
+            border-radius: self.height / 2;
+            background: action-touch.has-hover ? Tokens.toast-ink.with-alpha(0.1) : transparent;
+            accessible-role: AccessibleRole.button;
+            accessible-label: action;
+            accessible-action-default => { root.action-clicked(); }
+            action-touch := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => { root.action-clicked(); }
+            }
+            label := Text {
+                text: action;
+                font-size: Type.meta;
+                font-weight: 700;
+                color: Tokens.toast-accent;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            small: true;
+            icon: Icons.close;
+            label: "Hinweis schließen";
+            ink: Tokens.toast-ink;
+            clicked => { root.dismissed(); }
+        }
+    }
+}

@@ -1,0 +1,219 @@
+// The app's top-level navigation: a rail on the left (desktop, tablet) or a tab bar at the bottom
+// (phones, DESIGN.md: 3–5 tabs, settings last). One tab stop; arrows, Home and End move, Enter or
+// Space opens. Screen readers hear a tab list with "Mail, Tab 1 von 5, ausgewählt".
+
+import { Tokens, Type, Motion, Metrics } from "theme.slint";
+import { FocusRing, Icon } from "basics.slint";
+import { Badge } from "display.slint";
+
+export struct NavItem {
+    label: string,
+    icon: image,
+    count: int,
+    // Not offered right now (no mailbox has it): takes no room and the keys pass it by. The
+    // indices of the others stay as they are.
+    hidden: bool,
+}
+
+export component NavBar inherits Rectangle {
+    in property <[NavItem]> items;
+    in property <bool> horizontal;
+    in-out property <int> current;
+    callback selected(int);
+    // The rail's tooltip: the item under the mouse (or, from the keyboard, the focused one), its
+    // name and where its target starts. Empty when there is none to show.
+    out property <string> tip: !horizontal && tip-index >= 0 && tip-index < items.length ? items[tip-index].label : "";
+    out property <length> tip-y: tip-index == hovered ? hovered-y : Tokens.space-3 + focused * 50px;
+
+    property <bool> keyboard;
+    property <int> hovered: -1;
+    property <length> hovered-y;
+    property <int> tip-index: hovered >= 0 ? hovered : scope.has-focus && keyboard ? focused : -1;
+    // The item the keyboard is on; it opens with Enter (arrows only move, as in a tab list with
+    // manual activation, so a page is not built for every item passed on the way).
+    property <int> focused: current;
+
+    background: horizontal ? Tokens.surface : Tokens.canvas;
+    forward-focus: scope;
+
+    if horizontal: Rectangle {
+        y: 0;
+        height: 1px;
+        background: Tokens.hairline;
+    }
+
+    scope := FocusScope {
+        accessible-role: AccessibleRole.tab-list;
+        accessible-label: "Bereiche";
+        accessible-item-count: items.length;
+        accessible-delegate-focus: focused;
+        focus-gained(reason) => {
+            keyboard = reason == FocusReason.tab-navigation;
+            focused = current;
+        }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            let next = horizontal ? Key.RightArrow : Key.DownArrow;
+            let previous = horizontal ? Key.LeftArrow : Key.UpArrow;
+            if (event.text == next) {
+                focused = root.shown(focused + 1, 1);
+                return accept;
+            }
+            if (event.text == previous) {
+                focused = root.shown(focused - 1, -1);
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                focused = root.shown(0, 1);
+                return accept;
+            }
+            if (event.text == Key.End) {
+                focused = root.shown(items.length - 1, -1);
+                return accept;
+            }
+            if (event.text == Key.Return || event.text == " ") {
+                root.pick(focused);
+                return accept;
+            }
+            reject
+        }
+
+        if horizontal: HorizontalLayout {
+            padding-top: 6px;
+            padding-bottom: 6px;
+            for item[i] in items: Rectangle {
+                horizontal-stretch: item.hidden ? 0 : 1;
+                min-width: 0;
+                max-width: item.hidden ? 0 : 100000px;
+                visible: !item.hidden;
+                min-height: 56px;
+                accessible-role: AccessibleRole.tab;
+                accessible-label: item.count > 0 ? "\{item.label}, \{item.count} ungelesen" : item.label;
+                accessible-item-index: i;
+                accessible-item-selectable: true;
+                accessible-item-selected: i == current;
+                accessible-action-default => { root.pick(i); }
+                TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.pick(i); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    // The Material 3 style indicator: a 64 × 32 pill behind the icon.
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 56px;
+                            height: 30px;
+                            border-radius: 15px;
+                            background: i == current ? Tokens.accent-tint : transparent;
+                            animate background { duration: Motion.fast; }
+                            Icon {
+                                source: item.icon;
+                                size: 20px;
+                                tint: i == current ? Tokens.accent-ink : Tokens.muted;
+                            }
+                            Badge {
+                                x: parent.width - 20px;
+                                y: 0;
+                                count: item.count;
+                                silent: true;
+                            }
+                        }
+                    }
+                    Text {
+                        text: item.label;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                        font-size: Type.caption;
+                        font-weight: 650;
+                        color: i == current ? Tokens.accent-ink : Tokens.muted;
+                        accessible-role: AccessibleRole.none;
+                    }
+                }
+                FocusRing {
+                    shown: scope.has-focus && keyboard && i == focused;
+                    radius: Metrics.radius-row;
+                    inset: true;
+                }
+            }
+        }
+
+        // The rail (Tauri and UwUSuite Design 2.1): 44 px icon targets, 6 px apart, no labels.
+        // The name is the tab's accessible label and shows as a tooltip on hover or keyboard focus
+        // (`tip`, drawn by the window so it can reach over the panes).
+        if !horizontal: VerticalLayout {
+            padding-top: Tokens.space-3;
+            padding-bottom: Tokens.space-3;
+            spacing: 6px;
+            alignment: start;
+            // shortcut: a hidden item still leaves its 6 px gap; fine while few are hidden.
+            for item[i] in items: HorizontalLayout {
+                height: item.hidden ? 0 : 44px;
+                visible: !item.hidden;
+                alignment: center;
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 14px;
+                    background: i == current ? Tokens.accent-tint : ta.has-hover ? Tokens.accent-tint.with-alpha(0.5) : transparent;
+                    animate background { duration: Motion.fast; }
+                    accessible-role: AccessibleRole.tab;
+                    accessible-label: item.count > 0 ? "\{item.label}, \{item.count} ungelesen" : item.label;
+                    accessible-item-index: i;
+                    accessible-item-selectable: true;
+                    accessible-item-selected: i == current;
+                    accessible-action-default => { root.pick(i); }
+                    ta := TouchArea {
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => { root.pick(i); }
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                root.hovered = i;
+                                root.hovered-y = parent.absolute-position.y - root.absolute-position.y;
+                            } else if (root.hovered == i) {
+                                root.hovered = -1;
+                            }
+                        }
+                    }
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        source: item.icon;
+                        size: 20px;
+                        tint: i == current ? Tokens.accent-ink : Tokens.muted;
+                    }
+                    Badge {
+                        x: parent.width - self.width / 2 - 6px;
+                        y: -3px;
+                        count: item.count;
+                        silent: true;
+                    }
+                    FocusRing {
+                        shown: scope.has-focus && keyboard && i == focused;
+                        radius: 14px;
+                    }
+                }
+            }
+        }
+    }
+
+    // The first item from `from` on in direction `by` (1 or -1) that isn't hidden, wrapping
+    // around. shortcut: Slint has no loops, so it looks at most four items far; enough while at
+    // most three are hidden (the bar has eight).
+    function shown(from: int, by: int) -> int {
+        let a = mod(from + items.length, items.length);
+        let b = mod(a + by + items.length, items.length);
+        let c = mod(b + by + items.length, items.length);
+        let d = mod(c + by + items.length, items.length);
+        !items[a].hidden ? a : !items[b].hidden ? b : !items[c].hidden ? c : d
+    }
+
+    function pick(i: int) {
+        focused = i;
+        current = i;
+        selected(i);
+    }
+}

@@ -1,0 +1,230 @@
+// UwUMail, native: mail that waits for its time (UwUSuite Design 2.1), as the desktop app's
+// ScheduledSends. Rust (src/scheduled.rs) fills `Scheduled`; the sidebar shows `ScheduledNav`
+// while something waits, and the shell opens a Dialog with `ScheduledList` from it.
+
+import { Tokens, Type, Metrics, Icons, Icon, Badge, Button, ButtonKind, ButtonSize, MenuEntry, MenuList } from "components/index.slint";
+
+export struct ScheduledRow {
+    subject: string,
+    // "An: Mia Lange, Jan".
+    to: string,
+    // "Montag, 14. Dezember 2026, 18:00".
+    when: string,
+    // "Auf diesem Gerät" or "Auf dem Server", with the mailbox when there are several.
+    place: string,
+    // Why it waits for the person, or that its server couldn't be reached; empty otherwise.
+    warning: string,
+}
+
+export global Scheduled {
+    in property <[ScheduledRow]> rows;
+    // The row an action is running for, -1 while none is.
+    in property <int> busy: -1;
+    // What the last action did or why it failed, read out politely.
+    in property <string> status;
+    // The row whose "Neue Zeit" shows its times, -1 while none does; and those times.
+    in-out property <int> choosing: -1;
+    in property <[MenuEntry]> times;
+    // A composer takes the mail: "Bearbeiten" shows (stops the mail and opens it there).
+    in property <bool> can-edit;
+    callback send-now(int);
+    callback stop(int);
+    callback edit(int);
+    // Shows the times for row `i` (or hides them again).
+    callback new-time(int);
+    // One of `times` for the row `choosing`.
+    callback time-picked(int);
+    // The dialog opens: the list is read again.
+    callback opened();
+}
+
+// "Eingeplant" under the folders, with how many wait.
+export component ScheduledNav inherits Rectangle {
+    callback clicked();
+
+    height: Scheduled.rows.length > 0 ? 36px : 0;
+    visible: Scheduled.rows.length > 0;
+    border-radius: Metrics.radius-row;
+    background: touch.has-hover || scope.has-focus ? Tokens.accent-tint.with-alpha(0.6) : transparent;
+    accessible-role: AccessibleRole.button;
+    accessible-label: "Eingeplant, \{Scheduled.rows.length}";
+    accessible-action-default => { root.clicked(); }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+    scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: Tokens.space-3;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: Icons.send;
+            tint: Tokens.muted;
+        }
+        Text {
+            text: "Eingeplant";
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            font-size: Type.body;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.none;
+        }
+        Badge {
+            y: (parent.height - self.height) / 2;
+            count: Scheduled.rows.length;
+            silent: true;
+        }
+    }
+}
+
+// "Jetzt senden" and "Stoppen" for row `index`.
+component SendOrStop inherits HorizontalLayout {
+    in property <int> index;
+    spacing: Tokens.space-2;
+    alignment: start;
+    Button {
+        text: "Jetzt senden";
+        icon: Icons.send;
+        size: ButtonSize.small;
+        enabled: Scheduled.busy < 0;
+        clicked => { Scheduled.send-now(index); }
+    }
+    Button {
+        text: "Stoppen";
+        kind: ButtonKind.ghost;
+        size: ButtonSize.small;
+        enabled: Scheduled.busy < 0;
+        busy: Scheduled.busy == index;
+        clicked => { Scheduled.stop(index); }
+    }
+}
+
+// The dialog's body: when each mail goes, and "Bearbeiten", "Neue Zeit", "Jetzt senden" or
+// "Stoppen" (back to Drafts). `narrow` puts the buttons on two lines (phones).
+export component ScheduledList inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: Tokens.space-3;
+
+    if Scheduled.rows.length == 0: Text {
+        text: "Keine Mail wartet auf ihren Zeitpunkt.";
+        wrap: word-wrap;
+        font-size: Type.body;
+        color: Tokens.muted;
+    }
+    if Scheduled.rows.length > 0: Text {
+        text: "Diese Mails gehen zu ihrer Zeit raus. „Stoppen“ legt sie wieder in die Entwürfe.";
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.muted;
+    }
+    Flickable {
+        vertical-stretch: 1;
+        preferred-height: list.preferred-height;
+        list := VerticalLayout {
+            spacing: Tokens.space-2;
+            for row[i] in Scheduled.rows: Rectangle {
+                border-radius: Tokens.radius-card;
+                border-width: 1px;
+                border-color: Tokens.hairline;
+                accessible-role: AccessibleRole.groupbox;
+                accessible-label: "\{row.subject}, \{row.when}";
+                VerticalLayout {
+                    padding: Tokens.space-3;
+                    spacing: Tokens.space-1;
+                    Text {
+                        text: row.subject;
+                        overflow: elide;
+                        font-size: Type.body;
+                        font-weight: 650;
+                        color: Tokens.ink;
+                    }
+                    Text {
+                        text: row.to;
+                        overflow: elide;
+                        font-size: Type.meta;
+                        color: Tokens.muted;
+                    }
+                    Text {
+                        text: row.when;
+                        wrap: word-wrap;
+                        font-size: Type.meta;
+                        font-weight: 650;
+                        color: Tokens.accent-ink;
+                    }
+                    Text {
+                        text: row.place;
+                        overflow: elide;
+                        font-size: Type.caption;
+                        color: Tokens.muted;
+                    }
+                    if row.warning != "": HorizontalLayout {
+                        spacing: Tokens.space-1;
+                        Icon {
+                            source: Icons.warning;
+                            tint: Tokens.danger-ink;
+                            size: 14px;
+                        }
+                        Text {
+                            text: row.warning;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                            font-size: Type.caption;
+                            color: Tokens.danger-ink;
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-top: Tokens.space-1;
+                        spacing: Tokens.space-2;
+                        alignment: start;
+                        if Scheduled.can-edit: Button {
+                            text: "Bearbeiten";
+                            icon: Icons.drafts;
+                            size: ButtonSize.small;
+                            enabled: Scheduled.busy < 0;
+                            clicked => { Scheduled.edit(i); }
+                        }
+                        Button {
+                            text: "Neue Zeit";
+                            icon: Icons.pending;
+                            size: ButtonSize.small;
+                            enabled: Scheduled.busy < 0;
+                            clicked => { Scheduled.new-time(i); }
+                        }
+                        if !narrow: SendOrStop {
+                            index: i;
+                        }
+                    }
+                    if narrow: SendOrStop {
+                        index: i;
+                    }
+                    if Scheduled.choosing == i: MenuList {
+                        entries: Scheduled.times;
+                        label: "Neue Zeit";
+                        activated(t) => { Scheduled.time-picked(t); }
+                        dismissed => { Scheduled.choosing = -1; }
+                    }
+                }
+            }
+        }
+    }
+    Text {
+        text: Scheduled.status;
+        wrap: word-wrap;
+        font-size: Type.caption;
+        color: Tokens.muted;
+        accessible-role: AccessibleRole.text;
+        accessible-label: Scheduled.status;
+        accessible-live-region: AccessibleLiveness.polite;
+    }
+}

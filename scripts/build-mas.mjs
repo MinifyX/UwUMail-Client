@@ -3,6 +3,8 @@
 // docs/app-store.md.
 //
 //   node scripts/build-mas.mjs            build, unsigned, and check it
+//   node scripts/build-mas.mjs --native   the same with the native Slint app (apps/native),
+//                                         built by apps/native/scripts/macos-app.sh --store
 //   node scripts/build-mas.mjs --sign <UwUMail.app>
 //                                         sign an app this script built
 //                                         (elsewhere) and package it
@@ -60,9 +62,9 @@ function run(command, args, env = {}) {
 
 let options;
 try {
-  ({ values: options } = parseArgs({ options: { sign: { type: "string" } } }));
+  ({ values: options } = parseArgs({ options: { sign: { type: "string" }, native: { type: "boolean" } } }));
 } catch (error) {
-  fail(`${error.message}\n  Usage: node scripts/build-mas.mjs [--sign <UwUMail.app>]`);
+  fail(`${error.message}\n  Usage: node scripts/build-mas.mjs [--native] [--sign <UwUMail.app>]`);
 }
 if (process.platform !== "darwin") fail("The Mac App Store build needs a Mac.");
 
@@ -79,7 +81,7 @@ const scratch = mkdtempSync(join(tmpdir(), "uwumail-mas-"));
 
 try {
   if (options.sign) sign(resolve(options.sign));
-  else check(build());
+  else check(options.native ? buildNative() : build());
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }
@@ -112,6 +114,17 @@ function build() {
   ]);
   if (!existsSync(bundle)) fail(`The build left no ${bundle}.`);
   // The notification service extension, for pushes through UwUPush Relay (src/apple_push.rs).
+  run("bash", [join(root, "scripts", "apple-notify-ext.sh"), "mac", bundle]);
+  return bundle;
+}
+
+/** The native app (apps/native): the same bundle, built without Tauri. */
+function buildNative() {
+  const out = join(root, "target", "macos-native-mas");
+  console.log(`\n▸ UwUMail ${marketingVersion} (native) for the Mac App Store`);
+  run("bash", [join(root, "apps/native/scripts/macos-app.sh"), "--universal", "--store", "--out", out]);
+  const bundle = join(out, "UwUMail.app");
+  if (!existsSync(bundle)) fail(`The build left no ${bundle}.`);
   run("bash", [join(root, "scripts", "apple-notify-ext.sh"), "mac", bundle]);
   return bundle;
 }

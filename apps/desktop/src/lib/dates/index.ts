@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/mail_dates/mod.rs
 /**
  * Appointments in mail: found by rules in the text a reader sees (see ./parse and ./detect),
  * never by sending the mail anywhere. The reader offers them for the calendar.
