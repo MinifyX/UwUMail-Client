@@ -12,6 +12,7 @@ import {
 } from "components/index.slint";
 import { Compose, Composer } from "composer.slint";
 import { CalendarPage } from "calendar.slint";
+import { Invitation, InvitationCard } from "invitation.slint";
 import "../fonts/UwUSans.ttf";
 
 export struct SidebarRow {
@@ -691,6 +692,11 @@ export component AppWindow inherits Window {
     in property <string> sync-status;
     in property <bool> busy;
     in property <ReaderState> reader-state;
+    // The open conversation's invitation (src/invitation.rs), the mail it is in, and its answer.
+    in property <Invitation> invitation;
+    in-out property <string> invitation-for;
+    in property <bool> invitation-busy;
+    in property <string> invitation-status;
     in property <int> checked-count;
     in property <bool> searching;
     in-out property <string> search-text;
@@ -763,6 +769,8 @@ export component AppWindow inherits Window {
     // A reader or selection action by name: archive, delete, read, unread, flag, move, label,
     // snooze, spam, more, pictures, clear.
     callback action(string);
+    // 1 accept, 2 maybe, 3 decline the open invitation, with a comment.
+    callback invitation-answered(int, string);
     callback bulk(string);
     callback refresh();
     callback search(string);
@@ -902,6 +910,14 @@ export component AppWindow inherits Window {
                                 messages.focus-list();
                             }
                             answer(mode) => { root.compose(mode); }
+                            if invitation.shown: InvitationCard {
+                                // As tall as its content: the room left is the body's.
+                                vertical-stretch: 0;
+                                invitation: invitation;
+                                busy: invitation-busy;
+                                status: invitation-status;
+                                answer(choice, comment) => { root.invitation-answered(choice, comment); }
+                            }
                         }
                     }
 

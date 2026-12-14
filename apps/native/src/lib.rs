@@ -262,12 +262,36 @@ fn wire(ui: &AppWindow, ctx: &Ctx) {
     on!(on_delete_accepted, |c| c.delete_for_good());
     on!(on_toast_acted, |c| c.undo());
     on!(on_toast_dismissed, |c| c.hide_toast());
+    on!(on_invitation_answered, |c, choice, comment| c.answer_invitation(choice, &comment));
     ui.on_section_changed(|_| {});
 }
 
 impl Ctx {
     fn ui(&self) -> Option<AppWindow> {
         self.ui.upgrade()
+    }
+
+    /// Answers the open invitation, then shows what the calendar has now.
+    fn answer_invitation(&self, choice: i32, comment: &str) {
+        let Some(ui) = self.ui() else { return };
+        let Some(online) = self.app.borrow().online.clone() else { return };
+        let id = ui.get_invitation_for().to_string();
+        if id.is_empty() || ui.get_invitation_busy() {
+            return;
+        }
+        ui.set_invitation_busy(true);
+        ui.set_invitation_status(SharedString::new());
+        let weak = ui.as_weak();
+        let shared = online.clone();
+        invitation::respond(&online, &id.clone(), choice, comment, move |said| {
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_invitation_for() != id.as_str() {
+                return;
+            }
+            ui.set_invitation_busy(false);
+            ui.set_invitation_status(said.unwrap_or_else(|err| err).into());
+            load_invitation(weak, &shared, id);
+        });
     }
 
     /// A row of the sidebar was picked.
@@ -1216,6 +1240,34 @@ fn show_reader(ui: &AppWindow, app: &mut App, body: &body::Body) {
     });
     app.link_texts = page.link_texts;
     body.show(ui, &page.html, allowed);
+    show_invitation(ui, app, &detail.messages);
+}
+
+/// The invitation card of the open conversation: asked of the engine once per mail, shown when
+/// that mail is still the one open.
+fn show_invitation(ui: &AppWindow, app: &App, messages: &[uwumail_core::model::Message]) {
+    let wanted = app.online.as_ref().zip(invitation::newest_carrying(messages));
+    let id = wanted.map(|(_, m)| m.id.clone()).unwrap_or_default();
+    if ui.get_invitation_for() == id.as_str() {
+        return;
+    }
+    ui.set_invitation_for(id.clone().into());
+    ui.set_invitation(Invitation::default());
+    ui.set_invitation_status(SharedString::new());
+    ui.set_invitation_busy(false);
+    if let Some((online, _)) = wanted {
+        load_invitation(ui.as_weak(), online, id);
+    }
+}
+
+fn load_invitation(weak: slint::Weak<AppWindow>, online: &Arc<engine::Online>, id: String) {
+    invitation::load(online, &id.clone(), move |found| {
+        if let Some(ui) = weak.upgrade()
+            && ui.get_invitation_for() == id.as_str()
+        {
+            ui.set_invitation(found.unwrap_or_default());
+        }
+    });
 }
 
 fn label_text(keywords: &[String], names: &HashMap<String, String>) -> String {
