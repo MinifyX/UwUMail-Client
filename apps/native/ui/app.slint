@@ -140,6 +140,12 @@ component MessageList inherits Rectangle {
     property <bool> search-asked;
     property <bool> search-open: !phone || searching || search-asked || search-text != "";
     property <int> top-row: max(0, min(rows.length - 1, floor(-list.content-y / 80px)));
+    // Pull to refresh: how far the finger pulled (damped), and from where it counts.
+    property <length> pull-threshold: 72px;
+    property <bool> pull-handler-swiping: pull-handler.swiping;
+    property <length> pull: pull-handler.swiping ? max(0px, min(pull-threshold * 1.4, (pull-handler.current-position.y - pull-handler.pressed-position.y) * 0.5)) : 0px;
+    property <bool> pull-refreshing;
+    property <length> pull-offset: pull-refreshing ? 44px : pull;
 
     background: Tokens.surface;
     border-radius: Tokens.radius-card;
@@ -290,46 +296,110 @@ component MessageList inherits Rectangle {
                 accessible-label: status;
             }
         }
-        // A ListView only instantiates the rows in view: 10 000 mails cost as much as 12.
-        list := ListView {
+        // Pull to refresh on touch: at the top of the list a downward swipe pulls an indicator in
+        // (a ring that fills up to the threshold); let go past it and the same refresh as the
+        // button runs. The button stays for screen readers, keyboards and the mouse; the
+        // indicator is decoration. Under reduced motion the list stays put and nothing springs.
+        pull-area := Rectangle {
             vertical-stretch: 1;
-            label: folder;
-            count: rows.length;
-            row-height: 80px;
-            current <=> root.current;
-            current-changed(i) => { root.activated(i); }
-            activated(i) => { root.activated(i); }
-            near-end => { root.more(); }
-            wants-end => { root.load-all(); }
-            extended(from, to) => { root.extended(from, to); }
-            for row[i] in rows: ListRow {
-                height: 80px;
-                index: i;
-                title: row.count > 1 ? "\{row.sender} (\{row.count})" : row.sender;
-                subtitle: row.subject;
-                detail: row.snippet;
-                meta: row.date;
-                initials: row.initials;
-                avatar-color: row.color;
-                unread: row.unread;
-                flagged: row.flagged;
-                attachment: row.attachment;
-                labels: row.labels;
-                checked: row.checked;
-                group: row.first-of-day && i > 0 ? row.day : "";
-                spoken: "\{row.first-of-day ? row.day + ". " : ""}\{row.checked ? "Ausgewählt, " : ""}\{row.unread ? "Ungelesen, " : ""}\{row.flagged ? "Markiert, " : ""}\{row.attachment ? "Mit Anhang, " : ""}\{row.sender}, \{row.subject}, \{row.date}";
-                selected: i == root.current;
-                ring: list.keyboard-focus;
-                picked(ctrl, shift) => {
-                    if (ctrl || shift) {
-                        root.picked(i, ctrl, shift);
-                    } else {
-                        list.clicked-row(i);
+            clip: true;
+
+            pull-handler := SwipeGestureHandler {
+                enabled: Metrics.touch && rows.length > 0 && checked-count == 0;
+                // Only at the very top; further down the list scrolls as usual.
+                handle-swipe-down: list.content-y >= 0;
+                swiped => {
+                    if (root.pull >= root.pull-threshold) {
+                        root.pull-refreshing = true;
+                        root.refresh();
                     }
                 }
-                toggled => { root.toggled(i); }
+
+                // A ListView only instantiates the rows in view: 10 000 mails cost as much as 12.
+                list := ListView {
+                    y: Motion.reduced ? 0px : root.pull-offset;
+                    height: parent.height;
+                    animate y { duration: root.pull-handler-swiping ? 0ms : Motion.base; easing: Ease.out; }
+                    label: folder;
+                    count: rows.length;
+                    row-height: 80px;
+                    current <=> root.current;
+                    current-changed(i) => { root.activated(i); }
+                    activated(i) => { root.activated(i); }
+                    near-end => { root.more(); }
+                    wants-end => { root.load-all(); }
+                    extended(from, to) => { root.extended(from, to); }
+                    for row[i] in rows: ListRow {
+                        height: 80px;
+                        index: i;
+                        title: row.count > 1 ? "\{row.sender} (\{row.count})" : row.sender;
+                        subtitle: row.subject;
+                        detail: row.snippet;
+                        meta: row.date;
+                        initials: row.initials;
+                        avatar-color: row.color;
+                        unread: row.unread;
+                        flagged: row.flagged;
+                        attachment: row.attachment;
+                        labels: row.labels;
+                        checked: row.checked;
+                        group: row.first-of-day && i > 0 ? row.day : "";
+                        spoken: "\{row.first-of-day ? row.day + ". " : ""}\{row.checked ? "Ausgewählt, " : ""}\{row.unread ? "Ungelesen, " : ""}\{row.flagged ? "Markiert, " : ""}\{row.attachment ? "Mit Anhang, " : ""}\{row.sender}, \{row.subject}, \{row.date}";
+                        selected: i == root.current;
+                        ring: list.keyboard-focus;
+                        picked(ctrl, shift) => {
+                            if (ctrl || shift) {
+                                root.picked(i, ctrl, shift);
+                            } else {
+                                list.clicked-row(i);
+                            }
+                        }
+                        toggled => { root.toggled(i); }
+                    }
+                }
+            }
+
+            pull-indicator := Rectangle {
+                property <float> progress: min(1, root.pull / root.pull-threshold);
+                property <angle> sweep: min(359.5deg, 360deg * progress);
+                x: (parent.width - self.width) / 2;
+                y: Motion.reduced ? Tokens.space-2 : max(0px, root.pull - self.height) / 2;
+                width: 36px;
+                height: 36px;
+                // Drawn over the list: under reduced motion the list does not move out of its way.
+                visible: root.pull > 0 || root.pull-refreshing;
+                opacity: root.pull-refreshing ? 1 : min(1, progress * 1.5);
+                border-radius: self.width / 2;
+                background: progress >= 1 || root.pull-refreshing ? Tokens.accent-tint : Tokens.surface;
+                border-width: 1px;
+                border-color: Tokens.hairline;
+                accessible-role: AccessibleRole.none;
+                if !root.pull-refreshing: Path {
+                    x: 6px;
+                    y: 6px;
+                    width: 24px;
+                    height: 24px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: progress >= 1 ? Tokens.accent-ink : Tokens.muted;
+                    stroke-width: 2.4px;
+                    commands: "M12 3 A9 9 0 \{sweep > 180deg ? 1 : 0} 1 \{12 + 9 * sin(sweep)} \{12 - 9 * cos(sweep)}";
+                }
+                if root.pull-refreshing: Spinner {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    size: 20px;
+                    tint: Tokens.accent-ink;
+                }
             }
         }
+    }
+
+    // The refresh ran; the spinner stays a moment so the pull has a visible answer.
+    pull-done := Timer {
+        interval: 600ms;
+        running: root.pull-refreshing;
+        triggered => { root.pull-refreshing = false; }
     }
 
     if rows.length == 0: EmptyState {
@@ -364,8 +434,6 @@ component Banner inherits Rectangle {
 
     border-radius: Tokens.radius-control;
     background: warning ? Tokens.warning-tint : Tokens.accent-tint;
-    accessible-role: AccessibleRole.text;
-    accessible-label: text;
 
     HorizontalLayout {
         padding: Tokens.space-2;
@@ -383,7 +451,10 @@ component Banner inherits Rectangle {
             wrap: word-wrap;
             font-size: Type.meta;
             color: warning ? Tokens.warning-ink : Tokens.ink;
-            accessible-role: AccessibleRole.none;
+            // The text and the button are two nodes: as one text node with the label, the button
+            // inside it was out of VoiceOver's reach (AccessKit on iOS shows no children of text).
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.text;
         }
         if action != "": Button {
             text: action;
@@ -918,15 +989,16 @@ export component AppWindow inherits Window {
             background: transparent;
             border-width: 0;
             drop-shadow-blur: 0;
+            // Close last: closing the popup can end this handler (see Dialog).
             activated(i) => {
-                choice.close();
                 root.covered = false;
                 root.choice-chosen(i);
+                choice.close();
             }
             dismissed => {
-                choice.close();
                 root.covered = false;
                 root.choice-closed();
+                choice.close();
             }
         }
     }
