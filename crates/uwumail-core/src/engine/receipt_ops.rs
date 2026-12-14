@@ -77,12 +77,10 @@ impl Engine {
             filter.email_id = Some(remote);
         }
         // Mailboxes without receipts (any but UwUMail ones) are no error, just nothing.
-        let mut asked = Vec::new();
-        for id in accounts {
-            if let Ok(client) = self.receipts_client(&id).await {
-                asked.push((id, client));
-            }
-        }
+        // All at once: an offline mailbox must not hold up the others (BL-2).
+        let clients = futures::future::join_all(accounts.iter().map(|id| self.receipts_client(id))).await;
+        let asked: Vec<_> =
+            accounts.into_iter().zip(clients).filter_map(|(id, client)| Some((id, client.ok()?))).collect();
         let filter = &filter;
         let asks = asked.iter().map(|(account_id, client)| async move {
             let list = tokio::time::timeout(LIST_WAIT, jmap_receipts::list(client, filter))

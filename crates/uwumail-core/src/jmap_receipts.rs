@@ -151,14 +151,23 @@ pub struct ReceiptExport {
     pub format: String,
 }
 
+const EXPORT_LIMIT: usize = 110 * 1024 * 1024;
+
 fn require(client: &Client) -> Result<()> {
     if client.session.receipts.is_some() { Ok(()) } else { Err(Error::not_supported("This server keeps no receipts.")) }
 }
 
+/// A real calendar day `YYYY-MM-DD` (the page's date formatting throws on 2026-02-31).
 fn is_day(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    bytes.len() == 10
-        && bytes.iter().enumerate().all(|(i, b)| if i == 4 || i == 7 { *b == b'-' } else { b.is_ascii_digit() })
+    text.len() == 10 && chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").is_ok()
+}
+
+/// A UTC time as the server sends it, or a day; anything else is dropped (security-audit-2026-12-14 BL-1).
+fn time_or_day(value: &mut Option<String>) {
+    clip(value, 40);
+    if value.as_deref().is_some_and(|text| !is_day(text) && chrono::DateTime::parse_from_rfc3339(text).is_err()) {
+        *value = None;
+    }
 }
 
 pub fn valid_id(id: &str) -> Result<()> {
@@ -221,7 +230,7 @@ pub fn parse(value: &Value) -> Option<Receipt> {
         document.email_id = document.email_id.take().filter(|id| valid_id(id).is_ok());
     }
     for field in [&mut receipt.trashed_at, &mut receipt.purge_after] {
-        clip(field, 40);
+        time_or_day(field);
     }
     clip_text(&mut receipt.created, 40);
     clip_text(&mut receipt.updated, 40);
@@ -374,7 +383,7 @@ pub async fn destroy(client: &Client, id: &str) -> Result<Option<String>> {
 fn trashed_until(answer: &Value, id: &str) -> Option<String> {
     let found = answer.get("list").and_then(Value::as_array)?.iter().find(|item| item.get("id") == Some(&json!(id)))?;
     let mut until = found.get("purgeAfter").and_then(Value::as_str).map(String::from);
-    clip(&mut until, 40);
+    time_or_day(&mut until);
     until
 }
 
@@ -410,7 +419,8 @@ pub async fn export(client: &Client, input: &ReceiptExport) -> Result<(String, V
     clip(&mut name, 100);
     let name = with_extension(name.as_deref().unwrap_or("belege"), &input.format);
     let mime = if input.format == "zip" { "application/zip" } else { "text/csv" };
-    let bytes = client.download(&blob_id, &name, mime).await?;
+    // The server makes no export over 100 MB (BL-6).
+    let bytes = client.download_within(&client.session.account_id, &blob_id, &name, mime, EXPORT_LIMIT).await?;
     Ok((name, bytes))
 }
 
@@ -418,7 +428,9 @@ pub async fn export(client: &Client, input: &ReceiptExport) -> Result<(String, V
 pub async fn document(client: &Client, blob_id: &str, name: &str) -> Result<(String, Vec<u8>)> {
     require(client)?;
     valid_id(blob_id)?;
-    let name = with_extension(&name.chars().filter(|c| !c.is_control()).take(100).collect::<String>(), "pdf");
+    let mut name = name.to_owned();
+    clip_text(&mut name, 100);
+    let name = with_extension(&name, "pdf");
     let bytes = client.download(blob_id, &name, "application/pdf").await?;
     Ok((name, bytes))
 }
@@ -492,6 +504,13 @@ mod tests {
         let answer = json!({ "list": [{ "id": "r1", "trashedAt": "2026-12-12", "purgeAfter": "2027-01-11" }] });
         assert_eq!(trashed_until(&answer, "r1").as_deref(), Some("2027-01-11"));
         assert_eq!(trashed_until(&json!({ "list": [], "notFound": ["r1"] }), "r1"), None);
+        let utc = json!({ "list": [{ "id": "r1", "purgeAfter": "2027-01-13T13:36:27Z" }] });
+        assert_eq!(trashed_until(&utc, "r1").as_deref(), Some("2027-01-13T13:36:27Z"));
+        for broken in ["2027-02-31", "morgen", "2027-13-01T00:00:00Z"] {
+            let answer = json!({ "list": [{ "id": "r1", "purgeAfter": broken }] });
+            assert_eq!(trashed_until(&answer, "r1"), None, "{broken}");
+        }
+        assert_eq!(parse(&json!({ "id": "r1", "date": "2026-02-31" })), None);
     }
 
     #[test]
