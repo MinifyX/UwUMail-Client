@@ -62,3 +62,9 @@ path = "src/bin/gallery.rs"
 
 [build-dependencies]
 slint-build = "1.19"
+
+# The Stalwart test (tests/integration/stalwart.rs) looks at the server itself.
+[dev-dependencies]
+reqwest.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
