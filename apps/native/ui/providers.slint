@@ -1,0 +1,498 @@
+// The AI providers of one scope on the assistant's page (assist/providers.rs), as in the Tauri
+// app's settings: the server's ones, the person's own with change, test and remove, Ollama or
+// LM Studio on this computer with one click, and the form to add or change one.
+
+import {
+    Tokens, Type, Icons, Icon, Button, ButtonKind, ButtonSize, IconButton, TextField, Checkbox, Select, MenuEntry,
+    Tag, TagTone,
+} from "components/index.slint";
+
+export struct ProviderRow {
+    id: string,
+    name: string,
+    // "OpenAI", "Ollama", or "Server" for one the server offers.
+    kind: string,
+    server: bool,
+    // "Modell gpt-5-mini" or "Schreiben gpt-5-mini · sonst gpt-5-nano".
+    models: string,
+    // Ready, or what it lacks; for the server's ones their daily limits.
+    status: string,
+    ready: bool,
+    // "Schlüssel ••••abcd gespeichert", "Kein Schlüssel", or "" without one.
+    key: string,
+    url: string,
+}
+
+// A model server found on this computer that isn't a provider yet.
+export struct LocalOffer {
+    name: string,
+    url: string,
+    models: [MenuEntry],
+}
+
+// The form to add (`id` empty) or change a provider. Its fields are copied in when `serial`
+// changes, so typing isn't overwritten by what the page sets meanwhile (busy, error).
+export struct ProviderEditorView {
+    open: bool,
+    // The scope it belongs to (index on the page).
+    scope: int,
+    // The provider changed, "" for a new one.
+    id: string,
+    serial: int,
+    title: string,
+    new: bool,
+    kinds: [MenuEntry],
+    kind: int,
+    name: string,
+    url: string,
+    model: string,
+    fast-model: string,
+    needs-url: bool,
+    url-example: string,
+    url-hint: string,
+    // 0 required, 1 optional, 2 none.
+    key-mode: int,
+    key-hint: string,
+    // "Schlüssel bei OpenAI holen", or "".
+    key-link: string,
+    can-remove-key: bool,
+    model-example: string,
+    fast-example: string,
+    note: string,
+    error: string,
+    busy: bool,
+}
+
+component ProviderItem inherits Rectangle {
+    in property <ProviderRow> provider;
+    in property <bool> confirming;
+    in property <bool> busy;
+    callback edit();
+    callback ask-delete();
+    callback cancel-delete();
+    callback delete();
+    callback test();
+
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: provider.name;
+
+    VerticalLayout {
+        padding: Tokens.space-3;
+        spacing: Tokens.space-2;
+        HorizontalLayout {
+            spacing: Tokens.space-3;
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 12px;
+                background: Tokens.canvas;
+                Icon {
+                    source: root.provider.server ? Icons.settings : Icons.ai;
+                    size: 18px;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    alignment: start;
+                    Text {
+                        text: provider.name;
+                        wrap: word-wrap;
+                        font-size: Type.body;
+                        font-weight: 700;
+                        color: Tokens.ink;
+                    }
+                    Tag {
+                        text: provider.kind;
+                        tone: TagTone.neutral;
+                    }
+                }
+                if provider.models != "": Text {
+                    text: provider.models;
+                    wrap: word-wrap;
+                    font-size: Type.caption;
+                    color: Tokens.muted;
+                }
+                Text {
+                    text: provider.status;
+                    wrap: word-wrap;
+                    font-size: Type.caption;
+                    color: provider.server ? Tokens.muted : provider.ready ? Tokens.success-ink : Tokens.warning-ink;
+                }
+                if provider.key != "" || provider.url != "": Text {
+                    text: provider.key != "" && provider.url != "" ? provider.key + " · " + provider.url : provider.key + provider.url;
+                    wrap: word-wrap;
+                    font-size: Type.caption;
+                    color: Tokens.muted;
+                }
+            }
+            if !provider.server: IconButton {
+                icon: Icons.pencil;
+                small: true;
+                label: "„" + provider.name + "“ ändern";
+                clicked => { root.edit(); }
+            }
+            if !provider.server: IconButton {
+                icon: Icons.delete;
+                small: true;
+                label: "„" + provider.name + "“ entfernen";
+                clicked => { root.ask-delete(); }
+            }
+        }
+        if !provider.server && confirming: Rectangle {
+            border-radius: 12px;
+            background: Tokens.danger-tint;
+            HorizontalLayout {
+                padding: Tokens.space-2;
+                padding-left: Tokens.space-3;
+                spacing: Tokens.space-2;
+                Text {
+                    text: "Den Anbieter und seinen Schlüssel entfernen? Funktionen, die ihn nutzen, sind dann aus.";
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    font-size: Type.caption;
+                    color: Tokens.danger-ink;
+                }
+                Button {
+                    text: "Abbrechen";
+                    kind: ButtonKind.ghost;
+                    size: ButtonSize.small;
+                    clicked => { root.cancel-delete(); }
+                }
+                Button {
+                    text: "Entfernen";
+                    icon: Icons.delete;
+                    kind: ButtonKind.danger;
+                    size: ButtonSize.small;
+                    enabled: !busy;
+                    accessible-label: "„" + provider.name + "“ endgültig entfernen";
+                    clicked => { root.delete(); }
+                }
+            }
+        }
+        if !provider.server && !confirming: HorizontalLayout {
+            alignment: start;
+            Button {
+                text: "Verbindung testen";
+                icon: Icons.refresh;
+                kind: ButtonKind.ghost;
+                size: ButtonSize.small;
+                enabled: !busy;
+                accessible-label: "Verbindung zu „" + provider.name + "“ testen";
+                clicked => { root.test(); }
+            }
+        }
+    }
+}
+
+component OfferItem inherits Rectangle {
+    in property <LocalOffer> offer;
+    in property <bool> busy;
+    callback add(int);
+
+    border-radius: 12px;
+    background: Tokens.surface;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: offer.name + " auf diesem Computer";
+
+    HorizontalLayout {
+        padding: Tokens.space-2;
+        padding-left: Tokens.space-3;
+        spacing: Tokens.space-2;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: offer.name;
+                font-size: Type.body;
+                font-weight: 700;
+                color: Tokens.ink;
+            }
+            Text {
+                text: offer.url;
+                font-size: Type.caption;
+                color: Tokens.muted;
+            }
+        }
+        if offer.models.length > 0: Select {
+            width: 200px;
+            label: "Modell für " + offer.name;
+            options: offer.models;
+            selected(index) => { root.picked = index; }
+        }
+        if offer.models.length == 0: Text {
+            text: "Noch kein Modell installiert";
+            vertical-alignment: center;
+            font-size: Type.caption;
+            color: Tokens.muted;
+        }
+        Button {
+            text: "Hinzufügen";
+            icon: Icons.add;
+            kind: ButtonKind.primary;
+            size: ButtonSize.small;
+            enabled: !busy;
+            accessible-label: offer.name + " hinzufügen";
+            clicked => { root.add(picked); }
+        }
+    }
+    property <int> picked: 0;
+}
+
+export component ProviderEditor inherits Rectangle {
+    in property <ProviderEditorView> editor;
+    callback kind-picked(int, string);
+    callback save(string, string, string, string, string, bool);
+    callback cancel();
+    callback key-link();
+
+    property <bool> remove-key;
+    // The address and the key live in conditional fields, so their texts are kept here.
+    property <string> url-text;
+    property <string> key-text;
+
+    function load() {
+        name.text = editor.name;
+        url-text = editor.url;
+        key-text = "";
+        model.text = editor.model;
+        fast.text = editor.fast-model;
+        remove-key = false;
+    }
+
+    init => { load(); }
+    changed serial => { load(); }
+    property <int> serial: editor.serial;
+
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.accent;
+    background: Tokens.accent-tint;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: editor.title;
+
+    VerticalLayout {
+        padding: Tokens.space-4;
+        spacing: Tokens.space-3;
+        Text {
+            text: editor.title;
+            font-size: Type.body;
+            font-weight: 700;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.none;
+        }
+        if editor.new: Select {
+            label: "Art";
+            options: editor.kinds;
+            current: editor.kind;
+            selected(index) => { root.kind-picked(index, name.text); }
+        }
+        if editor.note != "": Text {
+            text: editor.note;
+            wrap: word-wrap;
+            font-size: Type.caption;
+            color: Tokens.muted;
+        }
+        name := TextField {
+            label: "Name";
+        }
+        if editor.needs-url: TextField {
+            label: "Adresse";
+            placeholder: editor.url-example;
+            hint: editor.url-hint;
+            text: root.url-text;
+            edited(text) => { root.url-text = text; }
+        }
+        if editor.key-mode != 2: TextField {
+            label: editor.key-mode == 1 ? "API-Schlüssel (falls nötig)" : "API-Schlüssel";
+            input-type: InputType.password;
+            hint: editor.key-hint;
+            text: root.key-text;
+            edited(text) => {
+                root.key-text = text;
+                root.remove-key = false;
+            }
+        }
+        if editor.key-link != "" || editor.can-remove-key: HorizontalLayout {
+            spacing: Tokens.space-3;
+            alignment: start;
+            if editor.key-link != "": Button {
+                text: editor.key-link;
+                icon: Icons.open;
+                kind: ButtonKind.ghost;
+                size: ButtonSize.small;
+                clicked => { root.key-link(); }
+            }
+            if editor.can-remove-key: Checkbox {
+                text: "Schlüssel entfernen";
+                checked: root.remove-key;
+                toggled => {
+                    root.remove-key = self.checked;
+                    root.key-text = "";
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: Tokens.space-3;
+            model := TextField {
+                label: "Modell zum Schreiben";
+                placeholder: editor.model-example;
+                hint: "Für Antworten und Entwürfe";
+            }
+            fast := TextField {
+                label: "Schnelles Modell";
+                placeholder: editor.fast-example;
+                hint: "Für alles andere";
+            }
+        }
+        if editor.error != "": Text {
+            text: editor.error;
+            wrap: word-wrap;
+            font-size: Type.caption;
+            color: Tokens.danger-ink;
+            accessible-live-region: AccessibleLiveness.assertive;
+        }
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            alignment: end;
+            Button {
+                text: "Abbrechen";
+                kind: ButtonKind.ghost;
+                size: ButtonSize.small;
+                clicked => { root.cancel(); }
+            }
+            Button {
+                text: editor.new ? "Hinzufügen" : "Speichern";
+                icon: Icons.check;
+                kind: ButtonKind.primary;
+                size: ButtonSize.small;
+                enabled: !editor.busy;
+                clicked => { root.save(name.text, root.url-text, root.key-text, model.text, fast.text, root.remove-key); }
+            }
+        }
+    }
+}
+
+// One scope's providers with the offers and the form.
+export component ProviderList inherits VerticalLayout {
+    in property <int> scope;
+    in property <[ProviderRow]> providers;
+    in property <[LocalOffer]> offers;
+    // "" when own providers may be added, else why not.
+    in property <string> no-add;
+    in property <string> message;
+    in property <bool> busy;
+    in property <ProviderEditorView> editor;
+    callback add();
+    callback edit(int);
+    callback delete(int);
+    callback test(int);
+    callback offer-add(int, int);
+    callback kind-picked(int, string);
+    callback save(string, string, string, string, string, bool);
+    callback cancel();
+    callback key-link();
+
+    property <string> confirming;
+    property <bool> editing-here: editor.open && editor.scope == scope;
+
+    spacing: Tokens.space-2;
+
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        Text {
+            text: "Anbieter";
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            font-size: Type.meta;
+            font-weight: 700;
+            color: Tokens.muted;
+        }
+        if no-add == "" && !(editing-here && editor.new): Button {
+            text: "Anbieter hinzufügen";
+            icon: Icons.add;
+            size: ButtonSize.small;
+            enabled: !editor.open;
+            clicked => { root.add(); }
+        }
+    }
+    if no-add != "": Text {
+        text: no-add;
+        wrap: word-wrap;
+        font-size: Type.caption;
+        color: Tokens.muted;
+    }
+    if offers.length > 0 && !editor.open: Rectangle {
+        border-radius: Tokens.radius-card;
+        background: Tokens.accent-tint;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Modelle auf diesem Computer";
+        VerticalLayout {
+            padding: Tokens.space-3;
+            spacing: Tokens.space-2;
+            Text {
+                text: "Auf diesem Computer gefunden";
+                font-size: Type.body;
+                font-weight: 700;
+                color: Tokens.ink;
+            }
+            Text {
+                text: "Ein Modell auf diesem Computer braucht keinen Schlüssel, und deine Mails verlassen das Gerät nicht.";
+                wrap: word-wrap;
+                font-size: Type.caption;
+                color: Tokens.muted;
+            }
+            for offer[i] in offers: OfferItem {
+                offer: offer;
+                busy: busy;
+                add(model) => { root.offer-add(i, model); }
+            }
+        }
+    }
+    if editing-here && editor.new: ProviderEditor {
+        editor: editor;
+        kind-picked(index, name) => { root.kind-picked(index, name); }
+        save(a, b, c, d, e, f) => { root.save(a, b, c, d, e, f); }
+        cancel => { root.cancel(); }
+        key-link => { root.key-link(); }
+    }
+    if providers.length == 0 && !(editing-here && editor.new): Text {
+        text: "Noch kein Anbieter.";
+        font-size: Type.caption;
+        color: Tokens.muted;
+    }
+    for row[i] in providers: VerticalLayout {
+        if !(editing-here && !editor.new && editor.id == row.id): ProviderItem {
+            provider: row;
+            busy: busy;
+            confirming: root.confirming == row.id;
+            edit => { root.edit(i); }
+            ask-delete => { root.confirming = row.id; }
+            cancel-delete => { root.confirming = ""; }
+            delete => {
+                root.confirming = "";
+                root.delete(i);
+            }
+            test => { root.test(i); }
+        }
+        if editing-here && !editor.new && editor.id == row.id: ProviderEditor {
+            editor: editor;
+            save(a, b, c, d, e, f) => { root.save(a, b, c, d, e, f); }
+            cancel => { root.cancel(); }
+            key-link => { root.key-link(); }
+        }
+    }
+    if message != "": Text {
+        text: message;
+        wrap: word-wrap;
+        font-size: Type.caption;
+        color: Tokens.ink;
+        accessible-live-region: AccessibleLiveness.polite;
+    }
+}

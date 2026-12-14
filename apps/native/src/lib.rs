@@ -13,6 +13,8 @@
 //! the calendar, `UWUMAIL_CALENDAR_VIEW=1` there in the week, `UWUMAIL_CALENDAR_OPEN=<title|neu>`
 //! opens the editor; `UWUMAIL_NATIVE_DATA=<the app's data folder>`: calendars from the accounts,
 //! see `engine`), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
+//! `UWUMAIL_NATIVE_COMPOSE=0…3` opens the composer (new, reply, reply all, forward of the first
+//! mail; with `UWUMAIL_NATIVE_DATA` it saves and sends through the engine),
 //! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second (`UWUMAIL_SHOT_WAIT` ms)
 //! and quits. Theme, motion and form factor: see `look`.
 //!
@@ -38,7 +40,9 @@ fn android_main(app: slint::android::AndroidApp) {
 mod assist;
 mod body;
 mod calendar;
+mod composer;
 mod demo;
+mod editor;
 /// The engine of uwumail-core for what needs the servers (calendars, invitations, sending).
 pub mod engine;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -51,8 +55,11 @@ mod macos;
 pub mod mail;
 #[cfg(target_os = "macos")]
 mod notifications;
+mod outbox;
 pub mod reader;
+pub mod scheduled;
 mod shell;
+pub mod templates;
 #[cfg(all(feature = "self-update", target_os = "macos"))]
 pub mod updates;
 /// Windows: tray, one instance, `mailto:`, `--autostart`, toasts and updates.
@@ -227,9 +234,13 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let toast = Rc::new(slint::Timer::default());
     let ctx = Ctx { ui: ui.as_weak(), app: app.clone(), body: body.clone(), toast: toast.clone() };
     wire(&ui, &ctx);
+    // Writing: the composer, with its own web view as the editor (see composer.rs). Drafts and mail
+    // go to the engine when there is one, else to the store.
+    let composer = composer::Composer::new(&ui, app.clone(), online.clone());
     shell::set_handler({
         let ctx = ctx.clone();
-        move |command| ctx.command(command)
+        let composer = composer.clone();
+        move |command| ctx.command(command, &composer)
     });
     // The Apple events first (a mailto: link UwUMail was started for), the menus once the event
     // loop runs and winit has set its own.
@@ -247,6 +258,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     });
     if let Some(online) = &online {
         follow_engine(&ctx, online.engine.subscribe());
+        scheduled::attach(&ui, online.clone());
     }
 
     // Snoozed mail comes back when it is due; the list and the counts follow the store.
@@ -264,6 +276,13 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         let index = which.parse::<i32>().unwrap_or(1).max(1) - 1;
         ui.set_current_thread(index);
         ui.invoke_thread_activated(index);
+    }
+    if let Some(mode) = std::env::var("UWUMAIL_NATIVE_COMPOSE").ok().and_then(|m| m.parse().ok()) {
+        if mode > 0 {
+            ui.set_current_thread(0);
+            ui.invoke_thread_activated(0);
+        }
+        ui.invoke_compose(mode);
     }
     let weak = ui.as_weak();
     slint::Timer::single_shot(Duration::ZERO, move || {
@@ -611,6 +630,8 @@ impl Ctx {
                     Some(app.mailbox.set_flagged(&threads, !all))
                 }
                 "spam" => Some(app.mailbox.mark_spam(&threads, !in_junk)),
+                // "Kein Spam" on the spam check's card: back to the inbox, or the filter learns it.
+                "notspam" => Some(app.mailbox.mark_spam(&threads, false)),
                 "move" | "label" | "snooze" | "more" => None,
                 _ => return,
             }
@@ -843,14 +864,14 @@ impl Ctx {
         let update = self.ui().is_some_and(|ui| ui.get_toast_action() == UPDATE_ACTION);
         if update {
             self.hide_toast();
-            self.command(Command::InstallUpdate);
+            shell::send(Command::InstallUpdate);
         } else {
             self.undo();
         }
     }
 
     /// Carries out what came from outside the window (menu bar, Dock, a link, the updater).
-    fn command(&self, command: Command) {
+    fn command(&self, command: Command, composer: &composer::Composer) {
         let Some(ui) = self.ui() else { return };
         match command {
             Command::Show => self.show_window(),
@@ -858,11 +879,22 @@ impl Ctx {
                 self.show_window();
                 ui.set_section(section);
             }
-            Command::NewMail | Command::Reply | Command::ReplyAll | Command::Forward => self.compose(None),
+            Command::NewMail | Command::Reply | Command::ReplyAll | Command::Forward => {
+                let mode = match command {
+                    Command::Reply => 1,
+                    Command::ReplyAll => 2,
+                    Command::Forward => 3,
+                    _ => 0,
+                };
+                self.show_window();
+                ui.set_section(0);
+                ui.invoke_compose(mode);
+            }
             Command::Mailto(url) => match uwumail_core::mailto::from_args([url.as_str()]) {
                 Some(draft) => {
                     self.show_window();
-                    self.compose(Some(draft));
+                    ui.set_section(0);
+                    composer.mailto(draft);
                 }
                 None => body::log("not a mailto: link"),
             },
@@ -939,19 +971,6 @@ impl Ctx {
         }
         #[cfg(target_os = "macos")]
         macos::activate();
-    }
-
-    /// Writing a mail: the composer comes in its own change (native/composer); until then the
-    /// menu and a `mailto:` link only say so.
-    fn compose(&self, draft: Option<uwumail_core::mailto::MailtoDraft>) {
-        let to = draft
-            .map(|draft| draft.to.iter().map(|a| a.email.as_str()).collect::<Vec<_>>().join(", "))
-            .filter(|to| !to.is_empty());
-        let text = match to {
-            Some(to) => format!("Mail an {to}: Schreiben kommt mit dem Composer"),
-            None => "Schreiben kommt mit dem Composer".to_string(),
-        };
-        self.show_toast(&text, "", false);
     }
 
     /// "Nach Updates suchen …" in the app menu.
@@ -1738,7 +1757,7 @@ fn open_thread(thread_id: &str, own: &str, messages: &[uwumail_core::model::Mess
 }
 
 /// Opens a web address or a file with what the system has for it.
-fn open_externally(target: &str) -> Result<(), String> {
+pub(crate) fn open_externally(target: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
         use windows_sys::Win32::UI::Shell::ShellExecuteW;

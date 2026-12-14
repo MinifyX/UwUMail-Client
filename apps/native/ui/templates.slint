@@ -1,0 +1,25 @@
+// UwUMail, native: the composer's template button (UwUSuite Design 2.1), as the desktop app's
+// TemplatesMenu: put one in, keep the draft as one, or manage them. Rust (src/templates.rs) fills
+// `Templates` and says what an entry does.
+
+import { Icons, IconButton, Menu, MenuEntry } from "components/index.slint";
+
+export global Templates {
+    // A heading, the templates by name, then "Entwurf als Vorlage speichern" and "Vorlagen verwalten".
+    in property <[MenuEntry]> entries;
+    callback activated(int);
+}
+
+// The button and its menu; the composer places it in its toolbar.
+export component TemplatesMenu inherits IconButton {
+    icon: Icons.drafts;
+    label: "Vorlage einfügen";
+    clicked => { menu.show(); }
+
+    menu := Menu {
+        y: root.height + 6px;
+        entries: Templates.entries;
+        label: "Vorlagen";
+        activated(i) => { Templates.activated(i); }
+    }
+}

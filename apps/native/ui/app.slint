@@ -10,10 +10,13 @@ import {
     EmptyState, TextField, Button, ButtonKind, ButtonSize, Dialog, DialogSize, Menu, MenuEntry, MenuList, Toast,
     ToastTone, Tag, TagTone, Icon, Spinner,
 } from "components/index.slint";
+import { Compose, Composer } from "composer.slint";
 import { CalendarPage } from "calendar.slint";
 import { SummaryView, ConsentView, AssistScopeView, SummaryCard, ConsentDialog, AssistPage } from "assist.slint";
+import { ProviderEditorView } from "providers.slint";
 import { AssistCan, CheckView, SpamView, LabelsView, EventsView, CheckCard } from "checks.slint";
 import { Invitation, InvitationCard } from "invitation.slint";
+import { Scheduled, ScheduledNav, ScheduledList } from "scheduled.slint";
 import "../fonts/UwUSans.ttf";
 
 export struct SidebarRow {
@@ -80,6 +83,8 @@ component Folders inherits Rectangle {
     callback activated(int);
     // A click or Enter: the drawer closes on it.
     callback chosen(int);
+    // "Eingeplant" was clicked.
+    callback scheduled();
 
     background: Tokens.canvas;
     forward-focus: list;
@@ -112,6 +117,9 @@ component Folders inherits Rectangle {
                 }
             }
         }
+        ScheduledNav {
+            clicked => { root.scheduled(); }
+        }
     }
 }
 
@@ -129,6 +137,7 @@ component MessageList inherits Rectangle {
     in-out property <int> current: -1;
     callback activated(int);
     callback menu();
+    callback compose();
     // The list is close to its last loaded row (see ListView.near-end).
     callback more();
     // End: load what is left first.
@@ -274,6 +283,13 @@ component MessageList inherits Rectangle {
                 icon: Icons.help;
                 label: "Suchoperatoren";
                 clicked => { root.search-help(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.compose;
+                label: "Neue Nachricht";
+                ink: Tokens.accent-ink;
+                clicked => { root.compose(); }
             }
         }
         // Where the list stands: the sync state or the search's hits, and the day at its top.
@@ -541,6 +557,8 @@ component Reader inherits Rectangle {
     out property <length> body-width: body.width;
     out property <length> body-height: body.height;
     callback back();
+    // 1 reply, 2 reply all, 3 forward.
+    callback answer(int);
     callback assist-action(int);
     callback summary-stop();
     callback summary-again();
@@ -591,6 +609,27 @@ component Reader inherits Rectangle {
                 can: can;
                 action(i) => { root.assist-action(i); }
                 open-changed(open) => { root.menu-open = open; }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.reply;
+                label: "Antworten";
+                enabled: reading;
+                clicked => { root.answer(1); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.reply-all;
+                label: "Allen antworten";
+                enabled: reading;
+                clicked => { root.answer(2); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.forward;
+                label: "Weiterleiten";
+                enabled: reading;
+                clicked => { root.answer(3); }
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
@@ -720,8 +759,13 @@ component Reader inherits Rectangle {
                     labels: labels;
                     events: events;
                     narrow: show-back;
+                    in-junk: state.in-junk;
                     again => { root.check-again(); }
                     close => { root.check-close(); }
+                    spam-report(spam) => {
+                        root.check-close();
+                        root.action(spam ? "spam" : "notspam");
+                    }
                     label-toggled(i, on) => { root.label-toggled(i, on); }
                     labels-apply => { root.labels-apply(); }
                     label-create(i) => { root.label-create(i); }
@@ -802,6 +846,9 @@ export component AppWindow inherits Window {
     in property <[AssistScopeView]> assist-scopes;
     in property <string> assist-usage;
     in property <bool> assist-loaded;
+    // The form to add or change a provider on the assistant's page, and a change under way.
+    in property <ProviderEditorView> provider-editor;
+    in property <bool> providers-busy;
     in-out property <int> section: 0;
 
     // The toast: its text, an action ("Rückgängig") and whether it is an error.
@@ -830,7 +877,13 @@ export component AppWindow inherits Window {
     out property <length> body-y: reader.body-y;
     out property <length> body-width: reader.body-width;
     out property <length> body-height: reader.body-height;
-    out property <bool> reading: section == 0 && has-mail && !drawer-open && !covered && !reader.menu-open && !consent-dialog.is-open;
+    out property <bool> reading: section == 0 && has-mail && !drawer-open && !covered && !reader.menu-open && !consent-dialog.is-open && !Compose.open;
+    // Where the composer's editor goes, and whether it shows.
+    out property <length> editor-x: composer.editor-x;
+    out property <length> editor-y: composer.editor-y;
+    out property <length> editor-width: composer.editor-width;
+    out property <length> editor-height: composer.editor-height;
+    out property <bool> editing: section == 0 && composer.editing && !drawer-open && !covered && !consent-dialog.is-open;
 
     callback folder-activated(int);
     callback thread-activated(int);
@@ -838,6 +891,18 @@ export component AppWindow inherits Window {
     callback more-threads();
     callback all-threads();
     callback section-changed(int);
+    // 0 a new mail; 1 reply, 2 reply all, 3 forward of the open mail.
+    callback compose(int);
+
+    public function focus-messages() {
+        messages.focus-list();
+    }
+
+    // See Composer.focus-part.
+    public function focus-composer(part: int) {
+        composer.focus-part(part);
+    }
+
     callback assist-action(int);
     callback summary-stop();
     callback summary-again();
@@ -851,6 +916,15 @@ export component AppWindow inherits Window {
     callback consent-answered(bool);
     // The assistant's page opened: read who answers and the usage again.
     callback assist-page();
+    callback provider-add(int);
+    callback provider-edit(int, int);
+    callback provider-delete(int, int);
+    callback provider-test(int, int);
+    callback offer-add(int, int, int);
+    callback provider-kind(int, string);
+    callback provider-save(string, string, string, string, string, bool);
+    callback provider-cancel();
+    callback provider-key-link();
 
     changed section => {
         if (section == 3) {
@@ -947,7 +1021,7 @@ export component AppWindow inherits Window {
 
                     // The mail page: its panes in one layout; hidden panes take no width.
                     HorizontalLayout {
-                        visible: section == 0;
+                        visible: section == 0 && !Compose.open;
                         padding-right: Tokens.space-2;
                         padding-bottom: Tokens.space-2;
                         padding-top: Tokens.space-2;
@@ -960,6 +1034,7 @@ export component AppWindow inherits Window {
                             rows: sidebar;
                             current <=> current-folder;
                             activated(i) => { folder-activated(i); }
+                            scheduled => { root.show-scheduled(); }
                         }
                         messages := MessageList {
                             // Fixed beside the reader, the whole width alone on a phone.
@@ -980,6 +1055,7 @@ export component AppWindow inherits Window {
                             current <=> current-thread;
                             activated(i) => { thread-activated(i); }
                             menu => { root.open-drawer(); }
+                            compose => { root.compose(0); }
                             more => { root.more-threads(); }
                             load-all => { root.all-threads(); }
                             picked(i, ctrl, shift) => { root.thread-picked(i, ctrl, shift); }
@@ -1026,6 +1102,7 @@ export component AppWindow inherits Window {
                                 current-thread = -1;
                                 messages.focus-list();
                             }
+                            answer(mode) => { root.compose(mode); }
                             if invitation.shown: InvitationCard {
                                 // As tall as its content: the room left is the body's.
                                 vertical-stretch: 0;
@@ -1035,6 +1112,16 @@ export component AppWindow inherits Window {
                                 answer(choice, comment) => { root.invitation-answered(choice, comment); }
                             }
                         }
+                    }
+
+                    // Writing takes the mail page's place, on every form factor.
+                    composer := Composer {
+                        x: phone ? Tokens.space-2 : 0;
+                        y: Tokens.space-2;
+                        width: parent.width - Tokens.space-2 - self.x;
+                        height: parent.height - 2 * Tokens.space-2;
+                        visible: section == 0 && Compose.open;
+                        phone: phone;
                     }
 
                     calendar := CalendarPage {
@@ -1065,6 +1152,17 @@ export component AppWindow inherits Window {
                         scopes: assist-scopes;
                         usage: assist-usage;
                         loaded: assist-loaded;
+                        editor: provider-editor;
+                        busy: providers-busy;
+                        provider-add(scope) => { root.provider-add(scope); }
+                        provider-edit(scope, i) => { root.provider-edit(scope, i); }
+                        provider-delete(scope, i) => { root.provider-delete(scope, i); }
+                        provider-test(scope, i) => { root.provider-test(scope, i); }
+                        offer-add(scope, i, model) => { root.offer-add(scope, i, model); }
+                        kind-picked(i, name) => { root.provider-kind(i, name); }
+                        provider-save(a, b, c, d, e, f) => { root.provider-save(a, b, c, d, e, f); }
+                        provider-cancel => { root.provider-cancel(); }
+                        key-link => { root.provider-key-link(); }
                     }
                     if section == 4: Placeholder {
                         x: phone ? Tokens.space-2 : 0;
@@ -1137,6 +1235,10 @@ export component AppWindow inherits Window {
                     current <=> current-folder;
                     activated(i) => { folder-activated(i); }
                     chosen => { root.close-drawer(); }
+                    scheduled => {
+                        root.close-drawer();
+                        root.show-scheduled();
+                    }
                 }
             }
         }
@@ -1249,6 +1351,32 @@ export component AppWindow inherits Window {
             font-size: Type.body;
             color: Tokens.ink;
         }
+    }
+
+    scheduled := Dialog {
+        width: root.width;
+        height: root.height;
+        title: "Eingeplant";
+        phone: phone;
+        cancelled => {
+            root.covered = false;
+            Scheduled.choosing = -1;
+        }
+        ScheduledList {
+            narrow: phone;
+        }
+    }
+
+    public function hide-scheduled() {
+        covered = false;
+        Scheduled.choosing = -1;
+        scheduled.close();
+    }
+
+    public function show-scheduled() {
+        covered = true;
+        Scheduled.opened();
+        scheduled.show();
     }
 
     public function show-choice() {
