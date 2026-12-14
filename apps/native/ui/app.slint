@@ -416,6 +416,8 @@ export component AppWindow inherits Window {
                         width: parent.width - Tokens.space-2 - self.x;
                         height: parent.height - 2 * Tokens.space-2;
                         phone: phone;
+                        window-width: root.width;
+                        window-height: root.height;
                     }
                     if section == 2: Placeholder {
                         x: phone ? Tokens.space-2 : 0;

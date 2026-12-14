@@ -9,7 +9,8 @@
 //! original is never opened). `UWUMAIL_NYU_DIR` names a folder with Nyu's poses (`schlaeft.webp`,
 //! `brief.webp`; without it there is no Nyu), `UWUMAIL_NATIVE_OPEN=1` opens the first mail
 //! (for measuring), `UWUMAIL_NATIVE_SECTION=<0..4>` opens a page of the bar (1 the calendar,
-//! `UWUMAIL_CALENDAR_VIEW=1` there in the week), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
+//! `UWUMAIL_CALENDAR_VIEW=1` there in the week, `UWUMAIL_CALENDAR_OPEN=<title|neu>` opens the editor; `UWUMAIL_NATIVE_DATA=<the app's data folder>`: calendars
+//! from the accounts, see `engine`), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
 //! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second and quits. Theme,
 //! motion and form factor: see `look`.
 //!
@@ -31,6 +32,7 @@ fn android_main(app: slint::android::AndroidApp) {
 mod body;
 mod calendar;
 mod demo;
+mod engine;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod gallery;
 pub mod look;
@@ -93,7 +95,11 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     show_folder(&ui, &mut state.borrow_mut(), first);
 
     let today = uwumail_core::calendar::dates::today_key(chrono::Local::now().naive_local());
-    calendar::attach(&ui, Rc::new(RefCell::new(calendar::Calendar::new(today))));
+    let calendar = match engine::Online::from_env()? {
+        Some(online) => calendar::Calendar::new(calendar::Source::Online(online), today),
+        None => calendar::Calendar::demo(today),
+    };
+    calendar::attach(&ui, calendar);
 
     let body = body::Body::new(&ui)?;
 
