@@ -29,6 +29,10 @@ export component ListView inherits Rectangle {
     pure callback skip(int) -> bool;
     // Fewer than three screens of rows are left below the view: time to load the next page.
     callback near-end();
+    // End was pressed: the app may load the rest first (the row count follows at once).
+    callback wants-end();
+    // Shift with an arrow moved from one row to the next: the app extends its selection.
+    callback extended(int, int);
 
     in-out property <length> content-y <=> flick.content-y;
     in-out property <length> content-height <=> flick.content-height;
@@ -38,7 +42,7 @@ export component ListView inherits Rectangle {
 
     property <bool> keyboard;
     property <int> page: max(1, floor(flick.height / row-height));
-    property <bool> at-end: count > 0 && -flick.content-y + 4 * flick.height >= count * row-height;
+    property <bool> at-end: count > 0 && -flick.content-y + 4 * flick.height >= flick.content-height;
     changed at-end => {
         if (at-end) {
             root.near-end();
@@ -56,12 +60,12 @@ export component ListView inherits Rectangle {
         focus-lost => { keyboard = false; }
         key-pressed(event) => {
             keyboard = true;
-            if (event.text == Key.DownArrow) {
-                root.move-to(current < 0 ? 0 : current + 1);
-                return accept;
-            }
-            if (event.text == Key.UpArrow) {
-                root.move-to(current < 0 ? 0 : current - 1);
+            if (event.text == Key.DownArrow || event.text == Key.UpArrow) {
+                let from = current;
+                root.move-to(current < 0 ? 0 : event.text == Key.DownArrow ? current + 1 : current - 1);
+                if (event.modifiers.shift && from >= 0 && from != current) {
+                    root.extended(from, current);
+                }
                 return accept;
             }
             if (event.text == Key.Home) {
@@ -69,6 +73,7 @@ export component ListView inherits Rectangle {
                 return accept;
             }
             if (event.text == Key.End) {
+                root.wants-end();
                 root.move-to(count - 1);
                 return accept;
             }
@@ -163,14 +168,54 @@ export component ListRow inherits Rectangle {
     in property <color> dot: transparent;
     // Spoken instead of the visible text, e.g. "Ungelesen, Leni Lange, Treffen am Freitag, 12.12.".
     in property <string> spoken;
+    // A mail row ticked for an action on several (the avatar becomes a check).
+    in property <bool> checked;
+    // The first mail of a day group: its name over the row ("Gestern").
+    in property <string> group;
+    // Label names in front of the snippet, and a paperclip for attachments.
+    in property <string> labels;
+    in property <bool> attachment;
+    // How deep a one-line row (a folder) is nested.
+    in property <int> depth;
     callback clicked();
+    // A click with the modifiers held: Ctrl (or Cmd) ticks, Shift ticks a range.
+    callback picked(bool, bool);
+    // The avatar was clicked: tick or untick the row.
+    callback toggled();
 
     // With an avatar: two lines (title, subtitle) or three (and the detail).
     property <bool> three-line: detail != "" || initials != "";
     property <string> name: spoken != "" ? spoken : count > 0 ? "\{title}, \{count} ungelesen" : title;
     property <bool> ios: Platform.os == OperatingSystemType.ios;
+    property <bool> ctrl;
+    property <bool> shift;
 
     background: transparent;
+
+    // The day group's name across the gap above the row (drawn over the row before it).
+    if three-line && group != "": HorizontalLayout {
+        x: Tokens.space-2 + Tokens.space-3;
+        y: -9px;
+        width: parent.width - 2 * self.x;
+        height: 16px;
+        spacing: Tokens.space-2;
+        Text {
+            text: group;
+            vertical-alignment: center;
+            font-size: Type.caption;
+            font-weight: 700;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.none;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            Rectangle {
+                y: parent.height / 2;
+                height: 1px;
+                background: Tokens.hairline;
+            }
+        }
+    }
 
     body := Rectangle {
         x: three-line ? Tokens.space-2 : 0;
@@ -184,16 +229,43 @@ export component ListRow inherits Rectangle {
         ta := TouchArea {
             enabled: !heading;
             mouse-cursor: MouseCursor.pointer;
-            clicked => { root.clicked(); }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    ctrl = event.modifiers.control || event.modifiers.meta;
+                    shift = event.modifiers.shift;
+                }
+            }
+            clicked => {
+                root.clicked();
+                root.picked(ctrl, shift);
+            }
         }
 
         if three-line: HorizontalLayout {
             padding: Tokens.space-3;
             spacing: Tokens.space-3;
-            Avatar {
-                initials: root.initials;
-                tint: root.avatar-color;
-                size: 36px;
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                y: 0;
+                if !checked: Avatar {
+                    initials: root.initials;
+                    tint: root.avatar-color;
+                    size: 36px;
+                }
+                if checked: Rectangle {
+                    border-radius: 18px;
+                    background: Tokens.accent-solid;
+                    Icon {
+                        source: Icons.check;
+                        tint: Tokens.on-accent;
+                        size: 20px;
+                    }
+                }
+                TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.toggled(); }
+                }
             }
             VerticalLayout {
                 spacing: 2px;
@@ -218,6 +290,11 @@ export component ListRow inherits Rectangle {
                             background: Tokens.accent-solid;
                         }
                     }
+                    if attachment: Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.attachment;
+                        size: 14px;
+                    }
                     Text {
                         text: meta;
                         font-size: Type.meta;
@@ -233,18 +310,29 @@ export component ListRow inherits Rectangle {
                     color: Tokens.ink;
                     accessible-role: AccessibleRole.none;
                 }
-                if detail != "": Text {
-                    text: detail;
-                    overflow: elide;
-                    font-size: Type.meta;
-                    color: Tokens.muted;
-                    accessible-role: AccessibleRole.none;
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    if labels != "": Text {
+                        text: labels;
+                        font-size: Type.meta;
+                        font-weight: 600;
+                        color: Tokens.accent-ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    Text {
+                        text: detail;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                        font-size: Type.meta;
+                        color: Tokens.muted;
+                        accessible-role: AccessibleRole.none;
+                    }
                 }
             }
         }
 
         if !three-line: HorizontalLayout {
-            padding-left: Tokens.space-3;
+            padding-left: Tokens.space-3 + depth * 16px;
             padding-right: Tokens.space-2;
             spacing: Tokens.space-2;
             if heading && dot != transparent: Rectangle {
@@ -259,7 +347,7 @@ export component ListRow inherits Rectangle {
             if !heading && icon.width > 0: Icon {
                 y: (parent.height - self.height) / 2;
                 source: icon;
-                tint: selected ? Tokens.accent-ink : Tokens.muted;
+                tint: selected ? Tokens.accent-ink : dot != transparent ? dot : Tokens.muted;
             }
             Text {
                 text: heading ? title.to-uppercase() : title;
@@ -296,7 +384,7 @@ export component ListRow inherits Rectangle {
         accessible-description: three-line ? detail : "";
         accessible-item-index: index;
         accessible-item-selectable: true;
-        accessible-item-selected: selected;
+        accessible-item-selected: selected || checked;
         accessible-action-default => { root.clicked(); }
     }
     if !heading && ios: Rectangle {

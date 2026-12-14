@@ -6,6 +6,7 @@ import {
     Checkbox, Switch, MenuEntry, MenuList, Menu, Select, Dialog, DialogSize, Toast, ToastTone, Badge,
     Tag, TagTone, Avatar, Tabs, EmptyState, ListView, ListRow,
 } from "components/index.slint";
+import { InvitationCard } from "invitation.slint";
 import "../fonts/UwUSans.ttf";
 
 component Card inherits Rectangle {
@@ -216,6 +217,24 @@ export component GalleryWindow inherits Window {
                             label: "Design";
                             options: designs;
                             current: 1;
+                        }
+                    }
+                    Card {
+                        title: "EINLADUNG";
+                        InvitationCard {
+                            invitation: {
+                                shown: true,
+                                heading: "Einladung",
+                                title: "Planung Q1",
+                                when: "Donnerstag, 17. Dezember, 10:00–11:30 Uhr",
+                                place: "Raum 4",
+                                organizer: "Von Jana Lange",
+                                people: "Jana Lange (zugesagt), Mia (noch keine Antwort), und 2 weitere",
+                                can-answer: true,
+                                answered: 1,
+                                answered-by: "Die Antwort geht per Mail an den Organisator.",
+                                spoken: "Einladung, Planung Q1, Donnerstag, 17. Dezember, 10:00–11:30 Uhr, Raum 4",
+                            };
                         }
                     }
                 }
