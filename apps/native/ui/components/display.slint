@@ -2,7 +2,7 @@
 // Containers).
 
 import { Tokens, Type, Motion, Metrics } from "theme.slint";
-import { FocusRing } from "basics.slint";
+import { FocusRing, Icon } from "basics.slint";
 
 // An unread or pending count on accent-solid, 18 px high; hidden at 0, capped at 999+.
 export component Badge inherits Rectangle {
@@ -185,6 +185,8 @@ export component EmptyState inherits VerticalLayout {
     in property <string> title;
     in property <string> body;
     in property <bool> compact;
+    // Shown in an accent tile when there is no Nyu.
+    in property <image> icon;
     alignment: center;
     spacing: Tokens.space-3;
     padding: Tokens.space-8;
@@ -193,6 +195,22 @@ export component EmptyState inherits VerticalLayout {
         height: compact ? 150px : 240px;
         image-fit: contain;
         accessible-role: AccessibleRole.none;
+    }
+    if nyu.width == 0 && icon.width > 0: HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 64px;
+            height: 64px;
+            border-radius: 20px;
+            background: Tokens.accent-tint;
+            Icon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                source: icon;
+                size: 28px;
+                tint: Tokens.accent-ink;
+            }
+        }
     }
     Text {
         text: title;
