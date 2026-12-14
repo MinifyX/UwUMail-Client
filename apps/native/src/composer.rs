@@ -15,12 +15,12 @@ use std::time::Duration;
 use chrono::{Datelike, Local, TimeZone};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use uwumail_core::compose::{self, LaterPreset, Mode, QuoteTexts, SignatureUse};
-use uwumail_core::model::{Address, Message, OutgoingMessage, Signature};
+use uwumail_core::model::{Address, MailboxView, Message, OutgoingMessage, Signature};
 
 use crate::editor::{Editor, Event};
 use crate::engine::Online;
 use crate::outbox::{Job, Kind, Lane};
-use crate::{AppWindow, Compose, MenuEntry, State, demo};
+use crate::{App, AppWindow, Compose, MenuEntry, demo};
 
 const AUTOSAVE: Duration = Duration::from_secs(2);
 
@@ -34,7 +34,7 @@ pub struct Composer(Rc<Inner>);
 
 struct Inner {
     ui: slint::Weak<AppWindow>,
-    state: Rc<RefCell<State>>,
+    app: Rc<RefCell<App>>,
     editor: RefCell<Option<Editor>>,
     open: RefCell<Open>,
     autosave: slint::Timer,
@@ -69,10 +69,10 @@ struct Open {
 }
 
 impl Composer {
-    pub fn new(ui: &AppWindow, state: Rc<RefCell<State>>, online: Option<Arc<Online>>) -> Self {
+    pub fn new(ui: &AppWindow, app: Rc<RefCell<App>>, online: Option<Arc<Online>>) -> Self {
         let composer = Composer(Rc::new(Inner {
             ui: ui.as_weak(),
-            state,
+            app,
             editor: RefCell::new(None),
             open: RefCell::new(Open::default()),
             autosave: slint::Timer::default(),
@@ -179,14 +179,18 @@ impl Composer {
             3 => Mode::Forward,
             _ => Mode::New,
         };
-        let state = self.0.state.borrow();
-        let accounts = state.store.accounts().unwrap_or_default();
-        let source = if mode == Mode::New { None } else { open_message(&ui, &state) };
+        let app = self.0.app.borrow();
+        let store = &app.mailbox.store;
+        let accounts = store.accounts().unwrap_or_default();
+        let source = if mode == Mode::New { None } else { open_message(&app) };
         if mode != Mode::New && source.is_none() {
             return;
         }
         // From the account of the mail answered, else of the open folder, else the first.
-        let folder_account = state.folders.get(ui.get_current_folder() as usize).cloned().flatten().map(|(a, _)| a);
+        let folder_account = match &app.view {
+            MailboxView::Folder { account_id, .. } => Some(account_id.clone()),
+            _ => None,
+        };
         let account = source
             .as_ref()
             .map(|m| m.account_id.clone())
@@ -199,8 +203,8 @@ impl Composer {
             Some(message) => compose::answer(mode, message, &mine, &full_date(&message.date), &QuoteTexts::GERMAN),
             None => compose::Draft::default(),
         };
-        let signatures = state.store.signatures().unwrap_or_default();
-        drop(state);
+        let signatures = store.signatures().unwrap_or_default();
+        drop(app);
 
         let email = senders.get(sender).map(|(_, e)| e.clone()).unwrap_or_default();
         let own: Vec<Signature> = compose::signatures_for(&signatures, &email).into_iter().cloned().collect();
@@ -296,7 +300,7 @@ impl Composer {
         let ui = self.ui();
         let compose = ui.global::<Compose>();
         let email = self.0.open.borrow().senders.get(index).map(|(_, e)| e.clone()).unwrap_or_default();
-        let all = self.0.state.borrow().store.signatures().unwrap_or_default();
+        let all = self.0.app.borrow().mailbox.store.signatures().unwrap_or_default();
         let own: Vec<Signature> = compose::signatures_for(&all, &email).into_iter().cloned().collect();
         let mode = self.0.open.borrow().mode.unwrap_or(Mode::New);
         let kind = if mode == Mode::New { SignatureUse::New } else { SignatureUse::Reply };
@@ -476,27 +480,28 @@ impl Composer {
     }
 
     fn in_demo_store(&self, job: Job) -> uwumail_core::Result<()> {
-        let state = self.0.state.borrow();
+        let app = self.0.app.borrow();
+        let store = &app.mailbox.store;
         let key = self.0.open.borrow().draft_key.clone();
         let key = match job {
             Job::Save(mut message) => {
                 message.draft_key = key;
-                Some(demo::save_draft(&state.store, &message)?.draft_key)
+                Some(demo::save_draft(store, &message)?.draft_key)
             }
             Job::Delete { account_id } => {
                 if let Some(key) = key {
-                    demo::delete_draft(&state.store, &account_id, &key)?;
+                    demo::delete_draft(store, &account_id, &key)?;
                 }
                 None
             }
             Job::Send(mut message) => {
                 message.draft_key = key;
-                demo::send(&state.store, &message)?;
+                demo::send(store, &message)?;
                 None
             }
             Job::Later(mut message, at) => {
                 message.draft_key = key;
-                demo::send_later(&state.store, &message, at)?;
+                demo::send_later(store, &message, at)?;
                 None
             }
         };
@@ -544,8 +549,7 @@ impl Composer {
         self.editor().leave();
         *self.0.open.borrow_mut() = Open::default();
         // Drafts and Sent may have changed under the open folder.
-        let folder = ui.get_current_folder() as usize;
-        crate::show_folder(&ui, &mut self.0.state.borrow_mut(), folder);
+        crate::reload(&ui, &mut self.0.app.borrow_mut());
         ui.invoke_focus_messages();
     }
 
@@ -577,9 +581,9 @@ impl Composer {
 }
 
 /// The mail open in the reader: the newest of its thread, as the reader shows it.
-fn open_message(ui: &AppWindow, state: &State) -> Option<Message> {
-    let id = state.threads.get(usize::try_from(ui.get_current_thread()).ok()?)?;
-    state.store.get_thread(id, false).ok()?.messages.pop()
+/// The newest mail of the open conversation.
+fn open_message(app: &App) -> Option<Message> {
+    app.mailbox.store.get_thread(app.open.as_ref()?, false).ok()?.messages.pop()
 }
 
 fn entries(labels: impl Iterator<Item = String>) -> ModelRc<MenuEntry> {

@@ -29,6 +29,35 @@ Android-Emulator „Medium Phone“ mit API 37 (arm64, Google-Play-Image). Demo-
 
 Der Start besteht fast nur aus dem Parsen der Demo-Mails. Ein echter Store wird nur geöffnet.
 
+## Mail lesen auf dem Handy (Stand 2026-12-14)
+
+| | iOS (Simulator) | Android (Emulator) |
+|---|---|---|
+| Bilder nach „Bilder anzeigen“ | `uwuimg://picture?url=…` über einen `WKURLSchemeHandler` | `https://uwuimg.invalid/picture?url=…` über `shouldInterceptRequest` |
+| Link im Body | `WKNavigationDelegate` fängt ihn ab | `shouldOverrideUrlLoading` fängt ihn ab |
+| Link öffnen | Safari (`UIApplication openURL`) | Browser per `ACTION_VIEW` |
+| Pull-to-refresh | ja, auch mit reduzierter Bewegung | ja |
+
+- Die Bilder holt der Bild-Proxy aus dem Core (`MailImages`) auf einer eigenen Tokio-Runtime. Er gibt
+  nur Bilder zurück (sniff, höchstens 10 MB), dazu `Cache-Control: private`, `nosniff` und eine
+  Sandbox-CSP. Auf iOS liefert der Body-Timer die Antworten aus (`pump`). Auf Android wartet
+  WebViews Lade-Thread auf die Antwort.
+- Android bekommt eine https-Adresse auf einem reservierten Namen, weil WebView eigene Schemes wie
+  `uwuimg:` nicht an `shouldInterceptRequest` gibt. `setBlockNetworkImage` ist aus, sonst verwirft
+  Blink das Bild vorher. Das Netz bleibt durch `setBlockNetworkLoads` und die CSP gesperrt.
+- Ein Link wird mit `links::check_link` geprüft. Ohne Befund öffnet er direkt, mit Befund fragt der
+  Slint-Dialog „Vorsicht bei diesem Link“. Kein JavaScript im Body.
+- `tls::set_privacy_proxy("")` wird jetzt beim ersten Bild gesetzt. Vorher wartete der
+  `PrivacyClient` 15 s darauf, auch auf dem Desktop.
+- Dialog-Fix: Der Primärbutton ruft erst `accepted()`, dann `close()`. Sonst lief der Handler der App
+  nie, und der Body blieb verdeckt.
+- Pull-to-refresh: `SwipeGestureHandler` nur bei Touch, nur am Listenanfang und ohne Auswahl. Der
+  Fortschrittsring ist für Screenreader unsichtbar, der Button „Aktualisieren“ bleibt. Bei
+  reduzierter Bewegung bleibt die Liste stehen, nur der Ring erscheint.
+- Geprüft: VoiceOver-Baum per XCUITest („Aktualisieren“, Zeilen als Buttons, Link und Bild im
+  WebView, „Bilder anzeigen“ erreichbar). Auf Android nur die Funktion, weil die Accessibility von
+  PR #94 nicht in diesem Branch ist. Screenshots: `slint-spike-shots/mobile-reader`.
+
 ## Offene Punkte
 
 - **TalkBack ist der Blocker auf Android.** In Slint 1.19 ist das winit-Backend auf Android
@@ -42,3 +71,5 @@ Der Start besteht fast nur aus dem Parsen der Demo-Mails. Ein echter Store wird 
   Profil fehlt. Damit ist auch VoiceOver auf dem echten Gerät noch offen. Den Simulator-Baum hat ein
   XCUITest geprüft (`slint-spike-shots/mobile/axprobe`).
 - Der WebView-Ort wird alle 10 ms gepollt, das ist eine Abkürzung aus dem Desktop-Spike.
+- Auf dem iPhone ist unter dem Listenkopf eine Lücke von etwa 60 pt, vermutlich durch die versteckte
+  Suchzeile. Nicht gegen den Basis-Branch geprüft.

@@ -134,9 +134,11 @@ export component Dialog inherits PopupWindow {
                         text: primary;
                         kind: danger ? ButtonKind.danger : ButtonKind.primary;
                         horizontal-stretch: phone ? 1 : 0;
+                        // The callback first: closing the popup may tear down this button
+                        // and the rest of the handler with it (seen on iOS).
                         clicked => {
-                            root.close();
                             root.accepted();
+                            root.close();
                         }
                     }
                 }
@@ -145,8 +147,8 @@ export component Dialog inherits PopupWindow {
     }
 
     function cancel() {
-        root.close();
         root.cancelled();
+        root.close();
     }
 }
 
