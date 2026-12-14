@@ -16,6 +16,10 @@ import { SummaryView, ConsentView, AssistScopeView, SummaryCard, ConsentDialog, 
 import { ProviderEditorView } from "providers.slint";
 import { AssistCan, CheckView, SpamView, LabelsView, EventsView, CheckCard } from "checks.slint";
 import { Invitation, InvitationCard } from "invitation.slint";
+import { SectionIcons } from "sections.slint";
+import { ShipmentsPage, ShipmentsData } from "shipments.slint";
+import { ReportsPage, ReportsPrompt, ReportsData } from "reports.slint";
+import { NewsPage, NewsData } from "news.slint";
 import { OrganizeButton, OrganizeLayer } from "organize.slint";
 import { ExtrasBar, ExtrasDialogs } from "extras.slint";
 import { Scheduled, ScheduledNav, ScheduledList } from "scheduled.slint";
@@ -1075,6 +1079,10 @@ export component AppWindow inherits Window {
                     { label: "Kontakte", icon: Icons.contacts },
                     { label: "Assistent", icon: Icons.ai },
                     { label: "Einstellungen", icon: Icons.settings },
+                    // Parcels, news and reports only when a mailbox has them (sections.rs).
+                    { label: "Pakete", icon: SectionIcons.parcel, hidden: !ShipmentsData.available },
+                    { label: "News", icon: SectionIcons.feed, hidden: !NewsData.available },
+                    { label: "Reports", icon: SectionIcons.security-check, hidden: !ReportsData.available },
                 ];
                 current <=> root.section;
                 selected(i) => { root.section-changed(i); }
@@ -1267,6 +1275,40 @@ export component AppWindow inherits Window {
                         title: "Einstellungen";
                         body: "Die Einstellungen kommen in Phase 4 hierher.";
                     }
+                    if section == 5: ShipmentsPage {
+                        x: phone ? Tokens.space-2 : 0;
+                        y: Tokens.space-2;
+                        width: parent.width - Tokens.space-2 - self.x;
+                        height: parent.height - 2 * Tokens.space-2;
+                        phone: phone;
+                        nyu: nyu;
+                        window-width: root.width;
+                        window-height: root.height;
+                    }
+                    if section == 6: NewsPage {
+                        x: phone ? Tokens.space-2 : 0;
+                        y: Tokens.space-2;
+                        width: parent.width - Tokens.space-2 - self.x;
+                        height: parent.height - 2 * Tokens.space-2;
+                        phone: phone;
+                        nyu: nyu;
+                        window-width: root.width;
+                        window-height: root.height;
+                    }
+                    if section == 7: ReportsPage {
+                        x: phone ? Tokens.space-2 : 0;
+                        y: Tokens.space-2;
+                        width: parent.width - Tokens.space-2 - self.x;
+                        height: parent.height - 2 * Tokens.space-2;
+                        phone: phone;
+                        nyu: nyu;
+                    }
+                    // Whether a mailbox's DMARC/TLS reports go to the overview, asked over the mail.
+                    if section == 0 && ReportsData.prompt != "": ReportsPrompt {
+                        x: parent.width - self.width - Tokens.space-4;
+                        y: parent.height - self.height - Tokens.space-4 - (toast-text != "" ? 72px : 0);
+                        width: min(420px, parent.width - 2 * Tokens.space-4);
+                    }
                 }
 
                 if phone: NavBar {
@@ -1278,6 +1320,9 @@ export component AppWindow inherits Window {
                         { label: "Kontakte", icon: Icons.contacts },
                         { label: "Assistent", icon: Icons.ai },
                         { label: "Einstellungen", icon: Icons.settings },
+                        { label: "Pakete", icon: SectionIcons.parcel, hidden: !ShipmentsData.available },
+                        { label: "News", icon: SectionIcons.feed, hidden: !NewsData.available },
+                        { label: "Reports", icon: SectionIcons.security-check, hidden: !ReportsData.available },
                     ];
                     current <=> root.section;
                     selected(i) => { root.section-changed(i); }

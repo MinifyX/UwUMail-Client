@@ -9,7 +9,7 @@
 //! existing store (`UWUMAIL_NATIVE_STORE=<path to the app's database>`; the copy is migrated, the
 //! original is never opened). `UWUMAIL_NYU_DIR` names a folder with Nyu's poses (`schlaeft.webp`,
 //! `brief.webp`; without it there is no Nyu), `UWUMAIL_NATIVE_OPEN=<n>` opens the n-th mail (1 when
-//! empty; for measuring and pictures), `UWUMAIL_NATIVE_SECTION=<0..4>` opens a page of the bar (1
+//! empty; for measuring and pictures), `UWUMAIL_NATIVE_SECTION=<0..7>` opens a page of the bar (5 parcels, 6 news, 7 reports; 1
 //! the calendar, `UWUMAIL_CALENDAR_VIEW=1` there in the week, `UWUMAIL_CALENDAR_OPEN=<title|neu>`
 //! opens the editor; `UWUMAIL_NATIVE_DATA=<the app's data folder>`: calendars from the accounts,
 //! see `engine`), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
@@ -55,14 +55,19 @@ pub mod look;
 #[cfg(target_os = "macos")]
 mod macos;
 pub mod mail;
+/// Parcels, news and reports: the pages beside the mail.
+mod news;
 #[cfg(target_os = "macos")]
 mod notifications;
 /// Ordnen in der Seitenleiste: Ordner, Labels, Absendergruppen, maskierte Adressen.
 mod organize;
 mod outbox;
 pub mod reader;
+mod reports;
 pub mod scheduled;
+mod sections;
 mod shell;
+mod shipments;
 pub mod templates;
 #[cfg(all(feature = "self-update", target_os = "macos"))]
 pub mod updates;
@@ -235,6 +240,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         None => calendar::Calendar::demo(today),
     };
     calendar::attach(&ui, calendar);
+    sections::attach(&ui, online.clone());
 
     let body = body::Body::new(&ui)?;
     let toast = Rc::new(slint::Timer::default());
@@ -382,6 +388,7 @@ fn wire(ui: &AppWindow, ctx: &Ctx) {
     on!(on_choice_closed, |c| c.app.borrow_mut().choice = Choice::None);
     on!(on_link_accepted, |c| c.open_link());
     on!(on_delete_accepted, |c| c.delete_for_good());
+    // The update toast installs; a toast of the parcels, news or reports page has its own undo.
     on!(on_toast_acted, |c| c.toast_acted());
     on!(on_toast_dismissed, |c| c.hide_toast());
     on!(on_invitation_answered, |c, choice, comment| c.answer_invitation(choice, &comment));
@@ -875,7 +882,7 @@ impl Ctx {
         if update {
             self.hide_toast();
             shell::send(Command::InstallUpdate);
-        } else {
+        } else if !sections::take_undo() {
             self.undo();
         }
     }
