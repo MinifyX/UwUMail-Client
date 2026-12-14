@@ -1565,22 +1565,40 @@ impl Engine {
             return Err(Error::invalid(format!("\"{bad}\" can't be a label.")));
         }
         let locations = self.inner.store.locations(message_ids)?;
-        for (account_id, remote_ids) in group_remote(&locations) {
-            let client = self.inner.jmap_client(&account_id).await?;
-            let pairs: Vec<(&str, bool)> = keywords.iter().map(|(k, on)| (k.as_str(), *on)).collect();
-            jmap_sync::set_keywords(&client, &remote_ids, &pairs).await?;
-        }
-        for ((account_id, path), uids) in group_by_folder(&locations) {
-            for (keyword, on) in &keywords {
-                with_session!(self.inner, &account_id, |session| imap::store_keyword(
-                    session, &path, &uids, keyword, *on
-                ))?;
-            }
-        }
+        // Here first, so the app follows at once; what the servers refuse is set back.
+        let before = self.inner.store.messages_by_ids(message_ids)?;
         for (keyword, on) in &keywords {
             self.inner.store.change_keyword(message_ids, keyword, *on)?;
         }
         self.inner.emit_changed(&locations);
+        let sent: Result<()> = async {
+            for (account_id, remote_ids) in group_remote(&locations) {
+                let client = self.inner.jmap_client(&account_id).await?;
+                let pairs: Vec<(&str, bool)> = keywords.iter().map(|(k, on)| (k.as_str(), *on)).collect();
+                jmap_sync::set_keywords(&client, &remote_ids, &pairs).await?;
+            }
+            for ((account_id, path), uids) in group_by_folder(&locations) {
+                for (keyword, on) in &keywords {
+                    with_session!(self.inner, &account_id, |session| imap::store_keyword(
+                        session, &path, &uids, keyword, *on
+                    ))?;
+                }
+            }
+            Ok(())
+        }
+        .await;
+        if let Err(error) = sent {
+            // shortcut: a server that took the change before another refused is set back here too; the next sync corrects it.
+            for (keyword, _) in &keywords {
+                let (had, lacked): (Vec<&Message>, Vec<&Message>) =
+                    before.iter().partition(|m| m.keywords.iter().any(|k| k.eq_ignore_ascii_case(keyword)));
+                let ids = |list: Vec<&Message>| list.into_iter().map(|m| m.id.clone()).collect::<Vec<_>>();
+                self.inner.store.change_keyword(&ids(had), keyword, true)?;
+                self.inner.store.change_keyword(&ids(lacked), keyword, false)?;
+            }
+            self.inner.emit_changed(&locations);
+            return Err(error);
+        }
         Ok(())
     }
 

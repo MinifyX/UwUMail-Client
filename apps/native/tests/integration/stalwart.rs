@@ -14,6 +14,7 @@ use uwumail_core::model::*;
 use uwumail_core::secrets::MemorySecrets;
 use uwumail_core::store::Store;
 use uwumail_core::{Engine, EngineOptions};
+use uwumail_native::mail::Remote;
 use uwumail_native::mail::{Listing, Mailbox};
 
 const MINI: (&str, &str) = ("mini@uwumail.test", "Kirschbluete-Tastatur-42!");
@@ -59,11 +60,11 @@ async fn on_server(client: &Client, subject: &str) -> Vec<(Value, Vec<String>)> 
         .collect()
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn page_actions_reach_the_server_and_server_changes_reach_the_page() {
+/// An engine with Mini's and Leni's mailboxes on the test server, syncing; `None` without one.
+async fn mailboxes() -> Option<(tempfile::TempDir, Engine, Vec<Account>, String)> {
     let Some(base) = std::env::var("UWUMAIL_TEST_JMAP").ok().filter(|s| !s.is_empty()) else {
         eprintln!("UWUMAIL_TEST_JMAP not set, skipping");
-        return;
+        return None;
     };
     let session_url = format!("{}/.well-known/jmap", base.trim_end_matches('/'));
     let data = tempfile::tempdir().unwrap();
@@ -97,23 +98,25 @@ async fn page_actions_reach_the_server_and_server_changes_reach_the_page() {
             .unwrap();
         accounts.push(account);
     }
-    let (mini, leni) = (&accounts[0], &accounts[1]);
     engine.start().unwrap();
+    Some((data, engine, accounts, session_url))
+}
 
-    // The page reads the engine's database, as `Online::database` gives it to the app.
-    let mut mailbox =
-        Mailbox::new(Store::open(&data.path().join("uwumail.db")).unwrap(), data.path(), Box::new(|_| None));
-    mailbox.online = true;
-
-    let unique = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
-    let subject = format!("Seite {unique}");
+/// Leni writes to Mini; the mail is in Mini's inbox on the page.
+async fn mail_from_leni(
+    engine: &Engine,
+    mailbox: &Mailbox,
+    leni: &Account,
+    mini: &Account,
+    subject: &str,
+) -> MailboxView {
     engine
         .send(OutgoingMessage {
             account_id: leni.id.clone(),
             to: vec![Address { name: None, email: MINI.0.into() }],
             cc: vec![],
             bcc: vec![],
-            subject: subject.clone(),
+            subject: subject.into(),
             html: "<p>Von der Seite</p>".into(),
             text: "Von der Seite".into(),
             in_reply_to: None,
@@ -125,12 +128,31 @@ async fn page_actions_reach_the_server_and_server_changes_reach_the_page() {
         .unwrap();
     let inbox =
         wait_for("Mini's inbox", || mailbox.store.folder_by_role(&mini.id, FolderRole::Inbox).ok().flatten()).await;
-    let view = MailboxView::Folder { account_id: mini.id.clone(), folder_id: inbox.id.clone() };
-    let find = |mailbox: &Mailbox, view: &MailboxView| {
-        let mut listing = Listing::new(view.clone(), None);
-        listing.load_until(&mailbox.store, usize::MAX).unwrap();
-        listing.threads.into_iter().find(|t| t.subject == subject)
-    };
+    let view = MailboxView::Folder { account_id: mini.id.clone(), folder_id: inbox.id };
+    wait_for("the mail on the page", || find(mailbox, &view, subject)).await;
+    view
+}
+
+fn find(mailbox: &Mailbox, view: &MailboxView, subject: &str) -> Option<ThreadSummary> {
+    let mut listing = Listing::new(view.clone(), None);
+    listing.load_until(&mailbox.store, usize::MAX).unwrap();
+    listing.threads.into_iter().find(|t| t.subject == subject)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn page_actions_reach_the_server_and_server_changes_reach_the_page() {
+    let Some((data, engine, accounts, session_url)) = mailboxes().await else { return };
+    let (mini, leni) = (&accounts[0], &accounts[1]);
+
+    // The page reads the engine's database, as `Online::database` gives it to the app.
+    let mut mailbox =
+        Mailbox::new(Store::open(&data.path().join("uwumail.db")).unwrap(), data.path(), Box::new(|_| None));
+    mailbox.online = true;
+
+    let unique = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
+    let subject = format!("Seite {unique}");
+    let view = mail_from_leni(&engine, &mailbox, leni, mini, &subject).await;
+    let find = |mailbox: &Mailbox, view: &MailboxView| find(mailbox, view, &subject);
     let thread = wait_for("the mail on the page", || find(&mailbox, &view)).await;
     let one = vec![thread.id.clone()];
     let http = reqwest::Client::new();
@@ -193,4 +215,57 @@ async fn page_actions_reach_the_server_and_server_changes_reach_the_page() {
     done.remote.unwrap().run(&engine).await.unwrap();
     assert!(on_server(&server, &subject).await.is_empty());
     assert!(find(&mailbox, &trash).is_none());
+}
+
+/// How long the page waits for an action: until the store shows it, and until the server has it.
+/// With a slow server (UWUMAIL_TEST_JMAP through a delaying proxy) the first stays short.
+async fn timed(engine: &Engine, remote: Remote, shows: impl Fn() -> bool) -> (Duration, Duration) {
+    let started = Instant::now();
+    let task = {
+        let engine = engine.clone();
+        tokio::spawn(async move { remote.run(&engine).await })
+    };
+    let mut local = None;
+    while !task.is_finished() {
+        if local.is_none() && shows() {
+            local = Some(started.elapsed());
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    task.await.unwrap().unwrap();
+    let total = started.elapsed();
+    assert!(shows(), "the change is in the store once the server has it");
+    (local.unwrap_or(total), total)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn actions_show_before_the_server_answers() {
+    let Some((data, engine, accounts, session_url)) = mailboxes().await else { return };
+    let (mini, leni) = (&accounts[0], &accounts[1]);
+    let mut mailbox =
+        Mailbox::new(Store::open(&data.path().join("uwumail.db")).unwrap(), data.path(), Box::new(|_| None));
+    mailbox.online = true;
+    let subject = format!("Sofort {}", &uuid::Uuid::new_v4().simple().to_string()[..8]);
+    let view = mail_from_leni(&engine, &mailbox, leni, mini, &subject).await;
+    let one = vec![find(&mailbox, &view, &subject).unwrap().id];
+    let http = reqwest::Client::new();
+    let server = Client::connect(&http, &session_url, MINI.0, MINI.1).await.unwrap();
+
+    let remote = mailbox.toggle_label(&one, "sofort", "Sofort").unwrap().remote.unwrap();
+    let (local, total) = timed(&engine, remote, || {
+        find(&mailbox, &view, &subject).is_some_and(|t| t.keywords.iter().any(|k| k == "sofort"))
+    })
+    .await;
+    eprintln!("label: shown after {local:?}, on the server after {total:?}");
+    assert_eq!(on_server(&server, &subject).await[0].0["sofort"], true);
+
+    // The archive exists from here on, as after the first archiving in the app.
+    let done = mailbox.archive(&one).unwrap();
+    let (local, total) = timed(&engine, done.remote.unwrap(), || find(&mailbox, &view, &subject).is_none()).await;
+    eprintln!("archive: shown after {local:?}, on the server after {total:?}");
+    assert_eq!(on_server(&server, &subject).await[0].1, ["Archive"]);
+    let back = mailbox.undo(done.undo.unwrap()).unwrap().unwrap();
+    let (local, total) = timed(&engine, back, || find(&mailbox, &view, &subject).is_some()).await;
+    eprintln!("undo: shown after {local:?}, on the server after {total:?}");
+    assert_eq!(on_server(&server, &subject).await[0].1, ["Inbox"]);
 }

@@ -1043,10 +1043,7 @@ impl Engine {
     pub async fn mark_spam(&self, message_ids: &[String], spam: bool) -> Result<Vec<MovedMessage>> {
         let locations = self.inner.store.locations(message_ids)?;
         self.inner.refuse_read_only(&locations)?;
-        for (account_id, remote_ids) in group_remote(&locations) {
-            let client = self.inner.jmap_client(&account_id).await?;
-            let _ = jmap_sync::set_keywords(&client, &remote_ids, &[("$junk", spam), ("$notjunk", !spam)]).await;
-        }
+        // IMAP before the move (the uids are the old folder's), JMAP after it, so the move shows at once.
         for ((account_id, path), uids) in group_by_folder(&locations) {
             let (add, remove) = if spam { ("$Junk", "$NotJunk") } else { ("$NotJunk", "$Junk") };
             // Servers without custom keywords refuse this; moving still works.
@@ -1064,7 +1061,12 @@ impl Engine {
             ));
         }
         let role = if spam { FolderRole::Junk } else { FolderRole::Inbox };
-        self.inner.move_to(message_ids, MoveTarget::Role(role)).await
+        let moved = self.inner.move_to(message_ids, MoveTarget::Role(role)).await?;
+        for (account_id, remote_ids) in group_remote(&locations) {
+            let client = self.inner.jmap_client(&account_id).await?;
+            let _ = jmap_sync::set_keywords(&client, &remote_ids, &[("$junk", spam), ("$notjunk", !spam)]).await;
+        }
+        Ok(moved)
     }
 
     /// Unsubscribes from the list a mail came from: with one click where the sender allows it (and
@@ -2188,9 +2190,19 @@ impl Inner {
 
     async fn move_jmap(&self, account_id: &str, to_move: &[MessageLocation], target: &FolderRecord) -> Result<()> {
         if !to_move.is_empty() {
-            let client = self.jmap_client(account_id).await?;
-            jmap_sync::move_emails(&client, &remote_ids(to_move), &target.path).await?;
+            // Here first, so the app follows at once (as flags do); set back if the server refuses.
             self.store.set_folder(&local_ids(to_move), &target.id)?;
+            self.emit_changed(to_move);
+            let moved = async {
+                let client = self.jmap_client(account_id).await?;
+                jmap_sync::move_emails(&client, &remote_ids(to_move), &target.path).await
+            }
+            .await;
+            if let Err(error) = moved {
+                self.store.restore_locations(to_move)?;
+                self.emit_changed(to_move);
+                return Err(error);
+            }
         }
         self.wake(account_id);
         Ok(())
@@ -3115,5 +3127,57 @@ mod tests {
         // The address a JMAP mailbox signs in with is its own choice.
         let chosen = record(Protocol::Jmap, "https://collector.example.net/.well-known/jmap");
         assert!(trusted_jmap_url(&chosen).is_some());
+    }
+
+    /// Moves and labels show here before the server answers; when it refuses, they are set back.
+    #[tokio::test]
+    async fn a_change_the_server_refuses_is_set_back_here() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(EngineOptions {
+            data_dir: dir.path().to_path_buf(),
+            // No password: every call to the server fails at once.
+            secrets: Arc::new(crate::secrets::MemorySecrets::default()),
+            open_url: Arc::new(|_| {}),
+            recognizer: None,
+        })
+        .unwrap();
+        engine.inner.background_sync.store(false, Ordering::Relaxed);
+        let store = &engine.inner.store;
+        let no_server = ServerSettings { host: String::new(), port: 0, security: Security::Tls };
+        store
+            .insert_account(&AccountRecord {
+                id: "acc".into(),
+                name: "Test".into(),
+                email: "mini@uwumail.example".into(),
+                display_name: "Mini".into(),
+                color: AccountColor::Pink,
+                auth: AuthKind::Password,
+                username: "mini@uwumail.example".into(),
+                imap: no_server.clone(),
+                smtp: no_server,
+                protocol: Protocol::Jmap,
+                jmap_url: Some("https://jmap.uwumail.invalid/.well-known/jmap".into()),
+            })
+            .unwrap();
+        let folder = |path: &str, role| {
+            let info = FolderInfo { path, name: path, role, delimiter: Some("/"), selectable: true, parent_ref: None };
+            store.upsert_folder("acc", &info).unwrap()
+        };
+        let (inbox, archive) = (folder("Inbox", Some(FolderRole::Inbox)), folder("Archive", Some(FolderRole::Archive)));
+        let raw = b"From: a@uwumail.example\r\nSubject: hi\r\nMessage-ID: <a@uwumail.example>\r\n\r\nbody\r\n";
+        let parsed = crate::mime::parse(raw);
+        let id = store
+            .insert_jmap_message("acc", &inbox, "e1", "b1", MessageFlags::default(), raw.len() as u64, None, &parsed)
+            .unwrap()
+            .unwrap();
+        let ids = vec![id];
+        let mut events = engine.subscribe();
+
+        assert!(engine.move_messages(&ids, &archive).await.is_err());
+        assert_eq!(store.locations(&ids).unwrap()[0].folder_id, inbox, "back in the inbox");
+        assert!(matches!(events.try_recv(), Ok(EngineEvent::MailChanged { .. })), "shown before the server answered");
+
+        assert!(engine.set_keywords(&ids, &[("projekt".to_string(), true)].into()).await.is_err());
+        assert!(store.messages_by_ids(&ids).unwrap()[0].keywords.is_empty(), "the label is gone again");
     }
 }
