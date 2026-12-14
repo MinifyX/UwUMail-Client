@@ -859,6 +859,8 @@ export component AppWindow inherits Window {
                                 messages.focus-list();
                             }
                             if invitation.shown: InvitationCard {
+                                // As tall as its content: the room left is the body's.
+                                vertical-stretch: 0;
                                 invitation: invitation;
                                 busy: invitation-busy;
                                 status: invitation-status;
