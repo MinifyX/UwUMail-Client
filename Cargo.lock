@@ -9365,7 +9365,9 @@ name = "uwumail-native"
 version = "0.13.0-beta.9"
 dependencies = [
  "block2 0.6.2",
+ "chrono",
  "gtk",
+ "iana-time-zone",
  "image",
  "jni 0.21.1",
  "objc2 0.6.5",

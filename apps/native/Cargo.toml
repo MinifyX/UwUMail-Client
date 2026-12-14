@@ -13,6 +13,9 @@ publish = false
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+# Dates the assistant found, in the reader's words, and the device's zone to put them in.
+chrono.workspace = true
+iana-time-zone = "0.1"
 slint = { version = "1.19", default-features = false, features = ["std", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "image-default-formats"] }
 serde_json.workspace = true
 tempfile.workspace = true
