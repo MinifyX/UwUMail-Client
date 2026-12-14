@@ -345,11 +345,47 @@ component SpamBody inherits VerticalLayout {
             }
         }
     }
-    Text {
-        text: "Du entscheidest. Das Modell gibt nur eine zweite Meinung ab.";
-        wrap: word-wrap;
-        font-size: Type.caption;
-        color: Tokens.muted;
+}
+
+// Under the spam check, whatever it found or not (as in the Tauri app): the reader decides.
+component SpamFooter inherits VerticalLayout {
+    // The conversation lies in the junk folder; the model's verdict (SpamView.tone), -1 for none.
+    in property <bool> in-junk;
+    in property <int> tone: -1;
+    callback report(bool);
+
+    spacing: Tokens.space-2;
+    Rectangle {
+        height: 1px;
+        background: Tokens.hairline;
+    }
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        Text {
+            text: "Du entscheidest. Das Modell gibt nur eine zweite Meinung ab.";
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            font-size: Type.caption;
+            color: Tokens.muted;
+        }
+        Button {
+            text: "Spam";
+            icon: Icons.spam;
+            kind: tone >= 2 && !in-junk ? ButtonKind.primary : ButtonKind.secondary;
+            size: ButtonSize.small;
+            enabled: !in-junk;
+            accessible-label: "Als Spam markieren";
+            clicked => { root.report(true); }
+        }
+        Button {
+            text: "Kein Spam";
+            icon: Icons.inbox;
+            kind: tone == 0 && in-junk ? ButtonKind.primary : ButtonKind.secondary;
+            size: ButtonSize.small;
+            accessible-label: in-junk ? "Kein Spam, zurück in den Posteingang" : "Kein Spam";
+            clicked => { root.report(false); }
+        }
     }
 }
 
@@ -585,8 +621,10 @@ export component CheckCard inherits Rectangle {
     in property <LabelsView> labels;
     in property <EventsView> events;
     in property <bool> narrow;
+    in property <bool> in-junk;
     callback again();
     callback close();
+    callback spam-report(bool);
     callback label-toggled(int, bool);
     callback labels-apply();
     callback label-create(int);
@@ -685,6 +723,11 @@ export component CheckCard inherits Rectangle {
             }
             if check.state == 1 && check.which == 0: SpamBody {
                 spam: spam;
+            }
+            if check.state != 0 && check.which == 0: SpamFooter {
+                in-junk: in-junk;
+                tone: check.state == 1 ? spam.tone : -1;
+                report(spam) => { root.spam-report(spam); }
             }
             if check.state == 1 && check.which == 1: LabelsBody {
                 labels: labels;

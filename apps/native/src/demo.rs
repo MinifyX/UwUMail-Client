@@ -5,10 +5,18 @@
 //!
 //! The store keeps no raw messages, so the demo makes them again when the reader asks for one
 //! (attachments): [`raw`] knows every demo mail by its Message-ID.
+//!
+//! Without the engine (see engine.rs) the composer saves, sends and schedules into this store too:
+//! a draft lands in Drafts, a sent mail in Sent, a scheduled one in the outbox. Nothing leaves the
+//! machine.
 
 use uwumail_core::assist::Label;
-use uwumail_core::model::{AccountColor, AuthKind, FolderRole, MessageFlags, Protocol, Security, ServerSettings};
+use uwumail_core::model::{
+    AccountColor, Address, AuthKind, FolderRole, MessageFlags, OutgoingMessage, Protocol, SavedDraft, Security,
+    ServerSettings, Signature,
+};
 use uwumail_core::store::{AccountRecord, FolderInfo, Store};
+use uwumail_core::{Error, mime, send_later, smtp};
 
 const SENDERS: [(&str, &str); 8] = [
     ("Leni Lange", "leni@example.com"),
@@ -177,7 +185,99 @@ pub fn seed(store: &Store, count: u32, now: i64) -> uwumail_core::Result<()> {
             }
         }
     }
+    for (id, name, html, for_new, for_replies) in [
+        ("demo-full", "Ausführlich", "<p>Liebe Grüße<br><b>Mini</b><br>UwUMail · mini@example.com</p>", true, false),
+        ("demo-short", "Kurz", "<p>LG Mini</p>", false, true),
+    ] {
+        let (id, name, html, email) = (id.into(), name.into(), html.into(), "mini@example.com".into());
+        store.save_signature(&Signature { id, email, name, html, for_new, for_replies })?;
+    }
     Ok(())
+}
+
+fn sender(store: &Store, account_id: &str) -> uwumail_core::Result<Address> {
+    let account = store.account(account_id)?;
+    Ok(Address { name: Some(account.display_name).filter(|n| !n.is_empty()), email: account.email })
+}
+
+/// The message as it would go out, and the folder it is filed in.
+fn file(store: &Store, message: &OutgoingMessage, role: FolderRole, key: Option<&str>) -> uwumail_core::Result<String> {
+    let from = sender(store, &message.account_id)?;
+    let raw = smtp::build(&smtp::Mail {
+        from: &from,
+        to: &message.to,
+        cc: &message.cc,
+        bcc: &message.bcc,
+        subject: &message.subject,
+        text: &message.text,
+        html: &message.html,
+        threading: None,
+        attachments: &message.attachments,
+        message_id: key,
+        draft: role == FolderRole::Drafts,
+    })?
+    .formatted();
+    let folder = store
+        .folder_by_role(&message.account_id, role)?
+        .ok_or_else(|| Error::not_found("This mailbox has no such folder."))?;
+    let flags = MessageFlags { seen: true, draft: role == FolderRole::Drafts, ..Default::default() };
+    // A uid of its own per save: the time in milliseconds, which only a sync would ever reuse.
+    let uid = (now_millis() % i64::from(u32::MAX)) as u32;
+    store.insert_message(
+        &message.account_id,
+        &folder.id,
+        uid,
+        flags,
+        raw.len() as u64,
+        Some(mime::now()),
+        &mime::parse(&raw),
+    )?;
+    Ok(folder.id)
+}
+
+/// Saves the composer's text into Drafts in place of the draft's earlier version.
+pub fn save_draft(store: &Store, message: &OutgoingMessage) -> uwumail_core::Result<SavedDraft> {
+    let key = match message.draft_key.as_deref() {
+        Some(key) if smtp::is_draft_key(key) => key.to_string(),
+        Some(_) => return Err(Error::invalid("This draft can't be saved.")),
+        None => smtp::new_message_id(&sender(store, &message.account_id)?.email),
+    };
+    delete_draft(store, &message.account_id, &key)?;
+    let folder = file(store, message, FolderRole::Drafts, Some(&key))?;
+    let message_id = store.ids_by_header_id(&folder, &key)?.pop();
+    Ok(SavedDraft { draft_key: key, saved_at: mime::iso8601(mime::now()), message_id })
+}
+
+/// Removes every saved version of a draft.
+pub fn delete_draft(store: &Store, account_id: &str, key: &str) -> uwumail_core::Result<()> {
+    if let Some(folder) = store.folder_by_role(account_id, FolderRole::Drafts)? {
+        store.delete_messages(&store.ids_by_header_id(&folder.id, key)?)?;
+    }
+    Ok(())
+}
+
+/// "Sends": files the mail in Sent and removes its draft.
+pub fn send(store: &Store, message: &OutgoingMessage) -> uwumail_core::Result<()> {
+    file(store, message, FolderRole::Sent, None)?;
+    if let Some(key) = &message.draft_key {
+        delete_draft(store, &message.account_id, key)?;
+    }
+    Ok(())
+}
+
+/// Puts the mail in the outbox for `send_at` (Unix milliseconds) and removes its draft.
+pub fn send_later(store: &Store, message: &OutgoingMessage, send_at: i64) -> uwumail_core::Result<()> {
+    send_later::check_time(send_at, now_millis(), send_later::LOCAL_MAX_DELAY_SECS)?;
+    let json = serde_json::to_string(message).map_err(|e| Error::internal(e.to_string()))?;
+    store.insert_later_outbox(&uuid::Uuid::new_v4().to_string(), &message.account_id, &json, send_at, 0)?;
+    if let Some(key) = &message.draft_key {
+        delete_draft(store, &message.account_id, key)?;
+    }
+    Ok(())
+}
+
+pub fn now_millis() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }
 
 /// What the demo model summarizes every mail with: true of every demo mail, and marked as a demo.

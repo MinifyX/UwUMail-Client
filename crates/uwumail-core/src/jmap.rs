@@ -42,6 +42,9 @@ pub const SHIPMENTS: &str = "urn:uwumail:jmap:shipments";
 /// A UwUMail server that reads feeds for the login's own account (`NewsSource/*`, `NewsItem/*`,
 /// UwUMail-Server docs/news.md).
 pub const NEWS: &str = "urn:uwumail:jmap:news";
+/// A UwUMail server that reads payments, invoices and refunds from the mail of the login's own
+/// account (`Receipt/*`, UwUMail-Server docs/jmap-receipts.md).
+pub const RECEIPTS: &str = "urn:uwumail:jmap:receipts";
 /// A UwUMail server that keeps notes, relationships and plans per contact for the login's own
 /// account (`ContactEntry/*`, private `uwu*` card properties; UwUMail-Server docs/plans/prm.md).
 pub const PRM: &str = "urn:uwumail:jmap:prm";
@@ -184,6 +187,9 @@ pub struct Session {
     /// The carriers the server asks itself for the own account's parcels (`lookupCarriers` of
     /// `SHIPMENTS`); empty while the lookup is off or on older servers.
     pub lookup_carriers: Vec<String>,
+    /// The server keeps the receipts of the own account (`RECEIPTS` in its
+    /// `accountCapabilities`); they come and go with the parcel switch.
+    pub receipts: Option<crate::jmap_receipts::ReceiptsSession>,
     /// The server reads feeds for the own account (`NEWS` in its `accountCapabilities`, only
     /// while the admin has News on).
     pub news: bool,
@@ -416,6 +422,14 @@ impl Session {
             .filter_map(|carrier| carrier.as_str().filter(|c| c.len() <= 40).map(String::from))
             .take(20)
             .collect();
+        let receipts = (capabilities.contains_key(RECEIPTS)
+            && document
+                .get("accounts")
+                .and_then(|accounts| accounts.get(&account_id))
+                .and_then(|account| account.get("accountCapabilities"))
+                .and_then(Value::as_object)
+                .is_some_and(|own| own.contains_key(RECEIPTS)))
+        .then(|| crate::jmap_receipts::ReceiptsSession::parse(&own_capability(RECEIPTS).unwrap_or_default()));
         let principals = own_capability(PRINCIPALS);
         let own_principal_id = principals
             .as_ref()
@@ -470,6 +484,7 @@ impl Session {
             shipments,
             shipments_offered,
             lookup_carriers,
+            receipts,
             news,
             prm,
             prm_calendars,
@@ -526,6 +541,7 @@ impl Session {
             shipments: false,
             shipments_offered: false,
             lookup_carriers: Vec::new(),
+            receipts: None,
             news: false,
             prm: false,
             prm_calendars: false,
@@ -596,10 +612,22 @@ fn fill(template: &str, values: &[(&str, &str)]) -> String {
 }
 
 /// The filled-in `pictureUrl` with the lookup's options appended, like the webmail asks.
-fn picture_target(template: &str, account_id: &str, email: &str, local: bool, logo_only: bool) -> String {
+/// `message` is the JMAP id of the mail the sender is shown for (`message=`): the server then gives
+/// a company's logo only as far as that mail authenticated (UwUMail-Server docs/sender-logos.md).
+fn picture_target(
+    template: &str,
+    account_id: &str,
+    email: &str,
+    local: bool,
+    logo_only: bool,
+    message: Option<&str>,
+) -> String {
     let mut target = fill(template, &[("accountId", account_id), ("email", email)]);
-    let extra: Vec<&str> =
-        [logo_only.then_some("source=logo"), local.then_some("local=1")].into_iter().flatten().collect();
+    let message = message.map(|id| fill("message={id}", &[("id", id)]));
+    let extra: Vec<&str> = [logo_only.then_some("source=logo"), local.then_some("local=1"), message.as_deref()]
+        .into_iter()
+        .flatten()
+        .collect();
     if !extra.is_empty() {
         target.push(if target.contains('?') { '&' } else { '?' });
         target.push_str(&extra.join("&"));
@@ -838,6 +866,9 @@ impl Client {
         if self.session.news {
             using.push(NEWS);
         }
+        if self.session.receipts.is_some() {
+            using.push(RECEIPTS);
+        }
         if self.session.prm {
             using.push(PRM);
         }
@@ -1043,18 +1074,21 @@ impl Client {
     /// The picture the server has for an address (`pictureUrl`): a person's photo (a contact's, or
     /// their own profile picture), a company's logo or a website icon, with its bytes. `local` takes
     /// only what the server has without asking another server (`local=1`); `logo_only` skips
-    /// people's pictures (`source=logo`). `Ok(None)` when the server has none; an error when it
-    /// could not be asked.
+    /// people's pictures (`source=logo`). `message`, the JMAP id of the mail the sender is shown
+    /// for, lets a company's logo show only as far as that mail authenticated (BIMI with DMARC, the
+    /// website icon with an aligned DKIM signature). `Ok(None)` when the server has none; an error
+    /// when it could not be asked.
     pub async fn sender_picture(
         &self,
         email: &str,
         local: bool,
         logo_only: bool,
+        message: Option<&str>,
     ) -> Result<Option<(crate::pictures::PictureKind, Vec<u8>)>> {
         let Some(template) = &self.session.picture_url else {
             return Err(Error::not_supported("No sender pictures here."));
         };
-        let target = picture_target(template, &self.session.home_account_id, email, local, logo_only);
+        let target = picture_target(template, &self.session.home_account_id, email, local, logo_only, message);
         let Some((headers, bytes)) = self.get_from_server(&target).await? else { return Ok(None) };
         let kind = crate::pictures::PictureKind::from_header(
             headers.get("x-picture-kind").and_then(|kind| kind.to_str().ok()),
@@ -1602,16 +1636,27 @@ mod tests {
     fn asks_for_pictures_per_address_with_the_lookups_options() {
         let template = "https://mail.example.com/jmap/picture/{accountId}?email={email}";
         assert_eq!(
-            picture_target(template, "a1", "Kai+x@example.com", false, false),
+            picture_target(template, "a1", "Kai+x@example.com", false, false, None),
             "https://mail.example.com/jmap/picture/a1?email=Kai%2Bx%40example.com"
         );
         assert_eq!(
-            picture_target(template, "a1", "kai@example.com", true, true),
+            picture_target(template, "a1", "kai@example.com", true, true, None),
             "https://mail.example.com/jmap/picture/a1?email=kai%40example.com&source=logo&local=1"
         );
         assert_eq!(
-            picture_target("https://mail.example.com/p/{accountId}/{email}", "a1", "kai@example.com", true, false),
+            picture_target(
+                "https://mail.example.com/p/{accountId}/{email}",
+                "a1",
+                "kai@example.com",
+                true,
+                false,
+                None
+            ),
             "https://mail.example.com/p/a1/kai%40example.com?local=1"
+        );
+        assert_eq!(
+            picture_target(template, "a1", "news@shop.example", false, false, Some("e42")),
+            "https://mail.example.com/jmap/picture/a1?email=news%40shop.example&message=e42"
         );
     }
 

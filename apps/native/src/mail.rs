@@ -309,7 +309,7 @@ pub fn day_group(iso: &str, now: DateTime<Local>) -> DayGroup {
 
 const WEEKDAYS: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const WEEKDAYS_LONG: [&str; 7] = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-const MONTHS: [&str; 12] = [
+pub(crate) const MONTHS: [&str; 12] = [
     "Januar",
     "Februar",
     "März",
@@ -840,6 +840,18 @@ impl Mailbox {
             .and_then(|header| (self.raw)(header))
             .ok_or_else(|| Error::not_found("Der Anhang ist hier nicht verfügbar."))?;
         self.attachments.store_from_raw(&message_id, index, &raw)
+    }
+
+    /// A mail's files as attachments of a new one (forwarding it), from its raw message.
+    pub fn forward_files(&self, message_id: &str) -> Result<Vec<uwumail_core::model::OutgoingAttachment>> {
+        let raw = self
+            .store
+            .locations(&[message_id.to_string()])?
+            .pop()
+            .and_then(|location| location.message_id)
+            .and_then(|header| (self.raw)(&header))
+            .ok_or_else(|| Error::not_found("Die Anhänge sind hier nicht verfügbar."))?;
+        Ok(uwumail_core::mime::forward_attachments(&raw))
     }
 }
 

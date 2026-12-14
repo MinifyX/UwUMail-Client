@@ -2,6 +2,7 @@
 // before mail first goes to a provider, and the assistant's page. The words follow the Tauri app's
 // (assist.summary.*, assist.consent.*). Everything it shows comes from assist.rs.
 
+import { ProviderRow, LocalOffer, ProviderEditorView, ProviderList } from "providers.slint";
 import {
     Tokens, Type, Metrics, Icons, Icon, Spinner, Button, ButtonKind, ButtonSize, IconButton, Dialog,
     DialogSize, Tag, TagTone, EmptyState,
@@ -39,6 +40,12 @@ export struct AssistFeatureRow {
 export struct AssistScopeView {
     title: string,
     rows: [AssistFeatureRow],
+    providers: [ProviderRow],
+    offers: [LocalOffer],
+    // "" when own providers may be added here, else why not.
+    no-add: string,
+    // What the last change or test here came to.
+    message: string,
 }
 
 // A summary of the conversation or of one mail, above it: it fills while the model writes, can be
@@ -255,6 +262,17 @@ export component AssistPage inherits Rectangle {
     in property <string> usage;
     in property <bool> loaded;
     in property <image> nyu;
+    in property <ProviderEditorView> editor;
+    in property <bool> busy;
+    callback provider-add(int);
+    callback provider-edit(int, int);
+    callback provider-delete(int, int);
+    callback provider-test(int, int);
+    callback offer-add(int, int, int);
+    callback kind-picked(int, string);
+    callback provider-save(string, string, string, string, string, bool);
+    callback provider-cancel();
+    callback key-link();
 
     background: Tokens.surface;
     border-radius: Tokens.radius-card;
@@ -284,12 +302,12 @@ export component AssistPage inherits Rectangle {
                 color: Tokens.ink;
             }
             Text {
-                text: "Der KI-Assistent fasst Mails und Unterhaltungen zusammen. Öffne eine Mail und wähle oben im Lesebereich den Assistenten. Ohne deinen Klick geht keine Mail an ein Modell.";
+                text: "Der KI-Assistent fasst Mails und Unterhaltungen zusammen, prüft auf Spam, schlägt Labels vor und findet Termine. Öffne eine Mail und wähle oben im Lesebereich den Assistenten. Ohne deinen Klick geht keine Mail an ein Modell.";
                 wrap: word-wrap;
                 font-size: Type.body;
                 color: Tokens.muted;
             }
-            for scope in scopes: Rectangle {
+            for scope[index] in scopes: Rectangle {
                 border-radius: Tokens.radius-card;
                 border-width: 1px;
                 border-color: Tokens.hairline;
@@ -322,6 +340,28 @@ export component AssistPage inherits Rectangle {
                             text: row.by;
                             tone: row.on ? TagTone.accent : TagTone.neutral;
                         }
+                    }
+                    Rectangle {
+                        height: 1px;
+                        background: Tokens.hairline;
+                    }
+                    ProviderList {
+                        scope: index;
+                        providers: scope.providers;
+                        offers: scope.offers;
+                        no-add: scope.no-add;
+                        message: scope.message;
+                        busy: root.busy;
+                        editor: root.editor;
+                        add => { root.provider-add(index); }
+                        edit(i) => { root.provider-edit(index, i); }
+                        delete(i) => { root.provider-delete(index, i); }
+                        test(i) => { root.provider-test(index, i); }
+                        offer-add(i, model) => { root.offer-add(index, i, model); }
+                        kind-picked(i, name) => { root.kind-picked(i, name); }
+                        save(a, b, c, d, e, f) => { root.provider-save(a, b, c, d, e, f); }
+                        cancel => { root.provider-cancel(); }
+                        key-link => { root.key-link(); }
                     }
                 }
             }

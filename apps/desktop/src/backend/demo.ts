@@ -22,6 +22,7 @@ import { buildFolders, buildMessages, DEMO_ACCOUNTS, DEMO_IMAGE_TEXT, welcomeMes
 import { DEMO_PROFILE_PICTURES, DEMO_REMOTE_PICTURES, demoSenderPicture } from "./demo-pictures";
 import { demoRulesScript, demoValidateSieve } from "./demo-rules";
 import { DemoNews, demoNewsPicture } from "./demo-news";
+import { DEMO_GRACE_DAYS, DemoReceipts } from "./demo-receipts";
 import { demoShipments } from "./demo-shipments";
 import { demoReportOverview, isReportMail } from "./demo-reports";
 import type {
@@ -48,6 +49,10 @@ import type {
   ShipmentRefusal,
   ShipmentEvent,
   ShipmentStatus,
+  ReceiptDocument,
+  ReceiptExportInput,
+  ReceiptFilter,
+  ReceiptPatch,
   NewsInvocation,
   BackupEmail,
   BackupFilter,
@@ -150,6 +155,14 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Like the engine: conversations the trash lists hold only their trashed messages. */
 const TRASHED_THREAD = "trash:";
+
+/** Stands in for the native save dialog: the browser downloads it. */
+function downloadLink(url: string, name: string) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+}
 
 function lang(): "de" | "en" {
   return navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
@@ -1141,6 +1154,70 @@ export class DemoBackend implements Backend {
 
   private shipmentList: Shipment[] = demoShipments(this.serverAccount);
 
+  /** The UwUMail mailbox's receipts; one of them is the Pixel Parts mail's. */
+  private receiptStore = new DemoReceipts(
+    lang(),
+    this.serverAccount,
+    this.messages.find((m) => m.from.email === "orders@pixelparts.example")?.id ?? null,
+    () => {
+      this.emit({ type: "receipts:changed" });
+      // The parcels list their receipts.
+      this.emit({ type: "shipments:changed" });
+    },
+  );
+
+  /** Like the server: receipts only while the mailbox's parcels are on (they stay when off). */
+  private receiptsOn = () =>
+    this.accounts.some((account) => account.id === this.serverAccount) && this.shipmentsOn(this.serverAccount);
+
+  private receiptsOf(accountId: string) {
+    this.serverOnly(accountId);
+    if (!this.receiptsOn()) throw new BackendError("not_supported", "Receipts are off.");
+    return this.receiptStore;
+  }
+
+  async receiptAccounts() {
+    await wait(40);
+    if (!this.receiptsOn()) return [];
+    return [
+      {
+        accountId: this.serverAccount,
+        graceDays: DEMO_GRACE_DAYS,
+        retentionYears: 10,
+        exportFormats: ["csv" as const, "zip" as const],
+      },
+    ];
+  }
+
+  async receipts(filter: ReceiptFilter, accountId?: string) {
+    await wait(120);
+    if (!this.receiptsOn() || (accountId && accountId !== this.serverAccount)) return { receipts: [], complete: true };
+    return { receipts: this.receiptStore.list(filter), complete: true };
+  }
+
+  async updateReceipt(accountId: string, id: string, patch: ReceiptPatch) {
+    await wait(100);
+    this.receiptsOf(accountId).update(id, patch);
+  }
+
+  async deleteReceipt(accountId: string, id: string) {
+    await wait(150);
+    return this.receiptsOf(accountId).destroy(id);
+  }
+
+  async saveReceiptDocument(accountId: string, document: ReceiptDocument) {
+    await wait(60);
+    downloadLink(this.receiptsOf(accountId).documentUrl(document), document.name);
+    return true;
+  }
+
+  async exportReceipts(accountId: string, input: ReceiptExportInput) {
+    await wait(500);
+    const file = this.receiptsOf(accountId).export(input);
+    downloadLink(file.url, file.name);
+    return true;
+  }
+
   /** The demo's UwUMail server has News; its newsletter item is one of the demo's own newsletters. */
   private news = (() => {
     const letter =
@@ -1352,6 +1429,11 @@ export class DemoBackend implements Backend {
     await wait(60);
     return this.shipmentList
       .filter((shipment) => shipment.hidden === hidden)
+      .map((shipment) =>
+        shipment.accountId === this.serverAccount && this.receiptsOn()
+          ? { ...shipment, receipts: this.receiptStore.forShipment(shipment.id) }
+          : shipment,
+      )
       .sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated));
   }
 

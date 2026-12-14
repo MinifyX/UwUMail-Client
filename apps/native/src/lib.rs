@@ -13,6 +13,8 @@
 //! the calendar, `UWUMAIL_CALENDAR_VIEW=1` there in the week, `UWUMAIL_CALENDAR_OPEN=<title|neu>`
 //! opens the editor; `UWUMAIL_NATIVE_DATA=<the app's data folder>`: calendars from the accounts,
 //! see `engine`), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
+//! `UWUMAIL_NATIVE_COMPOSE=0…3` opens the composer (new, reply, reply all, forward of the first
+//! mail; with `UWUMAIL_NATIVE_DATA` it saves and sends through the engine),
 //! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second (`UWUMAIL_SHOT_WAIT` ms)
 //! and quits. Theme, motion and form factor: see `look`.
 //!
@@ -38,7 +40,9 @@ fn android_main(app: slint::android::AndroidApp) {
 mod assist;
 mod body;
 mod calendar;
+mod composer;
 mod demo;
+mod editor;
 /// The engine of uwumail-core for what needs the servers (calendars, invitations, sending).
 pub mod engine;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -47,7 +51,13 @@ pub mod gallery;
 pub mod invitation;
 pub mod look;
 pub mod mail;
+mod outbox;
 pub mod reader;
+pub mod scheduled;
+pub mod templates;
+/// Windows: tray, one instance, `mailto:`, `--autostart`, toasts and updates.
+#[cfg(windows)]
+pub mod winshell;
 pub mod wakeups;
 
 use std::cell::RefCell;
@@ -117,6 +127,9 @@ struct App {
 /// Starts the app and runs it until its window closes (on a phone: for as long as the app lives).
 pub fn run() -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
+    // Another UwUMail took this start's arguments, or a waiting update's setup takes over.
+    #[cfg(windows)]
+    let Some(start) = winshell::before_start() else { return Ok(()) };
     let online = engine::Online::from_env()?;
     let (dir, store, data_dir) = open_store(online.as_deref())?;
     // The assistant's engine: the online one, or one of its own over the demo's database, on a
@@ -196,6 +209,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let toast = Rc::new(slint::Timer::default());
     let ctx = Ctx { ui: ui.as_weak(), app: app.clone(), body: body.clone(), toast: toast.clone() };
     wire(&ui, &ctx);
+    // Writing: the composer, with its own web view as the editor (see composer.rs). Drafts and mail
+    // go to the engine when there is one, else to the store.
+    let writer = composer::Composer::new(&ui, app.clone(), online.clone());
 
     body.on_link({
         let ctx = ctx.clone();
@@ -203,6 +219,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     });
     if let Some(online) = &online {
         follow_engine(&ctx, online.engine.subscribe());
+        scheduled::attach(&ui, online.clone());
+        let writer = writer.clone();
+        scheduled::set_editor(&ui, move |message| writer.edit(message));
     }
 
     // Snoozed mail comes back when it is due; the list and the counts follow the store.
@@ -220,6 +239,13 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         let index = which.parse::<i32>().unwrap_or(1).max(1) - 1;
         ui.set_current_thread(index);
         ui.invoke_thread_activated(index);
+    }
+    if let Some(mode) = std::env::var("UWUMAIL_NATIVE_COMPOSE").ok().and_then(|m| m.parse().ok()) {
+        if mode > 0 {
+            ui.set_current_thread(0);
+            ui.invoke_thread_activated(0);
+        }
+        ui.invoke_compose(mode);
     }
     let weak = ui.as_weak();
     slint::Timer::single_shot(Duration::ZERO, move || {
@@ -240,9 +266,34 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             let _ = slint::quit_event_loop();
         });
     }
+    #[cfg(windows)]
+    {
+        let _shell = winshell::attach(&ui, online.clone(), shell_hooks(&ctx));
+        if let Some(draft) = start.mailto {
+            ctx.mailto(draft);
+        }
+        // Started with Windows: only the tray icon, until someone asks for the window.
+        if !start.autostart {
+            ui.show()?;
+        }
+        // Runs on while the window is hidden in the tray, until "Quit UwUMail".
+        slint::run_event_loop_until_quit()?;
+    }
+    #[cfg(not(windows))]
     ui.run()?;
     drop(ticker);
     Ok(())
+}
+
+/// What the tray, a second start and the updater ask of the window (Windows).
+#[cfg(windows)]
+fn shell_hooks(ctx: &Ctx) -> winshell::Hooks {
+    let (sync, say, mailto) = (ctx.clone(), ctx.clone(), ctx.clone());
+    winshell::Hooks {
+        sync: Box::new(move || sync.refresh(true)),
+        say: Box::new(move |text| say.show_toast(text, "", false)),
+        mailto: Box::new(move |draft| mailto.mailto(draft)),
+    }
 }
 
 /// What the window's callbacks share.
@@ -535,6 +586,8 @@ impl Ctx {
                     Some(app.mailbox.set_flagged(&threads, !all))
                 }
                 "spam" => Some(app.mailbox.mark_spam(&threads, !in_junk)),
+                // "Kein Spam" on the spam check's card: back to the inbox, or the filter learns it.
+                "notspam" => Some(app.mailbox.mark_spam(&threads, false)),
                 "move" | "label" | "snooze" | "more" => None,
                 _ => return,
             }
@@ -731,6 +784,15 @@ impl Ctx {
             }
             Err(err) => self.show_toast(&err.message, "", true),
         }
+    }
+
+    /// A clicked `mailto:` link (Windows). The composer takes it over once it is part of the app;
+    /// until then the window says whom the new mail would be for.
+    #[cfg(windows)]
+    fn mailto(&self, draft: uwumail_core::mailto::MailtoDraft) {
+        let to: Vec<&str> = draft.to.iter().map(|address| address.email.as_str()).collect();
+        let text = if to.is_empty() { "Neue Mail".to_string() } else { format!("Neue Mail an {}", to.join(", ")) };
+        self.show_toast(&text, "", false);
     }
 
     fn show_toast(&self, text: &str, action: &str, error: bool) {
@@ -1509,7 +1571,7 @@ fn open_thread(thread_id: &str, own: &str, messages: &[uwumail_core::model::Mess
 }
 
 /// Opens a web address or a file with what the system has for it.
-fn open_externally(target: &str) -> Result<(), String> {
+pub(crate) fn open_externally(target: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
         use windows_sys::Win32::UI::Shell::ShellExecuteW;
