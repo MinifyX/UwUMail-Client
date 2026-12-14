@@ -3,6 +3,9 @@
 //! comes from `uwumail_core::Engine` (`assist_*`); this module only runs those calls on the
 //! engine's runtime and puts their answers into the window. Like the Tauri app's `SummaryCard`, a
 //! summary can be stopped, asked for again and closed, and a finished one stays for the session.
+//! The checks of one mail (spam check, labels, dates) are in `checks`.
+
+mod checks;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,7 +18,7 @@ use uwumail_core::assist::summary::summary_parts;
 use uwumail_core::assist::{StreamEvent, StreamSink};
 use uwumail_core::{Engine, Error, ErrorCode};
 
-use crate::{AppWindow, AssistFeatureRow, AssistScopeView, ConsentView, SummaryView};
+use crate::{AppWindow, AssistCan, AssistFeatureRow, AssistScopeView, ConsentView, SummaryView};
 
 /// The reader's language for the model's answers; the native app speaks German for now.
 const LANGUAGE: &str = "de";
@@ -68,6 +71,37 @@ impl OpenThread {
     }
 }
 
+/// What the assistant may do for a mailbox, as `assist_features` says.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Can {
+    summarize: bool,
+    spam: bool,
+    labels: bool,
+    events: bool,
+}
+
+impl Can {
+    fn from_features(features: &Value) -> Self {
+        Can {
+            summarize: features["summarize"] == true,
+            spam: features["spamCheck"] == true,
+            labels: features["autoLabels"] == true,
+            events: features["extractEvents"] == true,
+        }
+    }
+
+    fn view(self) -> AssistCan {
+        AssistCan { summarize: self.summarize, spam: self.spam, labels: self.labels, events: self.events }
+    }
+}
+
+/// What to do once the consent question is answered with "Allow".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Then {
+    Summarize(Kind),
+    Check(checks::Check),
+}
+
 /// A finished summary, kept for the session so opening the mail again costs nothing.
 #[derive(Debug, Clone)]
 struct Done {
@@ -86,9 +120,11 @@ struct State {
     /// Summaries asked for: their card shows again when the conversation is opened again.
     shown: HashSet<String>,
     /// The destination the consent question waits for, and what to summarize on "Allow".
-    consent: Option<(Destination, Kind)>,
-    /// Per mailbox whether it can summarize, as last asked (no flicker while asking again).
-    can: HashMap<String, bool>,
+    consent: Option<(Destination, Then)>,
+    /// Per mailbox what the assistant can do, as last asked (no flicker while asking again).
+    can: HashMap<String, Can>,
+    /// The check of a mail on screen and the answers kept for the session.
+    checks: checks::Checks,
 }
 
 #[derive(Clone)]
@@ -100,6 +136,8 @@ struct Inner {
     ui: Weak<AppWindow>,
     /// Counts summaries started; an answer for an older one is dropped.
     run: AtomicU64,
+    /// The same for the checks of a mail.
+    check_run: AtomicU64,
     state: Mutex<State>,
     /// Mailbox names, for the assistant's page.
     names: HashMap<String, String>,
@@ -153,6 +191,7 @@ impl Assist {
             runtime,
             ui: ui.as_weak(),
             run: AtomicU64::new(0),
+            check_run: AtomicU64::new(0),
             state: Mutex::new(State::default()),
             names,
         }))
@@ -160,8 +199,6 @@ impl Assist {
 
     /// Wires the window's callbacks to this assistant.
     pub fn connect(&self, ui: &AppWindow) {
-        let this = self.clone();
-        ui.on_summarize(move |index| this.summarize(Kind::from_index(index)));
         let this = self.clone();
         ui.on_summary_stop(move || this.stop());
         let this = self.clone();
@@ -177,17 +214,19 @@ impl Assist {
         ui.on_consent_answered(move |allow| this.answer_consent(allow));
         let this = self.clone();
         ui.on_assist_page(move || this.load_page());
+        self.connect_checks(ui);
     }
 
     /// A conversation was opened in the reader: what the assistant can do for it, and its
     /// summary when one was asked for before.
     pub fn open(&self, ui: &AppWindow, thread: OpenThread) {
         self.cancel();
+        self.close_check(ui);
         let card = {
             let mut state = self.0.state.lock().unwrap();
             state.open = Some(thread.clone());
             state.kind = None;
-            ui.set_assist_ready(state.can.get(&thread.account_id).copied().unwrap_or(false));
+            ui.set_assist_can(state.can.get(&thread.account_id).copied().unwrap_or_default().view());
             // The conversation's summary first, then the one of its mail.
             [Kind::Thread, Kind::Mail].into_iter().find_map(|kind| {
                 let key = thread.key(kind);
@@ -205,8 +244,10 @@ impl Assist {
         // Asked again every time: a provider may have been set up or taken away meanwhile.
         let (engine, weak, inner) = (self.0.engine.clone(), self.0.ui.clone(), Arc::downgrade(&self.0));
         self.0.runtime.spawn(async move {
-            let can = matches!(engine.assist_features(&thread.account_id).await, Ok(Some(features))
-                if features["summarize"] == true);
+            let can = match engine.assist_features(&thread.account_id).await {
+                Ok(Some(features)) => Can::from_features(&features),
+                _ => Can::default(),
+            };
             let Some(inner) = inner.upgrade() else { return };
             let current = {
                 let mut state = inner.state.lock().unwrap();
@@ -214,7 +255,7 @@ impl Assist {
                 state.open.as_ref() == Some(&thread)
             };
             if current {
-                let _ = weak.upgrade_in_event_loop(move |ui| ui.set_assist_ready(can));
+                let _ = weak.upgrade_in_event_loop(move |ui| ui.set_assist_can(can.view()));
             }
         });
     }
@@ -222,6 +263,7 @@ impl Assist {
     /// Nothing is open in the reader any more.
     pub fn close_thread(&self, ui: &AppWindow) {
         self.cancel();
+        self.close_check(ui);
         self.0.state.lock().unwrap().open = None;
         ui.set_summary(Card::default().view());
     }
@@ -282,8 +324,8 @@ impl Assist {
                 Err(error) => {
                     let so_far = text.lock().unwrap().clone();
                     if let Some(destination) = error.assist.as_ref().and_then(|failure| failure.consent.clone()) {
-                        this.0.state.lock().unwrap().consent = Some((destination.clone(), kind));
-                        this.ask_consent(&destination);
+                        this.0.state.lock().unwrap().consent = Some((destination.clone(), Then::Summarize(kind)));
+                        this.ask_consent(&destination, "Zusammenfassungen");
                     }
                     let failed = Card { state: 2, message: error_text(&error), ..working }.with_text(&so_far);
                     this.show(run, failed);
@@ -338,8 +380,8 @@ impl Assist {
     }
 
     /// Asks before mail first goes to `destination` (App Review 5.1.2(i)), with the Tauri app's words.
-    fn ask_consent(&self, destination: &Destination) {
-        let consent = consent_texts(destination);
+    fn ask_consent(&self, destination: &Destination, purpose: &str) {
+        let consent = consent_texts(destination, purpose);
         let _ = self.0.ui.upgrade_in_event_loop(move |ui| {
             ui.set_consent(ConsentView {
                 title: consent.title.into(),
@@ -354,9 +396,9 @@ impl Assist {
         });
     }
 
-    /// "Allow" keeps the consent and summarizes again; "Not now" leaves the card's refusal.
+    /// "Allow" keeps the consent and asks again; "Not now" leaves the card's refusal.
     fn answer_consent(&self, allow: bool) {
-        let Some((destination, kind)) = self.0.state.lock().unwrap().consent.take() else { return };
+        let Some((destination, then)) = self.0.state.lock().unwrap().consent.take() else { return };
         if !allow {
             return;
         }
@@ -364,9 +406,11 @@ impl Assist {
         self.0.runtime.spawn(async move {
             let granted = this.0.engine.assist_grant_consent(&destination.destination, &destination.host).await;
             let ui = this.0.ui.clone();
-            let _ = ui.upgrade_in_event_loop(move |_| match granted {
-                Ok(()) => this.summarize(kind),
-                Err(error) => {
+            let _ = ui.upgrade_in_event_loop(move |ui| match (granted, then) {
+                (Ok(()), Then::Summarize(kind)) => this.summarize(kind),
+                (Ok(()), Then::Check(check)) => this.check(&ui, check),
+                (Err(error), Then::Check(check)) => this.check_failed(check, &error),
+                (Err(error), Then::Summarize(_)) => {
                     let run = this.0.run.load(Ordering::SeqCst);
                     let failed = Card { shown: true, state: 2, message: error_text(&error), ..Card::default() };
                     this.show(run, failed);
@@ -532,7 +576,8 @@ pub fn error_text(error: &Error) -> String {
     }
 }
 
-/// The consent question's texts for a summary (the Tauri app's `AiConsentQuestion`).
+/// The consent question's texts (the Tauri app's `AiConsentQuestion`); `purpose` names what the
+/// mail is sent for ("Zusammenfassungen", "Spam-Check", …).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsentTexts {
     pub title: String,
@@ -542,7 +587,7 @@ pub struct ConsentTexts {
     pub terms: String,
 }
 
-pub fn consent_texts(destination: &Destination) -> ConsentTexts {
+pub fn consent_texts(destination: &Destination, purpose: &str) -> ConsentTexts {
     let (name, host) = (&destination.name, &destination.host);
     let server = destination.kind == SERVER_KIND;
     ConsentTexts {
@@ -561,7 +606,7 @@ pub fn consent_texts(destination: &Destination) -> ConsentTexts {
             "Der Betreff".into(),
             "Der Text der Mail".into(),
         ],
-        purpose: "Nur dafür genutzt, worum du bittest: Zusammenfassungen.".into(),
+        purpose: format!("Nur dafür genutzt, worum du bittest: {purpose}."),
         terms: if server {
             "Für das Gesendete gelten die Datenschutzbedingungen dieses Servers und seines KI-Anbieters. Du kannst das jederzeit in den Einstellungen widerrufen.".into()
         } else {
@@ -599,10 +644,11 @@ mod tests {
         assert!(error_text(&Error::consent_required(consent.clone())).starts_with("Nichts wurde gesendet"));
         assert!(error_text(&Error::connection("down")).contains("nicht erreichbar"));
         assert_eq!(error_text(&Error::invalid("?")), "Beim Assistenten ist etwas schiefgegangen.");
-        let texts = consent_texts(&consent);
+        let texts = consent_texts(&consent, "Spam-Check");
+        assert_eq!(texts.purpose, "Nur dafür genutzt, worum du bittest: Spam-Check.");
         assert_eq!(texts.title, "Diese Mail an OpenAI senden?");
         assert!(texts.intro.contains("OpenAI (api.openai.com)"));
-        let server = consent_texts(&Destination { kind: SERVER_KIND.into(), ..consent });
+        let server = consent_texts(&Destination { kind: SERVER_KIND.into(), ..consent }, "Termine");
         assert!(server.intro.contains("UwUMail-Server"));
     }
 

@@ -61,7 +61,8 @@ fn inbox_mail(account: &str, email: &str, i: u32) -> (String, Option<String>) {
     }
     let html = format!(
         "<html><body><h2>Hallo Mini,</h2><p>das ist Mail Nummer {i} von {name}. \
-         Umlaute: äöüß, Emoji: 🐱.</p><p><a href=\"https://example.com/\">Ein Link</a></p>\
+         Umlaute: äöüß, Emoji: 🐱.</p><p>Hast du am Freitag, 15. Januar 2027, um 15:00 Uhr Zeit \
+         für einen Kaffee im Café Lindenblatt?</p><p><a href=\"https://example.com/\">Ein Link</a></p>\
          <img src=\"https://example.com/pixel-{i}.png\" alt=\"Zählpixel\">\
          <script>document.body.innerHTML = 'script ran';</script>\
          <table border=1><tr><td>Tabelle</td><td>mit Zellen</td></tr></table></body></html>"
@@ -179,14 +180,69 @@ pub fn seed(store: &Store, count: u32, now: i64) -> uwumail_core::Result<()> {
     Ok(())
 }
 
-/// What the demo model answers every request with: true of every demo mail, and marked as a demo.
-pub const DEMO_SUMMARY: &str = "Eine Demo-Mail mit einem Gruß, einem Link, einem Bild und einer kleinen Tabelle.\n\
+/// What the demo model summarizes every mail with: true of every demo mail, and marked as a demo.
+pub const DEMO_SUMMARY: &str = "Eine Demo-Mail mit einem Gruß, einer Frage nach einem Kaffee, einem Link, einem Bild und \
+einer kleinen Tabelle.\n\
+- Gefragt wird, ob Freitag, der 15. Januar, um 15 Uhr passt\n\
 - Das Skript in der Mail lief nicht\n\
-- Das Bild aus dem Netz wurde nicht geladen\n\
-- Eine Antwort ist nicht nötig";
+- Das Bild aus dem Netz wurde nicht geladen";
+
+/// The label the demo model proposes, and finds fitting once it exists.
+pub const DEMO_LABEL: &str = "Verabredungen";
+
+/// The demo model's answer to a request: the summary, or for the structured asks (spam check,
+/// labels, dates) JSON in the asked shape that is true of every demo mail.
+fn demo_answer(body: &serde_json::Value) -> String {
+    use serde_json::json;
+    let schema = &body["response_format"]["json_schema"];
+    let properties = &schema["schema"]["properties"];
+    if schema["name"] == "calendar_events" {
+        return json!({ "events": [{
+            "title": "Kaffee im Café Lindenblatt",
+            "start": "2027-01-15T15:00:00",
+            "end": "2027-01-15T16:00:00",
+            "allDay": false,
+            "location": "Café Lindenblatt",
+            "confidence": 0.9,
+            "quote": "am Freitag, 15. Januar 2027, um 15:00 Uhr",
+        }] })
+        .to_string();
+    }
+    if schema["name"] == "spam_check" {
+        return json!({ "verdict": "legitimate", "confidence": 0.82,
+                       "reasons": ["Eine persönliche Frage nach einem Treffen, ohne Druck und ohne Geldforderung."] })
+        .to_string();
+    }
+    if properties.get("labels").is_some() || properties.get("newLabels").is_some() {
+        let names: Vec<&str> = properties["labels"]["items"]["properties"]["name"]["enum"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|name| name.as_str())
+            .collect();
+        let labels: Vec<serde_json::Value> = names
+            .iter()
+            .map(|name| {
+                if name.eq_ignore_ascii_case(DEMO_LABEL) {
+                    json!({ "name": name, "fits": "yes", "reason": "Die Mail fragt nach einem Kaffee am 15. Januar." })
+                } else {
+                    json!({ "name": name, "fits": "no", "reason": "Darum geht es in dieser Mail nicht." })
+                }
+            })
+            .collect();
+        let new_labels = if names.iter().any(|name| name.eq_ignore_ascii_case(DEMO_LABEL)) {
+            json!([])
+        } else {
+            json!([{ "name": DEMO_LABEL, "description": "Treffen und Verabredungen mit Freunden und Bekannten",
+                     "color": "#7c3aed", "reason": "Die Mail fragt nach einem Treffen, und dafür gibt es noch kein Label." }])
+        };
+        return json!({ "labels": labels, "newLabels": new_labels }).to_string();
+    }
+    DEMO_SUMMARY.to_string()
+}
 
 /// A made-up model on this computer for the demo: an OpenAI-shaped `/v1/chat/completions` (streamed
-/// or not) and `/v1/models`, answering [`DEMO_SUMMARY`] word by word. On 127.0.0.1, so no mail
+/// or not) and `/v1/models`, answering with [`demo_answer`] word by word. On 127.0.0.1, so no mail
 /// leaves the device and the core asks for no consent. Answers the port it listens on.
 pub async fn model_server() -> std::io::Result<u16> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
@@ -243,9 +299,10 @@ async fn answer(mut socket: tokio::net::TcpStream) -> std::io::Result<()> {
         return socket.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
     }
     let usage = serde_json::json!({ "prompt_tokens": 420, "completion_tokens": 48 });
+    let text = demo_answer(&body);
     if body["stream"] != true {
         let json = serde_json::json!({
-            "choices": [{ "message": { "role": "assistant", "content": DEMO_SUMMARY }, "finish_reason": "stop" }],
+            "choices": [{ "message": { "role": "assistant", "content": text }, "finish_reason": "stop" }],
             "usage": usage,
         });
         return reply(&mut socket, "application/json", &json.to_string()).await;
@@ -254,7 +311,7 @@ async fn answer(mut socket: tokio::net::TcpStream) -> std::io::Result<()> {
         .write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n")
         .await?;
     // Word by word, the space or line break that follows a word with it.
-    for piece in DEMO_SUMMARY.split_inclusive([' ', '\n']) {
+    for piece in text.split_inclusive([' ', '\n']) {
         let chunk = serde_json::json!({ "choices": [{ "index": 0, "delta": { "content": piece } }] });
         socket.write_all(format!("data: {chunk}\n\n").as_bytes()).await?;
         tokio::time::sleep(std::time::Duration::from_millis(45)).await;

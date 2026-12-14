@@ -12,6 +12,7 @@ import {
 } from "components/index.slint";
 import { CalendarPage } from "calendar.slint";
 import { SummaryView, ConsentView, AssistScopeView, SummaryCard, ConsentDialog, AssistPage } from "assist.slint";
+import { AssistCan, CheckView, SpamView, LabelsView, EventsView, CheckCard } from "checks.slint";
 import "../fonts/UwUSans.ttf";
 
 export struct SidebarRow {
@@ -466,11 +467,14 @@ component Banner inherits Rectangle {
     }
 }
 
-// ✨ in the reader's toolbar: summarize the conversation or its newest mail (assist.rs).
+// ✨ in the reader's toolbar: summarize the conversation or its newest mail, and check that mail
+// for spam, labels and dates (assist.rs). What the mailbox can't do is there but disabled.
 component AssistButton inherits Rectangle {
     // Mails in the conversation: one gets "Zusammenfassen", more get both kinds.
     in property <int> count;
-    callback summarize(int);
+    in property <AssistCan> can;
+    // 0 summarize the conversation, 1 the mail, 2 spam check, 3 labels, 4 dates.
+    callback action(int);
     // The menu opened or closed: the web view must not cover it.
     callback open-changed(bool);
 
@@ -497,14 +501,19 @@ component AssistButton inherits Rectangle {
         label: "KI-Assistent";
         entries: count > 1 ? [
             { label: "KI-Assistent", heading: true },
-            { label: "Unterhaltung zusammenfassen", icon: Icons.ai },
-            { label: "Neueste Mail zusammenfassen", icon: Icons.mail },
+            { label: "Unterhaltung zusammenfassen", icon: Icons.ai, disabled: !can.summarize },
+            { label: "Neueste Mail zusammenfassen", icon: Icons.mail, disabled: !can.summarize },
+            { label: "Auf Spam prüfen", icon: Icons.shield, disabled: !can.spam },
+            { label: "Neu labeln", icon: Icons.tag, disabled: !can.labels },
+            { label: "Termin suchen", icon: Icons.calendar, disabled: !can.events },
         ] : [
             { label: "KI-Assistent", heading: true },
-            { label: "Zusammenfassen", icon: Icons.ai },
+            { label: "Zusammenfassen", icon: Icons.ai, disabled: !can.summarize },
+            { label: "Auf Spam prüfen", icon: Icons.shield, disabled: !can.spam },
+            { label: "Neu labeln", icon: Icons.tag, disabled: !can.labels },
+            { label: "Termin suchen", icon: Icons.calendar, disabled: !can.events },
         ];
-        // 0 the conversation, 1 one mail.
-        activated(i) => { root.summarize(count > 1 && i == 1 ? 0 : 1); }
+        activated(i) => { root.action(count > 1 ? i - 1 : i); }
     }
 }
 
@@ -514,10 +523,15 @@ component Reader inherits Rectangle {
     in property <bool> show-back;
     in property <bool> compact;
     in property <image> nyu;
-    // The assistant can summarize this mailbox's mail; the conversation's size; its summary.
-    in property <bool> assist;
+    // What the assistant can do for this mailbox; the conversation's size; its summary and the
+    // check of its mail.
+    in property <AssistCan> can;
     in property <int> count;
     in property <SummaryView> summary;
+    in property <CheckView> check;
+    in property <SpamView> spam;
+    in property <LabelsView> labels;
+    in property <EventsView> events;
     out property <bool> menu-open;
     // Room kept free at the bottom (a toast lies there).
     in property <length> reserve-bottom;
@@ -526,10 +540,20 @@ component Reader inherits Rectangle {
     out property <length> body-width: body.width;
     out property <length> body-height: body.height;
     callback back();
-    callback summarize(int);
+    callback assist-action(int);
     callback summary-stop();
     callback summary-again();
     callback summary-close();
+    callback check-again();
+    callback check-close();
+    callback label-toggled(int, bool);
+    callback labels-apply();
+    callback label-create(int);
+    callback event-add(int);
+
+    // How tall the assistant's cards may get before they scroll (from the window's height).
+    in property <length> cards-cap: 320px;
+    property <bool> assist: can.summarize || can.spam || can.labels || can.events;
     callback action(string);
 
     background: Tokens.surface;
@@ -563,7 +587,8 @@ component Reader inherits Rectangle {
             if assist && reading: AssistButton {
                 y: (parent.height - self.height) / 2;
                 count: count;
-                summarize(kind) => { root.summarize(kind); }
+                can: can;
+                action(i) => { root.assist-action(i); }
                 open-changed(open) => { root.menu-open = open; }
             }
             IconButton {
@@ -675,12 +700,33 @@ component Reader inherits Rectangle {
             height: 1px;
             background: Tokens.hairline;
         }
-        if summary.shown && reading: SummaryCard {
-            summary: summary;
-            narrow: show-back;
-            stop => { root.summary-stop(); }
-            again => { root.summary-again(); }
-            close => { root.summary-close(); }
+        // The assistant's cards scroll on their own, so the mail keeps most of the pane.
+        if (summary.shown || check.shown) && reading: Flickable {
+            height: min(cards.preferred-height, root.cards-cap);
+            content-height: cards.preferred-height;
+            cards := VerticalLayout {
+                spacing: Tokens.space-2;
+                if summary.shown: SummaryCard {
+                    summary: summary;
+                    narrow: show-back;
+                    stop => { root.summary-stop(); }
+                    again => { root.summary-again(); }
+                    close => { root.summary-close(); }
+                }
+                if check.shown: CheckCard {
+                    check: check;
+                    spam: spam;
+                    labels: labels;
+                    events: events;
+                    narrow: show-back;
+                    again => { root.check-again(); }
+                    close => { root.check-close(); }
+                    label-toggled(i, on) => { root.label-toggled(i, on); }
+                    labels-apply => { root.labels-apply(); }
+                    label-create(i) => { root.label-create(i); }
+                    event-add(i) => { root.event-add(i); }
+                }
+            }
         }
         // Placeholder the web view is laid over.
         body := Rectangle {
@@ -737,9 +783,13 @@ export component AppWindow inherits Window {
     in-out property <bool> covered;
     // The assistant (assist.rs): whether it can summarize the open mail, its summary, the
     // consent question and the assistant's page.
-    in property <bool> assist-ready;
+    in property <AssistCan> assist-can;
     in property <int> thread-count;
     in property <SummaryView> summary;
+    in property <CheckView> check;
+    in property <SpamView> spam-card;
+    in property <LabelsView> labels-card;
+    in property <EventsView> events-card;
     in property <ConsentView> consent;
     in property <[AssistScopeView]> assist-scopes;
     in property <string> assist-usage;
@@ -780,10 +830,16 @@ export component AppWindow inherits Window {
     callback more-threads();
     callback all-threads();
     callback section-changed(int);
-    callback summarize(int);
+    callback assist-action(int);
     callback summary-stop();
     callback summary-again();
     callback summary-close();
+    callback check-again();
+    callback check-close();
+    callback label-toggled(int, bool);
+    callback labels-apply();
+    callback label-create(int);
+    callback event-add(int);
     callback consent-answered(bool);
     // The assistant's page opened: read who answers and the usage again.
     callback assist-page();
@@ -936,13 +992,24 @@ export component AppWindow inherits Window {
                             // About 520 px of reader (from the window, not its own width: that would loop through the layout).
                             compact: phone || root.width < (form == Form.desktop ? 1290px : 970px);
                             nyu: nyu-idle;
-                            assist: assist-ready;
+                            can: assist-can;
+                            cards-cap: root.height * 0.45;
                             count: thread-count;
                             summary: root.summary;
-                            summarize(kind) => { root.summarize(kind); }
+                            check: root.check;
+                            spam: spam-card;
+                            labels: labels-card;
+                            events: events-card;
+                            assist-action(i) => { root.assist-action(i); }
                             summary-stop => { root.summary-stop(); }
                             summary-again => { root.summary-again(); }
                             summary-close => { root.summary-close(); }
+                            check-again => { root.check-again(); }
+                            check-close => { root.check-close(); }
+                            label-toggled(i, on) => { root.label-toggled(i, on); }
+                            labels-apply => { root.labels-apply(); }
+                            label-create(i) => { root.label-create(i); }
+                            event-add(i) => { root.event-add(i); }
                             reserve-bottom: toast-text != "" ? 64px : 0;
                             action(name) => { root.action(name); }
                             back => {

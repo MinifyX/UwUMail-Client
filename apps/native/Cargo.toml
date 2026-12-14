@@ -16,7 +16,7 @@ crate-type = ["rlib", "cdylib"]
 slint = { version = "1.19", default-features = false, features = ["std", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "image-default-formats"] }
 chrono.workspace = true
 percent-encoding.workspace = true
-# The device's time zone for new events (see src/engine.rs).
+# The device's time zone for new events (src/engine.rs, the assistant's dates).
 iana-time-zone = "0.1"
 serde_json.workspace = true
 tempfile.workspace = true

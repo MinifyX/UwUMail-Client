@@ -1412,6 +1412,21 @@ mod tests {
         runtime.block_on(demo_model(&engine)).unwrap();
         let providers = runtime.block_on(engine.assist_providers("device")).unwrap();
         assert_eq!(providers.as_array().unwrap().len(), 1);
+
+        // The checks of a mail: a new label proposed, made and then found fitting; the coffee as a
+        // date, with the words it rests on.
+        let mail = detail.messages[0].id.clone();
+        let labels = runtime.block_on(engine.assist_suggest_labels(&mail, Some("de"), Some(true))).unwrap();
+        assert_eq!(labels["newLabels"][0]["name"], demo::DEMO_LABEL, "{labels}");
+        let input = serde_json::json!({ "name": demo::DEMO_LABEL, "description": "Treffen", "color": "#7c3aed" });
+        runtime.block_on(engine.assist_create_label("device", input, Some("de"))).unwrap();
+        let labels = runtime.block_on(engine.assist_suggest_labels(&mail, Some("de"), Some(true))).unwrap();
+        let fits: Vec<_> = labels["verdicts"].as_array().unwrap().iter().filter(|v| v["fits"] == true).collect();
+        assert_eq!(fits.len(), 1, "{labels}");
+        assert_eq!(fits[0]["name"], demo::DEMO_LABEL);
+        let events = runtime.block_on(engine.assist_extract_events(&mail, false)).unwrap();
+        assert_eq!(events["events"][0]["title"], "Kaffee im Café Lindenblatt", "{events}");
+        assert_eq!(events["events"][0]["start"], "2027-01-15T15:00:00");
     }
 
     #[test]
