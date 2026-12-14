@@ -11,6 +11,7 @@ pub mod birthdays;
 pub mod calendar;
 pub mod categories;
 pub mod cloud;
+pub mod compose;
 pub mod contacts;
 pub mod engine;
 pub mod error;

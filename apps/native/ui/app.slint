@@ -8,6 +8,7 @@ import {
     Tokens, Type, Motion, Ease, Metrics, Icons, Form, NavItem, NavBar, ListView, ListRow, IconButton,
     EmptyState,
 } from "components/index.slint";
+import { Compose, Composer } from "composer.slint";
 import "../fonts/UwUSans.ttf";
 
 export struct SidebarRow {
@@ -81,6 +82,7 @@ component MessageList inherits Rectangle {
     in-out property <int> current: -1;
     callback activated(int);
     callback menu();
+    callback compose();
     // The list is close to its last loaded row (see ListView.near-end).
     callback more();
 
@@ -118,6 +120,13 @@ component MessageList inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.search;
                 label: "Suchen";
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.compose;
+                label: "Neue Nachricht";
+                ink: Tokens.accent-ink;
+                clicked => { root.compose(); }
             }
         }
         // A ListView only instantiates the rows in view: 10 000 mails cost as much as 12.
@@ -170,6 +179,8 @@ component Reader inherits Rectangle {
     out property <length> body-width: body.width;
     out property <length> body-height: body.height;
     callback back();
+    // 1 reply, 2 reply all, 3 forward.
+    callback answer(int);
 
     background: Tokens.surface;
     border-radius: Tokens.radius-card;
@@ -201,6 +212,21 @@ component Reader inherits Rectangle {
                 icon: Icons.reply;
                 label: "Antworten";
                 enabled: reading;
+                clicked => { root.answer(1); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.reply-all;
+                label: "Allen antworten";
+                enabled: reading;
+                clicked => { root.answer(2); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.forward;
+                label: "Weiterleiten";
+                enabled: reading;
+                clicked => { root.answer(3); }
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
@@ -295,13 +321,30 @@ export component AppWindow inherits Window {
     out property <length> body-y: reader.body-y;
     out property <length> body-width: reader.body-width;
     out property <length> body-height: reader.body-height;
-    out property <bool> reading: section == 0 && has-mail && !drawer-open && !covered;
+    out property <bool> reading: section == 0 && has-mail && !drawer-open && !covered && !Compose.open;
+    // Where the composer's editor goes, and whether it shows.
+    out property <length> editor-x: composer.editor-x;
+    out property <length> editor-y: composer.editor-y;
+    out property <length> editor-width: composer.editor-width;
+    out property <length> editor-height: composer.editor-height;
+    out property <bool> editing: section == 0 && composer.editing && !drawer-open && !covered;
 
     callback folder-activated(int);
     callback thread-activated(int);
     // Load the next page of the open folder (keyset cursor of uwumail_core::store).
     callback more-threads();
     callback section-changed(int);
+    // 0 a new mail; 1 reply, 2 reply all, 3 forward of the open mail.
+    callback compose(int);
+
+    public function focus-messages() {
+        messages.focus();
+    }
+
+    // See Composer.focus-part.
+    public function focus-composer(part: int) {
+        composer.focus-part(part);
+    }
 
     title: "UwUMail";
     preferred-width: 1280px;
@@ -360,7 +403,7 @@ export component AppWindow inherits Window {
 
                     // The mail page: its panes in one layout; hidden panes take no width.
                     HorizontalLayout {
-                        visible: section == 0;
+                        visible: section == 0 && !Compose.open;
                         padding-right: Tokens.space-2;
                         padding-bottom: Tokens.space-2;
                         padding-top: Tokens.space-2;
@@ -387,6 +430,7 @@ export component AppWindow inherits Window {
                             current <=> current-thread;
                             activated(i) => { thread-activated(i); }
                             menu => { root.open-drawer(); }
+                            compose => { root.compose(0); }
                             more => { root.more-threads(); }
                         }
                         reader := Reader {
@@ -405,7 +449,18 @@ export component AppWindow inherits Window {
                                 current-thread = -1;
                                 messages.focus();
                             }
+                            answer(mode) => { root.compose(mode); }
                         }
+                    }
+
+                    // Writing takes the mail page's place, on every form factor.
+                    composer := Composer {
+                        x: phone ? Tokens.space-2 : 0;
+                        y: Tokens.space-2;
+                        width: parent.width - Tokens.space-2 - self.x;
+                        height: parent.height - 2 * Tokens.space-2;
+                        visible: section == 0 && Compose.open;
+                        phone: phone;
                     }
 
                     if section == 1: Placeholder {

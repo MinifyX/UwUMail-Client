@@ -9,7 +9,8 @@
 //! original is never opened). `UWUMAIL_NYU_DIR` names a folder with Nyu's poses (`schlaeft.webp`,
 //! `brief.webp`; without it there is no Nyu), `UWUMAIL_NATIVE_OPEN=1` opens the first mail
 //! (for measuring), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
-//! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second and quits. Theme,
+//! `UWUMAIL_NATIVE_COMPOSE=0…3` opens the composer (new, reply, reply all, forward of the first
+//! mail), `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second and quits. Theme,
 //! motion and form factor: see `look`.
 //!
 //! Desktop and iOS start through `main.rs`; Android loads the library and calls `android_main`.
@@ -28,7 +29,9 @@ fn android_main(app: slint::android::AndroidApp) {
 }
 
 mod body;
+mod composer;
 mod demo;
+mod editor;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod gallery;
 pub mod look;
@@ -125,9 +128,19 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
     });
 
+    // Writing: the composer, with its own web view as the editor (see composer.rs).
+    let _composer = composer::Composer::new(&ui, state.clone());
+
     if std::env::var("UWUMAIL_NATIVE_OPEN").is_ok() {
         ui.set_current_thread(0);
         ui.invoke_thread_activated(0);
+    }
+    if let Some(mode) = std::env::var("UWUMAIL_NATIVE_COMPOSE").ok().and_then(|m| m.parse().ok()) {
+        if mode > 0 {
+            ui.set_current_thread(0);
+            ui.invoke_thread_activated(0);
+        }
+        ui.invoke_compose(mode);
     }
     let weak = ui.as_weak();
     slint::Timer::single_shot(std::time::Duration::ZERO, move || {

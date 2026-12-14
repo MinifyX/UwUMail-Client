@@ -7,7 +7,7 @@ Der native Client (Slint) braucht heute zwei Dinge, die er sich selbst baut:
 
 1. `ui/tokens.slint`, erzeugt von `apps/native/scripts/tokens-slint.mjs`. Das Skript importiert
    `themes()` und `dtcg()` aus dem Design-Repo und schreibt die vier Themes als `global Tokens`.
-2. `ui/icons/*.svg`, 22 Lucide-Icons, von Hand als SVG abgelegt (Strich 1.8, Häkchen 2.4).
+2. `ui/icons/*.svg`, 32 Lucide-Icons, von Hand als SVG abgelegt (Strich 1.8, Häkchen 2.4).
 
 Beides gehört ins Design-Paket, damit Slint dieselben Werte bekommt wie Swift, Kotlin und DTCG.
 

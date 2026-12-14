@@ -14,7 +14,10 @@ crate-type = ["rlib", "cdylib"]
 
 [dependencies]
 slint = { version = "1.19", default-features = false, features = ["std", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "image-default-formats"] }
+chrono.workspace = true
+serde_json.workspace = true
 tempfile.workspace = true
+uuid.workspace = true
 uwumail-core.workspace = true
 
 # The mail body: the system web view as a child window over the reader pane. `image` writes the
