@@ -1,0 +1,51 @@
+# The native app's .deb, .rpm and Arch package. scripts/linux-packages.sh runs nfpm in a folder with
+# the program, the .desktop file and the icons, and sets VERSION and NFPM_ARCH.
+# It installs next to the Tauri app (other names) until the native app takes its place.
+name: uwumail-native
+arch: ${NFPM_ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+section: mail
+priority: optional
+maintainer: UwUMail contributors <noreply@uwumail.invalid>
+description: |
+  A cute, modern mail client, built just for fun (IMAP, SMTP, JMAP).
+  The native interface (Slint) of UwUMail.
+vendor: UwUMail contributors
+homepage: https://github.com/MinifyX/UwUMail-Client
+license: GPL-3.0-only
+contents:
+  - src: uwumail-native
+    dst: /usr/bin/uwumail-native
+    file_info: { mode: 0755 }
+  - src: uwumail-native.desktop
+    dst: /usr/share/applications/uwumail-native.desktop
+    file_info: { mode: 0644 }
+  - src: icons/32/uwumail-native.png
+    dst: /usr/share/icons/hicolor/32x32/apps/uwumail-native.png
+    file_info: { mode: 0644 }
+  - src: icons/64/uwumail-native.png
+    dst: /usr/share/icons/hicolor/64x64/apps/uwumail-native.png
+    file_info: { mode: 0644 }
+  - src: icons/128/uwumail-native.png
+    dst: /usr/share/icons/hicolor/128x128/apps/uwumail-native.png
+    file_info: { mode: 0644 }
+  - src: icons/256/uwumail-native.png
+    dst: /usr/share/icons/hicolor/256x256/apps/uwumail-native.png
+    file_info: { mode: 0644 }
+  - src: icons/512/uwumail-native.png
+    dst: /usr/share/icons/hicolor/512x512/apps/uwumail-native.png
+    file_info: { mode: 0644 }
+# The mail body's web view and GTK, the window (fonts, keyboard, OpenGL or software). The tray
+# icon's libayatana-appindicator is loaded at run time: without it there is no tray.
+overrides:
+  deb:
+    depends: [libwebkit2gtk-4.1-0, libgtk-3-0, libfontconfig1, libxkbcommon0, libegl1, libc6]
+    recommends: [libayatana-appindicator3-1]
+  rpm:
+    depends: [webkit2gtk4.1, gtk3, fontconfig, libxkbcommon, libglvnd-egl]
+    recommends: [libayatana-appindicator-gtk3]
+  archlinux:
+    depends: [webkit2gtk-4.1, gtk3, fontconfig, libxkbcommon, libglvnd, hicolor-icon-theme]
+    suggests: [libayatana-appindicator]

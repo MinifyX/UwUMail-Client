@@ -45,9 +45,16 @@ pub mod engine;
 pub mod gallery;
 /// A mail's invitation as a card for the reader, and its answer.
 pub mod invitation;
+/// The Linux desktop: one instance, `mailto:`, the tray, notifications.
+#[cfg(target_os = "linux")]
+mod linux;
 pub mod look;
 pub mod mail;
+mod notifications;
 pub mod reader;
+/// Updates of the .deb and .rpm (Linux).
+#[cfg(target_os = "linux")]
+mod updates;
 /// Windows: tray, one instance, `mailto:`, `--autostart`, toasts and updates.
 #[cfg(windows)]
 pub mod winshell;
@@ -119,6 +126,17 @@ struct App {
 /// Starts the app and runs it until its window closes (on a phone: for as long as the app lives).
 pub fn run() -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
+    #[cfg(target_os = "linux")]
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    // A second start hands its `mailto:` link to the first and quits; a picture run is always alone.
+    #[cfg(target_os = "linux")]
+    let instance = match std::env::var_os("UWUMAIL_SHOT") {
+        Some(_) => None,
+        None => match linux::claim(args.clone()) {
+            linux::Start::First(instance) => Some(instance),
+            linux::Start::HandedOver => return Ok(()),
+        },
+    };
     // Another UwUMail took this start's arguments, or a waiting update's setup takes over.
     #[cfg(windows)]
     let Some(start) = winshell::before_start() else { return Ok(()) };
@@ -135,6 +153,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         (None, Some(runtime), Some(dir)) => Some((open_engine(runtime, dir)?, runtime.handle().clone())),
         _ => None,
     };
+    #[cfg(target_os = "linux")]
+    linux::name_window();
     let ui = AppWindow::new()?;
     let look = Look::from_env();
     apply_look(&ui, &look);
@@ -207,6 +227,32 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     });
     if let Some(online) = &online {
         follow_engine(&ctx, online.engine.subscribe());
+        #[cfg(target_os = "linux")]
+        notifications::follow(ui.as_weak(), online.clone());
+    }
+
+    // Closing the window keeps UwUMail in the tray, where there is one.
+    #[cfg(target_os = "linux")]
+    let tray = linux::tray(&ui);
+    #[cfg(target_os = "linux")]
+    let keep_running = tray.is_some();
+    #[cfg(not(any(windows, target_os = "linux")))]
+    let keep_running = false;
+    #[cfg(target_os = "linux")]
+    linux::on_args({
+        let ctx = ctx.clone();
+        move |args| {
+            if let Some(ui) = ctx.ui() {
+                linux::bring_up(&ui);
+            }
+            if let Some(draft) = uwumail_core::mailto::from_args(&args) {
+                ctx.mailto(draft);
+            }
+        }
+    });
+    #[cfg(target_os = "linux")]
+    if let Some(draft) = uwumail_core::mailto::from_args(&args) {
+        ctx.mailto(draft);
     }
 
     // Snoozed mail comes back when it is due; the list and the counts follow the store.
@@ -258,8 +304,18 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         slint::run_event_loop_until_quit()?;
     }
     #[cfg(not(windows))]
-    ui.run()?;
+    {
+        ui.show()?;
+        if keep_running {
+            slint::run_event_loop_until_quit()?;
+        } else {
+            slint::run_event_loop()?;
+        }
+        ui.hide()?;
+    }
     drop(ticker);
+    #[cfg(target_os = "linux")]
+    linux::restart_if_updated(instance);
     Ok(())
 }
 
@@ -762,9 +818,9 @@ impl Ctx {
         }
     }
 
-    /// A clicked `mailto:` link (Windows). The composer takes it over once it is part of the app;
+    /// A clicked `mailto:` link (Windows, Linux). The composer takes it over once it is part of the app;
     /// until then the window says whom the new mail would be for.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     fn mailto(&self, draft: uwumail_core::mailto::MailtoDraft) {
         let to: Vec<&str> = draft.to.iter().map(|address| address.email.as_str()).collect();
         let text = if to.is_empty() { "Neue Mail".to_string() } else { format!("Neue Mail an {}", to.join(", ")) };

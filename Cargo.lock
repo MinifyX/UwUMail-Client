@@ -9395,6 +9395,7 @@ dependencies = [
  "windows 0.61.3",
  "windows-sys 0.61.2",
  "wry",
+ "zbus 5.19.0",
 ]
 
 [[package]]
