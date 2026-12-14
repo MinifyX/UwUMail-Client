@@ -1,13 +1,16 @@
 //! Android: an `android.webkit.WebView` over the NativeActivity, added and moved by the small
 //! Java helper in `android/java` (views can only be touched on the UI thread, and a Runnable needs
-//! Java). No JavaScript, no network, no navigation.
+//! Java). No JavaScript, no network, no navigation: a tapped link comes here (`take_links`) and
+//! the app checks it; remote pictures, once allowed, are `uwuimg:` addresses the helper's
+//! `shouldInterceptRequest` asks this library for (`picture`).
 
 use std::cell::Cell;
-use std::ffi::{CString, c_char, c_int};
-use std::sync::OnceLock;
+use std::ffi::{CString, c_char, c_int, c_void};
+use std::sync::{Mutex, OnceLock};
 
-use jni::JavaVM;
-use jni::objects::{GlobalRef, JClass, JObject, JValue};
+use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
+use jni::sys::jbyteArray;
+use jni::{JNIEnv, JavaVM, NativeMethod};
 use slint::ComponentHandle;
 
 use super::Bounds;
@@ -50,6 +53,22 @@ impl Host {
             let class = env
                 .call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?
                 .l()?;
+            let class = JClass::from(class);
+            env.register_native_methods(
+                &class,
+                &[
+                    NativeMethod {
+                        name: "picture".into(),
+                        sig: "(Ljava/lang/String;)[B".into(),
+                        fn_ptr: picture as *mut c_void,
+                    },
+                    NativeMethod {
+                        name: "link".into(),
+                        sig: "(Ljava/lang/String;)V".into(),
+                        fn_ptr: link as *mut c_void,
+                    },
+                ],
+            )?;
             (env.new_global_ref(&activity)?, env.new_global_ref(&class)?)
         };
         Ok(Host { vm, activity, helper })
@@ -116,12 +135,76 @@ impl View {
 
 pub fn pump() {}
 
-/// No remote pictures here yet: the web view has no `uwuimg:` handler (they stay blocked).
-pub const PICTURE_BASE: Option<&str> = None;
+/// Remote pictures, once allowed, are asked for here (answered by `picture`). An https address on
+/// a reserved name that never resolves: WebView hands requests of its own schemes only (not
+/// `uwuimg:`) to `shouldInterceptRequest`.
+pub const PICTURE_BASE: Option<&str> = Some("https://uwuimg.invalid/picture");
 
-/// Links clicked in the page since the last call; the page's links don't reach the app here yet.
+/// Links tapped in the page, from the UI thread to the app's.
+static LINKS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Links tapped in the page since the last call.
 pub fn take_links() -> Vec<String> {
-    Vec::new()
+    LINKS.lock().map(|mut links| std::mem::take(&mut *links)).unwrap_or_default()
+}
+
+/// `BodyView.link(String)`, on the UI thread.
+extern "system" fn link(mut env: JNIEnv, _class: JClass, url: JString) {
+    if let Ok(url) = env.get_string(&url).map(String::from)
+        && let Ok(mut links) = LINKS.lock()
+    {
+        links.push(url);
+    }
+}
+
+/// `BodyView.picture(String)`, on WebView's loader thread: the picture's type, a newline and its
+/// bytes, or null. It waits for the fetch (the thread is there for that).
+extern "system" fn picture(mut env: JNIEnv, _class: JClass, query: JString) -> jbyteArray {
+    let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let query: String = env.get_string(&query).ok()?.into();
+        let (kind, bytes) = super::picture_now(&query)?;
+        let mut answer = Vec::with_capacity(kind.len() + 1 + bytes.len());
+        answer.extend_from_slice(kind.as_bytes());
+        answer.push(b'\n');
+        answer.extend_from_slice(&bytes);
+        env.byte_array_from_slice(&answer).ok()
+    }));
+    match found {
+        Ok(Some(array)) => array.into_raw(),
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// Hands a web or mail address to the system (`Intent.ACTION_VIEW`).
+pub fn open_url(url: &str) -> Result<(), String> {
+    let app = APP.get().ok_or("android_main did not run")?;
+    let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) }.map_err(|e| e.to_string())?;
+    let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
+    let activity = unsafe { JObject::from_raw(app.activity_as_ptr().cast()) };
+    let loader = env
+        .call_method(&activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
+        .and_then(|l| l.l())
+        .map_err(|e| e.to_string())?;
+    let name = env.new_string(HELPER).map_err(|e| e.to_string())?;
+    let class: JClass = env
+        .call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])
+        .and_then(|c| c.l())
+        .map_err(|e| e.to_string())?
+        .into();
+    let address = env.new_string(url).map_err(|e| e.to_string())?;
+    let opened = env
+        .call_static_method(
+            &class,
+            "openUrl",
+            "(Landroid/app/Activity;Ljava/lang/String;)Z",
+            &[JValue::Object(&activity), JValue::Object(&address)],
+        )
+        .and_then(|v| v.z())
+        .map_err(|e| {
+            let _ = env.exception_clear();
+            e.to_string()
+        })?;
+    if opened { Ok(()) } else { Err("keine App für diese Adresse".into()) }
 }
 
 unsafe extern "C" {

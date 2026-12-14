@@ -887,6 +887,12 @@ impl Ctx {
         let Some(warning) = warning else { return };
         let openable = uwumail_core::links::external_url(&warning.check.href).is_ok();
         self.app.borrow_mut().link = openable.then(|| warning.check.href.clone());
+        // On a phone a link with nothing to warn about opens at once, like in any mail app; the
+        // question is for the links the check has doubts about.
+        if cfg!(any(target_os = "android", target_os = "ios")) && openable && warning.reasons.is_empty() {
+            self.open_link();
+            return;
+        }
         ui.set_link_address(warning.address.into());
         ui.set_link_reasons(warning.reasons.join("\n").into());
         ui.set_link_openable(openable);
@@ -1319,10 +1325,14 @@ fn open_externally(target: &str) -> Result<(), String> {
     {
         std::process::Command::new("xdg-open").arg(target).spawn().map(drop).map_err(|e| e.to_string())
     }
+    // Web and mail addresses go to the system; files (attachments) wait for a share sheet.
     #[cfg(any(target_os = "android", target_os = "ios"))]
     {
-        let _ = target;
-        Err("auf diesem Gerät noch nicht".into())
+        if target.contains("://") || target.starts_with("mailto:") {
+            body::open_url(target)
+        } else {
+            Err("auf diesem Gerät noch nicht".into())
+        }
     }
 }
 

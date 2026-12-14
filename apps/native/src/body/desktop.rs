@@ -5,11 +5,10 @@
 //! sender. Clicked links and attachment links never navigate: they are handed to the app.
 
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock};
 
 use slint::ComponentHandle;
 use slint::winit_030::WinitWindowAccessor;
-use uwumail_core::mail_images::{MailImages, picture_request};
 use wry::dpi::{LogicalPosition, LogicalSize};
 use wry::http::{Response, StatusCode};
 use wry::{NewWindowResponse, Rect, WebContext, WebView, WebViewBuilder};
@@ -22,9 +21,6 @@ use crate::AppWindow;
 pub const PICTURE_BASE: Option<&str> = Some("http://uwuimg.localhost/picture");
 #[cfg(not(windows))]
 pub const PICTURE_BASE: Option<&str> = Some("uwuimg://picture");
-
-/// The largest remote picture handed to the page (as in the Tauri app).
-const MAX_PICTURE: usize = 10 * 1024 * 1024;
 
 pub struct Host {
     context: WebContext,
@@ -53,50 +49,17 @@ pub fn take_links() -> Vec<String> {
     links().1.lock().map(|receiver| receiver.try_iter().collect()).unwrap_or_default()
 }
 
-type Pictures = (tokio::runtime::Runtime, Arc<MailImages>);
-
-/// The runtime and fetcher behind `uwuimg:`, made on the first picture.
-fn pictures() -> Option<&'static Pictures> {
-    static PICTURES: OnceLock<Option<Pictures>> = OnceLock::new();
-    PICTURES
-        .get_or_init(|| {
-            let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().ok()?;
-            let images = runtime.block_on(async { MailImages::new() }).ok()?;
-            Some((runtime, Arc::new(images)))
-        })
-        .as_ref()
-}
-
 fn not_found() -> Response<Vec<u8>> {
     Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()).unwrap_or_default()
 }
 
-/// The type a picture is served with: what its bytes are, never anything that runs as a page.
-fn picture_type(bytes: &[u8]) -> &'static str {
-    match uwumail_core::pictures::sniff_image(bytes) {
-        Some("png") => "image/png",
-        Some("jpg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("webp") => "image/webp",
-        Some("ico") => "image/x-icon",
-        Some("svg") => "image/svg+xml",
-        _ => "application/octet-stream",
+fn picture_response(picture: Option<super::Picture>) -> Response<Vec<u8>> {
+    let Some((kind, bytes)) = picture else { return not_found() };
+    let mut response = Response::builder().header("Content-Type", kind);
+    for (name, value) in super::PICTURE_HEADERS {
+        response = response.header(name, value);
     }
-}
-
-async fn remote_picture(images: Arc<MailImages>, query: String) -> Response<Vec<u8>> {
-    let Some((_, url)) = picture_request(&query) else { return not_found() };
-    let Some(bytes) = images.get(&url).await else { return not_found() };
-    if bytes.len() > MAX_PICTURE {
-        return not_found();
-    }
-    Response::builder()
-        .header("Content-Type", picture_type(&bytes))
-        .header("Cache-Control", "private, max-age=86400")
-        .header("X-Content-Type-Options", "nosniff")
-        .header("Content-Security-Policy", "default-src 'none'; sandbox")
-        .body(bytes.to_vec())
-        .unwrap_or_else(|_| not_found())
+    response.body(bytes.to_vec()).unwrap_or_else(|_| not_found())
 }
 
 impl Host {
@@ -118,13 +81,7 @@ impl Host {
             .with_bounds(rect(bounds))
             .with_asynchronous_custom_protocol("uwuimg".into(), |_, request, responder| {
                 let query = request.uri().query().unwrap_or_default().to_owned();
-                match pictures() {
-                    Some((runtime, images)) => {
-                        let images = images.clone();
-                        runtime.spawn(async move { responder.respond(remote_picture(images, query).await) });
-                    }
-                    None => responder.respond(not_found()),
-                }
+                super::fetch_picture(query, move |picture| responder.respond(picture_response(picture)));
             })
             .with_navigation_handler(|url| {
                 // Only the page itself; a link goes to the app, which checks it and asks.
