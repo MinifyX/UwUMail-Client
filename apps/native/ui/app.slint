@@ -720,8 +720,13 @@ component Reader inherits Rectangle {
                     labels: labels;
                     events: events;
                     narrow: show-back;
+                    in-junk: state.in-junk;
                     again => { root.check-again(); }
                     close => { root.check-close(); }
+                    spam-report(spam) => {
+                        root.check-close();
+                        root.action(spam ? "spam" : "notspam");
+                    }
                     label-toggled(i, on) => { root.label-toggled(i, on); }
                     labels-apply => { root.labels-apply(); }
                     label-create(i) => { root.label-create(i); }

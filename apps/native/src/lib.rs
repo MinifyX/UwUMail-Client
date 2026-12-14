@@ -533,6 +533,8 @@ impl Ctx {
                     Some(app.mailbox.set_flagged(&threads, !all))
                 }
                 "spam" => Some(app.mailbox.mark_spam(&threads, !in_junk)),
+                // "Kein Spam" on the spam check's card: back to the inbox, or the filter learns it.
+                "notspam" => Some(app.mailbox.mark_spam(&threads, false)),
                 "move" | "label" | "snooze" | "more" => None,
                 _ => return,
             }
