@@ -1,4 +1,5 @@
-//! Updates for the native app on the desktop, the same way the Tauri app gets them
+//! Updates for the native app on macOS (Windows has its own in `winshell/updates.rs`; the two
+//! should become one), the same way the Tauri app gets them
 //! (`apps/desktop/src-tauri/src/updates.rs`): the same signed feed on the `updates` branch, the
 //! same release key and the same setups. UwUMail looks shortly after starting and every six hours,
 //! downloads the setup for this system quietly, checks its signature and keeps it in the updates

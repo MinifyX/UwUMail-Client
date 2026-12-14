@@ -101,6 +101,11 @@ impl Online {
         self.runtime.spawn(work)
     }
 
+    /// The engine's runtime, for those who spawn on it themselves (the assistant).
+    pub fn handle(&self) -> tokio::runtime::Handle {
+        self.runtime.handle().clone()
+    }
+
     /// Runs `work` on the engine's runtime and hands its result to `done` on Slint's event loop.
     pub fn run<T, F>(&self, work: F, done: impl FnOnce(T) + Send + 'static)
     where

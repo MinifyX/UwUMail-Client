@@ -1,0 +1,336 @@
+// The assistant (Phase 6) in UwUSuite Design 2.1: the summary card above the mail, the question
+// before mail first goes to a provider, and the assistant's page. The words follow the Tauri app's
+// (assist.summary.*, assist.consent.*). Everything it shows comes from assist.rs.
+
+import {
+    Tokens, Type, Metrics, Icons, Icon, Spinner, Button, ButtonKind, ButtonSize, IconButton, Dialog,
+    DialogSize, Tag, TagTone, EmptyState,
+} from "components/index.slint";
+
+export struct SummaryView {
+    shown: bool,
+    // 0 the model writes, 1 done (or stopped), 2 failed.
+    state: int,
+    title: string,
+    // The leading sentences, then the points as a list.
+    lead: string,
+    points: [string],
+    // "Demo-Modell · demo": who wrote it.
+    by: string,
+    // What went wrong, for state 2.
+    message: string,
+}
+
+export struct ConsentView {
+    title: string,
+    intro: string,
+    sent: [string],
+    purpose: string,
+    terms: string,
+}
+
+export struct AssistFeatureRow {
+    name: string,
+    // The provider and model, or "Aus".
+    by: string,
+    on: bool,
+}
+
+export struct AssistScopeView {
+    title: string,
+    rows: [AssistFeatureRow],
+}
+
+// A summary of the conversation or of one mail, above it: it fills while the model writes, can be
+// stopped, asked for again and closed, and says which provider and model wrote it.
+export component SummaryCard inherits Rectangle {
+    in property <SummaryView> summary;
+    in property <bool> narrow;
+    callback stop();
+    callback again();
+    callback close();
+
+    property <bool> working: summary.state == 0;
+    property <bool> empty: summary.lead == "" && summary.points.length == 0;
+
+    background: @linear-gradient(135deg, Tokens.accent-tint.with-alpha(0.6) 0%, Tokens.surface 100%);
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: Tokens.accent.with-alpha(0.25);
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: summary.title;
+
+    VerticalLayout {
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-2;
+        padding-top: Tokens.space-1;
+        padding-bottom: Tokens.space-3;
+        spacing: Tokens.space-2;
+
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            Icon {
+                y: (parent.height - self.height) / 2;
+                source: Icons.ai;
+                tint: Tokens.accent-ink;
+            }
+            Text {
+                text: summary.title;
+                vertical-alignment: center;
+                overflow: elide;
+                font-size: Type.meta + 0.5px;
+                font-weight: 700;
+                color: Tokens.ink;
+                accessible-role: AccessibleRole.none;
+            }
+            Text {
+                text: narrow ? "" : summary.by;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                horizontal-stretch: 1;
+                overflow: elide;
+                font-size: Type.caption;
+                font-weight: 600;
+                color: Tokens.muted;
+            }
+            if working: IconButton {
+                small: true;
+                icon: Icons.stop;
+                label: "Stopp";
+                clicked => { root.stop(); }
+            }
+            if !working: IconButton {
+                small: true;
+                icon: Icons.refresh;
+                label: "Neu zusammenfassen";
+                clicked => { root.again(); }
+            }
+            IconButton {
+                small: true;
+                icon: Icons.close;
+                label: "Zusammenfassung schließen";
+                clicked => { root.close(); }
+            }
+        }
+
+        VerticalLayout {
+            padding-right: Tokens.space-2;
+            spacing: 6px;
+
+            if working && empty: HorizontalLayout {
+                spacing: Tokens.space-2;
+                alignment: start;
+                Spinner {
+                    y: (parent.height - self.height) / 2;
+                    tint: Tokens.accent-ink;
+                }
+                Text {
+                    text: "Denkt nach …";
+                    font-size: Type.meta;
+                    color: Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+            if summary.lead != "": Text {
+                text: summary.lead;
+                wrap: word-wrap;
+                font-size: Type.meta + 0.5px;
+                color: Tokens.ink;
+            }
+            for point in summary.points: HorizontalLayout {
+                spacing: Tokens.space-2;
+                Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    y: 7px;
+                    border-radius: 3px;
+                    background: Tokens.accent;
+                }
+                Text {
+                    text: point;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                    font-size: Type.meta + 0.5px;
+                    color: Tokens.ink;
+                }
+            }
+            if summary.state == 2: Text {
+                text: summary.message;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.danger-ink;
+                accessible-role: AccessibleRole.none;
+            }
+            if summary.state == 2: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: "Nochmal versuchen";
+                    icon: Icons.refresh;
+                    kind: ButtonKind.ghost;
+                    size: ButtonSize.small;
+                    clicked => { root.again(); }
+                }
+            }
+            if narrow && summary.by != "": Text {
+                text: summary.by;
+                overflow: elide;
+                font-size: Type.caption;
+                color: Tokens.muted;
+            }
+        }
+    }
+
+    // What a screen reader announces as it changes: that the model writes, that it is done, or
+    // what went wrong. The text itself stays readable above; it is not read word by word.
+    Rectangle {
+        width: 0;
+        height: 0;
+        accessible-role: AccessibleRole.text;
+        accessible-label: summary.state == 0 ? "Wird zusammengefasst" : summary.state == 2 ? summary.message : "Zusammenfassung fertig";
+        accessible-live-region: summary.state == 2 ? AccessibleLiveness.assertive : AccessibleLiveness.polite;
+    }
+}
+
+// Before the assistant first sends mail to a provider or a UwUMail server (App Review 5.1.2(i)):
+// where it goes, what is sent and what for. "Jetzt nicht" is the safe answer (also Escape).
+export component ConsentDialog inherits Dialog {
+    in property <ConsentView> consent;
+    callback answered(bool);
+
+    title: consent.title;
+    size: DialogSize.small;
+    primary: "Erlauben";
+    secondary: "Jetzt nicht";
+    accepted => { root.answered(true); }
+    cancelled => { root.answered(false); }
+
+    Text {
+        text: consent.intro;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.ink;
+    }
+    Rectangle {
+        background: Tokens.canvas;
+        border-radius: Tokens.radius-card;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Was gesendet wird";
+        VerticalLayout {
+            padding: Tokens.space-3;
+            spacing: 4px;
+            Text {
+                text: "Was gesendet wird";
+                font-size: Type.meta;
+                font-weight: 600;
+                color: Tokens.ink;
+                accessible-role: AccessibleRole.none;
+            }
+            for item in consent.sent: Text {
+                text: "•  " + item;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.muted;
+                accessible-label: item;
+            }
+        }
+    }
+    Text {
+        text: consent.purpose;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.muted;
+    }
+    Text {
+        text: consent.terms;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.muted;
+    }
+}
+
+// The assistant's page: which provider answers for what, per place the settings live, and what
+// it did in the last 30 days. Providers are set up in the settings (Phase 4).
+export component AssistPage inherits Rectangle {
+    in property <[AssistScopeView]> scopes;
+    in property <string> usage;
+    in property <bool> loaded;
+    in property <image> nyu;
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    clip: true;
+    accessible-role: AccessibleRole.main;
+    accessible-label: "Assistent";
+
+    if loaded && scopes.length == 0: EmptyState {
+        nyu: nyu;
+        title: "Noch kein KI-Assistent eingerichtet";
+        body: "Richte in den Einstellungen einen Anbieter ein. Ein Modell auf diesem Gerät, etwa über Ollama, braucht keine Zustimmung: Deine Mails verlassen das Gerät dann nicht.";
+    }
+
+    if scopes.length > 0: Flickable {
+        content-height: content.preferred-height;
+        content := VerticalLayout {
+            padding: Tokens.space-6;
+            spacing: Tokens.space-4;
+            alignment: start;
+
+            Text {
+                text: "Assistent";
+                font-size: Type.title;
+                font-weight: 700;
+                color: Tokens.ink;
+            }
+            Text {
+                text: "Der KI-Assistent fasst Mails und Unterhaltungen zusammen. Öffne eine Mail und wähle oben im Lesebereich den Assistenten. Ohne deinen Klick geht keine Mail an ein Modell.";
+                wrap: word-wrap;
+                font-size: Type.body;
+                color: Tokens.muted;
+            }
+            for scope in scopes: Rectangle {
+                border-radius: Tokens.radius-card;
+                border-width: 1px;
+                border-color: Tokens.hairline;
+                accessible-role: AccessibleRole.groupbox;
+                accessible-label: scope.title;
+                VerticalLayout {
+                    padding: Tokens.space-4;
+                    spacing: Tokens.space-2;
+                    Text {
+                        text: scope.title;
+                        wrap: word-wrap;
+                        font-size: Type.body;
+                        font-weight: 700;
+                        color: Tokens.ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    // Name and provider as two texts a screen reader reads one after the other.
+                    for row in scope.rows: HorizontalLayout {
+                        spacing: Tokens.space-3;
+                        min-height: Metrics.row;
+                        Text {
+                            text: row.name;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            font-size: Type.body;
+                            color: Tokens.ink;
+                        }
+                        Tag {
+                            y: (parent.height - self.height) / 2;
+                            text: row.by;
+                            tone: row.on ? TagTone.accent : TagTone.neutral;
+                        }
+                    }
+                }
+            }
+            Text {
+                text: usage;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.muted;
+            }
+        }
+    }
+}

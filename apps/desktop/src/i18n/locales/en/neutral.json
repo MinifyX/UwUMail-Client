@@ -18,6 +18,7 @@
       "calendar": "Calendar",
       "contacts": "Contacts",
       "shipments": "Parcels",
+      "receipts": "Receipts",
       "reports": "Reports",
       "news": "News"
     },
@@ -663,6 +664,7 @@
     "markAllRead": "Mark all as read",
     "snooze": "Snooze",
     "goShipments": "Go to parcels",
+    "goReceipts": "Go to receipts",
     "goReports": "Go to reports"
   },
   "palette": {
@@ -1481,9 +1483,9 @@
     "failed": "That didn't work: {{reason}}"
   },
   "accountShipments": {
-    "title": "Parcel detection",
-    "description": "Find parcels in shipping mail and show them under Parcels.",
-    "offConfirm": "All parcels already found for {{email}} are deleted on the server. New shipping mail is no longer recognized.",
+    "title": "Parcels & receipts",
+    "description": "Find parcels in shipping mail and payments, invoices and refunds in payment mail. Shows them under Parcels and Receipts.",
+    "offConfirm": "All parcels already found for {{email}} are deleted on the server. New shipping mail is no longer recognized. Receipts are kept and come back when you turn it on again.",
     "failed": "Couldn't change parcel detection: {{reason}}",
     "offTitle": "Turn off parcel detection?",
     "offAction": "Turn off and delete",
@@ -3554,5 +3556,97 @@
       "title": "{{n}} new articles in {{title}}",
       "count": "{{n}} new articles"
     }
+  },
+  "receipts": {
+    "labels": {
+      "paidTo": "{amount} to {payee}",
+      "refundFrom": "{amount} back from {payee}",
+      "invoiceTo": "{amount} to {payee}",
+      "via": "paid with {method}",
+      "refund": "Refund",
+      "invoice": "Invoice",
+      "business": "Business",
+      "transaction": "Transaction ID {id}",
+      "copyTransaction": "Copy transaction ID",
+      "toShipment": "Go to parcel",
+      "invoicePdf": "Invoice (PDF)",
+      "rowPaid": "Paid {amount}",
+      "rowRefund": "Refunded {amount}",
+      "rowInvoice": "Invoice {amount}",
+      "total": "Total {amount}",
+      "purgeOn": "Deleted for good on {date}",
+      "deleteTitle": "Delete business receipt?",
+      "deleteWarning": "Business receipt – German law (GoBD) asks you to keep it for up to 10 years.",
+      "deleteAnyway": "Delete anyway",
+      "deleteConfirmLead": "The receipt stays in the trash for {days} days and is then deleted for good.",
+      "deleteSecured": "I have kept a copy of this receipt elsewhere",
+      "deleteFinal": "Move to trash ({days} days)",
+      "cancel": "Cancel"
+    },
+    "export": "Export",
+    "loadFailed": "The receipts couldn't be loaded.",
+    "incomplete": "Not all receipts are loaded. Narrow the period so the monthly totals are right.",
+    "trash": "Trash",
+    "back": "Back to receipts",
+    "filter": {
+      "label": "Filter",
+      "year": "Year",
+      "month": "Month",
+      "allMonths": "All months",
+      "business": "Business only",
+      "search": "Search receipts",
+      "searchHint": "Payee, number or payment method"
+    },
+    "empty": {
+      "title": "No receipts yet",
+      "body": "Payments, invoices and refunds from your mail show up here by themselves.",
+      "filtered": "No receipts for this selection.",
+      "trash": "The trash is empty."
+    },
+    "trashHint": "Deleted business receipts stay here for {{days}} days. Then the server deletes them for good.",
+    "restore": "Restore",
+    "actions": "Actions for the receipt from {{payee}}",
+    "toMail": "Go to mail",
+    "delete": "Delete",
+    "deleteTitle": "Delete receipt?",
+    "deleteBody": "The receipt from {{payee}} will be deleted. The mail stays as it is.",
+    "remember": "Remember this merchant",
+    "rememberHint": "New receipts from {{payee}} are then marked business by themselves.",
+    "otherTotals": "Other currencies: {{list}}",
+    "shipmentList": "Receipts",
+    "toast": {
+      "remembered": "Receipts from {{payee}} are business from now on",
+      "forgotten": "{{payee}} is no longer remembered",
+      "restored": "Receipt restored",
+      "trashed": "In the trash until {{date}}",
+      "deleted": "Receipt deleted",
+      "exported": "Export downloaded"
+    },
+    "error": {
+      "forbidden": "This receipt is already in the trash. The server deletes it there by itself once its time is up.",
+      "notFound": "This receipt no longer exists.",
+      "tooLarge": "Too many receipts for one file. Pick a shorter period."
+    },
+    "exportDialog": {
+      "title": "Export receipts",
+      "span": "Period",
+      "month": "Month",
+      "year": "Year",
+      "free": "Custom",
+      "from": "From",
+      "to": "To",
+      "invalid": "“To” is before “From”.",
+      "format": "Format",
+      "csv": "CSV",
+      "zip": "ZIP with PDFs",
+      "business": "Business receipts only",
+      "button": "Export",
+      "account": "Mailbox"
+    },
+    "copied": "Transaction ID copied",
+    "markBusiness": "Mark as business",
+    "unmarkBusiness": "Not business",
+    "forget": "Forget this merchant",
+    "toParcels": "Back to parcels"
   }
 }
