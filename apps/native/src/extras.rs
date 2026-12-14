@@ -618,7 +618,8 @@ fn unsubscribe(ctx: &Ctx) {
         return ctx.show_toast("Abmelden geht nur mit einem Postfach auf einem Server.", "", true);
     }
     let one_click = !with(|s| s.other_way);
-    let archive = one_click && ui.global::<ReaderExtras>().get_unsubscribe_archive();
+    // The switch holds for the other way too, as in the desktop app.
+    let archive = ui.global::<ReaderExtras>().get_unsubscribe_archive();
     let name = sender_name(&message);
     let (id, from) = (message.id.clone(), message.from.email.clone());
     ctx.remote(
