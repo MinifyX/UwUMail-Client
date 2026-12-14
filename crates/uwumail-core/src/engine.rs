@@ -2659,6 +2659,12 @@ fn unsubscribe_fallback(options: &Unsubscribe) -> Option<UnsubscribeFallback> {
     }
 }
 
+/// The address unsubscribing by mail writes to, for the question to name before anything is sent;
+/// `None` when [`Engine::unsubscribe`] would not send to this `mailto:`.
+pub fn unsubscribe_address(mailto: &str) -> Option<String> {
+    unsubscribe_mail(mailto).map(|mail| mail.address)
+}
+
 /// What unsubscribing by mail sends.
 #[derive(Debug, PartialEq, Eq)]
 struct UnsubscribeMail {
@@ -2813,6 +2819,12 @@ mod tests {
         ] {
             assert_eq!(unsubscribe_mail(mailto), None, "{mailto}");
         }
+    }
+
+    #[test]
+    fn the_question_names_the_address_the_mail_would_go_to() {
+        assert_eq!(unsubscribe_address("mailto:leave@list.example?subject=bye").as_deref(), Some("leave@list.example"));
+        assert_eq!(unsubscribe_address("mailto:leave%E2%80%AE@list.example"), None);
     }
 
     /// A sender's server for one request: answers with `status` (or never, for `None`) and hands
