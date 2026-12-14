@@ -1,0 +1,60 @@
+// Small parts the controls are made of: the focus ring, an icon, the spinner.
+
+import { Tokens, Focus, Motion } from "theme.slint";
+
+// The 3 px ring of `--uwu-focus` around its parent. Place it as the last child, with the parent's
+// radius; `inset` draws it inside (for rows in a clipped list).
+export component FocusRing inherits Rectangle {
+    in property <bool> shown;
+    in property <length> radius;
+    in property <bool> inset;
+    // Not accessible: no role on purpose (a role, even `none`, on a component's root makes a node).
+    // The ring itself, so it can reach out of this element (which fills its parent).
+    Rectangle {
+        x: inset ? 0 : -Focus.width;
+        y: inset ? 0 : -Focus.width;
+        width: parent.width + (inset ? 0 : 2 * Focus.width);
+        height: parent.height + (inset ? 0 : 2 * Focus.width);
+        border-radius: radius + (inset ? 0 : Focus.width);
+        border-width: shown ? Focus.width : 0;
+        border-color: Focus.ring;
+    }
+}
+
+// A Lucide icon by meaning, drawn in `color` (DESIGN.md: xs 14, sm 16, md 18, lg 20, xl 24 px).
+// Decorative: the control around it carries the name. (A Rectangle around the Image, because an
+// Image is an accessible node of its own and a role on a component's root would make one too.)
+export component Icon inherits Rectangle {
+    in property <image> source;
+    in property <color> tint: Tokens.muted;
+    in property <length> size: 16px;
+    width: size;
+    height: size;
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.source;
+        colorize: root.tint;
+        image-fit: contain;
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+// A spinner for `busy` buttons: a quarter arc that turns, still under reduced motion.
+export component Spinner inherits Rectangle {
+    in property <color> tint: Tokens.muted;
+    in property <length> size: 16px;
+    width: size;
+    height: size;
+    arc := Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: tint;
+        stroke-width: 2.4px;
+        commands: "M12 3a9 9 0 0 1 9 9";
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+        transform-rotation: Motion.reduced ? 0deg : 360deg * mod(animation-tick(), 900ms) / 900ms;
+    }
+}

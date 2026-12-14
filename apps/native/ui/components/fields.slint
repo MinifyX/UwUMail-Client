@@ -1,0 +1,271 @@
+// TextField, Checkbox and Switch (DESIGN.md, Components → Inputs and forms).
+
+import { Tokens, Type, Motion, Ease, Metrics, Shade } from "theme.slint";
+import { FocusRing, Icon } from "basics.slint";
+import { Icons } from "theme.slint";
+
+// A `Field` with a text input: label above (meta, 600, muted), the 44 px input, then an error
+// (danger-ink, announced) or a hint (caption, muted), 6 px apart.
+export component TextField inherits VerticalLayout {
+    in property <string> label;
+    in property <string> placeholder;
+    in property <string> hint;
+    in property <string> error;
+    in property <bool> enabled: true;
+    in property <InputType> input-type: InputType.text;
+    in-out property <string> text <=> input.text;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted(string);
+    callback edited(string);
+
+    spacing: 6px;
+    forward-focus: input;
+
+    if label != "": Text {
+        text: label;
+        font-size: Type.meta;
+        font-weight: 600;
+        color: Tokens.muted;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.none;
+    }
+
+    box := Rectangle {
+        min-height: Metrics.field;
+        border-radius: Tokens.radius-control;
+        background: Tokens.surface;
+        border-width: 1px;
+        border-color: error != "" ? Tokens.danger : input.has-focus ? Tokens.accent : Tokens.control;
+        opacity: enabled ? 1 : 0.55;
+        animate border-color { duration: Motion.fast; }
+
+        TouchArea {
+            mouse-cursor: MouseCursor.text;
+            clicked => { input.focus(); }
+        }
+        if input.text == "": Text {
+            x: 14px;
+            width: parent.width - 28px;
+            text: placeholder;
+            vertical-alignment: center;
+            overflow: elide;
+            font-size: Type.body;
+            // placeholder in muted: 4.5:1 (DESIGN.md).
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.none;
+        }
+        input := TextInput {
+            x: 14px;
+            width: parent.width - 28px;
+            height: parent.height;
+            vertical-alignment: center;
+            single-line: true;
+            enabled: root.enabled;
+            input-type: root.input-type;
+            font-size: Type.body;
+            color: Tokens.ink;
+            selection-background-color: Tokens.accent-tint-strong;
+            selection-foreground-color: Tokens.ink;
+            accessible-role: AccessibleRole.text-input;
+            accessible-label: label;
+            accessible-placeholder-text: placeholder;
+            accessible-description: error != "" ? error : hint;
+            accessible-enabled: root.enabled;
+            accepted => { root.accepted(self.text); }
+            edited => { root.edited(self.text); }
+        }
+        FocusRing {
+            shown: input.has-focus;
+            radius: Tokens.radius-control;
+        }
+    }
+
+    if error != "": Text {
+        text: error;
+        font-size: Type.meta;
+        color: Tokens.danger-ink;
+        wrap: word-wrap;
+        // role="alert": the screen reader says it as soon as it appears.
+        accessible-role: AccessibleRole.text;
+        accessible-live-region: AccessibleLiveness.assertive;
+    }
+    if error == "" && hint != "": Text {
+        text: hint;
+        font-size: Type.caption;
+        color: Tokens.muted;
+        wrap: word-wrap;
+        // Already the field's description.
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+// A square box with a label beside it; the whole row is the target.
+export component Checkbox inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in-out property <bool> checked;
+    callback toggled(bool);
+
+    property <bool> keyboard;
+
+    min-height: Metrics.target-small;
+    horizontal-stretch: 0;
+    opacity: enabled ? 1 : 0.55;
+    forward-focus: scope;
+    accessible-role: AccessibleRole.checkbox;
+    accessible-label: text;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-enabled: enabled;
+    accessible-action-default => { root.flip(); }
+
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-gained(reason) => { keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            if (event.text == " ") {
+                root.flip();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.flip(); }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        box := Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 20px;
+            height: 20px;
+            border-radius: 6px;
+            background: checked ? Tokens.accent-solid : touch.has-hover ? Tokens.elevated : Tokens.surface;
+            border-width: checked ? 0 : 1.5px;
+            border-color: Tokens.control;
+            animate background { duration: Motion.fast; }
+            if checked: Icon {
+                source: Icons.check;
+                size: 14px;
+                tint: Tokens.on-accent;
+            }
+            FocusRing {
+                shown: scope.has-focus && keyboard;
+                radius: 6px;
+            }
+        }
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-size: Type.body;
+            color: Tokens.ink;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+
+    function flip() {
+        if (enabled) {
+            checked = !checked;
+            toggled(checked);
+        }
+    }
+}
+
+// 44 × 24, on accent-solid, off control, a 20 px knob that slides in 200 ms. With `text` it is the
+// labelled `Toggle` (label 600, description muted, the switch on the right).
+export component Switch inherits Rectangle {
+    in property <string> text;
+    in property <string> description;
+    in property <bool> enabled: true;
+    in-out property <bool> checked;
+    callback toggled(bool);
+
+    property <bool> keyboard;
+
+    min-height: Metrics.target-small;
+    opacity: enabled ? 1 : 0.55;
+    forward-focus: scope;
+    accessible-role: AccessibleRole.switch;
+    accessible-label: text;
+    accessible-description: description;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-enabled: enabled;
+    accessible-action-default => { root.flip(); }
+
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-gained(reason) => { keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            if (event.text == " " || event.text == Key.Return) {
+                root.flip();
+                return accept;
+            }
+            reject
+        }
+    }
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.flip(); }
+    }
+    HorizontalLayout {
+        spacing: Tokens.space-3;
+        if text != "": VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: root.text;
+                font-size: Type.body;
+                font-weight: 600;
+                color: Tokens.ink;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.none;
+            }
+            if description != "": Text {
+                text: description;
+                font-size: Type.meta;
+                color: Tokens.muted;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        track := Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 44px;
+            height: 24px;
+            horizontal-stretch: 0;
+            border-radius: 12px;
+            background: checked ? Tokens.accent-solid : Tokens.control;
+            animate background { duration: Motion.base; }
+            Rectangle {
+                x: checked ? 22px : 2px;
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                background: Shade.knob;
+                animate x { duration: Motion.base; easing: Ease.out; }
+            }
+            FocusRing {
+                shown: scope.has-focus && keyboard;
+                radius: 12px;
+            }
+        }
+    }
+
+    function flip() {
+        if (enabled) {
+            checked = !checked;
+            toggled(checked);
+        }
+    }
+}

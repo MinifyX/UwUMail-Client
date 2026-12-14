@@ -1,0 +1,212 @@
+// Badge, Tag, Avatar, Tabs and the empty state (DESIGN.md, Components → Selection and status,
+// Containers).
+
+import { Tokens, Type, Motion, Metrics } from "theme.slint";
+import { FocusRing } from "basics.slint";
+
+// An unread or pending count on accent-solid, 18 px high; hidden at 0, capped at 999+.
+export component Badge inherits Rectangle {
+    in property <int> count;
+    // What the number counts, for screen readers ("3 ungelesen").
+    in property <string> noun: "ungelesen";
+    // Inside something whose name already says the count (a row, a tab): no node of its own.
+    in property <bool> silent;
+    visible: count > 0;
+    height: 18px;
+    width: max(18px, label.preferred-width + 10px);
+    border-radius: 9px;
+    background: Tokens.accent-solid;
+    if !silent: Rectangle {
+        accessible-role: AccessibleRole.text;
+        accessible-label: "\{count} \{noun}";
+    }
+    label := Text {
+        text: count > 999 ? "999+" : count;
+        color: Tokens.on-accent;
+        font-size: Type.badge;
+        font-weight: 700;
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+export enum TagTone { neutral, accent, success, warning, danger }
+
+// What something is ("Beta", "Neu", "Offline"): 22 px, caption 600, a tint with its ink.
+export component Tag inherits Rectangle {
+    in property <string> text;
+    in property <TagTone> tone: TagTone.neutral;
+    height: 22px;
+    width: label.preferred-width + 16px;
+    border-radius: 11px;
+    background: tone == TagTone.accent ? Tokens.accent-tint : tone == TagTone.success ? Tokens.success-tint
+        : tone == TagTone.warning ? Tokens.warning-tint : tone == TagTone.danger ? Tokens.danger-tint : Tokens.canvas;
+    accessible-role: AccessibleRole.text;
+    accessible-label: text;
+    label := Text {
+        text: root.text;
+        font-size: Type.caption;
+        font-weight: 600;
+        color: tone == TagTone.accent ? Tokens.accent-ink : tone == TagTone.success ? Tokens.success-ink
+            : tone == TagTone.warning ? Tokens.warning-ink : tone == TagTone.danger ? Tokens.danger-ink : Tokens.muted;
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+// Initials in one of the six account tints (index 0–5: pink, violet, sky, mint, amber, coral; the
+// app picks it stably per address), or a picture. 28, 36 or 48 px, bold. Decorative: the row
+// next to it names the person.
+export component Avatar inherits Rectangle {
+    in property <string> initials;
+    in property <int> tint;
+    in property <image> picture;
+    in property <length> size: 36px;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    clip: true;
+    // Decorative (no role, so no node).
+    background: tint == 1 ? Tokens.avatar-violet : tint == 2 ? Tokens.avatar-sky : tint == 3 ? Tokens.avatar-mint
+        : tint == 4 ? Tokens.avatar-amber : tint == 5 ? Tokens.avatar-coral : Tokens.avatar-pink;
+    if picture.width == 0: Text {
+        text: initials;
+        font-size: size >= 48px ? Type.body : size <= 28px ? Type.badge : Type.meta;
+        font-weight: 700;
+        color: tint == 1 ? Tokens.avatar-violet-ink : tint == 2 ? Tokens.avatar-sky-ink : tint == 3 ? Tokens.avatar-mint-ink
+            : tint == 4 ? Tokens.avatar-amber-ink : tint == 5 ? Tokens.avatar-coral-ink : Tokens.avatar-pink-ink;
+        accessible-role: AccessibleRole.none;
+    }
+    if picture.width > 0: Image {
+        source: picture;
+        width: parent.width;
+        height: parent.height;
+        image-fit: cover;
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+// Top tabs on a hairline: meta 600, the picked one with a 2 px accent-solid underline and
+// accent-ink. Arrow keys, Home and End move the choice; one tab stop for the whole row.
+export component Tabs inherits Rectangle {
+    in property <[string]> tabs;
+    in property <string> label;
+    in-out property <int> current;
+    callback selected(int);
+
+    property <bool> keyboard;
+
+    min-height: max(36px, Metrics.target-small);
+    forward-focus: scope;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Tokens.hairline;
+    }
+    scope := FocusScope {
+        accessible-role: AccessibleRole.tab-list;
+        accessible-label: label;
+        accessible-item-count: tabs.length;
+        accessible-delegate-focus: current;
+        focus-gained(reason) => { keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            if (event.text == Key.RightArrow) {
+                root.pick(mod(current + 1, tabs.length));
+                return accept;
+            }
+            if (event.text == Key.LeftArrow) {
+                root.pick(mod(current - 1 + tabs.length, tabs.length));
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                root.pick(0);
+                return accept;
+            }
+            if (event.text == Key.End) {
+                root.pick(tabs.length - 1);
+                return accept;
+            }
+            reject
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 4px;
+            for tab[i] in tabs: Rectangle {
+                width: text.preferred-width + 24px;
+                accessible-role: AccessibleRole.tab;
+                accessible-label: tab;
+                accessible-item-index: i;
+                accessible-item-selectable: true;
+                accessible-item-selected: i == current;
+                accessible-action-default => { root.pick(i); }
+                background: i != current && ta.has-hover ? Tokens.elevated : transparent;
+                border-top-left-radius: Tokens.radius-small;
+                border-top-right-radius: Tokens.radius-small;
+                ta := TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => {
+                        scope.focus();
+                        root.pick(i);
+                    }
+                }
+                text := Text {
+                    text: tab;
+                    font-size: Type.meta;
+                    font-weight: 600;
+                    color: i == current ? Tokens.accent-ink : ta.has-hover ? Tokens.ink : Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                    animate color { duration: Motion.fast; }
+                }
+                Rectangle {
+                    y: parent.height - 2px;
+                    height: 2px;
+                    background: i == current ? Tokens.accent-solid : transparent;
+                }
+                FocusRing {
+                    shown: scope.has-focus && keyboard && i == current;
+                    radius: Tokens.radius-small;
+                    inset: true;
+                }
+            }
+        }
+    }
+
+    function pick(i: int) {
+        current = i;
+        selected(i);
+    }
+}
+
+// Nyu (decorative, 240 px or 150 px compact), a bold title, a muted body. Nyu is only there when
+// the app has her poses (`nyu` is empty otherwise): no broken image, no outline.
+export component EmptyState inherits VerticalLayout {
+    in property <image> nyu;
+    in property <string> title;
+    in property <string> body;
+    in property <bool> compact;
+    alignment: center;
+    spacing: Tokens.space-3;
+    padding: Tokens.space-8;
+    if nyu.width > 0: Image {
+        source: nyu;
+        height: compact ? 150px : 240px;
+        image-fit: contain;
+        accessible-role: AccessibleRole.none;
+    }
+    Text {
+        text: title;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        font-size: Type.body + 1px;
+        font-weight: 700;
+        color: Tokens.ink;
+    }
+    if body != "": Text {
+        text: body;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.muted;
+    }
+}

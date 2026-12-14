@@ -1,0 +1,286 @@
+// Menu and Select (DESIGN.md, Components → Overlays and Inputs).
+
+import { Tokens, Type, Motion, Metrics, Shade, Icons } from "theme.slint";
+import { FocusRing, Icon } from "basics.slint";
+
+export struct MenuEntry {
+    label: string,
+    icon: image,
+    // Deletes or otherwise cannot be undone: danger-ink.
+    danger: bool,
+    // A section heading (badge, bold, uppercase, muted) instead of an item.
+    heading: bool,
+    disabled: bool,
+}
+
+// The list inside a menu: rows of 8 × 12 px, meta 500, hover and focus accent-tint at 60 %.
+// Arrow keys, Home, End, Enter and Escape; headings and disabled items are skipped.
+export component MenuList inherits Rectangle {
+    in property <[MenuEntry]> entries;
+    in property <string> label;
+    in property <int> checked: -1;
+    in-out property <int> current: -1;
+    in property <bool> still;
+    callback activated(int);
+    callback dismissed();
+
+    background: Tokens.surface;
+    border-radius: Type.radius-menu;
+    border-width: 1px;
+    border-color: Tokens.border;
+    drop-shadow-color: Shade.float;
+    drop-shadow-blur: 32px;
+    drop-shadow-offset-y: 12px;
+
+    scope := FocusScope {
+        accessible-role: AccessibleRole.list;
+        accessible-label: label;
+        accessible-item-count: entries.length;
+        accessible-delegate-focus: current;
+        // In a popup the list takes the focus at once; `still` keeps it (a menu drawn in place).
+        init => {
+            if (!still) {
+                self.focus();
+            }
+        }
+        key-pressed(event) => {
+            if (event.text == Key.DownArrow) {
+                root.step(current, 1);
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                root.step(current < 0 ? entries.length : current, -1);
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                root.step(-1, 1);
+                return accept;
+            }
+            if (event.text == Key.End) {
+                root.step(entries.length, -1);
+                return accept;
+            }
+            if (event.text == Key.Return || event.text == " ") {
+                root.choose(current);
+                return accept;
+            }
+            if (event.text == Key.Escape) {
+                root.dismissed();
+                return accept;
+            }
+            reject
+        }
+
+        VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+            for entry[i] in entries: Rectangle {
+                min-height: entry.heading ? 28px : max(Metrics.target-small, 34px);
+                border-radius: Type.radius-row;
+                background: !entry.heading && (i == current || ta.has-hover) && !entry.disabled ? Tokens.accent-tint.with-alpha(0.6) : transparent;
+
+                // The accessible node: an item, or plain text for a heading.
+                if !entry.heading: Rectangle {
+                    accessible-role: AccessibleRole.list-item;
+                    accessible-label: entry.label;
+                    accessible-item-index: i;
+                    accessible-item-selectable: !entry.disabled;
+                    accessible-item-selected: i == checked;
+                    accessible-enabled: !entry.disabled;
+                    accessible-action-default => { root.choose(i); }
+                }
+                if entry.heading: Rectangle {
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: entry.label;
+                }
+
+                ta := TouchArea {
+                    enabled: !entry.heading && !entry.disabled;
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.choose(i); }
+                }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 10px;
+                    opacity: entry.disabled && !entry.heading ? 0.55 : 1;
+                    if entry.icon.width > 0: Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: entry.icon;
+                        tint: entry.danger ? Tokens.danger-ink : Tokens.muted;
+                    }
+                    Text {
+                        text: entry.heading ? entry.label.to-uppercase() : entry.label;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        font-size: entry.heading ? Type.badge : Type.meta;
+                        font-weight: entry.heading ? 700 : 500;
+                        color: entry.heading ? Tokens.muted : entry.danger ? Tokens.danger-ink : Tokens.ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    if i == checked: Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.check;
+                        tint: Tokens.accent-ink;
+                    }
+                }
+            }
+        }
+    }
+
+    function choose(i: int) {
+        if (i >= 0 && i < entries.length && !entries[i].heading && !entries[i].disabled) {
+            activated(i);
+        }
+    }
+
+    function step(from: int, by: int) {
+        let n = entries.length;
+        let i = from + by;
+        // Skip headings and disabled entries; at most two hops are needed in practice, the loop
+        // below is unrolled because Slint has no loops.
+        let a = i >= 0 && i < n && (entries[i].heading || entries[i].disabled) ? i + by : i;
+        let b = a >= 0 && a < n && (entries[a].heading || entries[a].disabled) ? a + by : a;
+        if (b >= 0 && b < n) {
+            current = b;
+        }
+    }
+}
+
+// A floating menu: surface, 1 px border, 16 px radius, the float shadow, 200–360 px wide. Opens
+// 6 px below its parent (or where `x`/`y` say); Escape, a click outside and arrow keys work.
+export component Menu inherits PopupWindow {
+    in property <[MenuEntry]> entries;
+    in property <string> label;
+    in property <int> checked: -1;
+    callback activated(int);
+
+    width: max(200px, min(360px, list.preferred-width));
+    close-policy: PopupClosePolicy.close-on-click-outside;
+
+    list := MenuList {
+        entries: root.entries;
+        label: root.label;
+        checked: root.checked;
+        current: root.checked;
+        activated(i) => {
+            root.close();
+            root.activated(i);
+        }
+        dismissed => { root.close(); }
+    }
+}
+
+// A field that picks one of a few options (44 px, control outline, chevron). Opens a Menu.
+export component Select inherits VerticalLayout {
+    in property <string> label;
+    in property <[MenuEntry]> options;
+    in property <bool> enabled: true;
+    in-out property <int> current: 0;
+    callback selected(int);
+
+    property <bool> keyboard;
+
+    spacing: 6px;
+    forward-focus: scope;
+
+    if label != "": Text {
+        text: label;
+        font-size: Type.meta;
+        font-weight: 600;
+        color: Tokens.muted;
+        accessible-role: AccessibleRole.none;
+    }
+    box := Rectangle {
+        min-height: Metrics.field;
+        border-radius: Tokens.radius-control;
+        background: Tokens.surface;
+        border-width: 1px;
+        border-color: scope.has-focus ? Tokens.accent : Tokens.control;
+        opacity: enabled ? 1 : 0.55;
+        accessible-role: AccessibleRole.combobox;
+        accessible-label: label;
+        accessible-value: options[current].label;
+        accessible-enabled: enabled;
+        accessible-expandable: true;
+        accessible-expanded: false;
+        accessible-action-default => { root.open(); }
+        accessible-action-expand => { root.open(); }
+
+        scope := FocusScope {
+            enabled: root.enabled;
+            focus-gained(reason) => { keyboard = reason == FocusReason.tab-navigation; }
+            focus-lost => { keyboard = false; }
+            key-pressed(event) => {
+                keyboard = true;
+                if (event.text == " " || event.text == Key.Return || (event.text == Key.DownArrow && event.modifiers.alt)) {
+                    root.open();
+                    return accept;
+                }
+                if (event.text == Key.DownArrow && current < options.length - 1) {
+                    root.pick(current + 1);
+                    return accept;
+                }
+                if (event.text == Key.UpArrow && current > 0) {
+                    root.pick(current - 1);
+                    return accept;
+                }
+                reject
+            }
+        }
+        TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: MouseCursor.pointer;
+            clicked => {
+                scope.focus();
+                root.open();
+            }
+        }
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 12px;
+            spacing: 8px;
+            Text {
+                text: options[current].label;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+                font-size: Type.body;
+                color: Tokens.ink;
+                accessible-role: AccessibleRole.none;
+            }
+            Icon {
+                y: (parent.height - self.height) / 2;
+                source: Icons.chevron-down;
+                tint: Tokens.muted;
+            }
+        }
+        FocusRing {
+            shown: scope.has-focus;
+            radius: Tokens.radius-control;
+        }
+        popup := Menu {
+            x: 0;
+            y: parent.height + 6px;
+            width: max(200px, parent.width);
+            label: root.label;
+            entries: root.options;
+            checked: root.current;
+            activated(i) => {
+                root.pick(i);
+                scope.focus();
+            }
+        }
+    }
+
+    function open() {
+        if (enabled) {
+            popup.show();
+        }
+    }
+
+    function pick(i: int) {
+        current = i;
+        selected(i);
+    }
+}

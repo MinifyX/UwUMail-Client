@@ -1,0 +1,192 @@
+// The app's top-level navigation: a rail on the left (desktop, tablet) or a tab bar at the bottom
+// (phones, DESIGN.md: 3–5 tabs, settings last). One tab stop; arrows, Home and End move, Enter or
+// Space opens. Screen readers hear a tab list with "Mail, Tab 1 von 5, ausgewählt".
+
+import { Tokens, Type, Motion, Metrics } from "theme.slint";
+import { FocusRing, Icon } from "basics.slint";
+import { Badge } from "display.slint";
+
+export struct NavItem {
+    label: string,
+    icon: image,
+    count: int,
+}
+
+export component NavBar inherits Rectangle {
+    in property <[NavItem]> items;
+    in property <bool> horizontal;
+    in-out property <int> current;
+    callback selected(int);
+
+    property <bool> keyboard;
+    // The item the keyboard is on; it opens with Enter (arrows only move, as in a tab list with
+    // manual activation, so a page is not built for every item passed on the way).
+    property <int> focused: current;
+
+    background: horizontal ? Tokens.surface : Tokens.canvas;
+    forward-focus: scope;
+
+    if horizontal: Rectangle {
+        y: 0;
+        height: 1px;
+        background: Tokens.hairline;
+    }
+
+    scope := FocusScope {
+        accessible-role: AccessibleRole.tab-list;
+        accessible-label: "Bereiche";
+        accessible-item-count: items.length;
+        accessible-delegate-focus: focused;
+        focus-gained(reason) => {
+            keyboard = reason == FocusReason.tab-navigation;
+            focused = current;
+        }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            let next = horizontal ? Key.RightArrow : Key.DownArrow;
+            let previous = horizontal ? Key.LeftArrow : Key.UpArrow;
+            if (event.text == next) {
+                focused = mod(focused + 1, items.length);
+                return accept;
+            }
+            if (event.text == previous) {
+                focused = mod(focused - 1 + items.length, items.length);
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                focused = 0;
+                return accept;
+            }
+            if (event.text == Key.End) {
+                focused = items.length - 1;
+                return accept;
+            }
+            if (event.text == Key.Return || event.text == " ") {
+                root.pick(focused);
+                return accept;
+            }
+            reject
+        }
+
+        if horizontal: HorizontalLayout {
+            padding-top: 6px;
+            padding-bottom: 6px;
+            for item[i] in items: Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0;
+                min-height: 56px;
+                accessible-role: AccessibleRole.tab;
+                accessible-label: item.count > 0 ? "\{item.label}, \{item.count} ungelesen" : item.label;
+                accessible-item-index: i;
+                accessible-item-selectable: true;
+                accessible-item-selected: i == current;
+                accessible-action-default => { root.pick(i); }
+                TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.pick(i); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    // The Material 3 style indicator: a 64 × 32 pill behind the icon.
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 56px;
+                            height: 30px;
+                            border-radius: 15px;
+                            background: i == current ? Tokens.accent-tint : transparent;
+                            animate background { duration: Motion.fast; }
+                            Icon {
+                                source: item.icon;
+                                size: 20px;
+                                tint: i == current ? Tokens.accent-ink : Tokens.muted;
+                            }
+                            Badge {
+                                x: parent.width - 20px;
+                                y: 0;
+                                count: item.count;
+                                silent: true;
+                            }
+                        }
+                    }
+                    Text {
+                        text: item.label;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                        font-size: Type.caption;
+                        font-weight: 650;
+                        color: i == current ? Tokens.accent-ink : Tokens.muted;
+                        accessible-role: AccessibleRole.none;
+                    }
+                }
+                FocusRing {
+                    shown: scope.has-focus && keyboard && i == focused;
+                    radius: Type.radius-row;
+                    inset: true;
+                }
+            }
+        }
+
+        if !horizontal: VerticalLayout {
+            padding: Tokens.space-2;
+            spacing: Tokens.space-1;
+            alignment: start;
+            for item[i] in items: Rectangle {
+                height: 60px;
+                border-radius: Type.radius-row;
+                background: i == current ? Tokens.accent-tint : ta.has-hover ? Tokens.accent-tint.with-alpha(0.5) : transparent;
+                animate background { duration: Motion.fast; }
+                accessible-role: AccessibleRole.tab;
+                accessible-label: item.count > 0 ? "\{item.label}, \{item.count} ungelesen" : item.label;
+                accessible-item-index: i;
+                accessible-item-selectable: true;
+                accessible-item-selected: i == current;
+                accessible-action-default => { root.pick(i); }
+                ta := TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.pick(i); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Icon {
+                            source: item.icon;
+                            size: 20px;
+                            tint: i == current ? Tokens.accent-ink : Tokens.muted;
+                        }
+                    }
+                    Text {
+                        text: item.label;
+                        horizontal-alignment: center;
+                        font-size: Type.badge;
+                        font-weight: 650;
+                        color: i == current ? Tokens.accent-ink : Tokens.muted;
+                        overflow: elide;
+                        accessible-role: AccessibleRole.none;
+                    }
+                }
+                Badge {
+                    x: parent.width - self.width - 6px;
+                    y: 6px;
+                    count: item.count;
+                    silent: true;
+                }
+                FocusRing {
+                    shown: scope.has-focus && keyboard && i == focused;
+                    radius: Type.radius-row;
+                    inset: true;
+                }
+            }
+        }
+    }
+
+    function pick(i: int) {
+        focused = i;
+        current = i;
+        selected(i);
+    }
+}
