@@ -348,6 +348,64 @@ pub fn has_remote_references(html: &str) -> bool {
 /// mail layouts depend on them; the UI renders the result in a script-less
 /// sandbox with a CSP that blocks remote loads.
 pub fn sanitize_html(html: &str) -> String {
+    clean_html(html, None)
+}
+
+/// A mail's remote pictures through the app (`proxy` makes the app's address of one): the `src` of
+/// `<img>`, the `background` of tables and cells and `url(...)` in `style` attributes, in HTML the
+/// sanitizer already cleaned. Addresses that already name the app's own picture scheme `uwuimg:`
+/// load nothing, so a mail can't pick the account its pictures go through (webmail W-40). Links
+/// stay as they are, and so does CSS in `<style>` elements: the reader's CSP keeps that blocked.
+/// For readers without scripts of their own; the Tauri page does the same in TypeScript.
+pub fn proxy_remote_images(html: &str, proxy: impl Fn(&str) -> String + Send + Sync + 'static) -> String {
+    clean_html(html, Some(std::sync::Arc::new(proxy)))
+}
+
+type Proxy = std::sync::Arc<dyn Fn(&str) -> String + Send + Sync>;
+
+/// An `http(s):` address, after the spaces and controls a browser skips.
+fn is_remote_address(value: &str) -> bool {
+    let value = value.trim_start_matches(|c: char| c <= ' ');
+    value.get(..7).is_some_and(|start| start.eq_ignore_ascii_case("http://"))
+        || value.get(..8).is_some_and(|start| start.eq_ignore_ascii_case("https://"))
+}
+
+fn is_app_picture(value: &str) -> bool {
+    let value = value.trim_start_matches(|c: char| c <= ' ');
+    value.get(..7).is_some_and(|start| start.eq_ignore_ascii_case("uwuimg:"))
+}
+
+/// Every `url(...)` in an inline style that points at the web, through `proxy`.
+fn proxy_style(style: &str, proxy: &Proxy) -> String {
+    let lower = style.to_ascii_lowercase();
+    let mut out = String::with_capacity(style.len());
+    let mut at = 0;
+    while let Some(found) = lower[at..].find("url(") {
+        let open = at + found + 4;
+        out.push_str(&style[at..open]);
+        let Some(close) = lower[open..].find(')').map(|end| open + end) else {
+            at = open;
+            break;
+        };
+        let inner = style[open..close].trim();
+        let address = inner.trim_matches(|c| c == '"' || c == '\'');
+        if is_app_picture(address) {
+            out.push_str("''");
+        } else if is_remote_address(address) {
+            // The app's address is percent-encoded, so it needs no escaping inside the quotes.
+            out.push('\'');
+            out.push_str(&proxy(address.trim()));
+            out.push('\'');
+        } else {
+            out.push_str(&style[open..close]);
+        }
+        at = close;
+    }
+    out.push_str(&style[at..]);
+    out
+}
+
+fn clean_html(html: &str, proxy: Option<Proxy>) -> String {
     let mut builder = ammonia::Builder::default();
     builder
         .rm_clean_content_tags(&["style"])
@@ -374,12 +432,25 @@ pub fn sanitize_html(html: &str) -> String {
         .add_tag_attributes("table", &["background"])
         .url_schemes(HashSet::from(["http", "https", "mailto", "cid", "data"]))
         .link_rel(Some("noopener noreferrer"))
-        .attribute_filter(|element, attribute, value| {
+        .attribute_filter(move |element, attribute, value| {
             // `data:` is for pictures inside the mail; as a link it would open a page the mail
             // itself wrote (a fake login, say) under an address that names no site.
             let data = value.trim_start().get(..5).is_some_and(|scheme| scheme.eq_ignore_ascii_case("data:"));
             let picture = matches!((element, attribute), ("img", "src") | ("td" | "th" | "table", "background"));
-            (!data || picture).then_some(value.into())
+            if data && !picture {
+                return None;
+            }
+            let Some(proxy) = &proxy else { return Some(value.into()) };
+            if picture && is_app_picture(value) {
+                return Some("".into());
+            }
+            if picture && is_remote_address(value) {
+                return Some(proxy(value.trim()).into());
+            }
+            if attribute == "style" && value.to_ascii_lowercase().contains("url(") {
+                return Some(proxy_style(value, proxy).into());
+            }
+            Some(value.into())
         })
         .strip_comments(true);
     // The sanitizer drops <body>, and with it the background many newsletters set
@@ -642,6 +713,27 @@ Content-Type: text/html; charset=utf-8\r\n\
         assert_eq!(parsed.snippet, "Hey! Schau mal rein.");
         assert!(parsed.has_remote_content);
         assert_eq!(parsed.date, Some(1_789_371_660));
+    }
+
+    #[test]
+    fn remote_pictures_go_through_the_proxy() {
+        let html = sanitize_html(
+            "<p><a href=\"https://example.com/\">Link</a><img src=\" https://example.com/a.png\" alt=\"a\">\
+             <img src=\"cid:logo\"><img src=\"uwuimg://picture?url=x\"><img src=\"data:image/png;base64,AA==\">\
+             <table background=\"http://example.com/bgg.gif\"><tr><td style=\"background:url('https://example.com/c.png') no-repeat;color:red\">x</td></tr></table></p>",
+        );
+        let proxied = proxy_remote_images(&html, |url| format!("uwuimg://picture?url={}", url.len()));
+        // The picture's address is 25 characters, the table's 26, the cell's 25.
+        assert!(proxied.contains("src=\"uwuimg://picture?url=25\""), "{proxied}");
+        assert!(proxied.contains("background=\"uwuimg://picture?url=26\""), "{proxied}");
+        assert!(proxied.contains("url('uwuimg://picture?url=25') no-repeat;color:red"), "{proxied}");
+        // Links, inline pictures and data: stay; the mail's own app address loads nothing.
+        assert!(proxied.contains("href=\"https://example.com/\""), "{proxied}");
+        assert!(proxied.contains("src=\"cid:logo\""), "{proxied}");
+        assert!(proxied.contains("src=\"data:image/png;base64,AA==\""), "{proxied}");
+        assert!(!proxied.contains("uwuimg://picture?url=x"), "{proxied}");
+        // Without a proxy nothing changes.
+        assert_eq!(sanitize_html(&html), html);
     }
 
     #[test]
