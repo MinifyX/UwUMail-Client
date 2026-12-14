@@ -6,6 +6,12 @@ import {
     Tokens, Type, Metrics, Icons, Button, ButtonKind, ButtonSize, IconButton, TextField, Select, MenuEntry, MenuList,
 } from "components/index.slint";
 
+// A file that goes with the mail: its name and its size as text ("2,3 MB").
+export struct FileChip {
+    name: string,
+    size: string,
+}
+
 export global Compose {
     in-out property <bool> open;
     in property <string> heading: "Neue Nachricht";
@@ -30,9 +36,20 @@ export global Compose {
     // The quick times of "send later", already as text.
     in property <[MenuEntry]> later;
     in-out property <bool> choosing-later;
+    // The files that go with it; on phones none can be picked yet.
+    in property <[FileChip]> files;
+    in property <bool> can-attach;
+    // A forward's files are still loading (sending waits for them).
+    in property <bool> loading-files;
+    // The attachment reminder asks in place of the editor.
+    in-out property <bool> reminding;
 
     callback send();
     callback send-later(int);
+    // The reminder's "send without attachment".
+    callback send-anyway();
+    callback attach();
+    callback remove-file(int);
     callback save();
     // Closes and keeps the draft.
     callback close();
@@ -57,7 +74,7 @@ export component Composer inherits Rectangle {
     out property <length> editor-y: editor.absolute-position.y + 4px;
     out property <length> editor-width: editor.width - 8px;
     out property <length> editor-height: editor.height - 8px;
-    out property <bool> editing: self.visible && !Compose.choosing-later;
+    out property <bool> editing: self.visible && !Compose.choosing-later && !Compose.reminding;
 
     background: Tokens.surface;
     border-radius: Tokens.radius-card;
@@ -90,6 +107,9 @@ export component Composer inherits Rectangle {
                 if (Compose.choosing-later) {
                     Compose.choosing-later = false;
                     later-button.focus();
+                } else if (Compose.reminding) {
+                    Compose.reminding = false;
+                    send.focus();
                 } else {
                     Compose.close();
                 }
@@ -238,6 +258,63 @@ export component Composer inherits Rectangle {
                     enabled: !Compose.choosing-later;
                     clicked => { Compose.format("insertOrderedList"); }
                 }
+                if Compose.can-attach: IconButton {
+                    small: true;
+                    icon: Icons.attachment;
+                    label: "Datei anhängen";
+                    enabled: !Compose.choosing-later && !Compose.busy;
+                    clicked => { Compose.attach(); }
+                }
+            }
+
+            // The files, one row each, with a button to take one out again.
+            if Compose.files.length > 0 || Compose.loading-files: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Tokens.space-1;
+                accessible-role: AccessibleRole.list;
+                accessible-label: "Anhänge";
+                if Compose.loading-files: Text {
+                    text: "Die Anhänge der weitergeleiteten Mail kommen …";
+                    font-size: Type.meta;
+                    color: Tokens.muted;
+                }
+                for file[i] in Compose.files: HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    accessible-role: AccessibleRole.list-item;
+                    accessible-label: "\{file.name}, \{file.size}";
+                    Image {
+                        y: (parent.height - self.height) / 2;
+                        width: 16px;
+                        height: 16px;
+                        source: Icons.attachment;
+                        colorize: Tokens.muted;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    Text {
+                        text: file.name;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        font-size: Type.meta;
+                        font-weight: 600;
+                        color: Tokens.ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    Text {
+                        text: file.size;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        font-size: Type.meta;
+                        color: Tokens.muted;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    IconButton {
+                        small: true;
+                        icon: Icons.close;
+                        label: "„\{file.name}“ entfernen";
+                        enabled: !Compose.busy;
+                        clicked => { Compose.remove-file(i); }
+                    }
+                }
             }
 
             // Placeholder the web view is laid over. Tab into it hands the keyboard to the web view.
@@ -277,6 +354,51 @@ export component Composer inherits Rectangle {
                             dismissed => {
                                 Compose.choosing-later = false;
                                 later-button.focus();
+                            }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                        }
+                    }
+                }
+
+                // The attachment reminder, also in place of the editor.
+                if Compose.reminding: Rectangle {
+                    background: Tokens.surface;
+                    border-radius: Tokens.radius-control;
+                    accessible-role: AccessibleRole.groupbox;
+                    accessible-label: "Anhang vergessen?";
+                    VerticalLayout {
+                        padding: Tokens.space-4;
+                        spacing: Tokens.space-3;
+                        Text {
+                            text: "Anhang vergessen?";
+                            font-size: Type.body;
+                            font-weight: 700;
+                            color: Tokens.ink;
+                        }
+                        Text {
+                            text: "Im Text ist von einem Anhang die Rede, aber es hängt keine Datei an der Mail.";
+                            wrap: word-wrap;
+                            font-size: Type.body;
+                            color: Tokens.ink;
+                            accessible-role: AccessibleRole.text;
+                            accessible-live-region: AccessibleLiveness.assertive;
+                        }
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            alignment: start;
+                            if Compose.can-attach: attach-button := Button {
+                                text: "Datei anhängen";
+                                icon: Icons.attachment;
+                                kind: ButtonKind.primary;
+                                clicked => { Compose.attach(); }
+                                init => { self.focus(); }
+                            }
+                            Button {
+                                text: "Ohne Anhang senden";
+                                kind: Compose.can-attach ? ButtonKind.secondary : ButtonKind.primary;
+                                clicked => { Compose.send-anyway(); }
                             }
                         }
                         Rectangle {

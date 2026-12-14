@@ -3,6 +3,8 @@
 //! (`features/compose/draft.ts`, `lib/signatures.ts`, `lib/sendLater.ts`) does the same in
 //! TypeScript; the native client takes it from here.
 
+pub mod reminder;
+
 use std::str::FromStr;
 
 use chrono::{Datelike, Duration, NaiveDateTime, NaiveTime};

@@ -6,6 +6,9 @@
 //! The draft saves itself two seconds after the last change, on Ctrl+S and when the composer
 //! closes. Saving, sending and scheduling go to the engine (engine.rs, through outbox.rs) when the
 //! app has one, else to the demo store (demo.rs).
+//!
+//! Files: picked from the device (desktop), and a forward brings the forwarded mail's files along.
+//! Before sending, the attachment reminder asks when the text speaks of a file and none is there.
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -14,15 +17,18 @@ use std::time::Duration;
 
 use chrono::{Datelike, Local, TimeZone};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
-use uwumail_core::compose::{self, LaterPreset, Mode, QuoteTexts, SignatureUse};
-use uwumail_core::model::{Address, MailboxView, Message, OutgoingMessage, Signature};
+use uwumail_core::compose::{self, LaterPreset, Mode, QuoteTexts, SignatureUse, reminder};
+use uwumail_core::model::{Address, MailboxView, Message, OutgoingAttachment, OutgoingMessage, Signature};
 
 use crate::editor::{Editor, Event};
 use crate::engine::Online;
 use crate::outbox::{Job, Kind, Lane};
-use crate::{App, AppWindow, Compose, MenuEntry, demo};
+use crate::{App, AppWindow, Compose, FileChip, MenuEntry, demo};
 
 const AUTOSAVE: Duration = Duration::from_secs(2);
+/// The setting `compose.attachmentReminder` as the desktop app starts with it; the settings page
+/// (phase 4) will hand over the person's choice.
+const ATTACHMENT_REMINDER: bool = true;
 
 thread_local! {
     /// The window's composer, for results that come back from the engine's runtime.
@@ -66,6 +72,20 @@ struct Open {
     number: u64,
     /// The engine's steps for this draft, in order.
     lane: Option<Lane>,
+    /// The files that go with it, in the order of `Compose.files`.
+    files: Vec<OutgoingAttachment>,
+    /// The forwarded mail's files are still on their way.
+    loading_files: bool,
+    /// What the attachment reminder holds back until the person answers it.
+    held: Option<Held>,
+}
+
+/// A send the attachment reminder asked about.
+#[derive(Clone, Copy)]
+enum Held {
+    Now,
+    /// At the n-th quick time of "send later".
+    Later(usize),
 }
 
 impl Composer {
@@ -101,7 +121,17 @@ impl Composer {
                 }
             }
         };
-        compose.on_send(with(Composer::send));
+        compose.on_send(with(|c| c.send(false)));
+        compose.on_send_anyway(with(Composer::send_anyway));
+        compose.on_attach(with(Composer::attach));
+        compose.on_remove_file({
+            let weak = weak.clone();
+            move |index| {
+                if let Some(inner) = weak.upgrade() {
+                    Composer(inner).remove_file(index as usize);
+                }
+            }
+        });
         compose.on_save(with(|c| c.save(true)));
         compose.on_close(with(Composer::close));
         compose.on_discard(with(Composer::discard));
@@ -136,7 +166,7 @@ impl Composer {
             let weak = weak.clone();
             move |index| {
                 if let Some(inner) = weak.upgrade() {
-                    Composer(inner).send_later(index as usize);
+                    Composer(inner).send_later(index as usize, false);
                 }
             }
         });
@@ -237,6 +267,13 @@ impl Composer {
         compose.set_status(SharedString::default());
         compose.set_busy(false);
         compose.set_choosing_later(false);
+        compose.set_reminding(false);
+        compose.set_can_attach(cfg!(not(any(target_os = "android", target_os = "ios"))));
+        compose.set_files(ModelRc::default());
+        // A forward brings the forwarded mail's files (they can be removed before sending).
+        let forwarded =
+            source.as_ref().filter(|m| mode == Mode::Forward && !m.attachments.is_empty()).map(|m| m.id.clone());
+        compose.set_loading_files(forwarded.is_some());
 
         *self.0.open.borrow_mut() = Open {
             mode: Some(mode),
@@ -250,8 +287,14 @@ impl Composer {
             saved_in: None,
             number: self.0.drafts.get() + 1,
             lane: self.0.online.as_ref().map(Lane::open),
+            files: Vec::new(),
+            loading_files: forwarded.is_some(),
+            held: None,
         };
         self.0.drafts.set(self.0.drafts.get() + 1);
+        if let Some(message_id) = forwarded {
+            self.forward_files(message_id);
+        }
         let editor = self.editor();
         editor.open(&ui, &html);
         compose.set_open(true);
@@ -276,7 +319,7 @@ impl Composer {
                 self.0.open.borrow_mut().html = html;
                 self.changed();
             }
-            Event::Send => self.send(),
+            Event::Send => self.send(false),
             Event::Save => self.save(true),
             Event::Close => self.close(),
             Event::Tab { back } => {
@@ -359,6 +402,7 @@ impl Composer {
         let open = self.0.open.borrow();
         let mut message = compose::outgoing(&account, to, cc, bcc, &compose.get_subject(), &open.html);
         message.in_reply_to = open.in_reply_to.clone();
+        message.attachments = open.files.clone();
         Some(message)
     }
 
@@ -376,7 +420,7 @@ impl Composer {
         if compose::is_empty(&message) {
             return;
         }
-        let snapshot = serde_json::to_string(&message).unwrap_or_default();
+        let snapshot = snapshot(&message);
         if self.0.open.borrow().saved.as_deref() == Some(snapshot.as_str()) {
             if asked {
                 compose.set_status(saved_at().into());
@@ -391,27 +435,43 @@ impl Composer {
         self.submit(Job::Save(message), Some(snapshot));
     }
 
-    fn send(&self) {
-        let Some(message) = self.ready_to_go() else { return };
+    /// `anyway`: the person answered the attachment reminder with "send without".
+    fn send(&self, anyway: bool) {
+        let Some(message) = self.ready_to_go(Held::Now, anyway) else { return };
         self.going("Wird gesendet …");
         self.submit(Job::Send(message), None);
     }
 
-    fn send_later(&self, index: usize) {
+    fn send_later(&self, index: usize, anyway: bool) {
         let ui = self.ui();
         let compose = ui.global::<Compose>();
         let Some(at) = self.0.open.borrow().later.get(index).copied() else { return };
         compose.set_choosing_later(false);
-        let Some(message) = self.ready_to_go() else { return };
+        let Some(message) = self.ready_to_go(Held::Later(index), anyway) else { return };
         self.going("Wird eingeplant …");
         self.submit(Job::Later(message, at), None);
     }
 
-    /// The message, if it has somebody to go to and isn't on its way already.
-    fn ready_to_go(&self) -> Option<OutgoingMessage> {
+    /// The reminder's "send without attachment": does what it held back.
+    fn send_anyway(&self) {
+        self.ui().global::<Compose>().set_reminding(false);
+        match self.0.open.borrow_mut().held.take() {
+            Some(Held::Now) => self.send(true),
+            Some(Held::Later(index)) => self.send_later(index, true),
+            None => {}
+        }
+    }
+
+    /// The message, if it has somebody to go to, its files are there, the reminder has nothing to
+    /// ask (unless `anyway`) and it isn't on its way already. `what`: the send it is for.
+    fn ready_to_go(&self, what: Held, anyway: bool) -> Option<OutgoingMessage> {
         let ui = self.ui();
         let compose = ui.global::<Compose>();
         if compose.get_busy() {
+            return None;
+        }
+        if self.0.open.borrow().loading_files {
+            compose.set_status("Die Anhänge der weitergeleiteten Mail kommen noch, gleich geht es.".into());
             return None;
         }
         let message = self.message(true)?;
@@ -420,7 +480,109 @@ impl Composer {
             ui.invoke_focus_composer(0);
             return None;
         }
+        if !anyway && reminder::needs_attachment_reminder(&message.html, message.attachments.len(), ATTACHMENT_REMINDER)
+        {
+            self.0.open.borrow_mut().held = Some(what);
+            compose.set_reminding(true);
+            return None;
+        }
         Some(message)
+    }
+
+    /// Lets the person pick files (desktop) and adds them.
+    fn attach(&self) {
+        let ui = self.ui();
+        let compose = ui.global::<Compose>();
+        compose.set_reminding(false);
+        let picked = pick_files();
+        if picked.is_empty() {
+            return;
+        }
+        let mut failed = Vec::new();
+        for path in picked {
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            match std::fs::read(&path) {
+                Ok(bytes) => {
+                    self.0.open.borrow_mut().files.push(uwumail_core::attachments::outgoing_file(&name, &bytes))
+                }
+                Err(err) => failed.push(format!("„{name}“ ({err})")),
+            }
+        }
+        if !failed.is_empty() {
+            compose.set_status(format!("Nicht angehängt: {}", failed.join(", ")).into());
+        }
+        self.show_files();
+        self.changed();
+        // A send the reminder held back goes on now that something is attached.
+        match self.0.open.borrow_mut().held.take() {
+            Some(Held::Now) if !self.0.open.borrow().files.is_empty() => self.send(false),
+            Some(Held::Later(index)) if !self.0.open.borrow().files.is_empty() => self.send_later(index, false),
+            _ => {}
+        }
+    }
+
+    fn remove_file(&self, index: usize) {
+        {
+            let mut open = self.0.open.borrow_mut();
+            if index >= open.files.len() {
+                return;
+            }
+            open.files.remove(index);
+        }
+        self.show_files();
+        self.changed();
+    }
+
+    fn show_files(&self) {
+        let chips: Vec<FileChip> = self
+            .0
+            .open
+            .borrow()
+            .files
+            .iter()
+            .map(|f| FileChip { name: f.filename.clone().into(), size: crate::reader::size(f.size).into() })
+            .collect();
+        self.ui().global::<Compose>().set_files(ModelRc::new(VecModel::from(chips)));
+    }
+
+    /// Loads the forwarded mail's files: from the engine, or from the demo's raw message.
+    fn forward_files(&self, message_id: String) {
+        let number = self.0.open.borrow().number;
+        let Some(online) = self.0.online.clone() else {
+            let files = self.0.app.borrow().mailbox.forward_files(&message_id).map_err(|e| e.to_string());
+            self.files_arrived(number, files);
+            return;
+        };
+        let engine = online.engine.clone();
+        online.run(async move { engine.message_attachments(&message_id).await.map_err(|e| e.to_string()) }, {
+            move |files| {
+                let inner = CURRENT.with(|current| current.borrow().upgrade());
+                if let Some(inner) = inner {
+                    Composer(inner).files_arrived(number, files);
+                }
+            }
+        });
+    }
+
+    fn files_arrived(&self, number: u64, files: Result<Vec<OutgoingAttachment>, String>) {
+        if number != self.0.open.borrow().number {
+            return;
+        }
+        let ui = self.ui();
+        let compose = ui.global::<Compose>();
+        compose.set_loading_files(false);
+        {
+            let mut open = self.0.open.borrow_mut();
+            open.loading_files = false;
+            match files {
+                Ok(mut files) => {
+                    files.append(&mut open.files);
+                    open.files = files;
+                }
+                Err(err) => compose.set_status(format!("Die Anhänge kamen nicht mit: {err}").into()),
+            }
+        }
+        self.show_files();
     }
 
     fn going(&self, status: &str) {
@@ -600,6 +762,25 @@ fn clear_errors(compose: &Compose<'_>) {
     compose.set_to_error(SharedString::default());
     compose.set_cc_error(SharedString::default());
     compose.set_bcc_error(SharedString::default());
+}
+
+/// What a save compares against the last one: the message with its files as names and sizes only
+/// (their content would make every comparison as big as the files).
+fn snapshot(message: &OutgoingMessage) -> String {
+    let mut light = message.clone();
+    let files: Vec<(String, u64)> = light.attachments.drain(..).map(|f| (f.filename, f.size)).collect();
+    format!("{}{files:?}", serde_json::to_string(&light).unwrap_or_default())
+}
+
+/// The system's file dialog; nothing on phones yet.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn pick_files() -> Vec<std::path::PathBuf> {
+    rfd::FileDialog::new().set_title("Dateien anhängen").pick_files().unwrap_or_default()
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn pick_files() -> Vec<std::path::PathBuf> {
+    Vec::new()
 }
 
 fn saved_at() -> String {

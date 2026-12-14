@@ -26,10 +26,11 @@ uuid.workspace = true
 uwumail-core.workspace = true
 
 # The mail body: the system web view as a child window over the reader pane. `image` writes the
-# gallery's screenshots (PNG only).
+# gallery's screenshots (PNG only). `rfd`: the file dialog for attachments (composer.rs).
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }
 wry = "0.57"
+rfd = { version = "0.16", default-features = false, features = ["gtk3"] }
 
 # The title bar in the app's theme, the system's high contrast and animation settings.
 [target.'cfg(windows)'.dependencies]
