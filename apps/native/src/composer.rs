@@ -455,7 +455,9 @@ impl Composer {
     /// The reminder's "send without attachment": does what it held back.
     fn send_anyway(&self) {
         self.ui().global::<Compose>().set_reminding(false);
-        match self.0.open.borrow_mut().held.take() {
+        // Taken first: the send borrows the draft again.
+        let held = self.0.open.borrow_mut().held.take();
+        match held {
             Some(Held::Now) => self.send(true),
             Some(Held::Later(index)) => self.send_later(index, true),
             None => {}
@@ -514,9 +516,11 @@ impl Composer {
         self.show_files();
         self.changed();
         // A send the reminder held back goes on now that something is attached.
-        match self.0.open.borrow_mut().held.take() {
-            Some(Held::Now) if !self.0.open.borrow().files.is_empty() => self.send(false),
-            Some(Held::Later(index)) if !self.0.open.borrow().files.is_empty() => self.send_later(index, false),
+        let held = self.0.open.borrow_mut().held.take();
+        let attached = !self.0.open.borrow().files.is_empty();
+        match held {
+            Some(Held::Now) if attached => self.send(false),
+            Some(Held::Later(index)) if attached => self.send_later(index, false),
             _ => {}
         }
     }
