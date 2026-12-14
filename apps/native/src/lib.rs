@@ -2,15 +2,19 @@
 //! interface. Only the mail body is HTML, shown by the system web view (wry) laid over the reader
 //! pane as a child window. The components (UwUSuite Design 2.1) live in `ui/components`, the shell
 //! and the mail page in `ui/app.slint`, a gallery of all components in `ui/gallery.slint`
-//! (`--bin gallery`).
+//! (`--bin gallery`). What the mail page shows and does comes from `mail` (the store's data and
+//! actions) and `reader` (a conversation as a page); this file ties them to the window.
 //!
 //! Data: a demo store made in memory (`UWUMAIL_DEMO_COUNT` mails, default 5000), or a copy of an
 //! existing store (`UWUMAIL_NATIVE_STORE=<path to the app's database>`; the copy is migrated, the
 //! original is never opened). `UWUMAIL_NYU_DIR` names a folder with Nyu's poses (`schlaeft.webp`,
-//! `brief.webp`; without it there is no Nyu), `UWUMAIL_NATIVE_OPEN=1` opens the first mail
-//! (for measuring), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
-//! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second (`UWUMAIL_SHOT_DELAY` ms) and quits. Theme,
-//! motion and form factor: see `look`.
+//! `brief.webp`; without it there is no Nyu), `UWUMAIL_NATIVE_OPEN=<n>` opens the n-th mail (1 when
+//! empty; for measuring and pictures), `UWUMAIL_NATIVE_SECTION=<0..4>` opens a page of the bar (1
+//! the calendar, `UWUMAIL_CALENDAR_VIEW=1` there in the week, `UWUMAIL_CALENDAR_OPEN=<title|neu>`
+//! opens the editor; `UWUMAIL_NATIVE_DATA=<the app's data folder>`: calendars from the accounts,
+//! see `engine`), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
+//! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second (`UWUMAIL_SHOT_WAIT` ms)
+//! and quits. Theme, motion and form factor: see `look`.
 //!
 //! The assistant (`assist`) runs on `uwumail_core::Engine` over the same database file. The demo
 //! brings a made-up model on 127.0.0.1 along (`demo::model_server`), so summaries work without a
@@ -33,45 +37,84 @@ fn android_main(app: slint::android::AndroidApp) {
 
 mod assist;
 mod body;
+mod calendar;
 mod demo;
+/// The engine of uwumail-core for what needs the servers (calendars, invitations, sending).
+pub mod engine;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod gallery;
+/// A mail's invitation as a card for the reader, and its answer.
+pub mod invitation;
 pub mod look;
+pub mod mail;
+pub mod reader;
 
 use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use slint::{ComponentHandle, Image, ModelRc, VecModel};
+use chrono::Local;
+use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
 use look::Look;
-use uwumail_core::model::{FolderRole, ListFilter, MailboxView, ThreadQuery, ThreadSummary};
-use uwumail_core::store::{MAX_PAGE, Store};
+use mail::{DayGroup, Done, Entry, Listing, Mailbox, Undo};
+use uwumail_core::model::{FolderRole, MailboxView, ThreadSummary, UnifiedRole};
+use uwumail_core::search_query::{SEARCH_OPERATORS, with_search_term};
+use uwumail_core::store::Store;
 use uwumail_core::{Engine, EngineOptions};
 
 slint::include_modules!();
 
-struct State {
-    store: Store,
-    /// Per sidebar row: the account and folder it opens, `None` for headings.
-    folders: Vec<Option<(String, String)>>,
-    /// Per sidebar row: the folder's name.
-    names: Vec<String>,
-    threads: Vec<String>,
-    /// The open folder's list: its query, the cursor of the next page (`None` at the end) and the
-    /// rows shown so far, which later pages are appended to.
-    query: Option<ThreadQuery>,
-    cursor: Option<String>,
+/// What the list dialog is open for.
+enum Choice {
+    None,
+    Move { threads: Vec<String>, folders: Vec<String> },
+    Label { threads: Vec<String>, labels: Vec<(String, String)> },
+    Snooze { threads: Vec<String>, options: Vec<(String, i64)> },
+    More { threads: Vec<String>, actions: Vec<&'static str> },
+    SearchHelp,
+    Shortcuts,
+}
+
+/// The mail page's state between events.
+struct App {
+    mailbox: Mailbox,
+    entries: Vec<Entry>,
+    /// The open place: a sidebar row, or a view of its own (`g s`, `g d`).
+    view: MailboxView,
+    view_name: String,
+    listing: Listing,
     rows: Rc<VecModel<ThreadRow>>,
+    /// Ticked conversations, and the row a Shift+click range starts at.
+    checked: HashSet<String>,
+    anchor: Option<usize>,
+    /// The open conversation and its links' texts.
+    open: Option<String>,
+    link_texts: HashMap<String, String>,
+    /// Conversations whose remote pictures the reader allowed.
+    pictures: HashSet<String>,
+    undo: Option<Undo>,
+    choice: Choice,
+    /// The link the question is about, and what "delete for good" would delete.
+    link: Option<String>,
+    doomed: Vec<String>,
+    /// When `g` was pressed, for `g i` and the like.
+    g_at: Option<Instant>,
+    label_names: HashMap<String, String>,
+    refreshed: chrono::DateTime<Local>,
+    /// The assistant, when the store is an engine's database, and the conversation it has open.
+    assist: Option<assist::Assist>,
+    assisted: Option<String>,
 }
 
 /// Starts the app and runs it until its window closes (on a phone: for as long as the app lives).
 pub fn run() -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
-    let (_dir, store, data_dir) = open_store()?;
+    let (dir, store, data_dir) = open_store()?;
     // The engine's runtime lives as long as the window: the assistant's calls run on it.
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
     let engine = match &data_dir {
@@ -86,27 +129,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         ui.set_nyu_idle(nyu_pose(&dir, "brief"));
     }
 
-    let (rows, folders, unread) = sidebar(&store)?;
-    let names = rows.iter().map(|row| row.label.to_string()).collect();
-    ui.set_sidebar(ModelRc::new(VecModel::from(rows)));
-    ui.set_unread(unread);
-    let first = folders.iter().position(Option::is_some).unwrap_or(0);
-    let state = Rc::new(RefCell::new(State {
-        store,
-        folders,
-        names,
-        threads: Vec::new(),
-        query: None,
-        cursor: None,
-        rows: Rc::new(VecModel::default()),
-    }));
-    ui.set_current_folder(first as i32);
-    show_folder(&ui, &mut state.borrow_mut(), first);
-
-    let body = body::Body::new(&ui)?;
-
     let assist = engine.map(|engine| {
-        let names = state.borrow().store.accounts().unwrap_or_default().into_iter().map(|a| (a.id, a.name)).collect();
+        let names = store.accounts().unwrap_or_default().into_iter().map(|a| (a.id, a.name)).collect();
         let assist = assist::Assist::new(engine, runtime.handle().clone(), &ui, names);
         assist.connect(&ui);
         assist
@@ -114,54 +138,71 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     if assist.is_none() {
         body::log("no assistant: the store is not an engine's uwumail.db");
     }
+    let mailbox = Mailbox::new(store, dir.path(), Box::new(demo::raw));
+    let entries = mail::sidebar(&mailbox.store)?;
+    let first = entries.iter().position(|e| e.role == Some(FolderRole::Inbox)).unwrap_or(0);
+    let view = entries[first].view.clone().unwrap_or(MailboxView::Unified { role: UnifiedRole::Inbox });
+    let app = Rc::new(RefCell::new(App {
+        listing: Listing::new(view.clone(), None),
+        view,
+        view_name: entries[first].label.clone(),
+        mailbox,
+        entries,
+        rows: Rc::new(VecModel::default()),
+        checked: HashSet::new(),
+        anchor: None,
+        open: None,
+        link_texts: HashMap::new(),
+        pictures: HashSet::new(),
+        undo: None,
+        choice: Choice::None,
+        link: None,
+        doomed: Vec::new(),
+        g_at: None,
+        label_names: HashMap::new(),
+        refreshed: Local::now(),
+        assist,
+        assisted: None,
+    }));
+    show_sidebar(&ui, &mut app.borrow_mut());
+    ui.set_current_folder(first as i32);
+    show_view(&ui, &mut app.borrow_mut());
 
-    ui.on_folder_activated({
-        let (ui, state) = (ui.as_weak(), state.clone());
-        let assist = assist.clone();
-        move |index| {
-            let ui = ui.unwrap();
-            show_folder(&ui, &mut state.borrow_mut(), index as usize);
-            if let Some(assist) = &assist {
-                assist.close_thread(&ui);
-            }
-        }
-    });
-    ui.on_more_threads({
-        let state = state.clone();
-        move || more_threads(&mut state.borrow_mut())
-    });
-    ui.on_thread_activated({
-        let (weak, state) = (ui.as_weak(), state.clone());
-        let (body, assist) = (body.clone(), assist.clone());
-        move |index| {
-            let ui = weak.unwrap();
-            let state = state.borrow();
-            let Some(id) = state.threads.get(index as usize) else { return };
-            let Ok(detail) = state.store.get_thread(id, false) else { return };
-            let Some(message) = detail.messages.last() else { return };
-            if let Some(assist) = &assist {
-                let own = state.store.account(&message.account_id).map(|a| a.email.to_lowercase()).unwrap_or_default();
-                assist.open(&ui, open_thread(id, &own, &detail.messages));
-            }
-            let sender = message.from.name.clone().unwrap_or_else(|| message.from.email.clone());
-            ui.set_subject(message.subject.clone().into());
-            ui.set_from(format!("{sender} <{}>", message.from.email).into());
-            ui.set_date(short_date(&message.date).into());
-            let html = match (&message.body_html, &message.body_text) {
-                (Some(html), _) => html.clone(),
-                (None, Some(text)) => uwumail_core::mime::text_to_html(text),
-                (None, None) => String::new(),
-            };
-            body.show(&ui, &html);
-        }
+    let today = uwumail_core::calendar::dates::today_key(chrono::Local::now().naive_local());
+    let calendar = match engine::Online::from_env()? {
+        Some(online) => calendar::Calendar::new(calendar::Source::Online(online), today),
+        None => calendar::Calendar::demo(today),
+    };
+    calendar::attach(&ui, calendar);
+
+    let body = body::Body::new(&ui)?;
+    let toast = Rc::new(slint::Timer::default());
+    let ctx = Ctx { ui: ui.as_weak(), app: app.clone(), body: body.clone(), toast: toast.clone() };
+    wire(&ui, &ctx);
+
+    body.on_link({
+        let ctx = ctx.clone();
+        move |url| ctx.clicked_link(&url)
     });
 
-    if std::env::var("UWUMAIL_NATIVE_OPEN").is_ok() {
-        ui.set_current_thread(0);
-        ui.invoke_thread_activated(0);
+    // Snoozed mail comes back when it is due; the list and the counts follow the store.
+    let ticker = slint::Timer::default();
+    ticker.start(slint::TimerMode::Repeated, Duration::from_secs(30), {
+        let ctx = ctx.clone();
+        move || ctx.tick()
+    });
+
+    // UWUMAIL_NATIVE_SECTION=1 starts on the calendar (for pictures), like a click in the bar.
+    if let Some(section) = std::env::var("UWUMAIL_NATIVE_SECTION").ok().and_then(|s| s.parse().ok()) {
+        ui.set_section(section);
+    }
+    if let Ok(which) = std::env::var("UWUMAIL_NATIVE_OPEN") {
+        let index = which.parse::<i32>().unwrap_or(1).max(1) - 1;
+        ui.set_current_thread(index);
+        ui.invoke_thread_activated(index);
     }
     let weak = ui.as_weak();
-    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+    slint::Timer::single_shot(Duration::ZERO, move || {
         body::log(&format!("ready after {} ms", started.elapsed().as_millis()));
         if let Some(ui) = weak.upgrade() {
             follow_theme(ui.window(), &ui.global::<Tokens>());
@@ -170,9 +211,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Some(path) = std::env::var_os("UWUMAIL_SHOT") {
         let weak = ui.as_weak();
-        // UWUMAIL_SHOT_DELAY: milliseconds until the picture, e.g. for keys posted to the window first.
-        let delay = std::env::var("UWUMAIL_SHOT_DELAY").ok().and_then(|ms| ms.parse().ok()).unwrap_or(1200);
-        slint::Timer::single_shot(std::time::Duration::from_millis(delay), move || {
+        let wait = std::env::var("UWUMAIL_SHOT_WAIT").ok().and_then(|ms| ms.parse().ok()).unwrap_or(1200);
+        slint::Timer::single_shot(Duration::from_millis(wait), move || {
             let Some(ui) = weak.upgrade() else { return };
             if let Err(err) = gallery::save_snapshot(ui.window(), Path::new(&path)) {
                 body::log(&format!("no picture: {err}"));
@@ -181,7 +221,954 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         });
     }
     ui.run()?;
+    drop(ticker);
     Ok(())
+}
+
+/// What the window's callbacks share.
+#[derive(Clone)]
+struct Ctx {
+    ui: slint::Weak<AppWindow>,
+    app: Rc<RefCell<App>>,
+    body: body::Body,
+    toast: Rc<slint::Timer>,
+}
+
+fn wire(ui: &AppWindow, ctx: &Ctx) {
+    macro_rules! on {
+        ($setter:ident, |$c:ident $(, $arg:ident)*| $body:expr) => {{
+            let $c = ctx.clone();
+            ui.$setter(move |$($arg),*| $body);
+        }};
+    }
+    on!(on_folder_activated, |c, index| c.open_place(index as usize));
+    on!(on_more_threads, |c| c.more(false));
+    on!(on_all_threads, |c| c.more(true));
+    on!(on_thread_activated, |c, index| c.open_thread(index));
+    on!(on_thread_picked, |c, index, ctrl, shift| c.pick(index as usize, ctrl, shift));
+    on!(on_thread_toggled, |c, index| c.toggle(index as usize));
+    on!(on_threads_extended, |c, from, to| c.extend(from as usize, to as usize));
+    on!(on_action, |c, name| c.action(&name, false));
+    on!(on_bulk, |c, name| c.action(&name, true));
+    on!(on_refresh, |c| c.refresh(true));
+    on!(on_search, |c, text| c.search(&text));
+    on!(on_search_help, |c| c.search_help());
+    on!(on_key, |c, text, ctrl, shift, alt| c.key(&text, ctrl, shift, alt));
+    on!(on_choice_chosen, |c, index| c.chosen(index as usize));
+    on!(on_choice_closed, |c| c.app.borrow_mut().choice = Choice::None);
+    on!(on_link_accepted, |c| c.open_link());
+    on!(on_delete_accepted, |c| c.delete_for_good());
+    on!(on_toast_acted, |c| c.undo());
+    on!(on_toast_dismissed, |c| c.hide_toast());
+    ui.on_section_changed(|_| {});
+}
+
+impl Ctx {
+    fn ui(&self) -> Option<AppWindow> {
+        self.ui.upgrade()
+    }
+
+    /// A row of the sidebar was picked.
+    fn open_place(&self, index: usize) {
+        let Some(ui) = self.ui() else { return };
+        let mut app = self.app.borrow_mut();
+        let Some(entry) = app.entries.get(index).cloned() else { return };
+        let Some(view) = entry.view else { return };
+        app.view = view;
+        app.view_name = entry.label;
+        ui.set_search_text(SharedString::new());
+        show_view(&ui, &mut app);
+    }
+
+    /// A view without a sidebar row (`g s`, `g d`), or one with.
+    fn open_view(&self, view: MailboxView, name: &str) {
+        let Some(ui) = self.ui() else { return };
+        let mut app = self.app.borrow_mut();
+        let row = app.entries.iter().position(|e| e.view.as_ref().is_some_and(|v| same_view(v, &view)));
+        ui.set_current_folder(row.map_or(-1, |i| i as i32));
+        app.view = view;
+        app.view_name = name.into();
+        ui.set_search_text(SharedString::new());
+        show_view(&ui, &mut app);
+    }
+
+    fn more(&self, all: bool) {
+        let Some(ui) = self.ui() else { return };
+        let mut app = self.app.borrow_mut();
+        let App { listing, mailbox, .. } = &mut *app;
+        let loaded = if all {
+            listing.load_until(&mailbox.store, 100_000)
+        } else {
+            listing.load_page(&mailbox.store).map(<[_]>::len)
+        };
+        if let Err(err) = loaded {
+            body::log(&format!("list: {err}"));
+        }
+        append_rows(&mut app);
+        show_status(&ui, &app);
+    }
+
+    fn open_thread(&self, index: i32) {
+        let Some(ui) = self.ui() else { return };
+        let mut app = self.app.borrow_mut();
+        let Some(thread) = app.listing.threads.get(index as usize).cloned() else { return };
+        app.anchor = Some(index as usize);
+        app.open = Some(thread.id.clone());
+        // Opened is read, as in the Tauri app.
+        if thread.unread_count > 0 {
+            if let Err(err) = app.mailbox.set_seen(std::slice::from_ref(&thread.id), true) {
+                body::log(&format!("read: {err}"));
+            }
+            if let Some(summary) = app.listing.threads.get_mut(index as usize) {
+                summary.unread_count = 0;
+            }
+            if let Some(mut row) = app.rows.row_data(index as usize) {
+                row.unread = false;
+                app.rows.set_row_data(index as usize, row);
+            }
+            show_counts(&ui, &mut app);
+        }
+        show_reader(&ui, &mut app, &self.body);
+    }
+
+    fn pick(&self, index: usize, ctrl: bool, shift: bool) {
+        let Some(ui) = self.ui() else { return };
+        let mut app = self.app.borrow_mut();
+        let Some(id) = app.listing.threads.get(index).map(|t| t.id.clone()) else { return };
+        if shift {
+            let from = app.anchor.unwrap_or(index);
+            let (low, high) = if from <= index { (from, index) } else { (index, from) };
+            let ids: Vec<String> = app.listing.threads[low..=high.min(app.listing.threads.len() - 1)]
+                .iter()
+                .map(|t| t.id.clone())
+                .collect();
+            app.checked.extend(ids);
+        } else if ctrl && !app.checked.remove(&id) {
+            app.checked.insert(id);
+        }
+        if !shift {
+            app.anchor = Some(index);
+        }
+        show_checks(&ui, &app);
+    }
+
+    fn toggle(&self, index: usize) {
+        self.pick(index, true, false);
+    }
+
+    fn extend(&self, from: usize, to: usize) {
+        let Some(ui) = self.ui() else { return };
+        let mut app = self.app.borrow_mut();
+        let ids: Vec<String> =
+            [from, to].iter().filter_map(|i| app.listing.threads.get(*i)).map(|t| t.id.clone()).collect();
+        app.checked.extend(ids);
+        show_checks(&ui, &app);
+    }
+
+    /// What an action works on: the ticked conversations for the selection bar (or when the open
+    /// one is among them), otherwise the open one.
+    fn targets(&self, app: &App, bulk: bool) -> Vec<String> {
+        if bulk || !app.checked.is_empty() {
+            let order: Vec<String> =
+                app.listing.threads.iter().filter(|t| app.checked.contains(&t.id)).map(|t| t.id.clone()).collect();
+            if !order.is_empty() {
+                return order;
+            }
+        }
+        let open = self.ui().map(|ui| ui.get_current_thread()).unwrap_or(-1);
+        app.listing
+            .threads
+            .get(open.max(0) as usize)
+            .filter(|_| open >= 0)
+            .map(|t| vec![t.id.clone()])
+            .unwrap_or_default()
+    }
+
+    fn action(&self, name: &str, bulk: bool) {
+        let Some(ui) = self.ui() else { return };
+        if name == "clear" {
+            let mut app = self.app.borrow_mut();
+            app.checked.clear();
+            show_checks(&ui, &app);
+            return;
+        }
+        if name == "pictures" {
+            let mut app = self.app.borrow_mut();
+            if let Some(open) = app.open.clone() {
+                app.pictures.insert(open);
+                show_reader(&ui, &mut app, &self.body);
+            }
+            return;
+        }
+        let threads = self.targets(&self.app.borrow(), bulk);
+        if threads.is_empty() {
+            return;
+        }
+        let result = {
+            let mut app = self.app.borrow_mut();
+            let in_junk =
+                app.entries.get(ui.get_current_folder() as usize).is_some_and(|e| e.role == Some(FolderRole::Junk));
+            match name {
+                "archive" => Some(app.mailbox.archive(&threads)),
+                "delete" => match app.mailbox.all_in_trash(&threads) {
+                    Ok(true) => {
+                        app.doomed = threads.clone();
+                        drop(app);
+                        let question = if threads.len() == 1 {
+                            "Die Unterhaltung wird für immer gelöscht. Das lässt sich nicht rückgängig machen."
+                                .to_string()
+                        } else {
+                            format!(
+                                "{} Unterhaltungen werden für immer gelöscht. Das lässt sich nicht rückgängig machen.",
+                                threads.len()
+                            )
+                        };
+                        ui.set_delete_question(question.into());
+                        ui.invoke_show_delete();
+                        return;
+                    }
+                    Ok(false) => Some(app.mailbox.trash(&threads)),
+                    Err(err) => Some(Err(err)),
+                },
+                "read" | "unread" => Some(app.mailbox.set_seen(&threads, name == "read")),
+                "flag" => {
+                    let all = threads.iter().all(|id| app.listing.threads.iter().any(|t| &t.id == id && t.flagged));
+                    Some(app.mailbox.set_flagged(&threads, !all))
+                }
+                "spam" => Some(app.mailbox.mark_spam(&threads, !in_junk)),
+                "move" | "label" | "snooze" | "more" => None,
+                _ => return,
+            }
+        };
+        match result {
+            Some(result) => self.finish(result, true),
+            None => self.ask(name, threads, bulk),
+        }
+    }
+
+    /// Opens the list dialog for an action that needs a choice.
+    fn ask(&self, name: &str, threads: Vec<String>, bulk: bool) {
+        let Some(ui) = self.ui() else { return };
+        let mut app = self.app.borrow_mut();
+        let entry = |label: &str, icon: Image, danger: bool| MenuEntry {
+            label: label.into(),
+            icon,
+            danger,
+            heading: false,
+            disabled: false,
+        };
+        let (title, entries, choice) = match name {
+            "move" => {
+                let account = app
+                    .listing
+                    .threads
+                    .iter()
+                    .find(|t| t.id == threads[0])
+                    .and_then(|t| t.account_ids.first().cloned())
+                    .unwrap_or_default();
+                let targets = app.mailbox.move_targets(&account).unwrap_or_default();
+                let entries: Vec<MenuEntry> =
+                    targets.iter().map(|(_, name)| entry(name, Image::default(), false)).collect();
+                (
+                    "Verschieben nach".to_string(),
+                    entries,
+                    Choice::Move { threads, folders: targets.into_iter().map(|(id, _)| id).collect() },
+                )
+            }
+            "label" => {
+                let labels = app.mailbox.labels_of(&threads).unwrap_or_default();
+                let entries = labels
+                    .iter()
+                    .map(|(_, name, on)| {
+                        entry(&format!("{}{name}", if *on { "✓ " } else { "" }), Image::default(), false)
+                    })
+                    .collect();
+                let labels = labels.into_iter().map(|(keyword, name, _)| (keyword, name)).collect();
+                ("Label setzen oder entfernen".to_string(), entries, Choice::Label { threads, labels })
+            }
+            "snooze" => {
+                let options = mail::snooze_options(Local::now());
+                let entries = options.iter().map(|(name, _)| entry(name, Image::default(), false)).collect();
+                ("Später erinnern".to_string(), entries, Choice::Snooze { threads, options })
+            }
+            _ => {
+                let actions: Vec<&'static str> = if bulk {
+                    vec!["unread", "flag", "move", "label", "snooze", "spam"]
+                } else {
+                    vec!["flag", "move", "label", "snooze", "spam", "unread"]
+                };
+                let state = ui.get_reader_state();
+                let entries = actions
+                    .iter()
+                    .map(|action| {
+                        let label = match *action {
+                            "unread" => "Als ungelesen markieren",
+                            "flag" if !bulk && state.flagged => "Markierung entfernen",
+                            "flag" => "Markieren",
+                            "move" => "Verschieben …",
+                            "label" => "Label …",
+                            "snooze" => "Später …",
+                            "spam" if state.in_junk => "Kein Spam",
+                            _ => "Als Spam markieren",
+                        };
+                        entry(label, Image::default(), *action == "spam")
+                    })
+                    .collect();
+                ("Aktionen".to_string(), entries, Choice::More { threads, actions })
+            }
+        };
+        app.choice = choice;
+        drop(app);
+        ui.set_choice_title(title.into());
+        ui.set_choice_entries(ModelRc::new(VecModel::from(entries)));
+        ui.invoke_show_choice();
+    }
+
+    fn chosen(&self, index: usize) {
+        let choice = std::mem::replace(&mut self.app.borrow_mut().choice, Choice::None);
+        let result = {
+            let mut app = self.app.borrow_mut();
+            match choice {
+                Choice::Move { threads, folders } => {
+                    folders.get(index).map(|folder| app.mailbox.move_to(&threads, folder))
+                }
+                Choice::Label { threads, labels } => {
+                    labels.get(index).map(|(keyword, name)| app.mailbox.toggle_label(&threads, keyword, name))
+                }
+                Choice::Snooze { threads, options } => options.get(index).map(|(name, until)| {
+                    let when = name.split(" (").next().unwrap_or(name).to_lowercase();
+                    let when =
+                        name.split_once('(').map(|(_, rest)| rest.trim_end_matches(')').to_string()).unwrap_or(when);
+                    app.mailbox.snooze(&threads, *until, &when)
+                }),
+                Choice::More { threads, actions } => {
+                    drop(app);
+                    let Some(action) = actions.get(index).copied() else { return };
+                    // The next dialog opens once this one is gone.
+                    let ctx = self.clone();
+                    slint::Timer::single_shot(Duration::from_millis(10), move || {
+                        let bulk = !ctx.app.borrow().checked.is_empty();
+                        match action {
+                            "move" | "label" | "snooze" => ctx.ask(action, threads, bulk),
+                            _ => ctx.action(action, bulk),
+                        }
+                    });
+                    return;
+                }
+                Choice::SearchHelp => {
+                    drop(app);
+                    if let Some(operator) = SEARCH_OPERATORS.get(index)
+                        && let Some(ui) = self.ui()
+                    {
+                        let text = with_search_term(&ui.get_search_text(), operator.example);
+                        ui.set_search_text(text.into());
+                        ui.invoke_focus_search();
+                    }
+                    return;
+                }
+                Choice::Shortcuts | Choice::None => return,
+            }
+        };
+        if let Some(result) = result {
+            self.finish(result, true);
+        }
+    }
+
+    fn delete_for_good(&self) {
+        let doomed = std::mem::take(&mut self.app.borrow_mut().doomed);
+        let result = self.app.borrow().mailbox.delete_forever(&doomed);
+        self.finish(result, false);
+    }
+
+    /// After an action: the list and counts follow the store, the toast says what happened.
+    fn finish(&self, result: uwumail_core::Result<Done>, undoable: bool) {
+        let Some(ui) = self.ui() else { return };
+        match result {
+            Ok(done) => {
+                let mut app = self.app.borrow_mut();
+                let open = ui.get_current_thread();
+                let open_id = app.open.clone();
+                app.checked.clear();
+                app.undo = if undoable { done.undo } else { None };
+                let can_undo = app.undo.is_some();
+                reload(&ui, &mut app);
+                // The open conversation left: on to the one now in its place (none on a phone).
+                let still = open_id.as_ref().and_then(|id| app.listing.threads.iter().position(|t| &t.id == id));
+                drop(app);
+                match still {
+                    Some(index) => {
+                        ui.set_current_thread(index as i32);
+                        let mut app = self.app.borrow_mut();
+                        show_reader(&ui, &mut app, &self.body);
+                    }
+                    None if done.left_view && open >= 0 => {
+                        let count = self.app.borrow().listing.threads.len() as i32;
+                        if ui.get_form() == Form::Phone || count == 0 {
+                            ui.set_current_thread(-1);
+                        } else {
+                            let next = open.min(count - 1);
+                            ui.set_current_thread(next);
+                            self.open_thread(next);
+                        }
+                    }
+                    None => {}
+                }
+                self.show_toast(&done.text, if can_undo { "Rückgängig" } else { "" }, false);
+            }
+            Err(err) => self.show_toast(&err.message, "", true),
+        }
+    }
+
+    fn show_toast(&self, text: &str, action: &str, error: bool) {
+        let Some(ui) = self.ui() else { return };
+        ui.set_toast_text(text.into());
+        ui.set_toast_action(action.into());
+        ui.set_toast_error(error);
+        let weak = self.ui.clone();
+        self.toast.start(slint::TimerMode::SingleShot, Duration::from_secs(if error { 9 } else { 5 }), move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_toast_text(SharedString::new());
+            }
+        });
+    }
+
+    fn hide_toast(&self) {
+        self.toast.stop();
+        if let Some(ui) = self.ui() {
+            ui.set_toast_text(SharedString::new());
+        }
+    }
+
+    fn undo(&self) {
+        let undo = self.app.borrow_mut().undo.take();
+        let Some(undo) = undo else { return };
+        let result = self.app.borrow_mut().mailbox.undo(undo);
+        self.hide_toast();
+        match result {
+            Ok(()) => {
+                if let Some(ui) = self.ui() {
+                    let mut app = self.app.borrow_mut();
+                    reload(&ui, &mut app);
+                    if ui.get_current_thread() >= 0 {
+                        show_reader(&ui, &mut app, &self.body);
+                    }
+                }
+                self.show_toast("Rückgängig gemacht", "", false);
+            }
+            Err(err) => self.show_toast(&err.message, "", true),
+        }
+    }
+
+    fn refresh(&self, said: bool) {
+        let Some(ui) = self.ui() else { return };
+        let mut app = self.app.borrow_mut();
+        app.refreshed = Local::now();
+        reload(&ui, &mut app);
+        drop(app);
+        if said {
+            self.show_toast("Aktualisiert", "", false);
+        }
+    }
+
+    fn tick(&self) {
+        let woke = self.app.borrow_mut().mailbox.wake_snoozed(Local::now().timestamp());
+        match woke {
+            Ok(0) => {}
+            Ok(n) => {
+                self.refresh(false);
+                self.show_toast(
+                    &if n == 1 {
+                        "Eine zurückgestellte Mail ist zurück".to_string()
+                    } else {
+                        format!("{n} zurückgestellte Mails sind zurück")
+                    },
+                    "",
+                    false,
+                );
+            }
+            Err(err) => body::log(&format!("snooze: {err}")),
+        }
+    }
+
+    fn search(&self, text: &str) {
+        let Some(ui) = self.ui() else { return };
+        let mut app = self.app.borrow_mut();
+        app.listing = Listing::new(app.view.clone(), Some(text.to_string()));
+        show_list(&ui, &mut app);
+        ui.invoke_focus_list();
+    }
+
+    fn search_help(&self) {
+        let Some(ui) = self.ui() else { return };
+        let entries: Vec<MenuEntry> = SEARCH_OPERATORS
+            .iter()
+            .map(|operator| MenuEntry {
+                label: format!("{}  ·  {}", operator.example, operator_help(operator.key)).into(),
+                icon: Image::default(),
+                danger: false,
+                heading: false,
+                disabled: false,
+            })
+            .collect();
+        self.app.borrow_mut().choice = Choice::SearchHelp;
+        ui.set_choice_title("Suchoperatoren".into());
+        ui.set_choice_entries(ModelRc::new(VecModel::from(entries)));
+        ui.invoke_show_choice();
+    }
+
+    fn shortcuts(&self) {
+        let Some(ui) = self.ui() else { return };
+        let entries: Vec<MenuEntry> = SHORTCUTS
+            .iter()
+            .map(|(keys, what)| MenuEntry {
+                label: format!("{keys}  ·  {what}").into(),
+                icon: Image::default(),
+                danger: false,
+                heading: false,
+                disabled: false,
+            })
+            .collect();
+        self.app.borrow_mut().choice = Choice::Shortcuts;
+        ui.set_choice_title("Tastenkürzel".into());
+        ui.set_choice_entries(ModelRc::new(VecModel::from(entries)));
+        ui.invoke_show_choice();
+    }
+
+    /// The mail shortcuts of the Tauri app (commands.ts). Answers whether `text` was one.
+    fn key(&self, text: &str, ctrl: bool, shift: bool, alt: bool) -> bool {
+        let Some(ui) = self.ui() else { return false };
+        if alt {
+            return false;
+        }
+        let key = |k: slint::platform::Key| SharedString::from(k);
+        let lower = text.to_lowercase();
+        if ctrl {
+            if lower == "a" {
+                let mut app = self.app.borrow_mut();
+                let ids: Vec<String> = app.listing.threads.iter().map(|t| t.id.clone()).collect();
+                app.checked.extend(ids);
+                show_checks(&ui, &app);
+                return true;
+            }
+            return false;
+        }
+        // g, then i/s/d/f within a second.
+        let after_g = self.app.borrow_mut().g_at.take().is_some_and(|at| at.elapsed() < Duration::from_secs(1));
+        if after_g {
+            let place = match lower.as_str() {
+                "i" => Some((MailboxView::Unified { role: UnifiedRole::Inbox }, "Alle Posteingänge")),
+                "s" => Some((MailboxView::Unified { role: UnifiedRole::Sent }, "Gesendet")),
+                "d" => Some((MailboxView::Unified { role: UnifiedRole::Drafts }, "Entwürfe")),
+                "f" => Some((MailboxView::Unified { role: UnifiedRole::Flagged }, "Markiert")),
+                _ => None,
+            };
+            if let Some((view, name)) = place {
+                self.open_view(view, name);
+                return true;
+            }
+        }
+        let count = self.app.borrow().listing.threads.len() as i32;
+        let current = ui.get_current_thread();
+        match text {
+            "j" | "k" => {
+                let next = if text == "j" { current + 1 } else { current - 1 };
+                if (0..count).contains(&next) {
+                    ui.invoke_select_thread(next);
+                }
+            }
+            "g" => self.app.borrow_mut().g_at = Some(Instant::now()),
+            "e" => self.action("archive", false),
+            "#" => self.action("delete", false),
+            "v" => self.action("move", false),
+            "b" => self.action("snooze", false),
+            "l" => self.action("label", false),
+            "!" => self.action("spam", false),
+            "s" => self.action("flag", false),
+            "u" => self.action("unread", false),
+            "z" => self.undo(),
+            "/" => ui.invoke_focus_search(),
+            "?" => self.shortcuts(),
+            "x" => {
+                if current >= 0 {
+                    self.pick(current as usize, true, false);
+                }
+            }
+            "I" | "i" if shift || text == "I" => {
+                let result = {
+                    let app = self.app.borrow();
+                    app.mailbox.mark_all_read(&app.view)
+                };
+                self.finish(result, true);
+            }
+            _ if text == key(slint::platform::Key::Delete).as_str() => self.action("delete", false),
+            _ if text == key(slint::platform::Key::Escape).as_str() => {
+                let mut app = self.app.borrow_mut();
+                if !app.checked.is_empty() {
+                    app.checked.clear();
+                    show_checks(&ui, &app);
+                } else if app.listing.query.search.is_some() || !ui.get_search_text().is_empty() {
+                    ui.set_search_text(SharedString::new());
+                    app.listing = Listing::new(app.view.clone(), None);
+                    show_list(&ui, &mut app);
+                } else if current >= 0 {
+                    ui.set_current_thread(-1);
+                } else {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// A link in the page was clicked: an attachment of ours, or a link to check and ask about.
+    fn clicked_link(&self, url: &str) {
+        if let Some((action, id)) = reader::attachment_action(url) {
+            self.attachment(&action, &id);
+            return;
+        }
+        let Some(ui) = self.ui() else { return };
+        let warning = reader::link_warning(url, &self.app.borrow().link_texts);
+        let Some(warning) = warning else { return };
+        let openable = uwumail_core::links::external_url(&warning.check.href).is_ok();
+        self.app.borrow_mut().link = openable.then(|| warning.check.href.clone());
+        // On a phone a link with nothing to warn about opens at once, like in any mail app; the
+        // question is for the links the check has doubts about.
+        if cfg!(any(target_os = "android", target_os = "ios")) && openable && warning.reasons.is_empty() {
+            self.open_link();
+            return;
+        }
+        ui.set_link_address(warning.address.into());
+        ui.set_link_reasons(warning.reasons.join("\n").into());
+        ui.set_link_openable(openable);
+        ui.invoke_show_link();
+    }
+
+    fn open_link(&self) {
+        let Some(link) = self.app.borrow_mut().link.take() else { return };
+        match uwumail_core::links::external_url(&link) {
+            Ok(url) => {
+                if let Err(err) = open_externally(&url) {
+                    self.show_toast(&format!("Der Link ließ sich nicht öffnen: {err}"), "", true);
+                }
+            }
+            Err(err) => self.show_toast(&err.message, "", true),
+        }
+    }
+
+    fn attachment(&self, action: &str, id: &str) {
+        let file = self.app.borrow().mailbox.attachment(id);
+        let file = match file {
+            Ok(file) => file,
+            Err(err) => return self.show_toast(&err.message, "", true),
+        };
+        if action == "open" {
+            if file.dangerous {
+                return self.show_toast(
+                    "Diese Datei könnte Programme starten. Speichere sie, wenn du ihr traust.",
+                    "",
+                    true,
+                );
+            }
+            if let Err(err) = open_externally(&file.path.to_string_lossy()) {
+                self.show_toast(&format!("Der Anhang ließ sich nicht öffnen: {err}"), "", true);
+            }
+            return;
+        }
+        match save_download(&file.path, &file.filename) {
+            Ok(saved) => self.show_toast(
+                &format!(
+                    "Gespeichert: {}",
+                    saved.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+                ),
+                "",
+                false,
+            ),
+            Err(err) => self.show_toast(&format!("Nicht gespeichert: {err}"), "", true),
+        }
+    }
+}
+
+/// The search operators in German, for the help.
+fn operator_help(key: &str) -> &'static str {
+    match key {
+        "from" => "von wem",
+        "to" => "an wen (An oder Cc)",
+        "subject" => "im Betreff",
+        "phrase" => "genau diese Wörter",
+        "hasAttachment" => "mit Anhang",
+        "unread" => "ungelesen",
+        "flagged" => "markiert",
+        "after" => "ab einem Tag (JJJJ-MM-TT)",
+        "before" => "vor einem Tag (JJJJ-MM-TT)",
+        _ => "",
+    }
+}
+
+/// The keys `?` lists (as `commands.ts` of the Tauri app).
+const SHORTCUTS: [(&str, &str); 19] = [
+    ("j / k, ↓ / ↑", "nächste / vorige Unterhaltung"),
+    ("Umschalt+↓ / ↑", "Auswahl erweitern"),
+    ("Pos1 / Ende", "zum Anfang / ans Ende (lädt den Rest)"),
+    ("x", "auswählen"),
+    ("Strg+A", "alle geladenen auswählen"),
+    ("e", "archivieren"),
+    ("# / Entf", "löschen"),
+    ("v", "verschieben"),
+    ("l", "Label"),
+    ("b", "später"),
+    ("!", "Spam"),
+    ("s", "markieren"),
+    ("u", "als ungelesen markieren"),
+    ("Umschalt+I", "alles als gelesen markieren"),
+    ("z", "rückgängig"),
+    ("/", "suchen"),
+    ("g i/s/d/f", "Eingang, Gesendet, Entwürfe, Markiert"),
+    ("Esc", "Auswahl, Suche oder Mail schließen"),
+    ("?", "diese Liste"),
+];
+
+fn same_view(a: &MailboxView, b: &MailboxView) -> bool {
+    format!("{a:?}") == format!("{b:?}")
+}
+
+/// The sidebar's rows from `app.entries`.
+fn show_sidebar(ui: &AppWindow, app: &mut App) {
+    if let Ok(entries) = mail::sidebar(&app.mailbox.store) {
+        app.entries = entries;
+    }
+    app.label_names = app
+        .mailbox
+        .store
+        .assist_labels()
+        .map(|labels| labels.into_iter().map(|l| (l.keyword, l.name)).collect())
+        .unwrap_or_default();
+    let rows: Vec<SidebarRow> = app
+        .entries
+        .iter()
+        .map(|entry| SidebarRow {
+            heading: entry.view.is_none(),
+            label: entry.label.clone().into(),
+            unread: entry.unread as i32,
+            dot: entry.color.map(rgb).unwrap_or(slint::Color::from_argb_u8(0, 0, 0, 0)),
+            icon: entry.icon.index(),
+            depth: entry.depth as i32,
+        })
+        .collect();
+    let row = app.entries.iter().position(|e| e.view.as_ref().is_some_and(|v| same_view(v, &app.view)));
+    ui.set_sidebar(ModelRc::new(VecModel::from(rows)));
+    ui.set_current_folder(row.map_or(-1, |i| i as i32));
+    ui.set_unread(mail::inbox_unread(&app.mailbox.store).unwrap_or_default() as i32);
+}
+
+/// Only the counts changed: the sidebar's numbers and the Mail tab's badge.
+fn show_counts(ui: &AppWindow, app: &mut App) {
+    let Ok(entries) = mail::sidebar(&app.mailbox.store) else { return };
+    if entries.len() != app.entries.len() {
+        return show_sidebar(ui, app);
+    }
+    let model = ui.get_sidebar();
+    for (i, entry) in entries.iter().enumerate() {
+        if let Some(mut row) = model.row_data(i)
+            && row.unread != entry.unread as i32
+        {
+            row.unread = entry.unread as i32;
+            model.set_row_data(i, row);
+        }
+    }
+    app.entries = entries;
+    ui.set_unread(mail::inbox_unread(&app.mailbox.store).unwrap_or_default() as i32);
+}
+
+/// Opens `app.view` from its top, without a search.
+fn show_view(ui: &AppWindow, app: &mut App) {
+    app.listing = Listing::new(app.view.clone(), None);
+    app.checked.clear();
+    app.anchor = None;
+    show_list(ui, app);
+}
+
+/// A fresh list for `app.listing` (a view or a search), from its first page.
+fn show_list(ui: &AppWindow, app: &mut App) {
+    let App { listing, mailbox, .. } = &mut *app;
+    if let Err(err) = listing.load_page(&mailbox.store) {
+        body::log(&format!("list: {err}"));
+    }
+    // A new model per list, so it starts at its top.
+    app.rows = Rc::new(VecModel::default());
+    append_rows(app);
+    let name = match &app.listing.query.search {
+        Some(search) => format!("Suche: {search}"),
+        None => app.view_name.clone(),
+    };
+    ui.set_folder_name(name.into());
+    ui.set_searching(app.listing.query.search.is_some());
+    ui.set_threads(ModelRc::from(app.rows.clone()));
+    ui.set_current_thread(-1);
+    app.open = None;
+    close_assist(ui, app);
+    show_checks(ui, app);
+    show_status(ui, app);
+}
+
+/// The same list again after a change, as far as it was loaded; the open row stays open.
+fn reload(ui: &AppWindow, app: &mut App) {
+    let open = app.open.clone();
+    let App { listing, mailbox, .. } = &mut *app;
+    if let Err(err) = listing.reload(&mailbox.store) {
+        body::log(&format!("list: {err}"));
+    }
+    let now = Local::now();
+    let rows = rows_for(&app.listing.threads, &app.checked, &app.label_names, now);
+    app.rows.set_vec(rows);
+    let index = open.as_ref().and_then(|id| app.listing.threads.iter().position(|t| &t.id == id));
+    ui.set_current_thread(index.map_or(-1, |i| i as i32));
+    if index.is_none() {
+        app.open = None;
+        close_assist(ui, app);
+    }
+    show_counts(ui, app);
+    show_checks(ui, app);
+    show_status(ui, app);
+}
+
+/// Adds the threads loaded since the last call to the rows.
+fn append_rows(app: &mut App) {
+    let start = app.rows.row_count();
+    let now = Local::now();
+    let before = start.checked_sub(1).and_then(|i| app.listing.threads.get(i));
+    let mut previous = before.map(|t| mail::day_group(&t.last_date, now));
+    for thread in app.listing.threads.iter().skip(start) {
+        let group = mail::day_group(&thread.last_date, now);
+        app.rows.push(thread_row(thread, &app.checked, &app.label_names, now, previous != Some(group), group));
+        previous = Some(group);
+    }
+}
+
+fn rows_for(
+    threads: &[ThreadSummary],
+    checked: &HashSet<String>,
+    labels: &HashMap<String, String>,
+    now: chrono::DateTime<Local>,
+) -> Vec<ThreadRow> {
+    let mut previous = None;
+    threads
+        .iter()
+        .map(|thread| {
+            let group = mail::day_group(&thread.last_date, now);
+            let row = thread_row(thread, checked, labels, now, previous != Some(group), group);
+            previous = Some(group);
+            row
+        })
+        .collect()
+}
+
+fn show_checks(ui: &AppWindow, app: &App) {
+    for (i, thread) in app.listing.threads.iter().enumerate() {
+        let checked = app.checked.contains(&thread.id);
+        if let Some(mut row) = app.rows.row_data(i)
+            && row.checked != checked
+        {
+            row.checked = checked;
+            app.rows.set_row_data(i, row);
+        }
+    }
+    ui.set_checked_count(app.checked.len() as i32);
+}
+
+fn show_status(ui: &AppWindow, app: &App) {
+    let count = app.listing.threads.len();
+    let more = if app.listing.has_more() { "+" } else { "" };
+    let status = match &app.listing.query.search {
+        Some(_) if count == 1 => "1 Treffer".to_string(),
+        Some(_) => format!("{count}{more} Treffer"),
+        None => format!("{count}{more} · Demo-Daten, Stand {}", app.refreshed.format("%H:%M")),
+    };
+    ui.set_sync_status(status.into());
+}
+
+/// The open conversation in the reader: its state above, its page in the web view.
+fn show_reader(ui: &AppWindow, app: &mut App, body: &body::Body) {
+    let index = ui.get_current_thread();
+    let Some(summary) = app.listing.threads.get(index.max(0) as usize).filter(|_| index >= 0).cloned() else { return };
+    let Ok(detail) = app.mailbox.thread(&summary.id) else { return };
+    app.open = Some(summary.id.clone());
+    let allowed = app.pictures.contains(&summary.id) && body::pictures_supported();
+    let page = reader::page(&detail, allowed.then_some(body::picture_address as fn(&str) -> String));
+    let roles: HashMap<String, Option<FolderRole>> =
+        app.mailbox.store.folders(None).map(|f| f.into_iter().map(|f| (f.id, f.role)).collect()).unwrap_or_default();
+    let role_of = |role| detail.messages.iter().all(|m| roles.get(&m.folder_id).copied().flatten() == Some(role));
+    ui.set_reader_state(ReaderState {
+        subject: if detail.thread.subject.is_empty() {
+            "(Kein Betreff)".into()
+        } else {
+            detail.thread.subject.clone().into()
+        },
+        labels: label_text(&detail.thread.keywords, &app.label_names).into(),
+        count: detail.messages.len() as i32,
+        flagged: detail.thread.flagged,
+        unread: detail.thread.unread_count > 0,
+        in_trash: role_of(FolderRole::Trash),
+        in_junk: role_of(FolderRole::Junk),
+        warning: page.warning.clone().unwrap_or_default().into(),
+        pictures_blocked: page.remote_pictures && !allowed && body::pictures_supported(),
+    });
+    app.link_texts = page.link_texts;
+    body.show(ui, &page.html, allowed);
+    // Only a conversation newly opened resets the assistant: a reload keeps its summary running.
+    if let Some(assist) = &app.assist
+        && app.assisted.as_deref() != Some(summary.id.as_str())
+    {
+        let own = detail
+            .messages
+            .last()
+            .and_then(|m| app.mailbox.store.account(&m.account_id).ok())
+            .map(|a| a.email.to_lowercase())
+            .unwrap_or_default();
+        assist.open(ui, open_thread(&summary.id, &own, &detail.messages));
+        app.assisted = Some(summary.id.clone());
+    }
+}
+
+/// The reader closed: the assistant forgets the conversation (its answers stay for later).
+fn close_assist(ui: &AppWindow, app: &mut App) {
+    if app.assisted.take().is_some()
+        && let Some(assist) = &app.assist
+    {
+        assist.close_thread(ui);
+    }
+}
+
+fn label_text(keywords: &[String], names: &HashMap<String, String>) -> String {
+    keywords.iter().filter_map(|k| names.get(k)).cloned().collect::<Vec<_>>().join(" · ")
+}
+
+fn thread_row(
+    t: &ThreadSummary,
+    checked: &HashSet<String>,
+    labels: &HashMap<String, String>,
+    now: chrono::DateTime<Local>,
+    first_of_day: bool,
+    group: DayGroup,
+) -> ThreadRow {
+    let first = t.participants.first();
+    let sender = first.map(|a| a.name.clone().unwrap_or_else(|| a.email.clone())).unwrap_or_default();
+    ThreadRow {
+        initials: initials(&sender).into(),
+        color: avatar_color(first.map(|a| a.email.as_str()).unwrap_or(&sender)),
+        sender: sender.into(),
+        subject: if t.subject.is_empty() { "(Kein Betreff)".into() } else { t.subject.clone().into() },
+        snippet: t.snippet.clone().into(),
+        date: mail::list_date(&t.last_date, now).into(),
+        unread: t.unread_count > 0,
+        flagged: t.flagged,
+        attachment: t.has_attachments,
+        checked: checked.contains(&t.id),
+        day: group.label().into(),
+        first_of_day,
+        labels: label_text(&t.keywords, labels).into(),
+        count: t.message_count as i32,
+    }
 }
 
 /// Theme, motion and form factor for a new window (before it is shown).
@@ -233,7 +1220,7 @@ fn open_store() -> Result<(tempfile::TempDir, Store, Option<std::path::PathBuf>)
             };
             if store.accounts()?.is_empty() {
                 let count = std::env::var("UWUMAIL_DEMO_COUNT").ok().and_then(|n| n.parse().ok()).unwrap_or(5000);
-                demo::seed(&store, count)?;
+                demo::seed(&store, count, uwumail_core::mime::now())?;
             }
             (store, data_dir)
         }
@@ -298,93 +1285,70 @@ fn open_thread(thread_id: &str, own: &str, messages: &[uwumail_core::model::Mess
     }
 }
 
-/// The sidebar's rows, the folder each row opens, and the unread mail of all inboxes.
-type Sidebar = (Vec<SidebarRow>, Vec<Option<(String, String)>>, i32);
-
-fn sidebar(store: &Store) -> Result<Sidebar, Box<dyn Error>> {
-    let (mut rows, mut targets, mut unread) = (Vec::new(), Vec::new(), 0);
-    for account in store.accounts()? {
-        rows.push(SidebarRow {
-            heading: true,
-            label: account.name.clone().into(),
-            unread: 0,
-            dot: account_color(account.color.as_str()),
-        });
-        targets.push(None);
-        let mut folders: Vec<_> = store.folders(Some(&account.id))?.into_iter().filter(|f| f.selectable).collect();
-        // The inbox first, the rest as the store sorts them.
-        folders.sort_by_key(|f| f.role != Some(FolderRole::Inbox));
-        for folder in folders {
-            if folder.role == Some(FolderRole::Inbox) {
-                unread += folder.unread as i32;
-            }
-            rows.push(SidebarRow {
-                heading: false,
-                label: folder.name.into(),
-                unread: folder.unread as i32,
-                dot: Default::default(),
-            });
-            targets.push(Some((account.id.clone(), folder.id)));
+/// Opens a web address or a file with what the system has for it.
+fn open_externally(target: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+        let (verb, file) = (wide("open"), wide(target));
+        // SAFETY: both strings are NUL-terminated and live across the call.
+        let result = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                verb.as_ptr(),
+                file.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        if result as isize > 32 { Ok(()) } else { Err(format!("Fehler {}", result as isize)) }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(target).spawn().map(drop).map_err(|e| e.to_string())
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open").arg(target).spawn().map(drop).map_err(|e| e.to_string())
+    }
+    // Web and mail addresses go to the system; files (attachments) wait for a share sheet.
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        if target.contains("://") || target.starts_with("mailto:") {
+            body::open_url(target)
+        } else {
+            Err("auf diesem Gerät noch nicht".into())
         }
     }
-    Ok((rows, targets, unread))
 }
 
-fn show_folder(ui: &AppWindow, state: &mut State, index: usize) {
-    let Some(Some((account_id, folder_id))) = state.folders.get(index).cloned() else { return };
-    state.query = Some(ThreadQuery {
-        view: MailboxView::Folder { account_id, folder_id },
-        filter: ListFilter::All,
-        search: None,
-        conversations: true,
-        account_ids: None,
-        cursor: None,
-        limit: MAX_PAGE,
-        labels: Vec::new(),
-        include_folder_ids: Vec::new(),
-        show_reports: false,
-    });
-    state.cursor = None;
-    state.threads.clear();
-    // A new model per folder, so the list starts at its top.
-    state.rows = Rc::new(VecModel::default());
-    ui.set_folder_name(state.names.get(index).cloned().unwrap_or_default().into());
-    ui.set_threads(ModelRc::from(state.rows.clone()));
-    ui.set_current_thread(-1);
-    load_page(state, None);
-}
-
-/// Appends the next page of the open folder, if there is one.
-fn more_threads(state: &mut State) {
-    if let Some(cursor) = state.cursor.take() {
-        load_page(state, Some(cursor));
+/// Copies a file into the Downloads folder under a name that is free there.
+fn save_download(source: &Path, name: &str) -> std::io::Result<PathBuf> {
+    let home =
+        std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_default();
+    let folder = home.join("Downloads");
+    std::fs::create_dir_all(&folder)?;
+    let clean = uwumail_core::attachments::safe_filename(name);
+    let (stem, extension) = match clean.rsplit_once('.') {
+        Some((stem, extension)) if !stem.is_empty() => (stem.to_string(), format!(".{extension}")),
+        _ => (clean.clone(), String::new()),
+    };
+    let mut target = folder.join(&clean);
+    let mut n = 2;
+    while target.exists() {
+        target = folder.join(format!("{stem} ({n}){extension}"));
+        n += 1;
     }
+    std::fs::copy(source, &target)?;
+    uwumail_core::attachments::mark_from_internet(&target);
+    Ok(target)
 }
 
-fn load_page(state: &mut State, cursor: Option<String>) {
-    let Some(mut query) = state.query.clone() else { return };
-    query.cursor = cursor;
-    let Ok(page) = state.store.list_threads(&query) else { return };
-    state.cursor = page.next_cursor;
-    state.threads.extend(page.threads.iter().map(|t| t.id.clone()));
-    state.rows.extend(page.threads.iter().map(thread_row));
-    body::log(&format!("list: {} rows, more: {}", state.threads.len(), state.cursor.is_some()));
-}
-
-fn thread_row(t: &ThreadSummary) -> ThreadRow {
-    let first = t.participants.first();
-    let sender = first.map(|a| a.name.clone().unwrap_or_else(|| a.email.clone())).unwrap_or_default();
-    ThreadRow {
-        initials: initials(&sender).into(),
-        color: avatar_color(first.map(|a| a.email.as_str()).unwrap_or(&sender)),
-        sender: sender.into(),
-        subject: t.subject.clone().into(),
-        snippet: t.snippet.clone().into(),
-        date: short_date(&t.last_date).into(),
-        unread: t.unread_count > 0,
-        flagged: t.flagged,
-        attachment: t.has_attachments,
-    }
+fn rgb(color: u32) -> slint::Color {
+    slint::Color::from_argb_encoded(0xff00_0000 | color)
 }
 
 /// One of the six avatar tints, stable per address: `avatarColor()` of UwUSuite Design (a Java
@@ -399,81 +1363,9 @@ fn initials(name: &str) -> String {
     name.split_whitespace().filter_map(|w| w.chars().next()).take(2).flat_map(char::to_uppercase).collect()
 }
 
-/// `2026-12-03T09:15:00Z` → `03.12. 09:15`.
-fn short_date(iso: &str) -> String {
-    match (iso.get(5..7), iso.get(8..10), iso.get(11..16)) {
-        (Some(month), Some(day), Some(time)) => format!("{day}.{month}. {time}"),
-        _ => iso.to_string(),
-    }
-}
-
-fn account_color(name: &str) -> slint::Color {
-    let hex = match name {
-        "violet" => 0x8b5cf6,
-        "sky" => 0x0ea5e9,
-        "mint" => 0x10b981,
-        "amber" => 0xf59e0b,
-        "coral" => 0xf97360,
-        _ => 0xff4d8d,
-    };
-    slint::Color::from_argb_encoded(0xff00_0000 | hex)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn dates_and_initials() {
-        assert_eq!(short_date("2026-12-03T09:15:00Z"), "03.12. 09:15");
-        assert_eq!(short_date("?"), "?");
-        assert_eq!(initials("leni lange"), "LL");
-        assert_eq!(initials(""), "");
-    }
-
-    #[test]
-    fn avatar_colors_match_the_design_package() {
-        // Values of avatarColor() in @uwusuite/design 2.1 (node: AVATAR_COLORS.indexOf(...)).
-        assert_eq!(avatar_color("leni@example.com"), avatar_color("LENI@example.com"));
-        for seed in ["", "a", "mini@example.com", "Ünïcödé 🐱"] {
-            assert!((0..6).contains(&avatar_color(seed)), "{seed}");
-        }
-        assert_eq!(avatar_color(""), 0);
-        // "a" = 97, 97 % 6 = 1 (violet); "ab" = 97 * 31 + 98 = 3105, 3105 % 6 = 3 (mint).
-        assert_eq!(avatar_color("a"), 1);
-        assert_eq!(avatar_color("ab"), 3);
-    }
-
-    #[test]
-    fn demo_store_lists_its_mail() {
-        let store = Store::open_in_memory().unwrap();
-        demo::seed(&store, 30).unwrap();
-        let (rows, targets, unread) = sidebar(&store).unwrap();
-        assert_eq!(rows.len(), targets.len());
-        // Every third demo mail is unread: 30 in the first inbox, 40 in the second.
-        assert_eq!(unread, 10 + 14);
-        assert!(rows[0].heading && targets[0].is_none());
-        let inbox = targets.iter().flatten().next().unwrap().clone();
-        let page = store
-            .list_threads(&ThreadQuery {
-                view: MailboxView::Folder { account_id: inbox.0, folder_id: inbox.1 },
-                filter: ListFilter::All,
-                search: None,
-                conversations: true,
-                account_ids: None,
-                cursor: None,
-                limit: 1000,
-                labels: Vec::new(),
-                include_folder_ids: Vec::new(),
-                show_reports: false,
-            })
-            .unwrap();
-        assert_eq!(page.threads.len(), 30);
-        let detail = store.get_thread(&page.threads[0].id, false).unwrap();
-        let html = detail.messages[0].body_html.as_deref().unwrap();
-        // The core sanitizer already took the script out.
-        assert!(!html.contains("<script"), "{html}");
-    }
 
     /// The engine summarizes a demo mail with the demo model, streamed piece by piece, and the
     /// demo mailbox's features say it can.
@@ -481,34 +1373,18 @@ mod tests {
     fn the_demo_model_summarizes_through_the_engine() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(&dir.path().join(ENGINE_DB)).unwrap();
-        demo::seed(&store, 3).unwrap();
+        demo::seed(&store, 3, uwumail_core::mime::now()).unwrap();
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
         let engine = open_engine(&runtime, dir.path()).unwrap();
-        let (_, targets, _) = sidebar(&store).unwrap();
-        let (account_id, _) = targets.iter().flatten().next().unwrap().clone();
+        let view = mail::sidebar(&store).unwrap().into_iter().find(|e| e.label == "Posteingang").unwrap().view.unwrap();
+        let MailboxView::Folder { account_id, .. } = &view else { panic!("{view:?}") };
+        let account_id = account_id.clone();
         let features = runtime.block_on(engine.assist_features(&account_id)).unwrap().unwrap();
         assert_eq!(features["summarize"], true);
 
-        let thread = store
-            .list_threads(&ThreadQuery {
-                view: MailboxView::Folder {
-                    account_id: account_id.clone(),
-                    folder_id: targets.iter().flatten().next().unwrap().1.clone(),
-                },
-                filter: ListFilter::All,
-                search: None,
-                conversations: true,
-                account_ids: None,
-                cursor: None,
-                limit: 10,
-                labels: Vec::new(),
-                include_folder_ids: Vec::new(),
-                show_reports: false,
-            })
-            .unwrap()
-            .threads[0]
-            .id
-            .clone();
+        let mut listing = Listing::new(view, None);
+        listing.load_page(&store).unwrap();
+        let thread = listing.threads.iter().find(|t| t.message_count == 1).unwrap().id.clone();
         let detail = store.get_thread(&thread, false).unwrap();
         let open = open_thread(&thread, "mini@example.com", &detail.messages);
         assert_eq!((open.count, open.mail_id.as_str()), (1, detail.messages[0].id.as_str()));
@@ -554,46 +1430,47 @@ mod tests {
     }
 
     #[test]
-    fn the_list_pages_with_the_cursor() {
-        use slint::Model;
-        let store = Store::open_in_memory().unwrap();
-        demo::seed(&store, 30).unwrap();
-        let (_, targets, _) = sidebar(&store).unwrap();
-        let (account_id, folder_id) = targets.iter().flatten().next().unwrap().clone();
-        let mut state = State {
-            store,
-            folders: Vec::new(),
-            names: Vec::new(),
-            threads: Vec::new(),
-            query: Some(ThreadQuery {
-                view: MailboxView::Folder { account_id, folder_id },
-                filter: ListFilter::All,
-                search: None,
-                conversations: true,
-                account_ids: None,
-                cursor: None,
-                limit: 7,
-                labels: Vec::new(),
-                include_folder_ids: Vec::new(),
-                show_reports: false,
-            }),
-            cursor: None,
-            rows: Rc::new(VecModel::default()),
-        };
-        load_page(&mut state, None);
-        assert_eq!(state.rows.row_count(), 7);
-        let mut pages = 1;
-        while state.cursor.is_some() {
-            more_threads(&mut state);
-            pages += 1;
+    fn initials_of_names() {
+        assert_eq!(initials("leni lange"), "LL");
+        assert_eq!(initials(""), "");
+    }
+
+    #[test]
+    fn avatar_colors_match_the_design_package() {
+        // Values of avatarColor() in @uwusuite/design 2.1 (node: AVATAR_COLORS.indexOf(...)).
+        assert_eq!(avatar_color("leni@example.com"), avatar_color("LENI@example.com"));
+        for seed in ["", "a", "mini@example.com", "Ünïcödé 🐱"] {
+            assert!((0..6).contains(&avatar_color(seed)), "{seed}");
         }
-        // 30 threads in pages of 7: 7, 7, 7, 7, 2, each thread once.
-        assert_eq!(pages, 5);
-        assert_eq!(state.rows.row_count(), 30);
-        let unique: std::collections::HashSet<_> = state.threads.iter().collect();
-        assert_eq!(unique.len(), 30);
-        // At the end, asking for more changes nothing.
-        more_threads(&mut state);
-        assert_eq!(state.rows.row_count(), 30);
+        assert_eq!(avatar_color(""), 0);
+        // "a" = 97, 97 % 6 = 1 (violet); "ab" = 97 * 31 + 98 = 3105, 3105 % 6 = 3 (mint).
+        assert_eq!(avatar_color("a"), 1);
+        assert_eq!(avatar_color("ab"), 3);
+    }
+
+    #[test]
+    fn rows_group_by_day_and_carry_labels() {
+        let store = Store::open_in_memory().unwrap();
+        demo::seed(&store, 400, uwumail_core::mime::now()).unwrap();
+        let view = mail::sidebar(&store).unwrap().into_iter().find(|e| e.label == "Posteingang").unwrap().view.unwrap();
+        let mut listing = Listing::new(view, None);
+        listing.load_until(&store, usize::MAX).unwrap();
+        let labels: HashMap<String, String> = [("rechnung".to_string(), "Rechnung".to_string())].into();
+        let rows = rows_for(&listing.threads, &HashSet::new(), &labels, Local::now());
+        // 400 mails seven minutes apart reach back two days: at least today and yesterday.
+        let starts: Vec<&str> = rows.iter().filter(|r| r.first_of_day).map(|r| r.day.as_str()).collect();
+        assert!(starts.len() >= 2, "{starts:?}");
+        assert_eq!(starts[0], "Heute");
+        assert!(rows[0].first_of_day);
+        assert!(rows.iter().any(|r| r.labels == "Rechnung"));
+        assert!(rows.iter().any(|r| r.attachment));
+        assert!(rows.iter().any(|r| r.count == 2));
+    }
+
+    #[test]
+    fn every_search_operator_has_help() {
+        for operator in SEARCH_OPERATORS {
+            assert!(!operator_help(operator.key).is_empty(), "{}", operator.key);
+        }
     }
 }

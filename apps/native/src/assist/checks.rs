@@ -409,7 +409,8 @@ impl Assist {
         }
         let this = self.clone();
         self.0.runtime.spawn(async move {
-            let result = this.0.engine.create_event(event_input(&event, &calendar, device_zone())).await;
+            let result =
+                this.0.engine.create_event(event_input(&event, &calendar, Some(crate::engine::local_zone()))).await;
             this.finish_busy(move |state| {
                 if let Some(Answer::Events(events)) = state.answers.get_mut(&(Check::Events, mail)) {
                     match result {
@@ -467,10 +468,6 @@ async fn calendar_for(assist: &Assist, account_id: &str) -> Option<String> {
 }
 
 /// This device's IANA zone, for dates the mail gives no zone for.
-fn device_zone() -> Option<String> {
-    iana_time_zone::get_timezone().ok()
-}
-
 fn event_input(event: &Value, calendar: &str, zone: Option<String>) -> EventInput {
     let text = |key: &str| event[key].as_str().unwrap_or_default().to_string();
     let all_day = event["allDay"] == true;
