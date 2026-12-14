@@ -162,6 +162,7 @@ component Folders inherits Rectangle {
         }
         organize := OrganizeButton {
             place: root.current;
+        }
         ScheduledNav {
             clicked => { root.scheduled(); }
         }
@@ -1380,6 +1381,8 @@ export component AppWindow inherits Window {
         width: root.width;
         height: root.height;
         phone: phone;
+    }
+
     // Unsubscribe, a dangerous file, the attachment preview (src/extras.rs).
     ExtrasDialogs {
         width: root.width;

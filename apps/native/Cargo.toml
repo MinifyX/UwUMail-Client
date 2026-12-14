@@ -24,8 +24,6 @@ tempfile.workspace = true
 tokio.workspace = true
 uuid.workspace = true
 uwumail-core.workspace = true
-# The assistant's labels come as JSON (src/organize.rs).
-serde_json.workspace = true
 
 # The mail body: the system web view as a child window over the reader pane. `image` writes the
 # gallery's screenshots (PNG only). `rfd`: the file dialog for attachments (composer.rs).
