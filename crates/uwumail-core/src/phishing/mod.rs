@@ -468,6 +468,44 @@ pub fn links_in_text(text: &str) -> Vec<SeenLink> {
     links::in_text(text).iter().take(200).map(SeenLink::of).collect()
 }
 
+/// Runs the checks on a mail as the store keeps it, for readers that have no raw message at hand:
+/// its sender, subject and text, and the links of its HTML with the text shown on them (or those
+/// written out in its text). A mail with an unsubscribe header counts as a mailing list.
+pub fn check_stored(
+    message: &crate::model::Message,
+    contact_domains: &[String],
+    from_authenticated: bool,
+) -> Vec<Finding> {
+    let text = match (&message.body_text, &message.body_html) {
+        (Some(text), _) => text.clone(),
+        (None, Some(html)) => crate::mime::html_to_text(html),
+        (None, None) => String::new(),
+    };
+    let found = match &message.body_html {
+        Some(html) => links::in_anchors(&html::read(html).anchors),
+        None => links::in_text(&text),
+    };
+    let input = Input {
+        from_name: message.from.name.as_deref(),
+        from_address: Some(message.from.email.as_str()),
+        reply_to: message.reply_to.first().map(|address| address.email.as_str()),
+        subject: &message.subject,
+        text: &text,
+        links: found.iter().take(200).map(SeenLink::of).collect(),
+        contact_domains,
+        mailing_list: message.unsubscribe.is_some(),
+        from_authenticated,
+    };
+    check(&input)
+}
+
+/// The links of a mail's HTML with the text a reader sees on each, in order (at most 200), so a
+/// reader that only learns the address of a clicked link can check it with its text
+/// ([`crate::links::check::check_link`]).
+pub fn link_texts(html: &str) -> Vec<(String, String)> {
+    html::read(html).anchors.into_iter().map(|anchor| (anchor.href, anchor.text)).collect()
+}
+
 /// What [`check`] needs out of a parsed message, owned.
 #[derive(Debug, Default)]
 pub(crate) struct Read {
@@ -865,6 +903,50 @@ fn credential_cue(text: &str) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stored_mail_is_checked_like_a_raw_one() {
+        let html =
+            "<p>Ihr Konto wird gesperrt.</p><a href=\"https://paypa1-login.example/x\">https://www.paypal.com/</a>";
+        let message = crate::model::Message {
+            id: "m".into(),
+            thread_id: "t".into(),
+            account_id: "a".into(),
+            folder_id: "f".into(),
+            from: crate::model::Address {
+                name: Some("PayPal Service".into()),
+                email: "service@paypa1-login.example".into(),
+            },
+            to: Vec::new(),
+            cc: Vec::new(),
+            bcc: Vec::new(),
+            reply_to: Vec::new(),
+            subject: "Ihr Konto".into(),
+            date: "2026-12-12T10:00:00Z".into(),
+            flags: Default::default(),
+            snippet: String::new(),
+            body_html: Some(html.into()),
+            body_text: None,
+            has_remote_content: false,
+            attachments: Vec::new(),
+            unsubscribe: None,
+            keywords: Vec::new(),
+            picture_address: None,
+            system_notice: false,
+        };
+        let stored = check_stored(&message, &[], false);
+        assert!(!stored.is_empty());
+        let raw = format!(
+            "From: \"PayPal Service\" <service@paypa1-login.example>\r\nSubject: Ihr Konto\r\n\
+             Content-Type: text/html; charset=utf-8\r\n\r\n{html}\r\n"
+        );
+        let rules = |found: &[Finding]| found.iter().map(|f| f.rule).collect::<Vec<_>>();
+        assert_eq!(rules(&stored), rules(&check_message(raw.as_bytes(), &[], false)));
+        assert_eq!(
+            link_texts(html),
+            vec![("https://paypa1-login.example/x".to_string(), "https://www.paypal.com/".to_string())]
+        );
+    }
+
     use super::*;
 
     fn rules(input: &Input<'_>) -> Vec<&'static str> {
