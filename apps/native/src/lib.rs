@@ -8,7 +8,8 @@
 //! existing store (`UWUMAIL_NATIVE_STORE=<path to the app's database>`; the copy is migrated, the
 //! original is never opened). `UWUMAIL_NYU_DIR` names a folder with Nyu's poses (`schlaeft.webp`,
 //! `brief.webp`; without it there is no Nyu), `UWUMAIL_NATIVE_OPEN=1` opens the first mail
-//! (for measuring), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
+//! (for measuring), `UWUMAIL_NATIVE_SECTION=<0..4>` opens a page of the bar (1 the calendar,
+//! `UWUMAIL_CALENDAR_VIEW=1` there in the week), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
 //! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second and quits. Theme,
 //! motion and form factor: see `look`.
 //!
@@ -28,6 +29,7 @@ fn android_main(app: slint::android::AndroidApp) {
 }
 
 mod body;
+mod calendar;
 mod demo;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod gallery;
@@ -90,6 +92,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     ui.set_current_folder(first as i32);
     show_folder(&ui, &mut state.borrow_mut(), first);
 
+    let today = uwumail_core::calendar::dates::today_key(chrono::Local::now().naive_local());
+    calendar::attach(&ui, Rc::new(RefCell::new(calendar::Calendar::new(today))));
+
     let body = body::Body::new(&ui)?;
 
     ui.on_folder_activated({
@@ -125,6 +130,10 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
     });
 
+    // UWUMAIL_NATIVE_SECTION=1 starts on the calendar (for pictures), like a click in the bar.
+    if let Some(section) = std::env::var("UWUMAIL_NATIVE_SECTION").ok().and_then(|s| s.parse().ok()) {
+        ui.set_section(section);
+    }
     if std::env::var("UWUMAIL_NATIVE_OPEN").is_ok() {
         ui.set_current_thread(0);
         ui.invoke_thread_activated(0);

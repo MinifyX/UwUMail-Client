@@ -8,6 +8,7 @@ import {
     Tokens, Type, Motion, Ease, Metrics, Icons, Form, NavItem, NavBar, ListView, ListRow, IconButton,
     EmptyState,
 } from "components/index.slint";
+import { CalendarPage } from "calendar.slint";
 import "../fonts/UwUSans.ttf";
 
 export struct SidebarRow {
@@ -408,14 +409,13 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    if section == 1: Placeholder {
+                    calendar := CalendarPage {
+                        visible: section == 1;
                         x: phone ? Tokens.space-2 : 0;
                         y: Tokens.space-2;
                         width: parent.width - Tokens.space-2 - self.x;
                         height: parent.height - 2 * Tokens.space-2;
-                        nyu: nyu;
-                        title: "Kalender";
-                        body: "Termine kommen in Phase 5 hierher.";
+                        phone: phone;
                     }
                     if section == 2: Placeholder {
                         x: phone ? Tokens.space-2 : 0;
