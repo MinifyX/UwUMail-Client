@@ -49,8 +49,9 @@ export function buildCommands(
     calendar = false,
     contacts = false,
     shipments = false,
+    receipts = false,
     reports = false,
-  }: { calendar?: boolean; contacts?: boolean; shipments?: boolean; reports?: boolean } = {},
+  }: { calendar?: boolean; contacts?: boolean; shipments?: boolean; receipts?: boolean; reports?: boolean } = {},
 ): Command[] {
   const ui = useUi.getState();
   const settings = useSettings.getState();
@@ -317,6 +318,16 @@ export function buildCommands(
             title: t("shortcuts.goShipments"),
             icon: ICONS.parcel,
             run: () => ui.setSection("shipments"),
+          },
+        ]
+      : []),
+    ...(receipts
+      ? [
+          {
+            id: "goReceipts",
+            title: t("shortcuts.goReceipts"),
+            icon: ICONS.receipt,
+            run: () => ui.setSection("receipts"),
           },
         ]
       : []),

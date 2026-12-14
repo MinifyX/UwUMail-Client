@@ -44,6 +44,7 @@ import {
   type Appearance,
 } from "./MessageBody";
 import { useMailDates } from "../dates/useMailDates";
+import { ReceiptMailCard } from "../receipts/ReceiptMailCard";
 import { ShipmentChip } from "../shipments/ShipmentChip";
 import { AiDraftChip } from "../approvals/AiDraftNote";
 
@@ -245,6 +246,7 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
           address={message.from}
           pictureAddress={message.pictureAddress}
           system={message.systemNotice}
+          messageId={message.id}
           size="sm"
         />
         <span
@@ -269,7 +271,12 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
     <AssistForAccount accountId={message.accountId}>
       <article className="flex animate-fade flex-col gap-4 rounded-[20px] border border-hairline bg-surface p-5">
         <header className="flex items-start gap-3">
-          <Avatar address={message.from} pictureAddress={message.pictureAddress} system={message.systemNotice} />
+          <Avatar
+            address={message.from}
+            pictureAddress={message.pictureAddress}
+            system={message.systemNotice}
+            messageId={message.id}
+          />
           <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-1">
             <div className="min-w-[min(100%,12rem)] flex-1">
               <p className="flex flex-wrap items-baseline gap-x-2">
@@ -351,6 +358,7 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
 
         {!message.flags.draft && <MessageLabels message={message} canEdit />}
         {!message.flags.draft && <ShipmentChip emailId={message.id} />}
+        {!message.flags.draft && <ReceiptMailCard emailId={message.id} />}
         <MessageAssistCards message={message} inJunk={inJunk} />
 
         {message.hasRemoteContent && !allowRemote && (
