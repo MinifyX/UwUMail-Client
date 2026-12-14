@@ -1,0 +1,89 @@
+// UwUMail, native: what the pages beside the mail (parcels, reports, news) share. A card-like
+// page with a bar on top (title, then the page's buttons as children) and a note box.
+
+import { Tokens, Type, Icon } from "components/index.slint";
+
+export global SectionIcons {
+    out property <image> parcel: @image-url("icons/parcel.svg");
+    out property <image> feed: @image-url("icons/feed.svg");
+    out property <image> security-check: @image-url("icons/security-check.svg");
+    out property <image> star: @image-url("icons/star.svg");
+    out property <image> edit: @image-url("icons/edit.svg");
+    out property <image> hide: @image-url("icons/hide.svg");
+    out property <image> show: @image-url("icons/show.svg");
+    out property <image> external: @image-url("icons/external.svg");
+    out property <image> upload: @image-url("icons/upload.svg");
+    out property <image> link: @image-url("icons/link.svg");
+}
+
+// The page's frame: the surface card the calendar has too, its name as the main landmark.
+export component SectionFrame inherits Rectangle {
+    in property <string> title;
+    background: Tokens.surface;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    clip: true;
+    accessible-role: AccessibleRole.main;
+    accessible-label: title;
+    @children
+}
+
+// The bar on top of a page: the title, then the children (buttons) at the end.
+export component SectionBar inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    height: 56px;
+    padding: Tokens.space-2;
+    padding-left: Tokens.space-4;
+    spacing: Tokens.space-1;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Text {
+            text: title;
+            overflow: elide;
+            font-size: Type.section;
+            font-weight: 700;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.text;
+        }
+        if subtitle != "": Text {
+            text: subtitle;
+            overflow: elide;
+            font-size: Type.caption;
+            color: Tokens.muted;
+        }
+    }
+    @children
+}
+
+// A note in a card: info (accent), warning or danger.
+export enum HintTone { info, warning, danger }
+
+export component Hint inherits Rectangle {
+    in property <string> text;
+    in property <HintTone> tone: HintTone.info;
+    background: tone == HintTone.warning ? Tokens.warning-tint : tone == HintTone.danger ? Tokens.danger-tint : Tokens.accent-tint;
+    border-radius: Tokens.radius-control;
+    accessible-role: AccessibleRole.text;
+    accessible-label: text;
+    HorizontalLayout {
+        padding: Tokens.space-3;
+        Text {
+            text: root.text;
+            wrap: word-wrap;
+            font-size: Type.meta;
+            color: tone == HintTone.warning ? Tokens.warning-ink : tone == HintTone.danger ? Tokens.danger-ink : Tokens.ink;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+}
+
+// A group's heading in a list of cards ("Heute (2)").
+export component GroupHeading inherits Text {
+    font-size: Type.meta;
+    font-weight: 650;
+    color: Tokens.muted;
+    accessible-role: AccessibleRole.text;
+}

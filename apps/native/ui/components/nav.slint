@@ -10,6 +10,9 @@ export struct NavItem {
     label: string,
     icon: image,
     count: int,
+    // Not offered right now (no mailbox has it): takes no room and the keys pass it by. The
+    // indices of the others stay as they are.
+    hidden: bool,
 }
 
 export component NavBar inherits Rectangle {
@@ -54,19 +57,19 @@ export component NavBar inherits Rectangle {
             let next = horizontal ? Key.RightArrow : Key.DownArrow;
             let previous = horizontal ? Key.LeftArrow : Key.UpArrow;
             if (event.text == next) {
-                focused = mod(focused + 1, items.length);
+                focused = root.shown(focused + 1, 1);
                 return accept;
             }
             if (event.text == previous) {
-                focused = mod(focused - 1 + items.length, items.length);
+                focused = root.shown(focused - 1, -1);
                 return accept;
             }
             if (event.text == Key.Home) {
-                focused = 0;
+                focused = root.shown(0, 1);
                 return accept;
             }
             if (event.text == Key.End) {
-                focused = items.length - 1;
+                focused = root.shown(items.length - 1, -1);
                 return accept;
             }
             if (event.text == Key.Return || event.text == " ") {
@@ -80,8 +83,10 @@ export component NavBar inherits Rectangle {
             padding-top: 6px;
             padding-bottom: 6px;
             for item[i] in items: Rectangle {
-                horizontal-stretch: 1;
+                horizontal-stretch: item.hidden ? 0 : 1;
                 min-width: 0;
+                max-width: item.hidden ? 0 : 100000px;
+                visible: !item.hidden;
                 min-height: 56px;
                 accessible-role: AccessibleRole.tab;
                 accessible-label: item.count > 0 ? "\{item.label}, \{item.count} ungelesen" : item.label;
@@ -144,7 +149,10 @@ export component NavBar inherits Rectangle {
             padding-bottom: Tokens.space-3;
             spacing: 6px;
             alignment: start;
+            // shortcut: a hidden item still leaves its 6 px gap; fine while few are hidden.
             for item[i] in items: HorizontalLayout {
+                height: item.hidden ? 0 : 44px;
+                visible: !item.hidden;
                 alignment: center;
                 Rectangle {
                     width: 44px;
@@ -190,6 +198,17 @@ export component NavBar inherits Rectangle {
                 }
             }
         }
+    }
+
+    // The first item from `from` on in direction `by` (1 or -1) that isn't hidden, wrapping
+    // around. shortcut: Slint has no loops, so it looks at most four items far; enough while at
+    // most three are hidden (the bar has eight).
+    function shown(from: int, by: int) -> int {
+        let a = mod(from + items.length, items.length);
+        let b = mod(a + by + items.length, items.length);
+        let c = mod(b + by + items.length, items.length);
+        let d = mod(c + by + items.length, items.length);
+        !items[a].hidden ? a : !items[b].hidden ? b : !items[c].hidden ? c : d
     }
 
     function pick(i: int) {
