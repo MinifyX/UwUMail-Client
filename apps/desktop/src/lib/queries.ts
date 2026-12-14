@@ -70,6 +70,10 @@ export const queryKeys = {
   hiddenShipments: ["shipments", "hidden"] as const,
   /** Per mailbox whether it has parcels; under "shipments", so a change of those refreshes it too. */
   shipmentAccounts: ["shipments", "accounts"] as const,
+  /** Mailboxes with receipts; under "shipments", as they come and go with the parcel switch. */
+  receiptAccounts: ["shipments", "receiptAccounts"] as const,
+  /** Every receipt list and the card above a mail, so one invalidation reloads them all. */
+  receipts: ["receipts"] as const,
   /** Per mailbox whether its DMARC/TLS reports go to the report overview. */
   reportAccounts: ["reports", "accounts"] as const,
   /** The sender groups with their unread counts. */
@@ -275,8 +279,8 @@ export function useAttachment(attachmentId: string | null) {
  * The query key of an address's picture: one per address, whatever its case, and one per kind of
  * lookup (everything, or only what is known without asking another server).
  */
-export function senderPictureKey(email: string, local: boolean) {
-  return ["senderPicture", email.trim().toLowerCase(), local ? "local" : "all"] as const;
+export function senderPictureKey(email: string, local: boolean, message?: string) {
+  return ["senderPicture", email.trim().toLowerCase(), local ? "local" : "all", message ?? ""] as const;
 }
 
 /** How often pictures changed this session; after a change the engine asks again past its memory. */
@@ -323,7 +327,7 @@ export function contactPhotoFor(contacts: readonly ContactRecord[] | undefined, 
  * engine finds (with a UwUMail server a person's own picture first, then a company's logo). With
  * pictures for company senders off, only people's pictures that need no other server.
  */
-export function useSenderPicture(email: string): SenderPicture | null {
+export function useSenderPicture(email: string, message?: string): SenderPicture | null {
   const everywhere = useSettings((s) => s.senderPictures);
   const address = email.trim().toLowerCase();
   const at = address.lastIndexOf("@");
@@ -336,8 +340,13 @@ export function useSenderPicture(email: string): SenderPicture | null {
   });
   const own = valid ? contactPhotoFor(contacts, address) : null;
   const { data } = useQuery({
-    queryKey: senderPictureKey(address, !everywhere),
-    queryFn: () => backend().getSenderPicture(address, { local: !everywhere, fresh: pictureRound > 0 }),
+    queryKey: senderPictureKey(address, !everywhere, message),
+    queryFn: () =>
+      backend().getSenderPicture(address, {
+        local: !everywhere,
+        fresh: pictureRound > 0,
+        ...(message ? { message } : {}),
+      }),
     enabled: valid && own === null,
     staleTime: Infinity,
     gcTime: 60 * 60 * 1000,
@@ -699,6 +708,7 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.serverAccountFeatures });
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
           void client.invalidateQueries({ queryKey: queryKeys.shipmentAccounts });
+          void client.invalidateQueries({ queryKey: queryKeys.receiptAccounts });
           void client.invalidateQueries({ queryKey: [...queryKeys.news, "accounts"] });
           void client.invalidateQueries({ queryKey: ["reports"] });
           void client.invalidateQueries({ queryKey: queryKeys.mcpApprovals });
@@ -723,6 +733,11 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.calendarEvents });
           break;
         case "shipments:changed":
+          void client.invalidateQueries({ queryKey: queryKeys.shipments });
+          break;
+        case "receipts:changed":
+          void client.invalidateQueries({ queryKey: queryKeys.receipts });
+          // The parcels list their receipts in short.
           void client.invalidateQueries({ queryKey: queryKeys.shipments });
           break;
         case "news:changed":

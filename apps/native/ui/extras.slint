@@ -1,0 +1,516 @@
+// UwUMail, native: what the reader shows above a mail's body besides the invitation (UwUSuite
+// Design 2.1), as the desktop app's VacationBanner, ShipmentChip, Unsubscribe, VerificationCodeBar
+// and EventsBar; and the dialogs for attachments (preview, DangerousFileQuestion) and for
+// unsubscribing. Rust (src/extras.rs) fills `ReaderExtras` and answers its callbacks.
+
+import { Tokens, Type, Icons, Icon, Button, ButtonKind, ButtonSize, Dialog, DialogSize, Switch, Tag, TagTone } from "components/index.slint";
+
+// A sign-in code or link of the open mail.
+export struct CodeChip {
+    // "123 456", or "Anmeldelink".
+    shown: string,
+    // What "Kopieren" copies; empty for a link.
+    code: string,
+    origin: string,
+    // "noch 9:41".
+    remaining: string,
+    // Read from the text only, its sender not vouched for.
+    guessed: bool,
+    // "Link öffnen – platform.example"; empty when the link is not offered.
+    open: string,
+}
+
+// An appointment or deadline found in the open mail.
+export struct DateItem {
+    // "Fr., 18. Dez., 19:30" or "Frist Fr., 18. Dez.".
+    when: string,
+    title: string,
+    deadline: bool,
+    // "Oder 12. Oktober 2026?", "Der Wochentag passt nicht zum Datum.".
+    doubt: string,
+    // Offered as a reminder (a deadline with a time still ahead), with what it does.
+    remind: bool,
+    remind-hint: string,
+}
+
+export global ReaderExtras {
+    // An out-of-office reply answers now: "Abwesenheitsnotiz ist an", and for which mailbox.
+    in property <string> vacation;
+    in property <string> vacation-detail;
+    // "Paket: Unterwegs", and whether "Sendung verfolgen" leads anywhere.
+    in property <string> shipment;
+    in property <bool> shipment-trackable;
+    // The newest mail is a newsletter that says how to unsubscribe.
+    in property <bool> can-unsubscribe;
+    in property <[CodeChip]> codes;
+    in property <[DateItem]> dates;
+    // "2 Termine erkannt"; empty for one.
+    in property <string> dates-summary;
+    in-out property <bool> dates-open;
+
+    // The dialog Rust asks for: 0 none, 1 unsubscribe, 2 a dangerous file, 3 the preview.
+    in-out property <int> dialog;
+
+    in property <string> unsubscribe-title;
+    in property <string> unsubscribe-body;
+    // Empty: no button but "Schließen" (nothing else to try).
+    in property <string> unsubscribe-action;
+    // The first question (with the archive switch), not the one after a refusal.
+    in property <bool> unsubscribe-asking: true;
+    in-out property <bool> unsubscribe-archive: true;
+
+    in property <string> danger-name;
+    // Saving rather than opening.
+    in property <bool> danger-save;
+
+    in property <string> preview-name;
+    in property <image> preview-image;
+    // Text files: their first megabyte. Empty for a picture.
+    in property <string> preview-text;
+    in property <bool> preview-is-image;
+    // A picture's text can be read (an engine), what was read, and whether it is being read.
+    in property <bool> preview-can-read;
+    in property <string> preview-read;
+    in property <bool> preview-reading;
+
+    callback open-vacation();
+    callback track-shipment();
+    callback unsubscribe();
+    // The question's button: unsubscribe (with the archive switch), or the other way after a refusal.
+    callback unsubscribe-answered();
+    callback open-code(int);
+    // A copy happened: say what (the toast).
+    callback copied(string);
+    callback add-date(int);
+    callback remind-date(int);
+    callback danger-answered();
+    callback preview-external();
+    callback preview-save();
+    callback preview-read-text();
+}
+
+// Copies text through a hidden field: Slint's own clipboard, no extra library.
+component Clipboard inherits TextInput {
+    visible: false;
+    read-only: true;
+    accessible-role: AccessibleRole.none;
+
+    public function put(value: string) {
+        self.text = value;
+        self.select-all();
+        self.copy();
+        self.clear-selection();
+    }
+}
+
+// A row with an icon, a bold line and a muted one, as a button when `action` is set.
+component Note inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> detail;
+    in property <string> action;
+    callback clicked();
+
+    border-radius: Tokens.radius-control;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    background: Tokens.surface;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: title + (detail != "" ? ", " + detail : "");
+
+    HorizontalLayout {
+        padding: Tokens.space-2;
+        padding-left: Tokens.space-3;
+        spacing: Tokens.space-2;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: icon;
+            tint: Tokens.accent-ink;
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: title;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                font-weight: 700;
+                color: Tokens.ink;
+                accessible-role: AccessibleRole.none;
+            }
+            if detail != "": Text {
+                text: detail;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.muted;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        if action != "": Button {
+            text: action;
+            size: ButtonSize.small;
+            kind: ButtonKind.ghost;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+// Everything above the body that `ReaderExtras` holds; as tall as its content.
+export component ExtrasBar inherits Rectangle {
+    // Placed, so it stays out of the layout: a hidden element still takes room there.
+    clipboard := Clipboard {
+        x: 0;
+        y: 0;
+    }
+
+    VerticalLayout {
+        spacing: Tokens.space-2;
+
+        if ReaderExtras.vacation != "": Note {
+            icon: Icons.info;
+            title: ReaderExtras.vacation;
+            detail: ReaderExtras.vacation-detail;
+            action: "Ändern";
+            clicked => { ReaderExtras.open-vacation(); }
+        }
+
+        if ReaderExtras.shipment != "" || ReaderExtras.can-unsubscribe: HorizontalLayout {
+            spacing: Tokens.space-2;
+            alignment: start;
+            if ReaderExtras.shipment != "": Tag {
+                y: (parent.height - self.height) / 2;
+                text: ReaderExtras.shipment;
+                tone: TagTone.accent;
+                accessible-role: AccessibleRole.text;
+                accessible-label: ReaderExtras.shipment;
+            }
+            if ReaderExtras.shipment-trackable: Button {
+                text: "Sendung verfolgen";
+                size: ButtonSize.small;
+                kind: ButtonKind.ghost;
+                clicked => { ReaderExtras.track-shipment(); }
+            }
+            if ReaderExtras.can-unsubscribe: Button {
+                text: "Abmelden";
+                size: ButtonSize.small;
+                kind: ButtonKind.ghost;
+                accessible-description: "Vom Newsletter abmelden";
+                clicked => { ReaderExtras.unsubscribe(); }
+            }
+        }
+
+        if ReaderExtras.codes.length > 0: VerticalLayout {
+            spacing: Tokens.space-1;
+            accessible-role: AccessibleRole.list;
+            accessible-label: "Anmeldecodes";
+            for chip[i] in ReaderExtras.codes: Rectangle {
+                border-radius: Tokens.radius-control;
+                border-width: 1px;
+                border-color: chip.guessed ? Tokens.warning : Tokens.hairline;
+                background: Tokens.surface;
+                accessible-role: AccessibleRole.list-item;
+                accessible-label: chip.shown + ", " + chip.origin + ", " + chip.remaining + (chip.guessed ? ", aus dem Text erkannt, Herkunft nicht bestätigt" : "");
+                HorizontalLayout {
+                    padding: Tokens.space-2;
+                    padding-left: Tokens.space-3;
+                    spacing: Tokens.space-3;
+                    Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: chip.guessed ? Icons.warning : chip.code == "" ? Icons.open : Icons.success;
+                        tint: chip.guessed ? Tokens.warning-ink : Tokens.accent-ink;
+                    }
+                    Text {
+                        text: chip.shown;
+                        vertical-alignment: center;
+                        font-size: Type.section;
+                        font-weight: 700;
+                        color: Tokens.ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text {
+                            text: chip.origin;
+                            overflow: elide;
+                            font-size: Type.caption;
+                            color: Tokens.muted;
+                            accessible-role: AccessibleRole.none;
+                        }
+                        Text {
+                            text: chip.remaining;
+                            font-size: Type.caption;
+                            color: Tokens.muted;
+                            accessible-role: AccessibleRole.none;
+                        }
+                    }
+                    if chip.code != "": Button {
+                        text: "Kopieren";
+                        size: ButtonSize.small;
+                        accessible-label: "Code " + chip.shown + " kopieren";
+                        clicked => {
+                            clipboard.put(chip.code);
+                            ReaderExtras.copied("Code " + chip.shown + " kopiert");
+                        }
+                    }
+                    if chip.open != "": Button {
+                        text: chip.open;
+                        size: ButtonSize.small;
+                        clicked => { ReaderExtras.open-code(i); }
+                    }
+                }
+            }
+        }
+
+        if ReaderExtras.dates.length > 0: Rectangle {
+            border-radius: Tokens.radius-control;
+            border-width: 1px;
+            border-color: Tokens.hairline;
+            background: Tokens.canvas;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: "Termine in dieser Mail";
+            VerticalLayout {
+                padding: Tokens.space-2;
+                padding-left: Tokens.space-3;
+                spacing: Tokens.space-1;
+                if ReaderExtras.dates-summary != "": HorizontalLayout {
+                    alignment: start;
+                    Button {
+                        text: ReaderExtras.dates-summary + (ReaderExtras.dates-open ? "  ▴" : "  ▾");
+                        size: ButtonSize.small;
+                        kind: ButtonKind.ghost;
+                        accessible-label: ReaderExtras.dates-summary;
+                        accessible-expanded: ReaderExtras.dates-open;
+                        accessible-expandable: true;
+                        clicked => { ReaderExtras.dates-open = !ReaderExtras.dates-open; }
+                    }
+                }
+                // Several fold into the summary until it is opened.
+                for date[i] in ReaderExtras.dates-summary == "" || ReaderExtras.dates-open ? ReaderExtras.dates : []: HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: date.deadline ? Icons.snooze : Icons.calendar;
+                        tint: Tokens.accent-ink;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text {
+                            text: date.title != "" ? date.when + "  ·  " + date.title : date.when;
+                            wrap: word-wrap;
+                            font-size: Type.meta;
+                            font-weight: 650;
+                            color: Tokens.ink;
+                            accessible-role: AccessibleRole.text;
+                        }
+                        if date.doubt != "": Text {
+                            text: date.doubt;
+                            wrap: word-wrap;
+                            font-size: Type.caption;
+                            color: Tokens.warning-ink;
+                            accessible-role: AccessibleRole.text;
+                        }
+                    }
+                    if date.remind: Button {
+                        text: "Erinnern";
+                        icon: Icons.snooze;
+                        size: ButtonSize.small;
+                        accessible-description: date.remind-hint;
+                        clicked => { ReaderExtras.remind-date(i); }
+                    }
+                    if !date.deadline: Button {
+                        text: "In Kalender";
+                        icon: Icons.calendar;
+                        size: ButtonSize.small;
+                        accessible-label: (date.title != "" ? date.title : "Termin") + ", " + date.when + ", in den Kalender eintragen";
+                        clicked => { ReaderExtras.add-date(i); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The dialogs, laid over the whole window; `cover` hides the web view meanwhile.
+export component ExtrasDialogs inherits Rectangle {
+    in property <bool> phone;
+    callback cover(bool);
+
+    // Rust sets `dialog`; it goes back to 0 when the dialog closes.
+    property <int> wanted: ReaderExtras.dialog;
+    changed wanted => {
+        if (wanted == 1) {
+            root.cover(true);
+            unsubscribe.show();
+        } else if (wanted == 2) {
+            root.cover(true);
+            danger.show();
+        } else if (wanted == 3) {
+            root.cover(true);
+            preview.show();
+        }
+    }
+
+    function closed() {
+        ReaderExtras.dialog = 0;
+        root.cover(false);
+    }
+
+    clipboard := Clipboard { }
+
+    unsubscribe := Dialog {
+        width: root.width;
+        height: root.height;
+        title: ReaderExtras.unsubscribe-title;
+        size: DialogSize.small;
+        phone: phone;
+        warning: !ReaderExtras.unsubscribe-asking;
+        primary: ReaderExtras.unsubscribe-action;
+        secondary: ReaderExtras.unsubscribe-action == "" ? "Schließen" : "Abbrechen";
+        accepted => {
+            root.closed();
+            ReaderExtras.unsubscribe-answered();
+        }
+        cancelled => { root.closed(); }
+        Text {
+            text: ReaderExtras.unsubscribe-body;
+            wrap: word-wrap;
+            font-size: Type.body;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.text;
+            accessible-label: ReaderExtras.unsubscribe-body;
+        }
+        if ReaderExtras.unsubscribe-asking: Switch {
+            text: "Bisherige Mails von dort archivieren";
+            checked <=> ReaderExtras.unsubscribe-archive;
+        }
+    }
+
+    danger := Dialog {
+        width: root.width;
+        height: root.height;
+        title: ReaderExtras.danger-save ? "Diese Datei speichern?" : "Diese Datei öffnen?";
+        warning: true;
+        size: DialogSize.small;
+        phone: phone;
+        primary: ReaderExtras.danger-save ? "Trotzdem speichern" : "Trotzdem öffnen";
+        danger: true;
+        accepted => {
+            root.closed();
+            ReaderExtras.danger-answered();
+        }
+        cancelled => { root.closed(); }
+        Text {
+            text: ReaderExtras.danger-name;
+            wrap: char-wrap;
+            font-size: Type.body;
+            font-weight: 650;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.text;
+            accessible-label: "Datei: " + ReaderExtras.danger-name;
+        }
+        Text {
+            text: "Dateien dieser Art können Programme auf deinem Rechner starten. Öffne oder speichere sie nur, wenn du sie erwartet hast und der Absenderin oder dem Absender vertraust.";
+            wrap: word-wrap;
+            font-size: Type.body;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.text;
+        }
+    }
+
+    preview := Dialog {
+        width: root.width;
+        height: root.height;
+        title: ReaderExtras.preview-name;
+        size: DialogSize.large;
+        phone: phone;
+        cancelled => { root.closed(); }
+        if ReaderExtras.preview-is-image: Image {
+            source: ReaderExtras.preview-image;
+            image-fit: contain;
+            height: min(480px, root.height * 0.5);
+            accessible-role: AccessibleRole.image;
+            accessible-label: "Bild: " + ReaderExtras.preview-name;
+        }
+        if !ReaderExtras.preview-is-image: Rectangle {
+            height: min(shown.preferred-height + 2 * Tokens.space-3, 480px, root.height * 0.55);
+            border-radius: Tokens.radius-control;
+            border-width: 1px;
+            border-color: Tokens.hairline;
+            background: Tokens.canvas;
+            Flickable {
+                content-height: shown.preferred-height + 2 * Tokens.space-3;
+                shown := TextInput {
+                    x: Tokens.space-3;
+                    y: Tokens.space-3;
+                    width: parent.width - 2 * Tokens.space-3;
+                    text: ReaderExtras.preview-text;
+                    read-only: true;
+                    wrap: word-wrap;
+                    font-size: Type.meta;
+                    color: Tokens.ink;
+                    selection-background-color: Tokens.accent-tint-strong;
+                    accessible-label: "Inhalt von " + ReaderExtras.preview-name;
+                }
+            }
+        }
+        if ReaderExtras.preview-read != "": VerticalLayout {
+            spacing: Tokens.space-1;
+            Text {
+                text: "Text im Bild";
+                font-size: Type.meta;
+                font-weight: 700;
+                color: Tokens.ink;
+                accessible-role: AccessibleRole.none;
+            }
+            Rectangle {
+                height: min(read.preferred-height + 2 * Tokens.space-2, 160px);
+                border-radius: Tokens.radius-control;
+                border-width: 1px;
+                border-color: Tokens.hairline;
+                background: Tokens.canvas;
+                Flickable {
+                    content-height: read.preferred-height + 2 * Tokens.space-2;
+                    read := TextInput {
+                        x: Tokens.space-2;
+                        y: Tokens.space-2;
+                        width: parent.width - 2 * Tokens.space-2;
+                        text: ReaderExtras.preview-read;
+                        read-only: true;
+                        wrap: word-wrap;
+                        font-size: Type.meta;
+                        color: Tokens.ink;
+                        selection-background-color: Tokens.accent-tint-strong;
+                        accessible-label: "Text im Bild";
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            alignment: phone ? LayoutAlignment.stretch : LayoutAlignment.end;
+            if ReaderExtras.preview-can-read && ReaderExtras.preview-read == "": Button {
+                text: "Text erkennen";
+                busy: ReaderExtras.preview-reading;
+                clicked => { ReaderExtras.preview-read-text(); }
+            }
+            if ReaderExtras.preview-read != "": Button {
+                text: "Text kopieren";
+                clicked => {
+                    clipboard.put(ReaderExtras.preview-read);
+                    ReaderExtras.copied("Text kopiert");
+                }
+            }
+            Button {
+                text: "Mit App öffnen";
+                clicked => { ReaderExtras.preview-external(); }
+            }
+            Button {
+                text: "Speichern";
+                kind: ButtonKind.primary;
+                clicked => { ReaderExtras.preview-save(); }
+            }
+        }
+    }
+}

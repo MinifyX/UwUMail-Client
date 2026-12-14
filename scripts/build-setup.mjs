@@ -2,6 +2,7 @@
 //
 //   pnpm build:setup                                  Windows x64: UwUMail-windows-x64-setup.exe
 //   pnpm build:setup --target aarch64-pc-windows-msvc Windows on ARM: UwUMail-windows-arm64-setup.exe
+//   pnpm build:setup --native                         Windows: the same setup, the native app inside
 //   pnpm build:setup                                  macOS: one universal setup (Apple chip and Intel)
 //   pnpm build:setup                                  Linux x64 or arm64: packages, portable folder
 //
@@ -112,9 +113,13 @@ function buildWindows() {
   const built = explicit ? join(targetDir, target, "release") : join(targetDir, "release");
   // pnpm is a .cmd on Windows, so these go through the shell; the target is one of the names above.
   const targetArg = explicit ? ` --target ${target}` : "";
-  console.log(`\n▸ Building UwUMail ${version} for ${target}`);
-  run(`pnpm --filter @uwumail/desktop tauri build --no-bundle${targetArg}`);
-  const app = join(built, "uwumail-desktop.exe");
+  // --native packs the native Slint app (apps/native) instead of the Tauri app: the same setup,
+  // Start menu entry, app id, `mailto:` handler and updates, so it takes the Tauri app's place.
+  const native = process.argv.includes("--native");
+  console.log(`\n▸ Building UwUMail ${version} for ${target}${native ? " (native)" : ""}`);
+  if (native) run(`cargo build --release --locked -p uwumail-native --bin uwumail-native${targetArg}`);
+  else run(`pnpm --filter @uwumail/desktop tauri build --no-bundle${targetArg}`);
+  const app = join(built, native ? "uwumail-native.exe" : "uwumail-desktop.exe");
   if (!existsSync(app)) throw new Error(`Missing ${app}`);
 
   console.log("\n▸ Packing it into the setup");

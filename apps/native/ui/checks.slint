@@ -1,0 +1,760 @@
+// The checks of one mail in the reader (Phase 6) in UwUSuite Design 2.1: the spam check, the
+// labels that fit and the dates in the mail. The words follow the Tauri app's (assist.spam.*,
+// assist.labelAgain.*, dates.*). Everything it shows comes from assist/checks.rs; nothing changes
+// on the mail until the person says so.
+
+import {
+    Tokens, Type, Icons, Icon, Spinner, Button, ButtonKind, ButtonSize, IconButton, Checkbox, Tag, TagTone,
+} from "components/index.slint";
+
+// What the assistant may do for the open mail's mailbox.
+export struct AssistCan {
+    summarize: bool,
+    spam: bool,
+    labels: bool,
+    events: bool,
+}
+
+export struct CheckView {
+    shown: bool,
+    // 0 the spam check, 1 labels, 2 dates.
+    which: int,
+    // 0 the model works, 1 done, 2 failed.
+    state: int,
+    title: string,
+    message: string,
+    // "Demo-Modell · demo": who answered.
+    by: string,
+}
+
+export struct SpamReason {
+    text: string,
+    // "In der Mail: „…“" or "Beruht auf den geprüften Fakten".
+    source: string,
+}
+
+export struct SpamFact {
+    text: string,
+    detail: string,
+    points: string,
+    good: bool,
+}
+
+export struct SpamSignal {
+    label: string,
+    value: string,
+    detail: string,
+}
+
+export struct SpamView {
+    verdict: string,
+    // 0 looks real, 1 suspicious, 2 spam, 3 phishing.
+    tone: int,
+    share: float,
+    certainty: string,
+    hint: string,
+    // The model's own verdict, when the facts did not allow it.
+    note: string,
+    reasons: [SpamReason],
+    dropped: string,
+    band: string,
+    // 0 good, 1 unclear, 2 bad.
+    band-tone: int,
+    facts: [SpamFact],
+    signals: [SpamSignal],
+}
+
+export struct LabelRow {
+    name: string,
+    reason: string,
+    fits: bool,
+    checked: bool,
+    // "wird gesetzt", "wird entfernt", "jetzt gesetzt".
+    note: string,
+}
+
+export struct LabelIdea {
+    name: string,
+    description: string,
+    reason: string,
+    color: color,
+    made: bool,
+}
+
+export struct LabelsView {
+    empty: string,
+    rows: [LabelRow],
+    ideas: [LabelIdea],
+    changes: int,
+    apply: string,
+    done: string,
+}
+
+export struct EventRow {
+    title: string,
+    when: string,
+    place: string,
+    quote: string,
+    over: string,
+    // The add button's accessible name: what goes where.
+    add: string,
+    added: bool,
+}
+
+export struct EventsView {
+    heading: string,
+    events: [EventRow],
+    can-add: bool,
+    calendar-note: string,
+}
+
+// A small uppercase heading inside a card.
+component Eyebrow inherits Text {
+    font-size: Type.caption;
+    font-weight: 700;
+    color: Tokens.muted;
+    accessible-role: AccessibleRole.none;
+}
+
+component Dot inherits Rectangle {
+    in property <color> tint: Tokens.accent;
+    width: 6px;
+    height: 6px;
+    y: 7px;
+    border-radius: 3px;
+    background: tint;
+}
+
+// Verdict, how sure, the model's reasons with what each rests on, then what the facts and the
+// server say. The model decides nothing.
+component SpamBody inherits VerticalLayout {
+    in property <SpamView> spam;
+
+    property <color> tint: spam.tone == 0 ? Tokens.success-tint : spam.tone == 1 ? Tokens.warning-tint : spam.tone == 2 ? Tokens.danger-tint : Tokens.danger-ink;
+    property <color> ink: spam.tone == 0 ? Tokens.success-ink : spam.tone == 1 ? Tokens.warning-ink : spam.tone == 2 ? Tokens.danger-ink : Tokens.surface;
+    property <color> bar: spam.tone == 0 ? Tokens.success-ink : spam.tone == 1 ? Tokens.warning-ink : Tokens.danger-ink;
+
+    spacing: Tokens.space-2;
+
+    HorizontalLayout {
+        spacing: Tokens.space-3;
+        Rectangle {
+            width: pill.preferred-width + 24px;
+            height: 30px;
+            border-radius: 15px;
+            background: tint;
+            accessible-role: AccessibleRole.text;
+            accessible-label: "Urteil: " + spam.verdict;
+            pill := HorizontalLayout {
+                spacing: 6px;
+                alignment: center;
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    source: spam.tone == 0 ? Icons.success : Icons.warning;
+                    tint: ink;
+                }
+                Text {
+                    text: spam.verdict;
+                    vertical-alignment: center;
+                    font-size: Type.meta + 0.5px;
+                    font-weight: 800;
+                    color: ink;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+        }
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 120px;
+            height: 6px;
+            border-radius: 3px;
+            background: Tokens.hairline;
+            accessible-role: AccessibleRole.progress-indicator;
+            accessible-label: "Wie sicher sich das Modell ist";
+            accessible-value: spam.certainty;
+            accessible-value-minimum: 0;
+            accessible-value-maximum: 100;
+            Rectangle {
+                x: 0;
+                width: parent.width * spam.share;
+                border-radius: 3px;
+                background: bar;
+            }
+        }
+        Text {
+            text: spam.certainty;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            font-size: Type.caption;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+    Text {
+        text: spam.hint;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.muted;
+    }
+    if spam.note != "": Rectangle {
+        background: Tokens.canvas;
+        border-radius: 12px;
+        VerticalLayout {
+            padding: Tokens.space-2;
+            padding-left: Tokens.space-3;
+            Text {
+                text: spam.note;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.muted;
+            }
+        }
+    }
+    // The model's own words, kept apart from what the server found: they are not checked facts.
+    if spam.reasons.length > 0: Rectangle {
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Tokens.border;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "In den eigenen Worten des Modells";
+        VerticalLayout {
+            padding: Tokens.space-3;
+            padding-top: Tokens.space-2;
+            spacing: 6px;
+            Eyebrow {
+                text: "IN DEN EIGENEN WORTEN DES MODELLS";
+            }
+            Text {
+                text: "Diese Gründe hat das Modell selbst formuliert und niemand hat sie geprüft. Verlass dich auf die geprüften Fakten.";
+                wrap: word-wrap;
+                font-size: Type.caption;
+                color: Tokens.muted;
+            }
+            for reason in spam.reasons: HorizontalLayout {
+                spacing: Tokens.space-2;
+                Dot {
+                    tint: bar;
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Text {
+                        text: reason.text;
+                        wrap: word-wrap;
+                        font-size: Type.meta + 0.5px;
+                        color: Tokens.ink;
+                    }
+                    if reason.source != "": Text {
+                        text: reason.source;
+                        wrap: word-wrap;
+                        font-size: Type.caption;
+                        font-italic: true;
+                        color: Tokens.muted;
+                    }
+                }
+            }
+        }
+    }
+    if spam.dropped != "": Text {
+        text: spam.dropped;
+        wrap: word-wrap;
+        font-size: Type.caption;
+        color: Tokens.muted;
+    }
+    if spam.band != "": HorizontalLayout {
+        spacing: Tokens.space-2;
+        Eyebrow {
+            text: "WAS DIE FAKTEN SAGEN";
+            vertical-alignment: center;
+        }
+        Tag {
+            text: spam.band;
+            tone: spam.band-tone == 0 ? TagTone.success : spam.band-tone == 2 ? TagTone.danger : TagTone.warning;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+    }
+    for fact in spam.facts: Rectangle {
+        background: Tokens.canvas;
+        border-radius: 10px;
+        accessible-role: AccessibleRole.text;
+        accessible-label: fact.text + (fact.detail != "" ? ", " + fact.detail : "") + ", " + fact.points + " Punkte";
+        HorizontalLayout {
+            padding: 6px;
+            padding-left: Tokens.space-3;
+            padding-right: Tokens.space-3;
+            spacing: Tokens.space-2;
+            Icon {
+                y: 2px;
+                size: 14px;
+                source: fact.good ? Icons.success : Icons.error;
+                tint: fact.good ? Tokens.success-ink : Tokens.danger-ink;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Text {
+                    text: fact.text;
+                    wrap: word-wrap;
+                    font-size: Type.meta;
+                    color: Tokens.ink;
+                    accessible-role: AccessibleRole.none;
+                }
+                if fact.detail != "": Text {
+                    text: fact.detail;
+                    wrap: word-wrap;
+                    font-size: Type.caption;
+                    color: Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+            Text {
+                text: fact.points;
+                font-size: Type.caption;
+                font-weight: 600;
+                color: fact.good ? Tokens.success-ink : Tokens.danger-ink;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+    }
+    Eyebrow {
+        text: "WAS DER SERVER FESTGESTELLT HAT";
+    }
+    for signal in spam.signals: HorizontalLayout {
+        spacing: Tokens.space-3;
+        Text {
+            text: signal.label;
+            width: 140px;
+            wrap: word-wrap;
+            font-size: Type.caption;
+            font-weight: 600;
+            color: Tokens.muted;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Text {
+                text: signal.value;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.ink;
+            }
+            if signal.detail != "": Text {
+                text: signal.detail;
+                wrap: word-wrap;
+                font-size: Type.caption;
+                color: Tokens.muted;
+            }
+        }
+    }
+}
+
+// Under the spam check, whatever it found or not (as in the Tauri app): the reader decides.
+component SpamFooter inherits VerticalLayout {
+    // The conversation lies in the junk folder; the model's verdict (SpamView.tone), -1 for none.
+    in property <bool> in-junk;
+    in property <int> tone: -1;
+    callback report(bool);
+
+    spacing: Tokens.space-2;
+    Rectangle {
+        height: 1px;
+        background: Tokens.hairline;
+    }
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        Text {
+            text: "Du entscheidest. Das Modell gibt nur eine zweite Meinung ab.";
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            font-size: Type.caption;
+            color: Tokens.muted;
+        }
+        Button {
+            text: "Spam";
+            icon: Icons.spam;
+            kind: tone >= 2 && !in-junk ? ButtonKind.primary : ButtonKind.secondary;
+            size: ButtonSize.small;
+            enabled: !in-junk;
+            accessible-label: "Als Spam markieren";
+            clicked => { root.report(true); }
+        }
+        Button {
+            text: "Kein Spam";
+            icon: Icons.inbox;
+            kind: tone == 0 && in-junk ? ButtonKind.primary : ButtonKind.secondary;
+            size: ButtonSize.small;
+            accessible-label: in-junk ? "Kein Spam, zurück in den Posteingang" : "Kein Spam";
+            clicked => { root.report(false); }
+        }
+    }
+}
+
+// Every label with a tick (as the model judged it) and why; "Apply" sets and takes off only what
+// differs from the mail. Proposals for new labels can be made and set at once.
+component LabelsBody inherits VerticalLayout {
+    in property <LabelsView> labels;
+    callback toggled(int, bool);
+    callback apply();
+    callback create(int);
+
+    spacing: Tokens.space-2;
+
+    if labels.empty != "": Text {
+        text: labels.empty;
+        font-size: Type.meta;
+        color: Tokens.muted;
+    }
+    for row[i] in labels.rows: VerticalLayout {
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            Checkbox {
+                text: row.name;
+                checked: row.checked;
+                accessible-description: (row.fits ? "passt" : "passt nicht") + (row.note != "" ? ", " + row.note : "");
+                toggled(on) => { root.toggled(i, on); }
+            }
+            Tag {
+                y: (parent.height - self.height) / 2;
+                text: row.fits ? "passt" : "passt nicht";
+                tone: row.fits ? TagTone.success : TagTone.neutral;
+            }
+            Text {
+                text: row.note;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+                font-size: Type.caption;
+                color: Tokens.muted;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        if row.reason != "": HorizontalLayout {
+            padding-left: 30px;
+            Text {
+                text: row.reason;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.muted;
+            }
+        }
+    }
+    if labels.ideas.length > 0: Eyebrow {
+        text: "IDEEN FÜR NEUE LABELS";
+    }
+    for idea[i] in labels.ideas: Rectangle {
+        background: Tokens.canvas;
+        border-radius: 12px;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Neues Label " + idea.name;
+        VerticalLayout {
+            padding: Tokens.space-3;
+            padding-top: Tokens.space-2;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 5px;
+                    background: idea.color;
+                }
+                Text {
+                    text: idea.name;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    font-size: Type.meta + 0.5px;
+                    font-weight: 700;
+                    color: Tokens.ink;
+                }
+                if idea.made: Tag {
+                    y: (parent.height - self.height) / 2;
+                    text: "Angelegt und gesetzt";
+                    tone: TagTone.success;
+                }
+                if !idea.made: Button {
+                    text: "Anlegen und setzen";
+                    icon: Icons.add;
+                    size: ButtonSize.small;
+                    accessible-label: "„" + idea.name + "“ anlegen und setzen";
+                    clicked => { root.create(i); }
+                }
+            }
+            if idea.description != "": Text {
+                text: idea.description;
+                wrap: word-wrap;
+                font-size: Type.caption;
+                color: Tokens.muted;
+            }
+            if idea.reason != "": Text {
+                text: idea.reason;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.ink;
+            }
+        }
+    }
+    if labels.rows.length > 0: Rectangle {
+        height: 1px;
+        background: Tokens.hairline;
+    }
+    if labels.rows.length > 0: HorizontalLayout {
+        spacing: Tokens.space-3;
+        Text {
+            text: labels.done != "" ? labels.done : "Erst mit „Übernehmen“ ändert sich etwas. Deine Häkchen lernen auch die automatischen Labels.";
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            font-size: Type.caption;
+            color: labels.done != "" ? Tokens.ink : Tokens.muted;
+            accessible-live-region: AccessibleLiveness.polite;
+        }
+        Button {
+            text: labels.apply;
+            icon: Icons.check;
+            kind: ButtonKind.primary;
+            size: ButtonSize.small;
+            enabled: labels.changes > 0;
+            clicked => { root.apply(); }
+        }
+    }
+    if labels.rows.length == 0 && labels.done != "": Text {
+        text: labels.done;
+        wrap: word-wrap;
+        font-size: Type.caption;
+        color: Tokens.ink;
+        accessible-live-region: AccessibleLiveness.polite;
+    }
+}
+
+// The dates the model read out of the mail, each with the words it rests on, to put into the
+// mailbox's calendar.
+component EventsBody inherits VerticalLayout {
+    in property <EventsView> events;
+    callback add(int);
+
+    spacing: Tokens.space-2;
+
+    Text {
+        text: events.heading;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        font-weight: events.events.length > 0 ? 600 : 400;
+        color: events.events.length > 0 ? Tokens.ink : Tokens.muted;
+    }
+    for event[i] in events.events: Rectangle {
+        background: Tokens.canvas;
+        border-radius: 12px;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Termin: " + event.title;
+        HorizontalLayout {
+            padding: Tokens.space-3;
+            padding-top: Tokens.space-2;
+            padding-bottom: Tokens.space-2;
+            spacing: Tokens.space-3;
+            Icon {
+                y: 2px;
+                source: Icons.calendar;
+                tint: Tokens.accent-ink;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text {
+                    text: event.title;
+                    wrap: word-wrap;
+                    font-size: Type.meta + 0.5px;
+                    font-weight: 700;
+                    color: Tokens.ink;
+                }
+                Text {
+                    text: event.when;
+                    wrap: word-wrap;
+                    font-size: Type.meta;
+                    color: Tokens.ink;
+                }
+                if event.place != "": Text {
+                    text: event.place;
+                    wrap: word-wrap;
+                    font-size: Type.meta;
+                    color: Tokens.muted;
+                }
+                if event.quote != "": Text {
+                    text: event.quote;
+                    wrap: word-wrap;
+                    font-size: Type.caption;
+                    font-italic: true;
+                    color: Tokens.muted;
+                }
+                if event.over != "": Text {
+                    text: event.over;
+                    font-size: Type.caption;
+                    color: Tokens.warning-ink;
+                }
+            }
+            if events.can-add && !event.added: Button {
+                text: "In Kalender";
+                icon: Icons.calendar;
+                size: ButtonSize.small;
+                accessible-label: event.add;
+                clicked => { root.add(i); }
+            }
+            if event.added: Tag {
+                text: "Eingetragen";
+                tone: TagTone.success;
+            }
+        }
+    }
+    if events.calendar-note != "": Text {
+        text: events.calendar-note;
+        wrap: word-wrap;
+        font-size: Type.caption;
+        color: Tokens.muted;
+    }
+}
+
+// The card above the mail: a heading with who answered, "ask again" and "close", then while the
+// model works a spinner, after a failure what went wrong, else the check's answer.
+export component CheckCard inherits Rectangle {
+    in property <CheckView> check;
+    in property <SpamView> spam;
+    in property <LabelsView> labels;
+    in property <EventsView> events;
+    in property <bool> narrow;
+    in property <bool> in-junk;
+    callback again();
+    callback close();
+    callback spam-report(bool);
+    callback label-toggled(int, bool);
+    callback labels-apply();
+    callback label-create(int);
+    callback event-add(int);
+
+    property <bool> working: check.state == 0;
+
+    background: Tokens.surface;
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: Tokens.border;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: check.title;
+
+    VerticalLayout {
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-2;
+        padding-top: Tokens.space-1;
+        padding-bottom: Tokens.space-3;
+        spacing: Tokens.space-2;
+
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            Icon {
+                y: (parent.height - self.height) / 2;
+                source: check.which == 0 ? Icons.shield : check.which == 1 ? Icons.tag : Icons.calendar;
+                tint: Tokens.accent-ink;
+            }
+            Text {
+                text: check.title;
+                vertical-alignment: center;
+                overflow: elide;
+                font-size: Type.meta + 0.5px;
+                font-weight: 700;
+                color: Tokens.ink;
+                accessible-role: AccessibleRole.none;
+            }
+            Text {
+                text: narrow ? "" : check.by;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                horizontal-stretch: 1;
+                overflow: elide;
+                font-size: Type.caption;
+                font-weight: 600;
+                color: Tokens.muted;
+            }
+            if !working: IconButton {
+                small: true;
+                icon: Icons.refresh;
+                label: check.which == 0 ? "Nochmal prüfen" : check.which == 1 ? "Nochmal fragen" : "KI nochmal fragen";
+                clicked => { root.again(); }
+            }
+            IconButton {
+                small: true;
+                icon: Icons.close;
+                label: check.which == 0 ? "Spam-Check schließen" : check.which == 1 ? "Label-Vorschläge schließen" : "Termine schließen";
+                clicked => { root.close(); }
+            }
+        }
+
+        VerticalLayout {
+            padding-right: Tokens.space-2;
+            spacing: Tokens.space-2;
+
+            if working: HorizontalLayout {
+                spacing: Tokens.space-2;
+                alignment: start;
+                Spinner {
+                    y: (parent.height - self.height) / 2;
+                    tint: Tokens.accent-ink;
+                }
+                Text {
+                    text: check.which == 2 ? "Die KI sucht nach Terminen …" : "Denkt nach …";
+                    font-size: Type.meta;
+                    color: Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+            if check.state == 2: Text {
+                text: check.message;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.danger-ink;
+                accessible-role: AccessibleRole.none;
+            }
+            if check.state == 2: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: "Nochmal versuchen";
+                    icon: Icons.refresh;
+                    kind: ButtonKind.ghost;
+                    size: ButtonSize.small;
+                    clicked => { root.again(); }
+                }
+            }
+            if check.state == 1 && check.which == 0: SpamBody {
+                spam: spam;
+            }
+            if check.state != 0 && check.which == 0: SpamFooter {
+                in-junk: in-junk;
+                tone: check.state == 1 ? spam.tone : -1;
+                report(spam) => { root.spam-report(spam); }
+            }
+            if check.state == 1 && check.which == 1: LabelsBody {
+                labels: labels;
+                toggled(i, on) => { root.label-toggled(i, on); }
+                apply => { root.labels-apply(); }
+                create(i) => { root.label-create(i); }
+            }
+            if check.state == 1 && check.which == 2: EventsBody {
+                events: events;
+                add(i) => { root.event-add(i); }
+            }
+            if narrow && check.by != "" && check.state == 1: Text {
+                text: check.by;
+                overflow: elide;
+                font-size: Type.caption;
+                color: Tokens.muted;
+            }
+        }
+    }
+
+    // What a screen reader announces as it changes: that the model works, that it is done, or
+    // what went wrong.
+    Rectangle {
+        width: 0;
+        height: 0;
+        accessible-role: AccessibleRole.text;
+        accessible-label: check.state == 0 ? check.title + ": wird geprüft" : check.state == 2 ? check.message : check.title + " fertig";
+        accessible-live-region: check.state == 2 ? AccessibleLiveness.assertive : AccessibleLiveness.polite;
+    }
+}
