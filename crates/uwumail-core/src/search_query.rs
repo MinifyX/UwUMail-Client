@@ -322,6 +322,150 @@ impl SearchQuery {
     }
 }
 
+/// One piece of a search as the search field's chips show it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SearchPart {
+    Unread,
+    Flagged,
+    Attachment,
+    From(String),
+    To(String),
+    Subject(String),
+    After(NaiveDate),
+    Before(NaiveDate),
+    Word(String),
+}
+
+/// `"value"` when it has to be quoted to come back as one term; a value can't hold a quote.
+fn quote_if(value: &str, needed: bool) -> String {
+    if needed { format!("\"{}\"", value.replace('"', " ")) } else { value.to_string() }
+}
+
+impl SearchPart {
+    /// The text the parser reads back as this part.
+    pub fn term(&self) -> String {
+        let value = |v: &str| quote_if(v, v.contains(char::is_whitespace) || v.contains('"'));
+        match self {
+            Self::Unread => "is:unread".into(),
+            Self::Flagged => "is:flagged".into(),
+            Self::Attachment => "has:attachment".into(),
+            Self::From(v) => format!("from:{}", value(v)),
+            Self::To(v) => format!("to:{}", value(v)),
+            Self::Subject(v) => format!("subject:{}", value(v)),
+            Self::After(day) => format!("after:{}", day.format("%Y-%m-%d")),
+            Self::Before(day) => format!("before:{}", day.format("%Y-%m-%d")),
+            // A word with a colon would read as an operator, a leading quote as a phrase.
+            Self::Word(w) => quote_if(w, w.contains(char::is_whitespace) || w.contains(':') || w.starts_with('"')),
+        }
+    }
+
+    /// The chip's text: `Von: Leni`, `Ungelesen`.
+    pub fn label(&self) -> String {
+        match self {
+            Self::Unread => "Ungelesen".into(),
+            Self::Flagged => "Markiert".into(),
+            Self::Attachment => "Mit Anhang".into(),
+            Self::From(v) => format!("Von: {v}"),
+            Self::To(v) => format!("An: {v}"),
+            Self::Subject(v) => format!("Betreff: {v}"),
+            Self::After(day) => format!("Ab {}", day.format("%-d.%-m.%Y")),
+            Self::Before(day) => format!("Vor {}", day.format("%-d.%-m.%Y")),
+            Self::Word(w) => format!("„{w}“"),
+        }
+    }
+}
+
+/// A day as people type it: `1.12.2026`, `01.12.26` or `2026-12-01`.
+pub fn parse_day(text: &str) -> Option<NaiveDate> {
+    let text = text.trim();
+    if let Some(day) = date(text) {
+        return Some(day);
+    }
+    let mut it = text.trim_end_matches('.').split('.').map(|p| p.trim().parse::<i32>().ok());
+    let (d, m, y) = (it.next()??, it.next()??, it.next()??);
+    if it.next().is_some() {
+        return None;
+    }
+    let year = if (0..100).contains(&y) { 2000 + y } else { y };
+    NaiveDate::from_ymd_opt(year, u32::try_from(m).ok()?, u32::try_from(d).ok()?)
+}
+
+impl SearchQuery {
+    /// Every piece, in the order the chips show them.
+    pub fn parts(&self) -> Vec<SearchPart> {
+        let mut parts = Vec::new();
+        parts.extend(self.unread.then_some(SearchPart::Unread));
+        parts.extend(self.flagged.then_some(SearchPart::Flagged));
+        parts.extend(self.has_attachment.then_some(SearchPart::Attachment));
+        parts.extend(self.from.iter().cloned().map(SearchPart::From));
+        parts.extend(self.to.iter().cloned().map(SearchPart::To));
+        parts.extend(self.subject.iter().cloned().map(SearchPart::Subject));
+        parts.extend(self.after.map(SearchPart::After));
+        parts.extend(self.before.map(SearchPart::Before));
+        parts.extend(self.words.iter().cloned().map(SearchPart::Word));
+        parts
+    }
+
+    /// The search as text again, the way the field shows it.
+    pub fn to_text(&self) -> String {
+        self.parts().iter().map(SearchPart::term).collect::<Vec<_>>().join(" ")
+    }
+
+    /// The search in a sentence: `Ungelesene Mails von „Leni“, mit Anhang, ab dem 1.12.2026`.
+    pub fn describe(&self) -> String {
+        if self.is_empty() {
+            return String::new();
+        }
+        let quoted = |values: &[String]| values.iter().map(|v| format!("„{v}“")).collect::<Vec<_>>().join(" und ");
+        let mut adjectives = Vec::new();
+        if self.unread {
+            adjectives.push("ungelesene");
+        }
+        if self.flagged {
+            adjectives.push("markierte");
+        }
+        let head = if adjectives.is_empty() {
+            "Mails".to_string()
+        } else {
+            let joined = format!("{} Mails", adjectives.join(", "));
+            let mut chars = joined.chars();
+            chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+        };
+        let mut clauses = Vec::new();
+        if !self.from.is_empty() {
+            clauses.push(format!("von {}", quoted(&self.from)));
+        }
+        if !self.to.is_empty() {
+            clauses.push(format!("an {}", quoted(&self.to)));
+        }
+        if self.has_attachment {
+            clauses.push("mit Anhang".into());
+        }
+        if !self.subject.is_empty() {
+            clauses.push(format!("mit {} im Betreff", quoted(&self.subject)));
+        }
+        if !self.words.is_empty() {
+            clauses.push(format!("mit {}", quoted(&self.words)));
+        }
+        if let Some(day) = self.after {
+            clauses.push(format!("ab dem {}", day.format("%-d.%-m.%Y")));
+        }
+        if let Some(day) = self.before {
+            clauses.push(format!("vor dem {}", day.format("%-d.%-m.%Y")));
+        }
+        if clauses.is_empty() { head } else { format!("{head} {}", clauses.join(", ")) }
+    }
+
+    /// The search without its `index`th part (as [`Self::parts`] counts).
+    pub fn without(&self, index: usize) -> Self {
+        let mut parts = self.parts();
+        if index < parts.len() {
+            parts.remove(index);
+        }
+        Self::parse(&parts.iter().map(SearchPart::term).collect::<Vec<_>>().join(" "))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -329,6 +473,43 @@ mod tests {
 
     fn day(text: &str) -> Option<NaiveDate> {
         date(text)
+    }
+
+    #[test]
+    fn parts_round_trip_through_text() {
+        let input = r#"Rechnung from:"Leni Clip" to:x@x.example subject:"März 2026" has:attachment is:unread is:flagged before:2026-10-01 after:2026-09-01 "genau so" "foo:bar""#;
+        let query = SearchQuery::parse(input);
+        assert_eq!(SearchQuery::parse(&query.to_text()), query);
+        assert_eq!(query.parts().len(), 11);
+        assert_eq!(query.parts()[3].label(), "Von: Leni Clip");
+        // A value typed into a filter field with quotes in it stays one term.
+        let odd = SearchPart::From(r#"Leni "Clip""#.into());
+        assert_eq!(SearchQuery::parse(&odd.term()).from, vec!["Leni  Clip "]);
+    }
+
+    #[test]
+    fn without_drops_one_part() {
+        let query = SearchQuery::parse("leni is:unread from:shop");
+        assert_eq!(query.without(0).to_text(), "from:shop leni");
+        assert_eq!(query.without(9), query);
+    }
+
+    #[test]
+    fn describes_in_german() {
+        let query = SearchQuery::parse("is:unread has:attachment from:Leni after:2026-12-01 Rechnung");
+        assert_eq!(query.describe(), "Ungelesene Mails von „Leni“, mit Anhang, mit „Rechnung“, ab dem 1.12.2026");
+        assert_eq!(SearchQuery::parse("").describe(), "");
+        assert_eq!(SearchQuery::parse("is:flagged").describe(), "Markierte Mails");
+    }
+
+    #[test]
+    fn days_as_typed() {
+        assert_eq!(parse_day("1.12.2026"), day("2026-12-01"));
+        assert_eq!(parse_day("01.12.26"), day("2026-12-01"));
+        assert_eq!(parse_day("2026-12-01"), day("2026-12-01"));
+        assert_eq!(parse_day("31.2.2026"), None);
+        assert_eq!(parse_day("1.12"), None);
+        assert_eq!(parse_day("x"), None);
     }
 
     #[test]
