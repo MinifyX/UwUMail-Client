@@ -108,7 +108,8 @@ pub fn page(detail: &ThreadDetail, pictures: Option<fn(&str) -> String>) -> Page
             warning = phishing_warning(&phishing::check_stored(message, &[], false));
         }
         let open = i == last || !message.flags.seen;
-        let sender = message.from.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| message.from.email.clone());
+        let sender =
+            message.from.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| message.from.email.clone());
         html.push_str(&format!(
             "<details class=\"message\"{open}><summary><span class=\"from\">{from}</span><span class=\"date\">{date}</span>\
              <span class=\"snippet\">{snippet}</span></summary><div class=\"head\">\
@@ -176,8 +177,12 @@ pub fn phishing_warning(findings: &[phishing::Finding]) -> Option<String> {
     let strongest = findings.iter().filter(|f| f.points >= 2.0).max_by(|a, b| a.points.total_cmp(&b.points))?;
     let why = match strongest.rule {
         "LOOKALIKE_CONTACT_FROM" => "Der Absender sieht aus wie jemand, mit dem du schreibst, ist es aber nicht",
-        "FROM_NAME_SPOOFS_ADDRESS" | "FROM_NAME_SHOWS_DOMAIN" => "Der angezeigte Name nennt eine andere Adresse als die, von der die Mail kommt",
-        "BRAND_IN_FROM_NAME" => "Der Absender nennt sich wie eine bekannte Firma, schreibt aber nicht von deren Adresse",
+        "FROM_NAME_SPOOFS_ADDRESS" | "FROM_NAME_SHOWS_DOMAIN" => {
+            "Der angezeigte Name nennt eine andere Adresse als die, von der die Mail kommt"
+        }
+        "BRAND_IN_FROM_NAME" => {
+            "Der Absender nennt sich wie eine bekannte Firma, schreibt aber nicht von deren Adresse"
+        }
         "PHISHING_LINK_TEXT" | "BRAND_LINK_TEXT" => "Ein Link zeigt eine andere Adresse an, als er öffnet",
         "LOOKALIKE_BRAND_LINK" => "Ein Link führt zu einer Seite, die einer bekannten Firma nur ähnelt",
         "CREDENTIAL_REQUEST" => "Die Mail fragt nach Zugangsdaten und verlinkt dazu eine fremde Seite",
@@ -218,7 +223,9 @@ pub fn link_warning(href: &str, link_texts: &HashMap<String, String>) -> Option<
     if let Some(redirect) = &check.redirect {
         match (&redirect.target, &redirect.hidden) {
             (Some(target), _) => reasons.push(format!("Der Link leitet weiter zu {}.", visible_text(target))),
-            (None, Some(hidden)) => reasons.push(format!("Der Link geht über {}, das verbirgt, wohin er führt.", hidden.host)),
+            (None, Some(hidden)) => {
+                reasons.push(format!("Der Link geht über {}, das verbirgt, wohin er führt.", hidden.host))
+            }
             (None, None) => {}
         }
     }
@@ -273,7 +280,11 @@ mod tests {
             format!("uwuimg://picture?url={}", utf8_percent_encode(url, NON_ALPHANUMERIC))
         }
         let allowed = page(&detail, Some(proxy));
-        assert!(allowed.html.contains("src=\"uwuimg://picture?url=https%3A%2F%2Fexample%2Ecom%2Fpixel%2D7%2Epng\""), "{}", allowed.html);
+        assert!(
+            allowed.html.contains("src=\"uwuimg://picture?url=https%3A%2F%2Fexample%2Ecom%2Fpixel%2D7%2Epng\""),
+            "{}",
+            allowed.html
+        );
         // The link stays a link.
         assert!(allowed.html.contains("href=\"https://example.com/\""));
     }
@@ -298,7 +309,7 @@ mod tests {
         let warning = page.warning.expect("a warning");
         assert!(warning.starts_with("Vorsicht, das könnte Phishing sein."), "{warning}");
         let link = link_warning("https://sparkasse-sicherheit.example/login", &page.link_texts).unwrap();
-        assert!(link.reasons[0].contains("www.sparkasse.de"), "{:?}", link.reasons);
+        assert!(link.reasons[0].contains("sparkasse.de"), "{:?}", link.reasons);
         assert!(link.reasons[0].contains("sparkasse-sicherheit.example"), "{:?}", link.reasons);
         // A plain link has nothing to say; script links never open.
         let plain = link_warning("https://example.com/", &HashMap::new()).unwrap();

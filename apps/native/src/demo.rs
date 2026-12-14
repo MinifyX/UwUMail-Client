@@ -30,8 +30,10 @@ const SUBJECTS: [&str; 6] = [
 ];
 
 /// The two demo mailboxes: id, name, address and colour.
-const ACCOUNTS: [(&str, &str, &str, AccountColor); 2] =
-    [("demo", "Mini", "mini@example.com", AccountColor::Pink), ("work", "Arbeit", "mini@work.example", AccountColor::Sky)];
+const ACCOUNTS: [(&str, &str, &str, AccountColor); 2] = [
+    ("demo", "Mini", "mini@example.com", AccountColor::Pink),
+    ("work", "Arbeit", "mini@work.example", AccountColor::Sky),
+];
 /// How much mail the second inbox holds.
 pub const WORK_MAILS: u32 = 40;
 
@@ -65,7 +67,7 @@ fn inbox_mail(account: &str, email: &str, i: u32) -> (String, Option<String>) {
     let head = format!(
         "From: \"{name}\" <{from}>\r\nTo: {email}\r\nSubject: {subject} (#{i})\r\nMessage-ID: <{id}>\r\nMIME-Version: 1.0\r\n"
     );
-    let mail = if i % 7 == 0 {
+    let mail = if i.is_multiple_of(7) {
         format!(
             "{head}Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n\
              --b\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{html}\r\n\
@@ -154,7 +156,8 @@ pub fn seed(store: &Store, count: u32, now: i64) -> uwumail_core::Result<()> {
             let parsed = uwumail_core::mime::parse(raw.as_bytes());
             let flags = MessageFlags { seen: i % 3 != 0, flagged: i % 11 == 0, ..Default::default() };
             let date = now - 5 * 60 - i64::from(i) * SPACING;
-            let Some(message) = store.insert_message(id, &inbox, i + 1, flags, raw.len() as u64, Some(date), &parsed)?
+            let Some(message) =
+                store.insert_message(id, &inbox, i + 1, flags, raw.len() as u64, Some(date), &parsed)?
             else {
                 continue;
             };

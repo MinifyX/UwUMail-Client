@@ -384,7 +384,6 @@ component Banner inherits Rectangle {
             accessible-role: AccessibleRole.none;
         }
         if action != "": Button {
-            y: (parent.height - self.height) / 2;
             text: action;
             size: ButtonSize.small;
             clicked => { root.clicked(); }
@@ -537,6 +536,9 @@ component Reader inherits Rectangle {
             action: "Bilder anzeigen";
             clicked => { root.action("pictures"); }
         }
+        // Slot for what belongs above the body, such as the invitation card (accept, maybe,
+        // decline) of the calendar module (native/calendar): AppWindow puts it into `reader`.
+        @children
         Rectangle {
             height: 1px;
             background: Tokens.hairline;

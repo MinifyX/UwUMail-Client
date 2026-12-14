@@ -24,6 +24,9 @@ pub use platform::remember_app;
 /// Where the web view goes, in logical pixels of the window, and whether it is shown.
 pub type Bounds = (f32, f32, f32, f32, bool);
 
+/// What a click on a link in the page goes to.
+type LinkHook = Box<dyn Fn(String)>;
+
 #[derive(Clone)]
 pub struct Body(Rc<Inner>);
 
@@ -33,7 +36,7 @@ struct Inner {
     pending: RefCell<Option<String>>,
     bounds: Cell<Bounds>,
     timer: slint::Timer,
-    on_link: RefCell<Option<Box<dyn Fn(String)>>>,
+    on_link: RefCell<Option<LinkHook>>,
 }
 
 /// Remote images, fonts, frames and scripts stay out even if the sanitizer let something through.
@@ -184,7 +187,9 @@ mod tests {
             let open = csp(true);
             assert!(open.contains("uwuimg"), "{open}");
             assert!(!open.contains("https:"), "{open}");
-            assert!(picture_address("https://example.com/a b.png").ends_with("?url=https%3A%2F%2Fexample.com%2Fa%20b.png"));
+            assert!(
+                picture_address("https://example.com/a b.png").ends_with("?url=https%3A%2F%2Fexample.com%2Fa%20b.png")
+            );
         }
     }
 }

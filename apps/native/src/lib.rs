@@ -250,7 +250,11 @@ impl Ctx {
         let Some(ui) = self.ui() else { return };
         let mut app = self.app.borrow_mut();
         let App { listing, mailbox, .. } = &mut *app;
-        let loaded = if all { listing.load_until(&mailbox.store, 100_000) } else { listing.load_page(&mailbox.store).map(<[_]>::len) };
+        let loaded = if all {
+            listing.load_until(&mailbox.store, 100_000)
+        } else {
+            listing.load_page(&mailbox.store).map(<[_]>::len)
+        };
         if let Err(err) = loaded {
             body::log(&format!("list: {err}"));
         }
@@ -288,7 +292,10 @@ impl Ctx {
         if shift {
             let from = app.anchor.unwrap_or(index);
             let (low, high) = if from <= index { (from, index) } else { (index, from) };
-            let ids: Vec<String> = app.listing.threads[low..=high.min(app.listing.threads.len() - 1)].iter().map(|t| t.id.clone()).collect();
+            let ids: Vec<String> = app.listing.threads[low..=high.min(app.listing.threads.len() - 1)]
+                .iter()
+                .map(|t| t.id.clone())
+                .collect();
             app.checked.extend(ids);
         } else if ctrl && !app.checked.remove(&id) {
             app.checked.insert(id);
@@ -306,7 +313,8 @@ impl Ctx {
     fn extend(&self, from: usize, to: usize) {
         let Some(ui) = self.ui() else { return };
         let mut app = self.app.borrow_mut();
-        let ids: Vec<String> = [from, to].iter().filter_map(|i| app.listing.threads.get(*i)).map(|t| t.id.clone()).collect();
+        let ids: Vec<String> =
+            [from, to].iter().filter_map(|i| app.listing.threads.get(*i)).map(|t| t.id.clone()).collect();
         app.checked.extend(ids);
         show_checks(&ui, &app);
     }
@@ -315,13 +323,19 @@ impl Ctx {
     /// one is among them), otherwise the open one.
     fn targets(&self, app: &App, bulk: bool) -> Vec<String> {
         if bulk || !app.checked.is_empty() {
-            let order: Vec<String> = app.listing.threads.iter().filter(|t| app.checked.contains(&t.id)).map(|t| t.id.clone()).collect();
+            let order: Vec<String> =
+                app.listing.threads.iter().filter(|t| app.checked.contains(&t.id)).map(|t| t.id.clone()).collect();
             if !order.is_empty() {
                 return order;
             }
         }
         let open = self.ui().map(|ui| ui.get_current_thread()).unwrap_or(-1);
-        app.listing.threads.get(open.max(0) as usize).filter(|_| open >= 0).map(|t| vec![t.id.clone()]).unwrap_or_default()
+        app.listing
+            .threads
+            .get(open.max(0) as usize)
+            .filter(|_| open >= 0)
+            .map(|t| vec![t.id.clone()])
+            .unwrap_or_default()
     }
 
     fn action(&self, name: &str, bulk: bool) {
@@ -346,7 +360,8 @@ impl Ctx {
         }
         let result = {
             let mut app = self.app.borrow_mut();
-            let in_junk = app.entries.get(ui.get_current_folder() as usize).is_some_and(|e| e.role == Some(FolderRole::Junk));
+            let in_junk =
+                app.entries.get(ui.get_current_folder() as usize).is_some_and(|e| e.role == Some(FolderRole::Junk));
             match name {
                 "archive" => Some(app.mailbox.archive(&threads)),
                 "delete" => match app.mailbox.all_in_trash(&threads) {
@@ -354,9 +369,13 @@ impl Ctx {
                         app.doomed = threads.clone();
                         drop(app);
                         let question = if threads.len() == 1 {
-                            "Die Unterhaltung wird für immer gelöscht. Das lässt sich nicht rückgängig machen.".to_string()
+                            "Die Unterhaltung wird für immer gelöscht. Das lässt sich nicht rückgängig machen."
+                                .to_string()
                         } else {
-                            format!("{} Unterhaltungen werden für immer gelöscht. Das lässt sich nicht rückgängig machen.", threads.len())
+                            format!(
+                                "{} Unterhaltungen werden für immer gelöscht. Das lässt sich nicht rückgängig machen.",
+                                threads.len()
+                            )
                         };
                         ui.set_delete_question(question.into());
                         ui.invoke_show_delete();
@@ -394,14 +413,30 @@ impl Ctx {
         };
         let (title, entries, choice) = match name {
             "move" => {
-                let account = app.listing.threads.iter().find(|t| t.id == threads[0]).and_then(|t| t.account_ids.first().cloned()).unwrap_or_default();
+                let account = app
+                    .listing
+                    .threads
+                    .iter()
+                    .find(|t| t.id == threads[0])
+                    .and_then(|t| t.account_ids.first().cloned())
+                    .unwrap_or_default();
                 let targets = app.mailbox.move_targets(&account).unwrap_or_default();
-                let entries: Vec<MenuEntry> = targets.iter().map(|(_, name)| entry(name, Image::default(), false)).collect();
-                ("Verschieben nach".to_string(), entries, Choice::Move { threads, folders: targets.into_iter().map(|(id, _)| id).collect() })
+                let entries: Vec<MenuEntry> =
+                    targets.iter().map(|(_, name)| entry(name, Image::default(), false)).collect();
+                (
+                    "Verschieben nach".to_string(),
+                    entries,
+                    Choice::Move { threads, folders: targets.into_iter().map(|(id, _)| id).collect() },
+                )
             }
             "label" => {
                 let labels = app.mailbox.labels_of(&threads).unwrap_or_default();
-                let entries = labels.iter().map(|(_, name, on)| entry(&format!("{}{name}", if *on { "✓ " } else { "" }), Image::default(), false)).collect();
+                let entries = labels
+                    .iter()
+                    .map(|(_, name, on)| {
+                        entry(&format!("{}{name}", if *on { "✓ " } else { "" }), Image::default(), false)
+                    })
+                    .collect();
                 let labels = labels.into_iter().map(|(keyword, name, _)| (keyword, name)).collect();
                 ("Label setzen oder entfernen".to_string(), entries, Choice::Label { threads, labels })
             }
@@ -448,13 +483,16 @@ impl Ctx {
         let result = {
             let mut app = self.app.borrow_mut();
             match choice {
-                Choice::Move { threads, folders } => folders.get(index).map(|folder| app.mailbox.move_to(&threads, folder)),
+                Choice::Move { threads, folders } => {
+                    folders.get(index).map(|folder| app.mailbox.move_to(&threads, folder))
+                }
                 Choice::Label { threads, labels } => {
                     labels.get(index).map(|(keyword, name)| app.mailbox.toggle_label(&threads, keyword, name))
                 }
                 Choice::Snooze { threads, options } => options.get(index).map(|(name, until)| {
                     let when = name.split(" (").next().unwrap_or(name).to_lowercase();
-                    let when = name.split_once('(').map(|(_, rest)| rest.trim_end_matches(')').to_string()).unwrap_or(when);
+                    let when =
+                        name.split_once('(').map(|(_, rest)| rest.trim_end_matches(')').to_string()).unwrap_or(when);
                     app.mailbox.snooze(&threads, *until, &when)
                 }),
                 Choice::More { threads, actions } => {
@@ -592,7 +630,15 @@ impl Ctx {
             Ok(0) => {}
             Ok(n) => {
                 self.refresh(false);
-                self.show_toast(&if n == 1 { "Eine zurückgestellte Mail ist zurück".to_string() } else { format!("{n} zurückgestellte Mails sind zurück") }, "", false);
+                self.show_toast(
+                    &if n == 1 {
+                        "Eine zurückgestellte Mail ist zurück".to_string()
+                    } else {
+                        format!("{n} zurückgestellte Mails sind zurück")
+                    },
+                    "",
+                    false,
+                );
             }
             Err(err) => body::log(&format!("snooze: {err}")),
         }
@@ -766,7 +812,11 @@ impl Ctx {
         };
         if action == "open" {
             if file.dangerous {
-                return self.show_toast("Diese Datei könnte Programme starten. Speichere sie, wenn du ihr traust.", "", true);
+                return self.show_toast(
+                    "Diese Datei könnte Programme starten. Speichere sie, wenn du ihr traust.",
+                    "",
+                    true,
+                );
             }
             if let Err(err) = open_externally(&file.path.to_string_lossy()) {
                 self.show_toast(&format!("Der Anhang ließ sich nicht öffnen: {err}"), "", true);
@@ -775,7 +825,10 @@ impl Ctx {
         }
         match save_download(&file.path, &file.filename) {
             Ok(saved) => self.show_toast(
-                &format!("Gespeichert: {}", saved.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()),
+                &format!(
+                    "Gespeichert: {}",
+                    saved.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+                ),
                 "",
                 false,
             ),
@@ -992,7 +1045,11 @@ fn show_reader(ui: &AppWindow, app: &mut App, body: &body::Body) {
         app.mailbox.store.folders(None).map(|f| f.into_iter().map(|f| (f.id, f.role)).collect()).unwrap_or_default();
     let role_of = |role| detail.messages.iter().all(|m| roles.get(&m.folder_id).copied().flatten() == Some(role));
     ui.set_reader_state(ReaderState {
-        subject: if detail.thread.subject.is_empty() { "(Kein Betreff)".into() } else { detail.thread.subject.clone().into() },
+        subject: if detail.thread.subject.is_empty() {
+            "(Kein Betreff)".into()
+        } else {
+            detail.thread.subject.clone().into()
+        },
         labels: label_text(&detail.thread.keywords, &app.label_names).into(),
         count: detail.messages.len() as i32,
         flagged: detail.thread.flagged,
@@ -1097,7 +1154,14 @@ fn open_externally(target: &str) -> Result<(), String> {
         let (verb, file) = (wide("open"), wide(target));
         // SAFETY: both strings are NUL-terminated and live across the call.
         let result = unsafe {
-            ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL)
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                verb.as_ptr(),
+                file.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
         };
         if result as isize > 32 { Ok(()) } else { Err(format!("Fehler {}", result as isize)) }
     }
@@ -1118,7 +1182,8 @@ fn open_externally(target: &str) -> Result<(), String> {
 
 /// Copies a file into the Downloads folder under a name that is free there.
 fn save_download(source: &Path, name: &str) -> std::io::Result<PathBuf> {
-    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_default();
+    let home =
+        std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_default();
     let folder = home.join("Downloads");
     std::fs::create_dir_all(&folder)?;
     let clean = uwumail_core::attachments::safe_filename(name);
