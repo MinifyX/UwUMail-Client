@@ -769,6 +769,8 @@ component Placeholder inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
+    // The taskbar, Alt+Tab and the title bar show UwUMail's icon (the Tauri app's).
+    icon: @image-url("../../desktop/src-tauri/icons/128x128.png");
     in property <[SidebarRow]> sidebar;
     in property <[ThreadRow]> threads;
     in-out property <int> current-folder;

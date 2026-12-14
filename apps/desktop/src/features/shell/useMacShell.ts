@@ -101,6 +101,7 @@ export function mailMenu({
     ["calendar", "goCalendar", "CmdOrCtrl+2"],
     ["contacts", "goContacts", "CmdOrCtrl+3"],
     ["shipments", "goShipments", "CmdOrCtrl+4"],
+    ["receipts", "goReceipts", "CmdOrCtrl+5"],
   ];
   const sectionEntries = sections.flatMap(([name, commandId, accelerator]): MacMenuEntry[] =>
     name === "mail" || byId.has(commandId)

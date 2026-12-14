@@ -18,6 +18,7 @@
       "calendar": "Kalender",
       "contacts": "Kontakte",
       "shipments": "Pakete",
+      "receipts": "Belege",
       "reports": "Reports",
       "news": "News"
     },
@@ -663,6 +664,7 @@
     "markAllRead": "Alle als gelesen markieren",
     "snooze": "Zurückstellen",
     "goShipments": "Zu den Paketen",
+    "goReceipts": "Zu den Belegen",
     "goReports": "Zu den Reports"
   },
   "palette": {
@@ -1481,9 +1483,9 @@
     "failed": "Das hat nicht geklappt: {{reason}}"
   },
   "accountShipments": {
-    "title": "Paketerkennung",
-    "description": "Sendungen aus Versandmails erkennen und unter Pakete zeigen.",
-    "offConfirm": "Alle schon gefundenen Pakete von {{email}} werden auf dem Server gelöscht. Neue Versandmails werden nicht mehr erkannt.",
+    "title": "Pakete & Belege",
+    "description": "Sendungen aus Versandmails und Zahlungen, Rechnungen und Erstattungen aus Zahlungsmails erkennen. Zeigt sie unter Pakete und Belege.",
+    "offConfirm": "Alle schon gefundenen Pakete von {{email}} werden auf dem Server gelöscht. Neue Versandmails werden nicht mehr erkannt. Belege bleiben erhalten und sind nach dem Einschalten wieder da.",
     "failed": "Paketerkennung ließ sich nicht umstellen: {{reason}}",
     "offTitle": "Paketerkennung ausschalten?",
     "offAction": "Ausschalten und löschen",
@@ -3554,5 +3556,97 @@
       "title": "{{n}} neue Artikel in {{title}}",
       "count": "{{n}} neue Artikel"
     }
+  },
+  "receipts": {
+    "labels": {
+      "paidTo": "{amount} an {payee}",
+      "refundFrom": "{amount} zurück von {payee}",
+      "invoiceTo": "{amount} an {payee}",
+      "via": "bezahlt per {method}",
+      "refund": "Erstattung",
+      "invoice": "Rechnung",
+      "business": "Geschäftlich",
+      "transaction": "Transaktions-ID {id}",
+      "copyTransaction": "Transaktions-ID kopieren",
+      "toShipment": "Zum Paket",
+      "invoicePdf": "Rechnung (PDF)",
+      "rowPaid": "Bezahlt {amount}",
+      "rowRefund": "Erstattet {amount}",
+      "rowInvoice": "Rechnung {amount}",
+      "total": "Summe {amount}",
+      "purgeOn": "Wird endgültig gelöscht am {date}",
+      "deleteTitle": "Geschäftlichen Beleg löschen?",
+      "deleteWarning": "Geschäftlicher Beleg – nach GoBD bis zu 10 Jahre aufbewahren.",
+      "deleteAnyway": "Trotzdem löschen",
+      "deleteConfirmLead": "Der Beleg bleibt {days} Tage im Papierkorb und wird danach endgültig gelöscht.",
+      "deleteSecured": "Ich habe den Beleg anderweitig gesichert",
+      "deleteFinal": "Endgültig in den Papierkorb ({days} Tage)",
+      "cancel": "Abbrechen"
+    },
+    "export": "Exportieren",
+    "loadFailed": "Die Belege konnten nicht geladen werden.",
+    "incomplete": "Nicht alle Belege geladen. Grenze den Zeitraum ein, damit Monatssummen stimmen.",
+    "trash": "Papierkorb",
+    "back": "Zurück zu den Belegen",
+    "filter": {
+      "label": "Filter",
+      "year": "Jahr",
+      "month": "Monat",
+      "allMonths": "Alle Monate",
+      "business": "Nur geschäftlich",
+      "search": "Belege durchsuchen",
+      "searchHint": "Empfänger, Nummer oder Zahlungsart"
+    },
+    "empty": {
+      "title": "Noch keine Belege",
+      "body": "Zahlungen, Rechnungen und Erstattungen aus deinen Mails erscheinen hier von selbst.",
+      "filtered": "Keine Belege für diese Auswahl.",
+      "trash": "Der Papierkorb ist leer."
+    },
+    "trashHint": "Gelöschte geschäftliche Belege bleiben {{days}} Tage hier. Danach löscht der Server sie endgültig.",
+    "restore": "Wiederherstellen",
+    "actions": "Aktionen für den Beleg von {{payee}}",
+    "toMail": "Zur Mail",
+    "delete": "Löschen",
+    "deleteTitle": "Beleg löschen?",
+    "deleteBody": "Der Beleg von {{payee}} wird gelöscht. Die Mail bleibt, wie sie ist.",
+    "remember": "Für diesen Händler merken",
+    "rememberHint": "Neue Belege von {{payee}} sind dann von selbst geschäftlich.",
+    "otherTotals": "Weitere Währungen: {{list}}",
+    "shipmentList": "Belege",
+    "toast": {
+      "remembered": "Belege von {{payee}} sind ab jetzt geschäftlich",
+      "forgotten": "{{payee}} wird nicht mehr gemerkt",
+      "restored": "Beleg wiederhergestellt",
+      "trashed": "Im Papierkorb bis {{date}}",
+      "deleted": "Beleg gelöscht",
+      "exported": "Export heruntergeladen"
+    },
+    "error": {
+      "forbidden": "Der Beleg liegt schon im Papierkorb. Der Server löscht ihn dort nach Ablauf der Frist von selbst.",
+      "notFound": "Den Beleg gibt es nicht mehr.",
+      "tooLarge": "Zu viele Belege für eine Datei. Wähle einen kürzeren Zeitraum."
+    },
+    "exportDialog": {
+      "title": "Belege exportieren",
+      "span": "Zeitraum",
+      "month": "Monat",
+      "year": "Jahr",
+      "free": "Frei",
+      "from": "Von",
+      "to": "Bis",
+      "invalid": "„Bis“ liegt vor „Von“.",
+      "format": "Format",
+      "csv": "CSV",
+      "zip": "ZIP mit PDFs",
+      "business": "Nur geschäftliche Belege",
+      "button": "Exportieren",
+      "account": "Postfach"
+    },
+    "copied": "Transaktions-ID kopiert",
+    "markBusiness": "Als geschäftlich markieren",
+    "unmarkBusiness": "Nicht mehr geschäftlich",
+    "forget": "Händler nicht mehr merken",
+    "toParcels": "Zurück zu den Paketen"
   }
 }

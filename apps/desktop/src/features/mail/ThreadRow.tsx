@@ -159,6 +159,7 @@ export function ThreadRow({
           address={lead}
           pictureAddress={thread.pictureAddresses?.[lead.email.toLowerCase()]}
           system={thread.systemSenders?.includes(lead.email.toLowerCase())}
+          messageId={thread.pictureMessages?.[lead.email.toLowerCase()]}
           size={compact ? "sm" : variant === "pro" ? "list" : "md"}
         />
         {checked && (

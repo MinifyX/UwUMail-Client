@@ -50,6 +50,9 @@ pub mod mail;
 pub mod reader;
 mod scheduled;
 pub mod templates;
+/// Windows: tray, one instance, `mailto:`, `--autostart`, toasts and updates.
+#[cfg(windows)]
+pub mod winshell;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -118,6 +121,9 @@ struct App {
 /// Starts the app and runs it until its window closes (on a phone: for as long as the app lives).
 pub fn run() -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
+    // Another UwUMail took this start's arguments, or a waiting update's setup takes over.
+    #[cfg(windows)]
+    let Some(start) = winshell::before_start() else { return Ok(()) };
     let online = engine::Online::from_env()?;
     let (dir, store, data_dir) = open_store(online.as_deref())?;
     // The assistant's engine: the online one, or one of its own over the demo's database, on a
@@ -241,9 +247,34 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             let _ = slint::quit_event_loop();
         });
     }
+    #[cfg(windows)]
+    {
+        let _shell = winshell::attach(&ui, online.clone(), shell_hooks(&ctx));
+        if let Some(draft) = start.mailto {
+            ctx.mailto(draft);
+        }
+        // Started with Windows: only the tray icon, until someone asks for the window.
+        if !start.autostart {
+            ui.show()?;
+        }
+        // Runs on while the window is hidden in the tray, until "Quit UwUMail".
+        slint::run_event_loop_until_quit()?;
+    }
+    #[cfg(not(windows))]
     ui.run()?;
     drop(ticker);
     Ok(())
+}
+
+/// What the tray, a second start and the updater ask of the window (Windows).
+#[cfg(windows)]
+fn shell_hooks(ctx: &Ctx) -> winshell::Hooks {
+    let (sync, say, mailto) = (ctx.clone(), ctx.clone(), ctx.clone());
+    winshell::Hooks {
+        sync: Box::new(move || sync.refresh(true)),
+        say: Box::new(move |text| say.show_toast(text, "", false)),
+        mailto: Box::new(move |draft| mailto.mailto(draft)),
+    }
 }
 
 /// What the window's callbacks share.
@@ -732,6 +763,15 @@ impl Ctx {
             }
             Err(err) => self.show_toast(&err.message, "", true),
         }
+    }
+
+    /// A clicked `mailto:` link (Windows). The composer takes it over once it is part of the app;
+    /// until then the window says whom the new mail would be for.
+    #[cfg(windows)]
+    fn mailto(&self, draft: uwumail_core::mailto::MailtoDraft) {
+        let to: Vec<&str> = draft.to.iter().map(|address| address.email.as_str()).collect();
+        let text = if to.is_empty() { "Neue Mail".to_string() } else { format!("Neue Mail an {}", to.join(", ")) };
+        self.show_toast(&text, "", false);
     }
 
     fn show_toast(&self, text: &str, action: &str, error: bool) {

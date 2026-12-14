@@ -45,3 +45,8 @@ run `pnpm release`. That publishes Windows x64 only; ARM PCs, Macs and Linux PCs
 `UWUMAIL_UPDATE_KEY_DIR`. It waits until the release and the update feed are online and checks them.
 
 Versions with a suffix (`-beta.1`) go to the Beta channel only; plain versions go to everyone.
+
+## For the next release
+
+- de: Konten verbinden sich sofort neu, wenn du das Fenster nach vorn holst (auch unter Windows, nicht nur nach dem Minimieren).
+- en: Accounts reconnect right away when you bring the window to the front (on Windows too, not only after minimizing).
