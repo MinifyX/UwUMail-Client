@@ -73,6 +73,8 @@ global Places {
 // Mailboxes, their folders and the labels, as a list with account headings.
 component Folders inherits Rectangle {
     in property <[SidebarRow]> rows;
+    // The app's mark above the list (the desktop sidebar; the drawer has its own heading).
+    in property <bool> brand;
     in-out property <int> current;
     // Selection follows focus: every move.
     callback activated(int);
@@ -85,6 +87,42 @@ component Folders inherits Rectangle {
     VerticalLayout {
         padding: Tokens.space-3;
         padding-right: Tokens.space-2;
+        spacing: Tokens.space-2;
+        // UwUMail, as at the top of the Tauri sidebar: the symbol and the name, "Mail" in pink.
+        if brand: HorizontalLayout {
+            height: 40px;
+            padding-left: Tokens.space-2;
+            spacing: Tokens.space-2;
+            accessible-role: AccessibleRole.text;
+            accessible-label: "UwUMail";
+            Image {
+                y: (parent.height - self.height) / 2;
+                width: 26px;
+                height: 26px;
+                source: @image-url("brand/uwumail-symbol.svg");
+                image-fit: contain;
+                accessible-role: AccessibleRole.none;
+            }
+            HorizontalLayout {
+                alignment: start;
+                Text {
+                    text: "UwU";
+                    vertical-alignment: center;
+                    font-size: Type.section + 2px;
+                    font-weight: 800;
+                    color: Tokens.ink;
+                    accessible-role: AccessibleRole.none;
+                }
+                Text {
+                    text: "Mail";
+                    vertical-alignment: center;
+                    font-size: Type.section + 2px;
+                    font-weight: 800;
+                    color: Tokens.accent-ink;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+        }
         list := ListView {
             label: "Postfächer und Ordner";
             count: rows.length;
@@ -827,6 +865,7 @@ export component AppWindow inherits Window {
                         Folders {
                             width: form == Form.desktop ? 248px : 0;
                             visible: form == Form.desktop;
+                            brand: true;
                             rows: sidebar;
                             current <=> current-folder;
                             activated(i) => { folder-activated(i); }
