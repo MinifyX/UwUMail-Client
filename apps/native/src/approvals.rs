@@ -357,7 +357,9 @@ pub fn attach(ui: &AppWindow, online: Option<Arc<Online>>) {
                     data.set_busy(false);
                     match decided {
                         Ok(decided) => {
-                            if let Some(old) = s.list.iter_mut().find(|x| x.id == decided.id) {
+                            if let Some(old) =
+                                s.list.iter_mut().find(|x| x.id == decided.id && x.account_id == decided.account_id)
+                            {
                                 *old = decided.clone();
                             }
                             s.open = Some(decided);

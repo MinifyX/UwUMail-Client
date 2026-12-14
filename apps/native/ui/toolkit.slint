@@ -23,6 +23,7 @@ export component ToolRow inherits Rectangle {
     forward-focus: scope;
     accessible-role: AccessibleRole.button;
     accessible-label: title;
+    accessible-item-selected: selected;
     accessible-description: meta != "" ? subtitle + " · " + meta : subtitle;
     accessible-action-default => { root.clicked(); }
 

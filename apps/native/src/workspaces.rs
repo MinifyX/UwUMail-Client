@@ -93,10 +93,8 @@ impl State {
         }
     }
 
-    fn show(&self, ui: &AppWindow) {
-        let data = ui.global::<WorkspacesData>();
-        data.set_enabled(self.spaces.enabled);
-        data.set_active(self.spaces.active as i32);
+    /// The switch's tabs, with the other workspace's unread mail.
+    fn show_tabs(&self, data: &WorkspacesData) {
         let tabs: Vec<SharedString> = Workspace::ALL
             .iter()
             .map(|w| {
@@ -106,6 +104,13 @@ impl State {
             })
             .collect();
         data.set_tabs(ModelRc::new(VecModel::from(tabs)));
+    }
+
+    fn show(&self, ui: &AppWindow) {
+        let data = ui.global::<WorkspacesData>();
+        data.set_enabled(self.spaces.enabled);
+        data.set_active(self.spaces.active as i32);
+        self.show_tabs(&data);
         data.set_private_name(self.spaces.private_name.as_str().into());
         data.set_business_name(self.spaces.business_name.as_str().into());
         // Shared mailboxes follow their account and are not listed.
@@ -174,9 +179,7 @@ pub fn attach(ui: &AppWindow) {
             s.spaces.business_name = business.trim().to_string();
             s.save();
             if let Some(ui) = s.ui.upgrade() {
-                let data = ui.global::<WorkspacesData>();
-                let names: Vec<SharedString> = Workspace::ALL.iter().map(|w| name(&s.spaces, *w).into()).collect();
-                data.set_tabs(ModelRc::new(VecModel::from(names)));
+                s.show_tabs(&ui.global::<WorkspacesData>());
             }
         });
     });

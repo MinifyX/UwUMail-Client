@@ -297,9 +297,14 @@ fn search(s: &mut State, ui: &AppWindow) {
     data.set_outcome("".into());
     s.say(ui, "", 0);
     let engine = online.engine.clone();
-    online.run(async move { engine.search_backups(&account, &filter).await }, |result| {
+    let asked = account.clone();
+    online.run(async move { engine.search_backups(&account, &filter).await }, move |result| {
         with(|s, ui| {
             ui.global::<BackupsData>().set_busy(0);
+            // Hits of a mailbox no longer chosen would be restored into the wrong one.
+            if s.account(ui).as_deref() != Some(asked.as_str()) {
+                return;
+            }
             match result {
                 Ok(found) => {
                     s.found = Some(found);

@@ -670,6 +670,7 @@ fn load(s: &mut State, ui: &AppWindow) {
     s.folders = folders;
     s.trash = trash;
     let engine = online.engine.clone();
+    let asked = account.clone();
     online.run(
         async move {
             let rules = engine.mail_rules(Some(&account)).await?;
@@ -688,8 +689,13 @@ fn load(s: &mut State, ui: &AppWindow) {
                 .unwrap_or_default();
             Ok((rules, labels))
         },
-        |result| {
-            with(|s, ui| loaded(s, ui, result));
+        move |result| {
+            // Another mailbox was chosen meanwhile: its own load answers.
+            with(|s, ui| {
+                if s.account_id().as_deref() == Some(asked.as_str()) {
+                    loaded(s, ui, result)
+                }
+            });
         },
     );
 }
@@ -727,6 +733,7 @@ fn save(s: &mut State, ui: &AppWindow, script: String, parsed: ParsedRules, said
     };
     ui.global::<RulesData>().set_busy(true);
     let engine = online.engine.clone();
+    let asked = account.clone();
     online.run(
         async move {
             if let Some(problem) = engine.validate_mail_rules(&script, Some(&account)).await? {
@@ -736,7 +743,14 @@ fn save(s: &mut State, ui: &AppWindow, script: String, parsed: ParsedRules, said
             Ok(None)
         },
         move |result| {
-            with(|s, ui| saved(s, ui, result, parsed, &said));
+            with(|s, ui| {
+                if s.account_id().as_deref() == Some(asked.as_str()) {
+                    saved(s, ui, result, parsed, &said)
+                } else {
+                    // Saved for the mailbox shown before: don't show its rules for this one.
+                    ui.global::<RulesData>().set_busy(false);
+                }
+            });
         },
     );
 }
