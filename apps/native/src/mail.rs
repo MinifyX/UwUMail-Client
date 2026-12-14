@@ -18,7 +18,7 @@ use uwumail_core::model::{
     UnifiedRole,
 };
 use uwumail_core::store::{FolderInfo, MAX_PAGE, MessageLocation, Store};
-use uwumail_core::{Error, Result};
+use uwumail_core::{Engine, Error, Result};
 
 /// The folder snoozed mail waits in, as the engine names it (`engine::SNOOZED_FOLDER`).
 pub const SNOOZED_FOLDER: &str = "Snoozed";
@@ -93,6 +93,19 @@ fn role_rank(role: Option<FolderRole>) -> u8 {
     }
 }
 
+/// A folder with a role goes by the role's name, as in the Tauri app (`folder.*` in its locales):
+/// servers name them in their own language ("Deleted Items").
+fn role_name(role: Option<FolderRole>) -> Option<&'static str> {
+    Some(match role? {
+        FolderRole::Inbox => "Posteingang",
+        FolderRole::Drafts => "Entwürfe",
+        FolderRole::Sent => "Gesendet",
+        FolderRole::Archive => "Archiv",
+        FolderRole::Junk => "Spam",
+        FolderRole::Trash => "Papierkorb",
+    })
+}
+
 /// `#rrggbb` as a number, for a label's colour.
 fn hex_color(color: &str) -> Option<u32> {
     let hex = color.strip_prefix('#')?;
@@ -149,7 +162,7 @@ pub fn sidebar(store: &Store) -> Result<Vec<Entry>> {
                 parent = id.parent_id.as_deref();
             }
             entries.push(Entry {
-                label: folder.name.clone(),
+                label: role_name(folder.role).map_or_else(|| folder.name.clone(), str::to_string),
                 unread: folder.unread,
                 icon: Icon::of(folder.role, &folder.name),
                 depth,
@@ -347,12 +360,71 @@ pub enum Undo {
     Keyword { keyword: String, added: Vec<String>, removed: Vec<String> },
 }
 
-/// The outcome of an action: what the toast says, whether the conversations left the view, the undo.
+/// The outcome of an action: what the toast says, whether the conversations left the view, the undo,
+/// and for mail on a server what is still to be done there.
 #[derive(Debug, Clone)]
 pub struct Done {
     pub text: String,
     pub left_view: bool,
     pub undo: Option<Undo>,
+    pub remote: Option<Remote>,
+}
+
+/// An action on mail of a server, for the engine: it changes the server and then the store.
+#[derive(Debug, Clone)]
+pub enum Remote {
+    /// The flags to give each message.
+    Flags(Vec<(String, FlagChange)>),
+    Archive(Vec<String>),
+    Trash(Vec<String>),
+    Spam(Vec<String>, bool),
+    Move(Vec<String>, String),
+    /// Each message back into the folder it was in.
+    Back(Vec<MessageLocation>),
+    DeleteForever(Vec<String>),
+    Keyword {
+        keyword: String,
+        set: Vec<String>,
+        clear: Vec<String>,
+    },
+}
+
+impl Remote {
+    pub async fn run(self, engine: &Engine) -> Result<()> {
+        match self {
+            Remote::Flags(changes) => {
+                let mut groups: HashMap<(Option<bool>, Option<bool>), Vec<String>> = HashMap::new();
+                for (id, change) in changes {
+                    groups.entry((change.seen, change.flagged)).or_default().push(id);
+                }
+                for ((seen, flagged), ids) in groups {
+                    engine.set_flags(&ids, FlagChange { seen, flagged }).await?;
+                }
+            }
+            Remote::Archive(ids) => drop(engine.archive(&ids).await?),
+            Remote::Trash(ids) => drop(engine.trash(&ids).await?),
+            Remote::Spam(ids, spam) => drop(engine.mark_spam(&ids, spam).await?),
+            Remote::Move(ids, folder) => drop(engine.move_messages(&ids, &folder).await?),
+            Remote::Back(locations) => {
+                let mut by_folder: HashMap<String, Vec<String>> = HashMap::new();
+                for location in locations {
+                    by_folder.entry(location.folder_id).or_default().push(location.id);
+                }
+                for (folder, ids) in by_folder {
+                    engine.move_messages(&ids, &folder).await?;
+                }
+            }
+            Remote::DeleteForever(ids) => drop(engine.delete_forever(&ids).await?),
+            Remote::Keyword { keyword, set, clear } => {
+                for (ids, on) in [(set, true), (clear, false)] {
+                    if !ids.is_empty() {
+                        engine.set_keywords(&ids, &HashMap::from([(keyword.clone(), on)])).await?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A mail that waits in the Snoozed folder until `until` (Unix seconds).
@@ -368,6 +440,8 @@ pub type RawSource = Box<dyn Fn(&str) -> Option<Vec<u8>>>;
 /// The local mail: the store, the attachments taken out of mail, snoozed mail.
 pub struct Mailbox {
     pub store: Store,
+    /// The mail is on servers: actions don't change the store but return what the engine is to do.
+    pub online: bool,
     attachments: AttachmentCache,
     /// The raw message by its Message-ID, where this side has one (the demo).
     raw: RawSource,
@@ -376,7 +450,7 @@ pub struct Mailbox {
 
 impl Mailbox {
     pub fn new(store: Store, data_dir: &Path, raw: RawSource) -> Mailbox {
-        Mailbox { store, attachments: AttachmentCache::new(data_dir), raw, snoozed: Vec::new() }
+        Mailbox { store, online: false, attachments: AttachmentCache::new(data_dir), raw, snoozed: Vec::new() }
     }
 
     /// A conversation with its messages.
@@ -395,8 +469,12 @@ impl Mailbox {
 
     fn set_flags(&self, ids: &[String], change: FlagChange, text: String) -> Result<Done> {
         let before = self.store.flag_state(ids)?;
+        if self.online {
+            let remote = Remote::Flags(ids.iter().map(|id| (id.clone(), change)).collect());
+            return Ok(Done { text, left_view: false, undo: Some(Undo::Flags(before)), remote: Some(remote) });
+        }
         self.store.apply_flag_change(ids, change)?;
-        Ok(Done { text, left_view: false, undo: Some(Undo::Flags(before)) })
+        Ok(Done { text, left_view: false, undo: Some(Undo::Flags(before)), remote: None })
     }
 
     /// Read or unread. Unread only marks each conversation's last message, as the Tauri app does.
@@ -474,11 +552,34 @@ impl Mailbox {
 
     fn moved(&self, moved: Vec<MessageLocation>, one: &str, many: &str, threads: usize) -> Done {
         let text = if threads == 1 { one.to_string() } else { format!("{threads} {many}") };
-        Done { text, left_view: !moved.is_empty(), undo: (!moved.is_empty()).then_some(Undo::Moves(moved)) }
+        Done {
+            text,
+            left_view: !moved.is_empty(),
+            undo: (!moved.is_empty()).then_some(Undo::Moves(moved)),
+            remote: None,
+        }
+    }
+
+    /// A move for the engine, which also makes an archive or junk folder the server lacks. The
+    /// undo puts every message back where it is now.
+    fn move_remote(&self, ids: Vec<String>, remote: impl FnOnce(Vec<String>) -> Remote, text: String) -> Result<Done> {
+        let before = self.store.locations(&ids)?;
+        Ok(Done { text, left_view: true, undo: Some(Undo::Moves(before)), remote: Some(remote(ids)) })
+    }
+
+    fn count_text(one: &str, many: &str, threads: usize) -> String {
+        if threads == 1 { one.to_string() } else { format!("{threads} {many}") }
     }
 
     pub fn archive(&self, thread_ids: &[String]) -> Result<Done> {
         let ids = self.message_ids(thread_ids)?;
+        if self.online {
+            return self.move_remote(
+                ids,
+                Remote::Archive,
+                Self::count_text("Archiviert", "archiviert", thread_ids.len()),
+            );
+        }
         let moved = self.move_each(&ids, |account| self.role_folder(account, FolderRole::Archive).map(Some))?;
         Ok(self.moved(moved, "Archiviert", "archiviert", thread_ids.len()))
     }
@@ -486,6 +587,10 @@ impl Mailbox {
     /// Into the trash; what already is there is deleted for good by [`Mailbox::delete_forever`].
     pub fn trash(&self, thread_ids: &[String]) -> Result<Done> {
         let ids = self.message_ids(thread_ids)?;
+        if self.online {
+            let text = Self::count_text("In den Papierkorb gelegt", "in den Papierkorb gelegt", thread_ids.len());
+            return self.move_remote(ids, Remote::Trash, text);
+        }
         let moved = self.move_each(&ids, |account| self.role_folder(account, FolderRole::Trash).map(Some))?;
         Ok(self.moved(moved, "In den Papierkorb gelegt", "in den Papierkorb gelegt", thread_ids.len()))
     }
@@ -514,12 +619,16 @@ impl Mailbox {
             .filter(|l| roles.get(&l.folder_id).copied().flatten() == Some(FolderRole::Trash))
             .map(|l| l.id)
             .collect();
-        self.store.delete_messages(&gone)?;
         let text = match thread_ids.len() {
             1 => "Endgültig gelöscht".to_string(),
             n => format!("{n} endgültig gelöscht"),
         };
-        Ok(Done { text, left_view: !gone.is_empty(), undo: None })
+        let left_view = !gone.is_empty();
+        if self.online {
+            return Ok(Done { text, left_view, undo: None, remote: Some(Remote::DeleteForever(gone)) });
+        }
+        self.store.delete_messages(&gone)?;
+        Ok(Done { text, left_view, undo: None, remote: None })
     }
 
     /// Into another folder; only mail of the folder's own mailbox moves.
@@ -528,17 +637,30 @@ impl Mailbox {
         let ids = self.message_ids(thread_ids)?;
         let target = folder.id.clone();
         let account = folder.account_id.clone();
-        let moved = self.move_each(&ids, |id| Ok((id == account).then(|| target.clone())))?;
         let text = format!("Nach „{}“ verschoben", leaf(&folder));
-        Ok(Done { text, left_view: !moved.is_empty(), undo: (!moved.is_empty()).then_some(Undo::Moves(moved)) })
+        if self.online {
+            let own: Vec<String> =
+                self.store.locations(&ids)?.into_iter().filter(|l| l.account_id == account).map(|l| l.id).collect();
+            return self.move_remote(own, |ids| Remote::Move(ids, target), text);
+        }
+        let moved = self.move_each(&ids, |id| Ok((id == account).then(|| target.clone())))?;
+        Ok(Done {
+            text,
+            left_view: !moved.is_empty(),
+            undo: (!moved.is_empty()).then_some(Undo::Moves(moved)),
+            remote: None,
+        })
     }
 
     /// Spam into the junk folder, "kein Spam" back into the inbox.
     pub fn mark_spam(&self, thread_ids: &[String], spam: bool) -> Result<Done> {
         let ids = self.message_ids(thread_ids)?;
+        let (one, many) = if spam { ("Als Spam markiert", "als Spam markiert") } else { ("Kein Spam", "kein Spam") };
+        if self.online {
+            return self.move_remote(ids, |ids| Remote::Spam(ids, spam), Self::count_text(one, many, thread_ids.len()));
+        }
         let role = if spam { FolderRole::Junk } else { FolderRole::Inbox };
         let moved = self.move_each(&ids, |account| self.role_folder(account, role).map(Some))?;
-        let (one, many) = if spam { ("Als Spam markiert", "als Spam markiert") } else { ("Kein Spam", "kein Spam") };
         Ok(self.moved(moved, one, many, thread_ids.len()))
     }
 
@@ -581,6 +703,10 @@ impl Mailbox {
     /// Puts mail away until `until` (Unix seconds): it waits in the Snoozed folder and comes back,
     /// unread, to where it was ([`Mailbox::wake_snoozed`]).
     pub fn snooze(&mut self, thread_ids: &[String], until: i64, when: &str) -> Result<Done> {
+        if self.online {
+            // shortcut: snoozing on a server needs the engine's snooze/unsnooze and a wake-up; until then it is off.
+            return Err(Error::not_supported("Zurückstellen geht mit Postfächern auf einem Server noch nicht."));
+        }
         let ids = self.message_ids(thread_ids)?;
         let moved = self.move_each(&ids, |account| self.snoozed_folder(account).map(Some))?;
         self.snoozed.extend(moved.iter().cloned().map(|location| Snoozed { location, until }));
@@ -588,6 +714,7 @@ impl Mailbox {
             text: format!("Zurückgestellt bis {when}"),
             left_view: !moved.is_empty(),
             undo: (!moved.is_empty()).then_some(Undo::Moves(moved)),
+            remote: None,
         })
     }
 
@@ -631,18 +758,31 @@ impl Mailbox {
             .filter(|m| m.keywords.iter().any(|k| k.eq_ignore_ascii_case(keyword)))
             .map(|m| m.id)
             .collect();
-        self.store.change_keyword(&ids, keyword, on)?;
-        let (added, removed) = if on {
+        let (added, removed): (Vec<String>, Vec<String>) = if on {
             (ids.iter().filter(|id| !had.contains(*id)).cloned().collect(), Vec::new())
         } else {
             (Vec::new(), had.into_iter().collect())
         };
+        let remote = if self.online {
+            Some(Remote::Keyword { keyword: keyword.into(), set: added.clone(), clear: removed.clone() })
+        } else {
+            self.store.change_keyword(&ids, keyword, on)?;
+            None
+        };
         let text = if on { format!("Label „{name}“ gesetzt") } else { format!("Label „{name}“ entfernt") };
-        Ok(Done { text, left_view: false, undo: Some(Undo::Keyword { keyword: keyword.into(), added, removed }) })
+        let undo = Some(Undo::Keyword { keyword: keyword.into(), added, removed });
+        Ok(Done { text, left_view: false, undo, remote })
     }
 
-    /// Takes an action back.
-    pub fn undo(&mut self, undo: Undo) -> Result<()> {
+    /// Takes an action back; for mail on a server, returns what the engine is to do.
+    pub fn undo(&mut self, undo: Undo) -> Result<Option<Remote>> {
+        if self.online {
+            return Ok(Some(match undo {
+                Undo::Flags(before) => Remote::Flags(before),
+                Undo::Moves(locations) => Remote::Back(locations),
+                Undo::Keyword { keyword, added, removed } => Remote::Keyword { keyword, set: removed, clear: added },
+            }));
+        }
         match undo {
             Undo::Flags(before) => {
                 for (id, change) in before {
@@ -659,7 +799,7 @@ impl Mailbox {
                 self.store.change_keyword(&removed, &keyword, true)?;
             }
         }
-        Ok(())
+        Ok(None)
     }
 
     /// An attachment as a file of its own (taken out of the raw message once).
@@ -888,6 +1028,38 @@ mod tests {
         let done = mailbox.move_to(&two, projects).unwrap();
         assert_eq!(done.text, "Nach „UwUMail“ verschoben");
         mailbox.undo(done.undo.unwrap()).unwrap();
+    }
+
+    #[test]
+    fn online_actions_leave_the_store_to_the_engine() {
+        let mut mailbox = demo(30);
+        mailbox.online = true;
+        let mut listing = Listing::new(inbox(&mailbox), None);
+        listing.load_until(&mailbox.store, usize::MAX).unwrap();
+        let one = vec![listing.threads[0].id.clone()];
+        let ids = mailbox.message_ids(&one).unwrap();
+        let unread = inbox_unread(&mailbox.store).unwrap();
+
+        let done = mailbox.archive(&one).unwrap();
+        assert!(matches!(&done.remote, Some(Remote::Archive(moved)) if *moved == ids));
+        listing.reload(&mailbox.store).unwrap();
+        assert_eq!(listing.threads.len(), 30, "the store waits for the engine");
+        // Undo puts each message back where it was.
+        let Some(Remote::Back(back)) = mailbox.undo(done.undo.unwrap()).unwrap() else { panic!("no way back") };
+        let inbox_id = mailbox.store.folder_by_role("demo", FolderRole::Inbox).unwrap().unwrap().id;
+        assert!(back.iter().all(|l| l.folder_id == inbox_id));
+
+        let done = mailbox.set_seen(&one, true).unwrap();
+        assert!(matches!(&done.remote, Some(Remote::Flags(f)) if f.iter().all(|(_, c)| c.seen == Some(true))));
+        assert_eq!(inbox_unread(&mailbox.store).unwrap(), unread);
+
+        let done = mailbox.toggle_label(&one, "familie", "Familie").unwrap();
+        assert!(matches!(&done.remote, Some(Remote::Keyword { set, clear, .. }) if *set == ids && clear.is_empty()));
+        assert!(!mailbox.labels_of(&one).unwrap().iter().any(|(_, _, on)| *on));
+        let Some(Remote::Keyword { set, clear, .. }) = mailbox.undo(done.undo.unwrap()).unwrap() else { panic!() };
+        assert!(set.is_empty() && clear == ids);
+
+        assert!(mailbox.snooze(&one, 1000, "morgen").is_err());
     }
 
     #[test]

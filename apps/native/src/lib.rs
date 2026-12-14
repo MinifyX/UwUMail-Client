@@ -100,7 +100,7 @@ struct App {
     g_at: Option<Instant>,
     label_names: HashMap<String, String>,
     refreshed: chrono::DateTime<Local>,
-    /// The engine, for what needs the servers (`UWUMAIL_NATIVE_DATA`).
+    /// The engine, when the mail is on servers (`UWUMAIL_NATIVE_DATA`).
     online: Option<Arc<engine::Online>>,
 }
 
@@ -108,7 +108,7 @@ struct App {
 pub fn run() -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
     let online = engine::Online::from_env()?;
-    let (dir, store) = open_store()?;
+    let (dir, store) = open_store(online.as_deref())?;
     let ui = AppWindow::new()?;
     let look = Look::from_env();
     apply_look(&ui, &look);
@@ -117,7 +117,12 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         ui.set_nyu_idle(nyu_pose(&dir, "brief"));
     }
 
-    let mailbox = Mailbox::new(store, dir.path(), Box::new(demo::raw));
+    let mut mailbox = match online {
+        // Online, attachments come from the engine (`Ctx::attachment`).
+        Some(_) => Mailbox::new(store, dir.path(), Box::new(|_| None)),
+        None => Mailbox::new(store, dir.path(), Box::new(demo::raw)),
+    };
+    mailbox.online = online.is_some();
     let entries = mail::sidebar(&mailbox.store)?;
     let first = entries.iter().position(|e| e.role == Some(FolderRole::Inbox)).unwrap_or(0);
     let view = entries[first].view.clone().unwrap_or(MailboxView::Unified { role: UnifiedRole::Inbox });
@@ -147,8 +152,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     show_view(&ui, &mut app.borrow_mut());
 
     let today = uwumail_core::calendar::dates::today_key(chrono::Local::now().naive_local());
-    // One engine for the mail page and the calendar.
-    let calendar = match online {
+    // One engine for the mail and the calendar.
+    let calendar = match online.clone() {
         Some(online) => calendar::Calendar::new(calendar::Source::Online(online), today),
         None => calendar::Calendar::demo(today),
     };
@@ -163,6 +168,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         let ctx = ctx.clone();
         move |url| ctx.clicked_link(&url)
     });
+    if let Some(online) = &online {
+        follow_engine(&ctx, online.engine.subscribe());
+    }
 
     // Snoozed mail comes back when it is due; the list and the counts follow the store.
     let ticker = slint::Timer::default();
@@ -318,9 +326,11 @@ impl Ctx {
         app.anchor = Some(index as usize);
         app.open = Some(thread.id.clone());
         // Opened is read, as in the Tauri app.
+        let mut read = None;
         if thread.unread_count > 0 {
-            if let Err(err) = app.mailbox.set_seen(std::slice::from_ref(&thread.id), true) {
-                body::log(&format!("read: {err}"));
+            match app.mailbox.set_seen(std::slice::from_ref(&thread.id), true) {
+                Ok(done) => read = done.remote,
+                Err(err) => body::log(&format!("read: {err}")),
             }
             if let Some(summary) = app.listing.threads.get_mut(index as usize) {
                 summary.unread_count = 0;
@@ -332,6 +342,59 @@ impl Ctx {
             show_counts(&ui, &mut app);
         }
         show_reader(&ui, &mut app, &self.body);
+        // Mail synced without its body: the engine fetches it, then the reader shows it.
+        let store = &app.mailbox.store;
+        let missing = app.online.is_some()
+            && store
+                .get_thread(&thread.id, true)
+                .is_ok_and(|d| d.messages.iter().any(|m| !store.has_body(&m.id).unwrap_or(true)));
+        drop(app);
+        if let Some(remote) = read {
+            self.remote(
+                move |engine| async move { remote.run(&engine).await },
+                |_, result| {
+                    if let Err(err) = result {
+                        body::log(&format!("read: {err}"));
+                    }
+                },
+            );
+        }
+        if missing {
+            let id = thread.id.clone();
+            self.remote(
+                move |engine| async move { engine.get_thread(&id, true).await.map(drop) },
+                move |ctx, result| match result {
+                    Ok(()) => {
+                        let Some(ui) = ctx.ui() else { return };
+                        let mut app = ctx.app.borrow_mut();
+                        if app.open.as_deref() == Some(thread.id.as_str()) {
+                            show_reader(&ui, &mut app, &ctx.body);
+                        }
+                    }
+                    Err(err) => ctx.show_toast(&err.message, "", true),
+                },
+            );
+        }
+    }
+
+    /// Runs `work` with the engine on its runtime, then `done` with its result on the event loop.
+    fn remote<T, F>(&self, work: impl FnOnce(uwumail_core::Engine) -> F, done: impl FnOnce(&Ctx, T) + 'static)
+    where
+        T: Send + 'static,
+        F: std::future::Future<Output = T> + Send + 'static,
+    {
+        let Some(online) = self.app.borrow().online.clone() else { return };
+        let handle = online.spawn(work(online.engine.clone()));
+        let ctx = self.clone();
+        let spawned = slint::spawn_local(async move {
+            match handle.await {
+                Ok(value) => done(&ctx, value),
+                Err(err) => body::log(&format!("engine task: {err}")),
+            }
+        });
+        if let Err(err) = spawned {
+            body::log(&format!("no event loop: {err}"));
+        }
     }
 
     fn pick(&self, index: usize, ctrl: bool, shift: bool) {
@@ -586,11 +649,26 @@ impl Ctx {
     /// After an action: the list and counts follow the store, the toast says what happened.
     fn finish(&self, result: uwumail_core::Result<Done>, undoable: bool) {
         let Some(ui) = self.ui() else { return };
+        // Which conversation was open before the action: the engine's change may reload the list first.
+        let open = ui.get_current_thread();
+        let open_id = self.app.borrow().open.clone();
+        // Mail on a server: the engine changes it there and in the store, then the page follows.
+        if let Ok(Done { remote: Some(_), .. }) = &result {
+            let Ok(mut done) = result else { return };
+            let remote = done.remote.take().expect("checked above");
+            return self.remote(
+                move |engine| async move { remote.run(&engine).await },
+                move |ctx, sent| ctx.settle(sent.map(|()| done), undoable, open, open_id),
+            );
+        }
+        self.settle(result, undoable, open, open_id);
+    }
+
+    fn settle(&self, result: uwumail_core::Result<Done>, undoable: bool, open: i32, open_id: Option<String>) {
+        let Some(ui) = self.ui() else { return };
         match result {
             Ok(done) => {
                 let mut app = self.app.borrow_mut();
-                let open = ui.get_current_thread();
-                let open_id = app.open.clone();
                 app.checked.clear();
                 app.undo = if undoable { done.undo } else { None };
                 let can_undo = app.undo.is_some();
@@ -647,6 +725,13 @@ impl Ctx {
         let Some(undo) = undo else { return };
         let result = self.app.borrow_mut().mailbox.undo(undo);
         self.hide_toast();
+        if let Ok(Some(remote)) = result {
+            return self.remote(move |engine| async move { remote.run(&engine).await }, |ctx, sent| ctx.undone(sent));
+        }
+        self.undone(result.map(drop));
+    }
+
+    fn undone(&self, result: uwumail_core::Result<()>) {
         match result {
             Ok(()) => {
                 if let Some(ui) = self.ui() {
@@ -664,10 +749,22 @@ impl Ctx {
 
     fn refresh(&self, said: bool) {
         let Some(ui) = self.ui() else { return };
+        if said && let Some(online) = &self.app.borrow().online {
+            online.engine.sync_now(None);
+        }
         let mut app = self.app.borrow_mut();
         app.refreshed = Local::now();
         reload(&ui, &mut app);
+        // A mailbox added before its first sync had no folders yet: once they are here, its inbox opens.
+        let first_inbox = (ui.get_current_folder() < 0
+            && matches!(app.view, MailboxView::Unified { role: UnifiedRole::Inbox }))
+        .then(|| app.entries.iter().position(|e| e.role == Some(FolderRole::Inbox)))
+        .flatten();
         drop(app);
+        if let Some(index) = first_inbox {
+            ui.set_current_folder(index as i32);
+            self.open_place(index);
+        }
         if said {
             self.show_toast("Aktualisiert", "", false);
         }
@@ -860,7 +957,18 @@ impl Ctx {
     }
 
     fn attachment(&self, action: &str, id: &str) {
+        if self.app.borrow().online.is_some() {
+            let (action, id) = (action.to_string(), id.to_string());
+            return self.remote(
+                move |engine| async move { engine.attachment(&id).await },
+                move |ctx, file| ctx.use_attachment(&action, file),
+            );
+        }
         let file = self.app.borrow().mailbox.attachment(id);
+        self.use_attachment(action, file);
+    }
+
+    fn use_attachment(&self, action: &str, file: uwumail_core::Result<uwumail_core::attachments::AttachmentFile>) {
         let file = match file {
             Ok(file) => file,
             Err(err) => return self.show_toast(&err.message, "", true),
@@ -1083,6 +1191,7 @@ fn show_status(ui: &AppWindow, app: &App) {
     let status = match &app.listing.query.search {
         Some(_) if count == 1 => "1 Treffer".to_string(),
         Some(_) => format!("{count}{more} Treffer"),
+        None if app.online.is_some() => format!("{count}{more} · Stand {}", app.refreshed.format("%H:%M")),
         None => format!("{count}{more} · Demo-Daten, Stand {}", app.refreshed.format("%H:%M")),
     };
     ui.set_sync_status(status.into());
@@ -1201,9 +1310,43 @@ pub(crate) fn nyu_pose(dir: &str, name: &str) -> Image {
     Image::load_from_path(&Path::new(dir).join(format!("{name}.webp"))).unwrap_or_default()
 }
 
-/// The demo store, or a migrated copy of a real one in a temporary folder.
-fn open_store() -> Result<(tempfile::TempDir, Store), Box<dyn Error>> {
+/// Follows the engine: synced or pushed changes reach the list, the counts and the sidebar.
+fn follow_engine(ctx: &Ctx, mut events: tokio::sync::broadcast::Receiver<uwumail_core::model::EngineEvent>) {
+    use tokio::sync::broadcast::error::{RecvError, TryRecvError};
+    use uwumail_core::model::EngineEvent;
+    let ctx = ctx.clone();
+    let follow = slint::spawn_local(async move {
+        loop {
+            let mut changed = match events.recv().await {
+                Ok(event) => matches!(event, EngineEvent::MailChanged { .. } | EngineEvent::MailReceived { .. }),
+                Err(RecvError::Lagged(_)) => true,
+                Err(RecvError::Closed) => return,
+            };
+            // A sync sends many at once: one reload for all that are waiting.
+            loop {
+                match events.try_recv() {
+                    Ok(EngineEvent::MailChanged { .. } | EngineEvent::MailReceived { .. })
+                    | Err(TryRecvError::Lagged(_)) => changed = true,
+                    Ok(_) => {}
+                    Err(_) => break,
+                }
+            }
+            if changed {
+                ctx.refresh(false);
+            }
+        }
+    });
+    if let Err(err) = follow {
+        body::log(&format!("no event loop: {err}"));
+    }
+}
+
+/// The engine's database, the demo store, or a migrated copy of a real one in a temporary folder.
+fn open_store(online: Option<&engine::Online>) -> Result<(tempfile::TempDir, Store), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
+    if let Some(online) = online {
+        return Ok((dir, Store::open(&online.database())?));
+    }
     let store = match std::env::var_os("UWUMAIL_NATIVE_STORE") {
         Some(path) => {
             let copy = dir.path().join("store.db");
