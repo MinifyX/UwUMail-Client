@@ -34,6 +34,7 @@ pub mod jmap_signatures;
 pub mod jmap_sync;
 pub mod jmap_verification;
 pub mod links;
+pub mod mail_dates;
 pub mod mail_images;
 pub mod mailto;
 pub mod mime;

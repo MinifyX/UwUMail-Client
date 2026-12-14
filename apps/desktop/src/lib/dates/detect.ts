@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/mail_dates/detect.rs
 /**
  * Which of the dates in a mail are appointments worth offering, what they are called, where they
  * happen, and how sure the finder is. Keeps false alarms down: order and phone numbers, prices,
