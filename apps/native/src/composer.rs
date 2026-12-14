@@ -4,10 +4,12 @@
 //! is `uwumail_core::compose`; this module only moves values between it and the window.
 //!
 //! The draft saves itself two seconds after the last change, on Ctrl+S and when the composer
-//! closes. Saving, sending and scheduling go to the demo store (see demo.rs) for now.
+//! closes. Saving, sending and scheduling go to the engine (engine.rs, through outbox.rs) when the
+//! app has one, else to the demo store (demo.rs).
 
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::cell::{Cell, RefCell};
+use std::rc::{Rc, Weak};
+use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{Datelike, Local, TimeZone};
@@ -16,9 +18,16 @@ use uwumail_core::compose::{self, LaterPreset, Mode, QuoteTexts, SignatureUse};
 use uwumail_core::model::{Address, Message, OutgoingMessage, Signature};
 
 use crate::editor::{Editor, Event};
+use crate::engine::Online;
+use crate::outbox::{Job, Kind, Lane};
 use crate::{AppWindow, Compose, MenuEntry, State, demo};
 
 const AUTOSAVE: Duration = Duration::from_secs(2);
+
+thread_local! {
+    /// The window's composer, for results that come back from the engine's runtime.
+    static CURRENT: RefCell<Weak<Inner>> = const { RefCell::new(Weak::new()) };
+}
 
 #[derive(Clone)]
 pub struct Composer(Rc<Inner>);
@@ -29,6 +38,10 @@ struct Inner {
     editor: RefCell<Option<Editor>>,
     open: RefCell<Open>,
     autosave: slint::Timer,
+    /// Where drafts and mail go; the demo store when `None`.
+    online: Option<Arc<Online>>,
+    /// Counts the drafts opened, so results of a closed one are not shown on the next.
+    drafts: Cell<u64>,
 }
 
 /// The draft being written.
@@ -43,21 +56,31 @@ struct Open {
     later: Vec<i64>,
     html: String,
     in_reply_to: Option<String>,
+    /// The draft's key in the demo store (with the engine, its lane keeps it).
     draft_key: Option<String>,
     /// What was saved last, so an unchanged draft is not saved again.
     saved: Option<String>,
+    /// The account it was last saved in.
+    saved_in: Option<String>,
+    /// Which draft this is (see `Inner::drafts`); 0 when none is open.
+    number: u64,
+    /// The engine's steps for this draft, in order.
+    lane: Option<Lane>,
 }
 
 impl Composer {
-    pub fn new(ui: &AppWindow, state: Rc<RefCell<State>>) -> Self {
+    pub fn new(ui: &AppWindow, state: Rc<RefCell<State>>, online: Option<Arc<Online>>) -> Self {
         let composer = Composer(Rc::new(Inner {
             ui: ui.as_weak(),
             state,
             editor: RefCell::new(None),
             open: RefCell::new(Open::default()),
             autosave: slint::Timer::default(),
+            online,
+            drafts: Cell::new(0),
         }));
         let weak = Rc::downgrade(&composer.0);
+        CURRENT.with(|current| *current.borrow_mut() = weak.clone());
         // The editor's events, and its web view, only once the window and a composer exist.
         let on_event = {
             let weak = weak.clone();
@@ -220,7 +243,11 @@ impl Composer {
             in_reply_to: draft.in_reply_to,
             draft_key: None,
             saved: None,
+            saved_in: None,
+            number: self.0.drafts.get() + 1,
+            lane: self.0.online.as_ref().map(Lane::open),
         };
+        self.0.drafts.set(self.0.drafts.get() + 1);
         let editor = self.editor();
         editor.open(&ui, &html);
         compose.set_open(true);
@@ -328,7 +355,6 @@ impl Composer {
         let open = self.0.open.borrow();
         let mut message = compose::outgoing(&account, to, cc, bcc, &compose.get_subject(), &open.html);
         message.in_reply_to = open.in_reply_to.clone();
-        message.draft_key = open.draft_key.clone();
         Some(message)
     }
 
@@ -338,7 +364,8 @@ impl Composer {
         self.0.autosave.stop();
         let ui = self.ui();
         let compose = ui.global::<Compose>();
-        if !compose.get_open() {
+        // While it goes out, the draft stays as it was.
+        if !compose.get_open() || compose.get_busy() {
             return;
         }
         let Some(message) = self.message(asked) else { return };
@@ -352,37 +379,18 @@ impl Composer {
             }
             return;
         }
-        let result = demo::save_draft(&self.0.state.borrow().store, &message);
-        match result {
-            Ok(saved) => {
-                let mut open = self.0.open.borrow_mut();
-                open.draft_key = Some(saved.draft_key);
-                // The snapshot had no key yet; the next one has.
-                let mut keyed = message;
-                keyed.draft_key = open.draft_key.clone();
-                open.saved = serde_json::to_string(&keyed).ok();
-                compose.set_status(saved_at().into());
-            }
-            Err(err) => compose.set_status(format!("Entwurf nicht gespeichert: {err}").into()),
+        // Written from another account now: its copy in the one before goes.
+        let before = self.0.open.borrow_mut().saved_in.replace(message.account_id.clone());
+        if let Some(account_id) = before.filter(|a| *a != message.account_id) {
+            self.submit(Job::Delete { account_id }, None);
         }
+        self.submit(Job::Save(message), Some(snapshot));
     }
 
     fn send(&self) {
-        let ui = self.ui();
-        let compose = ui.global::<Compose>();
-        let Some(message) = self.message(true) else { return };
-        if message.to.is_empty() && message.cc.is_empty() && message.bcc.is_empty() {
-            compose.set_to_error("Wem soll die Mail gehen? Trag mindestens eine Adresse ein.".into());
-            self.ui().invoke_focus_composer(0);
-            return;
-        }
-        compose.set_busy(true);
-        let result = demo::send(&self.0.state.borrow().store, &message);
-        compose.set_busy(false);
-        match result {
-            Ok(()) => self.finish(),
-            Err(err) => compose.set_status(format!("Nicht gesendet: {err}").into()),
-        }
+        let Some(message) = self.ready_to_go() else { return };
+        self.going("Wird gesendet …");
+        self.submit(Job::Send(message), None);
     }
 
     fn send_later(&self, index: usize) {
@@ -390,36 +398,143 @@ impl Composer {
         let compose = ui.global::<Compose>();
         let Some(at) = self.0.open.borrow().later.get(index).copied() else { return };
         compose.set_choosing_later(false);
-        let Some(message) = self.message(true) else { return };
+        let Some(message) = self.ready_to_go() else { return };
+        self.going("Wird eingeplant …");
+        self.submit(Job::Later(message, at), None);
+    }
+
+    /// The message, if it has somebody to go to and isn't on its way already.
+    fn ready_to_go(&self) -> Option<OutgoingMessage> {
+        let ui = self.ui();
+        let compose = ui.global::<Compose>();
+        if compose.get_busy() {
+            return None;
+        }
+        let message = self.message(true)?;
         if message.to.is_empty() && message.cc.is_empty() && message.bcc.is_empty() {
             compose.set_to_error("Wem soll die Mail gehen? Trag mindestens eine Adresse ein.".into());
-            self.ui().invoke_focus_composer(0);
-            return;
+            ui.invoke_focus_composer(0);
+            return None;
         }
-        match demo::send_later(&self.0.state.borrow().store, &message, at) {
-            Ok(()) => self.finish(),
-            Err(err) => compose.set_status(format!("Nicht eingeplant: {err}").into()),
-        }
+        Some(message)
+    }
+
+    fn going(&self, status: &str) {
+        self.0.autosave.stop();
+        let ui = self.ui();
+        let compose = ui.global::<Compose>();
+        compose.set_busy(true);
+        compose.set_status(status.into());
     }
 
     /// Closes the composer and keeps the draft (an empty one is not kept).
     fn close(&self) {
+        if self.ui().global::<Compose>().get_busy() {
+            return;
+        }
         self.save(false);
         let empty = self.message(false).is_none_or(|m| compose::is_empty(&m));
-        let key = self.0.open.borrow().draft_key.clone();
-        if let (true, Some(account), Some(key)) = (empty, self.account(), key) {
-            let _ = demo::delete_draft(&self.0.state.borrow().store, &account, &key);
+        let saved_in = self.0.open.borrow().saved_in.clone();
+        if let (true, Some(account_id)) = (empty, saved_in) {
+            self.submit(Job::Delete { account_id }, None);
         }
         self.finish();
     }
 
     /// Throws the draft away, also its saved copy.
     fn discard(&self) {
-        let key = self.0.open.borrow().draft_key.clone();
-        if let (Some(account), Some(key)) = (self.account(), key) {
-            let _ = demo::delete_draft(&self.0.state.borrow().store, &account, &key);
+        if self.ui().global::<Compose>().get_busy() {
+            return;
+        }
+        let saved_in = self.0.open.borrow().saved_in.clone();
+        if let Some(account_id) = saved_in {
+            self.submit(Job::Delete { account_id }, None);
         }
         self.finish();
+    }
+
+    /// Hands a step to the engine (its result comes later) or does it in the demo store.
+    fn submit(&self, job: Job, snapshot: Option<String>) {
+        let open = self.0.open.borrow();
+        let number = open.number;
+        if let Some(lane) = &open.lane {
+            lane.push(
+                job,
+                Box::new(move |kind, result| {
+                    let inner = CURRENT.with(|current| current.borrow().upgrade());
+                    if let Some(inner) = inner {
+                        Composer(inner).done(number, kind, snapshot, result);
+                    }
+                }),
+            );
+            return;
+        }
+        drop(open);
+        let kind = job.kind();
+        let result = self.in_demo_store(job).map_err(|e| e.to_string());
+        self.done(number, kind, snapshot, result);
+    }
+
+    fn in_demo_store(&self, job: Job) -> uwumail_core::Result<()> {
+        let state = self.0.state.borrow();
+        let key = self.0.open.borrow().draft_key.clone();
+        let key = match job {
+            Job::Save(mut message) => {
+                message.draft_key = key;
+                Some(demo::save_draft(&state.store, &message)?.draft_key)
+            }
+            Job::Delete { account_id } => {
+                if let Some(key) = key {
+                    demo::delete_draft(&state.store, &account_id, &key)?;
+                }
+                None
+            }
+            Job::Send(mut message) => {
+                message.draft_key = key;
+                demo::send(&state.store, &message)?;
+                None
+            }
+            Job::Later(mut message, at) => {
+                message.draft_key = key;
+                demo::send_later(&state.store, &message, at)?;
+                None
+            }
+        };
+        self.0.open.borrow_mut().draft_key = key;
+        Ok(())
+    }
+
+    /// A step is done. `number`: the draft it was for; a closed one's results are dropped.
+    fn done(&self, number: u64, kind: Kind, snapshot: Option<String>, result: Result<(), String>) {
+        if number == 0 || number != self.0.open.borrow().number {
+            if let Err(err) = result {
+                crate::body::log(&format!("composer: {kind:?} of a closed draft failed: {err}"));
+            }
+            return;
+        }
+        let ui = self.ui();
+        let compose = ui.global::<Compose>();
+        match (kind, result) {
+            (Kind::Save, Ok(())) => {
+                self.0.open.borrow_mut().saved = snapshot;
+                compose.set_status(saved_at().into());
+            }
+            (Kind::Save, Err(err)) => compose.set_status(format!("Entwurf nicht gespeichert: {err}").into()),
+            (Kind::Delete, Ok(())) => {}
+            (Kind::Delete, Err(err)) => crate::body::log(&format!("composer: draft not removed: {err}")),
+            (Kind::Send | Kind::Later, Ok(())) => {
+                compose.set_busy(false);
+                self.finish();
+            }
+            (Kind::Send, Err(err)) => {
+                compose.set_busy(false);
+                compose.set_status(format!("Nicht gesendet: {err}").into());
+            }
+            (Kind::Later, Err(err)) => {
+                compose.set_busy(false);
+                compose.set_status(format!("Nicht eingeplant: {err}").into());
+            }
+        }
     }
 
     fn finish(&self) {

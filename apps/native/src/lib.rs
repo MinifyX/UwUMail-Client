@@ -37,6 +37,7 @@ pub mod engine;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod gallery;
 pub mod look;
+mod outbox;
 
 use std::cell::RefCell;
 use std::error::Error;
@@ -131,7 +132,12 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     });
 
     // Writing: the composer, with its own web view as the editor (see composer.rs).
-    let _composer = composer::Composer::new(&ui, state.clone());
+    // Drafts and mail go to the servers with UWUMAIL_NATIVE_DATA (see engine.rs), else to the store.
+    let online = engine::Online::from_env().unwrap_or_else(|err| {
+        body::log(&format!("engine: not started: {err}"));
+        None
+    });
+    let _composer = composer::Composer::new(&ui, state.clone(), online);
 
     if std::env::var("UWUMAIL_NATIVE_OPEN").is_ok() {
         ui.set_current_thread(0);
