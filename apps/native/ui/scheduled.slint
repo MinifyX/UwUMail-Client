@@ -1,0 +1,185 @@
+// UwUMail, native: mail that waits for its time (UwUSuite Design 2.1), as the desktop app's
+// ScheduledSends. Rust (src/scheduled.rs) fills `Scheduled`; the sidebar shows `ScheduledNav`
+// while something waits, and the shell opens a Dialog with `ScheduledList` from it.
+
+import { Tokens, Type, Icons, Icon, Badge, Button, ButtonKind, ButtonSize } from "components/index.slint";
+
+export struct ScheduledRow {
+    subject: string,
+    // "An: Mia Lange, Jan".
+    to: string,
+    // "Montag, 14. Dezember 2026, 18:00".
+    when: string,
+    // "Auf diesem Gerät" or "Auf dem Server", with the mailbox when there are several.
+    place: string,
+    // Why it waits for the person, or that its server couldn't be reached; empty otherwise.
+    warning: string,
+}
+
+export global Scheduled {
+    in property <[ScheduledRow]> rows;
+    // The row an action is running for, -1 while none is.
+    in property <int> busy: -1;
+    // What the last action did or why it failed, read out politely.
+    in property <string> status;
+    callback send-now(int);
+    callback stop(int);
+    // The dialog opens: the list is read again.
+    callback opened();
+}
+
+// "Eingeplant" under the folders, with how many wait.
+export component ScheduledNav inherits Rectangle {
+    callback clicked();
+
+    height: Scheduled.rows.length > 0 ? 36px : 0;
+    visible: Scheduled.rows.length > 0;
+    border-radius: Type.radius-row;
+    background: touch.has-hover || scope.has-focus ? Tokens.accent-tint.with-alpha(0.6) : transparent;
+    accessible-role: AccessibleRole.button;
+    accessible-label: "Eingeplant, \{Scheduled.rows.length}";
+    accessible-action-default => { root.clicked(); }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+    scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: Tokens.space-3;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: Icons.sent;
+            tint: Tokens.muted;
+        }
+        Text {
+            text: "Eingeplant";
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            font-size: Type.body;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.none;
+        }
+        Badge {
+            y: (parent.height - self.height) / 2;
+            count: Scheduled.rows.length;
+            silent: true;
+        }
+    }
+}
+
+// The dialog's body: when each mail goes, and "Jetzt senden" or "Stoppen" (back to Drafts).
+export component ScheduledList inherits VerticalLayout {
+    spacing: Tokens.space-3;
+
+    if Scheduled.rows.length == 0: Text {
+        text: "Keine Mail wartet auf ihren Zeitpunkt.";
+        wrap: word-wrap;
+        font-size: Type.body;
+        color: Tokens.muted;
+    }
+    if Scheduled.rows.length > 0: Text {
+        text: "Diese Mails gehen zu ihrer Zeit raus. „Stoppen“ legt sie wieder in die Entwürfe.";
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.muted;
+    }
+    Flickable {
+        vertical-stretch: 1;
+        preferred-height: list.preferred-height;
+        list := VerticalLayout {
+            spacing: Tokens.space-2;
+            for row[i] in Scheduled.rows: Rectangle {
+                border-radius: Tokens.radius-card;
+                border-width: 1px;
+                border-color: Tokens.hairline;
+                accessible-role: AccessibleRole.groupbox;
+                accessible-label: "\{row.subject}, \{row.when}";
+                VerticalLayout {
+                    padding: Tokens.space-3;
+                    spacing: Tokens.space-1;
+                    Text {
+                        text: row.subject;
+                        overflow: elide;
+                        font-size: Type.body;
+                        font-weight: 650;
+                        color: Tokens.ink;
+                    }
+                    Text {
+                        text: row.to;
+                        overflow: elide;
+                        font-size: Type.meta;
+                        color: Tokens.muted;
+                    }
+                    Text {
+                        text: row.when;
+                        wrap: word-wrap;
+                        font-size: Type.meta;
+                        font-weight: 650;
+                        color: Tokens.accent-ink;
+                    }
+                    Text {
+                        text: row.place;
+                        overflow: elide;
+                        font-size: Type.caption;
+                        color: Tokens.muted;
+                    }
+                    if row.warning != "": HorizontalLayout {
+                        spacing: Tokens.space-1;
+                        Icon {
+                            source: Icons.warning;
+                            tint: Tokens.danger-ink;
+                            size: 14px;
+                        }
+                        Text {
+                            text: row.warning;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                            font-size: Type.caption;
+                            color: Tokens.danger-ink;
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-top: Tokens.space-1;
+                        spacing: Tokens.space-2;
+                        alignment: start;
+                        Button {
+                            text: "Jetzt senden";
+                            icon: Icons.sent;
+                            size: ButtonSize.small;
+                            enabled: Scheduled.busy < 0;
+                            clicked => { Scheduled.send-now(i); }
+                        }
+                        Button {
+                            text: "Stoppen";
+                            kind: ButtonKind.ghost;
+                            size: ButtonSize.small;
+                            enabled: Scheduled.busy < 0;
+                            busy: Scheduled.busy == i;
+                            clicked => { Scheduled.stop(i); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Text {
+        text: Scheduled.status;
+        wrap: word-wrap;
+        font-size: Type.caption;
+        color: Tokens.muted;
+        accessible-role: AccessibleRole.text;
+        accessible-label: Scheduled.status;
+        accessible-live-region: AccessibleLiveness.polite;
+    }
+}
