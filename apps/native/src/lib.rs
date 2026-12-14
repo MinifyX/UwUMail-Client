@@ -55,10 +55,10 @@ mod outbox;
 pub mod reader;
 pub mod scheduled;
 pub mod templates;
+pub mod wakeups;
 /// Windows: tray, one instance, `mailto:`, `--autostart`, toasts and updates.
 #[cfg(windows)]
 pub mod winshell;
-pub mod wakeups;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
