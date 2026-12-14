@@ -29,6 +29,7 @@ fn android_main(app: slint::android::AndroidApp) {
     }
 }
 
+mod accounts;
 mod body;
 mod contacts;
 mod demo;
@@ -98,7 +99,18 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     let body = body::Body::new(&ui)?;
     settings::attach(&ui, settings::Settings::from_env(), &look, &state.borrow().store);
-    contacts::attach(&ui, contacts::Contacts::new(contacts::demo_book()));
+    // With UWUMAIL_NATIVE_DATA the engine: the accounts' contacts and adding mailboxes. Without,
+    // a demo address book.
+    let online = engine::Online::from_env().unwrap_or_else(|problem| {
+        body::log(&format!("the engine didn't start: {problem}"));
+        None
+    });
+    accounts::attach(&ui, online.clone());
+    let contacts = match online {
+        Some(online) => contacts::Contacts::online(online),
+        None => contacts::Contacts::new(contacts::demo_book()),
+    };
+    contacts::attach(&ui, contacts);
 
     ui.on_folder_activated({
         let (ui, state) = (ui.as_weak(), state.clone());
@@ -160,6 +172,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         });
     }
     ui.run()?;
+    contacts::detach();
     Ok(())
 }
 

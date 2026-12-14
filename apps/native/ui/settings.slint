@@ -5,6 +5,7 @@
 import {
     Tokens, Type, Metrics, Icons, Switch, Select, MenuEntry, Avatar, TextField, Button, IconButton, Checkbox,
 } from "components/index.slint";
+import { AccountSetup, AccountSetupDialog } from "accounts.slint";
 
 // The settings as the page shows them: an index into each Select's options, a flag per Switch.
 export struct SettingsForm {
@@ -162,6 +163,8 @@ component Section inherits Rectangle {
 
 export component SettingsPage inherits Rectangle {
     in property <bool> phone;
+    in property <length> window-width;
+    in property <length> window-height;
 
     background: Tokens.canvas;
     accessible-role: AccessibleRole.main;
@@ -398,8 +401,27 @@ export component SettingsPage inherits Rectangle {
                     font-size: Type.body;
                     color: Tokens.muted;
                 }
+                HorizontalLayout {
+                    alignment: start;
+                    Button {
+                        text: "Postfach hinzufügen";
+                        icon: Icons.add;
+                        clicked => {
+                            AccountSetup.start();
+                            setup.show();
+                        }
+                    }
+                }
             }
         }
+    }
+
+    setup := AccountSetupDialog {
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: root.window-width;
+        height: root.window-height;
+        phone-form: root.phone;
     }
 
     function quiet(on: bool) {
