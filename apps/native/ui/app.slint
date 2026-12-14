@@ -16,6 +16,7 @@ import { SummaryView, ConsentView, AssistScopeView, SummaryCard, ConsentDialog, 
 import { ProviderEditorView } from "providers.slint";
 import { AssistCan, CheckView, SpamView, LabelsView, EventsView, CheckCard } from "checks.slint";
 import { Invitation, InvitationCard } from "invitation.slint";
+import { ExtrasBar, ExtrasDialogs } from "extras.slint";
 import { Scheduled, ScheduledNav, ScheduledList } from "scheduled.slint";
 import "../fonts/UwUSans.ttf";
 
@@ -1201,6 +1202,10 @@ export component AppWindow inherits Window {
                                 border-width: 1px;
                                 border-color: Tokens.hairline;
                             }
+                            // Newsletter, codes, dates, parcel, out-of-office (src/extras.rs).
+                            ExtrasBar {
+                                vertical-stretch: 0;
+                            }
                         }
                     }
 
@@ -1363,6 +1368,14 @@ export component AppWindow inherits Window {
                 dismissed => { root.toast-dismissed(); }
             }
         }
+    }
+
+    // Unsubscribe, a dangerous file, the attachment preview (src/extras.rs).
+    ExtrasDialogs {
+        width: root.width;
+        height: root.height;
+        phone: phone;
+        cover(on) => { root.covered = on; }
     }
 
     choice := Dialog {

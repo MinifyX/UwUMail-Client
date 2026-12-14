@@ -67,6 +67,9 @@ fn inbox_mail(account: &str, email: &str, i: u32) -> (String, Option<String>) {
     if account == "demo" && i == 3 {
         return (phishing(email, &id), None);
     }
+    if account == "demo" && i == 2 {
+        return (newsletter(email, &id), None);
+    }
     let html = format!(
         "<html><body><h2>Hallo Mini,</h2><p>das ist Mail Nummer {i} von {name}. \
          Umlaute: äöüß, Emoji: 🐱.</p><p>Hast du am Freitag, 15. Januar 2027, um 15:00 Uhr Zeit \
@@ -101,6 +104,19 @@ fn inbox_mail(account: &str, email: &str, i: u32) -> (String, Option<String>) {
         )
     });
     (mail, reply)
+}
+
+/// A newsletter: a way to unsubscribe, an appointment and a deadline (the reader's extras).
+fn newsletter(email: &str, id: &str) -> String {
+    format!(
+        "From: \"Gartenverein\" <news@verein.example>\r\nTo: {email}\r\n\
+         Subject: Einladung zum Winterfest\r\nMessage-ID: <{id}>\r\nMIME-Version: 1.0\r\n\
+         List-Unsubscribe: <https://verein.example/abmelden>, <mailto:abmelden@verein.example>\r\n\
+         List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\
+         Content-Type: text/plain; charset=utf-8\r\n\r\n\
+         Hallo Mini,\r\n\r\nunser Winterfest ist am Samstag, 18.12.2027 um 19:30 Uhr im Vereinsheim.\r\n\r\n\
+         Bitte meldet euch bis zum 16.12.2027 an.\r\n"
+    )
 }
 
 /// A sender that claims to be a bank, with a link whose text names the bank's site but leads elsewhere.
