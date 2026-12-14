@@ -20,6 +20,9 @@ mod platform;
 
 #[cfg(target_os = "android")]
 pub use platform::remember_app;
+// The composer's editor keeps its web view profile in the same folder.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub(crate) use platform::data_directory;
 
 /// Where the web view goes, in logical pixels of the window, and whether it is shown.
 pub type Bounds = (f32, f32, f32, f32, bool);
