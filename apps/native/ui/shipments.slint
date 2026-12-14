@@ -222,7 +222,7 @@ component Card inherits Rectangle {
             alignment: start;
             LinkButton {
                 text: card.expanded ? "Verlauf ausblenden" : "Verlauf (\{card.history.length})";
-                icon: card.expanded ? Icons.chevron-down : Icons.chevron-right;
+                icon: card.expanded ? Icons.collapse : Icons.expand;
                 clicked => { ShipmentsData.toggle-history(index); }
             }
         }
