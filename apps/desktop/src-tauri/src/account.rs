@@ -4,12 +4,13 @@
 
 use serde_json::{Map, Value};
 use tauri::{AppHandle, State};
-use uwumail_core::engine::{ContactMails, ServerAccountFeatures};
+use uwumail_core::engine::{ContactMails, ReceiptAccount, ReceiptList, ServerAccountFeatures};
 use uwumail_core::jmap_backups::{BackupFilter, BackupPreview, BackupSearch, RestoreOutcome};
 use uwumail_core::jmap_masked::{MaskedAddress, MaskedInput, MaskedPatch};
 use uwumail_core::jmap_news::{NewsAccount, NewsEmail};
 use uwumail_core::jmap_prm::PrmSettings;
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
+use uwumail_core::jmap_receipts::{ReceiptExport, ReceiptFilter, ReceiptPatch};
 use uwumail_core::model::{Person, ReportAccount, ReportOverview, SenderGroup};
 use uwumail_core::shipments::{IgnoredSender, Shipment, ShipmentAccount};
 use uwumail_core::{Engine, Error};
@@ -358,6 +359,67 @@ pub async fn shipment_ignored(
     remove: Option<Vec<String>>,
 ) -> CommandResult<Vec<IgnoredSender>> {
     engine.ignored_shipment_senders(&account_id, &remove.unwrap_or_default()).await
+}
+
+/// The mailboxes whose UwUMail server keeps receipts, and how.
+#[tauri::command]
+pub async fn receipt_accounts(engine: State<'_, Engine>) -> CommandResult<Vec<ReceiptAccount>> {
+    engine.receipt_accounts().await
+}
+
+/// The receipts the filter names (its `emailId` is this device's message id), newest first.
+#[tauri::command]
+pub async fn receipts(
+    engine: State<'_, Engine>,
+    account_id: Option<String>,
+    filter: ReceiptFilter,
+) -> CommandResult<ReceiptList> {
+    engine.receipts(account_id.as_deref(), filter).await
+}
+
+#[tauri::command]
+pub async fn update_receipt(
+    engine: State<'_, Engine>,
+    account_id: String,
+    id: String,
+    patch: ReceiptPatch,
+) -> CommandResult<()> {
+    engine.update_receipt(&account_id, &id, &patch).await
+}
+
+/// Until when a deleted business receipt waits in the trash; null when it is gone.
+#[tauri::command]
+pub async fn delete_receipt(
+    engine: State<'_, Engine>,
+    account_id: String,
+    id: String,
+) -> CommandResult<Option<String>> {
+    engine.delete_receipt(&account_id, &id).await
+}
+
+/// Saves a receipt's PDF where the person picks (Downloads on Android); false when cancelled.
+#[tauri::command]
+pub async fn save_receipt_document(
+    app: AppHandle,
+    engine: State<'_, Engine>,
+    account_id: String,
+    blob_id: String,
+    name: String,
+) -> CommandResult<bool> {
+    let file = engine.receipt_document(&account_id, &blob_id, &name).await?;
+    crate::platform::save_file(&app, &file).await
+}
+
+/// Makes the CSV or ZIP on the server and saves it where the person picks; false when cancelled.
+#[tauri::command]
+pub async fn export_receipts(
+    app: AppHandle,
+    engine: State<'_, Engine>,
+    account_id: String,
+    input: ReceiptExport,
+) -> CommandResult<bool> {
+    let file = engine.export_receipts(&account_id, &input).await?;
+    crate::platform::save_file(&app, &file).await
 }
 
 /// Every entry (notes, relationships, plans …) of a contact, newest first.

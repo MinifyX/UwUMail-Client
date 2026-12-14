@@ -12,7 +12,7 @@ pub const MAX_FIELD_CHARS: usize = 1_000;
 pub const MAX_ATTACHMENTS: usize = 100;
 
 /// The headers the detectors read; others are not kept.
-pub const HEADERS: [&str; 7] = [
+pub const HEADERS: [&str; 8] = [
     "list-unsubscribe",
     "list-unsubscribe-post",
     "list-id",
@@ -20,6 +20,8 @@ pub const HEADERS: [&str; 7] = [
     "precedence",
     "auto-submitted",
     "x-auto-response-suppress",
+    // A platform that mails for a shop (Shopify, Sendcloud) names the shop here.
+    "reply-to",
 ];
 
 /// Recipient addresses (To and Cc) that are kept, at most.
@@ -233,6 +235,16 @@ impl Mail {
         let head: String = text.chars().take(500).collect::<String>().to_ascii_lowercase();
         let text = if head.contains("<html") || head.contains("<!doctype html") {
             mail_parser::decoders::html::html_to_text(&text)
+        } else {
+            text
+        };
+        // A text part that only holds a placeholder („alternative Text“): the HTML part tells more.
+        let text = if text.trim().chars().count() < 64
+            && let Some(html) = message.body_html(0)
+            && let converted = mail_parser::decoders::html::html_to_text(&html)
+            && converted.trim().len() > text.trim().len()
+        {
+            converted
         } else {
             text
         };

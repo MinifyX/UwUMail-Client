@@ -32,7 +32,7 @@ export const useShipmentFocus = create<{ key: string | null; set: (key: string |
   set: (key) => set({ key }),
 }));
 
-export function showShipment(shipment: Shipment) {
+export function showShipment(shipment: Pick<Shipment, "accountId" | "id">) {
   useShipmentFocus.getState().set(shipmentKey(shipment));
   useUi.getState().setSection("shipments");
 }

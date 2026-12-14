@@ -7,11 +7,15 @@
 import { Palette } from "std-widgets.slint";
 import {
     Tokens, Type, Motion, Ease, Metrics, Icons, Form, NavItem, NavBar, ListView, ListRow, IconButton,
-    EmptyState, TextField, Button, ButtonKind, ButtonSize, Dialog, DialogSize, MenuEntry, MenuList, Toast,
+    EmptyState, TextField, Button, ButtonKind, ButtonSize, Dialog, DialogSize, Menu, MenuEntry, MenuList, Toast,
     ToastTone, Tag, TagTone, Icon, Spinner, Shade, SearchField,
 } from "components/index.slint";
 import { CalendarPage } from "calendar.slint";
+import { SummaryView, ConsentView, AssistScopeView, SummaryCard, ConsentDialog, AssistPage } from "assist.slint";
+import { ProviderEditorView } from "providers.slint";
+import { AssistCan, CheckView, SpamView, LabelsView, EventsView, CheckCard } from "checks.slint";
 import { Invitation, InvitationCard } from "invitation.slint";
+import { Scheduled, ScheduledNav, ScheduledList } from "scheduled.slint";
 import "../fonts/UwUSans.ttf";
 
 export struct SidebarRow {
@@ -80,6 +84,8 @@ component Folders inherits Rectangle {
     callback activated(int);
     // A click or Enter: the drawer closes on it.
     callback chosen(int);
+    // "Eingeplant" was clicked.
+    callback scheduled();
 
     background: Tokens.canvas;
     forward-focus: list;
@@ -147,6 +153,9 @@ component Folders inherits Rectangle {
                     root.chosen(i);
                 }
             }
+        }
+        ScheduledNav {
+            clicked => { root.scheduled(); }
         }
     }
 }
@@ -505,12 +514,72 @@ component Banner inherits Rectangle {
     }
 }
 
+// ✨ in the reader's toolbar: summarize the conversation or its newest mail, and check that mail
+// for spam, labels and dates (assist.rs). What the mailbox can't do is there but disabled.
+component AssistButton inherits Rectangle {
+    // Mails in the conversation: one gets "Zusammenfassen", more get both kinds.
+    in property <int> count;
+    in property <AssistCan> can;
+    // 0 summarize the conversation, 1 the mail, 2 spam check, 3 labels, 4 dates.
+    callback action(int);
+    // The menu opened or closed: the web view must not cover it.
+    callback open-changed(bool);
+
+    property <bool> open: menu.is-open;
+    width: button.width;
+    height: button.height;
+
+    changed open => {
+        root.open-changed(open);
+        // Back to the button, so the keyboard carries on where it was.
+        if (!open) {
+            button.focus();
+        }
+    }
+
+    button := IconButton {
+        icon: Icons.ai;
+        label: "KI-Assistent";
+        clicked => { menu.show(); }
+    }
+    menu := Menu {
+        x: root.width - self.width;
+        y: root.height + 6px;
+        label: "KI-Assistent";
+        entries: count > 1 ? [
+            { label: "KI-Assistent", heading: true },
+            { label: "Unterhaltung zusammenfassen", icon: Icons.ai, disabled: !can.summarize },
+            { label: "Neueste Mail zusammenfassen", icon: Icons.mail, disabled: !can.summarize },
+            { label: "Auf Spam prüfen", icon: Icons.shield, disabled: !can.spam },
+            { label: "Neu labeln", icon: Icons.tag, disabled: !can.labels },
+            { label: "Termin suchen", icon: Icons.calendar, disabled: !can.events },
+        ] : [
+            { label: "KI-Assistent", heading: true },
+            { label: "Zusammenfassen", icon: Icons.ai, disabled: !can.summarize },
+            { label: "Auf Spam prüfen", icon: Icons.shield, disabled: !can.spam },
+            { label: "Neu labeln", icon: Icons.tag, disabled: !can.labels },
+            { label: "Termin suchen", icon: Icons.calendar, disabled: !can.events },
+        ];
+        activated(i) => { root.action(count > 1 ? i - 1 : i); }
+    }
+}
+
 component Reader inherits Rectangle {
     in property <ReaderState> state;
     in property <bool> reading;
     in property <bool> show-back;
     in property <bool> compact;
     in property <image> nyu;
+    // What the assistant can do for this mailbox; the conversation's size; its summary and the
+    // check of its mail.
+    in property <AssistCan> can;
+    in property <int> count;
+    in property <SummaryView> summary;
+    in property <CheckView> check;
+    in property <SpamView> spam;
+    in property <LabelsView> labels;
+    in property <EventsView> events;
+    out property <bool> menu-open;
     // Room kept free at the bottom (a toast lies there).
     in property <length> reserve-bottom;
     out property <length> body-x: body.absolute-position.x;
@@ -518,6 +587,20 @@ component Reader inherits Rectangle {
     out property <length> body-width: body.width;
     out property <length> body-height: body.height;
     callback back();
+    callback assist-action(int);
+    callback summary-stop();
+    callback summary-again();
+    callback summary-close();
+    callback check-again();
+    callback check-close();
+    callback label-toggled(int, bool);
+    callback labels-apply();
+    callback label-create(int);
+    callback event-add(int);
+
+    // How tall the assistant's cards may get before they scroll (from the window's height).
+    in property <length> cards-cap: 320px;
+    property <bool> assist: can.summarize || can.spam || can.labels || can.events;
     callback action(string);
 
     // Inside the mail card (AppWindow): no frame of its own.
@@ -551,6 +634,13 @@ component Reader inherits Rectangle {
                 }
                 Rectangle {
                     horizontal-stretch: 1;
+                }
+                if assist && reading: AssistButton {
+                    y: (parent.height - self.height) / 2;
+                    count: count;
+                    can: can;
+                    action(i) => { root.assist-action(i); }
+                    open-changed(open) => { root.menu-open = open; }
                 }
                 IconButton {
                     y: (parent.height - self.height) / 2;
@@ -667,6 +757,39 @@ component Reader inherits Rectangle {
                 height: 1px;
                 background: Tokens.hairline;
             }
+            // The assistant's cards scroll on their own, so the mail keeps most of the pane.
+            if (summary.shown || check.shown) && reading: Flickable {
+                height: min(cards.preferred-height, root.cards-cap);
+                content-height: cards.preferred-height;
+                cards := VerticalLayout {
+                    spacing: Tokens.space-2;
+                    if summary.shown: SummaryCard {
+                        summary: summary;
+                        narrow: show-back;
+                        stop => { root.summary-stop(); }
+                        again => { root.summary-again(); }
+                        close => { root.summary-close(); }
+                    }
+                    if check.shown: CheckCard {
+                        check: check;
+                        spam: spam;
+                        labels: labels;
+                        events: events;
+                        narrow: show-back;
+                        in-junk: state.in-junk;
+                        again => { root.check-again(); }
+                        close => { root.check-close(); }
+                        spam-report(spam) => {
+                            root.check-close();
+                            root.action(spam ? "spam" : "notspam");
+                        }
+                        label-toggled(i, on) => { root.label-toggled(i, on); }
+                        labels-apply => { root.labels-apply(); }
+                        label-create(i) => { root.label-create(i); }
+                        event-add(i) => { root.event-add(i); }
+                    }
+                }
+            }
             // Placeholder the web view is laid over.
             body := Rectangle {
                 vertical-stretch: 1;
@@ -706,6 +829,8 @@ component Placeholder inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
+    // The taskbar, Alt+Tab and the title bar show UwUMail's icon (the Tauri app's).
+    icon: @image-url("../../desktop/src-tauri/icons/128x128.png");
     in property <[SidebarRow]> sidebar;
     in property <[ThreadRow]> threads;
     in-out property <int> current-folder;
@@ -730,6 +855,22 @@ export component AppWindow inherits Window {
     in property <int> forced-form: -1;
     // Set while something lies over the window (a dialog, a sheet): the web view hides.
     in-out property <bool> covered;
+    // The assistant (assist.rs): whether it can summarize the open mail, its summary, the
+    // consent question and the assistant's page.
+    in property <AssistCan> assist-can;
+    in property <int> thread-count;
+    in property <SummaryView> summary;
+    in property <CheckView> check;
+    in property <SpamView> spam-card;
+    in property <LabelsView> labels-card;
+    in property <EventsView> events-card;
+    in property <ConsentView> consent;
+    in property <[AssistScopeView]> assist-scopes;
+    in property <string> assist-usage;
+    in property <bool> assist-loaded;
+    // The form to add or change a provider on the assistant's page, and a change under way.
+    in property <ProviderEditorView> provider-editor;
+    in property <bool> providers-busy;
     in-out property <int> section: 0;
 
     // The toast: its text, an action ("Rückgängig") and whether it is an error.
@@ -758,7 +899,7 @@ export component AppWindow inherits Window {
     out property <length> body-y: reader.body-y;
     out property <length> body-width: reader.body-width;
     out property <length> body-height: reader.body-height;
-    out property <bool> reading: section == 0 && has-mail && !drawer-open && !covered;
+    out property <bool> reading: section == 0 && has-mail && !drawer-open && !covered && !reader.menu-open && !consent-dialog.is-open;
 
     callback folder-activated(int);
     callback thread-activated(int);
@@ -766,6 +907,39 @@ export component AppWindow inherits Window {
     callback more-threads();
     callback all-threads();
     callback section-changed(int);
+    callback assist-action(int);
+    callback summary-stop();
+    callback summary-again();
+    callback summary-close();
+    callback check-again();
+    callback check-close();
+    callback label-toggled(int, bool);
+    callback labels-apply();
+    callback label-create(int);
+    callback event-add(int);
+    callback consent-answered(bool);
+    // The assistant's page opened: read who answers and the usage again.
+    callback assist-page();
+    callback provider-add(int);
+    callback provider-edit(int, int);
+    callback provider-delete(int, int);
+    callback provider-test(int, int);
+    callback offer-add(int, int, int);
+    callback provider-kind(int, string);
+    callback provider-save(string, string, string, string, string, bool);
+    callback provider-cancel();
+    callback provider-key-link();
+
+    changed section => {
+        if (section == 3) {
+            assist-page();
+        }
+    }
+
+    // Asks before mail first goes to a provider (assist.rs sets `consent` first).
+    public function ask-consent() {
+        consent-dialog.show();
+    }
     // Rows ticked with the mouse or Shift+arrows.
     callback thread-picked(int, bool, bool);
     callback thread-toggled(int);
@@ -869,6 +1043,7 @@ export component AppWindow inherits Window {
                             rows: sidebar;
                             current <=> current-folder;
                             activated(i) => { folder-activated(i); }
+                            scheduled => { root.show-scheduled(); }
                         }
                         // List and reader share one card (as in Tauri): surface, hairline, 16 px.
                         Rectangle {
@@ -924,6 +1099,24 @@ export component AppWindow inherits Window {
                                     // About 520 px of reader (from the window, not its own width: that would loop through the layout).
                                     compact: phone || root.width < (form == Form.desktop ? 1290px : 970px);
                                     nyu: nyu-idle;
+                                    can: assist-can;
+                                    cards-cap: root.height * 0.45;
+                                    count: thread-count;
+                                    summary: root.summary;
+                                    check: root.check;
+                                    spam: spam-card;
+                                    labels: labels-card;
+                                    events: events-card;
+                                    assist-action(i) => { root.assist-action(i); }
+                                    summary-stop => { root.summary-stop(); }
+                                    summary-again => { root.summary-again(); }
+                                    summary-close => { root.summary-close(); }
+                                    check-again => { root.check-again(); }
+                                    check-close => { root.check-close(); }
+                                    label-toggled(i, on) => { root.label-toggled(i, on); }
+                                    labels-apply => { root.labels-apply(); }
+                                    label-create(i) => { root.label-create(i); }
+                                    event-add(i) => { root.event-add(i); }
                                     reserve-bottom: toast-text != "" ? 64px : 0;
                                     action(name) => { root.action(name); }
                                     back => {
@@ -969,15 +1162,26 @@ export component AppWindow inherits Window {
                         title: "Kontakte";
                         body: "Dein Adressbuch kommt in Phase 4 hierher.";
                     }
-                    if section == 3: Placeholder {
+                    if section == 3: AssistPage {
                         x: phone ? Tokens.space-2 : 0;
                         y: Tokens.space-2;
                         width: parent.width - Tokens.space-2 - self.x;
                         height: parent.height - 2 * Tokens.space-2;
                         nyu: nyu;
-                        icon: Icons.ai;
-                        title: "Assistent";
-                        body: "Der Assistent kommt in Phase 6 hierher.";
+                        scopes: assist-scopes;
+                        usage: assist-usage;
+                        loaded: assist-loaded;
+                        editor: provider-editor;
+                        busy: providers-busy;
+                        provider-add(scope) => { root.provider-add(scope); }
+                        provider-edit(scope, i) => { root.provider-edit(scope, i); }
+                        provider-delete(scope, i) => { root.provider-delete(scope, i); }
+                        provider-test(scope, i) => { root.provider-test(scope, i); }
+                        offer-add(scope, i, model) => { root.offer-add(scope, i, model); }
+                        kind-picked(i, name) => { root.provider-kind(i, name); }
+                        provider-save(a, b, c, d, e, f) => { root.provider-save(a, b, c, d, e, f); }
+                        provider-cancel => { root.provider-cancel(); }
+                        key-link => { root.provider-key-link(); }
                     }
                     if section == 4: Placeholder {
                         x: phone ? Tokens.space-2 : 0;
@@ -1051,6 +1255,10 @@ export component AppWindow inherits Window {
                     current <=> current-folder;
                     activated(i) => { folder-activated(i); }
                     chosen => { root.close-drawer(); }
+                    scheduled => {
+                        root.close-drawer();
+                        root.show-scheduled();
+                    }
                 }
             }
         }
@@ -1188,6 +1396,21 @@ export component AppWindow inherits Window {
         }
     }
 
+    scheduled := Dialog {
+        width: root.width;
+        height: root.height;
+        title: "Eingeplant";
+        phone: phone;
+        cancelled => { root.covered = false; }
+        ScheduledList { }
+    }
+
+    public function show-scheduled() {
+        covered = true;
+        Scheduled.opened();
+        scheduled.show();
+    }
+
     public function show-choice() {
         covered = true;
         choice.show();
@@ -1214,6 +1437,17 @@ export component AppWindow inherits Window {
 
     public function focus-list() {
         messages.focus-list();
+    }
+
+    consent-dialog := ConsentDialog {
+        width: root.width;
+        height: root.height;
+        phone: root.phone;
+        consent: root.consent;
+        answered(allow) => {
+            root.consent-answered(allow);
+            messages.focus();
+        }
     }
 
     function open-drawer() {

@@ -13,8 +13,12 @@
 //! the calendar, `UWUMAIL_CALENDAR_VIEW=1` there in the week, `UWUMAIL_CALENDAR_OPEN=<title|neu>`
 //! opens the editor; `UWUMAIL_NATIVE_DATA=<the app's data folder>`: calendars from the accounts,
 //! see `engine`), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
-//! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second and quits. Theme,
-//! motion and form factor: see `look`.
+//! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second (`UWUMAIL_SHOT_WAIT` ms)
+//! and quits. Theme, motion and form factor: see `look`.
+//!
+//! The assistant (`assist`) runs on `uwumail_core::Engine` over the same database file. The demo
+//! brings a made-up model on 127.0.0.1 along (`demo::model_server`), so summaries work without a
+//! provider; `UWUMAIL_DEMO_AI=0` leaves it out, `UWUMAIL_DEMO_AI_URL` uses a real one instead.
 //!
 //! Desktop and iOS start through `main.rs`; Android loads the library and calls `android_main`.
 
@@ -31,6 +35,7 @@ fn android_main(app: slint::android::AndroidApp) {
     }
 }
 
+mod assist;
 mod body;
 mod calendar;
 mod demo;
@@ -43,6 +48,11 @@ pub mod invitation;
 pub mod look;
 pub mod mail;
 pub mod reader;
+mod scheduled;
+pub mod templates;
+/// Windows: tray, one instance, `mailto:`, `--autostart`, toasts and updates.
+#[cfg(windows)]
+pub mod winshell;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -60,6 +70,7 @@ use mail::{DayGroup, Done, Entry, Listing, Mailbox, Undo};
 use uwumail_core::model::{FolderRole, MailboxView, ThreadSummary, UnifiedRole};
 use uwumail_core::search_query::{SEARCH_OPERATORS, with_search_term};
 use uwumail_core::store::Store;
+use uwumail_core::{Engine, EngineOptions};
 
 slint::include_modules!();
 
@@ -100,6 +111,9 @@ struct App {
     g_at: Option<Instant>,
     label_names: HashMap<String, String>,
     refreshed: chrono::DateTime<Local>,
+    /// The assistant, when the store is an engine's database, and the conversation it has open.
+    assist: Option<assist::Assist>,
+    assisted: Option<String>,
     /// The engine, when the mail is on servers (`UWUMAIL_NATIVE_DATA`).
     online: Option<Arc<engine::Online>>,
 }
@@ -107,8 +121,22 @@ struct App {
 /// Starts the app and runs it until its window closes (on a phone: for as long as the app lives).
 pub fn run() -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
+    // Another UwUMail took this start's arguments, or a waiting update's setup takes over.
+    #[cfg(windows)]
+    let Some(start) = winshell::before_start() else { return Ok(()) };
     let online = engine::Online::from_env()?;
-    let (dir, store) = open_store(online.as_deref())?;
+    let (dir, store, data_dir) = open_store(online.as_deref())?;
+    // The assistant's engine: the online one, or one of its own over the demo's database, on a
+    // runtime that lives as long as the window.
+    let runtime = match &online {
+        Some(_) => None,
+        None => Some(tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?),
+    };
+    let engine = match (&online, &runtime, &data_dir) {
+        (Some(online), _, _) => Some((online.engine.clone(), online.handle())),
+        (None, Some(runtime), Some(dir)) => Some((open_engine(runtime, dir)?, runtime.handle().clone())),
+        _ => None,
+    };
     let ui = AppWindow::new()?;
     let look = Look::from_env();
     apply_look(&ui, &look);
@@ -117,6 +145,15 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         ui.set_nyu_idle(nyu_pose(&dir, "brief"));
     }
 
+    let assist = engine.map(|(engine, handle)| {
+        let names = store.accounts().unwrap_or_default().into_iter().map(|a| (a.id, a.name)).collect();
+        let assist = assist::Assist::new(engine, handle, &ui, names);
+        assist.connect(&ui);
+        assist
+    });
+    if assist.is_none() {
+        body::log("no assistant: the store is not an engine's uwumail.db");
+    }
     let mut mailbox = match online {
         // Online, attachments come from the engine (`Ctx::attachment`).
         Some(_) => Mailbox::new(store, dir.path(), Box::new(|_| None)),
@@ -145,6 +182,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         g_at: None,
         label_names: HashMap::new(),
         refreshed: Local::now(),
+        assist,
+        assisted: None,
         online: online.clone(),
     }));
     show_sidebar(&ui, &mut app.borrow_mut());
@@ -170,6 +209,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     });
     if let Some(online) = &online {
         follow_engine(&ctx, online.engine.subscribe());
+        scheduled::attach(&ui, online.clone());
     }
 
     // Snoozed mail comes back when it is due; the list and the counts follow the store.
@@ -207,9 +247,34 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             let _ = slint::quit_event_loop();
         });
     }
+    #[cfg(windows)]
+    {
+        let _shell = winshell::attach(&ui, online.clone(), shell_hooks(&ctx));
+        if let Some(draft) = start.mailto {
+            ctx.mailto(draft);
+        }
+        // Started with Windows: only the tray icon, until someone asks for the window.
+        if !start.autostart {
+            ui.show()?;
+        }
+        // Runs on while the window is hidden in the tray, until "Quit UwUMail".
+        slint::run_event_loop_until_quit()?;
+    }
+    #[cfg(not(windows))]
     ui.run()?;
     drop(ticker);
     Ok(())
+}
+
+/// What the tray, a second start and the updater ask of the window (Windows).
+#[cfg(windows)]
+fn shell_hooks(ctx: &Ctx) -> winshell::Hooks {
+    let (sync, say, mailto) = (ctx.clone(), ctx.clone(), ctx.clone());
+    winshell::Hooks {
+        sync: Box::new(move || sync.refresh(true)),
+        say: Box::new(move |text| say.show_toast(text, "", false)),
+        mailto: Box::new(move |draft| mailto.mailto(draft)),
+    }
 }
 
 /// What the window's callbacks share.
@@ -502,6 +567,8 @@ impl Ctx {
                     Some(app.mailbox.set_flagged(&threads, !all))
                 }
                 "spam" => Some(app.mailbox.mark_spam(&threads, !in_junk)),
+                // "Kein Spam" on the spam check's card: back to the inbox, or the filter learns it.
+                "notspam" => Some(app.mailbox.mark_spam(&threads, false)),
                 "move" | "label" | "snooze" | "more" => None,
                 _ => return,
             }
@@ -698,6 +765,15 @@ impl Ctx {
             }
             Err(err) => self.show_toast(&err.message, "", true),
         }
+    }
+
+    /// A clicked `mailto:` link (Windows). The composer takes it over once it is part of the app;
+    /// until then the window says whom the new mail would be for.
+    #[cfg(windows)]
+    fn mailto(&self, draft: uwumail_core::mailto::MailtoDraft) {
+        let to: Vec<&str> = draft.to.iter().map(|address| address.email.as_str()).collect();
+        let text = if to.is_empty() { "Neue Mail".to_string() } else { format!("Neue Mail an {}", to.join(", ")) };
+        self.show_toast(&text, "", false);
     }
 
     fn show_toast(&self, text: &str, action: &str, error: bool) {
@@ -1117,6 +1193,7 @@ fn show_list(ui: &AppWindow, app: &mut App) {
     ui.set_threads(ModelRc::from(app.rows.clone()));
     ui.set_current_thread(-1);
     app.open = None;
+    close_assist(ui, app);
     show_checks(ui, app);
     show_status(ui, app);
 }
@@ -1135,6 +1212,7 @@ fn reload(ui: &AppWindow, app: &mut App) {
     ui.set_current_thread(index.map_or(-1, |i| i as i32));
     if index.is_none() {
         app.open = None;
+        close_assist(ui, app);
     }
     show_counts(ui, app);
     show_checks(ui, app);
@@ -1226,6 +1304,28 @@ fn show_reader(ui: &AppWindow, app: &mut App, body: &body::Body) {
     app.link_texts = page.link_texts;
     body.show(ui, &page.html, allowed);
     show_invitation(ui, app, &detail.messages);
+    // Only a conversation newly opened resets the assistant: a reload keeps its summary running.
+    if let Some(assist) = &app.assist
+        && app.assisted.as_deref() != Some(summary.id.as_str())
+    {
+        let own = detail
+            .messages
+            .last()
+            .and_then(|m| app.mailbox.store.account(&m.account_id).ok())
+            .map(|a| a.email.to_lowercase())
+            .unwrap_or_default();
+        assist.open(ui, open_thread(&summary.id, &own, &detail.messages));
+        app.assisted = Some(summary.id.clone());
+    }
+}
+
+/// The reader closed: the assistant forgets the conversation (its answers stay for later).
+fn close_assist(ui: &AppWindow, app: &mut App) {
+    if app.assisted.take().is_some()
+        && let Some(assist) = &app.assist
+    {
+        assist.close_thread(ui);
+    }
 }
 
 /// The invitation card of the open conversation: asked of the engine once per mail, shown when
@@ -1341,37 +1441,105 @@ fn follow_engine(ctx: &Ctx, mut events: tokio::sync::broadcast::Receiver<uwumail
     }
 }
 
-/// The engine's database, the demo store, or a migrated copy of a real one in a temporary folder.
-fn open_store(online: Option<&engine::Online>) -> Result<(tempfile::TempDir, Store), Box<dyn Error>> {
+/// The file name the engine keeps its database under in its data folder.
+const ENGINE_DB: &str = "uwumail.db";
+
+/// The engine's database, the demo store, or a migrated copy of a real one in a temporary folder,
+/// and the folder an engine of the assistant's own can open it in (`None` online, or for a
+/// `UWUMAIL_DEMO_DB` file not named `uwumail.db`).
+fn open_store(
+    online: Option<&engine::Online>,
+) -> Result<(tempfile::TempDir, Store, Option<std::path::PathBuf>), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
     if let Some(online) = online {
-        return Ok((dir, Store::open(&online.database())?));
+        return Ok((dir, Store::open(&online.database())?, None));
     }
-    let store = match std::env::var_os("UWUMAIL_NATIVE_STORE") {
+    let own = dir.path().to_path_buf();
+    let (store, data_dir) = match std::env::var_os("UWUMAIL_NATIVE_STORE") {
         Some(path) => {
-            let copy = dir.path().join("store.db");
+            let copy = own.join(ENGINE_DB);
             std::fs::copy(&path, &copy)?;
-            Store::open(&copy)?
+            (Store::open(&copy)?, Some(own))
         }
         None => {
             // UWUMAIL_DEMO_DB keeps the demo store in a file, e.g. to give the Tauri app the same mail.
-            let store = match std::env::var_os("UWUMAIL_DEMO_DB") {
-                Some(path) => Store::open(Path::new(&path))?,
-                None => Store::open_in_memory()?,
+            let (store, data_dir) = match std::env::var_os("UWUMAIL_DEMO_DB") {
+                Some(path) => {
+                    let path = Path::new(&path);
+                    let engine = path.file_name().is_some_and(|name| name == ENGINE_DB);
+                    (Store::open(path)?, engine.then(|| path.parent().unwrap_or(Path::new(".")).to_path_buf()))
+                }
+                None => (Store::open(&own.join(ENGINE_DB))?, Some(own)),
             };
-            if !store.accounts()?.is_empty() {
-                return Ok((dir, store));
+            if store.accounts()?.is_empty() {
+                let count = std::env::var("UWUMAIL_DEMO_COUNT").ok().and_then(|n| n.parse().ok()).unwrap_or(5000);
+                demo::seed(&store, count, uwumail_core::mime::now())?;
             }
-            let count = std::env::var("UWUMAIL_DEMO_COUNT").ok().and_then(|n| n.parse().ok()).unwrap_or(5000);
-            demo::seed(&store, count, uwumail_core::mime::now())?;
-            store
+            (store, data_dir)
         }
     };
-    Ok((dir, store))
+    Ok((dir, store, data_dir))
+}
+
+/// The engine over the same database. Keys live in memory only: the native app has no keychain
+/// yet, so providers with a key are set up again per start (Phase 4 brings the settings).
+fn open_engine(runtime: &tokio::runtime::Runtime, data_dir: &Path) -> Result<Engine, Box<dyn Error>> {
+    let _inside = runtime.enter();
+    let engine = Engine::new(EngineOptions {
+        data_dir: data_dir.to_path_buf(),
+        secrets: Arc::new(uwumail_core::secrets::MemorySecrets::default()),
+        open_url: Arc::new(|_| {}),
+        recognizer: None,
+    })?;
+    let demo = std::env::var_os("UWUMAIL_NATIVE_STORE").is_none()
+        && std::env::var("UWUMAIL_DEMO_AI").map_or(true, |value| value != "0");
+    if demo && let Err(err) = runtime.block_on(demo_model(&engine)) {
+        body::log(&format!("no demo model: {err}"));
+    }
+    Ok(engine)
+}
+
+/// The demo's model on this computer, set up as this device's provider (its port changes per start).
+async fn demo_model(engine: &Engine) -> Result<(), Box<dyn Error>> {
+    const NAME: &str = "Demo-Modell";
+    // UWUMAIL_DEMO_AI_URL points it at a real model instead, e.g. Ollama on http://127.0.0.1:11434
+    // (its model then comes from UWUMAIL_DEMO_AI_MODEL).
+    let base_url = match std::env::var("UWUMAIL_DEMO_AI_URL") {
+        Ok(url) => url,
+        Err(_) => format!("http://127.0.0.1:{}/v1", demo::model_server().await?),
+    };
+    let model = std::env::var("UWUMAIL_DEMO_AI_MODEL").unwrap_or_else(|_| "demo".into());
+    let providers = engine.assist_providers("device").await?;
+    let existing = providers.as_array().into_iter().flatten().find(|p| p["name"] == NAME);
+    match existing.and_then(|p| p["id"].as_str()) {
+        Some(id) => {
+            let patch = serde_json::json!({ "baseUrl": base_url, "model": model });
+            engine.assist_update_provider("device", id, patch).await?
+        }
+        None => {
+            let input = serde_json::json!({ "name": NAME, "kind": "ollama", "baseUrl": base_url, "model": model });
+            engine.assist_create_provider("device", input).await?;
+        }
+    }
+    Ok(())
+}
+
+/// The conversation as the assistant needs it: "Summarize" alone means its newest mail that came
+/// in (not one of the account's own), or else its newest mail at all; drafts are left out.
+fn open_thread(thread_id: &str, own: &str, messages: &[uwumail_core::model::Message]) -> assist::OpenThread {
+    let sent: Vec<_> = messages.iter().filter(|m| !m.flags.draft).collect();
+    let received = sent.iter().rev().find(|m| m.from.email.to_lowercase() != own);
+    let mail = received.or(sent.last()).map(|m| m.id.clone()).unwrap_or_default();
+    assist::OpenThread {
+        thread_id: thread_id.to_string(),
+        account_id: messages.first().map(|m| m.account_id.clone()).unwrap_or_default(),
+        mail_id: mail,
+        count: sent.len(),
+    }
 }
 
 /// Opens a web address or a file with what the system has for it.
-fn open_externally(target: &str) -> Result<(), String> {
+pub(crate) fn open_externally(target: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
         use windows_sys::Win32::UI::Shell::ShellExecuteW;
@@ -1451,6 +1619,68 @@ fn initials(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The engine summarizes a demo mail with the demo model, streamed piece by piece, and the
+    /// demo mailbox's features say it can.
+    #[test]
+    fn the_demo_model_summarizes_through_the_engine() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join(ENGINE_DB)).unwrap();
+        demo::seed(&store, 3, uwumail_core::mime::now()).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
+        let engine = open_engine(&runtime, dir.path()).unwrap();
+        let view = mail::sidebar(&store).unwrap().into_iter().find(|e| e.label == "Posteingang").unwrap().view.unwrap();
+        let MailboxView::Folder { account_id, .. } = &view else { panic!("{view:?}") };
+        let account_id = account_id.clone();
+        let features = runtime.block_on(engine.assist_features(&account_id)).unwrap().unwrap();
+        assert_eq!(features["summarize"], true);
+
+        let mut listing = Listing::new(view, None);
+        listing.load_page(&store).unwrap();
+        let thread = listing.threads.iter().find(|t| t.message_count == 1).unwrap().id.clone();
+        let detail = store.get_thread(&thread, false).unwrap();
+        let open = open_thread(&thread, "mini@example.com", &detail.messages);
+        assert_eq!((open.count, open.mail_id.as_str()), (1, detail.messages[0].id.as_str()));
+
+        let pieces = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink: uwumail_core::assist::StreamSink = {
+            let pieces = pieces.clone();
+            Arc::new(move |event| {
+                if let uwumail_core::assist::StreamEvent::Delta { text } = event {
+                    pieces.lock().unwrap().push(text);
+                }
+            })
+        };
+        let request = serde_json::json!({ "threadId": thread, "language": "de" });
+        let answer = runtime.block_on(engine.assist_summarize(request, Some("t"), Some(sink))).unwrap();
+        assert_eq!(answer["summary"], demo::DEMO_SUMMARY);
+        assert_eq!(answer["providerName"], "Demo-Modell");
+        let pieces = pieces.lock().unwrap();
+        assert!(pieces.len() > 10, "streamed in pieces: {pieces:?}");
+        assert_eq!(pieces.concat(), demo::DEMO_SUMMARY);
+        // On 127.0.0.1: no consent was asked for, and the request counts in the usage.
+        let usage = runtime.block_on(engine.assist_usage("device", Some(30), None)).unwrap();
+        assert_eq!(usage["days"][0]["requests"], 1);
+        // A second start finds the demo provider and points it at the new port instead of adding one.
+        runtime.block_on(demo_model(&engine)).unwrap();
+        let providers = runtime.block_on(engine.assist_providers("device")).unwrap();
+        assert_eq!(providers.as_array().unwrap().len(), 1);
+
+        // The checks of a mail: a new label proposed, made and then found fitting; the coffee as a
+        // date, with the words it rests on.
+        let mail = detail.messages[0].id.clone();
+        let labels = runtime.block_on(engine.assist_suggest_labels(&mail, Some("de"), Some(true))).unwrap();
+        assert_eq!(labels["newLabels"][0]["name"], demo::DEMO_LABEL, "{labels}");
+        let input = serde_json::json!({ "name": demo::DEMO_LABEL, "description": "Treffen", "color": "#7c3aed" });
+        runtime.block_on(engine.assist_create_label("device", input, Some("de"))).unwrap();
+        let labels = runtime.block_on(engine.assist_suggest_labels(&mail, Some("de"), Some(true))).unwrap();
+        let fits: Vec<_> = labels["verdicts"].as_array().unwrap().iter().filter(|v| v["fits"] == true).collect();
+        assert_eq!(fits.len(), 1, "{labels}");
+        assert_eq!(fits[0]["name"], demo::DEMO_LABEL);
+        let events = runtime.block_on(engine.assist_extract_events(&mail, false)).unwrap();
+        assert_eq!(events["events"][0]["title"], "Kaffee im Café Lindenblatt", "{events}");
+        assert_eq!(events["events"][0]["start"], "2027-01-15T15:00:00");
+    }
 
     #[test]
     fn initials_of_names() {
