@@ -9251,6 +9251,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "uwu-slint"
+version = "2.5.0"
+source = "git+https://github.com/MinifyX/UwUSuite-Design?tag=v2.5.0#e1ef5bff8b623ef7d4856db110ec16579e7216d5"
+
+[[package]]
 name = "uwumail-android"
 version = "0.13.0-beta.9"
 dependencies = [
@@ -9394,6 +9399,7 @@ dependencies = [
  "tokio",
  "tray-icon",
  "uuid",
+ "uwu-slint",
  "uwumail-core",
  "windows 0.61.3",
  "windows-sys 0.61.2",

@@ -23,6 +23,8 @@ pub struct Online {
     pub engine: Engine,
     runtime: tokio::runtime::Runtime,
     dir: tempfile::TempDir,
+    /// The app's data folder (`UWUMAIL_NATIVE_DATA`).
+    source: PathBuf,
 }
 
 /// A JMAP mailbox to add, from `UWUMAIL_NATIVE_JMAP`, `_USER` and `_PASSWORD`.
@@ -83,12 +85,18 @@ impl Online {
             let _inside = runtime.enter();
             engine.start()?;
         }
-        Ok(Self { engine, runtime, dir })
+        Ok(Self { engine, runtime, dir, source: source.to_path_buf() })
     }
 
     /// The database the engine syncs into, for the page to read.
     pub fn database(&self) -> PathBuf {
         self.dir.path().join("uwumail.db")
+    }
+
+    /// Where the wake-ups of snoozed mail are kept: in the data folder itself, not the copy, so
+    /// they outlast a restart.
+    pub fn wakeups(&self) -> PathBuf {
+        self.source.join(crate::wakeups::FILE)
     }
 
     /// Starts `work` on the engine's runtime; the handle can be awaited from Slint's event loop
