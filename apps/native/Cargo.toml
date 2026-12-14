@@ -16,6 +16,8 @@ crate-type = ["rlib", "cdylib"]
 slint = { version = "1.19", default-features = false, features = ["std", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "image-default-formats"] }
 chrono.workspace = true
 percent-encoding.workspace = true
+# The wake-ups of snoozed mail (src/wakeups.rs).
+serde.workspace = true
 # The device's time zone for new events (src/engine.rs, the assistant's dates).
 iana-time-zone = "0.1"
 serde_json.workspace = true
@@ -82,5 +84,4 @@ slint-build = "1.19"
 # The Stalwart test (tests/integration/stalwart.rs) looks at the server itself.
 [dev-dependencies]
 reqwest.workspace = true
-serde_json.workspace = true
 uuid.workspace = true
