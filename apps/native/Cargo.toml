@@ -14,7 +14,13 @@ crate-type = ["rlib", "cdylib"]
 
 [dependencies]
 slint = { version = "1.19", default-features = false, features = ["std", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "image-default-formats"] }
+chrono.workspace = true
+percent-encoding.workspace = true
+# The device's time zone for new events (see src/engine.rs).
+iana-time-zone = "0.1"
 tempfile.workspace = true
+# The engine's runtime (src/engine.rs).
+tokio.workspace = true
 uwumail-core.workspace = true
 
 # The mail body: the system web view as a child window over the reader pane. `image` writes the
@@ -26,7 +32,7 @@ wry = "0.57"
 # The title bar in the app's theme, the system's high contrast and animation settings.
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 # winit everywhere but on Android, which has its own backend (android-activity).
 [target.'cfg(not(target_os = "android"))'.dependencies]

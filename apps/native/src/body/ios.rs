@@ -130,6 +130,14 @@ impl View {
 
 pub fn pump() {}
 
+/// No remote pictures here yet: the web view has no `uwuimg:` handler (they stay blocked).
+pub const PICTURE_BASE: Option<&str> = None;
+
+/// Links clicked in the page since the last call; the page's links don't reach the app here yet.
+pub fn take_links() -> Vec<String> {
+    Vec::new()
+}
+
 pub fn log(text: &str) {
     eprintln!("uwumail-native: {text}");
 }

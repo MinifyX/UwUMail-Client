@@ -1,21 +1,27 @@
 // UwUMail, native: the app shell (navigation between Mail, Kalender, Kontakte, Assistent and
 // Einstellungen) and the mail page in UwUSuite Design 2.1. Three panes on the desktop (folders,
 // messages, reader), two on a tablet (the folders in a drawer), one below 700 px with a way back.
-// The mail body itself is not drawn here: a system web view sits over `body` (see body.rs).
+// The mail body itself is not drawn here: a system web view sits over `body` (see body.rs), so
+// everything that floats over the reader (dialogs, sheets) sets `covered` and hides it meanwhile.
 
 import { Palette } from "std-widgets.slint";
 import {
     Tokens, Type, Motion, Ease, Metrics, Icons, Form, NavItem, NavBar, ListView, ListRow, IconButton,
-    EmptyState,
+    EmptyState, TextField, Button, ButtonKind, ButtonSize, Dialog, DialogSize, MenuEntry, MenuList, Toast,
+    ToastTone, Tag, TagTone, Icon, Spinner,
 } from "components/index.slint";
 import "../fonts/UwUSans.ttf";
 
 export struct SidebarRow {
-    // An account's heading, or one of its folders.
+    // An account's heading, or one of its places (a folder, all inboxes, a label).
     heading: bool,
     label: string,
     unread: int,
+    // An account's colour (heading) or a label's (its icon).
     dot: color,
+    // Icon in lib.rs: inbox, unread, flagged, drafts, sent, archive, junk, trash, folder, snoozed, label.
+    icon: int,
+    depth: int,
 }
 
 export struct ThreadRow {
@@ -29,9 +35,40 @@ export struct ThreadRow {
     unread: bool,
     flagged: bool,
     attachment: bool,
+    // Ticked for an action on several.
+    checked: bool,
+    // The day group ("Heute", "Gestern", "Diese Woche", "Älter"), and whether the row starts it.
+    day: string,
+    first-of-day: bool,
+    labels: string,
+    // Messages in the conversation.
+    count: int,
 }
 
-// Mailboxes and folders, as a list with account headings.
+// What the reader shows above the body of the open conversation.
+export struct ReaderState {
+    subject: string,
+    labels: string,
+    count: int,
+    flagged: bool,
+    unread: bool,
+    in-trash: bool,
+    in-junk: bool,
+    // The phishing warning, empty when nothing looks wrong.
+    warning: string,
+    // Remote pictures wait for the reader's word.
+    pictures-blocked: bool,
+}
+
+global Places {
+    pure public function icon(kind: int) -> image {
+        return kind == 0 ? Icons.inbox : kind == 1 ? Icons.mail : kind == 2 ? Icons.flag : kind == 3 ? Icons.drafts
+            : kind == 4 ? Icons.sent : kind == 5 ? Icons.archive : kind == 6 ? Icons.spam : kind == 7 ? Icons.delete
+            : kind == 9 ? Icons.snooze : kind == 10 ? Icons.label : Icons.folder;
+    }
+}
+
+// Mailboxes, their folders and the labels, as a list with account headings.
 component Folders inherits Rectangle {
     in property <[SidebarRow]> rows;
     in-out property <int> current;
@@ -61,7 +98,8 @@ component Folders inherits Rectangle {
                 title: row.label;
                 count: row.unread;
                 dot: row.dot;
-                icon: Icons.inbox;
+                depth: row.depth;
+                icon: Places.icon(row.icon);
                 selected: i == root.current;
                 ring: list.keyboard-focus;
                 clicked => {
@@ -76,13 +114,32 @@ component Folders inherits Rectangle {
 component MessageList inherits Rectangle {
     in property <[ThreadRow]> rows;
     in property <string> folder;
+    in property <string> status;
+    in property <bool> busy;
     in property <bool> show-menu;
+    in property <bool> phone;
     in property <image> nyu;
+    in property <int> checked-count;
+    in property <bool> searching;
+    in-out property <string> search-text;
     in-out property <int> current: -1;
     callback activated(int);
     callback menu();
     // The list is close to its last loaded row (see ListView.near-end).
     callback more();
+    // End: load what is left first.
+    callback load-all();
+    callback picked(int, bool, bool);
+    callback toggled(int);
+    callback extended(int, int);
+    callback refresh();
+    callback search(string);
+    callback search-help();
+    callback bulk(string);
+
+    property <bool> search-asked;
+    property <bool> search-open: !phone || searching || search-asked || search-text != "";
+    property <int> top-row: max(0, min(rows.length - 1, floor(-list.content-y / 80px)));
 
     background: Tokens.surface;
     border-radius: Tokens.radius-card;
@@ -92,47 +149,163 @@ component MessageList inherits Rectangle {
     forward-focus: list;
 
     VerticalLayout {
-        // The list's own bar: the folder, and the drawer below the desktop.
-        HorizontalLayout {
-            padding: Tokens.space-2;
-            padding-left: show-menu ? Tokens.space-2 : Tokens.space-4;
-            spacing: Tokens.space-2;
-            min-height: 52px;
-            if show-menu: IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.menu;
-                label: "Ordner";
-                clicked => { root.menu(); }
+        // The list's own bar: the folder, and the drawer below the desktop. While mail is ticked,
+        // what can be done with it.
+        Rectangle {
+            height: 52px;
+            if checked-count == 0: HorizontalLayout {
+                padding: Tokens.space-2;
+                padding-left: show-menu ? Tokens.space-2 : Tokens.space-4;
+                spacing: Tokens.space-1;
+                if show-menu: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.menu;
+                    label: "Ordner";
+                    clicked => { root.menu(); }
+                }
+                Text {
+                    text: folder;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                    font-size: Type.section;
+                    font-weight: 700;
+                    color: Tokens.ink;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: folder;
+                }
+                if busy: Spinner {
+                    y: (parent.height - self.height) / 2;
+                }
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.refresh;
+                    label: "Aktualisieren";
+                    clicked => { root.refresh(); }
+                }
+                if phone: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.search;
+                    label: "Suchen";
+                    clicked => { root.focus-search(); }
+                }
             }
-            Text {
-                text: folder;
-                vertical-alignment: center;
+            if checked-count > 0: HorizontalLayout {
+                padding: Tokens.space-2;
+                spacing: Tokens.space-1;
+                accessible-role: AccessibleRole.groupbox;
+                accessible-label: "Auswahl";
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.close;
+                    label: "Auswahl aufheben";
+                    clicked => { root.bulk("clear"); }
+                }
+                Text {
+                    text: "\{checked-count} ausgewählt";
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                    font-size: Type.body;
+                    font-weight: 700;
+                    color: Tokens.ink;
+                    accessible-role: AccessibleRole.text;
+                    accessible-live-region: AccessibleLiveness.polite;
+                }
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.archive;
+                    label: "Archivieren";
+                    clicked => { root.bulk("archive"); }
+                }
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.delete;
+                    label: "Löschen";
+                    clicked => { root.bulk("delete"); }
+                }
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.read;
+                    label: "Gelesen";
+                    clicked => { root.bulk("read"); }
+                }
+                if !phone: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.flag;
+                    label: "Markieren";
+                    clicked => { root.bulk("flag"); }
+                }
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.more;
+                    label: "Weitere Aktionen";
+                    clicked => { root.bulk("more"); }
+                }
+            }
+        }
+        HorizontalLayout {
+            visible: search-open;
+            vertical-stretch: 0;
+            max-height: search-open ? 1000px : 0;
+            padding-left: Tokens.space-3;
+            padding-right: Tokens.space-2;
+            padding-bottom: Tokens.space-1;
+            spacing: Tokens.space-1;
+            search-field := TextField {
                 horizontal-stretch: 1;
-                overflow: elide;
-                font-size: Type.section;
-                font-weight: 700;
-                color: Tokens.ink;
-                accessible-role: AccessibleRole.none;
+                placeholder: "Suchen, z. B. from:leni is:unread";
+                text <=> root.search-text;
+                accepted(text) => { root.search(text); }
+                changed has-focus => { if (!self.has-focus) { root.search-asked = false; } }
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
-                icon: Icons.search;
-                label: "Suchen";
+                icon: Icons.help;
+                label: "Suchoperatoren";
+                clicked => { root.search-help(); }
+            }
+        }
+        // Where the list stands: the sync state or the search's hits, and the day at its top.
+        HorizontalLayout {
+            padding-left: Tokens.space-4;
+            padding-right: Tokens.space-4;
+            padding-bottom: Tokens.space-1;
+            spacing: Tokens.space-2;
+            Text {
+                text: rows.length > 0 ? rows[top-row].day : "";
+                font-size: Type.caption;
+                font-weight: 700;
+                color: Tokens.muted;
+                accessible-role: AccessibleRole.none;
+            }
+            Text {
+                text: status;
+                horizontal-stretch: 1;
+                horizontal-alignment: right;
+                overflow: elide;
+                font-size: Type.caption;
+                color: Tokens.muted;
+                accessible-role: AccessibleRole.text;
+                accessible-label: status;
             }
         }
         // A ListView only instantiates the rows in view: 10 000 mails cost as much as 12.
         list := ListView {
-            label: "Nachrichten";
+            vertical-stretch: 1;
+            label: folder;
             count: rows.length;
             row-height: 80px;
             current <=> root.current;
             current-changed(i) => { root.activated(i); }
             activated(i) => { root.activated(i); }
             near-end => { root.more(); }
+            wants-end => { root.load-all(); }
+            extended(from, to) => { root.extended(from, to); }
             for row[i] in rows: ListRow {
                 height: 80px;
                 index: i;
-                title: row.sender;
+                title: row.count > 1 ? "\{row.sender} (\{row.count})" : row.sender;
                 subtitle: row.subject;
                 detail: row.snippet;
                 meta: row.date;
@@ -140,36 +313,100 @@ component MessageList inherits Rectangle {
                 avatar-color: row.color;
                 unread: row.unread;
                 flagged: row.flagged;
-                spoken: "\{row.unread ? "Ungelesen, " : ""}\{row.flagged ? "Markiert, " : ""}\{row.sender}, \{row.subject}, \{row.date}";
+                attachment: row.attachment;
+                labels: row.labels;
+                checked: row.checked;
+                group: row.first-of-day && i > 0 ? row.day : "";
+                spoken: "\{row.first-of-day ? row.day + ". " : ""}\{row.checked ? "Ausgewählt, " : ""}\{row.unread ? "Ungelesen, " : ""}\{row.flagged ? "Markiert, " : ""}\{row.attachment ? "Mit Anhang, " : ""}\{row.sender}, \{row.subject}, \{row.date}";
                 selected: i == root.current;
                 ring: list.keyboard-focus;
-                clicked => { list.clicked-row(i); }
+                picked(ctrl, shift) => {
+                    if (ctrl || shift) {
+                        root.picked(i, ctrl, shift);
+                    } else {
+                        list.clicked-row(i);
+                    }
+                }
+                toggled => { root.toggled(i); }
             }
         }
     }
 
     if rows.length == 0: EmptyState {
-        y: 52px;
-        height: parent.height - 52px;
+        y: search-open ? 140px : 80px;
+        height: parent.height - self.y;
         nyu: nyu;
         compact: true;
-        title: "Hier ist alles erledigt";
-        body: "Du bist auf dem neuesten Stand.";
+        title: search-text != "" ? "Nichts gefunden" : "Hier ist alles erledigt";
+        body: search-text != "" ? "Versuch es mit anderen Wörtern oder Operatoren." : "Du bist auf dem neuesten Stand.";
+    }
+
+    public function focus-search() {
+        search-asked = true;
+        search-field.focus();
+    }
+
+    public function show(i: int) {
+        list.move-to(i);
+    }
+
+    public function focus-list() {
+        list.focus();
+    }
+}
+
+// A note across the reader: a phishing warning or the blocked pictures.
+component Banner inherits Rectangle {
+    in property <string> text;
+    in property <bool> warning;
+    in property <string> action;
+    callback clicked();
+
+    border-radius: Tokens.radius-control;
+    background: warning ? Tokens.warning-tint : Tokens.accent-tint;
+    accessible-role: AccessibleRole.text;
+    accessible-label: text;
+
+    HorizontalLayout {
+        padding: Tokens.space-2;
+        padding-left: Tokens.space-3;
+        spacing: Tokens.space-2;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: warning ? Icons.warning : Icons.image;
+            tint: warning ? Tokens.warning-ink : Tokens.accent-ink;
+        }
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            wrap: word-wrap;
+            font-size: Type.meta;
+            color: warning ? Tokens.warning-ink : Tokens.ink;
+            accessible-role: AccessibleRole.none;
+        }
+        if action != "": Button {
+            text: action;
+            size: ButtonSize.small;
+            clicked => { root.clicked(); }
+        }
     }
 }
 
 component Reader inherits Rectangle {
-    in property <string> subject;
-    in property <string> from;
-    in property <string> date;
+    in property <ReaderState> state;
     in property <bool> reading;
     in property <bool> show-back;
+    in property <bool> compact;
     in property <image> nyu;
+    // Room kept free at the bottom (a toast lies there).
+    in property <length> reserve-bottom;
     out property <length> body-x: body.absolute-position.x;
     out property <length> body-y: body.absolute-position.y;
     out property <length> body-width: body.width;
     out property <length> body-height: body.height;
     callback back();
+    callback action(string);
 
     background: Tokens.surface;
     border-radius: Tokens.radius-card;
@@ -182,10 +419,13 @@ component Reader inherits Rectangle {
     VerticalLayout {
         padding: show-back ? Tokens.space-4 : Tokens.space-6;
         padding-top: Tokens.space-2;
+        padding-bottom: Tokens.space-2 + reserve-bottom;
         spacing: Tokens.space-2;
         HorizontalLayout {
             spacing: Tokens.space-1;
             min-height: 52px;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: "Aktionen";
             if show-back: IconButton {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.back;
@@ -198,36 +438,109 @@ component Reader inherits Rectangle {
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
-                icon: Icons.reply;
-                label: "Antworten";
-                enabled: reading;
-            }
-            IconButton {
-                y: (parent.height - self.height) / 2;
                 icon: Icons.archive;
-                label: "Archivieren";
+                label: "Archivieren (E)";
                 enabled: reading;
+                clicked => { root.action("archive"); }
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.delete;
-                label: "Löschen";
+                label: state.in-trash ? "Endgültig löschen (Entf)" : "Löschen (Entf)";
                 enabled: reading;
+                clicked => { root.action("delete"); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: state.unread ? Icons.read : Icons.mail;
+                label: state.unread ? "Als gelesen markieren" : "Als ungelesen markieren (U)";
+                enabled: reading;
+                clicked => { root.action(state.unread ? "read" : "unread"); }
+            }
+            if !compact: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.flag;
+                label: state.flagged ? "Markierung entfernen (S)" : "Markieren (S)";
+                // Not a toggle of its own: the state comes back from the store.
+                pressed: state.flagged;
+                enabled: reading;
+                clicked => { root.action("flag"); }
+            }
+            if !compact: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.move;
+                label: "Verschieben (V)";
+                enabled: reading;
+                clicked => { root.action("move"); }
+            }
+            if !compact: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.label;
+                label: "Label (L)";
+                enabled: reading;
+                clicked => { root.action("label"); }
+            }
+            if !compact: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.snooze;
+                label: "Später (B)";
+                enabled: reading;
+                clicked => { root.action("snooze"); }
+            }
+            if !compact: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.spam;
+                label: state.in-junk ? "Kein Spam" : "Spam (!)";
+                enabled: reading;
+                clicked => { root.action("spam"); }
+            }
+            if compact: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.more;
+                label: "Weitere Aktionen";
+                enabled: reading;
+                clicked => { root.action("more"); }
             }
         }
         Text {
-            text: subject;
+            text: state.subject;
             wrap: word-wrap;
             font-size: Type.title;
             font-weight: 700;
             color: Tokens.ink;
+            accessible-role: AccessibleRole.text;
+            accessible-label: state.subject;
         }
-        Text {
-            text: from + "  ·  " + date;
-            overflow: elide;
-            font-size: Type.meta;
-            color: Tokens.muted;
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            if state.labels != "": Tag {
+                text: state.labels;
+                tone: TagTone.accent;
+            }
+            if state.flagged: Tag {
+                text: "Markiert";
+                tone: TagTone.warning;
+            }
+            Text {
+                text: state.count == 1 ? "1 Nachricht" : "\{state.count} Nachrichten";
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                font-size: Type.meta;
+                color: Tokens.muted;
+            }
         }
+        if state.warning != "": Banner {
+            text: state.warning;
+            warning: true;
+        }
+        if state.pictures-blocked: Banner {
+            text: "Bilder aus dem Internet sind blockiert, damit niemand erfährt, dass du die Mail geöffnet hast.";
+            action: "Bilder anzeigen";
+            clicked => { root.action("pictures"); }
+        }
+        // Slot for what belongs above the body, such as the invitation card (accept, maybe,
+        // decline) of the calendar module (native/calendar): AppWindow puts it into `reader`.
+        @children
         Rectangle {
             height: 1px;
             background: Tokens.hairline;
@@ -271,18 +584,36 @@ export component AppWindow inherits Window {
     in-out property <int> current-folder;
     in-out property <int> current-thread: -1;
     in property <string> folder-name;
-    in property <string> subject;
-    in property <string> from;
-    in property <string> date;
+    in property <string> sync-status;
+    in property <bool> busy;
+    in property <ReaderState> reader-state;
+    in property <int> checked-count;
+    in property <bool> searching;
+    in-out property <string> search-text;
     in property <image> nyu;
     // Nyu with UwUMail's letter, while nothing is open.
     in property <image> nyu-idle;
     in property <int> unread;
     // UWUMAIL_FORM: -1 follows the width, otherwise Form desktop (0), tablet (1), phone (2).
     in property <int> forced-form: -1;
-    // Set while something native lies over the window (a dialog): the web view hides.
-    in property <bool> covered;
+    // Set while something lies over the window (a dialog, a sheet): the web view hides.
+    in-out property <bool> covered;
     in-out property <int> section: 0;
+
+    // The toast: its text, an action ("Rückgängig") and whether it is an error.
+    in property <string> toast-text;
+    in property <string> toast-action;
+    in property <bool> toast-error;
+
+    // The list dialog (move, labels, snooze, more actions): its title and entries.
+    in property <string> choice-title;
+    in property <[MenuEntry]> choice-entries;
+    // The link question: the address and the reasons to look twice.
+    in property <string> link-address;
+    in property <string> link-reasons;
+    in property <bool> link-openable;
+    // The question before deleting for good.
+    in property <string> delete-question;
 
     out property <Form> form: forced-form == 0 ? Form.desktop : forced-form == 1 ? Form.tablet : forced-form == 2 ? Form.phone
         : root.width < 700px ? Form.phone : root.width < 1100px ? Form.tablet : Form.desktop;
@@ -301,7 +632,27 @@ export component AppWindow inherits Window {
     callback thread-activated(int);
     // Load the next page of the open folder (keyset cursor of uwumail_core::store).
     callback more-threads();
+    callback all-threads();
     callback section-changed(int);
+    // Rows ticked with the mouse or Shift+arrows.
+    callback thread-picked(int, bool, bool);
+    callback thread-toggled(int);
+    callback threads-extended(int, int);
+    // A reader or selection action by name: archive, delete, read, unread, flag, move, label,
+    // snooze, spam, more, pictures, clear.
+    callback action(string);
+    callback bulk(string);
+    callback refresh();
+    callback search(string);
+    callback search-help();
+    // A key the lists and fields left alone: answers whether it was a shortcut.
+    callback key(string, bool, bool, bool) -> bool;
+    callback choice-chosen(int);
+    callback choice-closed();
+    callback link-accepted();
+    callback delete-accepted();
+    callback toast-acted();
+    callback toast-dismissed();
 
     title: "UwUMail";
     preferred-width: 1280px;
@@ -318,11 +669,17 @@ export component AppWindow inherits Window {
         Tokens.theme = Palette.color-scheme == ColorScheme.dark ? 1 : 0;
     }
 
-    // Escape closes the drawer.
+    // Escape closes the drawer; letters and the like are the mail shortcuts (see lib.rs).
     shortcuts := FocusScope {
         capture-key-pressed(event) => {
             if (event.text == Key.Escape && drawer-open) {
                 root.close-drawer();
+                return accept;
+            }
+            reject
+        }
+        key-pressed(event) => {
+            if (section == 0 && root.key(event.text, event.modifiers.control || event.modifiers.meta, event.modifiers.shift, event.modifiers.alt)) {
                 return accept;
             }
             reject
@@ -382,12 +739,26 @@ export component AppWindow inherits Window {
                             visible: !(phone && has-mail);
                             rows: threads;
                             folder: folder-name;
+                            status: sync-status;
+                            busy: busy;
                             nyu: nyu;
+                            phone: phone;
+                            checked-count: checked-count;
+                            searching: searching;
+                            search-text <=> root.search-text;
                             show-menu: form != Form.desktop;
                             current <=> current-thread;
                             activated(i) => { thread-activated(i); }
                             menu => { root.open-drawer(); }
                             more => { root.more-threads(); }
+                            load-all => { root.all-threads(); }
+                            picked(i, ctrl, shift) => { root.thread-picked(i, ctrl, shift); }
+                            toggled(i) => { root.thread-toggled(i); }
+                            extended(from, to) => { root.threads-extended(from, to); }
+                            refresh => { root.refresh(); }
+                            search(text) => { root.search(text); }
+                            search-help => { root.search-help(); }
+                            bulk(name) => { root.bulk(name); }
                         }
                         reader := Reader {
                             horizontal-stretch: 1;
@@ -395,15 +766,17 @@ export component AppWindow inherits Window {
                             min-width: 0;
                             max-width: phone && !has-mail ? 0 : 100000px;
                             visible: !phone || has-mail;
-                            subject: subject;
-                            from: from;
-                            date: date;
+                            state: reader-state;
                             reading: has-mail;
                             show-back: phone;
+                            // About 520 px of reader (from the window, not its own width: that would loop through the layout).
+                            compact: phone || root.width < (form == Form.desktop ? 1290px : 970px);
                             nyu: nyu-idle;
+                            reserve-bottom: toast-text != "" ? 64px : 0;
+                            action(name) => { root.action(name); }
                             back => {
                                 current-thread = -1;
-                                messages.focus();
+                                messages.focus-list();
                             }
                         }
                     }
@@ -509,6 +882,142 @@ export component AppWindow inherits Window {
                 }
             }
         }
+
+        // The toast: bottom centre (top on phones above the tab bar's reach), announced politely.
+        if toast-text != "": Rectangle {
+            x: (root.width - self.width) / 2;
+            y: phone ? root.safe-area-insets.top + Tokens.space-2 : root.height - self.height - Tokens.space-4 - root.safe-area-insets.bottom;
+            width: min(440px, root.width - 2 * Tokens.space-4);
+            height: toast.preferred-height;
+            toast := Toast {
+                width: parent.width;
+                text: toast-text;
+                action: toast-action;
+                tone: toast-error ? ToastTone.error : ToastTone.success;
+                action-clicked => { root.toast-acted(); }
+                dismissed => { root.toast-dismissed(); }
+            }
+        }
+    }
+
+    choice := Dialog {
+        width: root.width;
+        height: root.height;
+        title: choice-title;
+        size: DialogSize.small;
+        sheet: phone;
+        phone: phone;
+        cancelled => {
+            root.covered = false;
+            root.choice-closed();
+        }
+        MenuList {
+            entries: choice-entries;
+            label: choice-title;
+            still: true;
+            background: transparent;
+            border-width: 0;
+            drop-shadow-blur: 0;
+            activated(i) => {
+                choice.close();
+                root.covered = false;
+                root.choice-chosen(i);
+            }
+            dismissed => {
+                choice.close();
+                root.covered = false;
+                root.choice-closed();
+            }
+        }
+    }
+
+    link := Dialog {
+        width: root.width;
+        height: root.height;
+        title: link-reasons != "" ? "Vorsicht bei diesem Link" : "Link öffnen?";
+        warning: link-reasons != "";
+        size: DialogSize.small;
+        phone: phone;
+        primary: link-openable ? "Im Browser öffnen" : "";
+        secondary: "Abbrechen";
+        accepted => {
+            root.covered = false;
+            root.link-accepted();
+        }
+        cancelled => { root.covered = false; }
+        Text {
+            text: link-address;
+            wrap: word-wrap;
+            font-size: Type.body;
+            font-weight: 600;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.text;
+            accessible-label: "Adresse: " + link-address;
+        }
+        if link-reasons != "": Text {
+            text: link-reasons;
+            wrap: word-wrap;
+            font-size: Type.meta;
+            color: Tokens.warning-ink;
+            accessible-role: AccessibleRole.text;
+            accessible-live-region: AccessibleLiveness.assertive;
+        }
+        if !link-openable: Text {
+            text: "Dieser Link lässt sich hier nicht öffnen.";
+            wrap: word-wrap;
+            font-size: Type.meta;
+            color: Tokens.muted;
+        }
+    }
+
+    forever := Dialog {
+        width: root.width;
+        height: root.height;
+        title: "Endgültig löschen?";
+        warning: true;
+        size: DialogSize.small;
+        phone: phone;
+        primary: "Endgültig löschen";
+        danger: true;
+        accepted => {
+            root.covered = false;
+            root.delete-accepted();
+        }
+        cancelled => { root.covered = false; }
+        Text {
+            text: delete-question;
+            wrap: word-wrap;
+            font-size: Type.body;
+            color: Tokens.ink;
+        }
+    }
+
+    public function show-choice() {
+        covered = true;
+        choice.show();
+    }
+
+    public function show-link() {
+        covered = true;
+        link.show();
+    }
+
+    public function show-delete() {
+        covered = true;
+        forever.show();
+    }
+
+    // Moves the list to row `i` (and opens it), as j/k and the arrows do.
+    public function select-thread(i: int) {
+        messages.show(i);
+    }
+
+    public function focus-search() {
+        messages.focus-search();
+    }
+
+    public function focus-list() {
+        messages.focus-list();
     }
 
     function open-drawer() {
