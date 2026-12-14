@@ -250,6 +250,58 @@ pub fn is_dangerous(filename: &str) -> bool {
     dangerous(filename) || dangerous(&safe_filename(&clean_display_name(filename)))
 }
 
+/// A file from the device as an attachment of a new mail: its name without the folders, its
+/// type by its extension (`application/octet-stream` when unknown) and its content.
+pub fn outgoing_file(name: &str, bytes: &[u8]) -> crate::model::OutgoingAttachment {
+    use base64::Engine as _;
+    let filename = name.rsplit(['/', '\\']).next().unwrap_or(name).to_string();
+    crate::model::OutgoingAttachment {
+        mime_type: mime_type_for(&filename).to_string(),
+        size: bytes.len() as u64,
+        source: crate::model::AttachmentSource::Base64 {
+            data: base64::engine::general_purpose::STANDARD.encode(bytes),
+        },
+        filename,
+    }
+}
+
+/// The media type a file of this name usually has.
+pub fn mime_type_for(filename: &str) -> &'static str {
+    match extension(filename).as_deref() {
+        Some("pdf") => "application/pdf",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("heic") => "image/heic",
+        Some("svg") => "image/svg+xml",
+        Some("txt") => "text/plain",
+        Some("md") => "text/markdown",
+        Some("csv") => "text/csv",
+        Some("html" | "htm") => "text/html",
+        Some("ics") => "text/calendar",
+        Some("vcf") => "text/vcard",
+        Some("json") => "application/json",
+        Some("xml") => "application/xml",
+        Some("zip") => "application/zip",
+        Some("eml") => "message/rfc822",
+        Some("doc") => "application/msword",
+        Some("docx") => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        Some("xls") => "application/vnd.ms-excel",
+        Some("xlsx") => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        Some("ppt") => "application/vnd.ms-powerpoint",
+        Some("pptx") => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        Some("odt") => "application/vnd.oasis.opendocument.text",
+        Some("ods") => "application/vnd.oasis.opendocument.spreadsheet",
+        Some("odp") => "application/vnd.oasis.opendocument.presentation",
+        Some("mp3") => "audio/mpeg",
+        Some("m4a") => "audio/mp4",
+        Some("mp4") => "video/mp4",
+        Some("mov") => "video/quicktime",
+        _ => "application/octet-stream",
+    }
+}
+
 /// A file name that is safe on every OS: no paths, no reserved names, not too long.
 pub fn safe_filename(name: &str) -> String {
     // Windows drops dots and spaces at the end of a name, so they go here already, however they
@@ -501,6 +553,22 @@ fn files_to_evict(files: &mut [(PathBuf, u64, SystemTime)], limit: u64, target: 
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn files_from_the_device_become_attachments() {
+        let file = outgoing_file("C:\\Users\\mini\\Rechnung März.PDF", b"%PDF");
+        assert_eq!(
+            (file.filename.as_str(), file.mime_type.as_str(), file.size),
+            ("Rechnung März.PDF", "application/pdf", 4)
+        );
+        let crate::model::AttachmentSource::Base64 { data } = &file.source;
+        assert_eq!(data, "JVBERg==");
+        assert_eq!(outgoing_file("/home/mini/notizen", b"").mime_type, "application/octet-stream");
+        assert_eq!(
+            mime_type_for("Folien.pptx"),
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        );
+    }
 
     #[test]
     fn recognizes_dangerous_files() {

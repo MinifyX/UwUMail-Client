@@ -378,6 +378,11 @@ fn day(word: &str) -> bool {
 pub fn date(text: &str) -> Option<String> {
     // Numeric: 31.12.2026, 31.12.26, "31.12. ", 2026-12-31.
     for (start, run) in runs(text, |c| c.is_ascii_digit() || c == '.' || c == '-', false) {
+        // A sentence's full stop right after the year: "bis 06.11.2026."
+        let run = match run.strip_suffix('.') {
+            Some(cut) if run.matches('.').count() == 3 => cut,
+            _ => run,
+        };
         let parts: Vec<&str> = run.split('.').collect();
         let valid_day_month = |d: &str, m: &str| {
             d.len() <= 2
@@ -567,18 +572,21 @@ fn own_tracking(text: &str) -> Option<(&'static str, String)> {
 }
 
 /// Whether one word of folded text is a tracking number that names its carrier: UPS `1Z…`, Amazon
-/// `TBA…`, DHL `JJD…` or `00340434…`, Deutsche Post `RR…DE` (also `RT`, `LX`, `CA`) and Hermes
+/// `TBA…`, DHL `JJD…` or the SSCC `00340433…`/`00340434…`, Deutsche Post `RR…DE` (also `RT`, `LX`, `CA`) and Hermes
 /// `H` with 19 digits.
 pub(crate) fn own_number(word: &str) -> Option<(&'static str, String)> {
     let digits_after = |prefix: &str, lengths: std::ops::RangeInclusive<usize>| {
         word.strip_prefix(prefix)
             .is_some_and(|rest| lengths.contains(&rest.len()) && rest.bytes().all(|b| b.is_ascii_digit()))
     };
+    if !check_digit_holds(word) {
+        return None;
+    }
     let carrier = if word.len() == 18 && word.starts_with("1z") && word.bytes().all(|b| b.is_ascii_alphanumeric()) {
         "UPS"
     } else if digits_after("tba", 12..=12) {
         "Amazon"
-    } else if digits_after("jjd", 18..=20) || digits_after("00340434", 12..=12) {
+    } else if digits_after("jjd", 18..=20) || digits_after("00340433", 12..=12) || digits_after("00340434", 12..=12) {
         "DHL"
     } else if word.len() == 13
         && ["rr", "rt", "lx", "ca"].iter().any(|prefix| word.starts_with(prefix))
@@ -592,6 +600,32 @@ pub(crate) fn own_number(word: &str) -> Option<(&'static str, String)> {
         return None;
     };
     Some((carrier, word.to_ascii_uppercase()))
+}
+
+/// Whether a number's check digit holds, where its shape has one: UPS `1Z…` and the postal union's
+/// S10 (`RR123456785DE`). Any other shape passes. A typo, or a number a model made up, fails.
+pub fn check_digit_holds(number: &str) -> bool {
+    let word = number.to_ascii_lowercase();
+    let bytes = word.as_bytes();
+    if bytes.len() == 18 && word.starts_with("1z") && bytes.iter().all(u8::is_ascii_alphanumeric) {
+        // Letters count as (code - 63) mod 10, every second character twice.
+        let value = |b: u8| u32::from(if b.is_ascii_digit() { b - b'0' } else { (b.to_ascii_uppercase() - 63) % 10 });
+        let total: u32 = bytes[2..17].iter().enumerate().map(|(i, b)| value(*b) * if i % 2 == 1 { 2 } else { 1 }).sum();
+        return (10 - total % 10) % 10 == u32::from(bytes[17].wrapping_sub(b'0'));
+    }
+    if bytes.len() == 13
+        && bytes[..2].iter().chain(&bytes[11..]).all(u8::is_ascii_alphabetic)
+        && bytes[2..11].iter().all(u8::is_ascii_digit)
+    {
+        let sum: u32 = bytes[2..10].iter().zip([8, 6, 4, 2, 3, 5, 9, 7]).map(|(b, w)| u32::from(b - b'0') * w).sum();
+        let check = match 11 - sum % 11 {
+            10 => 0,
+            11 => 5,
+            check => check,
+        };
+        return check == u32::from(bytes[10] - b'0');
+    }
+    true
 }
 
 /// The first carrier a mail names: in folded subject and text, the From domain, or `UPS` in
@@ -630,21 +664,61 @@ pub(crate) fn carrier_in(mail: &Mail, subject: &str, text: &str) -> Option<&'sta
     None
 }
 
+/// Words right before a bare tracking number, folded.
+const NUMBER_LABELS: &[&str] = &[
+    "sendungsnummer",
+    "sendungs-nr",
+    "sendungsnr",
+    "paketnummer",
+    "paket-nr",
+    "trackingnummer",
+    "tracking-nummer",
+    "tracking-nr",
+    "tracking number",
+    "tracking no",
+    "tracking id",
+    "tracking-id",
+    "tracking #",
+    "waybill",
+];
+
 /// A tracking number and its carrier: one that names its carrier, or a run of 10 to 20 digits
-/// beside a named carrier and a shipping word.
+/// right after a word such as „Sendungsnummer“ (or anywhere in the carrier's own mail), beside a named carrier and a shipping word. Never
+/// a run inside a link (a shop's `node=` ids) and never one for Amazon, whose own numbers are `TBA…`.
 pub(crate) fn tracking(mail: &Mail, subject: &str, text: &str) -> Option<(&'static str, String)> {
     if let Some(found) = own_tracking(subject).or_else(|| own_tracking(text)) {
         return Some(found);
     }
-    let carrier = carrier_in(mail, subject, text)?;
+    let carrier = carrier_in(mail, subject, text).filter(|carrier| *carrier != "Amazon")?;
     if find_any(subject, SHIPPING_WORDS).is_none() && find_any(text, SHIPPING_WORDS).is_none() {
         return None;
     }
-    let number = words(subject)
-        .chain(words(text))
-        .map(|(_, word)| word)
-        .find(|word| (10..=20).contains(&word.len()) && word.bytes().all(|b| b.is_ascii_digit()))?;
-    Some((carrier, number.to_owned()))
+    // Only an authenticated From is the carrier (security review 0.38.1).
+    let from_carrier = mail.from_trusted && crate::Carrier::of_host(mail.from_domain()).is_some();
+    [subject, text].into_iter().find_map(|folded| {
+        words(folded).find_map(|(at, word)| {
+            let fits = (10..=20).contains(&word.len())
+                && word.bytes().all(|b| b.is_ascii_digit())
+                && !folded[..at].ends_with(['=', '/', '&', '?'])
+                && (carrier != "DHL" || word.len() != 12 || dhl_ok(word));
+            let mut from = at.saturating_sub(24);
+            while !folded.is_char_boundary(from) {
+                from -= 1;
+            }
+            let before = &folded[from..at];
+            (fits && (from_carrier || find_any(before, NUMBER_LABELS).is_some())).then(|| (carrier, word.to_owned()))
+        })
+    })
+}
+
+/// The check digit of a 12-digit DHL parcel number: the first eleven digits weighted 4 and 9 by turns.
+pub(crate) fn dhl_ok(number: &str) -> bool {
+    let digits: Vec<u32> = number.chars().filter_map(|c| c.to_digit(10)).collect();
+    if digits.len() != 12 {
+        return false;
+    }
+    let sum: u32 = digits[..11].iter().enumerate().map(|(i, d)| d * if i % 2 == 0 { 4 } else { 9 }).sum();
+    (10 - sum % 10) % 10 == digits[11]
 }
 
 /// Words of an order on its way, in the subject: with them, shipping needs no carrier.

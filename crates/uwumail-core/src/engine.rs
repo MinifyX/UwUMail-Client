@@ -31,7 +31,7 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 /// The JMAP type of the shared settings.
 const USER_SETTINGS: &str = "UserSettings";
 /// JMAP types whose changes are nothing for the mail.
-const NOT_MAIL: [&str; 11] = [
+const NOT_MAIL: [&str; 12] = [
     USER_SETTINGS,
     "Calendar",
     "CalendarEvent",
@@ -43,6 +43,7 @@ const NOT_MAIL: [&str; 11] = [
     "NewsSource",
     "NewsCollection",
     "NewsItem",
+    "Receipt",
 ];
 /// JMAP servers without push are asked for changes this often.
 const JMAP_POLL_EVERY: Duration = Duration::from_secs(60);
@@ -238,9 +239,11 @@ mod push_ops;
 mod refresh_ops;
 mod report_ops;
 pub use prm_ops::{ContactMailItem, ContactMails};
+pub use receipt_ops::{ReceiptAccount, ReceiptList};
 pub use refresh_ops::RefreshOutcome;
 mod jmap_shared_ops;
 mod news_ops;
+mod receipt_ops;
 mod send_later_ops;
 mod shared_ops;
 mod shipment_ops;
@@ -1724,12 +1727,29 @@ impl Engine {
     /// up per address, whichever account the mail came to: a contact's photo or the person's own
     /// picture first, then a company's logo, and the sender never sees this device. Otherwise the
     /// brand logo or website icon of a company address, fetched once per domain from here.
-    pub async fn sender_picture(&self, email: &str, lookup: PictureLookup) -> Result<Option<SenderPicture>> {
+    ///
+    /// `message`, the id of the mail the sender is shown for, lets the server show a company's logo
+    /// only as far as that mail authenticated: asked through the server the mail is on, by its id
+    /// there. A mail no UwUMail server can check (IMAP, another provider) gets no company logo from
+    /// the server (UwUMail-Server security-audit-0.51.0 SL-4).
+    pub async fn sender_picture(
+        &self,
+        email: &str,
+        lookup: PictureLookup,
+        message: Option<&str>,
+    ) -> Result<Option<SenderPicture>> {
         if crate::pictures::picture_address(email).is_none() {
             return Ok(None);
         }
-        let server = self.inner.picture_server().await.map(|server| server as Arc<dyn PictureServer>);
-        self.inner.pictures.get(email, server, lookup).await
+        let (server, message) = match message {
+            Some(message) => match self.inner.picture_server_of_message(message).await {
+                Some((server, remote_id)) => (Some(server), Some(remote_id)),
+                None => (self.inner.picture_server().await, Some(crate::pictures::UNCHECKED_MESSAGE.to_owned())),
+            },
+            None => (self.inner.picture_server().await, None),
+        };
+        let server = server.map(|server| server as Arc<dyn PictureServer>);
+        self.inner.pictures.get_for(email, server, lookup, message.as_deref()).await
     }
 
     /// A remote picture of a mail, with its type. A UwUMail server fetches it for its own accounts;
@@ -2048,6 +2068,24 @@ impl Inner {
                 && client.session.picture_url.is_some()
             {
                 return Some(client);
+            }
+        }
+        None
+    }
+
+    /// The UwUMail server a mail is on, with the mail's id there: only for a JMAP account, whose
+    /// server checks the mail's authentication for its sender's logo.
+    async fn picture_server_of_message(&self, message_id: &str) -> Option<(Arc<JmapClient>, String)> {
+        for location in self.store.locations(&[message_id.to_owned()]).ok()? {
+            let Some(remote_id) = location.remote_id else { continue };
+            let Ok(account) = self.store.account(&location.account_id) else { continue };
+            if account.protocol != Protocol::Jmap {
+                continue;
+            }
+            if let Some(client) = self.picture_server_for(&account).await
+                && client.session.picture_url.is_some()
+            {
+                return Some((client, remote_id));
             }
         }
         None
@@ -2386,6 +2424,9 @@ impl Inner {
             // The next sync (this one, as "Shipment" isn't in NOT_MAIL) looks for notifications.
             self.shipments_checked.lock().unwrap().remove(account_id);
             self.emit(EngineEvent::ShipmentsChanged { notices: Vec::new() });
+        }
+        if client.session.receipts.is_some() && change.state_of("Receipt").is_some() {
+            self.emit(EngineEvent::ReceiptsChanged {});
         }
         if client.session.news && crate::jmap_news::TYPES.iter().any(|kind| change.state_of(kind).is_some()) {
             self.emit(EngineEvent::NewsChanged { notices: Vec::new() });
