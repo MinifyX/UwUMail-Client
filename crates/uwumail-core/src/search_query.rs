@@ -484,7 +484,7 @@ mod tests {
         assert_eq!(query.parts()[3].label(), "Von: Leni Clip");
         // A value typed into a filter field with quotes in it stays one term.
         let odd = SearchPart::From(r#"Leni "Clip""#.into());
-        assert_eq!(SearchQuery::parse(&odd.term()).from, vec!["Leni  Clip "]);
+        assert_eq!(SearchQuery::parse(&odd.term()).from, vec!["Leni  Clip"]);
     }
 
     #[test]

@@ -11,6 +11,7 @@ import {
     ToastTone, Tag, TagTone, Icon, Spinner, Shade, SearchField,
 } from "components/index.slint";
 import { CalendarPage } from "calendar.slint";
+import { SearchChips } from "search.slint";
 import { Invitation, InvitationCard } from "invitation.slint";
 import "../fonts/UwUSans.ttf";
 
@@ -162,6 +163,8 @@ component MessageList inherits Rectangle {
     in property <int> checked-count;
     in property <bool> searching;
     in-out property <string> search-text;
+    in property <[string]> search-chips;
+    in property <string> search-sentence;
     in-out property <int> current: -1;
     callback activated(int);
     callback menu();
@@ -174,11 +177,14 @@ component MessageList inherits Rectangle {
     callback extended(int, int);
     callback refresh();
     callback search(string);
-    callback search-help();
+    callback search-filter();
+    callback search-chip-removed(int);
+    callback search-edited(string);
     callback bulk(string);
 
     property <bool> search-asked;
     property <bool> search-open: !phone || searching || search-asked || search-text != "";
+    changed search-text => { root.search-edited(search-text); }
     property <int> top-row: max(0, min(rows.length - 1, floor(-list.content-y / 88px)));
     // Pull to refresh: how far the finger pulled (damped), and from where it counts.
     property <length> pull-threshold: 72px;
@@ -300,17 +306,23 @@ component MessageList inherits Rectangle {
             spacing: Tokens.space-1;
             search-field := SearchField {
                 horizontal-stretch: 1;
-                placeholder: "Suchen, z. B. from:leni is:unread";
+                placeholder: "Mails durchsuchen";
                 text <=> root.search-text;
                 accepted(text) => { root.search(text); }
                 changed has-focus => { if (!self.has-focus) { root.search-asked = false; } }
             }
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.help;
-                label: "Suchoperatoren";
-                clicked => { root.search-help(); }
-            }
+        }
+        SearchChips {
+            visible: search-open;
+            vertical-stretch: 0;
+            max-height: search-open ? 1000px : 0;
+            padding-left: Tokens.space-5;
+            padding-right: Tokens.space-3;
+            padding-bottom: Tokens.space-2;
+            chips: search-chips;
+            sentence: search-sentence;
+            add => { root.search-filter(); }
+            remove(i) => { root.search-chip-removed(i); }
         }
         // Where the list stands: the sync state or the search's hits, and the day at its top.
         HorizontalLayout {
@@ -444,12 +456,12 @@ component MessageList inherits Rectangle {
     }
 
     if rows.length == 0: EmptyState {
-        y: search-open ? 140px : 80px;
+        y: search-open ? 184px : 80px;
         height: parent.height - self.y;
         nyu: nyu;
         compact: true;
         title: search-text != "" ? "Nichts gefunden" : "Hier ist alles erledigt";
-        body: search-text != "" ? "Versuch es mit anderen Wörtern oder Operatoren." : "Du bist auf dem neuesten Stand.";
+        body: search-text != "" ? "Versuch es mit anderen Wörtern oder weniger Filtern." : "Du bist auf dem neuesten Stand.";
     }
 
     public function focus-search() {
@@ -722,6 +734,13 @@ export component AppWindow inherits Window {
     in property <int> checked-count;
     in property <bool> searching;
     in-out property <string> search-text;
+    in property <[string]> search-chips;
+    in property <string> search-sentence;
+    // The question for a filter's value: what it asks, and values to pick instead of typing.
+    in property <string> ask-title;
+    in property <string> ask-placeholder;
+    in-out property <string> ask-text;
+    in property <[MenuEntry]> ask-entries;
     in property <image> nyu;
     // Nyu with UwUMail's letter, while nothing is open.
     in property <image> nyu-idle;
@@ -778,7 +797,11 @@ export component AppWindow inherits Window {
     callback bulk(string);
     callback refresh();
     callback search(string);
-    callback search-help();
+    callback search-filter();
+    callback search-chip-removed(int);
+    callback search-edited(string);
+    callback ask-accepted(string);
+    callback ask-picked(int);
     // A key the lists and fields left alone: answers whether it was a shortcut.
     callback key(string, bool, bool, bool) -> bool;
     callback choice-chosen(int);
@@ -902,8 +925,12 @@ export component AppWindow inherits Window {
                                     toggled(i) => { root.thread-toggled(i); }
                                     extended(from, to) => { root.threads-extended(from, to); }
                                     refresh => { root.refresh(); }
+                                    search-chips: search-chips;
+                                    search-sentence: search-sentence;
                                     search(text) => { root.search(text); }
-                                    search-help => { root.search-help(); }
+                                    search-filter => { root.search-filter(); }
+                                    search-chip-removed(i) => { root.search-chip-removed(i); }
+                                    search-edited(text) => { root.search-edited(text); }
                                     bulk(name) => { root.bulk(name); }
                                 }
                                 // The hairline between list and reader, where both show.
@@ -1127,6 +1154,49 @@ export component AppWindow inherits Window {
         }
     }
 
+    ask := Dialog {
+        width: root.width;
+        height: root.height;
+        title: ask-title;
+        size: DialogSize.small;
+        sheet: phone;
+        phone: phone;
+        primary: "Hinzufügen";
+        accepted => {
+            root.covered = false;
+            root.ask-accepted(ask-text);
+        }
+        cancelled => { root.covered = false; }
+        TextField {
+            placeholder: ask-placeholder;
+            // The dialog's content is made anew on every show.
+            init => { self.focus(); }
+            text <=> root.ask-text;
+            accepted(text) => {
+                root.covered = false;
+                root.ask-accepted(text);
+                ask.close();
+            }
+        }
+        if ask-entries.length > 0: MenuList {
+            entries: ask-entries;
+            label: ask-title;
+            still: true;
+            background: transparent;
+            border-width: 0;
+            drop-shadow-blur: 0;
+            activated(i) => {
+                root.covered = false;
+                root.ask-picked(i);
+                ask.close();
+            }
+            dismissed => {
+                root.covered = false;
+                ask.close();
+            }
+        }
+    }
+
     link := Dialog {
         width: root.width;
         height: root.height;
@@ -1191,6 +1261,11 @@ export component AppWindow inherits Window {
     public function show-choice() {
         covered = true;
         choice.show();
+    }
+
+    public function show-ask() {
+        covered = true;
+        ask.show();
     }
 
     public function show-link() {
