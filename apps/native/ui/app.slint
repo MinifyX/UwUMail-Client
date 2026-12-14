@@ -6,8 +6,9 @@
 import { Palette } from "std-widgets.slint";
 import {
     Tokens, Type, Motion, Ease, Metrics, Icons, Form, NavItem, NavBar, ListView, ListRow, IconButton,
-    EmptyState,
+    EmptyState, Menu, MenuEntry,
 } from "components/index.slint";
+import { SummaryView, ConsentView, AssistScopeView, SummaryCard, ConsentDialog, AssistPage } from "assist.slint";
 import "../fonts/UwUSans.ttf";
 
 export struct SidebarRow {
@@ -158,6 +159,48 @@ component MessageList inherits Rectangle {
     }
 }
 
+// ✨ in the reader's toolbar: summarize the conversation or its newest mail (assist.rs).
+component AssistButton inherits Rectangle {
+    // Mails in the conversation: one gets "Zusammenfassen", more get both kinds.
+    in property <int> count;
+    callback summarize(int);
+    // The menu opened or closed: the web view must not cover it.
+    callback open-changed(bool);
+
+    property <bool> open: menu.is-open;
+    width: button.width;
+    height: button.height;
+
+    changed open => {
+        root.open-changed(open);
+        // Back to the button, so the keyboard carries on where it was.
+        if (!open) {
+            button.focus();
+        }
+    }
+
+    button := IconButton {
+        icon: Icons.ai;
+        label: "KI-Assistent";
+        clicked => { menu.show(); }
+    }
+    menu := Menu {
+        x: root.width - self.width;
+        y: root.height + 6px;
+        label: "KI-Assistent";
+        entries: count > 1 ? [
+            { label: "KI-Assistent", heading: true },
+            { label: "Unterhaltung zusammenfassen", icon: Icons.ai },
+            { label: "Neueste Mail zusammenfassen", icon: Icons.mail },
+        ] : [
+            { label: "KI-Assistent", heading: true },
+            { label: "Zusammenfassen", icon: Icons.ai },
+        ];
+        // 0 the conversation, 1 one mail.
+        activated(i) => { root.summarize(count > 1 && i == 1 ? 0 : 1); }
+    }
+}
+
 component Reader inherits Rectangle {
     in property <string> subject;
     in property <string> from;
@@ -165,11 +208,20 @@ component Reader inherits Rectangle {
     in property <bool> reading;
     in property <bool> show-back;
     in property <image> nyu;
+    // The assistant can summarize this mailbox's mail; the conversation's size; its summary.
+    in property <bool> assist;
+    in property <int> count;
+    in property <SummaryView> summary;
+    out property <bool> menu-open;
     out property <length> body-x: body.absolute-position.x;
     out property <length> body-y: body.absolute-position.y;
     out property <length> body-width: body.width;
     out property <length> body-height: body.height;
     callback back();
+    callback summarize(int);
+    callback summary-stop();
+    callback summary-again();
+    callback summary-close();
 
     background: Tokens.surface;
     border-radius: Tokens.radius-card;
@@ -195,6 +247,12 @@ component Reader inherits Rectangle {
             }
             Rectangle {
                 horizontal-stretch: 1;
+            }
+            if assist && reading: AssistButton {
+                y: (parent.height - self.height) / 2;
+                count: count;
+                summarize(kind) => { root.summarize(kind); }
+                open-changed(open) => { root.menu-open = open; }
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
@@ -231,6 +289,13 @@ component Reader inherits Rectangle {
         Rectangle {
             height: 1px;
             background: Tokens.hairline;
+        }
+        if summary.shown && reading: SummaryCard {
+            summary: summary;
+            narrow: show-back;
+            stop => { root.summary-stop(); }
+            again => { root.summary-again(); }
+            close => { root.summary-close(); }
         }
         // Placeholder the web view is laid over.
         body := Rectangle {
@@ -282,6 +347,15 @@ export component AppWindow inherits Window {
     in property <int> forced-form: -1;
     // Set while something native lies over the window (a dialog): the web view hides.
     in property <bool> covered;
+    // The assistant (assist.rs): whether it can summarize the open mail, its summary, the
+    // consent question and the assistant's page.
+    in property <bool> assist-ready;
+    in property <int> thread-count;
+    in property <SummaryView> summary;
+    in property <ConsentView> consent;
+    in property <[AssistScopeView]> assist-scopes;
+    in property <string> assist-usage;
+    in property <bool> assist-loaded;
     in-out property <int> section: 0;
 
     out property <Form> form: forced-form == 0 ? Form.desktop : forced-form == 1 ? Form.tablet : forced-form == 2 ? Form.phone
@@ -295,13 +369,31 @@ export component AppWindow inherits Window {
     out property <length> body-y: reader.body-y;
     out property <length> body-width: reader.body-width;
     out property <length> body-height: reader.body-height;
-    out property <bool> reading: section == 0 && has-mail && !drawer-open && !covered;
+    out property <bool> reading: section == 0 && has-mail && !drawer-open && !covered && !reader.menu-open && !consent-dialog.is-open;
 
     callback folder-activated(int);
     callback thread-activated(int);
     // Load the next page of the open folder (keyset cursor of uwumail_core::store).
     callback more-threads();
     callback section-changed(int);
+    callback summarize(int);
+    callback summary-stop();
+    callback summary-again();
+    callback summary-close();
+    callback consent-answered(bool);
+    // The assistant's page opened: read who answers and the usage again.
+    callback assist-page();
+
+    changed section => {
+        if (section == 3) {
+            assist-page();
+        }
+    }
+
+    // Asks before mail first goes to a provider (assist.rs sets `consent` first).
+    public function ask-consent() {
+        consent-dialog.show();
+    }
 
     title: "UwUMail";
     preferred-width: 1280px;
@@ -401,6 +493,13 @@ export component AppWindow inherits Window {
                             reading: has-mail;
                             show-back: phone;
                             nyu: nyu-idle;
+                            assist: assist-ready;
+                            count: thread-count;
+                            summary: root.summary;
+                            summarize(kind) => { root.summarize(kind); }
+                            summary-stop => { root.summary-stop(); }
+                            summary-again => { root.summary-again(); }
+                            summary-close => { root.summary-close(); }
                             back => {
                                 current-thread = -1;
                                 messages.focus();
@@ -426,14 +525,15 @@ export component AppWindow inherits Window {
                         title: "Kontakte";
                         body: "Dein Adressbuch kommt in Phase 4 hierher.";
                     }
-                    if section == 3: Placeholder {
+                    if section == 3: AssistPage {
                         x: phone ? Tokens.space-2 : 0;
                         y: Tokens.space-2;
                         width: parent.width - Tokens.space-2 - self.x;
                         height: parent.height - 2 * Tokens.space-2;
                         nyu: nyu;
-                        title: "Assistent";
-                        body: "Der Assistent kommt in Phase 6 hierher.";
+                        scopes: assist-scopes;
+                        usage: assist-usage;
+                        loaded: assist-loaded;
                     }
                     if section == 4: Placeholder {
                         x: phone ? Tokens.space-2 : 0;
@@ -508,6 +608,17 @@ export component AppWindow inherits Window {
                     chosen => { root.close-drawer(); }
                 }
             }
+        }
+    }
+
+    consent-dialog := ConsentDialog {
+        width: root.width;
+        height: root.height;
+        phone: root.phone;
+        consent: root.consent;
+        answered(allow) => {
+            root.consent-answered(allow);
+            messages.focus();
         }
     }
 

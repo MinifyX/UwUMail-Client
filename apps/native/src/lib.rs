@@ -9,8 +9,12 @@
 //! original is never opened). `UWUMAIL_NYU_DIR` names a folder with Nyu's poses (`schlaeft.webp`,
 //! `brief.webp`; without it there is no Nyu), `UWUMAIL_NATIVE_OPEN=1` opens the first mail
 //! (for measuring), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
-//! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second and quits. Theme,
+//! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second (`UWUMAIL_SHOT_DELAY` ms) and quits. Theme,
 //! motion and form factor: see `look`.
+//!
+//! The assistant (`assist`) runs on `uwumail_core::Engine` over the same database file. The demo
+//! brings a made-up model on 127.0.0.1 along (`demo::model_server`), so summaries work without a
+//! provider; `UWUMAIL_DEMO_AI=0` leaves it out, `UWUMAIL_DEMO_AI_URL` uses a real one instead.
 //!
 //! Desktop and iOS start through `main.rs`; Android loads the library and calls `android_main`.
 
@@ -27,6 +31,7 @@ fn android_main(app: slint::android::AndroidApp) {
     }
 }
 
+mod assist;
 mod body;
 mod demo;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -37,6 +42,7 @@ use std::cell::RefCell;
 use std::error::Error;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Instant;
 
 use slint::{ComponentHandle, Image, ModelRc, VecModel};
@@ -44,6 +50,7 @@ use slint::{ComponentHandle, Image, ModelRc, VecModel};
 use look::Look;
 use uwumail_core::model::{FolderRole, ListFilter, MailboxView, ThreadQuery, ThreadSummary};
 use uwumail_core::store::{MAX_PAGE, Store};
+use uwumail_core::{Engine, EngineOptions};
 
 slint::include_modules!();
 
@@ -64,7 +71,13 @@ struct State {
 /// Starts the app and runs it until its window closes (on a phone: for as long as the app lives).
 pub fn run() -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
-    let (_dir, store) = open_store()?;
+    let (_dir, store, data_dir) = open_store()?;
+    // The engine's runtime lives as long as the window: the assistant's calls run on it.
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
+    let engine = match &data_dir {
+        Some(dir) => Some(open_engine(&runtime, dir)?),
+        None => None,
+    };
     let ui = AppWindow::new()?;
     let look = Look::from_env();
     apply_look(&ui, &look);
@@ -92,11 +105,25 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     let body = body::Body::new(&ui)?;
 
+    let assist = engine.map(|engine| {
+        let names = state.borrow().store.accounts().unwrap_or_default().into_iter().map(|a| (a.id, a.name)).collect();
+        let assist = assist::Assist::new(engine, runtime.handle().clone(), &ui, names);
+        assist.connect(&ui);
+        assist
+    });
+    if assist.is_none() {
+        body::log("no assistant: the store is not an engine's uwumail.db");
+    }
+
     ui.on_folder_activated({
         let (ui, state) = (ui.as_weak(), state.clone());
+        let assist = assist.clone();
         move |index| {
             let ui = ui.unwrap();
             show_folder(&ui, &mut state.borrow_mut(), index as usize);
+            if let Some(assist) = &assist {
+                assist.close_thread(&ui);
+            }
         }
     });
     ui.on_more_threads({
@@ -105,13 +132,17 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     });
     ui.on_thread_activated({
         let (weak, state) = (ui.as_weak(), state.clone());
-        let body = body.clone();
+        let (body, assist) = (body.clone(), assist.clone());
         move |index| {
             let ui = weak.unwrap();
             let state = state.borrow();
             let Some(id) = state.threads.get(index as usize) else { return };
             let Ok(detail) = state.store.get_thread(id, false) else { return };
             let Some(message) = detail.messages.last() else { return };
+            if let Some(assist) = &assist {
+                let own = state.store.account(&message.account_id).map(|a| a.email.to_lowercase()).unwrap_or_default();
+                assist.open(&ui, open_thread(id, &own, &detail.messages));
+            }
             let sender = message.from.name.clone().unwrap_or_else(|| message.from.email.clone());
             ui.set_subject(message.subject.clone().into());
             ui.set_from(format!("{sender} <{}>", message.from.email).into());
@@ -139,7 +170,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Some(path) = std::env::var_os("UWUMAIL_SHOT") {
         let weak = ui.as_weak();
-        slint::Timer::single_shot(std::time::Duration::from_millis(1200), move || {
+        // UWUMAIL_SHOT_DELAY: milliseconds until the picture, e.g. for keys posted to the window first.
+        let delay = std::env::var("UWUMAIL_SHOT_DELAY").ok().and_then(|ms| ms.parse().ok()).unwrap_or(1200);
+        slint::Timer::single_shot(std::time::Duration::from_millis(delay), move || {
             let Some(ui) = weak.upgrade() else { return };
             if let Err(err) = gallery::save_snapshot(ui.window(), Path::new(&path)) {
                 body::log(&format!("no picture: {err}"));
@@ -174,30 +207,95 @@ pub(crate) fn nyu_pose(dir: &str, name: &str) -> Image {
     Image::load_from_path(&Path::new(dir).join(format!("{name}.webp"))).unwrap_or_default()
 }
 
-/// The demo store, or a migrated copy of a real one in a temporary folder.
-fn open_store() -> Result<(tempfile::TempDir, Store), Box<dyn Error>> {
+/// The file name the engine keeps its database under in its data folder.
+const ENGINE_DB: &str = "uwumail.db";
+
+/// The demo store, or a migrated copy of a real one in a temporary folder, and the folder an engine
+/// can open it in (`None` for a `UWUMAIL_DEMO_DB` file not named `uwumail.db`).
+fn open_store() -> Result<(tempfile::TempDir, Store, Option<std::path::PathBuf>), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
-    let store = match std::env::var_os("UWUMAIL_NATIVE_STORE") {
+    let own = dir.path().to_path_buf();
+    let (store, data_dir) = match std::env::var_os("UWUMAIL_NATIVE_STORE") {
         Some(path) => {
-            let copy = dir.path().join("store.db");
+            let copy = own.join(ENGINE_DB);
             std::fs::copy(&path, &copy)?;
-            Store::open(&copy)?
+            (Store::open(&copy)?, Some(own))
         }
         None => {
             // UWUMAIL_DEMO_DB keeps the demo store in a file, e.g. to give the Tauri app the same mail.
-            let store = match std::env::var_os("UWUMAIL_DEMO_DB") {
-                Some(path) => Store::open(Path::new(&path))?,
-                None => Store::open_in_memory()?,
+            let (store, data_dir) = match std::env::var_os("UWUMAIL_DEMO_DB") {
+                Some(path) => {
+                    let path = Path::new(&path);
+                    let engine = path.file_name().is_some_and(|name| name == ENGINE_DB);
+                    (Store::open(path)?, engine.then(|| path.parent().unwrap_or(Path::new(".")).to_path_buf()))
+                }
+                None => (Store::open(&own.join(ENGINE_DB))?, Some(own)),
             };
-            if !store.accounts()?.is_empty() {
-                return Ok((dir, store));
+            if store.accounts()?.is_empty() {
+                let count = std::env::var("UWUMAIL_DEMO_COUNT").ok().and_then(|n| n.parse().ok()).unwrap_or(5000);
+                demo::seed(&store, count)?;
             }
-            let count = std::env::var("UWUMAIL_DEMO_COUNT").ok().and_then(|n| n.parse().ok()).unwrap_or(5000);
-            demo::seed(&store, count)?;
-            store
+            (store, data_dir)
         }
     };
-    Ok((dir, store))
+    Ok((dir, store, data_dir))
+}
+
+/// The engine over the same database. Keys live in memory only: the native app has no keychain
+/// yet, so providers with a key are set up again per start (Phase 4 brings the settings).
+fn open_engine(runtime: &tokio::runtime::Runtime, data_dir: &Path) -> Result<Engine, Box<dyn Error>> {
+    let _inside = runtime.enter();
+    let engine = Engine::new(EngineOptions {
+        data_dir: data_dir.to_path_buf(),
+        secrets: Arc::new(uwumail_core::secrets::MemorySecrets::default()),
+        open_url: Arc::new(|_| {}),
+        recognizer: None,
+    })?;
+    let demo = std::env::var_os("UWUMAIL_NATIVE_STORE").is_none()
+        && std::env::var("UWUMAIL_DEMO_AI").map_or(true, |value| value != "0");
+    if demo && let Err(err) = runtime.block_on(demo_model(&engine)) {
+        body::log(&format!("no demo model: {err}"));
+    }
+    Ok(engine)
+}
+
+/// The demo's model on this computer, set up as this device's provider (its port changes per start).
+async fn demo_model(engine: &Engine) -> Result<(), Box<dyn Error>> {
+    const NAME: &str = "Demo-Modell";
+    // UWUMAIL_DEMO_AI_URL points it at a real model instead, e.g. Ollama on http://127.0.0.1:11434
+    // (its model then comes from UWUMAIL_DEMO_AI_MODEL).
+    let base_url = match std::env::var("UWUMAIL_DEMO_AI_URL") {
+        Ok(url) => url,
+        Err(_) => format!("http://127.0.0.1:{}/v1", demo::model_server().await?),
+    };
+    let model = std::env::var("UWUMAIL_DEMO_AI_MODEL").unwrap_or_else(|_| "demo".into());
+    let providers = engine.assist_providers("device").await?;
+    let existing = providers.as_array().into_iter().flatten().find(|p| p["name"] == NAME);
+    match existing.and_then(|p| p["id"].as_str()) {
+        Some(id) => {
+            let patch = serde_json::json!({ "baseUrl": base_url, "model": model });
+            engine.assist_update_provider("device", id, patch).await?
+        }
+        None => {
+            let input = serde_json::json!({ "name": NAME, "kind": "ollama", "baseUrl": base_url, "model": model });
+            engine.assist_create_provider("device", input).await?;
+        }
+    }
+    Ok(())
+}
+
+/// The conversation as the assistant needs it: "Summarize" alone means its newest mail that came
+/// in (not one of the account's own), or else its newest mail at all; drafts are left out.
+fn open_thread(thread_id: &str, own: &str, messages: &[uwumail_core::model::Message]) -> assist::OpenThread {
+    let sent: Vec<_> = messages.iter().filter(|m| !m.flags.draft).collect();
+    let received = sent.iter().rev().find(|m| m.from.email.to_lowercase() != own);
+    let mail = received.or(sent.last()).map(|m| m.id.clone()).unwrap_or_default();
+    assist::OpenThread {
+        thread_id: thread_id.to_string(),
+        account_id: messages.first().map(|m| m.account_id.clone()).unwrap_or_default(),
+        mail_id: mail,
+        count: sent.len(),
+    }
 }
 
 /// The sidebar's rows, the folder each row opens, and the unread mail of all inboxes.
@@ -375,6 +473,69 @@ mod tests {
         let html = detail.messages[0].body_html.as_deref().unwrap();
         // The core sanitizer already took the script out.
         assert!(!html.contains("<script"), "{html}");
+    }
+
+    /// The engine summarizes a demo mail with the demo model, streamed piece by piece, and the
+    /// demo mailbox's features say it can.
+    #[test]
+    fn the_demo_model_summarizes_through_the_engine() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join(ENGINE_DB)).unwrap();
+        demo::seed(&store, 3).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
+        let engine = open_engine(&runtime, dir.path()).unwrap();
+        let (_, targets, _) = sidebar(&store).unwrap();
+        let (account_id, _) = targets.iter().flatten().next().unwrap().clone();
+        let features = runtime.block_on(engine.assist_features(&account_id)).unwrap().unwrap();
+        assert_eq!(features["summarize"], true);
+
+        let thread = store
+            .list_threads(&ThreadQuery {
+                view: MailboxView::Folder {
+                    account_id: account_id.clone(),
+                    folder_id: targets.iter().flatten().next().unwrap().1.clone(),
+                },
+                filter: ListFilter::All,
+                search: None,
+                conversations: true,
+                account_ids: None,
+                cursor: None,
+                limit: 10,
+                labels: Vec::new(),
+                include_folder_ids: Vec::new(),
+                show_reports: false,
+            })
+            .unwrap()
+            .threads[0]
+            .id
+            .clone();
+        let detail = store.get_thread(&thread, false).unwrap();
+        let open = open_thread(&thread, "mini@example.com", &detail.messages);
+        assert_eq!((open.count, open.mail_id.as_str()), (1, detail.messages[0].id.as_str()));
+
+        let pieces = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink: uwumail_core::assist::StreamSink = {
+            let pieces = pieces.clone();
+            Arc::new(move |event| {
+                if let uwumail_core::assist::StreamEvent::Delta { text } = event {
+                    pieces.lock().unwrap().push(text);
+                }
+            })
+        };
+        let request = serde_json::json!({ "threadId": thread, "language": "de" });
+        let answer = runtime.block_on(engine.assist_summarize(request, Some("t"), Some(sink))).unwrap();
+        assert_eq!(answer["summary"], demo::DEMO_SUMMARY);
+        assert_eq!(answer["providerName"], "Demo-Modell");
+        let pieces = pieces.lock().unwrap();
+        assert!(pieces.len() > 10, "streamed in pieces: {pieces:?}");
+        assert_eq!(pieces.concat(), demo::DEMO_SUMMARY);
+        // On 127.0.0.1: no consent was asked for, and the request counts in the usage.
+        let usage = runtime.block_on(engine.assist_usage("device", Some(30), None)).unwrap();
+        assert_eq!(usage["days"][0]["requests"], 1);
+        // A second start finds the demo provider and points it at the new port instead of adding one.
+        runtime.block_on(demo_model(&engine)).unwrap();
+        let providers = runtime.block_on(engine.assist_providers("device")).unwrap();
+        assert_eq!(providers.as_array().unwrap().len(), 1);
     }
 
     #[test]
