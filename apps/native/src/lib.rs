@@ -32,6 +32,8 @@ mod body;
 mod composer;
 mod demo;
 mod editor;
+/// The engine of uwumail-core for what needs the servers (calendars, invitations, sending).
+pub mod engine;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod gallery;
 pub mod look;
