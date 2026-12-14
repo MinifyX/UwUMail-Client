@@ -1,0 +1,95 @@
+// The tools that open over any page: the command palette, mail rules, backups, approvals, shared
+// mailboxes and workspaces. One layer over the window (it takes no input itself); each dialog opens
+// when its global's `open` turns true (set from Rust) and sets it back when it closes.
+
+import { PaletteData, PaletteDialog } from "palette.slint";
+import { RulesData, RulesDialog } from "rules.slint";
+import { BackupsData, BackupsDialog } from "backups.slint";
+import { ApprovalsData, ApprovalsDialog } from "approvals.slint";
+import { SharedData, SharedDialog } from "shared.slint";
+import { WorkspacesData, WorkspacesDialog } from "workspaces.slint";
+
+export component Tools inherits Rectangle {
+    in property <bool> phone;
+    // A dialog is open: the mail body (a web view over the reader) hides meanwhile.
+    out property <bool> open: PaletteData.open || RulesData.open || BackupsData.open || ApprovalsData.open || SharedData.open || WorkspacesData.open;
+
+    palette := PaletteDialog {
+        width: root.width;
+        height: root.height;
+        phone: phone;
+    }
+    property <bool> palette-open: PaletteData.open;
+    changed palette-open => {
+        if (palette-open) {
+            palette.show();
+        } else {
+            palette.close();
+        }
+    }
+    rules := RulesDialog {
+        width: root.width;
+        height: root.height;
+        phone: phone;
+    }
+    property <bool> rules-open: RulesData.open;
+    changed rules-open => {
+        if (rules-open) {
+            rules.show();
+        } else {
+            rules.close();
+        }
+    }
+    backups := BackupsDialog {
+        width: root.width;
+        height: root.height;
+        phone: phone;
+    }
+    property <bool> backups-open: BackupsData.open;
+    changed backups-open => {
+        if (backups-open) {
+            backups.show();
+        } else {
+            backups.close();
+        }
+    }
+    approvals := ApprovalsDialog {
+        width: root.width;
+        height: root.height;
+        phone: phone;
+    }
+    property <bool> approvals-open: ApprovalsData.open;
+    changed approvals-open => {
+        if (approvals-open) {
+            approvals.show();
+        } else {
+            approvals.close();
+        }
+    }
+    shared := SharedDialog {
+        width: root.width;
+        height: root.height;
+        phone: phone;
+    }
+    property <bool> shared-open: SharedData.open;
+    changed shared-open => {
+        if (shared-open) {
+            shared.show();
+        } else {
+            shared.close();
+        }
+    }
+    workspaces := WorkspacesDialog {
+        width: root.width;
+        height: root.height;
+        phone: phone;
+    }
+    property <bool> workspaces-open: WorkspacesData.open;
+    changed workspaces-open => {
+        if (workspaces-open) {
+            workspaces.show();
+        } else {
+            workspaces.close();
+        }
+    }
+}

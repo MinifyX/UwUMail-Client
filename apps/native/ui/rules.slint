@@ -1,0 +1,450 @@
+// Mail rules (Sieve on the server): the list, the editor of one rule, and the script as text when
+// another program changed it. What it shows and does is in rules.rs; the rules themselves and their
+// checks come from uwumail-core (sieve_rules).
+
+import {
+    Tokens, Type, Icons, TextField, Checkbox, Switch, Button, ButtonKind, ButtonSize, IconButton, Dialog,
+    DialogSize, MenuEntry, Select,
+} from "components/index.slint";
+import { ToolRow, Note, Heading, TextArea } from "toolkit.slint";
+
+export struct RuleRow {
+    title: string,
+    summary: string,
+    enabled: bool,
+}
+
+export struct ConditionRow {
+    // Index into RulesData.fields; 6 is the label.
+    field: int,
+    // Index into RulesData.ops, or RulesData.label-ops for a label.
+    op: int,
+    value: string,
+    // Index into RulesData.labels (0: none chosen).
+    label: int,
+}
+
+export struct ActionRow {
+    // Index into RulesData.kinds: move, trash, mark read, flag, label, forward.
+    kind: int,
+    // Index into RulesData.folders or RulesData.labels (0: none chosen).
+    folder: int,
+    label: int,
+    address: string,
+    keep: bool,
+}
+
+export global RulesData {
+    in-out property <bool> open;
+    // 0 loading or not available (see `status`), 1 the list, 2 the script as text, 3 the editor.
+    in property <int> mode;
+    in property <bool> busy;
+    in property <string> status;
+    // 0 plain, 1 warning, 2 error, 3 success.
+    in property <int> status-tone;
+    in property <[MenuEntry]> accounts;
+    in-out property <int> account;
+    // The rules are switched off or another script runs: the sentence and the button that changes it.
+    in property <string> notice;
+    in property <string> notice-action;
+    // Another program's script runs: nothing is saved until the person takes these rules instead.
+    in property <bool> locked;
+    in property <[RuleRow]> rules;
+    in-out property <string> script;
+
+    in property <bool> ed-new;
+    in-out property <string> ed-name;
+    in-out property <int> ed-match;
+    in-out property <bool> ed-enabled;
+    in-out property <bool> ed-stop;
+    in property <[ConditionRow]> conditions;
+    in property <[ActionRow]> actions;
+    in property <string> problems;
+    in property <bool> ed-first;
+    in property <bool> ed-last;
+
+    in property <[MenuEntry]> fields;
+    in property <[MenuEntry]> ops;
+    in property <[MenuEntry]> label-ops;
+    in property <[MenuEntry]> kinds;
+    in property <[MenuEntry]> folders;
+    in property <[MenuEntry]> labels;
+
+    callback account-chosen(int);
+    callback notice-acted();
+    callback new-rule();
+    callback edit(int);
+    callback condition-changed(int, ConditionRow);
+    callback condition-added();
+    callback condition-removed(int);
+    callback action-changed(int, ActionRow);
+    callback action-added();
+    callback action-removed(int);
+    callback save();
+    callback cancel();
+    callback remove();
+    callback shift(int);
+    callback check-script();
+    callback save-script();
+    callback replace-script();
+}
+
+component ConditionEditor inherits VerticalLayout {
+    in property <ConditionRow> item;
+    in property <int> index;
+    property <bool> label: item.field == 6;
+    spacing: Tokens.space-2;
+    padding-bottom: Tokens.space-2;
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        Select {
+            horizontal-stretch: 1;
+            label: "Feld";
+            options: RulesData.fields;
+            current: item.field;
+            selected(i) => {
+                RulesData.condition-changed(index, { field: i, op: 0, value: item.value, label: item.label });
+            }
+        }
+        Select {
+            horizontal-stretch: 1;
+            label: "Vergleich";
+            options: label ? RulesData.label-ops : RulesData.ops;
+            current: item.op;
+            selected(i) => {
+                RulesData.condition-changed(index, { field: item.field, op: i, value: item.value, label: item.label });
+            }
+        }
+        IconButton {
+            y: parent.height - self.height;
+            icon: Icons.close;
+            label: "Bedingung entfernen";
+            clicked => { RulesData.condition-removed(index); }
+        }
+    }
+    if label: Select {
+        label: "Label";
+        options: RulesData.labels;
+        current: item.label;
+        selected(i) => {
+            RulesData.condition-changed(index, { field: item.field, op: item.op, value: item.value, label: i });
+        }
+    }
+    if !label: TextField {
+        label: "Text";
+        text: item.value;
+        edited(text) => {
+            RulesData.condition-changed(index, { field: item.field, op: item.op, value: text, label: item.label });
+        }
+    }
+}
+
+component ActionEditor inherits VerticalLayout {
+    in property <ActionRow> item;
+    in property <int> index;
+    spacing: Tokens.space-2;
+    padding-bottom: Tokens.space-2;
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        Select {
+            horizontal-stretch: 1;
+            label: "Aktion";
+            options: RulesData.kinds;
+            current: item.kind;
+            selected(i) => {
+                RulesData.action-changed(index, { kind: i, folder: item.folder, label: item.label, address: item.address, keep: item.keep });
+            }
+        }
+        IconButton {
+            y: parent.height - self.height;
+            icon: Icons.close;
+            label: "Aktion entfernen";
+            clicked => { RulesData.action-removed(index); }
+        }
+    }
+    if item.kind == 0: Select {
+        label: "Ordner";
+        options: RulesData.folders;
+        current: item.folder;
+        selected(i) => {
+            RulesData.action-changed(index, { kind: item.kind, folder: i, label: item.label, address: item.address, keep: item.keep });
+        }
+    }
+    if item.kind == 4: Select {
+        label: "Label";
+        options: RulesData.labels;
+        current: item.label;
+        selected(i) => {
+            RulesData.action-changed(index, { kind: item.kind, folder: item.folder, label: i, address: item.address, keep: item.keep });
+        }
+    }
+    if item.kind == 5: TextField {
+        label: "Weiterleiten an";
+        placeholder: "name@example.org";
+        input-type: InputType.text;
+        text: item.address;
+        hint: "Klappt an Adressen auf diesem Server und an Adressen, die du in deinem UwUMail-Portal unter Weiterleitung bestätigt hast. Sonst bleibt die Mail einfach hier.";
+        edited(text) => {
+            RulesData.action-changed(index, { kind: item.kind, folder: item.folder, label: item.label, address: text, keep: item.keep });
+        }
+    }
+    if item.kind == 5: Checkbox {
+        text: "Auch hier eine Kopie behalten";
+        checked: item.keep;
+        toggled(on) => {
+            RulesData.action-changed(index, { kind: item.kind, folder: item.folder, label: item.label, address: item.address, keep: on });
+        }
+    }
+}
+
+export component RulesDialog inherits Dialog {
+    // The delete button asks once more before it deletes.
+    property <bool> armed;
+    property <bool> armed-replace;
+
+    title: RulesData.mode == 3 ? (RulesData.ed-new ? "Neue Regel" : RulesData.ed-name + " bearbeiten") : "Mail-Regeln";
+    size: DialogSize.large;
+    primary: "";
+    cancelled => { RulesData.open = false; }
+
+    Flickable {
+        vertical-stretch: 1;
+        preferred-height: page.preferred-height;
+        min-height: min(page.preferred-height, 240px);
+        content-height: page.preferred-height;
+        page := VerticalLayout {
+            spacing: Tokens.space-3;
+            alignment: start;
+
+            if RulesData.mode != 3: Note {
+                text: "Dein Server sortiert ankommende Mails mit diesen Regeln, von oben nach unten, auch wenn UwUMail zu ist. UwUMail im Browser zeigt dieselben Regeln.";
+            }
+            if RulesData.mode != 3 && RulesData.accounts.length > 1: Select {
+                label: "Postfach";
+                options: RulesData.accounts;
+                current <=> RulesData.account;
+                selected(i) => { RulesData.account-chosen(i); }
+            }
+            if RulesData.notice != "" && RulesData.mode != 3: Rectangle {
+                background: Tokens.warning-tint;
+                border-radius: Tokens.radius-control;
+                HorizontalLayout {
+                    padding: Tokens.space-3;
+                    spacing: Tokens.space-3;
+                    Note {
+                        horizontal-stretch: 1;
+                        tone: 1;
+                        text: RulesData.notice;
+                        vertical-alignment: center;
+                    }
+                    Button {
+                        text: RulesData.notice-action;
+                        size: ButtonSize.small;
+                        enabled: !RulesData.busy;
+                        clicked => { RulesData.notice-acted(); }
+                    }
+                }
+            }
+            if RulesData.status != "": Note {
+                tone: RulesData.status-tone;
+                text: RulesData.status;
+            }
+
+            // The list.
+            if RulesData.mode == 1 && RulesData.rules.length == 0: Note {
+                text: "Noch keine Regeln. Mit einer Regel landen Mails von einem Absender zum Beispiel direkt in einem Ordner.";
+            }
+            if RulesData.mode == 1: VerticalLayout {
+                spacing: Tokens.space-1;
+                accessible-role: AccessibleRole.list;
+                accessible-label: "Mail-Regeln";
+                for rule[i] in RulesData.rules: ToolRow {
+                    title: rule.title;
+                    subtitle: rule.summary;
+                    meta: rule.enabled ? "" : "Aus";
+                    faded: !rule.enabled;
+                    icon: Icons.folder;
+                    clicked => {
+                        if (RulesData.locked) {
+                            return;
+                        }
+                        armed = false;
+                        RulesData.edit(i);
+                    }
+                }
+            }
+            if RulesData.mode == 1: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: "Neue Regel";
+                    icon: Icons.add;
+                    kind: ButtonKind.primary;
+                    enabled: !RulesData.busy && !RulesData.locked;
+                    clicked => {
+                        armed = false;
+                        RulesData.new-rule();
+                    }
+                }
+            }
+
+            // Written elsewhere: the text.
+            if RulesData.mode == 2: Heading {
+                text: "Diese Regeln wurden woanders bearbeitet";
+            }
+            if RulesData.mode == 2: Note {
+                text: "Ein anderes Programm hat das Regel-Skript geändert, deshalb zeigt UwUMail es als Text. Du kannst es hier bearbeiten oder durch Regeln ersetzen, die du in UwUMail verwaltest.";
+            }
+            if RulesData.mode == 2: TextArea {
+                label: "Sieve-Skript";
+                min-height: 240px;
+                text <=> RulesData.script;
+                enabled: !RulesData.busy;
+            }
+            if RulesData.mode == 2: HorizontalLayout {
+                spacing: Tokens.space-2;
+                alignment: start;
+                Button {
+                    text: "Prüfen";
+                    enabled: !RulesData.busy;
+                    clicked => { RulesData.check-script(); }
+                }
+                Button {
+                    text: "Speichern";
+                    kind: ButtonKind.primary;
+                    busy: RulesData.busy;
+                    clicked => { RulesData.save-script(); }
+                }
+                Button {
+                    text: armed-replace ? "Skript ersetzen" : "Durch UwUMail-Regeln ersetzen";
+                    kind: ButtonKind.danger;
+                    enabled: !RulesData.busy;
+                    clicked => {
+                        if (armed-replace) {
+                            armed-replace = false;
+                            RulesData.replace-script();
+                        } else {
+                            armed-replace = true;
+                        }
+                    }
+                }
+            }
+            if RulesData.mode == 2 && armed-replace: Note {
+                tone: 1;
+                text: "Das Skript oben wird gelöscht und du fängst mit einer leeren Regelliste an.";
+            }
+
+            // One rule.
+            if RulesData.mode == 3: TextField {
+                label: "Name";
+                placeholder: "z. B. „Rechnungen“";
+                text <=> RulesData.ed-name;
+            }
+            if RulesData.mode == 3: Switch {
+                text: "Regel ist eingeschaltet";
+                checked <=> RulesData.ed-enabled;
+            }
+            if RulesData.mode == 3: Heading {
+                text: "Wenn eine Mail ankommt";
+            }
+            if RulesData.mode == 3 && RulesData.conditions.length > 1: Select {
+                label: "Bedingungen";
+                options: [{ label: "Alle Bedingungen passen" }, { label: "Eine Bedingung passt" }];
+                current <=> RulesData.ed-match;
+            }
+            if RulesData.mode == 3 && RulesData.conditions.length == 0: Note {
+                text: "Gilt für jede Mail.";
+            }
+            if RulesData.mode == 3: VerticalLayout {
+                spacing: Tokens.space-2;
+                for condition[i] in RulesData.conditions: ConditionEditor {
+                    item: condition;
+                    index: i;
+                }
+            }
+            if RulesData.mode == 3: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: "Bedingung hinzufügen";
+                    icon: Icons.add;
+                    size: ButtonSize.small;
+                    clicked => { RulesData.condition-added(); }
+                }
+            }
+            if RulesData.mode == 3: Heading {
+                text: "Dann";
+            }
+            if RulesData.mode == 3: VerticalLayout {
+                spacing: Tokens.space-2;
+                for action[i] in RulesData.actions: ActionEditor {
+                    item: action;
+                    index: i;
+                }
+            }
+            if RulesData.mode == 3: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: "Aktion hinzufügen";
+                    icon: Icons.add;
+                    size: ButtonSize.small;
+                    clicked => { RulesData.action-added(); }
+                }
+            }
+            if RulesData.mode == 3: Switch {
+                text: "Hier aufhören";
+                description: "Weiter unten stehende Regeln laufen für Mails, die diese Regel erwischt hat, nicht mehr.";
+                checked <=> RulesData.ed-stop;
+            }
+            if RulesData.mode == 3 && RulesData.problems != "": Note {
+                tone: 2;
+                text: RulesData.problems;
+            }
+            if RulesData.mode == 3 && !RulesData.ed-new: HorizontalLayout {
+                spacing: Tokens.space-2;
+                alignment: start;
+                Button {
+                    text: "Nach oben";
+                    size: ButtonSize.small;
+                    enabled: !RulesData.ed-first && !RulesData.busy;
+                    clicked => { RulesData.shift(-1); }
+                }
+                Button {
+                    text: "Nach unten";
+                    size: ButtonSize.small;
+                    enabled: !RulesData.ed-last && !RulesData.busy;
+                    clicked => { RulesData.shift(1); }
+                }
+                Button {
+                    text: armed ? "Wirklich löschen" : "Regel löschen";
+                    size: ButtonSize.small;
+                    kind: ButtonKind.danger;
+                    enabled: !RulesData.busy;
+                    clicked => {
+                        if (armed) {
+                            armed = false;
+                            RulesData.remove();
+                        } else {
+                            armed = true;
+                        }
+                    }
+                }
+            }
+            if RulesData.mode == 3: HorizontalLayout {
+                spacing: Tokens.space-2;
+                alignment: end;
+                Button {
+                    text: "Abbrechen";
+                    clicked => {
+                        armed = false;
+                        RulesData.cancel();
+                    }
+                }
+                Button {
+                    text: "Speichern";
+                    kind: ButtonKind.primary;
+                    busy: RulesData.busy;
+                    clicked => { RulesData.save(); }
+                }
+            }
+        }
+    }
+}

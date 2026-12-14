@@ -1,0 +1,111 @@
+// Shared mailboxes: those an account opens, searching for them again, and adding one by address
+// (shared.rs).
+
+import { Tokens, Type, Icons, TextField, Button, ButtonKind, Dialog, DialogSize, MenuEntry, Select } from "components/index.slint";
+import { ToolRow, Note, Heading } from "toolkit.slint";
+
+export struct SharedRow {
+    title: string,
+    subtitle: string,
+}
+
+export global SharedData {
+    in-out property <bool> open;
+    in property <[MenuEntry]> parents;
+    in-out property <int> parent;
+    in property <string> intro;
+    // How the automatic search went.
+    in property <string> search-state;
+    in property <[SharedRow]> mailboxes;
+    in-out property <string> email;
+    in-out property <string> name;
+    in property <string> error;
+    in property <string> status;
+    in property <int> status-tone;
+    in property <bool> busy;
+
+    callback parent-chosen(int);
+    callback add();
+    callback search-again();
+}
+
+export component SharedDialog inherits Dialog {
+    title: "Gemeinsame Postfächer";
+    size: DialogSize.medium;
+    primary: "";
+    cancelled => { SharedData.open = false; }
+
+    Flickable {
+        vertical-stretch: 1;
+        preferred-height: page.preferred-height;
+        min-height: min(page.preferred-height, 240px);
+        content-height: page.preferred-height;
+        page := VerticalLayout {
+            spacing: Tokens.space-3;
+            alignment: start;
+
+            if SharedData.parents.length > 1: Select {
+                label: "Postfach";
+                options: SharedData.parents;
+                current <=> SharedData.parent;
+                selected(i) => { SharedData.parent-chosen(i); }
+            }
+            if SharedData.status != "": Note {
+                tone: SharedData.status-tone;
+                text: SharedData.status;
+            }
+            if SharedData.parents.length > 0 && SharedData.search-state != "": Note {
+                text: SharedData.search-state;
+            }
+            if SharedData.parents.length > 0: VerticalLayout {
+                spacing: Tokens.space-1;
+                accessible-role: AccessibleRole.list;
+                accessible-label: "Gemeinsame Postfächer";
+                for row in SharedData.mailboxes: ToolRow {
+                    title: row.title;
+                    subtitle: row.subtitle;
+                    icon: Icons.inbox;
+                }
+            }
+            if SharedData.parents.length > 0: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: "Erneut suchen";
+                    icon: Icons.refresh;
+                    enabled: !SharedData.busy;
+                    clicked => { SharedData.search-again(); }
+                }
+            }
+            if SharedData.parents.length > 0: Heading {
+                text: "Gemeinsames Postfach hinzufügen";
+            }
+            if SharedData.parents.length > 0: Note {
+                text: SharedData.intro;
+            }
+            if SharedData.parents.length > 0: TextField {
+                label: "Adresse des gemeinsamen Postfachs";
+                placeholder: "team@firma.example";
+                input-type: InputType.text;
+                text <=> SharedData.email;
+                error: SharedData.error;
+                accepted => { SharedData.add(); }
+            }
+            if SharedData.parents.length > 0: TextField {
+                label: "Name (optional)";
+                placeholder: "z. B. Team Vertrieb";
+                text <=> SharedData.name;
+                accepted => { SharedData.add(); }
+            }
+            if SharedData.parents.length > 0: HorizontalLayout {
+                alignment: end;
+                Button {
+                    text: "Hinzufügen";
+                    kind: ButtonKind.primary;
+                    busy: SharedData.busy;
+                    enabled: SharedData.email != "";
+                    clicked => { SharedData.add(); }
+                }
+            }
+        }
+    }
+}
