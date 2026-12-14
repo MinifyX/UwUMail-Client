@@ -1,0 +1,459 @@
+// UwUMail, native: three panes (mailboxes, messages, reader) in UwUSuite Design 2.1.
+// The mail body itself is not drawn here: a system web view sits over `body` (see main.rs).
+
+import { ListView, ScrollView, Palette } from "std-widgets.slint";
+import { Tokens } from "tokens.slint";
+export { Tokens }
+import "../fonts/UwUSans.ttf";
+
+// Desktop points (Windows/Linux) of DESIGN.md's size scale; tokens.slint leaves out the calc() ones.
+export global Type {
+    out property <length> badge: 11px;
+    out property <length> caption: 12px;
+    out property <length> meta: 13px;
+    out property <length> body: 14px;
+    out property <length> reading: 16px;
+    out property <length> section: 18px;
+    out property <length> title: 22px;
+    // rounded-xl: sidebar rows, menu items (DESIGN.md, Shapes).
+    out property <length> radius-row: 12px;
+}
+
+export struct SidebarRow {
+    // An account's heading, or one of its folders.
+    heading: bool,
+    label: string,
+    unread: int,
+    dot: color,
+}
+
+export struct ThreadRow {
+    sender: string,
+    initials: string,
+    subject: string,
+    snippet: string,
+    date: string,
+    unread: bool,
+    flagged: bool,
+    attachment: bool,
+}
+
+// The 3 px focus ring of `--uwu-focus`: accent-solid, black or white in high contrast.
+component FocusRing inherits Rectangle {
+    in property <bool> shown;
+    in property <length> radius: Type.radius-row;
+    border-radius: radius;
+    border-width: shown ? 3px : 0;
+    border-color: Tokens.theme == 2 ? #000000 : Tokens.theme == 3 ? #ffffff : Tokens.accent-solid;
+}
+
+component Badge inherits Rectangle {
+    in property <int> count;
+    visible: count > 0;
+    height: 18px;
+    width: max(18px, label.preferred-width + 10px);
+    border-radius: 9px;
+    background: Tokens.accent-solid;
+    label := Text {
+        text: count > 999 ? "999+" : count;
+        color: Tokens.on-accent;
+        font-size: Type.badge;
+        font-weight: 700;
+    }
+}
+
+component Sidebar inherits Rectangle {
+    in property <[SidebarRow]> rows;
+    in-out property <int> current;
+    callback activated(int);
+
+    background: Tokens.canvas;
+
+    scope := FocusScope {
+        accessible-role: AccessibleRole.list;
+        accessible-label: "Postfächer und Ordner";
+        accessible-item-count: rows.length;
+        accessible-delegate-focus: current;
+
+        key-pressed(event) => {
+            if (event.text == Key.DownArrow) {
+                root.step(1);
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                root.step(-1);
+                return accept;
+            }
+            reject
+        }
+
+        list := ScrollView {
+            VerticalLayout {
+                padding: Tokens.space-3;
+                spacing: 2px;
+                for row[i] in rows: Rectangle {
+                    accessible-role: AccessibleRole.list-item;
+                    accessible-label: row.unread > 0 ? "\{row.label}, \{row.unread} ungelesen" : row.label;
+                    accessible-item-index: i;
+                    accessible-item-selectable: !row.heading;
+                    accessible-item-selected: i == current;
+                    accessible-action-default => { root.choose(i); }
+
+                    min-height: row.heading ? 32px : 36px;
+                    border-radius: Type.radius-row;
+                    background: i == current ? Tokens.accent-tint : touch.has-hover && !row.heading ? Tokens.accent-tint.with-alpha(0.5) : transparent;
+
+                    HorizontalLayout {
+                        padding-left: Tokens.space-3;
+                        padding-right: Tokens.space-2;
+                        spacing: Tokens.space-2;
+                        alignment: stretch;
+                        if row.heading: Rectangle {
+                            width: 8px;
+                            Rectangle {
+                                width: 8px;
+                                height: 8px;
+                                border-radius: 4px;
+                                background: row.dot;
+                            }
+                        }
+                        Text {
+                            text: row.heading ? row.label.to-uppercase() : row.label;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                            font-size: row.heading ? Type.caption : Type.body;
+                            font-weight: row.heading ? 650 : 400;
+                            color: row.heading ? Tokens.muted : i == current ? Tokens.accent-ink : Tokens.ink;
+                        }
+                        Badge {
+                            count: row.unread;
+                            y: (parent.height - self.height) / 2;
+                        }
+                    }
+                    FocusRing {
+                        shown: scope.has-focus && i == current;
+                    }
+                    touch := TouchArea {
+                        enabled: !row.heading;
+                        clicked => {
+                            scope.focus();
+                            root.choose(i);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function choose(i: int) {
+        current = i;
+        activated(i);
+    }
+
+    // Folders only: headings are skipped.
+    function step(by: int) {
+        let one = current + by;
+        let next = one >= 0 && one < rows.length && rows[one].heading ? one + by : one;
+        if (next >= 0 && next < rows.length) {
+            choose(next);
+        }
+    }
+}
+
+component MessageList inherits Rectangle {
+    in property <[ThreadRow]> rows;
+    in property <image> nyu;
+    in-out property <int> current: -1;
+    callback activated(int);
+
+    property <length> row-height: 80px;
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    clip: true;
+
+    scope := FocusScope {
+        accessible-role: AccessibleRole.list;
+        accessible-label: "Nachrichten";
+        accessible-item-count: rows.length;
+        accessible-delegate-focus: current;
+
+        key-pressed(event) => {
+            if (event.text == Key.DownArrow) {
+                root.choose(min(rows.length - 1, current + 1));
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                root.choose(max(0, current - 1));
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                root.choose(0);
+                return accept;
+            }
+            if (event.text == Key.End) {
+                root.choose(rows.length - 1);
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                root.choose(min(rows.length - 1, current + floor(list.visible-height / row-height)));
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                root.choose(max(0, current - floor(list.visible-height / row-height)));
+                return accept;
+            }
+            if (event.text == Key.Return) {
+                root.activated(current);
+                return accept;
+            }
+            reject
+        }
+
+        // A ListView only instantiates the rows in view: 10 000 mails cost as much as 12.
+        list := ListView {
+            for row[i] in rows: Rectangle {
+                height: row-height;
+                accessible-role: AccessibleRole.list-item;
+                accessible-label: "\{row.unread ? "Ungelesen, " : ""}\{row.flagged ? "Markiert, " : ""}\{row.sender}, \{row.subject}, \{row.date}";
+                accessible-description: row.snippet;
+                accessible-item-index: i;
+                accessible-item-selectable: true;
+                accessible-item-selected: i == current;
+                accessible-action-default => { root.choose(i); }
+
+                Rectangle {
+                    x: Tokens.space-2;
+                    y: 2px;
+                    width: parent.width - 2 * Tokens.space-2;
+                    height: parent.height - 4px;
+                    border-radius: Type.radius-row;
+                    background: i == current ? Tokens.accent-tint : touch.has-hover ? Tokens.accent-tint.with-alpha(0.5) : transparent;
+
+                    HorizontalLayout {
+                        padding: Tokens.space-3;
+                        spacing: Tokens.space-3;
+                        Rectangle {
+                            width: 36px;
+                            height: 36px;
+                            border-radius: 18px;
+                            background: Tokens.avatar-pink;
+                            Text {
+                                text: row.initials;
+                                color: Tokens.avatar-pink-ink;
+                                font-size: Type.meta;
+                                font-weight: 700;
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 2px;
+                            HorizontalLayout {
+                                spacing: Tokens.space-2;
+                                Text {
+                                    text: row.sender;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                    font-size: Type.body;
+                                    font-weight: row.unread ? 700 : 400;
+                                    color: Tokens.ink;
+                                }
+                                if row.unread: Rectangle {
+                                    width: 8px;
+                                    Rectangle {
+                                        width: 8px;
+                                        height: 8px;
+                                        border-radius: 4px;
+                                        background: Tokens.accent-solid;
+                                    }
+                                }
+                                Text {
+                                    text: row.date;
+                                    font-size: Type.meta;
+                                    color: Tokens.muted;
+                                }
+                            }
+                            Text {
+                                text: (row.flagged ? "★ " : "") + row.subject;
+                                overflow: elide;
+                                font-size: Type.body;
+                                font-weight: row.unread ? 600 : 400;
+                                color: Tokens.ink;
+                            }
+                            Text {
+                                text: row.snippet;
+                                overflow: elide;
+                                font-size: Type.meta;
+                                color: Tokens.muted;
+                            }
+                        }
+                    }
+                    FocusRing {
+                        shown: scope.has-focus && i == current;
+                    }
+                }
+                touch := TouchArea {
+                    clicked => {
+                        scope.focus();
+                        root.choose(i);
+                    }
+                }
+            }
+        }
+    }
+
+    if rows.length == 0: VerticalLayout {
+        alignment: center;
+        spacing: Tokens.space-3;
+        if nyu.width > 0: Image {
+            source: nyu;
+            height: 150px;
+            image-fit: contain;
+            // Decorative: the text below says it all.
+            accessible-role: AccessibleRole.none;
+        }
+        Text {
+            text: "Hier ist alles erledigt";
+            horizontal-alignment: center;
+            font-size: Type.section;
+            font-weight: 700;
+            color: Tokens.ink;
+        }
+    }
+
+    function choose(i: int) {
+        if (i < 0 || i >= rows.length) {
+            return;
+        }
+        current = i;
+        // Keep the current row in view.
+        if (i * row-height < -list.content-y) {
+            list.content-y = -i * row-height;
+        } else if ((i + 1) * row-height > -list.content-y + list.visible-height) {
+            list.content-y = -((i + 1) * row-height - list.visible-height);
+        }
+        activated(i);
+    }
+
+    public function focus-list() {
+        scope.focus();
+    }
+}
+
+export component AppWindow inherits Window {
+    in property <[SidebarRow]> sidebar;
+    in property <[ThreadRow]> threads;
+    in-out property <int> current-folder;
+    in-out property <int> current-thread: -1;
+    in property <string> subject;
+    in property <string> from;
+    in property <string> date;
+    in property <image> nyu;
+    // Nyu with UwUMail's letter, while nothing is open.
+    in property <image> nyu-idle;
+    // Where the web view with the body goes, in logical pixels of the window.
+    out property <length> body-x: body.absolute-position.x;
+    out property <length> body-y: body.absolute-position.y;
+    out property <length> body-width: body.width;
+    out property <length> body-height: body.height;
+    out property <bool> reading: current-thread >= 0 && current-thread < threads.length;
+
+    callback folder-activated(int);
+    callback thread-activated(int);
+
+    title: "UwUMail";
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 640px;
+    min-height: 440px;
+    background: Tokens.canvas;
+    default-font-family: "UwU Sans";
+    default-font-size: Type.body;
+
+    init => {
+        Tokens.theme = Palette.color-scheme == ColorScheme.dark ? 1 : 0;
+        messages.focus-list();
+    }
+
+    HorizontalLayout {
+        Sidebar {
+            width: 248px;
+            rows: sidebar;
+            current <=> current-folder;
+            activated(i) => { folder-activated(i); }
+        }
+        VerticalLayout {
+            padding: Tokens.space-2;
+            padding-left: 0;
+            width: 400px;
+            messages := MessageList {
+                rows: threads;
+                nyu: nyu;
+                current <=> current-thread;
+                activated(i) => { thread-activated(i); }
+            }
+        }
+        VerticalLayout {
+            padding: Tokens.space-2;
+            padding-left: 0;
+            horizontal-stretch: 1;
+            Rectangle {
+                background: Tokens.surface;
+                border-radius: Tokens.radius-card;
+                border-width: 1px;
+                border-color: Tokens.hairline;
+                clip: true;
+                accessible-role: AccessibleRole.main;
+                accessible-label: "Nachricht";
+
+                VerticalLayout {
+                    padding: Tokens.space-6;
+                    spacing: Tokens.space-2;
+                    Text {
+                        text: subject;
+                        wrap: word-wrap;
+                        font-size: Type.title;
+                        font-weight: 700;
+                        color: Tokens.ink;
+                    }
+                    Text {
+                        text: from + "  ·  " + date;
+                        overflow: elide;
+                        font-size: Type.meta;
+                        color: Tokens.muted;
+                    }
+                    Rectangle {
+                        height: 1px;
+                        background: Tokens.hairline;
+                    }
+                    // Placeholder the web view is laid over.
+                    body := Rectangle {
+                        vertical-stretch: 1;
+                    }
+                }
+                if !reading: Rectangle {
+                    background: Tokens.surface;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: Tokens.space-3;
+                        if nyu-idle.width > 0: Image {
+                            source: nyu-idle;
+                            height: 200px;
+                            image-fit: contain;
+                            accessible-role: AccessibleRole.none;
+                        }
+                        Text {
+                            text: "Keine Nachricht ausgewählt";
+                            horizontal-alignment: center;
+                            font-size: Type.section;
+                            font-weight: 700;
+                            color: Tokens.ink;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
