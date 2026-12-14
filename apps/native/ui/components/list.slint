@@ -183,7 +183,8 @@ export component ListRow inherits Rectangle {
     // The avatar was clicked: tick or untick the row.
     callback toggled();
 
-    property <bool> three-line: detail != "";
+    // With an avatar: two lines (title, subtitle) or three (and the detail).
+    property <bool> three-line: detail != "" || initials != "";
     property <string> name: spoken != "" ? spoken : count > 0 ? "\{title}, \{count} ungelesen" : title;
     property <bool> ios: Platform.os == OperatingSystemType.ios;
     property <bool> ctrl;
@@ -268,6 +269,7 @@ export component ListRow inherits Rectangle {
             }
             VerticalLayout {
                 spacing: 2px;
+                alignment: center;
                 HorizontalLayout {
                     spacing: Tokens.space-2;
                     Text {

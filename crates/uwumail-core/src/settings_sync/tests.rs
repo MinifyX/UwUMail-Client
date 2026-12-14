@@ -39,9 +39,24 @@ fn base() -> SyncedSettings {
     }
 }
 
-/// The synced fields of state/settings.ts `DEFAULT_SETTINGS`: the same as `base`.
+/// The synced fields of state/settings.ts `DEFAULT_SETTINGS`.
 fn default_settings() -> SyncedSettings {
-    base()
+    SyncedSettings::default()
+}
+
+#[test]
+fn defaults_are_those_of_the_app_and_all_follow_the_account() {
+    assert_eq!(default_settings(), base());
+    let values = settings_to_values(&default_settings());
+    assert!(values.iter().all(|(key, value)| is_syncable(key, value)), "{values:?}");
+}
+
+#[test]
+fn changes_lay_over_the_settings() {
+    let changes = apply_to_settings(&base(), &map(json!({ "theme": "dark", "undoSendSeconds": 30 })));
+    let after = base().with_changes(&changes);
+    assert_eq!(after, SyncedSettings { theme: "dark".into(), undo_send_seconds: 30, ..base() });
+    assert_eq!(base().with_changes(&SyncedSettingsChanges::default()), base());
 }
 
 fn signature() -> Value {

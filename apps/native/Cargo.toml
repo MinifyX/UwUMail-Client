@@ -18,6 +18,7 @@ chrono.workspace = true
 percent-encoding.workspace = true
 # The device's time zone for new events (see src/engine.rs).
 iana-time-zone = "0.1"
+serde_json.workspace = true
 tempfile.workspace = true
 # The engine's runtime (src/engine.rs).
 tokio.workspace = true

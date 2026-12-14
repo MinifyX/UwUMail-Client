@@ -174,6 +174,8 @@ export component Menu inherits PopupWindow {
 // A field that picks one of a few options (44 px, control outline, chevron). Opens a Menu.
 export component Select inherits VerticalLayout {
     in property <string> label;
+    // The name screen readers hear when the Select shows no label of its own.
+    in property <string> spoken;
     in property <[MenuEntry]> options;
     in property <bool> enabled: true;
     in-out property <int> current: 0;
@@ -199,7 +201,7 @@ export component Select inherits VerticalLayout {
         border-color: scope.has-focus ? Tokens.accent : Tokens.control;
         opacity: enabled ? 1 : 0.55;
         accessible-role: AccessibleRole.combobox;
-        accessible-label: label;
+        accessible-label: spoken != "" ? spoken : label;
         accessible-value: options[current].label;
         accessible-enabled: enabled;
         accessible-expandable: true;

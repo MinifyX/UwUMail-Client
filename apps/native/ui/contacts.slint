@@ -1,0 +1,602 @@
+// The contacts page (phase 4): the address book as a list and an editor beside it, two panes from
+// the tablet up, one with a way back on a phone. The cards come from uwumail_core::contacts::cards
+// (contacts.rs); this page only shows the record and hands the editor's fields back.
+
+import {
+    Tokens, Type, Metrics, Icons, Form, ListView, ListRow, IconButton, Button, ButtonKind, TextField,
+    Select, MenuEntry, EmptyState, Avatar, Dialog, DialogSize,
+} from "components/index.slint";
+
+export struct ContactRow {
+    name: string,
+    // The first address, else the organization, else the first number.
+    detail: string,
+    initials: string,
+    tint: int,
+}
+
+// An email or a phone number in the editor; `id` is its key in the card, empty for a new one.
+export struct ContactEntry {
+    id: string,
+    text: string,
+    // Emails: Privat, Arbeit, Sonstige. Phones: Mobil, Privat, Arbeit, Sonstige.
+    kind: int,
+}
+
+// A postal address in the editor; `id` as with ContactEntry.
+export struct ContactAddress {
+    id: string,
+    street: string,
+    postcode: string,
+    locality: string,
+    country: string,
+    // Privat, Arbeit, Sonstige.
+    kind: int,
+}
+
+// The editor's fields.
+export struct ContactDraft {
+    given: string,
+    surname: string,
+    organization: string,
+    title: string,
+    note: string,
+    // "07.04.1994", or "07.04." without the year.
+    birthday: string,
+}
+
+export global ContactsData {
+    in property <[ContactRow]> rows;
+    // The open contact in `rows`, or -1; a new contact is open while `fresh`.
+    in-out property <int> current: -1;
+    in-out property <bool> fresh;
+    in-out property <ContactDraft> draft;
+    // Edited in place: the fields write into the rows.
+    in property <[ContactEntry]> emails;
+    in property <[ContactEntry]> phones;
+    in property <[ContactAddress]> addresses;
+    // What the editor cannot change yet, as lines: addresses, birthday, a group's members.
+    in property <[string]> extras;
+    in property <string> heading;
+    in property <string> initials;
+    in property <int> tint;
+    in property <bool> group;
+    in-out property <bool> dirty;
+    in property <string> error;
+    in property <string> notice;
+    in property <int> total;
+    // While the cards load, or why they didn't.
+    in property <string> status;
+    callback search(string);
+    callback open(int);
+    callback create();
+    callback add-email();
+    callback add-phone();
+    callback remove-email(int);
+    callback remove-phone(int);
+    callback add-address();
+    callback remove-address(int);
+    callback save();
+    callback discard();
+    callback delete();
+}
+
+// The postal addresses, each a little group of its own.
+component AddressList inherits VerticalLayout {
+    in property <[ContactAddress]> entries;
+    in property <bool> enabled: true;
+    callback edited();
+    callback added();
+    callback removed(int);
+
+    spacing: Tokens.space-2;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Adressen";
+
+    Text {
+        text: "Adressen";
+        font-size: Type.meta;
+        font-weight: 600;
+        color: Tokens.muted;
+        accessible-role: AccessibleRole.none;
+    }
+    for entry[i] in entries: VerticalLayout {
+        spacing: Tokens.space-2;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Adresse " + (i + 1);
+        TextField {
+            placeholder: "Straße und Hausnummer";
+            spoken: "Straße von Adresse " + (i + 1);
+            text <=> entry.street;
+            enabled: root.enabled;
+            edited => { root.edited(); }
+        }
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            TextField {
+                width: 120px;
+                placeholder: "PLZ";
+                spoken: "Postleitzahl von Adresse " + (i + 1);
+                text <=> entry.postcode;
+                enabled: root.enabled;
+                edited => { root.edited(); }
+            }
+            TextField {
+                horizontal-stretch: 1;
+                placeholder: "Ort";
+                spoken: "Ort von Adresse " + (i + 1);
+                text <=> entry.locality;
+                enabled: root.enabled;
+                edited => { root.edited(); }
+            }
+        }
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            TextField {
+                horizontal-stretch: 1;
+                placeholder: "Land";
+                spoken: "Land von Adresse " + (i + 1);
+                text <=> entry.country;
+                enabled: root.enabled;
+                edited => { root.edited(); }
+            }
+            Select {
+                width: 140px;
+                spoken: "Art von Adresse " + (i + 1);
+                options: [{ label: "Privat" }, { label: "Arbeit" }, { label: "Sonstige" }];
+                current <=> entry.kind;
+                enabled: root.enabled;
+                selected => { root.edited(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.delete;
+                label: "Adresse " + (i + 1) + " entfernen";
+                enabled: root.enabled;
+                clicked => { root.removed(i); }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Button {
+            text: "Adresse hinzufügen";
+            icon: Icons.add;
+            kind: ButtonKind.ghost;
+            enabled: root.enabled;
+            clicked => { root.added(); }
+        }
+    }
+}
+
+component EntryList inherits VerticalLayout {
+    in property <string> label;
+    in property <string> noun;
+    in property <string> add;
+    in property <[ContactEntry]> entries;
+    in property <[MenuEntry]> kinds;
+    in property <InputType> input-type: InputType.text;
+    in property <bool> enabled: true;
+    callback edited();
+    callback added();
+    callback removed(int);
+
+    spacing: Tokens.space-2;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: label;
+
+    Text {
+        text: label;
+        font-size: Type.meta;
+        font-weight: 600;
+        color: Tokens.muted;
+        accessible-role: AccessibleRole.none;
+    }
+    for entry[i] in entries: HorizontalLayout {
+        spacing: Tokens.space-2;
+        alignment: stretch;
+        field := TextField {
+            horizontal-stretch: 1;
+            text <=> entry.text;
+            enabled: root.enabled;
+            input-type: root.input-type;
+            // No visible label of its own: the group names it.
+            placeholder: noun;
+            spoken: noun + " " + (i + 1);
+            edited => { root.edited(); }
+        }
+        kind := Select {
+            width: 140px;
+            spoken: "Art von " + noun + " " + (i + 1);
+            options: kinds;
+            current <=> entry.kind;
+            enabled: root.enabled;
+            selected => { root.edited(); }
+        }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.delete;
+            label: noun + " " + (i + 1) + " entfernen";
+            enabled: root.enabled;
+            clicked => { root.removed(i); }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Button {
+            text: add;
+            icon: Icons.add;
+            kind: ButtonKind.ghost;
+            enabled: root.enabled;
+            clicked => { root.added(); }
+        }
+    }
+}
+
+component Editor inherits Rectangle {
+    in property <bool> show-back;
+    in property <bool> phone;
+    callback back();
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    clip: true;
+    accessible-role: AccessibleRole.main;
+    accessible-label: ContactsData.fresh ? "Neuer Kontakt" : "Kontakt " + ContactsData.heading;
+    forward-focus: given;
+
+    property <bool> open: ContactsData.fresh || ContactsData.current >= 0;
+    // Another contact starts at the top of the form.
+    property <int> shown: ContactsData.fresh ? -2 : ContactsData.current;
+    changed shown => { flick.content-y = 0; }
+    // Nothing open, or a group: no field takes focus or input.
+    property <bool> editable: open && !ContactsData.group;
+
+    VerticalLayout {
+        // The bar: back on a phone, delete.
+        HorizontalLayout {
+            padding: Tokens.space-2;
+            padding-left: show-back ? Tokens.space-2 : Tokens.space-6;
+            spacing: Tokens.space-1;
+            min-height: 60px;
+            if show-back: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.back;
+                label: "Zurück zur Liste";
+                ink: Tokens.accent-ink;
+                clicked => { root.back(); }
+            }
+            // Who is open: stays in view while the fields scroll.
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: Tokens.space-3;
+                padding-left: show-back ? Tokens.space-2 : 0;
+                if open: Avatar {
+                    y: (parent.height - self.height) / 2;
+                    size: 40px;
+                    initials: ContactsData.initials;
+                    tint: ContactsData.tint;
+                }
+                if open: Text {
+                    text: ContactsData.fresh ? "Neuer Kontakt" : ContactsData.heading;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                    font-size: Type.section;
+                    font-weight: 700;
+                    color: Tokens.ink;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+            if open && !ContactsData.fresh: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.delete;
+                label: "Kontakt löschen";
+                enabled: root.editable;
+                clicked => { confirm.show(); }
+            }
+        }
+        flick := Flickable {
+            vertical-stretch: 1;
+            content-height: form.height;
+            content-width: self.width;
+            form := VerticalLayout {
+                x: 0;
+                y: 0;
+                width: flick.width;
+                height: max(self.preferred-height, flick.height);
+                alignment: start;
+                padding: show-back ? Tokens.space-4 : Tokens.space-6;
+                padding-top: Tokens.space-2;
+                spacing: Tokens.space-4;
+
+                if ContactsData.group: Text {
+                    text: "Das ist eine Gruppe. Gruppen kannst du hier ansehen, aber noch nicht ändern.";
+                    wrap: word-wrap;
+                    font-size: Type.meta;
+                    color: Tokens.muted;
+                }
+
+                // Two columns, on a phone too (names are short).
+                names := GridLayout {
+                    spacing: Tokens.space-3;
+                    Row {
+                        given := TextField {
+                            label: "Vorname";
+                            text <=> ContactsData.draft.given;
+                            enabled: root.editable;
+                            edited => { ContactsData.dirty = true; }
+                        }
+                        surname := TextField {
+                            label: "Nachname";
+                            text <=> ContactsData.draft.surname;
+                            enabled: root.editable;
+                            edited => { ContactsData.dirty = true; }
+                        }
+                    }
+                    Row {
+                        organization := TextField {
+                            label: "Firma";
+                            text <=> ContactsData.draft.organization;
+                            enabled: root.editable;
+                            edited => { ContactsData.dirty = true; }
+                        }
+                        title := TextField {
+                            label: "Position";
+                            text <=> ContactsData.draft.title;
+                            enabled: root.editable;
+                            edited => { ContactsData.dirty = true; }
+                        }
+                    }
+                }
+
+                EntryList {
+                    label: "E-Mail-Adressen";
+                    noun: "E-Mail-Adresse";
+                    add: "E-Mail-Adresse hinzufügen";
+                    input-type: InputType.text;
+                    entries: ContactsData.emails;
+                    kinds: [{ label: "Privat" }, { label: "Arbeit" }, { label: "Sonstige" }];
+                    enabled: root.editable;
+                    edited => { ContactsData.dirty = true; }
+                    added => { ContactsData.add-email(); }
+                    removed(i) => { ContactsData.remove-email(i); }
+                }
+                EntryList {
+                    label: "Telefonnummern";
+                    noun: "Telefonnummer";
+                    add: "Telefonnummer hinzufügen";
+                    entries: ContactsData.phones;
+                    kinds: [{ label: "Mobil" }, { label: "Privat" }, { label: "Arbeit" }, { label: "Sonstige" }];
+                    enabled: root.editable;
+                    edited => { ContactsData.dirty = true; }
+                    added => { ContactsData.add-phone(); }
+                    removed(i) => { ContactsData.remove-phone(i); }
+                }
+                AddressList {
+                    entries: ContactsData.addresses;
+                    enabled: root.editable;
+                    edited => { ContactsData.dirty = true; }
+                    added => { ContactsData.add-address(); }
+                    removed(i) => { ContactsData.remove-address(i); }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    birthday := TextField {
+                        width: 220px;
+                        label: "Geburtstag";
+                        placeholder: "TT.MM.JJJJ";
+                        text <=> ContactsData.draft.birthday;
+                        enabled: root.editable;
+                        edited => { ContactsData.dirty = true; }
+                    }
+                }
+                note := TextField {
+                    label: "Notiz";
+                    text <=> ContactsData.draft.note;
+                    enabled: root.editable;
+                    edited => { ContactsData.dirty = true; }
+                }
+                for line in ContactsData.extras: Text {
+                    text: line;
+                    wrap: word-wrap;
+                    font-size: Type.meta;
+                    color: Tokens.muted;
+                }
+                if ContactsData.error != "": Text {
+                    text: ContactsData.error;
+                    wrap: word-wrap;
+                    font-size: Type.meta;
+                    color: Tokens.danger-ink;
+                    accessible-role: AccessibleRole.text;
+                    accessible-live-region: AccessibleLiveness.assertive;
+                }
+            }
+        }
+        if root.editable: Rectangle {
+            height: 1px;
+            background: Tokens.hairline;
+        }
+        if root.editable: HorizontalLayout {
+            padding: Tokens.space-3;
+            padding-left: Tokens.space-6;
+            padding-right: Tokens.space-6;
+            spacing: Tokens.space-2;
+            alignment: phone ? LayoutAlignment.stretch : LayoutAlignment.end;
+            Text {
+                text: ContactsData.notice;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+                font-size: Type.meta;
+                color: Tokens.success-ink;
+                accessible-role: AccessibleRole.text;
+                accessible-live-region: AccessibleLiveness.polite;
+            }
+            Button {
+                text: "Verwerfen";
+                enabled: ContactsData.dirty;
+                clicked => {
+                    ContactsData.discard();
+                    given.focus();
+                }
+            }
+            Button {
+                text: "Speichern";
+                kind: ButtonKind.primary;
+                enabled: ContactsData.dirty;
+                clicked => { ContactsData.save(); }
+            }
+        }
+    }
+
+    if !open: Rectangle {
+        background: Tokens.surface;
+        EmptyState {
+            title: "Kein Kontakt ausgewählt";
+            body: "Wähle einen Kontakt aus der Liste oder lege einen neuen an.";
+        }
+    }
+
+    confirm := Dialog {
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: root.window-width;
+        height: root.window-height;
+        title: "Kontakt löschen?";
+        size: DialogSize.small;
+        warning: true;
+        phone: root.phone;
+        primary: "Löschen";
+        danger: true;
+        accepted => { ContactsData.delete(); }
+        Text {
+            text: "„\{ContactsData.heading}“ wird aus dem Adressbuch gelöscht. Das lässt sich nicht rückgängig machen.";
+            wrap: word-wrap;
+            font-size: Type.body;
+            color: Tokens.ink;
+        }
+    }
+
+    in property <length> window-width;
+    in property <length> window-height;
+}
+
+export component ContactsPage inherits Rectangle {
+    in property <Form> form;
+    in property <length> window-width;
+    in property <length> window-height;
+    property <bool> phone: form == Form.phone;
+    property <bool> editing: ContactsData.fresh || ContactsData.current >= 0;
+
+    forward-focus: search;
+
+    HorizontalLayout {
+        spacing: phone ? 0 : Tokens.space-2;
+
+        // The list: search, new, the contacts.
+        Rectangle {
+            min-width: phone ? 0 : 320px;
+            max-width: phone ? (editing ? 0 : 100000px) : 360px;
+            horizontal-stretch: phone ? 1 : 0;
+            visible: !(phone && editing);
+            background: Tokens.surface;
+            border-radius: Tokens.radius-card;
+            border-width: 1px;
+            border-color: Tokens.hairline;
+            clip: true;
+            accessible-role: AccessibleRole.navigation;
+            accessible-label: "Kontakte";
+
+            VerticalLayout {
+                HorizontalLayout {
+                    padding: Tokens.space-2;
+                    padding-left: Tokens.space-4;
+                    spacing: Tokens.space-2;
+                    min-height: 52px;
+                    Text {
+                        text: "Kontakte";
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        font-size: Type.section;
+                        font-weight: 700;
+                        color: Tokens.ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        icon: Icons.add;
+                        label: "Neuer Kontakt";
+                        clicked => {
+                            ContactsData.create();
+                            editor.focus();
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    padding-left: Tokens.space-3;
+                    padding-right: Tokens.space-3;
+                    padding-bottom: Tokens.space-2;
+                    vertical-stretch: 0;
+                    search := TextField {
+                        placeholder: "Kontakte durchsuchen";
+                        spoken: "Kontakte durchsuchen";
+                        edited(t) => { ContactsData.search(t); }
+                    }
+                }
+                list := ListView {
+                    vertical-stretch: 1;
+                    label: "Kontakte, \{ContactsData.rows.length} von \{ContactsData.total}";
+                    count: ContactsData.rows.length;
+                    row-height: 60px;
+                    current <=> ContactsData.current;
+                    current-changed(i) => { ContactsData.open(i); }
+                    activated(i) => {
+                        ContactsData.open(i);
+                        if (phone) {
+                            editor.focus();
+                        }
+                    }
+                    for row[i] in ContactsData.rows: ListRow {
+                        height: 60px;
+                        index: i;
+                        title: row.name;
+                        subtitle: row.detail;
+                        initials: row.initials;
+                        avatar-color: row.tint;
+                        spoken: row.detail == "" ? row.name : row.name + ", " + row.detail;
+                        selected: i == ContactsData.current;
+                        ring: list.keyboard-focus;
+                        clicked => { list.clicked-row(i); }
+                    }
+                }
+            }
+
+            if ContactsData.rows.length == 0: EmptyState {
+                y: 112px;
+                height: parent.height - 112px;
+                compact: true;
+                title: ContactsData.status != "" ? ContactsData.status : ContactsData.total == 0 ? "Noch keine Kontakte" : "Nichts gefunden";
+                body: ContactsData.status != "" ? "" : ContactsData.total == 0 ? "Lege deinen ersten Kontakt an." : "Probier einen anderen Suchbegriff.";
+            }
+        }
+
+        editor := Editor {
+            horizontal-stretch: 1;
+            min-width: 0;
+            max-width: phone && !editing ? 0 : 100000px;
+            visible: !phone || editing;
+            show-back: phone;
+            phone: phone;
+            window-width: root.window-width;
+            window-height: root.window-height;
+            back => {
+                ContactsData.current = -1;
+                ContactsData.fresh = false;
+                list.focus();
+            }
+        }
+    }
+}

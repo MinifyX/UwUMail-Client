@@ -31,8 +31,10 @@ fn android_main(app: slint::android::AndroidApp) {
     }
 }
 
+mod accounts;
 mod body;
 mod calendar;
+mod contacts;
 mod demo;
 /// The engine of uwumail-core for what needs the servers (calendars, invitations, sending).
 pub mod engine;
@@ -43,6 +45,7 @@ pub mod invitation;
 pub mod look;
 pub mod mail;
 pub mod reader;
+mod settings;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -152,7 +155,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     show_view(&ui, &mut app.borrow_mut());
 
     let today = uwumail_core::calendar::dates::today_key(chrono::Local::now().naive_local());
-    // One engine for the mail and the calendar.
+    // One engine for the mail, the calendar, the contacts and adding mailboxes.
     let calendar = match online.clone() {
         Some(online) => calendar::Calendar::new(calendar::Source::Online(online), today),
         None => calendar::Calendar::demo(today),
@@ -163,6 +166,14 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let toast = Rc::new(slint::Timer::default());
     let ctx = Ctx { ui: ui.as_weak(), app: app.clone(), body: body.clone(), toast: toast.clone() };
     wire(&ui, &ctx);
+    settings::attach(&ui, settings::Settings::from_env(), &look, &app.borrow().mailbox.store);
+    // Adding mailboxes and the accounts' contacts go through the engine; without it a demo book.
+    accounts::attach(&ui, online.clone());
+    let contacts = match online.clone() {
+        Some(online) => contacts::Contacts::online(online),
+        None => contacts::Contacts::new(contacts::demo_book()),
+    };
+    contacts::attach(&ui, contacts);
 
     body.on_link({
         let ctx = ctx.clone();
@@ -208,6 +219,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         });
     }
     ui.run()?;
+    contacts::detach();
     drop(ticker);
     Ok(())
 }

@@ -8,6 +8,8 @@ import { Icons } from "theme.slint";
 // (danger-ink, announced) or a hint (caption, muted), 6 px apart.
 export component TextField inherits VerticalLayout {
     in property <string> label;
+    // The name screen readers hear when the field shows no label of its own.
+    in property <string> spoken;
     in property <string> placeholder;
     in property <string> hint;
     in property <string> error;
@@ -67,7 +69,7 @@ export component TextField inherits VerticalLayout {
             selection-background-color: Tokens.accent-tint-strong;
             selection-foreground-color: Tokens.ink;
             accessible-role: AccessibleRole.text-input;
-            accessible-label: label;
+            accessible-label: spoken != "" ? spoken : label;
             accessible-placeholder-text: placeholder;
             accessible-description: error != "" ? error : hint;
             accessible-enabled: root.enabled;
@@ -102,6 +104,8 @@ export component TextField inherits VerticalLayout {
 // A square box with a label beside it; the whole row is the target.
 export component Checkbox inherits Rectangle {
     in property <string> text;
+    // The name screen readers hear instead of `text` (e.g. "Montag" for "Mo").
+    in property <string> spoken;
     in property <bool> enabled: true;
     in-out property <bool> checked;
     callback toggled(bool);
@@ -113,7 +117,7 @@ export component Checkbox inherits Rectangle {
     opacity: enabled ? 1 : 0.55;
     forward-focus: scope;
     accessible-role: AccessibleRole.checkbox;
-    accessible-label: text;
+    accessible-label: spoken != "" ? spoken : text;
     accessible-checkable: true;
     accessible-checked: checked;
     accessible-enabled: enabled;

@@ -66,8 +66,8 @@ impl Online {
             Engine::new(EngineOptions {
                 data_dir: dir.path().to_path_buf(),
                 secrets,
-                // A sign-in that needs the browser isn't started from here.
-                open_url: Arc::new(|_| {}),
+                // A sign-in (Microsoft, Google, UwUMail) opens its page in the browser.
+                open_url: Arc::new(open_in_browser),
                 recognizer: None,
             })?
         };
@@ -143,4 +143,22 @@ async fn add_test_account(engine: &Engine, account: TestAccount) -> Result<(), B
 /// The device's IANA time zone (`Europe/Berlin`), for timed events; UTC when unknown.
 pub fn local_zone() -> String {
     iana_time_zone::get_timezone().unwrap_or_else(|_| "UTC".into())
+}
+
+/// Opens a web page in the system's browser; only `https://`, never a file or a program.
+pub fn open_in_browser(url: &str) {
+    if !url.starts_with("https://") {
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    let command = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
+    #[cfg(target_os = "macos")]
+    let command = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(all(unix, not(any(target_os = "macos", target_os = "android", target_os = "ios"))))]
+    let command = std::process::Command::new("xdg-open").arg(url).spawn();
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let command: std::io::Result<()> = Ok(());
+    if let Err(problem) = command {
+        crate::body::log(&format!("no browser for the sign-in: {problem}"));
+    }
 }

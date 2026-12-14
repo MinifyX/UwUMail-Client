@@ -1,0 +1,175 @@
+// Adding a mailbox (phase 4): the address first, then how to sign in. uwumail-core finds the
+// servers (`discover_settings`) and adds the mailbox (`add_account`), with a password or in the
+// browser (Microsoft, Google, UwUMail); accounts.rs runs both on the engine and fills `AccountSetup`.
+
+import {
+    Tokens, Type, Button, ButtonKind, TextField, Dialog, DialogSize, Checkbox,
+} from "components/index.slint";
+
+export global AccountSetup {
+    in-out property <string> name;
+    in-out property <string> email;
+    in-out property <string> password;
+    in-out property <string> username;
+    in-out property <string> imap-host;
+    in-out property <string> imap-port;
+    in-out property <string> smtp-host;
+    in-out property <string> smtp-port;
+    // 0: the address, 1: how to sign in.
+    in property <int> step;
+    in property <bool> busy;
+    // What was found, e.g. "Outlook.com, über Microsoft gefunden".
+    in property <string> found;
+    // "" (password), "Microsoft", "Google" or "UwUMail": the browser sign-in offered.
+    in property <string> browser;
+    // The server that gets the password when only DNS led to it (via_mx).
+    in property <string> warning;
+    in-out property <bool> manual;
+    in property <string> error;
+    // Counts up when a mailbox was added: the dialog closes.
+    in property <int> added;
+    callback start();
+    callback next();
+    callback back();
+    callback add();
+}
+
+export component AccountSetupDialog inherits Dialog {
+    in property <bool> phone-form;
+
+    title: AccountSetup.step == 0 ? "Postfach hinzufügen" : AccountSetup.email;
+    size: DialogSize.medium;
+    phone: phone-form;
+    primary: "";
+
+    property <int> added: AccountSetup.added;
+    changed added => { root.close(); }
+
+    if AccountSetup.step == 0: VerticalLayout {
+        spacing: Tokens.space-3;
+        Text {
+            text: "Gib die Adresse ein. UwUMail sucht die Server selbst.";
+            wrap: word-wrap;
+            font-size: Type.body;
+            color: Tokens.muted;
+        }
+        TextField {
+            label: "Dein Name";
+            text <=> AccountSetup.name;
+            enabled: !AccountSetup.busy;
+        }
+        TextField {
+            label: "E-Mail-Adresse";
+            placeholder: "name@example.com";
+            input-type: InputType.text;
+            text <=> AccountSetup.email;
+            enabled: !AccountSetup.busy;
+            accepted => { AccountSetup.next(); }
+        }
+    }
+
+    if AccountSetup.step == 1: VerticalLayout {
+        spacing: Tokens.space-3;
+        if AccountSetup.found != "": Text {
+            text: AccountSetup.found;
+            wrap: word-wrap;
+            font-size: Type.body;
+            color: Tokens.ink;
+        }
+        if AccountSetup.browser != "": Text {
+            text: "Die Anmeldung öffnet sich im Browser. Danach geht es hier weiter.";
+            wrap: word-wrap;
+            font-size: Type.body;
+            color: Tokens.muted;
+        }
+        if AccountSetup.browser == "": TextField {
+            label: "Passwort";
+            input-type: InputType.password;
+            text <=> AccountSetup.password;
+            enabled: !AccountSetup.busy;
+            accepted => { AccountSetup.add(); }
+        }
+        if AccountSetup.warning != "": Text {
+            text: "Das Passwort geht an " + AccountSetup.warning + ". Diesen Server hat nur ein DNS-Eintrag genannt: prüf, ob er zu deinem Anbieter gehört.";
+            wrap: word-wrap;
+            font-size: Type.meta;
+            color: Tokens.warning-ink;
+        }
+        if AccountSetup.browser == "": Checkbox {
+            text: "Server selbst eingeben";
+            checked <=> AccountSetup.manual;
+            enabled: !AccountSetup.busy;
+        }
+        if AccountSetup.manual && AccountSetup.browser == "": VerticalLayout {
+            spacing: Tokens.space-3;
+            TextField {
+                label: "Benutzername";
+                text <=> AccountSetup.username;
+                enabled: !AccountSetup.busy;
+            }
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                TextField {
+                    horizontal-stretch: 1;
+                    label: "IMAP-Server";
+                    text <=> AccountSetup.imap-host;
+                    enabled: !AccountSetup.busy;
+                }
+                TextField {
+                    width: 100px;
+                    label: "Port";
+                    spoken: "IMAP-Port";
+                    text <=> AccountSetup.imap-port;
+                    enabled: !AccountSetup.busy;
+                }
+            }
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                TextField {
+                    horizontal-stretch: 1;
+                    label: "SMTP-Server";
+                    text <=> AccountSetup.smtp-host;
+                    enabled: !AccountSetup.busy;
+                }
+                TextField {
+                    width: 100px;
+                    label: "Port";
+                    spoken: "SMTP-Port";
+                    text <=> AccountSetup.smtp-port;
+                    enabled: !AccountSetup.busy;
+                }
+            }
+        }
+    }
+
+    if AccountSetup.error != "": Text {
+        text: AccountSetup.error;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.danger-ink;
+        accessible-role: AccessibleRole.text;
+        accessible-live-region: AccessibleLiveness.assertive;
+    }
+
+    HorizontalLayout {
+        alignment: end;
+        spacing: Tokens.space-2;
+        if AccountSetup.step == 1: Button {
+            text: "Zurück";
+            enabled: !AccountSetup.busy;
+            clicked => { AccountSetup.back(); }
+        }
+        Button {
+            text: AccountSetup.step == 0 ? "Weiter" : AccountSetup.browser != "" ? "Mit " + AccountSetup.browser + " anmelden" : "Postfach hinzufügen";
+            kind: ButtonKind.primary;
+            busy: AccountSetup.busy;
+            clicked => {
+                if (AccountSetup.step == 0) {
+                    AccountSetup.next();
+                } else {
+                    AccountSetup.add();
+                }
+            }
+        }
+    }
+}

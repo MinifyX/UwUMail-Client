@@ -219,6 +219,46 @@ pub struct SyncedSettings {
     pub snoozes: BTreeMap<String, SnoozeEntry>,
 }
 
+impl Default for SyncedSettings {
+    /// The synced fields of state/settings.ts `DEFAULT_SETTINGS`.
+    fn default() -> Self {
+        SyncedSettings {
+            theme: "system".into(),
+            tone: "playful".into(),
+            language: "system".into(),
+            conversations: true,
+            remote_images: "ask".into(),
+            mail_appearance: "auto".into(),
+            dark_images: true,
+            sender_pictures: true,
+            undo_send_seconds: 10,
+            link_confirm: true,
+            assist_currency: "EUR".into(),
+            assist_refine_events: false,
+            detect_events: true,
+            nyu_animations: "on".into(),
+            attachment_reminder: true,
+            trusted_senders: Vec::new(),
+            sender_appearance: BTreeMap::new(),
+            link_domains: Vec::new(),
+            templates: BTreeMap::new(),
+            unified_hidden: Vec::new(),
+            unified_folders: Vec::new(),
+            accounts_order: Vec::new(),
+            favorite_folders: Vec::new(),
+            hidden_folders: Vec::new(),
+            notify_muted: Vec::new(),
+            quiet_hours: QuietHours {
+                enabled: false,
+                from: "22:00".into(),
+                to: "07:00".into(),
+                days: vec![0, 1, 2, 3, 4, 5, 6],
+            },
+            snoozes: BTreeMap::new(),
+        }
+    }
+}
+
 /// The fields of [`SyncedSettings`] that changed; `None` for the ones that didn't.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -280,6 +320,15 @@ pub struct SyncedSettingsChanges {
 }
 
 impl SyncedSettings {
+    /// These settings with `changes` laid over them, like `{ ...settings, ...changes }`.
+    pub fn with_changes(&self, changes: &SyncedSettingsChanges) -> SyncedSettings {
+        let mut merged = serde_json::to_value(self).expect("settings serialize");
+        if let (Value::Object(target), Ok(Value::Object(changed))) = (&mut merged, serde_json::to_value(changes)) {
+            target.extend(changed);
+        }
+        serde_json::from_value(merged).unwrap_or_else(|_| self.clone())
+    }
+
     /// The value of a choice, by its key on the server ([`CHOICE_KEYS`]).
     fn choice(&self, key: &str) -> Option<Value> {
         Some(match key {

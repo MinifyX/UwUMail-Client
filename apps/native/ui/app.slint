@@ -11,6 +11,8 @@ import {
     ToastTone, Tag, TagTone, Icon, Spinner,
 } from "components/index.slint";
 import { CalendarPage } from "calendar.slint";
+import { SettingsPage } from "settings.slint";
+import { ContactsPage } from "contacts.slint";
 import { Invitation, InvitationCard } from "invitation.slint";
 import "../fonts/UwUSans.ttf";
 
@@ -633,7 +635,7 @@ component Reader inherits Rectangle {
     }
 }
 
-// Calendar, contacts, the assistant and the settings: empty pages until their phases.
+// The calendar and the assistant: empty pages until their phases.
 component Placeholder inherits Rectangle {
     in property <string> title;
     in property <string> body;
@@ -744,9 +746,12 @@ export component AppWindow inherits Window {
     default-font-size: Type.body;
     forward-focus: messages;
 
-    // The system's scheme; UWUMAIL_THEME and high contrast override it from Rust after this.
+    // The system's scheme (0 light, 1 dark), for the theme setting "Wie das System".
+    out property <int> system-scheme: Palette.color-scheme == ColorScheme.dark ? 1 : 0;
+
+    // The system's scheme; UWUMAIL_THEME, high contrast and the theme setting override it from Rust.
     init => {
-        Tokens.theme = Palette.color-scheme == ColorScheme.dark ? 1 : 0;
+        Tokens.theme = system-scheme;
     }
 
     // Escape closes the drawer; letters and the like are the mail shortcuts (see lib.rs).
@@ -879,14 +884,14 @@ export component AppWindow inherits Window {
                         window-width: root.width;
                         window-height: root.height;
                     }
-                    if section == 2: Placeholder {
+                    if section == 2: ContactsPage {
                         x: phone ? Tokens.space-2 : 0;
                         y: Tokens.space-2;
                         width: parent.width - Tokens.space-2 - self.x;
                         height: parent.height - 2 * Tokens.space-2;
-                        nyu: nyu;
-                        title: "Kontakte";
-                        body: "Dein Adressbuch kommt in Phase 4 hierher.";
+                        form: form;
+                        window-width: root.width;
+                        window-height: root.height;
                     }
                     if section == 3: Placeholder {
                         x: phone ? Tokens.space-2 : 0;
@@ -897,14 +902,14 @@ export component AppWindow inherits Window {
                         title: "Assistent";
                         body: "Der Assistent kommt in Phase 6 hierher.";
                     }
-                    if section == 4: Placeholder {
+                    if section == 4: SettingsPage {
                         x: phone ? Tokens.space-2 : 0;
-                        y: Tokens.space-2;
+                        y: 0;
                         width: parent.width - Tokens.space-2 - self.x;
-                        height: parent.height - 2 * Tokens.space-2;
-                        nyu: nyu;
-                        title: "Einstellungen";
-                        body: "Die Einstellungen kommen in Phase 4 hierher.";
+                        height: parent.height;
+                        phone: phone;
+                        window-width: root.width;
+                        window-height: root.height;
                     }
                 }
 
