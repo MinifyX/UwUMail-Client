@@ -1496,7 +1496,7 @@ fn open_thread(thread_id: &str, own: &str, messages: &[uwumail_core::model::Mess
 }
 
 /// Opens a web address or a file with what the system has for it.
-fn open_externally(target: &str) -> Result<(), String> {
+pub(crate) fn open_externally(target: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
         use windows_sys::Win32::UI::Shell::ShellExecuteW;

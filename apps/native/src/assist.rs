@@ -3,9 +3,11 @@
 //! comes from `uwumail_core::Engine` (`assist_*`); this module only runs those calls on the
 //! engine's runtime and puts their answers into the window. Like the Tauri app's `SummaryCard`, a
 //! summary can be stopped, asked for again and closed, and a finished one stays for the session.
-//! The checks of one mail (spam check, labels, dates) are in `checks`.
+//! The checks of one mail (spam check, labels, dates) are in `checks`, the providers on the
+//! assistant's page in `providers`.
 
 mod checks;
+mod providers;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -125,6 +127,8 @@ struct State {
     can: HashMap<String, Can>,
     /// The check of a mail on screen and the answers kept for the session.
     checks: checks::Checks,
+    /// The providers on the assistant's page and the form for one.
+    providers: providers::Providers,
 }
 
 #[derive(Clone)]
@@ -215,6 +219,7 @@ impl Assist {
         let this = self.clone();
         ui.on_assist_page(move || this.load_page());
         self.connect_checks(ui);
+        self.connect_providers(ui);
     }
 
     /// A conversation was opened in the reader: what the assistant can do for it, and its
@@ -425,23 +430,38 @@ impl Assist {
         let this = self.clone();
         self.0.runtime.spawn(async move {
             let page = this.page().await;
-            let _ = this.0.ui.upgrade_in_event_loop(move |ui| {
+            let weak = this.0.ui.clone();
+            let _ = weak.upgrade_in_event_loop(move |ui| {
+                let mut state = this.0.state.lock().unwrap();
+                let providers = &mut state.providers;
                 let scopes: Vec<AssistScopeView> = page
                     .scopes
-                    .into_iter()
-                    .map(|(title, rows)| AssistScopeView {
-                        title: title.into(),
+                    .iter()
+                    .map(|scope| AssistScopeView {
+                        title: scope.title.clone().into(),
                         rows: ModelRc::new(VecModel::from(
-                            rows.into_iter()
+                            scope
+                                .rows
+                                .iter()
                                 .map(|(name, by)| AssistFeatureRow {
                                     on: by.is_some(),
                                     name: name.into(),
-                                    by: by.unwrap_or_else(|| "Aus".into()).into(),
+                                    by: by.clone().unwrap_or_else(|| "Aus".into()).into(),
                                 })
                                 .collect::<Vec<_>>(),
                         )),
+                        providers: ModelRc::new(VecModel::from(
+                            scope.providers.providers.iter().map(providers::provider_row).collect::<Vec<_>>(),
+                        )),
+                        offers: ModelRc::new(VecModel::from(
+                            scope.providers.offers.iter().map(providers::offer_view).collect::<Vec<_>>(),
+                        )),
+                        no_add: scope.providers.no_add.clone().into(),
+                        message: providers.messages.get(&scope.providers.id).cloned().unwrap_or_default().into(),
                     })
                     .collect();
+                providers.scopes = page.scopes.into_iter().map(|scope| scope.providers).collect();
+                drop(state);
                 ui.set_assist_scopes(ModelRc::new(VecModel::from(scopes)));
                 ui.set_assist_usage(page.usage.into());
                 ui.set_assist_loaded(true);
@@ -457,10 +477,7 @@ impl Assist {
         for scope in scopes {
             let Some(id) = scope["id"].as_str() else { continue };
             let features = &scope["options"]["features"];
-            // A scope that can do nothing at all has no assistant set up.
-            if !features.as_object().is_some_and(|all| all.values().any(|on| on == true)) {
-                continue;
-            }
+            // Every scope is listed, also one with nothing set up: its providers are added here.
             let effective = engine.assist_settings(id).await.map(|settings| settings["effective"].clone());
             let rows = FEATURES
                 .iter()
@@ -473,7 +490,29 @@ impl Assist {
                     (name.to_string(), by)
                 })
                 .collect();
-            page.scopes.push((self.scope_title(&scope), rows));
+            let list = match engine.assist_providers(id).await {
+                Ok(Value::Array(list)) => list,
+                _ => Vec::new(),
+            };
+            let device = scope["kind"] != "server";
+            let own = list.iter().filter(|p| p["scope"] != "server").count();
+            let offers = match engine.assist_local_models().await {
+                Ok(Value::Array(found)) if device => found.into_iter().filter(|o| o["added"] != true).collect(),
+                _ => Vec::new(),
+            };
+            let no_add = providers::no_add(&scope, own);
+            page.scopes.push(ScopePage {
+                title: self.scope_title(&scope),
+                rows,
+                providers: providers::ScopeProviders {
+                    id: id.to_string(),
+                    device,
+                    providers: list,
+                    // Offered only where a provider can still be added.
+                    offers: if no_add.is_empty() { offers } else { Vec::new() },
+                    no_add,
+                },
+            });
             if let Ok(usage) = engine.assist_usage(id, Some(30), None).await {
                 for day in usage["days"].as_array().into_iter().flatten() {
                     requests += day["requests"].as_u64().unwrap_or(0);
@@ -509,9 +548,15 @@ type FeatureRows = Vec<(String, Option<String>)>;
 
 #[derive(Default)]
 struct Page {
-    /// Per scope its title and, per feature, who answers (`None`: off).
-    scopes: Vec<(String, FeatureRows)>,
+    scopes: Vec<ScopePage>,
     usage: String,
+}
+
+/// A scope on the page: its title, per feature who answers (`None`: off), and its providers.
+struct ScopePage {
+    title: String,
+    rows: FeatureRows,
+    providers: providers::ScopeProviders,
 }
 
 /// The features in the order the Tauri app's settings list them, with their names there.
