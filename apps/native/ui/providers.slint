@@ -132,7 +132,7 @@ component ProviderItem inherits Rectangle {
                 }
             }
             if !provider.server: IconButton {
-                icon: Icons.pencil;
+                icon: Icons.edit;
                 small: true;
                 label: "„" + provider.name + "“ ändern";
                 clicked => { root.edit(); }
@@ -324,7 +324,7 @@ export component ProviderEditor inherits Rectangle {
             alignment: start;
             if editor.key-link != "": Button {
                 text: editor.key-link;
-                icon: Icons.open;
+                icon: Icons.open-external;
                 kind: ButtonKind.ghost;
                 size: ButtonSize.small;
                 clicked => { root.key-link(); }
@@ -369,7 +369,7 @@ export component ProviderEditor inherits Rectangle {
             }
             Button {
                 text: editor.new ? "Hinzufügen" : "Speichern";
-                icon: Icons.check;
+                icon: Icons.done;
                 kind: ButtonKind.primary;
                 size: ButtonSize.small;
                 enabled: !editor.busy;
