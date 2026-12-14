@@ -31,6 +31,8 @@ fn android_main(app: slint::android::AndroidApp) {
     }
 }
 
+#[cfg(target_os = "android")]
+mod android;
 mod body;
 mod calendar;
 mod demo;
@@ -107,6 +109,10 @@ struct App {
 /// Starts the app and runs it until its window closes (on a phone: for as long as the app lives).
 pub fn run() -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
+    // On Android always the process's engine (crates/uwumail-android), on the app's own data.
+    #[cfg(target_os = "android")]
+    let online = Some(android::online(body::files_dir().ok_or("no data folder")?)?);
+    #[cfg(not(target_os = "android"))]
     let online = engine::Online::from_env()?;
     let (dir, store) = open_store(online.as_deref())?;
     let ui = AppWindow::new()?;
@@ -124,12 +130,14 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     };
     mailbox.online = online.is_some();
     let entries = mail::sidebar(&mailbox.store)?;
-    let first = entries.iter().position(|e| e.role == Some(FolderRole::Inbox)).unwrap_or(0);
-    let view = entries[first].view.clone().unwrap_or(MailboxView::Unified { role: UnifiedRole::Inbox });
+    // Without any mailbox yet (a new phone) the sidebar is empty: the unified inbox, until the
+    // first sync brings folders (see `refresh`).
+    let first = entries.iter().position(|e| e.role == Some(FolderRole::Inbox)).or((!entries.is_empty()).then_some(0));
+    let view = first.and_then(|i| entries[i].view.clone()).unwrap_or(MailboxView::Unified { role: UnifiedRole::Inbox });
     let app = Rc::new(RefCell::new(App {
         listing: Listing::new(view.clone(), None),
         view,
-        view_name: entries[first].label.clone(),
+        view_name: first.map_or_else(|| "Posteingang".into(), |i| entries[i].label.clone()),
         mailbox,
         entries,
         rows: Rc::new(VecModel::default()),
@@ -148,7 +156,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         online: online.clone(),
     }));
     show_sidebar(&ui, &mut app.borrow_mut());
-    ui.set_current_folder(first as i32);
+    ui.set_current_folder(first.map_or(-1, |i| i as i32));
     show_view(&ui, &mut app.borrow_mut());
 
     let today = uwumail_core::calendar::dates::today_key(chrono::Local::now().naive_local());
@@ -171,6 +179,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     if let Some(online) = &online {
         follow_engine(&ctx, online.engine.subscribe());
     }
+    #[cfg(target_os = "android")]
+    android::attach(&ctx);
 
     // Snoozed mail comes back when it is due; the list and the counts follow the store.
     let ticker = slint::Timer::default();
@@ -245,7 +255,7 @@ fn wire(ui: &AppWindow, ctx: &Ctx) {
     on!(on_choice_closed, |c| c.app.borrow_mut().choice = Choice::None);
     on!(on_link_accepted, |c| c.open_link());
     on!(on_delete_accepted, |c| c.delete_for_good());
-    on!(on_toast_acted, |c| c.undo());
+    on!(on_toast_acted, |c| c.toast_acted());
     on!(on_toast_dismissed, |c| c.hide_toast());
     on!(on_invitation_answered, |c, choice, comment| c.answer_invitation(choice, &comment));
     ui.on_section_changed(|_| {});
@@ -711,6 +721,15 @@ impl Ctx {
                 ui.set_toast_text(SharedString::new());
             }
         });
+    }
+
+    /// The toast's button: undo, or on Android also "install the update".
+    fn toast_acted(&self) {
+        #[cfg(target_os = "android")]
+        if android::toast_acted(self) {
+            return;
+        }
+        self.undo();
     }
 
     fn hide_toast(&self) {

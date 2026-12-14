@@ -12,6 +12,13 @@ publish = false
 # cdylib: the library Android's NativeActivity loads (libuwumail_native.so).
 crate-type = ["rlib", "cdylib"]
 
+[features]
+default = ["self-update"]
+# The updater of the GitHub APK on Android; the Play build goes without (docs/play-store.md).
+self-update = ["uwumail-android/self-update"]
+# Android debug builds: a test mailbox from a file (src/android.rs, scripts/android.sh debug).
+dev-account = []
+
 [dependencies]
 slint = { version = "1.19", default-features = false, features = ["std", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "image-default-formats"] }
 chrono.workspace = true
@@ -46,10 +53,14 @@ objc2-ui-kit = "0.3"
 objc2-core-foundation = "0.3"
 
 [target.'cfg(target_os = "android")'.dependencies]
-# Slint's own Android backend (Skia). It has no accessibility; Slint 1.19 leaves its winit
-# backend (the one with AccessKit) out on Android altogether.
+# Slint's own Android backend (Skia), with TalkBack through AccessKit from the patched Slint
+# (`[patch.crates-io]` in the workspace's Cargo.toml).
 slint = { version = "1.19", default-features = false, features = ["backend-android-activity-06"] }
 jni = "0.21"
+# The engine for the whole process, keystore secrets, notifications, push and the updater, shared
+# with the Tauri app's Kotlin side (android/app).
+uwumail-android.workspace = true
+serde_json.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"

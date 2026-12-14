@@ -73,6 +73,25 @@ uuid = { version = "1", features = ["v4"] }
 webpki-roots = "1"
 windows = { version = "0.61", features = ["Foundation", "Graphics_Imaging", "Media_Ocr", "Storage_Streams"] }
 
+# Slint 1.19.1 plus the open upstream series for Android accessibility (TalkBack) through AccessKit,
+# backported; see the branch's README-UWUMAIL.md. Drop once Slint ships it.
+[patch.crates-io]
+slint = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+slint-build = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+slint-macros = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-backend-android-activity = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-backend-linuxkms = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-backend-selector = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-backend-testing = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-backend-winit = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-common = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-compiler = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-core = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-core-macros = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-renderer-femtovg = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-renderer-skia = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+i-slint-renderer-software = { git = "https://github.com/MinifyX/UwUMail-Client", branch = "vendor/slint-1.19-a11y" }
+
 [profile.release]
 codegen-units = 1
 lto = true

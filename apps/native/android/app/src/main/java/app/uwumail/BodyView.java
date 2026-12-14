@@ -1,4 +1,4 @@
-package app.uwumail.nativespike;
+package app.uwumail;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
