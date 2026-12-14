@@ -22,7 +22,10 @@ use crate::system;
 pub const APP_EXE: &str = "UwUMail.exe";
 pub const UNINSTALL_EXE: &str = "uninstall.exe";
 pub const APP_ID: &str = "app.uwumail.desktop";
-const SHORTCUT: &str = "UwUMail.lnk";
+/// Two words, so Windows search finds the app for "mail" as well as "uwu".
+const SHORTCUT: &str = "UwU Mail.lnk";
+/// Shortcut names of earlier versions, removed on install and uninstall.
+const OLD_SHORTCUTS: [&str; 1] = ["UwUMail.lnk"];
 const HOMEPAGE: &str = "https://github.com/MinifyX/UwUMail-Client";
 const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\UwUMail";
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -263,6 +266,7 @@ pub fn install(layout: &Layout, options: &Options, version: &str, progress: Prog
     }
 
     progress(Step::Shortcuts, 0.0);
+    remove_old_shortcuts(layout);
     let shortcut = system::Shortcut { target: &app, arguments: "", description: "UwUMail", app_id: APP_ID };
     system::create_shortcut(&layout.start_menu.join(SHORTCUT), &shortcut)?;
     let on_desktop = layout.desktop.join(SHORTCUT);
@@ -339,6 +343,13 @@ fn register(layout: &Layout, dir: &Path, options: &Options, version: &str) -> Re
     Ok(())
 }
 
+fn remove_old_shortcuts(layout: &Layout) {
+    for name in OLD_SHORTCUTS {
+        let _ = std::fs::remove_file(layout.start_menu.join(name));
+        let _ = std::fs::remove_file(layout.desktop.join(name));
+    }
+}
+
 fn unregister_mailto(layout: &Layout) {
     layout.remove_tree(MAILTO_CLASS);
     layout.remove_tree(CAPABILITIES_KEY);
@@ -360,6 +371,7 @@ pub fn uninstall(layout: &Layout, dir: &Path, keep_data: bool, progress: Progres
     progress(Step::Shortcuts, 0.0);
     let _ = std::fs::remove_file(layout.start_menu.join(SHORTCUT));
     let _ = std::fs::remove_file(layout.desktop.join(SHORTCUT));
+    remove_old_shortcuts(layout);
     progress(Step::Shortcuts, 1.0);
 
     progress(Step::Register, 0.0);
@@ -491,8 +503,17 @@ mod tests {
         assert!(layout.open(MAILTO_CLASS).is_none());
         assert!(layout.open(RUN_KEY).and_then(|k| k.get_value::<String, _>("UwUMail").ok()).is_none());
 
+        // Shortcuts under the name of earlier versions go too.
         std::fs::create_dir_all(&dir).unwrap();
+        for folder in [&layout.start_menu, &layout.desktop] {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(folder.join(OLD_SHORTCUTS[0]), b"lnk").unwrap();
+            std::fs::write(folder.join(SHORTCUT), b"lnk").unwrap();
+        }
         uninstall(layout, &dir, false, &mut |_, _| {}).unwrap();
+        for folder in [&layout.start_menu, &layout.desktop] {
+            assert!(!folder.join(OLD_SHORTCUTS[0]).exists() && !folder.join(SHORTCUT).exists());
+        }
         assert!(!layout.roaming_data.exists(), "mail data is deleted on request");
     }
 }
