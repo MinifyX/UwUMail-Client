@@ -577,6 +577,7 @@ impl Org {
                 match result {
                     Ok(()) => {
                         self.done(&format!("„{name}“ gelöscht, die Mails sind wieder im Posteingang"));
+                        self.leave_if_open(|v| matches!(v, MailboxView::Group { group_id } if *group_id == id));
                         self.show_groups();
                     }
                     Err(err) => self.fail(&err.message),
@@ -659,7 +660,9 @@ impl Org {
                         Ok(()) => {
                             o.close();
                             o.done(&format!("Ordner „{name}“ gelöscht"));
-                            o.leave_if_open(&gone);
+                            o.leave_if_open(
+                                |v| matches!(v, MailboxView::Folder { folder_id, .. } if *folder_id == gone),
+                            );
                         }
                         Err(err) => o.fail(&err.message),
                     },
@@ -683,16 +686,20 @@ impl Org {
         }
     }
 
-    /// The deleted folder was open: on to the first inbox.
-    fn leave_if_open(&self, folder_id: &str) {
+    /// The deleted folder or group was open: on to the first inbox.
+    fn leave_if_open(&self, gone: impl Fn(&MailboxView) -> bool) {
         let inbox = {
             let app = self.ctx.app.borrow();
-            let open = matches!(&app.view, MailboxView::Folder { folder_id: id, .. } if id == folder_id);
-            open.then(|| app.entries.iter().position(|e| e.role == Some(FolderRole::Inbox))).flatten()
+            if !gone(&app.view) {
+                return;
+            }
+            app.entries
+                .iter()
+                .find(|e| e.role == Some(FolderRole::Inbox))
+                .and_then(|e| Some((e.view.clone()?, e.label.clone())))
         };
-        if let Some(index) = inbox {
-            self.ctx.open_place(index);
-            self.changed();
+        if let Some((view, name)) = inbox {
+            self.ctx.open_view(view, &name);
         }
     }
 
@@ -1121,7 +1128,8 @@ impl Org {
     fn show_masked_page(&self) {
         let state = self.state.borrow();
         let accounts: Vec<MenuEntry> = state.masked_accounts.iter().map(|a| menu_entry(&a.1)).collect();
-        let options = state.masked_accounts.get(state.masked_account).map(|a| a.2.clone());
+        let account = state.masked_account;
+        let options = state.masked_accounts.get(account).map(|a| a.2.clone());
         let note = state.note.clone();
         drop(state);
         let tab = self.ui().map_or(0, |ui| ui.global::<OrganizeData>().get_tab());
@@ -1141,6 +1149,7 @@ impl Org {
             d.set_intro(intro.into());
             d.set_scopes_label("Postfach".into());
             d.set_scopes(ModelRc::new(VecModel::from(accounts)));
+            d.set_scope(account as i32);
             d.set_tabs(ModelRc::new(VecModel::from(tabs)));
             d.set_tab(tab);
             if options.is_some() && !closed {
@@ -1210,10 +1219,11 @@ impl Org {
                     a1: if deleted { "Wiederherstellen" } else { "Bearbeiten" }.into(),
                     a2: SharedString::new(),
                     a3: if deleted { "" } else { "Löschen" }.into(),
+                    // A waiting address is on (`MaskedAddresses.tsx`), a deleted one has no switch.
                     toggle: match a.state.as_str() {
-                        "enabled" => 1,
+                        "deleted" => -1,
                         "disabled" => 0,
-                        _ => -1,
+                        _ => 1,
                     },
                     spoken: SharedString::new(),
                 }

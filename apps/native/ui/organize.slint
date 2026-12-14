@@ -103,6 +103,7 @@ component Swatch inherits Rectangle {
     height: Metrics.target-small;
     accessible-role: AccessibleRole.radio-button;
     accessible-label: name;
+    accessible-checkable: true;
     accessible-checked: chosen;
     accessible-action-default => { picked(); }
 
@@ -116,7 +117,7 @@ component Swatch inherits Rectangle {
         if chosen: Icon {
             source: Icons.check;
             size: 14px;
-            tint: fill.alpha == 0 ? Tokens.muted : #ffffff;
+            tint: fill.alpha == 0 ? Tokens.muted : Tokens.on-accent-preview;
         }
     }
     TouchArea {
