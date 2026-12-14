@@ -213,6 +213,8 @@ export interface ThreadSummary {
   pictureAddresses?: Record<string, string>;
   /** Lowercase sender addresses whose mail here the account's UwUMail server wrote itself: shown with the UwUMail icon. */
   systemSenders?: string[];
+  /** Lowercase sender address → the id of its newest mail here, whose authentication decides its logo. */
+  pictureMessages?: Record<string, string>;
 }
 
 export interface ThreadPage {
@@ -435,6 +437,11 @@ export interface SenderPictureLookup {
   logo?: boolean;
   /** Ask again instead of taking the remembered answer, after pictures changed. */
   fresh?: boolean;
+  /**
+   * The mail the sender is shown for: a UwUMail server then shows a company's logo only as far as
+   * that mail authenticated (its docs/sender-logos.md). Without it, the address alone.
+   */
+  message?: string;
 }
 
 export interface AttachmentContent {
