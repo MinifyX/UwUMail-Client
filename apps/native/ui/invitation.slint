@@ -107,6 +107,7 @@ export component InvitationCard inherits Rectangle {
         }
         if invitation.can-answer && invitation.can-comment: TextField {
             label: "Kommentar (optional)";
+            vertical-stretch: 0;
             enabled: !busy;
             text <=> comment;
         }
