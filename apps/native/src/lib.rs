@@ -871,7 +871,7 @@ const SHORTCUTS: [(&str, &str); 19] = [
     ("Umschalt+I", "alles als gelesen markieren"),
     ("z", "rückgängig"),
     ("/", "suchen"),
-    ("g i / g s / g d / g f", "Posteingänge, Gesendet, Entwürfe, Markiert"),
+    ("g i/s/d/f", "Eingang, Gesendet, Entwürfe, Markiert"),
     ("Esc", "Auswahl, Suche oder Mail schließen"),
     ("?", "diese Liste"),
 ];

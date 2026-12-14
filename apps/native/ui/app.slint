@@ -152,7 +152,7 @@ component MessageList inherits Rectangle {
         // The list's own bar: the folder, and the drawer below the desktop. While mail is ticked,
         // what can be done with it.
         Rectangle {
-            min-height: 52px;
+            height: 52px;
             if checked-count == 0: HorizontalLayout {
                 padding: Tokens.space-2;
                 padding-left: show-menu ? Tokens.space-2 : Tokens.space-4;
@@ -246,6 +246,7 @@ component MessageList inherits Rectangle {
         }
         HorizontalLayout {
             visible: search-open;
+            vertical-stretch: 0;
             max-height: search-open ? 1000px : 0;
             padding-left: Tokens.space-3;
             padding-right: Tokens.space-2;
@@ -291,6 +292,7 @@ component MessageList inherits Rectangle {
         }
         // A ListView only instantiates the rows in view: 10 000 mails cost as much as 12.
         list := ListView {
+            vertical-stretch: 1;
             label: folder;
             count: rows.length;
             row-height: 80px;

@@ -51,8 +51,10 @@ fn folder<'a>(path: &'a str, name: &'a str, role: Option<FolderRole>) -> FolderI
 /// Mail `i` of an account's inbox as it comes from its sender, and the reply to it (from the
 /// account) when it is a conversation.
 fn inbox_mail(account: &str, email: &str, i: u32) -> (String, Option<String>) {
-    let (name, from) = SENDERS[i as usize % SENDERS.len()];
-    let subject = SUBJECTS[i as usize % SUBJECTS.len()];
+    // The second inbox starts elsewhere in the lists, so the unified inbox does not show pairs.
+    let k = i as usize + if account == "demo" { 0 } else { 3 };
+    let (name, from) = SENDERS[k % SENDERS.len()];
+    let subject = SUBJECTS[k % SUBJECTS.len()];
     let id = format!("{account}-{i}@example.com");
     if account == "demo" && i == 3 {
         return (phishing(email, &id), None);
@@ -155,7 +157,7 @@ pub fn seed(store: &Store, count: u32, now: i64) -> uwumail_core::Result<()> {
             let (raw, reply) = inbox_mail(id, email, i);
             let parsed = uwumail_core::mime::parse(raw.as_bytes());
             let flags = MessageFlags { seen: i % 3 != 0, flagged: i % 11 == 0, ..Default::default() };
-            let date = now - 5 * 60 - i64::from(i) * SPACING;
+            let date = now - 5 * 60 - i64::from(i) * SPACING - if id == "demo" { 0 } else { SPACING / 2 };
             let Some(message) =
                 store.insert_message(id, &inbox, i + 1, flags, raw.len() as u64, Some(date), &parsed)?
             else {
