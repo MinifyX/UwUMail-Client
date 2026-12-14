@@ -236,11 +236,11 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     wire(&ui, &ctx);
     // Writing: the composer, with its own web view as the editor (see composer.rs). Drafts and mail
     // go to the engine when there is one, else to the store.
-    let composer = composer::Composer::new(&ui, app.clone(), online.clone());
+    let writer = composer::Composer::new(&ui, app.clone(), online.clone());
     shell::set_handler({
         let ctx = ctx.clone();
-        let composer = composer.clone();
-        move |command| ctx.command(command, &composer)
+        let writer = writer.clone();
+        move |command| ctx.command(command, &writer)
     });
     // The Apple events first (a mailto: link UwUMail was started for), the menus once the event
     // loop runs and winit has set its own.
@@ -259,6 +259,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     if let Some(online) = &online {
         follow_engine(&ctx, online.engine.subscribe());
         scheduled::attach(&ui, online.clone());
+        let writer = writer.clone();
+        scheduled::set_editor(&ui, move |message| writer.edit(message));
     }
 
     // Snoozed mail comes back when it is due; the list and the counts follow the store.

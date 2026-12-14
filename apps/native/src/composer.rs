@@ -321,6 +321,40 @@ impl Composer {
         }
     }
 
+    /// Opens a stopped scheduled mail ("Eingeplant" → "Bearbeiten") as a new draft and saves it
+    /// at once: the engine gave this copy away, so it is the only one.
+    pub fn edit(&self, message: OutgoingMessage) {
+        self.start(0);
+        let ui = self.ui();
+        let compose = ui.global::<Compose>();
+        let sender = self.0.open.borrow().senders.iter().position(|(id, _)| *id == message.account_id);
+        if let Some(index) = sender {
+            compose.set_sender(index as i32);
+            let email = self.0.open.borrow().senders[index].1.clone();
+            let all = self.0.app.borrow().mailbox.store.signatures().unwrap_or_default();
+            let own: Vec<Signature> = compose::signatures_for(&all, &email).into_iter().cloned().collect();
+            // Its signature is in the text already; the list offers the sender's others.
+            compose.set_signatures(signature_entries(&own));
+            compose.set_signature(0);
+            self.0.open.borrow_mut().signatures = own;
+        }
+        compose.set_heading("Eingeplante Mail bearbeiten".into());
+        compose.set_to(compose::format_recipients(&message.to).into());
+        compose.set_cc(compose::format_recipients(&message.cc).into());
+        compose.set_bcc(compose::format_recipients(&message.bcc).into());
+        compose.set_copies(!message.cc.is_empty() || !message.bcc.is_empty());
+        compose.set_subject(message.subject.clone().into());
+        {
+            let mut open = self.0.open.borrow_mut();
+            open.html = message.html.clone();
+            open.in_reply_to = message.in_reply_to;
+            open.files = message.attachments;
+        }
+        self.show_files();
+        self.editor().open(&ui, &message.html);
+        self.save(false);
+    }
+
     fn event(&self, event: Event) {
         if !self.ui().global::<Compose>().get_open() {
             return;
