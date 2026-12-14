@@ -13,6 +13,8 @@
 //! the calendar, `UWUMAIL_CALENDAR_VIEW=1` there in the week, `UWUMAIL_CALENDAR_OPEN=<title|neu>`
 //! opens the editor; `UWUMAIL_NATIVE_DATA=<the app's data folder>`: calendars from the accounts,
 //! see `engine`), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
+//! `UWUMAIL_NATIVE_COMPOSE=0…3` opens the composer (new, reply, reply all, forward of the first
+//! mail; with `UWUMAIL_NATIVE_DATA` it saves and sends through the engine),
 //! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second (`UWUMAIL_SHOT_WAIT` ms)
 //! and quits. Theme, motion and form factor: see `look`.
 //!
@@ -38,7 +40,9 @@ fn android_main(app: slint::android::AndroidApp) {
 mod assist;
 mod body;
 mod calendar;
+mod composer;
 mod demo;
+mod editor;
 /// The engine of uwumail-core for what needs the servers (calendars, invitations, sending).
 pub mod engine;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -47,6 +51,7 @@ pub mod gallery;
 pub mod invitation;
 pub mod look;
 pub mod mail;
+mod outbox;
 pub mod reader;
 mod scheduled;
 pub mod templates;
@@ -202,6 +207,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let toast = Rc::new(slint::Timer::default());
     let ctx = Ctx { ui: ui.as_weak(), app: app.clone(), body: body.clone(), toast: toast.clone() };
     wire(&ui, &ctx);
+    // Writing: the composer, with its own web view as the editor (see composer.rs). Drafts and mail
+    // go to the engine when there is one, else to the store.
+    let _composer = composer::Composer::new(&ui, app.clone(), online.clone());
 
     body.on_link({
         let ctx = ctx.clone();
@@ -227,6 +235,13 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         let index = which.parse::<i32>().unwrap_or(1).max(1) - 1;
         ui.set_current_thread(index);
         ui.invoke_thread_activated(index);
+    }
+    if let Some(mode) = std::env::var("UWUMAIL_NATIVE_COMPOSE").ok().and_then(|m| m.parse().ok()) {
+        if mode > 0 {
+            ui.set_current_thread(0);
+            ui.invoke_thread_activated(0);
+        }
+        ui.invoke_compose(mode);
     }
     let weak = ui.as_weak();
     slint::Timer::single_shot(Duration::ZERO, move || {

@@ -9380,6 +9380,7 @@ dependencies = [
  "percent-encoding",
  "raw-window-handle",
  "reqwest",
+ "rfd 0.16.0",
  "semver",
  "serde",
  "serde_json",
