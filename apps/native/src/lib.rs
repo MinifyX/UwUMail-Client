@@ -48,6 +48,7 @@ pub mod invitation;
 pub mod look;
 pub mod mail;
 pub mod reader;
+pub mod wakeups;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -152,6 +153,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         None => Mailbox::new(store, dir.path(), Box::new(demo::raw)),
     };
     mailbox.online = online.is_some();
+    mailbox.wakeups = online.as_ref().map(|online| online.wakeups());
     let entries = mail::sidebar(&mailbox.store)?;
     let first = entries.iter().position(|e| e.role == Some(FolderRole::Inbox)).unwrap_or(0);
     let view = entries[first].view.clone().unwrap_or(MailboxView::Unified { role: UnifiedRole::Inbox });
@@ -802,7 +804,20 @@ impl Ctx {
     }
 
     fn tick(&self) {
-        let woke = self.app.borrow_mut().mailbox.wake_snoozed(Local::now().timestamp());
+        let now = Local::now().timestamp();
+        let wakeups = self.app.borrow().mailbox.wakeups.clone();
+        if let Some(file) = wakeups {
+            // The engine moves the mail back on the server; its change reloads the list.
+            return self.remote(
+                move |engine| async move { wakeups::wake(&engine, &file, now).await },
+                |ctx, woke| ctx.woke(woke),
+            );
+        }
+        let woke = self.app.borrow_mut().mailbox.wake_snoozed(now);
+        self.woke(woke);
+    }
+
+    fn woke(&self, woke: uwumail_core::Result<usize>) {
         match woke {
             Ok(0) => {}
             Ok(n) => {

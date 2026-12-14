@@ -154,6 +154,27 @@ async fn page_actions_reach_the_server_and_server_changes_reach_the_page() {
     mailbox.undo(done.undo.unwrap()).unwrap().unwrap().run(&engine).await.unwrap();
     assert_eq!(on_server(&server, &subject).await[0].1, ["Inbox"]);
 
+    // Snooze: into "Snoozed" (made when missing), back unread when it is due. The wake-up names
+    // the mail by address, Message-ID and folder path, as it has to outlast a restart.
+    let wakeups = data.path().join(uwumail_native::wakeups::FILE);
+    mailbox.wakeups = Some(wakeups.clone());
+    let until = 2_000_000_000;
+    let done = mailbox.snooze(&one, until, "morgen").unwrap();
+    done.remote.unwrap().run(&engine).await.unwrap();
+    assert_eq!(on_server(&server, &subject).await[0].1, ["Snoozed"]);
+    let kept = std::fs::read_to_string(&wakeups).unwrap();
+    assert!(
+        kept.contains("\"account\": \"mini@uwumail.test\"")
+            && kept.contains(&format!("\"folder\": \"{}\"", inbox.path)),
+        "{kept}"
+    );
+    assert_eq!(uwumail_native::wakeups::wake(&engine, &wakeups, until - 1).await.unwrap(), 0, "not due yet");
+    assert_eq!(on_server(&server, &subject).await[0].1, ["Snoozed"]);
+    assert_eq!(uwumail_native::wakeups::wake(&engine, &wakeups, until).await.unwrap(), 1);
+    let (keywords, boxes) = on_server(&server, &subject).await.remove(0);
+    assert_eq!((boxes, keywords.get("$seen")), (vec!["Inbox".to_string()], None), "back in the inbox, unread");
+    assert_eq!(std::fs::read_to_string(&wakeups).unwrap().trim(), "[]");
+
     // Read on another client: it shows here without asking for a sync.
     let email_id = server
         .call(vec![("Email/query", json!({ "accountId": server.account_id(), "filter": { "subject": subject } }))])
