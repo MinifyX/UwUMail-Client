@@ -42,8 +42,8 @@ use std::time::Instant;
 use slint::{ComponentHandle, Image, ModelRc, VecModel};
 
 use look::Look;
-use uwumail_core::model::{FolderRole, ListFilter, MailboxView, ThreadQuery};
-use uwumail_core::store::Store;
+use uwumail_core::model::{FolderRole, ListFilter, MailboxView, ThreadQuery, ThreadSummary};
+use uwumail_core::store::{MAX_PAGE, Store};
 
 slint::include_modules!();
 
@@ -54,6 +54,11 @@ struct State {
     /// Per sidebar row: the folder's name.
     names: Vec<String>,
     threads: Vec<String>,
+    /// The open folder's list: its query, the cursor of the next page (`None` at the end) and the
+    /// rows shown so far, which later pages are appended to.
+    query: Option<ThreadQuery>,
+    cursor: Option<String>,
+    rows: Rc<VecModel<ThreadRow>>,
 }
 
 /// Starts the app and runs it until its window closes (on a phone: for as long as the app lives).
@@ -73,7 +78,15 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     ui.set_sidebar(ModelRc::new(VecModel::from(rows)));
     ui.set_unread(unread);
     let first = folders.iter().position(Option::is_some).unwrap_or(0);
-    let state = Rc::new(RefCell::new(State { store, folders, names, threads: Vec::new() }));
+    let state = Rc::new(RefCell::new(State {
+        store,
+        folders,
+        names,
+        threads: Vec::new(),
+        query: None,
+        cursor: None,
+        rows: Rc::new(VecModel::default()),
+    }));
     ui.set_current_folder(first as i32);
     show_folder(&ui, &mut state.borrow_mut(), first);
 
@@ -85,6 +98,10 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             let ui = ui.unwrap();
             show_folder(&ui, &mut state.borrow_mut(), index as usize);
         }
+    });
+    ui.on_more_threads({
+        let state = state.clone();
+        move || more_threads(&mut state.borrow_mut())
     });
     ui.on_thread_activated({
         let (weak, state) = (ui.as_weak(), state.clone());
@@ -217,43 +234,59 @@ fn sidebar(store: &Store) -> Result<Sidebar, Box<dyn Error>> {
 
 fn show_folder(ui: &AppWindow, state: &mut State, index: usize) {
     let Some(Some((account_id, folder_id))) = state.folders.get(index).cloned() else { return };
-    let query = ThreadQuery {
+    state.query = Some(ThreadQuery {
         view: MailboxView::Folder { account_id, folder_id },
         filter: ListFilter::All,
         search: None,
         conversations: true,
         account_ids: None,
         cursor: None,
-        // shortcut: the whole folder at once (fine for 10k rows, the list view only draws what
-        // is in view); a real client pages with `cursor` and a lazy slint::Model.
-        limit: 100_000,
+        limit: MAX_PAGE,
         labels: Vec::new(),
         include_folder_ids: Vec::new(),
         show_reports: false,
-    };
-    let threads = state.store.list_threads(&query).map(|page| page.threads).unwrap_or_default();
-    state.threads = threads.iter().map(|t| t.id.clone()).collect();
+    });
+    state.cursor = None;
+    state.threads.clear();
+    // A new model per folder, so the list starts at its top.
+    state.rows = Rc::new(VecModel::default());
     ui.set_folder_name(state.names.get(index).cloned().unwrap_or_default().into());
-    let rows: Vec<ThreadRow> = threads
-        .iter()
-        .map(|t| {
-            let first = t.participants.first();
-            let sender = first.map(|a| a.name.clone().unwrap_or_else(|| a.email.clone())).unwrap_or_default();
-            ThreadRow {
-                initials: initials(&sender).into(),
-                color: avatar_color(first.map(|a| a.email.as_str()).unwrap_or(&sender)),
-                sender: sender.into(),
-                subject: t.subject.clone().into(),
-                snippet: t.snippet.clone().into(),
-                date: short_date(&t.last_date).into(),
-                unread: t.unread_count > 0,
-                flagged: t.flagged,
-                attachment: t.has_attachments,
-            }
-        })
-        .collect();
-    ui.set_threads(ModelRc::new(VecModel::from(rows)));
+    ui.set_threads(ModelRc::from(state.rows.clone()));
     ui.set_current_thread(-1);
+    load_page(state, None);
+}
+
+/// Appends the next page of the open folder, if there is one.
+fn more_threads(state: &mut State) {
+    if let Some(cursor) = state.cursor.take() {
+        load_page(state, Some(cursor));
+    }
+}
+
+fn load_page(state: &mut State, cursor: Option<String>) {
+    let Some(mut query) = state.query.clone() else { return };
+    query.cursor = cursor;
+    let Ok(page) = state.store.list_threads(&query) else { return };
+    state.cursor = page.next_cursor;
+    state.threads.extend(page.threads.iter().map(|t| t.id.clone()));
+    state.rows.extend(page.threads.iter().map(thread_row));
+    body::log(&format!("list: {} rows, more: {}", state.threads.len(), state.cursor.is_some()));
+}
+
+fn thread_row(t: &ThreadSummary) -> ThreadRow {
+    let first = t.participants.first();
+    let sender = first.map(|a| a.name.clone().unwrap_or_else(|| a.email.clone())).unwrap_or_default();
+    ThreadRow {
+        initials: initials(&sender).into(),
+        color: avatar_color(first.map(|a| a.email.as_str()).unwrap_or(&sender)),
+        sender: sender.into(),
+        subject: t.subject.clone().into(),
+        snippet: t.snippet.clone().into(),
+        date: short_date(&t.last_date).into(),
+        unread: t.unread_count > 0,
+        flagged: t.flagged,
+        attachment: t.has_attachments,
+    }
 }
 
 /// One of the six avatar tints, stable per address: `avatarColor()` of UwUSuite Design (a Java
@@ -342,5 +375,49 @@ mod tests {
         let html = detail.messages[0].body_html.as_deref().unwrap();
         // The core sanitizer already took the script out.
         assert!(!html.contains("<script"), "{html}");
+    }
+
+    #[test]
+    fn the_list_pages_with_the_cursor() {
+        use slint::Model;
+        let store = Store::open_in_memory().unwrap();
+        demo::seed(&store, 30).unwrap();
+        let (_, targets, _) = sidebar(&store).unwrap();
+        let (account_id, folder_id) = targets.iter().flatten().next().unwrap().clone();
+        let mut state = State {
+            store,
+            folders: Vec::new(),
+            names: Vec::new(),
+            threads: Vec::new(),
+            query: Some(ThreadQuery {
+                view: MailboxView::Folder { account_id, folder_id },
+                filter: ListFilter::All,
+                search: None,
+                conversations: true,
+                account_ids: None,
+                cursor: None,
+                limit: 7,
+                labels: Vec::new(),
+                include_folder_ids: Vec::new(),
+                show_reports: false,
+            }),
+            cursor: None,
+            rows: Rc::new(VecModel::default()),
+        };
+        load_page(&mut state, None);
+        assert_eq!(state.rows.row_count(), 7);
+        let mut pages = 1;
+        while state.cursor.is_some() {
+            more_threads(&mut state);
+            pages += 1;
+        }
+        // 30 threads in pages of 7: 7, 7, 7, 7, 2, each thread once.
+        assert_eq!(pages, 5);
+        assert_eq!(state.rows.row_count(), 30);
+        let unique: std::collections::HashSet<_> = state.threads.iter().collect();
+        assert_eq!(unique.len(), 30);
+        // At the end, asking for more changes nothing.
+        more_threads(&mut state);
+        assert_eq!(state.rows.row_count(), 30);
     }
 }

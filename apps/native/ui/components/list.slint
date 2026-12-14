@@ -27,6 +27,8 @@ export component ListView inherits Rectangle {
     callback activated(int);
     // Rows the keys pass over (group headings); answers false unless the app says otherwise.
     pure callback skip(int) -> bool;
+    // Fewer than three screens of rows are left below the view: time to load the next page.
+    callback near-end();
 
     in-out property <length> content-y <=> flick.content-y;
     in-out property <length> content-height <=> flick.content-height;
@@ -36,6 +38,12 @@ export component ListView inherits Rectangle {
 
     property <bool> keyboard;
     property <int> page: max(1, floor(flick.height / row-height));
+    property <bool> at-end: count > 0 && -flick.content-y + 4 * flick.height >= count * row-height;
+    changed at-end => {
+        if (at-end) {
+            root.near-end();
+        }
+    }
 
     forward-focus: scope;
 

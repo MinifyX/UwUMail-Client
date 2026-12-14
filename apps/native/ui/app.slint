@@ -81,6 +81,8 @@ component MessageList inherits Rectangle {
     in-out property <int> current: -1;
     callback activated(int);
     callback menu();
+    // The list is close to its last loaded row (see ListView.near-end).
+    callback more();
 
     background: Tokens.surface;
     border-radius: Tokens.radius-card;
@@ -126,6 +128,7 @@ component MessageList inherits Rectangle {
             current <=> root.current;
             current-changed(i) => { root.activated(i); }
             activated(i) => { root.activated(i); }
+            near-end => { root.more(); }
             for row[i] in rows: ListRow {
                 height: 80px;
                 index: i;
@@ -296,6 +299,8 @@ export component AppWindow inherits Window {
 
     callback folder-activated(int);
     callback thread-activated(int);
+    // Load the next page of the open folder (keyset cursor of uwumail_core::store).
+    callback more-threads();
     callback section-changed(int);
 
     title: "UwUMail";
@@ -382,6 +387,7 @@ export component AppWindow inherits Window {
                             current <=> current-thread;
                             activated(i) => { thread-activated(i); }
                             menu => { root.open-drawer(); }
+                            more => { root.more-threads(); }
                         }
                         reader := Reader {
                             horizontal-stretch: 1;
