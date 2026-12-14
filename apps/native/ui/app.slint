@@ -12,6 +12,7 @@ import {
 } from "components/index.slint";
 import { CalendarPage } from "calendar.slint";
 import { SummaryView, ConsentView, AssistScopeView, SummaryCard, ConsentDialog, AssistPage } from "assist.slint";
+import { ProviderEditorView } from "providers.slint";
 import { AssistCan, CheckView, SpamView, LabelsView, EventsView, CheckCard } from "checks.slint";
 import { Invitation, InvitationCard } from "invitation.slint";
 import { Scheduled, ScheduledNav, ScheduledList } from "scheduled.slint";
@@ -726,8 +727,13 @@ component Reader inherits Rectangle {
                     labels: labels;
                     events: events;
                     narrow: show-back;
+                    in-junk: state.in-junk;
                     again => { root.check-again(); }
                     close => { root.check-close(); }
+                    spam-report(spam) => {
+                        root.check-close();
+                        root.action(spam ? "spam" : "notspam");
+                    }
                     label-toggled(i, on) => { root.label-toggled(i, on); }
                     labels-apply => { root.labels-apply(); }
                     label-create(i) => { root.label-create(i); }
@@ -808,6 +814,9 @@ export component AppWindow inherits Window {
     in property <[AssistScopeView]> assist-scopes;
     in property <string> assist-usage;
     in property <bool> assist-loaded;
+    // The form to add or change a provider on the assistant's page, and a change under way.
+    in property <ProviderEditorView> provider-editor;
+    in property <bool> providers-busy;
     in-out property <int> section: 0;
 
     // The toast: its text, an action ("Rückgängig") and whether it is an error.
@@ -857,6 +866,15 @@ export component AppWindow inherits Window {
     callback consent-answered(bool);
     // The assistant's page opened: read who answers and the usage again.
     callback assist-page();
+    callback provider-add(int);
+    callback provider-edit(int, int);
+    callback provider-delete(int, int);
+    callback provider-test(int, int);
+    callback offer-add(int, int, int);
+    callback provider-kind(int, string);
+    callback provider-save(string, string, string, string, string, bool);
+    callback provider-cancel();
+    callback provider-key-link();
 
     changed section => {
         if (section == 3) {
@@ -1072,6 +1090,17 @@ export component AppWindow inherits Window {
                         scopes: assist-scopes;
                         usage: assist-usage;
                         loaded: assist-loaded;
+                        editor: provider-editor;
+                        busy: providers-busy;
+                        provider-add(scope) => { root.provider-add(scope); }
+                        provider-edit(scope, i) => { root.provider-edit(scope, i); }
+                        provider-delete(scope, i) => { root.provider-delete(scope, i); }
+                        provider-test(scope, i) => { root.provider-test(scope, i); }
+                        offer-add(scope, i, model) => { root.offer-add(scope, i, model); }
+                        kind-picked(i, name) => { root.provider-kind(i, name); }
+                        provider-save(a, b, c, d, e, f) => { root.provider-save(a, b, c, d, e, f); }
+                        provider-cancel => { root.provider-cancel(); }
+                        key-link => { root.provider-key-link(); }
                     }
                     if section == 4: Placeholder {
                         x: phone ? Tokens.space-2 : 0;
