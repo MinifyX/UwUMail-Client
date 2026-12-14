@@ -8,6 +8,7 @@ use std::sync::Arc;
 use chrono::{DateTime, Local};
 use uwumail_core::calendar::dates;
 use uwumail_core::calendar::invite::{InvitePlace, MailScheduling, Method, Partstat, Revision};
+use uwumail_core::model::Message;
 
 use crate::Invitation;
 use crate::calendar::{answer, long_day};
@@ -127,6 +128,23 @@ pub fn card(s: &MailScheduling) -> Invitation {
     }
 }
 
+/// Whether a mail may hold an invitation, as the desktop app's `carriesInvitation`: a calendar
+/// part or an `.ics` file. Only those are asked about, drafts never.
+pub fn carries(message: &Message) -> bool {
+    !message.flags.draft
+        && message.attachments.iter().any(|a| {
+            let mime = a.mime_type.to_ascii_lowercase();
+            mime.starts_with("text/calendar")
+                || mime.starts_with("application/ics")
+                || a.filename.to_ascii_lowercase().ends_with(".ics")
+        })
+}
+
+/// The newest mail of a conversation that may hold an invitation.
+pub fn newest_carrying(messages: &[Message]) -> Option<&Message> {
+    messages.iter().filter(|m| carries(m)).max_by(|a, b| a.date.cmp(&b.date))
+}
+
 /// The mail's invitation, if it holds one, on the event loop.
 pub fn load(online: &Arc<Online>, message_id: &str, done: impl FnOnce(Option<Invitation>) + Send + 'static) {
     let shared = online.clone();
@@ -206,6 +224,26 @@ mod tests {
             can_comment: true,
             can_remove: false,
         }
+    }
+
+    #[test]
+    fn only_mail_with_a_calendar_part_is_asked_about() {
+        let store = uwumail_core::store::Store::open_in_memory().unwrap();
+        crate::demo::seed(&store, 200, uwumail_core::mime::now()).unwrap();
+        let view = crate::mail::sidebar(&store).unwrap().into_iter().find(|e| e.label == "Posteingang").unwrap();
+        let mut listing = crate::mail::Listing::new(view.view.unwrap(), None);
+        listing.load_until(&store, usize::MAX).unwrap();
+        let threads: Vec<_> = listing.threads.iter().map(|t| store.get_thread(&t.id, true).unwrap()).collect();
+        let with = threads.iter().find(|t| newest_carrying(&t.messages).is_some()).expect("the demo has an invitation");
+        let mut messages = with.messages.clone();
+        let found = newest_carrying(&messages).unwrap();
+        assert!(found.attachments.iter().any(|a| a.filename.ends_with(".ics")));
+        // A draft with the invitation is never asked about.
+        for m in &mut messages {
+            m.flags.draft = true;
+        }
+        assert!(newest_carrying(&messages).is_none());
+        assert!(threads.iter().any(|t| newest_carrying(&t.messages).is_none()));
     }
 
     #[test]
