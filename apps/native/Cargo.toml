@@ -16,6 +16,8 @@ crate-type = ["rlib", "cdylib"]
 slint = { version = "1.19", default-features = false, features = ["std", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "image-default-formats"] }
 chrono.workspace = true
 percent-encoding.workspace = true
+# The wake-ups of snoozed mail (src/wakeups.rs).
+serde.workspace = true
 # The device's time zone for new events (src/engine.rs, the assistant's dates).
 iana-time-zone = "0.1"
 serde_json.workspace = true
@@ -78,6 +80,8 @@ path = "src/bin/gallery.rs"
 
 [build-dependencies]
 slint-build = "1.19"
+# The suite's Slint library (tokens, type scale, icons); same tag as the design release.
+uwu-slint = { git = "https://github.com/MinifyX/UwUSuite-Design", tag = "v2.5.0" }
 
 # The Stalwart test (tests/integration/stalwart.rs) looks at the server itself.
 [dev-dependencies]

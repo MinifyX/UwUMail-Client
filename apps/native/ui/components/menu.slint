@@ -25,7 +25,7 @@ export component MenuList inherits Rectangle {
     callback dismissed();
 
     background: Tokens.surface;
-    border-radius: Type.radius-menu;
+    border-radius: Metrics.radius-menu;
     border-width: 1px;
     border-color: Tokens.border;
     drop-shadow-color: Shade.float;
@@ -76,7 +76,7 @@ export component MenuList inherits Rectangle {
             spacing: 2px;
             for entry[i] in entries: Rectangle {
                 min-height: entry.heading ? 28px : max(Metrics.target-small, 34px);
-                border-radius: Type.radius-row;
+                border-radius: Metrics.radius-row;
                 background: !entry.heading && (i == current || ta.has-hover) && !entry.disabled ? Tokens.accent-tint.with-alpha(0.6) : transparent;
 
                 // The accessible node: an item, or plain text for a heading.
@@ -120,7 +120,7 @@ export component MenuList inherits Rectangle {
                     }
                     if i == checked: Icon {
                         y: (parent.height - self.height) / 2;
-                        source: Icons.check;
+                        source: Icons.done;
                         tint: Tokens.accent-ink;
                     }
                 }
@@ -251,7 +251,7 @@ export component Select inherits VerticalLayout {
             }
             Icon {
                 y: (parent.height - self.height) / 2;
-                source: Icons.chevron-down;
+                source: Icons.expand;
                 tint: Tokens.muted;
             }
         }

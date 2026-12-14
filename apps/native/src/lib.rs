@@ -59,6 +59,7 @@ mod outbox;
 pub mod reader;
 pub mod scheduled;
 pub mod templates;
+pub mod wakeups;
 /// Windows: tray, one instance, `mailto:`, `--autostart`, toasts and updates.
 #[cfg(windows)]
 pub mod winshell;
@@ -149,7 +150,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let ui = AppWindow::new()?;
     let look = Look::from_env();
     apply_look(&ui, &look);
-    if let Ok(dir) = std::env::var("UWUMAIL_NYU_DIR") {
+    if let Some(dir) = nyu_dir() {
         ui.set_nyu(nyu_pose(&dir, "schlaeft"));
         ui.set_nyu_idle(nyu_pose(&dir, "brief"));
     }
@@ -169,6 +170,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         None => Mailbox::new(store, dir.path(), Box::new(demo::raw)),
     };
     mailbox.online = online.is_some();
+    mailbox.wakeups = online.as_ref().map(|online| online.wakeups());
     let entries = mail::sidebar(&mailbox.store)?;
     let first = entries.iter().position(|e| e.role == Some(FolderRole::Inbox)).unwrap_or(0);
     let view = entries[first].view.clone().unwrap_or(MailboxView::Unified { role: UnifiedRole::Inbox });
@@ -870,7 +872,20 @@ impl Ctx {
     }
 
     fn tick(&self) {
-        let woke = self.app.borrow_mut().mailbox.wake_snoozed(Local::now().timestamp());
+        let now = Local::now().timestamp();
+        let wakeups = self.app.borrow().mailbox.wakeups.clone();
+        if let Some(file) = wakeups {
+            // The engine moves the mail back on the server; its change reloads the list.
+            return self.remote(
+                move |engine| async move { wakeups::wake(&engine, &file, now).await },
+                |ctx, woke| ctx.woke(woke),
+            );
+        }
+        let woke = self.app.borrow_mut().mailbox.wake_snoozed(now);
+        self.woke(woke);
+    }
+
+    fn woke(&self, woke: uwumail_core::Result<usize>) {
         match woke {
             Ok(0) => {}
             Ok(n) => {
@@ -1431,6 +1446,15 @@ fn apply_look(ui: &AppWindow, look: &Look) {
 /// The native title bar in the window's theme (see `look::title_bar`).
 pub(crate) fn follow_theme(window: &slint::Window, tokens: &Tokens<'_>) {
     look::title_bar(window, tokens.get_theme(), tokens.get_surface(), tokens.get_ink());
+}
+
+/// Nyu's poses: `UWUMAIL_NYU_DIR`, else `nyu/` next to the program, where a release build puts
+/// them (the `nyu-assets` action, docs/design-export.md). Builds without them show no Nyu.
+pub(crate) fn nyu_dir() -> Option<String> {
+    std::env::var("UWUMAIL_NYU_DIR").ok().or_else(|| {
+        let dir = std::env::current_exe().ok()?.parent()?.join("nyu");
+        dir.is_dir().then(|| dir.to_string_lossy().into_owned())
+    })
 }
 
 /// A pose that is missing or fails to load means no Nyu, never a broken image (Design 2.1).
