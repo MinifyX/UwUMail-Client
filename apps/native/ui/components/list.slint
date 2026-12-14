@@ -224,7 +224,7 @@ export component ListRow inherits Rectangle {
         y: three-line ? 2px : 1px;
         width: parent.width - 2 * self.x;
         height: parent.height - 2 * self.y;
-        border-radius: three-line ? Tokens.radius-card : Type.radius-row;
+        border-radius: three-line ? Tokens.radius-card : Metrics.radius-row;
         background: heading ? transparent : selected ? Tokens.accent-tint : ta.has-hover ? Tokens.accent-tint.with-alpha(0.5) : transparent;
         animate background { duration: Motion.fast; }
 
@@ -276,7 +276,7 @@ export component ListRow inherits Rectangle {
                     border-radius: 18px;
                     background: Tokens.accent-solid;
                     Icon {
-                        source: Icons.check;
+                        source: Icons.done;
                         tint: Tokens.on-accent;
                         size: 20px;
                     }
@@ -380,7 +380,7 @@ export component ListRow inherits Rectangle {
 
         FocusRing {
             shown: ring && selected;
-            radius: Type.radius-row;
+            radius: Metrics.radius-row;
             inset: true;
         }
     }

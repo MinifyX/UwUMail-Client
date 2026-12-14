@@ -216,7 +216,7 @@ export component ExtrasBar inherits Rectangle {
                     spacing: Tokens.space-3;
                     Icon {
                         y: (parent.height - self.height) / 2;
-                        source: chip.guessed ? Icons.warning : chip.code == "" ? Icons.open : Icons.success;
+                        source: chip.guessed ? Icons.warning : chip.code == "" ? Icons.open-external : Icons.success;
                         tint: chip.guessed ? Tokens.warning-ink : Tokens.accent-ink;
                     }
                     Text {
@@ -290,7 +290,7 @@ export component ExtrasBar inherits Rectangle {
                     spacing: Tokens.space-2;
                     Icon {
                         y: (parent.height - self.height) / 2;
-                        source: date.deadline ? Icons.snooze : Icons.calendar;
+                        source: date.deadline ? Icons.pending : Icons.calendar;
                         tint: Tokens.accent-ink;
                     }
                     VerticalLayout {
@@ -314,7 +314,7 @@ export component ExtrasBar inherits Rectangle {
                     }
                     if date.remind: Button {
                         text: "Erinnern";
-                        icon: Icons.snooze;
+                        icon: Icons.pending;
                         size: ButtonSize.small;
                         accessible-description: date.remind-hint;
                         clicked => { ReaderExtras.remind-date(i); }

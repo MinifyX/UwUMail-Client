@@ -211,7 +211,7 @@ component DomainCard inherits Rectangle {
             alignment: start;
             Button {
                 text: domain.details;
-                icon: domain.open ? Icons.chevron-down : Icons.chevron-right;
+                icon: domain.open ? Icons.collapse : Icons.expand;
                 size: ButtonSize.small;
                 kind: ButtonKind.ghost;
                 accessible-label: domain.open ? "\{domain.details}, ausgeklappt" : "\{domain.details}, eingeklappt";

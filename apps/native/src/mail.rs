@@ -9,7 +9,7 @@
 //! Nothing here knows Slint, so it is tested on its own.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Datelike, Local, NaiveDate};
 use uwumail_core::attachments::{AttachmentCache, AttachmentFile, parse_id};
@@ -406,6 +406,12 @@ pub enum Remote {
     /// Each message back into the folder it was in.
     Back(Vec<MessageLocation>),
     DeleteForever(Vec<String>),
+    /// Into the Snoozed folder, with a wake-up at `until` kept in `wakeups` (`crate::wakeups`).
+    Snooze {
+        ids: Vec<String>,
+        until: i64,
+        wakeups: PathBuf,
+    },
     Keyword {
         keyword: String,
         set: Vec<String>,
@@ -439,6 +445,7 @@ impl Remote {
                 }
             }
             Remote::DeleteForever(ids) => drop(engine.delete_forever(&ids).await?),
+            Remote::Snooze { ids, until, wakeups } => crate::wakeups::snooze(engine, &wakeups, &ids, until).await?,
             Remote::Keyword { keyword, set, clear } => {
                 for (ids, on) in [(set, true), (clear, false)] {
                     if !ids.is_empty() {
@@ -466,6 +473,8 @@ pub struct Mailbox {
     pub store: Store,
     /// The mail is on servers: actions don't change the store but return what the engine is to do.
     pub online: bool,
+    /// Online: the file the wake-ups of snoozed mail are kept in.
+    pub wakeups: Option<PathBuf>,
     attachments: AttachmentCache,
     /// The raw message by its Message-ID, where this side has one (the demo).
     raw: RawSource,
@@ -474,7 +483,14 @@ pub struct Mailbox {
 
 impl Mailbox {
     pub fn new(store: Store, data_dir: &Path, raw: RawSource) -> Mailbox {
-        Mailbox { store, online: false, attachments: AttachmentCache::new(data_dir), raw, snoozed: Vec::new() }
+        Mailbox {
+            store,
+            online: false,
+            wakeups: None,
+            attachments: AttachmentCache::new(data_dir),
+            raw,
+            snoozed: Vec::new(),
+        }
     }
 
     /// A conversation with its messages.
@@ -727,11 +743,19 @@ impl Mailbox {
     /// Puts mail away until `until` (Unix seconds): it waits in the Snoozed folder and comes back,
     /// unread, to where it was ([`Mailbox::wake_snoozed`]).
     pub fn snooze(&mut self, thread_ids: &[String], until: i64, when: &str) -> Result<Done> {
-        if self.online {
-            // shortcut: snoozing on a server needs the engine's snooze/unsnooze and a wake-up; until then it is off.
-            return Err(Error::not_supported("Zurückstellen geht mit Postfächern auf einem Server noch nicht."));
-        }
         let ids = self.message_ids(thread_ids)?;
+        if self.online {
+            let Some(wakeups) = self.wakeups.clone() else {
+                return Err(Error::not_supported("Zurückstellen geht hier gerade nicht."));
+            };
+            let before = self.store.locations(&ids)?;
+            return Ok(Done {
+                text: format!("Zurückgestellt bis {when}"),
+                left_view: !before.is_empty(),
+                undo: (!before.is_empty()).then_some(Undo::Moves(before)),
+                remote: Some(Remote::Snooze { ids, until, wakeups }),
+            });
+        }
         let moved = self.move_each(&ids, |account| self.snoozed_folder(account).map(Some))?;
         self.snoozed.extend(moved.iter().cloned().map(|location| Snoozed { location, until }));
         Ok(Done {
@@ -1095,7 +1119,11 @@ mod tests {
         let Some(Remote::Keyword { set, clear, .. }) = mailbox.undo(done.undo.unwrap()).unwrap() else { panic!() };
         assert!(set.is_empty() && clear == ids);
 
-        assert!(mailbox.snooze(&one, 1000, "morgen").is_err());
+        assert!(mailbox.snooze(&one, 1000, "morgen").is_err(), "not without a place for the wake-up");
+        mailbox.wakeups = Some(PathBuf::from("wakeups.json"));
+        let done = mailbox.snooze(&one, 1000, "morgen").unwrap();
+        assert!(matches!(&done.remote, Some(Remote::Snooze { ids: s, until: 1000, .. }) if *s == ids));
+        assert!(matches!(mailbox.undo(done.undo.unwrap()).unwrap(), Some(Remote::Back(_))));
     }
 
     #[test]

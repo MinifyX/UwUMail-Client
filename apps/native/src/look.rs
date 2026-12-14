@@ -5,7 +5,7 @@
 //! the system's animation setting, `UWUMAIL_FORM=phone|tablet|desktop` simulates a form factor
 //! (window size, 44 px targets, the layout).
 
-/// The four themes of tokens.slint: light, dark, high contrast light, high contrast dark.
+/// The four themes of `Tokens` (uwu-slint): light, dark, high contrast light, high contrast dark.
 pub const THEMES: [&str; 4] = ["light", "dark", "high-light", "high-dark"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
