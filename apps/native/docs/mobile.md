@@ -6,9 +6,7 @@ Android-Emulator „Medium Phone“ mit API 37 (arm64, Google-Play-Image). Demo-
 
 ## Bauen
 
-- iOS: `apps/native/scripts/ios-app.sh simulator|device`. Dabei entsteht ein .app ohne Xcode-Projekt. Die
-  Info.plist enthält das Scene-Manifest mit `SlintWindowSceneDelegate`, das iOS 27 verlangt. Für
-  ein Gerät braucht es ein Provisioning-Profil für `app.uwumail.nativespike` (`UWUMAIL_PROFILE`).
+- iOS: `apps/native/scripts/ios-app.sh simulator|iphone|device`, siehe „iOS als App“ unten.
 - Android: `apps/native/scripts/android-apk.sh`. Das APK entsteht ohne Gradle: NativeActivity, die
   Rust-Bibliothek, `classes.dex` mit dem Java-Helfer für den WebView und eine Signatur mit dem
   Debug-Key. Nötig ist **NDK 30**, weil die vorgebauten Skia-Binaries von Slint `__hash_memory` aus
@@ -58,6 +56,40 @@ Der Start besteht fast nur aus dem Parsen der Demo-Mails. Ein echter Store wird 
   WebView, „Bilder anzeigen“ erreichbar). Auf Android nur die Funktion, weil die Accessibility von
   PR #94 nicht in diesem Branch ist. Screenshots: `slint-spike-shots/mobile-reader`.
 
+## iOS als App (Stand 2026-12-14)
+
+Die native App ist jetzt `app.uwumail`, also dasselbe Bundle wie die Tauri-App, und ersetzt sie an
+Ort und Stelle: gleicher Container, gleicher Datenordner (`Library/Application Support/app.uwumail`),
+gleiche Keychain-Einträge. Hat dieser Ordner ein Postfach, läuft die Engine direkt darauf
+(`engine::Online::from_env`), sonst zeigt die App bis zur Konten-Einrichtung die Demo-Daten.
+
+- **Bauen ohne Xcode-Projekt**, wie die Push-Extension: `ios-app.sh` baut das Programm mit cargo
+  und setzt das Bundle zusammen: `apps/native/ios/Info.plist` (Keys der Tauri-`Info.ios.plist`),
+  Icon per `actool`, `PrivacyInfo.xcprivacy`, die Extension `UwUMailNotify.appex`
+  (`scripts/apple-notify-ext.sh`, unverändert) und die SDK-Keys, die sonst Xcode einträgt.
+  - `simulator`: ad-hoc signiert, ohne Entitlements (der Simulator startet sonst nicht).
+  - `iphone`: unsigniert plus `UwUMail-<version>-unsigned.ipa` in derselben Form wie die Tauri-IPA,
+    also für `scripts/ios-sign.sh` (App-Store-Profile, Push, App Group) und TestFlight.
+  - `device`: Development-Signatur mit `UWUMAIL_PROFILE`/`UWUMAIL_NOTIFY_PROFILE`, Push aus Apples
+    Sandbox (`UWUMAIL_APS_ENV=sandbox` beim Bauen). Auf dem Mac liegt bisher nur das
+    Wildcard-Profil; `UWUMAIL_DEV_PLAIN=1` signiert damit ohne Push und App Group.
+- **`src/ios/`** portiert die iOS-Teile der Tauri-App: `refresh.rs` (BGAppRefreshTask
+  `app.uwumail.refresh`, vor dem Start von UIKit registriert; dazu 20 s Weiterlaufen nach dem
+  Verlassen, damit eine gerade ankommende Mail noch klingelt), `notify.rs` (Mitteilungen für Mail,
+  Codes, Pakete, News und Freigaben mit deutschen Texten, nur wenn die App nicht vorne ist; ein Tipp
+  öffnet die Unterhaltung, auch beim Kaltstart) und `push.rs` (APNs über UwUPush Relay und
+  `push.json` in `group.app.uwumail`, wie `apple_push.rs`). winit setzt keinen App-Delegate; `push.rs`
+  setzt einen eigenen, der das APNs-Token entgegennimmt.
+- Geprüft im Simulator (iPhone 17, iOS 27.2) gegen Stalwart (`dev/stalwart.sh`): Refresh-Runde
+  (`UWUMAIL_REFRESH_NOW=1`, Ergebnis in `background-refresh.json`), Mitteilung „Leni Lange /
+  Fünfte Testmail“ nach dem Wechsel auf den Home-Bildschirm, Tippen öffnet die Mail. VoiceOver-Baum
+  per XCUITest: Listenzeilen und Tab-Leiste als Buttons (Tab mit „Selected“), Leser mit
+  Aktionen und Mail-Text im WebView. Kein APNs-Token im Simulator (ohne Entitlements); Push auf dem
+  Gerät braucht Development-Profile mit Push und App Group.
+- Die Lücke von etwa 60 pt unter dem Listenkopf kam von der versteckten Suchzeile: ein
+  unsichtbares Element behält seinen Platz im Layout, und die Mindesthöhe des Textfelds schlug
+  `max-height: 0`. Jetzt steckt die Zeile in einem Rechteck mit fester Höhe 0.
+
 ## Offene Punkte
 
 - **TalkBack ist der Blocker auf Android.** In Slint 1.19 ist das winit-Backend auf Android
@@ -65,11 +97,9 @@ Der Start besteht fast nur aus dem Parsen der Demo-Mails. Ein echter Store wird 
   accesskit_winit und accesskit_android Android können. Mögliche Wege: das Android-Backend von Slint
   um einen AccessibilityNodeProvider erweitern (über AccessKit) oder das winit-Backend auf Android
   freischalten, jeweils bei Slint upstream oder als Patch.
-- iOS: Listenzeilen haben noch keinen Button-/Selected-Trait. Die UI-Rolle `list-item` wird auf iOS zu
-  „Other“.
-- iPhone-Gerät: gebaut und signiert, aber nicht installiert, weil das Gerät offline war und das
-  Profil fehlt. Damit ist auch VoiceOver auf dem echten Gerät noch offen. Den Simulator-Baum hat ein
-  XCUITest geprüft (`slint-spike-shots/mobile/axprobe`).
+- iPhone-Gerät: noch nicht installiert. Als `app.uwumail` würde ein Development-Build die
+  installierte Tauri-App samt ihren Daten ersetzen; dafür braucht es außerdem Development-Profile für
+  `app.uwumail` und `app.uwumail.notify` mit Push und App Group (`node scripts/asc.mjs profiles`).
+  Damit sind Push und VoiceOver auf dem echten Gerät noch offen. Den Simulator-Baum prüft ein
+  XCUITest (`slint-spike-shots/mobile/axprobe`, Bundle-ID auf `app.uwumail` stellen).
 - Der WebView-Ort wird alle 10 ms gepollt, das ist eine Abkürzung aus dem Desktop-Spike.
-- Auf dem iPhone ist unter dem Listenkopf eine Lücke von etwa 60 pt, vermutlich durch die versteckte
-  Suchzeile. Nicht gegen den Basis-Branch geprüft.

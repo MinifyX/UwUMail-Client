@@ -22,7 +22,23 @@ use uwumail_core::{Engine, EngineOptions};
 pub struct Online {
     pub engine: Engine,
     runtime: tokio::runtime::Runtime,
-    dir: tempfile::TempDir,
+    dir: Folder,
+}
+
+/// Where the engine keeps its data: a copy (`UWUMAIL_NATIVE_DATA`) or the app's own folder (iOS).
+enum Folder {
+    Copy(tempfile::TempDir),
+    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    Own(PathBuf),
+}
+
+impl Folder {
+    fn path(&self) -> &Path {
+        match self {
+            Folder::Copy(dir) => dir.path(),
+            Folder::Own(dir) => dir,
+        }
+    }
 }
 
 /// A JMAP mailbox to add, from `UWUMAIL_NATIVE_JMAP`, `_USER` and `_PASSWORD`.
@@ -44,20 +60,28 @@ impl TestAccount {
 }
 
 impl Online {
-    /// The engine over a copy of `UWUMAIL_NATIVE_DATA`, or `None` when it isn't set.
+    /// The engine over a copy of `UWUMAIL_NATIVE_DATA`, or `None` when it isn't set. On iOS
+    /// without it: the engine over the app's own folder (the Tauri app's, which this app replaces),
+    /// once that has a mailbox; until then the demo store.
     pub fn from_env() -> Result<Option<Arc<Self>>, Box<dyn Error>> {
-        let Some(source) = std::env::var_os("UWUMAIL_NATIVE_DATA") else { return Ok(None) };
-        Self::open(Path::new(&source), TestAccount::from_env()).map(|online| Some(Arc::new(online)))
+        if let Some(source) = std::env::var_os("UWUMAIL_NATIVE_DATA") {
+            let dir = tempfile::tempdir()?;
+            for name in ["uwumail.db", "uwumail.db-wal"] {
+                let from = Path::new(&source).join(name);
+                if from.exists() {
+                    std::fs::copy(&from, dir.path().join(name))?;
+                }
+            }
+            return Self::open(Folder::Copy(dir), TestAccount::from_env()).map(|online| Some(Arc::new(online)));
+        }
+        #[cfg(target_os = "ios")]
+        if let Some(dir) = crate::ios::data_dir().filter(|dir| has_mailbox(dir)) {
+            return Self::open(Folder::Own(dir), None).map(|online| Some(Arc::new(online)));
+        }
+        Ok(None)
     }
 
-    fn open(source: &Path, account: Option<TestAccount>) -> Result<Self, Box<dyn Error>> {
-        let dir = tempfile::tempdir()?;
-        for name in ["uwumail.db", "uwumail.db-wal"] {
-            let from = source.join(name);
-            if from.exists() {
-                std::fs::copy(&from, dir.path().join(name))?;
-            }
-        }
+    fn open(dir: Folder, account: Option<TestAccount>) -> Result<Self, Box<dyn Error>> {
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
         let secrets: Arc<dyn SecretStore> =
             if account.is_some() { Arc::new(MemorySecrets::default()) } else { Arc::new(KeyringSecrets) };
@@ -79,6 +103,11 @@ impl Online {
         if let Err(err) = runtime.block_on(engine.assist_labels("device", Some("de"))) {
             crate::body::log(&format!("labels: {err}"));
         }
+        // Signing in with Microsoft comes back through `app.uwumail://oauth` (CFBundleURLTypes,
+        // scripts/ios-app.sh): iOS pauses the app while Safari is in front, so no loopback
+        // listener would answer.
+        #[cfg(target_os = "ios")]
+        engine.use_oauth_app_link(uwumail_core::oauth::APP_LINK);
         {
             let _inside = runtime.enter();
             engine.start()?;
@@ -112,6 +141,14 @@ impl Online {
             let _ = slint::invoke_from_event_loop(move || done(value));
         });
     }
+}
+
+/// Whether the app's folder holds a store with at least one mailbox.
+#[cfg(target_os = "ios")]
+fn has_mailbox(dir: &Path) -> bool {
+    let file = dir.join("uwumail.db");
+    file.exists()
+        && uwumail_core::store::Store::open(&file).is_ok_and(|store| store.accounts().is_ok_and(|a| !a.is_empty()))
 }
 
 /// Adds the test mailbox. A copy that has it already is refused: its password was only in memory.

@@ -40,6 +40,9 @@ pub mod engine;
 pub mod gallery;
 /// A mail's invitation as a card for the reader, and its answer.
 pub mod invitation;
+/// iPhone and iPad: background refresh, notifications, Apple push.
+#[cfg(target_os = "ios")]
+mod ios;
 pub mod look;
 pub mod mail;
 pub mod reader;
@@ -108,6 +111,9 @@ struct App {
 pub fn run() -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
     let online = engine::Online::from_env()?;
+    // Before the event loop, which is before UIKit finishes launching (see `ios`).
+    #[cfg(target_os = "ios")]
+    ios::before_launch(online.clone());
     let (dir, store) = open_store(online.as_deref())?;
     let ui = AppWindow::new()?;
     let look = Look::from_env();
@@ -195,6 +201,12 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             follow_theme(ui.window(), &ui.global::<Tokens>());
         }
     });
+    // A tapped notification opens its conversation, also the one that launched the app.
+    #[cfg(target_os = "ios")]
+    {
+        let ctx = ctx.clone();
+        slint::Timer::single_shot(Duration::ZERO, move || ios::after_launch(move |id| ctx.open_thread_id(&id)));
+    }
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Some(path) = std::env::var_os("UWUMAIL_SHOT") {
         let weak = ui.as_weak();
@@ -375,6 +387,43 @@ impl Ctx {
                 },
             );
         }
+    }
+
+    /// Opens a conversation by its id (a tapped notification): in the list it is in, else in the
+    /// first inbox, where it is looked for further down than the first page.
+    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    fn open_thread_id(&self, id: &str) {
+        let Some(ui) = self.ui() else { return };
+        let find = |app: &mut App| {
+            let App { listing, mailbox, .. } = app;
+            if !listing.threads.iter().any(|t| t.id == id)
+                && let Err(err) = listing.load_until(&mailbox.store, 2000)
+            {
+                body::log(&format!("list: {err}"));
+            }
+            listing.threads.iter().position(|t| t.id == id)
+        };
+        let mut index = find(&mut self.app.borrow_mut());
+        if index.is_none() {
+            let inbox = self.app.borrow().entries.iter().position(|e| e.role == Some(FolderRole::Inbox));
+            if let Some(inbox) = inbox {
+                ui.set_section(0);
+                ui.set_current_folder(inbox as i32);
+                self.open_place(inbox);
+                let mut app = self.app.borrow_mut();
+                index = find(&mut app);
+                append_rows(&mut app);
+            }
+        } else {
+            append_rows(&mut self.app.borrow_mut());
+        }
+        let Some(index) = index else {
+            body::log("tapped mail not found");
+            return;
+        };
+        ui.set_section(0);
+        ui.set_current_thread(index as i32);
+        ui.invoke_thread_activated(index as i32);
     }
 
     /// Runs `work` with the engine on its runtime, then `done` with its result on the event loop.

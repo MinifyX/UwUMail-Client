@@ -9364,6 +9364,8 @@ dependencies = [
 name = "uwumail-native"
 version = "0.13.0-beta.9"
 dependencies = [
+ "aws-lc-rs",
+ "base64 0.23.1",
  "block2 0.6.2",
  "chrono",
  "gtk",
@@ -9371,12 +9373,15 @@ dependencies = [
  "image",
  "jni 0.21.1",
  "objc2 0.6.5",
+ "objc2-background-tasks",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
  "objc2-ui-kit 0.3.2",
+ "objc2-user-notifications 0.3.2",
  "percent-encoding",
  "raw-window-handle",
  "reqwest",
+ "serde",
  "serde_json",
  "slint",
  "slint-build",
