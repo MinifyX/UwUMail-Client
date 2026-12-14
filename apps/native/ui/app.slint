@@ -16,6 +16,8 @@ import { SummaryView, ConsentView, AssistScopeView, SummaryCard, ConsentDialog, 
 import { ProviderEditorView } from "providers.slint";
 import { AssistCan, CheckView, SpamView, LabelsView, EventsView, CheckCard } from "checks.slint";
 import { Invitation, InvitationCard } from "invitation.slint";
+import { OrganizeButton, OrganizeLayer } from "organize.slint";
+import { ExtrasBar, ExtrasDialogs } from "extras.slint";
 import { Scheduled, ScheduledNav, ScheduledList } from "scheduled.slint";
 import "../fonts/UwUSans.ttf";
 
@@ -26,7 +28,7 @@ export struct SidebarRow {
     unread: int,
     // An account's colour (heading) or a label's (its icon).
     dot: color,
-    // Icon in lib.rs: inbox, unread, flagged, drafts, sent, archive, junk, trash, folder, snoozed, label.
+    // Icon in lib.rs: inbox, unread, flagged, drafts, sent, archive, junk, trash, folder, snoozed, label, group.
     icon: int,
     depth: int,
 }
@@ -71,7 +73,7 @@ global Places {
     pure public function icon(kind: int) -> image {
         return kind == 0 ? Icons.inbox : kind == 1 ? Icons.mail : kind == 2 ? Icons.favorite : kind == 3 ? Icons.drafts
             : kind == 4 ? Icons.send : kind == 5 ? Icons.archive : kind == 6 ? Icons.spam : kind == 7 ? Icons.delete
-            : kind == 9 ? Icons.pending : kind == 10 ? Icons.label : Icons.folder;
+            : kind == 9 ? Icons.pending : kind == 10 ? Icons.label : kind == 11 ? Icons.contacts : Icons.folder;
     }
 }
 
@@ -153,7 +155,13 @@ component Folders inherits Rectangle {
                     list.clicked-row(i);
                     root.chosen(i);
                 }
+                context(x, y) => {
+                    organize.open-at(i, self.absolute-position.x + x - organize.absolute-position.x, self.absolute-position.y + y - organize.absolute-position.y);
+                }
             }
+        }
+        organize := OrganizeButton {
+            place: root.current;
         }
         ScheduledNav {
             clicked => { root.scheduled(); }
@@ -1201,6 +1209,10 @@ export component AppWindow inherits Window {
                                 border-width: 1px;
                                 border-color: Tokens.hairline;
                             }
+                            // Newsletter, codes, dates, parcel, out-of-office (src/extras.rs).
+                            ExtrasBar {
+                                vertical-stretch: 0;
+                            }
                         }
                     }
 
@@ -1363,6 +1375,20 @@ export component AppWindow inherits Window {
                 dismissed => { root.toast-dismissed(); }
             }
         }
+    }
+
+    OrganizeLayer {
+        width: root.width;
+        height: root.height;
+        phone: phone;
+    }
+
+    // Unsubscribe, a dangerous file, the attachment preview (src/extras.rs).
+    ExtrasDialogs {
+        width: root.width;
+        height: root.height;
+        phone: phone;
+        cover(on) => { root.covered = on; }
     }
 
     choice := Dialog {

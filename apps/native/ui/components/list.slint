@@ -182,6 +182,8 @@ export component ListRow inherits Rectangle {
     callback picked(bool, bool);
     // The avatar was clicked: tick or untick the row.
     callback toggled();
+    // A right click, where in the row (for a context menu).
+    callback context(length, length);
 
     property <bool> three-line: detail != "";
     property <string> name: spoken != "" ? spoken : count > 0 ? "\{title}, \{count} ungelesen" : title;
@@ -233,6 +235,9 @@ export component ListRow inherits Rectangle {
                 if (event.kind == PointerEventKind.down) {
                     ctrl = event.modifiers.control || event.modifiers.meta;
                     shift = event.modifiers.shift;
+                }
+                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+                    root.context(self.mouse-x, self.mouse-y);
                 }
             }
             clicked => {

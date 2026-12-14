@@ -1,0 +1,533 @@
+// Ordnen in der Seitenleiste: Ordner anlegen, umbenennen, löschen und leeren, Labels,
+// Absendergruppen und maskierte Adressen verwalten. What it shows and does comes from
+// src/organize.rs through `OrganizeData`; the sidebar has the menu (`OrganizeButton`, also on a
+// right click on a row), the window one sheet (`OrganizeLayer`) whose page changes in place.
+
+import {
+    Tokens, Type, Icons, Metrics, FocusRing, Icon, Button, ButtonKind, ButtonSize, IconButton, TextField,
+    Switch, Select, MenuEntry, Menu, Dialog, DialogSize, Tabs, Spinner,
+} from "components/index.slint";
+
+// One row of a list page (labels, groups, masked addresses).
+export struct OrganizeRow {
+    title: string,
+    detail: string,
+    // A label's colour; transparent for none.
+    dot: color,
+    // Up to three buttons; empty ones are left out. `a3` is the destructive one.
+    a1: string,
+    a2: string,
+    a3: string,
+    // A switch (masked addresses): -1 none, 0 off, 1 on.
+    toggle: int,
+    // Spoken for the row as a whole.
+    spoken: string,
+}
+
+export global OrganizeData {
+    // The sidebar's menu, filled by `prepare-menu` for the row it opens on.
+    in property <[MenuEntry]> menu;
+    callback prepare-menu(int);
+    callback menu-chosen(int);
+
+    // The sheet: 0 closed, 1 a form, 2 a question, 3 a list.
+    in-out property <int> page;
+    in property <string> title;
+    in property <string> intro;
+    in property <bool> busy;
+    in property <string> error;
+    // Closed by Escape, the backdrop or the close button.
+    callback closed();
+
+    // A list.
+    in property <[OrganizeRow]> rows;
+    in property <string> empty;
+    in property <bool> loading;
+    in property <[string]> tabs;
+    in-out property <int> tab;
+    callback tab-chosen(int);
+    // A choice above the list (the mailbox of masked addresses); hidden without options.
+    in property <[MenuEntry]> scopes;
+    in property <string> scopes-label;
+    in-out property <int> scope;
+    callback scope-chosen(int);
+    // The button that adds one ("Neues Label"); hidden when empty.
+    in property <string> add;
+    callback added();
+    callback row-action(int, int);
+    callback row-toggled(int, bool);
+
+    // A form: up to three text fields, colours, one choice and a list of entries (a group's senders).
+    in property <string> f1-label;
+    in property <string> f1-placeholder;
+    in property <string> f1-hint;
+    in-out property <string> f1;
+    in property <string> f2-label;
+    in property <string> f2-placeholder;
+    in property <string> f2-hint;
+    in-out property <string> f2;
+    in property <string> f3-label;
+    in property <string> f3-placeholder;
+    in property <string> f3-hint;
+    in-out property <string> f3;
+    in property <[color]> colors;
+    in property <[string]> color-names;
+    in-out property <int> color;
+    in property <string> option-label;
+    in property <[MenuEntry]> options;
+    in-out property <int> option;
+    in property <string> items-label;
+    in property <[string]> items;
+    in property <[string]> item-names;
+    in-out property <string> item;
+    callback item-added();
+    callback item-removed(int);
+
+    // The question's and the form's buttons.
+    in property <string> primary;
+    in property <bool> danger;
+    // "Zurück" to the list the form came from, else "Abbrechen" closes.
+    in property <string> secondary;
+    callback accepted();
+    callback back();
+}
+
+// A colour to pick: a dot with a ring when chosen, Space or Enter picks it.
+component Swatch inherits Rectangle {
+    in property <color> fill;
+    in property <string> name;
+    in property <bool> chosen;
+    callback picked();
+
+    width: Metrics.target-small;
+    height: Metrics.target-small;
+    accessible-role: AccessibleRole.radio-button;
+    accessible-label: name;
+    accessible-checkable: true;
+    accessible-checked: chosen;
+    accessible-action-default => { picked(); }
+
+    Rectangle {
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: fill.alpha == 0 ? Tokens.canvas : fill;
+        border-width: chosen ? 2px : 1px;
+        border-color: chosen ? Tokens.ink : Tokens.border;
+        if chosen: Icon {
+            source: Icons.done;
+            size: 14px;
+            tint: fill.alpha == 0 ? Tokens.muted : Tokens.on-accent-preview;
+        }
+    }
+    TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            scope.focus();
+            root.picked();
+        }
+    }
+    scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.picked();
+                return accept;
+            }
+            reject
+        }
+    }
+    FocusRing {
+        shown: scope.has-focus;
+        radius: 14px;
+    }
+}
+
+// A row's buttons: up to three, the third destructive.
+component RowButtons inherits HorizontalLayout {
+    in property <OrganizeRow> entry;
+    in property <int> index;
+    in property <bool> enabled;
+
+    spacing: Tokens.space-2;
+    if entry.a1 != "": Button {
+        text: entry.a1;
+        size: ButtonSize.small;
+        enabled: enabled;
+        accessible-label: entry.a1 + ": " + entry.title;
+        clicked => { OrganizeData.row-action(index, 1); }
+    }
+    if entry.a2 != "": Button {
+        text: entry.a2;
+        size: ButtonSize.small;
+        enabled: enabled;
+        accessible-label: entry.a2 + ": " + entry.title;
+        clicked => { OrganizeData.row-action(index, 2); }
+    }
+    if entry.a3 != "": Button {
+        text: entry.a3;
+        size: ButtonSize.small;
+        kind: ButtonKind.danger;
+        enabled: enabled;
+        accessible-label: entry.a3 + ": " + entry.title;
+        clicked => { OrganizeData.row-action(index, 3); }
+    }
+}
+
+// A row of a list page: its colour, name, what it holds, its switch and buttons (beside it on
+// wide screens, below on phones).
+component Row inherits Rectangle {
+    in property <OrganizeRow> entry;
+    in property <int> index;
+    in property <bool> phone;
+    in property <bool> enabled;
+
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: entry.spoken != "" ? entry.spoken : entry.title + ", " + entry.detail;
+    accessible-item-index: index;
+    border-radius: Tokens.radius-control;
+    background: Tokens.canvas;
+
+    VerticalLayout {
+        padding: Tokens.space-3;
+        spacing: Tokens.space-2;
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            if entry.dot.alpha > 0: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 5px;
+                    background: entry.dot;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+                Text {
+                    text: entry.title;
+                    overflow: elide;
+                    font-size: Type.body;
+                    font-weight: 600;
+                    color: Tokens.ink;
+                    accessible-role: AccessibleRole.none;
+                }
+                if entry.detail != "": Text {
+                    text: entry.detail;
+                    wrap: word-wrap;
+                    font-size: Type.meta;
+                    color: Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+            if entry.toggle >= 0: Switch {
+                text: "";
+                enabled: enabled;
+                checked: entry.toggle == 1;
+                accessible-label: entry.title + " ein- oder ausschalten";
+                toggled(on) => { OrganizeData.row-toggled(index, on); }
+            }
+            if !phone: VerticalLayout {
+                alignment: center;
+                RowButtons {
+                    entry: entry;
+                    index: index;
+                    enabled: enabled;
+                }
+            }
+        }
+        if phone: RowButtons {
+            alignment: stretch;
+            entry: entry;
+            index: index;
+            enabled: enabled;
+        }
+    }
+}
+
+// What the sheet shows on each page.
+component OrganizeSheet inherits Dialog {
+    property <bool> on: !OrganizeData.busy;
+
+    title: OrganizeData.title;
+    size: OrganizeData.page == 2 ? DialogSize.small : DialogSize.medium;
+    // Our own footer: a form stays open until organize.rs has its answer.
+    primary: "";
+    cancelled => {
+        OrganizeData.page = 0;
+        OrganizeData.closed();
+    }
+
+    if OrganizeData.intro != "": Text {
+        text: OrganizeData.intro;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: OrganizeData.page == 2 ? Tokens.ink : Tokens.muted;
+        accessible-role: AccessibleRole.text;
+        accessible-label: OrganizeData.intro;
+    }
+
+    // A list.
+    if OrganizeData.page == 3 && OrganizeData.scopes.length > 1: Select {
+        label: OrganizeData.scopes-label;
+        options: OrganizeData.scopes;
+        current <=> OrganizeData.scope;
+        selected(i) => { OrganizeData.scope-chosen(i); }
+    }
+    if OrganizeData.page == 3 && OrganizeData.tabs.length > 0: Tabs {
+        tabs: OrganizeData.tabs;
+        label: "Anzeigen";
+        current <=> OrganizeData.tab;
+        selected(i) => { OrganizeData.tab-chosen(i); }
+    }
+    if OrganizeData.page == 3 && OrganizeData.add != "": HorizontalLayout {
+        alignment: start;
+        Button {
+            text: OrganizeData.add;
+            icon: Icons.add;
+            kind: ButtonKind.primary;
+            enabled: on;
+            clicked => { OrganizeData.added(); }
+        }
+    }
+    if OrganizeData.page == 3 && OrganizeData.loading: HorizontalLayout {
+        alignment: center;
+        Spinner {
+            size: 20px;
+        }
+    }
+    if OrganizeData.page == 3 && !OrganizeData.loading && OrganizeData.rows.length == 0: Text {
+        text: OrganizeData.empty;
+        wrap: word-wrap;
+        font-size: Type.body;
+        color: Tokens.muted;
+    }
+    if OrganizeData.page == 3 && OrganizeData.rows.length > 0: Flickable {
+        vertical-stretch: 1;
+        preferred-height: list.preferred-height;
+        min-height: min(list.preferred-height, 160px);
+        content-height: list.preferred-height;
+        list := VerticalLayout {
+            spacing: Tokens.space-2;
+            alignment: start;
+            accessible-role: AccessibleRole.list;
+            accessible-label: OrganizeData.title;
+            accessible-item-count: OrganizeData.rows.length;
+            for row[i] in OrganizeData.rows: Row {
+                entry: row;
+                index: i;
+                phone: root.phone;
+                enabled: on;
+            }
+        }
+    }
+
+    // A form.
+    if OrganizeData.page == 1: Flickable {
+        vertical-stretch: 1;
+        preferred-height: fields.preferred-height;
+        min-height: min(fields.preferred-height, 160px);
+        content-height: fields.preferred-height;
+        fields := VerticalLayout {
+            spacing: Tokens.space-3;
+            alignment: start;
+            first := TextField {
+                label: OrganizeData.f1-label;
+                placeholder: OrganizeData.f1-placeholder;
+                hint: OrganizeData.f1-hint;
+                enabled: on;
+                text <=> OrganizeData.f1;
+                init => { self.focus(); }
+                accepted => { if (on && OrganizeData.f2-label == "") { OrganizeData.accepted(); } }
+            }
+            if OrganizeData.f2-label != "": TextField {
+                label: OrganizeData.f2-label;
+                placeholder: OrganizeData.f2-placeholder;
+                hint: OrganizeData.f2-hint;
+                enabled: on;
+                text <=> OrganizeData.f2;
+            }
+            if OrganizeData.f3-label != "": TextField {
+                label: OrganizeData.f3-label;
+                placeholder: OrganizeData.f3-placeholder;
+                hint: OrganizeData.f3-hint;
+                enabled: on;
+                text <=> OrganizeData.f3;
+            }
+            if OrganizeData.options.length > 0: Select {
+                label: OrganizeData.option-label;
+                enabled: on;
+                options: OrganizeData.options;
+                current <=> OrganizeData.option;
+            }
+            if OrganizeData.colors.length > 0: VerticalLayout {
+                spacing: 6px;
+                accessible-role: AccessibleRole.groupbox;
+                accessible-label: "Farbe";
+                Text {
+                    text: "Farbe";
+                    font-size: Type.meta;
+                    font-weight: 600;
+                    color: Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    for fill[i] in OrganizeData.colors: Swatch {
+                        fill: fill;
+                        name: OrganizeData.color-names[i];
+                        chosen: OrganizeData.color == i;
+                        picked => { OrganizeData.color = i; }
+                    }
+                }
+            }
+            if OrganizeData.items-label != "": VerticalLayout {
+                spacing: 6px;
+                Text {
+                    text: OrganizeData.items-label;
+                    font-size: Type.meta;
+                    font-weight: 600;
+                    color: Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                }
+                VerticalLayout {
+                    spacing: 2px;
+                    accessible-role: AccessibleRole.list;
+                    accessible-label: OrganizeData.items-label;
+                    accessible-item-count: OrganizeData.items.length;
+                    for item[i] in OrganizeData.items: HorizontalLayout {
+                        spacing: Tokens.space-2;
+                        accessible-role: AccessibleRole.list-item;
+                        accessible-label: OrganizeData.item-names[i];
+                        accessible-item-index: i;
+                        Text {
+                            text: OrganizeData.item-names[i];
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                            font-size: Type.body;
+                            color: Tokens.ink;
+                            accessible-role: AccessibleRole.none;
+                        }
+                        IconButton {
+                            icon: Icons.close;
+                            small: true;
+                            enabled: on;
+                            label: item + " aus der Gruppe nehmen";
+                            clicked => { OrganizeData.item-removed(i); }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    TextField {
+                        horizontal-stretch: 1;
+                        label: "Absender hinzufügen";
+                        placeholder: "Adresse oder @domain";
+                        enabled: on;
+                        text <=> OrganizeData.item;
+                        accepted => { OrganizeData.item-added(); }
+                    }
+                    VerticalLayout {
+                        alignment: end;
+                        Button {
+                            text: "Hinzufügen";
+                            enabled: on && OrganizeData.item != "";
+                            clicked => { OrganizeData.item-added(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if OrganizeData.error != "": Text {
+        text: OrganizeData.error;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.danger;
+        accessible-role: AccessibleRole.text;
+        accessible-label: OrganizeData.error;
+        accessible-live-region: AccessibleLiveness.assertive;
+    }
+    if OrganizeData.page != 3: HorizontalLayout {
+        spacing: Tokens.space-2;
+        alignment: root.phone ? LayoutAlignment.stretch : LayoutAlignment.end;
+        Button {
+            text: OrganizeData.secondary != "" ? OrganizeData.secondary : "Abbrechen";
+            horizontal-stretch: root.phone ? 1 : 0;
+            clicked => { OrganizeData.back(); }
+        }
+        if OrganizeData.primary != "": Button {
+            text: OrganizeData.primary;
+            kind: OrganizeData.danger ? ButtonKind.danger : ButtonKind.primary;
+            horizontal-stretch: root.phone ? 1 : 0;
+            busy: OrganizeData.busy;
+            enabled: on;
+            clicked => { OrganizeData.accepted(); }
+        }
+    }
+}
+
+// The sheet over the whole window; it opens and closes with `OrganizeData.page`.
+export component OrganizeLayer inherits Rectangle {
+    in property <bool> phone;
+
+    sheet := OrganizeSheet {
+        width: root.width;
+        height: root.height;
+        phone: root.phone;
+        sheet: root.phone;
+    }
+    property <bool> open: OrganizeData.page != 0;
+    changed open => {
+        if (open) {
+            sheet.show();
+        } else {
+            sheet.close();
+        }
+    }
+}
+
+// The sidebar's "Ordnen" button: its menu acts on the selected row (a folder, the trash) and
+// leads to the labels, groups and masked addresses. `open-at` opens it at a right click.
+export component OrganizeButton inherits HorizontalLayout {
+    // The sidebar row the menu acts on.
+    in property <int> place;
+    // Where the menu opens; above the button unless a right click placed it.
+    property <length> menu-x;
+    property <length> menu-y;
+    property <bool> above: true;
+
+    alignment: start;
+    padding-top: Tokens.space-1;
+    button := Button {
+        text: "Ordnen";
+        icon: Icons.more;
+        kind: ButtonKind.ghost;
+        size: ButtonSize.small;
+        accessible-label: "Ordner, Labels und Gruppen verwalten";
+        clicked => { root.open-menu(root.place, 0, 0, true); }
+    }
+    menu := Menu {
+        x: root.menu-x;
+        // About a row per entry: the menu itself is out of reach from here.
+        y: root.above ? -(OrganizeData.menu.length * 37px + 14px) : root.menu-y;
+        entries: OrganizeData.menu;
+        label: "Ordnen";
+        activated(i) => { OrganizeData.menu-chosen(i); }
+    }
+
+    public function open-at(row: int, x: length, y: length) {
+        open-menu(row, x, y, false);
+    }
+
+    function open-menu(row: int, x: length, y: length, above: bool) {
+        OrganizeData.prepare-menu(row);
+        root.menu-x = x;
+        root.menu-y = y;
+        root.above = above;
+        menu.show();
+    }
+}

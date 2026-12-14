@@ -45,6 +45,8 @@ mod demo;
 mod editor;
 /// The engine of uwumail-core for what needs the servers (calendars, invitations, sending).
 pub mod engine;
+/// Newsletter, codes, dates, parcel and out-of-office above the body; attachment preview.
+mod extras;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod gallery;
 /// A mail's invitation as a card for the reader, and its answer.
@@ -55,6 +57,8 @@ mod macos;
 pub mod mail;
 #[cfg(target_os = "macos")]
 mod notifications;
+/// Ordnen in der Seitenleiste: Ordner, Labels, Absendergruppen, maskierte Adressen.
+mod organize;
 mod outbox;
 pub mod reader;
 pub mod scheduled;
@@ -236,6 +240,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let toast = Rc::new(slint::Timer::default());
     let ctx = Ctx { ui: ui.as_weak(), app: app.clone(), body: body.clone(), toast: toast.clone() };
     wire(&ui, &ctx);
+    organize::attach(&ui, &ctx);
     // Writing: the composer, with its own web view as the editor (see composer.rs). Drafts and mail
     // go to the engine when there is one, else to the store.
     let writer = composer::Composer::new(&ui, app.clone(), online.clone());
@@ -380,6 +385,7 @@ fn wire(ui: &AppWindow, ctx: &Ctx) {
     on!(on_toast_acted, |c| c.toast_acted());
     on!(on_toast_dismissed, |c| c.hide_toast());
     on!(on_invitation_answered, |c, choice, comment| c.answer_invitation(choice, &comment));
+    extras::wire(ui, ctx);
     ui.on_section_changed(|_| {});
 }
 
@@ -1258,28 +1264,32 @@ impl Ctx {
     fn attachment(&self, action: &str, id: &str) {
         if self.app.borrow().online.is_some() {
             let (action, id) = (action.to_string(), id.to_string());
+            let wanted = id.clone();
             return self.remote(
-                move |engine| async move { engine.attachment(&id).await },
-                move |ctx, file| ctx.use_attachment(&action, file),
+                move |engine| async move { engine.attachment(&wanted).await },
+                move |ctx, file| ctx.use_attachment(&action, &id, file),
             );
         }
         let file = self.app.borrow().mailbox.attachment(id);
-        self.use_attachment(action, file);
+        self.use_attachment(action, id, file);
     }
 
-    fn use_attachment(&self, action: &str, file: uwumail_core::Result<uwumail_core::attachments::AttachmentFile>) {
-        let file = match file {
-            Ok(file) => file,
-            Err(err) => return self.show_toast(&err.message, "", true),
-        };
+    fn use_attachment(
+        &self,
+        action: &str,
+        id: &str,
+        file: uwumail_core::Result<uwumail_core::attachments::AttachmentFile>,
+    ) {
+        match file {
+            Ok(file) => extras::attachment(self, action, id, file),
+            Err(err) => self.show_toast(&err.message, "", true),
+        }
+    }
+
+    /// Opens an attachment with the system's app or saves it to Downloads, once it may (see
+    /// `extras::attachment`).
+    fn deliver(&self, action: &str, file: &uwumail_core::attachments::AttachmentFile) {
         if action == "open" {
-            if file.dangerous {
-                return self.show_toast(
-                    "Diese Datei könnte Programme starten. Speichere sie, wenn du ihr traust.",
-                    "",
-                    true,
-                );
-            }
             if let Err(err) = open_externally(&file.path.to_string_lossy()) {
                 self.show_toast(&format!("Der Anhang ließ sich nicht öffnen: {err}"), "", true);
             }
@@ -1534,6 +1544,7 @@ fn show_reader(ui: &AppWindow, app: &mut App, body: &body::Body) {
     app.link_texts = page.link_texts;
     body.show(ui, &page.html, allowed);
     show_invitation(ui, app, &detail.messages);
+    extras::show(ui, app, &detail, ui.get_reader_state().in_junk);
     // Only a conversation newly opened resets the assistant: a reload keeps its summary running.
     if let Some(assist) = &app.assist
         && app.assisted.as_deref() != Some(summary.id.as_str())

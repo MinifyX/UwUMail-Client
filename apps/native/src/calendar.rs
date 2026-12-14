@@ -857,9 +857,8 @@ pub fn attach(ui: &AppWindow, mut calendar: Calendar) {
         let Some(ui) = weak.upgrade() else { return };
         with_calendar(|c| {
             c.editing = None;
-            let default = c.calendars.iter().filter(|k| k.may_write).max_by_key(|k| k.is_default).map(|k| k.id.clone());
             let now = dates::minutes_of_day(&dates::format_wall(chrono::Local::now().naive_local()));
-            let form = Form::new_on(&c.selected, &c.today, now, &default.unwrap_or_default());
+            let form = Form::new_on(&c.selected, &c.today, now, &default_calendar(c));
             open_editor(&ui, c, &form, None);
         })
     });
@@ -970,6 +969,29 @@ fn finish(calendar: &mut Calendar, after: After, result: Result<(), uwumail_core
         Err(error) => calendar.said = format!("Das hat nicht geklappt: {error}"),
     }
 }
+/// The calendar a new event goes into: the default one of those that take events.
+fn default_calendar(calendar: &Calendar) -> String {
+    calendar
+        .calendars
+        .iter()
+        .filter(|k| k.may_write)
+        .max_by_key(|k| k.is_default)
+        .map(|k| k.id.clone())
+        .unwrap_or_default()
+}
+
+/// Opens the editor for a new event filled in from `form` (a date found in a mail), in the
+/// default calendar when the form names none. The person checks it and saves.
+pub fn open_new(ui: &AppWindow, mut form: Form) {
+    with_calendar(|c| {
+        c.editing = None;
+        if form.calendar.is_empty() {
+            form.calendar = default_calendar(c);
+        }
+        open_editor(ui, c, &form, None);
+    });
+}
+
 fn open_editor(ui: &AppWindow, calendar: &mut Calendar, form: &Form, occurrence: Option<CalendarOccurrence>) {
     let data = ui.global::<CalendarData>();
     let writable: Vec<&CalendarInfo> = calendar
