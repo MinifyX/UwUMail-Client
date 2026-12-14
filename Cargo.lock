@@ -9366,6 +9366,7 @@ version = "0.13.0-beta.9"
 dependencies = [
  "block2 0.6.2",
  "gtk",
+ "iana-time-zone",
  "image",
  "jni 0.21.1",
  "objc2 0.6.5",
@@ -9377,6 +9378,7 @@ dependencies = [
  "slint",
  "slint-build",
  "tempfile",
+ "tokio",
  "uwumail-core",
  "windows-sys 0.61.2",
  "wry",
