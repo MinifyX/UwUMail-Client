@@ -354,8 +354,14 @@ impl SearchPart {
             Self::Subject(v) => format!("subject:{}", value(v)),
             Self::After(day) => format!("after:{}", day.format("%Y-%m-%d")),
             Self::Before(day) => format!("before:{}", day.format("%Y-%m-%d")),
-            // A word with a colon would read as an operator, a leading quote as a phrase.
-            Self::Word(w) => quote_if(w, w.contains(char::is_whitespace) || w.contains(':') || w.starts_with('"')),
+            // A known operator in front would read as that operator, a leading quote as a phrase.
+            Self::Word(w) => {
+                let operator = w.split_once(':').is_some_and(|(front, _)| {
+                    ["from", "to", "subject", "has", "is", "before", "after"]
+                        .contains(&front.to_ascii_lowercase().as_str())
+                });
+                quote_if(w, w.contains(char::is_whitespace) || operator || w.starts_with('"'))
+            }
         }
     }
 
@@ -482,6 +488,7 @@ mod tests {
         assert_eq!(SearchQuery::parse(&query.to_text()), query);
         assert_eq!(query.parts().len(), 11);
         assert_eq!(query.parts()[3].label(), "Von: Leni Clip");
+        assert_eq!(SearchQuery::parse(r#"label:x "from:x""#).to_text(), r#"label:x "from:x""#);
         // A value typed into a filter field with quotes in it stays one term.
         let odd = SearchPart::From(r#"Leni "Clip""#.into());
         assert_eq!(SearchQuery::parse(&odd.term()).from, vec!["Leni  Clip"]);
