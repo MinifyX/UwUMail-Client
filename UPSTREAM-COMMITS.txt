@@ -1,0 +1,21 @@
+88b73d3db4f3  accessibility: Move the AccessKit node builder to i-slint-core
+b2c889374b02  accessibility: Share the AccessKit update rules between backends
+34feb945c6cc  accessibility: Test the AccessKit tree builder
+e5958180303e  accessibility: Let assistive technologies scroll Flickable content
+73a2b689ddc4  accessibility: Clarify the scroll amounts and compute the unit once
+98f11dc7250f  accessibility: Rename the scroll size to visible_size and document it on Flickable
+fff5bf1dddd2  accessibility: Don't let assistive technologies scroll a Flickable that isn't interactive
+a9fae94f55a3  accessibility: Hide the rest of the window while a popup is open
+639b52f03748  accessibility: Keep the position of a popup when nodes inside it are rebuilt
+90d51682cf24  accessibility: Keep items of a for or if in a popup in reach while it is open
+cbd552d7d582  accessibility: Add the accessible-modal property
+feaf4ba6707d  accessibility: Compute the nodes behind a modal item top-down
+80308baaebfa  accessibility: Do not reuse freed component ids at once
+f691c7839a35  accessibility: Tidy the comments about reused component ids
+bcdddfcceace  android: Add an AccessKit adapter behind the accessibility feature
+de1c6a339aab  android: Build the accessibility tree only while it is used
+dc460ba4bee6  android: Don't make the window a stop for screen readers
+6f1e2d4a27a9  android: Use the shared AccessKit update rules
+a7e339888d0b  docs: Document Android accessibility support
+4cffa749dcab  android: Draw the accessibility focus indicator for a NativeActivity
+(eigener Fix)  accessibility: Fix the test file after backporting the series onto 1.19.1

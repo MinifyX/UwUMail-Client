@@ -1,0 +1,54 @@
+From 185bba490aea1e8efbd1dfadaa505e78369ccf36 Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Thu, 19 Nov 2026 09:33:06 +0100
+Subject: [PATCH 19/21] docs: Document Android accessibility support
+
+Describe the `accessibility` feature in the Android platform guide and mention Android in the feature documentation of the slint crate.
+
+(cherry picked from commit a7e339888d0b4067f283789df3dc60b3f446e124)
+---
+ api/rs/slint/Cargo.toml                                  | 3 ++-
+ .../src/content/docs/guide/platforms/mobile/android.mdx  | 9 ++++++++-
+ 2 files changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/api/rs/slint/Cargo.toml b/api/rs/slint/Cargo.toml
+index b4f069fc4..2f1ac1e2e 100644
+--- a/api/rs/slint/Cargo.toml
++++ b/api/rs/slint/Cargo.toml
+@@ -81,7 +81,8 @@ unsafe-single-threaded = ["i-slint-core/unsafe-single-threaded"]
+ ## Enable integration with operating system provided accessibility APIs
+ ##
+ ## Enabling this feature will try to expose the tree of UI elements to OS provided accessibility
+-## APIs to support screen readers and other assistive technologies.
++## APIs to support screen readers and other assistive technologies. This is supported on Windows,
++## macOS, Linux and Android, where it works with TalkBack.
+ accessibility = ["i-slint-backend-selector/accessibility"]
+ 
+ ## Enable the `SystemTrayIcon` element. On Linux/BSD this pulls in
+diff --git a/docs/astro/src/content/docs/guide/platforms/mobile/android.mdx b/docs/astro/src/content/docs/guide/platforms/mobile/android.mdx
+index 208899f55..0eb2b98b5 100644
+--- a/docs/astro/src/content/docs/guide/platforms/mobile/android.mdx
++++ b/docs/astro/src/content/docs/guide/platforms/mobile/android.mdx
+@@ -2,7 +2,7 @@
+ title: Android
+ description: Android Platform Guide
+ ---
+-{/* cSpell: ignore xbuild textfields abifilters gradlew logcat armeabi androideabi myproject libapp */}
++{/* cSpell: ignore xbuild textfields abifilters gradlew logcat armeabi androideabi myproject libapp uiautomator */}
+ 
+ import LangRefLink from '@slint/common-files/src/components/LangRefLink.astro';
+ import Link from '@slint/common-files/src/components/Link.astro';
+@@ -501,3 +501,10 @@ Common causes:
+ 
+ </TabItem>
+ </Tabs>
++
++## Accessibility
++
++With the `accessibility` feature of the `slint` crate, which is on by default, Slint exposes the elements of your user interface to Android accessibility services such as TalkBack.
++Describe your elements with the `accessible-role` and `accessible-label` properties, as on the other platforms.
++
++To try it, enable TalkBack in **Settings → Accessibility**, or dump the accessibility tree of the running app with `adb shell uiautomator dump`.
+-- 
+2.54.0 (Apple Git-157)
+

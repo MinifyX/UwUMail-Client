@@ -1,0 +1,524 @@
+From 3eaa37ba6ad3c8bfb058c3c85e3106467cc762a3 Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Sun, 15 Nov 2026 10:45:46 +0100
+Subject: [PATCH 04/21] accessibility: Let assistive technologies scroll
+ Flickable content
+
+An accessible item that contains a `Flickable`, such as a `ListView` or a
+`TextEdit`, reports its scroll position and the directions it can scroll
+in to the AccessKit tree. A scroll request from an assistive technology
+moves the `Flickable`. Elements without an `accessible-role` are not
+affected, and there is no new syntax.
+
+== Implementation Notes ==
+The tree builder finds the `Flickable` the way it finds a `TextInput`, so
+the `ListView` of the std-widgets needs no change. A scroll action is only
+advertised while the content can move in that direction, which is what
+Android uses to tell whether there is more to scroll to. A page is 90% of
+the visible height or width, so that the last item stays in view.
+`ScrollIntoView` is not handled yet.
+
+ChangeLog: Accessibility: Assistive technologies can scroll `ListView`, `TextEdit` and other items that contain a `Flickable`
+(cherry picked from commit e5958180303e3d04de1d1ef708a1576d4d6c0f2d)
+---
+ .../src/content/docs/reference/common.mdx     |   3 +
+ internal/core/accessibility.rs                |  31 ++-
+ internal/core/accessibility/accesskit_tree.rs |  94 ++++++++-
+ internal/core/items.rs                        |   2 +-
+ internal/core/items/flickable.rs              |  30 +++
+ internal/interpreter/tests/accesskit_tree.rs  | 199 +++++++++++++++++-
+ 6 files changed, 352 insertions(+), 7 deletions(-)
+
+diff --git a/docs/astro/src/content/docs/reference/common.mdx b/docs/astro/src/content/docs/reference/common.mdx
+index dcc754c44..002c9897b 100644
+--- a/docs/astro/src/content/docs/reference/common.mdx
++++ b/docs/astro/src/content/docs/reference/common.mdx
+@@ -357,6 +357,9 @@ If no ancestor is a `Flickable`, the call does nothing.
+ Use the following `accessible-` properties to make your items interact well with software like screen readers, braille terminals and other software to make your application accessible.
+ `accessible-role` must be set in order to be able to set any other accessible property or callback.
+ 
++An element with an `accessible-role` that contains a `Flickable`, such as a `ListView` or a `TextEdit`, can also be scrolled by assistive technologies, without any callback.
++Give a plain `ScrollView` or `Flickable` an `accessible-role` to make it scrollable this way.
++
+ ### accessible-role
+ <SlintProperty typeName="enum" enumName="AccessibleRole">
+ The role of the element. This property is mandatory to be able to use any other accessible properties. It should be set to a constant value. (default value: `none` for most elements, but `text` for the Text element)
+diff --git a/internal/core/accessibility.rs b/internal/core/accessibility.rs
+index e4354e970..c716f4669 100644
+--- a/internal/core/accessibility.rs
++++ b/internal/core/accessibility.rs
+@@ -6,7 +6,7 @@
+ use crate::{
+     SharedString,
+     item_tree::{ItemTreeVTable, ParentItemTraversalMode},
+-    items::{ItemRc, TextInput},
++    items::{Flickable, ItemRc, TextInput},
+ };
+ use alloc::vec::Vec;
+ use bitflags::bitflags;
+@@ -183,6 +183,35 @@ pub fn find_exposed_text_input(
+     (nearest_accessible_item(found.0.clone()) == *item).then_some(found)
+ }
+ 
++/// The `Flickable` that `item` scrolls for assistive technologies.
++///
++/// This is the first `Flickable` below `item`, and only when `item` is the accessible item
++/// nearest to it: that is how a `ListView`, which has a role of its own, becomes scrollable,
++/// without the items inside it, or an accessible item further up, claiming the same content.
++pub fn find_exposed_flickable(
++    item: &ItemRc,
++) -> Option<(ItemRc, VRcMapped<ItemTreeVTable, Flickable>)> {
++    fn find(item: &ItemRc) -> Option<(ItemRc, VRcMapped<ItemTreeVTable, Flickable>)> {
++        if let Some(flickable) = item.clone().downcast::<Flickable>() {
++            return Some((item.clone(), flickable));
++        }
++        let mut child = item.first_child();
++        while let Some(candidate) = child {
++            child = candidate.next_sibling();
++            // An accessible child exposes what is inside of it itself
++            if candidate.is_accessible() {
++                continue;
++            }
++            if let Some(found) = find(&candidate) {
++                return Some(found);
++            }
++        }
++        None
++    }
++    let found = find(item)?;
++    (nearest_accessible_item(found.0.clone()) == *item).then_some(found)
++}
++
+ /// Same as [`find_text_input`], but also returns the `TextInput`'s `ItemRc`.
+ pub fn find_text_input_with_rc(
+     item: &ItemRc,
+diff --git a/internal/core/accessibility/accesskit_tree.rs b/internal/core/accessibility/accesskit_tree.rs
+index 6ff025cb9..8240a6dac 100644
+--- a/internal/core/accessibility/accesskit_tree.rs
++++ b/internal/core/accessibility/accesskit_tree.rs
+@@ -33,12 +33,12 @@
+ use crate::SharedString;
+ use crate::accessibility::{
+     AccessibilityAction, AccessibleStringProperty, SupportedAccessibilityAction,
+-    find_exposed_text_input, nearest_accessible_item,
++    find_exposed_flickable, find_exposed_text_input, nearest_accessible_item,
+ };
+-use crate::api::Window;
++use crate::api::{LogicalPosition, Window};
+ use crate::input::FocusReason;
+ use crate::item_tree::{ItemTreeRc, ItemTreeRef, ItemTreeWeak};
+-use crate::items::{ItemRc, WindowItem};
++use crate::items::{Flickable, ItemRc, ScrollBehavior, WindowItem};
+ use crate::lengths::{LogicalPoint, ScaleFactor};
+ use crate::properties::PropertyTracker;
+ use crate::window::{PopupWindowLocation, WindowAdapter, WindowInner};
+@@ -273,6 +273,11 @@ pub fn handle_request(&self, request: ActionRequest) -> Option<DeferredAccessKit
+                 }
+                 _ => return None,
+             },
++            Action::ScrollUp
++            | Action::ScrollDown
++            | Action::ScrollLeft
++            | Action::ScrollRight
++            | Action::SetScrollOffset => return self.scroll_request(&request),
+             Action::Expand => AccessibilityAction::Expand,
+             Action::SetTextSelection => {
+                 let Some(accesskit::ActionData::SetTextSelection(sel)) = request.data.as_ref()
+@@ -690,6 +695,79 @@ pub fn build_new_tree(&mut self) -> TreeUpdate {
+         }
+     }
+ 
++    /// Reports the scroll position and the scroll actions of the `Flickable` that `item` exposes.
++    ///
++    /// An action is only offered while the content can move in that direction, which is what
++    /// assistive technologies use to tell whether there is more to scroll to.
++    fn add_scroll_properties(&self, item: &ItemRc, node: &mut Node, scale_factor: ScaleFactor) {
++        let Some((flickable_item, flickable)) = find_exposed_flickable(item) else { return };
++        let metrics = flickable.as_pin_ref().scroll_metrics(&flickable_item);
++        let offset = (metrics.offset * scale_factor).cast::<f64>();
++        let max_offset = (metrics.max_offset * scale_factor).cast::<f64>();
++        // Below a tenth of a pixel is a rounding error of the layout, not content
++        const EPSILON: f64 = 0.1;
++
++        if max_offset.x > EPSILON {
++            node.set_scroll_x(offset.x);
++            node.set_scroll_x_min(0.);
++            node.set_scroll_x_max(max_offset.x);
++            if offset.x > EPSILON {
++                node.add_action(Action::ScrollLeft);
++            }
++            if offset.x < max_offset.x - EPSILON {
++                node.add_action(Action::ScrollRight);
++            }
++        }
++        if max_offset.y > EPSILON {
++            node.set_scroll_y(offset.y);
++            node.set_scroll_y_min(0.);
++            node.set_scroll_y_max(max_offset.y);
++            if offset.y > EPSILON {
++                node.add_action(Action::ScrollUp);
++            }
++            if offset.y < max_offset.y - EPSILON {
++                node.add_action(Action::ScrollDown);
++            }
++        }
++        if max_offset.x > EPSILON || max_offset.y > EPSILON {
++            node.add_action(Action::SetScrollOffset);
++        }
++    }
++
++    /// The scroll that a `Scroll*` or `SetScrollOffset` request asks for.
++    fn scroll_request(&self, request: &ActionRequest) -> Option<DeferredAccessKitAction> {
++        let item = self.item_rc_for_node_id(request.target_node)?;
++        let (flickable_item, flickable) = find_exposed_flickable(&item)?;
++        let metrics = flickable.as_pin_ref().scroll_metrics(&flickable_item);
++
++        // The part of a page that the next page repeats, so that the last item stays in view
++        const PAGE: f32 = 0.9;
++        const ITEM: f32 = 0.1;
++        let amount = |viewport: crate::Coord| {
++            let fraction = match request.data {
++                Some(accesskit::ActionData::ScrollUnit(accesskit::ScrollUnit::Item)) => ITEM,
++                _ => PAGE,
++            };
++            viewport as f32 * fraction
++        };
++        let (current_x, current_y) = (metrics.offset.x as f32, metrics.offset.y as f32);
++        let (x, y) = match request.action {
++            Action::ScrollLeft => (current_x - amount(metrics.viewport.width), current_y),
++            Action::ScrollRight => (current_x + amount(metrics.viewport.width), current_y),
++            Action::ScrollUp => (current_x, current_y - amount(metrics.viewport.height)),
++            Action::ScrollDown => (current_x, current_y + amount(metrics.viewport.height)),
++            Action::SetScrollOffset => {
++                let Some(accesskit::ActionData::SetScrollOffset(point)) = request.data else {
++                    return None;
++                };
++                let scale_factor = self.window_adapter_weak.upgrade()?.window().scale_factor();
++                (point.x as f32 / scale_factor, point.y as f32 / scale_factor)
++            }
++            _ => return None,
++        };
++        Some(DeferredAccessKitAction::ScrollTo(flickable_item, LogicalPosition::new(x, y)))
++    }
++
+     fn build_node_without_children(
+         &self,
+         item: &ItemRc,
+@@ -784,6 +862,8 @@ fn build_node_without_children(
+             node.set_clips_children();
+         }
+ 
++        self.add_scroll_properties(item, &mut node, scale_factor);
++
+         let geometry = item.geometry();
+         let absolute_origin = item.map_to_window(geometry.origin) + window_position.to_vector();
+         let physical_origin = (absolute_origin * scale_factor).cast::<f64>();
+@@ -987,6 +1067,9 @@ struct CachedNode {
+ pub enum DeferredAccessKitAction {
+     SetFocus(ItemRc),
+     InvokeAccessibleAction(ItemRc, AccessibilityAction),
++    /// Scrolls the `Flickable` item so that the given position of the content, in logical
++    /// pixels, is at the top left of the visible part.
++    ScrollTo(ItemRc, LogicalPosition),
+ }
+ 
+ impl DeferredAccessKitAction {
+@@ -999,6 +1082,11 @@ pub fn invoke(&self, window: &Window) {
+             DeferredAccessKitAction::InvokeAccessibleAction(item, accessibility_action) => {
+                 item.accessible_action(accessibility_action);
+             }
++            DeferredAccessKitAction::ScrollTo(item, position) => {
++                if let Some(flickable) = item.downcast::<Flickable>() {
++                    flickable.as_pin_ref().scroll_to(item, *position, ScrollBehavior::Instant);
++                }
++            }
+         }
+     }
+ }
+diff --git a/internal/core/items.rs b/internal/core/items.rs
+index aaa5738c7..80c18cb97 100644
+--- a/internal/core/items.rs
++++ b/internal/core/items.rs
+@@ -55,7 +55,7 @@
+ pub use self::component_container::*;
+ mod flickable;
+ pub(crate) use flickable::Dimension;
+-pub use flickable::{AutoBool, Flickable};
++pub use flickable::{AutoBool, Flickable, ScrollMetrics};
+ mod text;
+ pub use text::*;
+ mod input_items;
+diff --git a/internal/core/items/flickable.rs b/internal/core/items/flickable.rs
+index 6442ea379..3f57b6946 100644
+--- a/internal/core/items/flickable.rs
++++ b/internal/core/items/flickable.rs
+@@ -459,6 +459,25 @@ pub(crate) fn reveal_points(
+         self.scroll_to_point(self_rc, LogicalPoint::new(new_cx, new_cy), scroll_behavior)
+     }
+ 
++    /// How far the content is scrolled and how far it can be: the size of the visible part, the
++    /// distance between the top left corners of the content and of the visible part, and the
++    /// largest such distance.
++    ///
++    /// This is what assistive technologies need to scroll the content.
++    pub fn scroll_metrics(self: Pin<&Self>, self_rc: &ItemRc) -> ScrollMetrics {
++        let viewport = Self::geometry_without_virtual_keyboard(self_rc).size;
++        let max_x = (self.content_width().get() - viewport.width).max(0 as Coord);
++        let max_y = (self.content_height().get() - viewport.height).max(0 as Coord);
++        ScrollMetrics {
++            viewport,
++            offset: LogicalPoint::new(
++                (-self.content_x().get()).max(0 as Coord).min(max_x),
++                (-self.content_y().get()).max(0 as Coord).min(max_y),
++            ),
++            max_offset: LogicalPoint::new(max_x, max_y),
++        }
++    }
++
+     pub(crate) fn geometry_without_virtual_keyboard(self_rc: &ItemRc) -> LogicalRect {
+         let mut geometry = self_rc.geometry();
+ 
+@@ -478,6 +497,17 @@ pub(crate) fn geometry_without_virtual_keyboard(self_rc: &ItemRc) -> LogicalRect
+     }
+ }
+ 
++/// What [`Flickable::scroll_metrics`] returns, in logical pixels.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct ScrollMetrics {
++    /// The size of the visible part of the content.
++    pub viewport: LogicalSize,
++    /// The distance between the top left corners of the content and of the visible part.
++    pub offset: LogicalPoint,
++    /// The largest value of `offset`.
++    pub max_offset: LogicalPoint,
++}
++
+ /// The distance required before it starts flicking if there is another item intercepting the mouse.
+ #[cfg(not(target_os = "ios"))]
+ pub(super) const DISTANCE_THRESHOLD: LogicalLength = LogicalLength::new(8 as _);
+diff --git a/internal/interpreter/tests/accesskit_tree.rs b/internal/interpreter/tests/accesskit_tree.rs
+index 359f4fbd3..1c5f488bf 100644
+--- a/internal/interpreter/tests/accesskit_tree.rs
++++ b/internal/interpreter/tests/accesskit_tree.rs
+@@ -6,7 +6,7 @@
+ //! platform adapters on desktop and Android share this builder.
+ 
+ use accesskit::{
+-    Action, ActionData, ActionRequest, Node, NodeId, Role, Toggled, TreeId, TreeUpdate,
++    Action, ActionData, ActionRequest, Node, NodeId, Role, ScrollUnit, Toggled, TreeId, TreeUpdate,
+ };
+ use i_slint_core::accessibility::accesskit_tree::{
+     AccessKitHost, AccessKitTree, DeferredAccessKitAction,
+@@ -109,9 +109,13 @@ struct Fixture {
+ 
+ impl Fixture {
+     fn new() -> Self {
++        Self::with_source(SOURCE)
++    }
++
++    fn with_source(source: &str) -> Self {
+         i_slint_backend_testing::init_no_event_loop();
+         let result = spin_on::spin_on(
+-            Compiler::default().build_from_source(SOURCE.into(), Default::default()),
++            Compiler::default().build_from_source(source.into(), Default::default()),
+         );
+         assert!(!result.has_errors(), "{:?}", result.diagnostics().collect::<Vec<_>>());
+         let instance = result.component("TestCase").unwrap().create().unwrap();
+@@ -376,3 +380,194 @@ fn clearing_the_text_state_keeps_the_tree_usable() {
+     let update = f.tree.build_new_tree();
+     assert!(update.tree.is_some());
+ }
++
++const SCROLL_SOURCE: &str = r#"
++import { ListView } from "std-widgets.slint";
++export component TestCase inherits Window {
++    width: 400px;
++    height: 300px;
++
++    out property <length> list-y: rows-view.content-y;
++    out property <length> strip-x: strip.content-x;
++
++    VerticalLayout {
++        rows-view := ListView {
++            accessible-label: "Rows";
++            for row in 100: Rectangle {
++                height: 30px;
++                accessible-role: list-item;
++                accessible-label: "Row " + row;
++            }
++        }
++        strip := Flickable {
++            height: 40px;
++            content-width: 1200px;
++            accessible-role: list;
++            accessible-label: "Strip";
++            accessible-orientation: horizontal;
++        }
++        Rectangle {
++            height: 30px;
++            accessible-role: button;
++            accessible-label: "Fixed";
++        }
++    }
++}
++"#;
++
++fn scroll(f: &mut Fixture, action: Action, node: NodeId, data: Option<ActionData>) -> TreeUpdate {
++    f.tree
++        .handle_request(request(action, node, data))
++        .expect("the scroll request is understood")
++        .invoke(f.instance.window());
++    f.tree.build_new_tree()
++}
++
++fn list_y(f: &Fixture) -> f64 {
++    f.instance.get_property("list-y").unwrap().try_into().unwrap()
++}
++
++#[test]
++fn list_view_reports_and_performs_scrolling() {
++    let mut f = Fixture::with_source(SCROLL_SOURCE);
++    let update = f.tree.build_new_tree();
++
++    let (list_id, list) = node_by_label(&update, "Rows");
++    assert_eq!(list.role(), Role::ListBox);
++    assert_eq!(list.scroll_y(), Some(0.));
++    assert_eq!(list.scroll_y_min(), Some(0.));
++    // 100 rows of 30 logical pixels in a viewport that is the window less the strip and the button
++    assert_eq!(list.scroll_y_max(), Some(3000. - 230.));
++    assert_eq!(list.scroll_x(), None);
++    assert!(list.supports_action(Action::ScrollDown));
++    assert!(!list.supports_action(Action::ScrollUp), "nothing above the first row");
++    assert!(!list.supports_action(Action::ScrollLeft));
++    assert!(!list.supports_action(Action::ScrollRight));
++    assert!(list.supports_action(Action::SetScrollOffset));
++    assert!(update.nodes.iter().any(|(_, n)| n.label() == Some("Row 0")));
++    assert!(update.nodes.iter().all(|(_, n)| n.label() != Some("Row 99")));
++
++    // The other nodes are not scrollable
++    let (_, fixed) = node_by_label(&update, "Fixed");
++    assert_eq!(fixed.scroll_y(), None);
++    assert!(!fixed.supports_action(Action::ScrollDown));
++
++    // A page moves by the visible height, less the part that stays in view
++    let update = scroll(&mut f, Action::ScrollDown, list_id, None);
++    assert_eq!(list_y(&f), -207.);
++    let (_, list) = node_by_label(&update, "Rows");
++    assert_eq!(list.scroll_y(), Some(207.));
++    assert!(list.supports_action(Action::ScrollUp));
++    assert!(list.supports_action(Action::ScrollDown));
++    // Rows that were not instantiated before are in the tree now, and the first one is gone
++    assert!(update.nodes.iter().any(|(_, n)| n.label() == Some("Row 8")));
++    assert!(update.nodes.iter().all(|(_, n)| n.label() != Some("Row 0")));
++
++    let update =
++        scroll(&mut f, Action::ScrollDown, list_id, Some(ActionData::ScrollUnit(ScrollUnit::Item)));
++    assert_eq!(list_y(&f), -230.);
++    assert_eq!(node_by_label(&update, "Rows").1.scroll_y(), Some(230.));
++
++    let update = scroll(&mut f, Action::ScrollUp, list_id, None);
++    assert_eq!(list_y(&f), -23.);
++    assert_eq!(node_by_label(&update, "Rows").1.scroll_y(), Some(23.));
++
++    // The offset is in physical pixels, and the content stops at its end
++    f.instance.window().dispatch_event(i_slint_core::platform::WindowEvent::ScaleFactorChanged {
++        scale_factor: 2.,
++    });
++    scroll(
++        &mut f,
++        Action::SetScrollOffset,
++        list_id,
++        Some(ActionData::SetScrollOffset(accesskit::Point::new(0., 100000.))),
++    );
++    assert_eq!(list_y(&f), -2770.);
++    let update = f.tree.build_new_tree();
++    let (_, list) = node_by_label(&update, "Rows");
++    assert_eq!(list.scroll_y(), Some(5540.));
++    assert!(!list.supports_action(Action::ScrollDown), "nothing below the last row");
++    assert!(list.supports_action(Action::ScrollUp));
++    assert!(update.nodes.iter().any(|(_, n)| n.label() == Some("Row 99")));
++}
++
++#[test]
++fn scrolling_changes_the_node_in_a_partial_update() {
++    let mut f = Fixture::with_source(SCROLL_SOURCE);
++    let update = f.tree.build_new_tree();
++    let (list_id, _) = node_by_label(&update, "Rows");
++    f.tree
++        .handle_request(request(Action::ScrollDown, list_id, None))
++        .unwrap()
++        .invoke(f.instance.window());
++
++    assert!(f.host.nodes_dirty.get() >= 1);
++    assert!(f.tree.has_dirty_nodes());
++    let partial = f.tree.rebuild_dirty_nodes();
++    let list = &partial.nodes.iter().find(|(id, _)| *id == list_id).expect("the list is updated").1;
++    assert_eq!(list.scroll_y(), Some(207.));
++}
++
++#[test]
++fn flickable_scrolls_horizontally() {
++    let mut f = Fixture::with_source(SCROLL_SOURCE);
++    let update = f.tree.build_new_tree();
++    let (strip_id, strip) = node_by_label(&update, "Strip");
++    assert_eq!(strip.scroll_x(), Some(0.));
++    assert_eq!(strip.scroll_x_max(), Some(800.));
++    assert_eq!(strip.scroll_y(), None, "it does not scroll vertically");
++    assert!(strip.supports_action(Action::ScrollRight));
++    assert!(!strip.supports_action(Action::ScrollLeft));
++    assert!(!strip.supports_action(Action::ScrollUp));
++    assert!(!strip.supports_action(Action::ScrollDown));
++
++    let update = scroll(&mut f, Action::ScrollRight, strip_id, None);
++    let x: f64 = f.instance.get_property("strip-x").unwrap().try_into().unwrap();
++    assert_eq!(x, -360.);
++    let (_, strip) = node_by_label(&update, "Strip");
++    assert_eq!(strip.scroll_x(), Some(360.));
++    assert!(strip.supports_action(Action::ScrollLeft));
++}
++
++#[test]
++fn only_scrollable_nodes_accept_scroll_requests() {
++    let mut f = Fixture::with_source(SCROLL_SOURCE);
++    let update = f.tree.build_new_tree();
++    let (fixed_id, _) = node_by_label(&update, "Fixed");
++    assert!(f.tree.handle_request(request(Action::ScrollDown, fixed_id, None)).is_none());
++    assert!(f.tree.handle_request(request(Action::SetScrollOffset, fixed_id, None)).is_none());
++}
++
++const NESTED_SCROLL_SOURCE: &str = r#"
++import { ListView } from "std-widgets.slint";
++export component TestCase inherits Window {
++    width: 400px;
++    height: 300px;
++
++    Rectangle {
++        accessible-role: list;
++        accessible-label: "Outer";
++        VerticalLayout {
++            ListView {
++                accessible-label: "Inner";
++                for row in 100: Rectangle { height: 30px; }
++            }
++            Flickable {
++                content-height: 1000px;
++            }
++        }
++    }
++}
++"#;
++
++#[test]
++fn an_accessible_item_scrolls_its_own_flickable_not_the_one_of_an_accessible_child() {
++    let mut f = Fixture::with_source(NESTED_SCROLL_SOURCE);
++    let update = f.tree.build_new_tree();
++    let (outer_id, outer) = node_by_label(&update, "Outer");
++    assert!(outer.scroll_y().is_some(), "the outer item scrolls its own Flickable");
++    assert!(outer.supports_action(Action::ScrollDown));
++    assert!(f.tree.handle_request(request(Action::ScrollDown, outer_id, None)).is_some());
++    let (_, inner) = node_by_label(&update, "Inner");
++    assert!(inner.supports_action(Action::ScrollDown), "the list still scrolls its rows");
++}
+-- 
+2.54.0 (Apple Git-157)
+

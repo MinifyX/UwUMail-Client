@@ -1,0 +1,57 @@
+From fcff1749d74b0873e3bb0bbd534bdeb66f2d3e2c Mon Sep 17 00:00:00 2001
+From: Mini <mini@MacBook-Pro-von-Mini.local>
+Date: Mon, 14 Dec 2026 12:46:09 +0100
+Subject: [PATCH 21/21] accessibility: Fix the test file after backporting the
+ series onto 1.19.1
+
+---
+ internal/interpreter/tests/accesskit_tree.rs | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/internal/interpreter/tests/accesskit_tree.rs b/internal/interpreter/tests/accesskit_tree.rs
+index 23834c81b..4ea3e99d9 100644
+--- a/internal/interpreter/tests/accesskit_tree.rs
++++ b/internal/interpreter/tests/accesskit_tree.rs
+@@ -114,8 +114,6 @@ fn new() -> Self {
+ 
+     fn with_source(source: &str) -> Self {
+         i_slint_backend_testing::init_no_event_loop();
+-        let result = spin_on::spin_on(
+-        let result = spin_on::spin_on(
+         let result = spin_on::spin_on(
+             Compiler::default().build_from_source(source.into(), Default::default()),
+         );
+@@ -182,7 +180,6 @@ fn new_tree_describes_the_item_tree() {
+ }
+ 
+ const POPUP_SOURCE: &str = r#"
+-const MODAL_SOURCE: &str = r#"
+ export component TestCase inherits Window {
+     width: 400px;
+     height: 300px;
+@@ -314,6 +311,13 @@ fn a_popup_that_does_not_close_itself_blocks_input_too() {
+     // Input to the rest of the window is blocked here too.
+     let hidden = hidden_labels(&f.tree.build_new_tree());
+     assert_eq!(hidden, ["Background", "Beside", "Opener"], "{hidden:?}");
++}
++
++const MODAL_SOURCE: &str = r#"
++export component TestCase inherits Window {
++    width: 400px;
++    height: 300px;
++
+     in-out property <bool> sheet-open: false;
+     in-out property <bool> sheet-shown: true;
+ 
+@@ -922,6 +926,8 @@ fn a_flickable_that_is_not_interactive_cannot_be_scrolled() {
+     f.instance.set_property("interactive", true.into()).unwrap();
+     let update = f.tree.build_new_tree();
+     assert!(node_by_label(&update, "Content").1.supports_action(Action::ScrollDown));
++}
++
+ #[test]
+ fn a_rebuilt_node_in_a_popup_keeps_the_position_of_the_popup() {
+     let source = r#"
+-- 
+2.54.0 (Apple Git-157)
+

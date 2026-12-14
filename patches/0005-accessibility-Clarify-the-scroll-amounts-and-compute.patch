@@ -1,0 +1,55 @@
+From 3041570dbc80b1acf2979fabe0f6415c626487b9 Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Thu, 19 Nov 2026 14:48:24 +0100
+Subject: [PATCH 05/21] accessibility: Clarify the scroll amounts and compute
+ the unit once
+
+(cherry picked from commit 73a2b689ddc4cd2ce0ea46a7a91ff82701ae1bd6)
+---
+ internal/core/accessibility/accesskit_tree.rs | 13 ++++++-------
+ internal/core/items/flickable.rs              |  2 --
+ 2 files changed, 6 insertions(+), 9 deletions(-)
+
+diff --git a/internal/core/accessibility/accesskit_tree.rs b/internal/core/accessibility/accesskit_tree.rs
+index 8240a6dac..d3660c99b 100644
+--- a/internal/core/accessibility/accesskit_tree.rs
++++ b/internal/core/accessibility/accesskit_tree.rs
+@@ -740,16 +740,15 @@ fn scroll_request(&self, request: &ActionRequest) -> Option<DeferredAccessKitAct
+         let (flickable_item, flickable) = find_exposed_flickable(&item)?;
+         let metrics = flickable.as_pin_ref().scroll_metrics(&flickable_item);
+ 
+-        // The part of a page that the next page repeats, so that the last item stays in view
++        // A page moves 90% of the viewport, so the next page repeats the last 10%.
+         const PAGE: f32 = 0.9;
++        // The items are not known here, so one item is approximated by 10% of the viewport.
+         const ITEM: f32 = 0.1;
+-        let amount = |viewport: crate::Coord| {
+-            let fraction = match request.data {
+-                Some(accesskit::ActionData::ScrollUnit(accesskit::ScrollUnit::Item)) => ITEM,
+-                _ => PAGE,
+-            };
+-            viewport as f32 * fraction
++        let fraction = match request.data {
++            Some(accesskit::ActionData::ScrollUnit(accesskit::ScrollUnit::Item)) => ITEM,
++            _ => PAGE,
+         };
++        let amount = |viewport: crate::Coord| viewport as f32 * fraction;
+         let (current_x, current_y) = (metrics.offset.x as f32, metrics.offset.y as f32);
+         let (x, y) = match request.action {
+             Action::ScrollLeft => (current_x - amount(metrics.viewport.width), current_y),
+diff --git a/internal/core/items/flickable.rs b/internal/core/items/flickable.rs
+index 3f57b6946..7dfdad613 100644
+--- a/internal/core/items/flickable.rs
++++ b/internal/core/items/flickable.rs
+@@ -462,8 +462,6 @@ pub(crate) fn reveal_points(
+     /// How far the content is scrolled and how far it can be: the size of the visible part, the
+     /// distance between the top left corners of the content and of the visible part, and the
+     /// largest such distance.
+-    ///
+-    /// This is what assistive technologies need to scroll the content.
+     pub fn scroll_metrics(self: Pin<&Self>, self_rc: &ItemRc) -> ScrollMetrics {
+         let viewport = Self::geometry_without_virtual_keyboard(self_rc).size;
+         let max_x = (self.content_width().get() - viewport.width).max(0 as Coord);
+-- 
+2.54.0 (Apple Git-157)
+

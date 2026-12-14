@@ -1,0 +1,101 @@
+From 688167bf09162165aeea017d8f7405aa758d69ab Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Fri, 20 Nov 2026 09:57:17 +0100
+Subject: [PATCH 07/21] accessibility: Don't let assistive technologies scroll
+ a Flickable that isn't interactive
+
+A `Flickable` with `interactive: false` is locked on purpose, for example
+while a sheet is dragged. It now reports no scroll position and no scroll
+actions, and ignores scroll requests from assistive technologies.
+
+(cherry picked from commit fff5bf1dddd295a651226c9417e1bbc889c032c2)
+---
+ internal/compiler/builtin_elements.rs        |  1 +
+ internal/core/accessibility.rs               |  5 ++-
+ internal/interpreter/tests/accesskit_tree.rs | 38 ++++++++++++++++++++
+ 3 files changed, 43 insertions(+), 1 deletion(-)
+
+diff --git a/internal/compiler/builtin_elements.rs b/internal/compiler/builtin_elements.rs
+index 597af51b8..ac7612984 100644
+--- a/internal/compiler/builtin_elements.rs
++++ b/internal/compiler/builtin_elements.rs
+@@ -1694,6 +1694,7 @@ macro_rules! element {
+         /// An element with an `accessible-role` that contains a `Flickable`, such as a `ListView` or a `TextEdit`,
+         /// can be scrolled by assistive technologies, without any callback.
+         /// Give a plain `ScrollView` or `Flickable` an `accessible-role` to make it scrollable this way.
++        /// A `Flickable` whose `interactive` property is `false` can't be scrolled by assistive technologies.
+         /// \group:gestures
+         @expands_to_parent_geometry @constant_layout_info(1.)
+         Flickable: Flickable
+diff --git a/internal/core/accessibility.rs b/internal/core/accessibility.rs
+index c716f4669..fb54b1a39 100644
+--- a/internal/core/accessibility.rs
++++ b/internal/core/accessibility.rs
+@@ -185,6 +185,8 @@ pub fn find_exposed_text_input(
+ 
+ /// The `Flickable` that `item` scrolls for assistive technologies.
+ ///
++/// A `Flickable` that is not `interactive` can't be scrolled this way.
++///
+ /// This is the first `Flickable` below `item`, and only when `item` is the accessible item
+ /// nearest to it: that is how a `ListView`, which has a role of its own, becomes scrollable,
+ /// without the items inside it, or an accessible item further up, claiming the same content.
+@@ -209,7 +211,8 @@ fn find(item: &ItemRc) -> Option<(ItemRc, VRcMapped<ItemTreeVTable, Flickable>)>
+         None
+     }
+     let found = find(item)?;
+-    (nearest_accessible_item(found.0.clone()) == *item).then_some(found)
++    (found.1.as_pin_ref().interactive() && nearest_accessible_item(found.0.clone()) == *item)
++        .then_some(found)
+ }
+ 
+ /// Same as [`find_text_input`], but also returns the `TextInput`'s `ItemRc`.
+diff --git a/internal/interpreter/tests/accesskit_tree.rs b/internal/interpreter/tests/accesskit_tree.rs
+index 258b4b503..d16aee65a 100644
+--- a/internal/interpreter/tests/accesskit_tree.rs
++++ b/internal/interpreter/tests/accesskit_tree.rs
+@@ -571,3 +571,41 @@ fn an_accessible_item_scrolls_its_own_flickable_not_the_one_of_an_accessible_chi
+     let (_, inner) = node_by_label(&update, "Inner");
+     assert!(inner.supports_action(Action::ScrollDown), "the list still scrolls its rows");
+ }
++
++const LOCKED_SCROLL_SOURCE: &str = r#"
++export component TestCase inherits Window {
++    in property <bool> interactive: true;
++    width: 400px;
++    height: 300px;
++
++    Flickable {
++        interactive: root.interactive;
++        content-height: 1000px;
++        accessible-role: list;
++        accessible-label: "Content";
++    }
++}
++"#;
++
++#[test]
++fn a_flickable_that_is_not_interactive_cannot_be_scrolled() {
++    let mut f = Fixture::with_source(LOCKED_SCROLL_SOURCE);
++    let update = f.tree.build_new_tree();
++    let (id, node) = node_by_label(&update, "Content");
++    assert!(node.supports_action(Action::ScrollDown));
++    assert!(node.supports_action(Action::SetScrollOffset));
++    assert!(f.tree.handle_request(request(Action::ScrollDown, id, None)).is_some());
++
++    f.instance.set_property("interactive", false.into()).unwrap();
++    let update = f.tree.build_new_tree();
++    let (id, node) = node_by_label(&update, "Content");
++    assert_eq!(node.scroll_y(), None);
++    assert!(!node.supports_action(Action::ScrollDown));
++    assert!(!node.supports_action(Action::SetScrollOffset));
++    assert!(f.tree.handle_request(request(Action::ScrollDown, id, None)).is_none());
++    assert!(f.tree.handle_request(request(Action::SetScrollOffset, id, None)).is_none());
++
++    f.instance.set_property("interactive", true.into()).unwrap();
++    let update = f.tree.build_new_tree();
++    assert!(node_by_label(&update, "Content").1.supports_action(Action::ScrollDown));
++}
+-- 
+2.54.0 (Apple Git-157)
+

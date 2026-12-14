@@ -1,0 +1,243 @@
+From eaa282c723927afb4eb4383e58be13edabeb4a24 Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Sun, 15 Nov 2026 18:30:40 +0100
+Subject: [PATCH 08/21] accessibility: Hide the rest of the window while a
+ popup is open
+
+A PopupWindow opened as a child window is only added to its parent node
+in the accessibility tree built for AccessKit. The rest of the window
+stays exposed, although the popup blocks all input to it, so assistive
+technologies could still reach and focus what is behind a dropdown, a
+context menu or a dialog.
+
+Hide the nodes of the window that are not in reach of the open popups,
+which is what the popups cover. The popup nodes stay, and so do the
+items that the popups open from, together with their ancestors, because
+the popup is below them in the tree.
+
+A tooltip blocks nothing and hides nothing. Neither does a menu opened
+from a menu bar, which stays in use while the menu is open. Every other
+popup blocks input outside of it, whatever its close policy.
+
+== Implementation Notes ==
+Popups that are windows of their own, on platforms that have those, have
+their own accessibility tree and are not part of this one.
+
+The set of popups is read when the tree is built. Opening or closing a
+popup registers or unregisters an item tree, which builds the tree
+again.
+
+(cherry picked from commit a9fae94f55a33cce05d7899c302ba87096022f07)
+---
+ internal/core/accessibility/accesskit_tree.rs | 52 ++++++++++-
+ internal/interpreter/tests/accesskit_tree.rs  | 86 +++++++++++++++++++
+ 2 files changed, 135 insertions(+), 3 deletions(-)
+
+diff --git a/internal/core/accessibility/accesskit_tree.rs b/internal/core/accessibility/accesskit_tree.rs
+index bcc8f9809..9364ad070 100644
+--- a/internal/core/accessibility/accesskit_tree.rs
++++ b/internal/core/accessibility/accesskit_tree.rs
+@@ -37,11 +37,11 @@
+ };
+ use crate::api::{LogicalPosition, Window};
+ use crate::input::FocusReason;
+-use crate::item_tree::{ItemTreeRc, ItemTreeRef, ItemTreeWeak};
++use crate::item_tree::{ItemTreeRc, ItemTreeRef, ItemTreeWeak, ParentItemTraversalMode};
+ use crate::items::{Flickable, ItemRc, ScrollBehavior, WindowItem};
+ use crate::lengths::{LogicalPoint, ScaleFactor};
+ use crate::properties::PropertyTracker;
+-use crate::window::{PopupWindowLocation, WindowAdapter, WindowInner};
++use crate::window::{PopupWindowLocation, WindowAdapter, WindowInner, WindowKind};
+ 
+ /// What [`AccessKitTree`] needs from the backend that owns it.
+ ///
+@@ -204,6 +204,8 @@ pub struct AccessKitTree {
+     >,
+     /// Added to the bounds of every node, in physical pixels.
+     physical_offset: (f64, f64),
++    /// The popups that the rest of the window is hidden for, while there are any.
++    modal_popups: Option<ModalPopups>,
+ }
+ 
+ impl AccessKitTree {
+@@ -225,6 +227,7 @@ pub fn new(window_adapter_weak: Weak<dyn WindowAdapter>, host: Rc<dyn AccessKitH
+             all_nodes: Default::default(),
+             text_state: Default::default(),
+             physical_offset: (0., 0.),
++            modal_popups: None,
+         }
+     }
+ 
+@@ -670,6 +673,8 @@ pub fn build_new_tree(&mut self) -> TreeUpdate {
+             })
+             .collect::<Vec<_>>();
+ 
++        self.modal_popups = modal_popups(window_inner, &root_item);
++
+         self.all_nodes.clear();
+         let mut nodes = Vec::new();
+ 
+@@ -767,6 +772,14 @@ fn scroll_request(&self, request: &ActionRequest) -> Option<DeferredAccessKitAct
+         Some(DeferredAccessKitAction::ScrollTo(flickable_item, LogicalPosition::new(x, y)))
+     }
+ 
++    /// Whether a popup is open that blocks input to `item`, and so keeps assistive technologies
++    /// away from it as well. The popups themselves, and what they open from, stay in reach.
++    fn is_blocked_by_popup(&self, item: &ItemRc) -> bool {
++        let Some(modal) = &self.modal_popups else { return false };
++        !modal.trees.iter().any(|tree| vtable::VRc::ptr_eq(tree, item.item_tree()))
++            && !modal.ancestors.contains(item)
++    }
++
+     fn build_node_without_children(
+         &self,
+         item: &ItemRc,
+@@ -853,7 +866,7 @@ fn build_node_without_children(
+             node.set_disabled();
+         }
+ 
+-        if !item.is_visible() {
++        if !item.is_visible() || self.is_blocked_by_popup(item) {
+             node.set_hidden();
+         }
+ 
+@@ -1090,6 +1103,39 @@ pub fn invoke(&self, window: &Window) {
+     }
+ }
+ 
++/// The popups that block input to the rest of the window, and the items to keep for them.
++struct ModalPopups {
++    /// The item trees of the popups.
++    trees: Vec<ItemTreeRc>,
++    /// The accessible items that the popups open from, and their ancestors: the popups are
++    /// their descendants in the accessibility tree.
++    ancestors: Vec<ItemRc>,
++}
++
++/// The popups that block input to the rest of the window, which is every popup but a tooltip,
++/// and a menu of a menu bar, as that stays in use while its menu is open.
++fn modal_popups(window: &WindowInner, root_item: &ItemRc) -> Option<ModalPopups> {
++    let mut modal = ModalPopups { trees: Vec::new(), ancestors: Vec::new() };
++    for popup in window.active_popups().iter() {
++        let PopupWindowLocation::ChildWindow(_) = popup.location else { continue };
++        let parent = popup.parent_item.upgrade();
++        let opened_from_menu_bar = parent.as_ref().is_some_and(|item| {
++            item.downcast::<crate::items::ContextMenu>()
++                .is_some_and(|menu| menu.as_pin_ref().is_menu_bar())
++        });
++        if matches!(popup.window_kind, WindowKind::ToolTip) || opened_from_menu_bar {
++            continue;
++        }
++        modal.trees.push(popup.component.clone());
++        let mut ancestor = Some(parent.map_or_else(|| root_item.clone(), nearest_accessible_item));
++        while let Some(item) = ancestor {
++            ancestor = item.parent_item(ParentItemTraversalMode::StopAtPopups);
++            modal.ancestors.push(item);
++        }
++    }
++    (!modal.trees.is_empty()).then_some(modal)
++}
++
+ struct AccessiblePopup {
+     location: LogicalPoint,
+     parent_node: NodeId,
+diff --git a/internal/interpreter/tests/accesskit_tree.rs b/internal/interpreter/tests/accesskit_tree.rs
+index d16aee65a..406186f66 100644
+--- a/internal/interpreter/tests/accesskit_tree.rs
++++ b/internal/interpreter/tests/accesskit_tree.rs
+@@ -179,6 +179,92 @@ fn new_tree_describes_the_item_tree() {
+     assert!(!volume.supports_action(Action::Click));
+ }
+ 
++const POPUP_SOURCE: &str = r#"
++export component TestCase inherits Window {
++    width: 400px;
++    height: 300px;
++
++    public function open-popup() { popup.show(); }
++    public function close-popup() { popup.close(); }
++    public function open-quiet-popup() { quiet.show(); }
++
++    Rectangle {
++        accessible-role: button;
++        accessible-label: "Background";
++    }
++
++    opener := Rectangle {
++        accessible-role: button;
++        accessible-label: "Opener";
++        height: 20px;
++        y: 0px;
++
++        popup := PopupWindow {
++            x: 0px;
++            y: 30px;
++            width: 100px;
++            height: 50px;
++            Rectangle {
++                accessible-role: button;
++                accessible-label: "In the popup";
++            }
++        }
++    }
++
++    Rectangle {
++        accessible-role: button;
++        accessible-label: "Beside";
++        y: 100px;
++    }
++
++    quiet := PopupWindow {
++        close-policy: no-auto-close;
++        Rectangle {
++            accessible-role: button;
++            accessible-label: "In the quiet popup";
++        }
++    }
++}
++"#;
++
++fn hidden_labels(update: &TreeUpdate) -> Vec<String> {
++    let mut labels: Vec<String> = update
++        .nodes
++        .iter()
++        .filter(|(_, node)| node.is_hidden())
++        .filter_map(|(_, node)| node.label().map(str::to_string))
++        .collect();
++    labels.sort();
++    labels
++}
++
++#[test]
++fn an_open_popup_hides_the_rest_of_the_window() {
++    let mut f = Fixture::with_source(POPUP_SOURCE);
++    assert!(hidden_labels(&f.tree.build_new_tree()).is_empty());
++
++    f.instance.invoke("open-popup", &[]).unwrap();
++    let update = f.tree.build_new_tree();
++    // What is not in reach of the popup is hidden, and so is the rest of the window: the popup
++    // blocks input to it. The button that opened the popup is what the popup is a child of.
++    let hidden = hidden_labels(&update);
++    assert_eq!(hidden, ["Background", "Beside"], "{hidden:?}");
++    assert!(!node_by_label(&update, "In the popup").1.is_hidden());
++    assert!(!node_by_label(&update, "Opener").1.is_hidden());
++
++    f.instance.invoke("close-popup", &[]).unwrap();
++    assert!(hidden_labels(&f.tree.build_new_tree()).is_empty());
++}
++
++#[test]
++fn a_popup_that_does_not_close_itself_blocks_input_too() {
++    let mut f = Fixture::with_source(POPUP_SOURCE);
++    f.instance.invoke("open-quiet-popup", &[]).unwrap();
++    // Input to the rest of the window is blocked here too
++    let hidden = hidden_labels(&f.tree.build_new_tree());
++    assert_eq!(hidden, ["Background", "Beside", "Opener"], "{hidden:?}");
++}
++
+ #[test]
+ fn node_bounds_are_physical_pixels() {
+     let mut f = Fixture::new();
+-- 
+2.54.0 (Apple Git-157)
+

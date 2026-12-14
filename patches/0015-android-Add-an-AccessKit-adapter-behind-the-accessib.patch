@@ -1,0 +1,820 @@
+From 14a8b4c9933424df4b0ff9a3e52416d325b711ab Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Sun, 15 Nov 2026 10:45:16 +0100
+Subject: [PATCH 15/21] android: Add an AccessKit adapter behind the
+ accessibility feature
+
+Expose the accessible items to TalkBack and other accessibility
+services with accesskit_android, when the new `accessibility` feature
+of the Android backend is enabled. The `accessibility` features of
+i-slint-backend-selector and slint turn it on, so it also applies to
+Android. The tree comes from the AccessKitTree shared with the winit
+backend.
+
+== Implementation Notes ==
+accesskit_android injects an accessibility delegate into
+SlintInputView, loaded from a small embedded dex. It is built on jni
+0.21, while the backend uses 0.22, so the JNI environment and the view
+are passed over as raw pointers.
+
+The adapter is installed once per view, which avoids the panic
+accesskit_android raises on the UI thread when a view already has a
+delegate. A JNI error or a panic on the calling thread while setting up
+accessibility is logged and the application keeps running.
+
+The handlers run on the Android UI thread and only post to the event
+loop thread, where the tree is built.
+
+Hover events of the native input queue are passed on to the view,
+because a native activity does not deliver them to Java views.
+
+Node bounds are shifted by the position of the window relative to the
+input view, which is read again when the window insets change.
+
+ChangeLog: Android: Added accessibility (TalkBack) support behind the `accessibility` feature
+(cherry picked from commit bcdddfcceaceb018428e9829a0ff81449b06b7f9)
+---
+ Cargo.lock                                    |  15 +
+ demos/Cargo.lock                              |  15 +
+ examples/Cargo.lock                           |  15 +
+ internal/backends/android-activity/Cargo.toml |   5 +
+ .../android-activity/accessibility.rs         | 259 ++++++++++++++++++
+ .../android-activity/androidwindowadapter.rs  |  66 ++++-
+ .../java/SlintAndroidJavaHelper.java          |  56 ++++
+ .../backends/android-activity/javahelper.rs   |  74 +++++
+ internal/backends/android-activity/lib.rs     |   2 +
+ internal/backends/selector/Cargo.toml         |   2 +-
+ 10 files changed, 506 insertions(+), 3 deletions(-)
+ create mode 100644 internal/backends/android-activity/accessibility.rs
+
+diff --git a/Cargo.lock b/Cargo.lock
+index 36c7083ff..3739d4a1c 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -27,6 +27,18 @@ dependencies = [
+  "uuid",
+ ]
+ 
++[[package]]
++name = "accesskit_android"
++version = "0.9.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "039f2421a22320d0c3ceee3f388a3bd01fe7aeb528b996c3ae34da8ad40a45d5"
++dependencies = [
++ "accesskit",
++ "accesskit_consumer",
++ "jni 0.21.1",
++ "log",
++]
++
+ [[package]]
+ name = "accesskit_atspi_common"
+ version = "0.21.1"
+@@ -3256,12 +3268,15 @@ dependencies = [
+ name = "i-slint-backend-android-activity"
+ version = "1.19.1"
+ dependencies = [
++ "accesskit",
++ "accesskit_android",
+  "android-activity 0.5.2",
+  "android-activity 0.6.1",
+  "android-build",
+  "i-slint-common",
+  "i-slint-core",
+  "i-slint-renderer-skia",
++ "jni 0.21.1",
+  "jni 0.22.4",
+  "ndk 0.8.0",
+  "ndk 0.9.0",
+diff --git a/demos/Cargo.lock b/demos/Cargo.lock
+index fc8bf57be..d13db7aae 100644
+--- a/demos/Cargo.lock
++++ b/demos/Cargo.lock
+@@ -27,6 +27,18 @@ dependencies = [
+  "uuid",
+ ]
+ 
++[[package]]
++name = "accesskit_android"
++version = "0.9.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "039f2421a22320d0c3ceee3f388a3bd01fe7aeb528b996c3ae34da8ad40a45d5"
++dependencies = [
++ "accesskit",
++ "accesskit_consumer",
++ "jni 0.21.1",
++ "log",
++]
++
+ [[package]]
+ name = "accesskit_atspi_common"
+ version = "0.21.1"
+@@ -2228,12 +2240,15 @@ dependencies = [
+ name = "i-slint-backend-android-activity"
+ version = "1.19.1"
+ dependencies = [
++ "accesskit",
++ "accesskit_android",
+  "android-activity 0.5.2",
+  "android-activity 0.6.1",
+  "android-build",
+  "i-slint-common",
+  "i-slint-core",
+  "i-slint-renderer-skia",
++ "jni 0.21.1",
+  "jni 0.22.4",
+  "ndk 0.9.0",
+  "raw-window-handle",
+diff --git a/examples/Cargo.lock b/examples/Cargo.lock
+index 87d19dce6..ec3a8a1ee 100644
+--- a/examples/Cargo.lock
++++ b/examples/Cargo.lock
+@@ -44,6 +44,18 @@ dependencies = [
+  "uuid",
+ ]
+ 
++[[package]]
++name = "accesskit_android"
++version = "0.9.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "039f2421a22320d0c3ceee3f388a3bd01fe7aeb528b996c3ae34da8ad40a45d5"
++dependencies = [
++ "accesskit 0.25.2",
++ "accesskit_consumer 0.39.2",
++ "jni 0.21.1",
++ "log",
++]
++
+ [[package]]
+ name = "accesskit_atspi_common"
+ version = "0.21.1"
+@@ -4696,12 +4708,15 @@ dependencies = [
+ name = "i-slint-backend-android-activity"
+ version = "1.19.1"
+ dependencies = [
++ "accesskit 0.25.2",
++ "accesskit_android",
+  "android-activity 0.5.2",
+  "android-activity 0.6.1",
+  "android-build",
+  "i-slint-common",
+  "i-slint-core",
+  "i-slint-renderer-skia",
++ "jni 0.21.1",
+  "jni 0.22.4",
+  "ndk 0.9.0",
+  "raw-window-handle",
+diff --git a/internal/backends/android-activity/Cargo.toml b/internal/backends/android-activity/Cargo.toml
+index 4f5cbf98e..c1e9afe60 100644
+--- a/internal/backends/android-activity/Cargo.toml
++++ b/internal/backends/android-activity/Cargo.toml
+@@ -23,6 +23,7 @@ game-activity = ["android-activity-06?/game-activity", "android-activity-05?/gam
+ native-activity = ["android-activity-06?/native-activity", "android-activity-05?/native-activity"]
+ aa-06 = ["android-activity-06", "ndk-09"]
+ aa-05 = ["android-activity-05", "ndk-08"]
++accessibility = ["dep:accesskit", "dep:accesskit_android", "dep:jni_021", "i-slint-core/accessibility-text"]
+ unstable-wgpu-29 = ["i-slint-renderer-skia/unstable-wgpu-29"]
+ unstable-wgpu-30 = ["i-slint-renderer-skia/unstable-wgpu-30"]
+ 
+@@ -34,6 +35,10 @@ raw-window-handle = { version = "0.6" }
+ android-activity-05 = { package = "android-activity", version = "0.5", optional = true }
+ android-activity-06 = { package = "android-activity", version = "0.6.1", optional = true }
+ jni = { version = "0.22" }
++accesskit = { version = "0.25", optional = true }
++accesskit_android = { version = "0.9.1", optional = true, features = ["embedded-dex"] }
++# accesskit_android is built on jni 0.21, which can not be mixed with the jni 0.22 used above
++jni_021 = { package = "jni", version = "0.21.1", optional = true }
+ 
+ # We only depends on the NDK directly to enable raw-window-handle 0.6 which we need for the skia renderer
+ ndk-08 = { package = "ndk", version = "0.8.0", optional = true, features = ["rwh_06"] }
+diff --git a/internal/backends/android-activity/accessibility.rs b/internal/backends/android-activity/accessibility.rs
+new file mode 100644
+index 000000000..f2430e81b
+--- /dev/null
++++ b/internal/backends/android-activity/accessibility.rs
+@@ -0,0 +1,259 @@
++// Copyright © SixtyFPS GmbH <info@slint.dev>
++// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
++
++//! Exposes the accessible tree of the window to TalkBack and other accessibility services,
++//! with the help of [AccessKit](https://accesskit.dev).
++//!
++//! The Android accessibility framework calls into the application on the UI thread of the
++//! activity, while all Slint objects live on the thread that runs the event loop. The handlers
++//! below therefore never touch Slint objects: they send the request to the event loop thread,
++//! which is also the only thread that builds and updates the tree.
++
++use crate::androidwindowadapter::AndroidWindowAdapter;
++use crate::javahelper::JavaHelper;
++use accesskit::{ActionHandler, ActionRequest, ActivationHandler, TreeUpdate};
++use accesskit_android::InjectingAdapter;
++use i_slint_core::accessibility::accesskit_tree::{AccessKitHost, AccessKitTree};
++use i_slint_core::api::invoke_from_event_loop;
++use i_slint_core::platform::WindowAdapter;
++use i_slint_core::timers::Timer;
++use i_slint_core::window::WindowInner;
++use std::rc::{Rc, Weak};
++
++/// Connects the node tree built by [`AccessKitTree`] with the Android accessibility framework.
++pub(crate) struct Accessibility {
++    adapter: InjectingAdapter,
++    tree: AccessKitTree,
++    window_adapter_weak: Weak<AndroidWindowAdapter>,
++    /// A rebuild of the whole tree is scheduled.
++    pending_update: bool,
++    /// An accessibility service asked for the tree, which was sent.
++    initial_tree_sent: bool,
++    /// The window origin relative to the hosting view of the tree that was sent last.
++    origin_in_view: (i32, i32),
++    /// Whether the origin is going to be compared.
++    pending_origin_check: bool,
++}
++
++impl Accessibility {
++    /// Installs the accessibility delegate on the view that covers the activity.
++    pub(crate) fn new(
++        window_adapter_weak: Weak<AndroidWindowAdapter>,
++        java_helper: &JavaHelper,
++    ) -> Result<Self, String> {
++        // accesskit_android panics when it cannot load its Java class or create its delegate.
++        // This does not help when the application is built with `panic = "abort"`.
++        let adapter = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++            java_helper.install_accessibility_adapter(Activation, Actions)
++        }))
++        .map_err(|_| "the AccessKit adapter panicked".to_string())?
++        .map_err(|e| format!("{e:#?}"))?
++        .ok_or("the view has an adapter already")?;
++        let tree = AccessKitTree::new(
++            window_adapter_weak.clone() as Weak<dyn WindowAdapter>,
++            Rc::new(Host { window_adapter_weak: window_adapter_weak.clone() }),
++        );
++        Ok(Self {
++            adapter,
++            tree,
++            window_adapter_weak,
++            pending_update: false,
++            initial_tree_sent: false,
++            origin_in_view: (0, 0),
++            pending_origin_check: false,
++        })
++    }
++
++    /// Sends the whole tree. Nothing is built before an accessibility service asks for the tree.
++    fn send_tree(&mut self, origin_in_view: (i32, i32)) {
++        self.origin_in_view = origin_in_view;
++        self.tree.set_physical_offset(origin_in_view.0 as f64, origin_in_view.1 as f64);
++        self.adapter.update_if_active(|| self.tree.build_new_tree());
++        self.initial_tree_sent = true;
++    }
++
++    /// Sends the whole tree again, after the structure of the items changed or the window moved
++    /// relative to the view that hosts the adapter.
++    fn reload_tree(&mut self, origin_in_view: (i32, i32)) {
++        if self.pending_update {
++            return;
++        }
++        self.pending_update = true;
++        self.run_later(move |this| {
++            this.pending_update = false;
++            if this.initial_tree_sent {
++                this.send_tree(origin_in_view);
++            }
++        });
++    }
++
++    /// Sends the tree again when the window moved relative to the view that hosts the adapter,
++    /// which happens with the insets or the keyboard, without a resize of the window.
++    fn check_origin(&mut self) {
++        if self.pending_origin_check || !self.initial_tree_sent {
++            return;
++        }
++        self.pending_origin_check = true;
++        self.run_later(|this| {
++            this.pending_origin_check = false;
++            if this.initial_tree_sent
++                && let Some(window_adapter) = this.window_adapter_weak.upgrade()
++            {
++                let origin = window_adapter.accessibility_origin_in_view();
++                if origin != this.origin_in_view {
++                    this.send_tree(origin);
++                }
++            }
++        });
++    }
++
++    fn rebuild_dirty_nodes(&mut self) {
++        // A pending reload sends everything anyway, and the focus node might not be known to
++        // Android yet when the structure of the tree changed.
++        if !self.initial_tree_sent || self.pending_update || !self.tree.has_dirty_nodes() {
++            return;
++        }
++        self.adapter.update_if_active(|| self.tree.rebuild_dirty_nodes());
++    }
++
++    fn update_focus(&mut self) {
++        if !self.initial_tree_sent || self.pending_update {
++            return;
++        }
++        self.adapter.update_if_active(|| self.tree.focus_update());
++    }
++
++    /// Runs `callback` later, outside of the property system and of any borrow.
++    fn run_later(&self, callback: impl FnOnce(&mut Accessibility) + 'static) {
++        run_with_accessibility_later(self.window_adapter_weak.clone(), callback);
++    }
++}
++
++fn run_with_accessibility_later(
++    window_adapter_weak: Weak<AndroidWindowAdapter>,
++    callback: impl FnOnce(&mut Accessibility) + 'static,
++) {
++    Timer::single_shot(Default::default(), move || {
++        if let Some(window_adapter) = window_adapter_weak.upgrade() {
++            window_adapter.with_accessibility(callback);
++        }
++    });
++}
++
++impl AndroidWindowAdapter {
++    fn with_accessibility(&self, callback: impl FnOnce(&mut Accessibility)) {
++        // Items created or destroyed while the tree is built notify us while it is borrowed. The
++        // tree takes them into account anyway.
++        if let Ok(mut accessibility) = self.accessibility.try_borrow_mut()
++            && let Some(accessibility) = accessibility.as_mut()
++        {
++            callback(accessibility);
++        }
++    }
++
++    /// Where the window content starts relative to the view that hosts the accessibility delegate.
++    fn accessibility_origin_in_view(&self) -> (i32, i32) {
++        let (x, y) = self.java_helper.window_origin_in_view().unwrap_or_else(|e| {
++            i_slint_core::debug_log!("Getting the position of the window failed: {e:#?}");
++            Default::default()
++        });
++        let offset = self.offset.get();
++        (x + offset.x, y + offset.y)
++    }
++
++    /// An accessibility service asked for the tree for the first time.
++    fn accessibility_activated(&self) {
++        let origin = self.accessibility_origin_in_view();
++        self.with_accessibility(|a| a.send_tree(origin));
++    }
++
++    fn accessibility_action(&self, request: ActionRequest) {
++        let deferred = self
++            .accessibility
++            .try_borrow()
++            .ok()
++            .and_then(|a| a.as_ref().and_then(|a| a.tree.handle_request(request)));
++        if let Some(deferred) = deferred {
++            deferred.invoke(&self.window);
++        }
++    }
++
++    /// The items were created or destroyed, or the window moved relative to the hosting view.
++    pub(crate) fn accessibility_reload_tree(&self) {
++        let origin = self.accessibility_origin_in_view();
++        self.with_accessibility(|a| a.reload_tree(origin));
++    }
++
++    /// The window may have moved relative to the view that hosts the accessibility delegate.
++    pub(crate) fn accessibility_check_origin(&self) {
++        self.with_accessibility(|a| a.check_origin());
++    }
++
++    pub(crate) fn accessibility_forget_item_tree(
++        &self,
++        component: i_slint_core::item_tree::ItemTreeRef,
++    ) {
++        self.with_accessibility(|a| a.tree.forget_item_tree(component));
++        self.accessibility_reload_tree();
++    }
++
++    pub(crate) fn accessibility_focus_item_changed(&self) {
++        self.with_accessibility(|a| a.update_focus());
++    }
++
++    /// The window gained or lost the focus, which the node that is reported as focused depends on.
++    pub(crate) fn accessibility_window_focus_changed(&self) {
++        self.with_accessibility(|a| {
++            a.tree.set_dirty();
++            a.run_later(|a| a.rebuild_dirty_nodes());
++        });
++    }
++}
++
++struct Host {
++    window_adapter_weak: Weak<AndroidWindowAdapter>,
++}
++
++impl AccessKitHost for Host {
++    fn window_has_focus(&self) -> bool {
++        self.window_adapter_weak
++            .upgrade()
++            .is_some_and(|adapter| WindowInner::from_pub(&adapter.window).active())
++    }
++
++    fn nodes_dirty(&self) {
++        run_with_accessibility_later(self.window_adapter_weak.clone(), |a| a.rebuild_dirty_nodes());
++    }
++
++    fn focus_dirty(&self) {
++        run_with_accessibility_later(self.window_adapter_weak.clone(), |a| a.update_focus());
++    }
++}
++
++/// Runs `f` on the event loop thread with the window adapter, if there is one.
++fn with_window_adapter(f: impl FnOnce(&Rc<AndroidWindowAdapter>) + Send + 'static) {
++    let _ = invoke_from_event_loop(move || {
++        if let Some(adapter) = crate::CURRENT_WINDOW.with_borrow(|w| w.upgrade()) {
++            f(&adapter);
++        }
++    });
++}
++
++struct Activation;
++
++impl ActivationHandler for Activation {
++    fn request_initial_tree(&mut self) -> Option<TreeUpdate> {
++        // This is called on the UI thread when a service asks for the tree for the first time.
++        // Until the event loop thread has sent the tree, AccessKit serves a placeholder.
++        with_window_adapter(|adapter| adapter.accessibility_activated());
++        None
++    }
++}
++
++struct Actions;
++
++impl ActionHandler for Actions {
++    fn do_action(&mut self, request: ActionRequest) {
++        with_window_adapter(move |adapter| adapter.accessibility_action(request));
++    }
++}
+diff --git a/internal/backends/android-activity/androidwindowadapter.rs b/internal/backends/android-activity/androidwindowadapter.rs
+index 7e7ab5ed8..4ef59f5a1 100644
+--- a/internal/backends/android-activity/androidwindowadapter.rs
++++ b/internal/backends/android-activity/androidwindowadapter.rs
+@@ -39,6 +39,8 @@ pub struct AndroidWindowAdapter {
+     pub(crate) event_queue: EventQueue,
+     pub(crate) pending_redraw: Cell<bool>,
+     pub(super) java_helper: JavaHelper,
++    #[cfg(feature = "accessibility")]
++    pub(crate) accessibility: RefCell<Option<crate::accessibility::Accessibility>>,
+     pub(crate) fullscreen: Cell<bool>,
+     light_system_bars: Cell<Option<bool>>,
+     /// The offset at which the Slint view is drawn in the native window (account for status bar)
+@@ -186,6 +188,29 @@ fn input_method_request(&self, request: InputMethodRequest) {
+         });
+     }
+ 
++    #[cfg(feature = "accessibility")]
++    fn unregister_item_tree(
++        &self,
++        component: i_slint_core::item_tree::ItemTreeRef,
++        _: &mut dyn Iterator<Item = core::pin::Pin<i_slint_core::items::ItemRef<'_>>>,
++    ) {
++        self.accessibility_forget_item_tree(component);
++    }
++
++    #[cfg(feature = "accessibility")]
++    fn register_item_tree(&self, _: i_slint_core::item_tree::ItemTreeRefPin) {
++        self.accessibility_reload_tree();
++    }
++
++    #[cfg(feature = "accessibility")]
++    fn handle_focus_change(
++        &self,
++        _old: Option<i_slint_core::items::ItemRc>,
++        _new: Option<i_slint_core::items::ItemRc>,
++    ) {
++        self.accessibility_focus_item_changed();
++    }
++
+     fn safe_area_inset(&self) -> PhysicalEdges {
+         if self.fullscreen.get() {
+             Default::default()
+@@ -209,7 +234,7 @@ pub fn new(app: AndroidApp) -> Rc<Self> {
+         app.enable_motion_axis(Axis::Vscroll);
+         app.enable_motion_axis(Axis::Hscroll);
+         let java_helper = JavaHelper::new(&app).unwrap_or_else(|e| print_jni_error(&app, e));
+-        Rc::<Self>::new_cyclic(|w| Self {
++        let adapter = Rc::<Self>::new_cyclic(|w| Self {
+             app,
+             window: Window::new(w.clone()),
+             #[cfg(not(any(feature = "unstable-wgpu-29", feature = "unstable-wgpu-30")))]
+@@ -222,6 +247,8 @@ pub fn new(app: AndroidApp) -> Rc<Self> {
+             event_queue: Default::default(),
+             pending_redraw: Default::default(),
+             java_helper,
++            #[cfg(feature = "accessibility")]
++            accessibility: Default::default(),
+             fullscreen: Cell::new(false),
+             light_system_bars: Cell::new(None),
+             offset: Default::default(),
+@@ -230,7 +257,33 @@ pub fn new(app: AndroidApp) -> Rc<Self> {
+             show_menu_on_release: Cell::new(false),
+             last_pressed_state: Cell::new(ButtonState(0)),
+             pending_dead_key: Cell::new(None),
+-        })
++        });
++        #[cfg(feature = "accessibility")]
++        {
++            // Accessibility is optional: the app keeps running without it.
++            match crate::accessibility::Accessibility::new(
++                Rc::downgrade(&adapter),
++                &adapter.java_helper,
++            ) {
++                Ok(accessibility) => *adapter.accessibility.borrow_mut() = Some(accessibility),
++                Err(e) => i_slint_core::debug_log!("Could not set up accessibility: {e}"),
++            }
++        }
++        adapter
++    }
++
++    #[cfg(feature = "accessibility")]
++    fn forward_hover_to_accessibility(&self, event: &MotionEvent) {
++        // The `MotionEvent.ACTION_HOVER_*` values
++        let action = match event.action() {
++            MotionAction::HoverMove => 7,
++            MotionAction::HoverEnter => 9,
++            MotionAction::HoverExit => 10,
++            _ => return,
++        };
++        if let Some(pointer) = event.pointers().next() {
++            self.java_helper.dispatch_hover_event(action, pointer.x(), pointer.y());
++        }
+     }
+ 
+     pub fn process_event(&self, event: &PollEvent<'_>) -> Result<ControlFlow<()>, PlatformError> {
+@@ -291,9 +344,13 @@ pub fn process_event(&self, event: &PollEvent<'_>) -> Result<ControlFlow<()>, Pl
+                 self.java_helper
+                     .set_motion_preference(WindowInner::from_pub(&self.window).context());
+                 self.window.dispatch_event_with_result(WindowEvent::WindowActiveChanged(true))?;
++                #[cfg(feature = "accessibility")]
++                self.accessibility_window_focus_changed();
+             }
+             PollEvent::Main(MainEvent::LostFocus) => {
+                 self.window.dispatch_event_with_result(WindowEvent::WindowActiveChanged(false))?;
++                #[cfg(feature = "accessibility")]
++                self.accessibility_window_focus_changed();
+             }
+             PollEvent::Main(MainEvent::ConfigChanged { .. }) => {
+                 let scale_factor =
+@@ -360,6 +417,9 @@ fn process_inputs(&self) -> Result<(), PlatformError> {
+                             touch_pos(p.x(), p.y())
+                         };
+ 
++                    #[cfg(feature = "accessibility")]
++                    self.forward_hover_to_accessibility(motion_event);
++
+                     match motion_event.action() {
+                         MotionAction::ButtonPress => {
+                             result = self
+@@ -651,6 +711,8 @@ fn resize(&self) -> Result<(), PlatformError> {
+                 .unwrap_or_default(),
+         );
+         self.offset.set(Default::default());
++        #[cfg(feature = "accessibility")]
++        self.accessibility_reload_tree();
+         Ok(())
+     }
+ 
+diff --git a/internal/backends/android-activity/java/SlintAndroidJavaHelper.java b/internal/backends/android-activity/java/SlintAndroidJavaHelper.java
+index fcb4b7703..54d175c56 100644
+--- a/internal/backends/android-activity/java/SlintAndroidJavaHelper.java
++++ b/internal/backends/android-activity/java/SlintAndroidJavaHelper.java
+@@ -17,6 +17,7 @@ import android.graphics.PorterDuff;
+ import android.graphics.Rect;
+ import android.graphics.drawable.Drawable;
+ import android.os.Build;
++import android.os.SystemClock;
+ import android.provider.Settings;
+ import android.text.Editable;
+ import android.text.Selection;
+@@ -24,6 +25,7 @@ import android.text.SpannableStringBuilder;
+ import android.util.Log;
+ import android.view.ActionMode;
+ import android.view.Gravity;
++import android.view.InputDevice;
+ import android.view.Menu;
+ import android.view.MenuItem;
+ import android.view.MotionEvent;
+@@ -33,6 +35,7 @@ import android.view.WindowInsets;
+ import android.view.WindowInsetsAnimation;
+ import android.view.WindowInsetsController;
+ import android.view.WindowMetrics;
++import android.view.accessibility.AccessibilityManager;
+ import android.view.inputmethod.BaseInputConnection;
+ import android.view.inputmethod.EditorInfo;
+ import android.view.inputmethod.InputConnection;
+@@ -138,6 +141,21 @@ class SlintInputView extends View {
+     private String mText = "";
+     private int mCursorPosition = 0;
+     private int mAnchorPosition = 0;
++
++    private boolean mAccessibilityClaimed = false;
++
++    // The accessibility delegate can be installed once on a view: a second one panics in accesskit_android.
++    synchronized boolean claimAccessibility() {
++        boolean first = !mAccessibilityClaimed;
++        mAccessibilityClaimed = true;
++        return first;
++    }
++
++    // `dispatchHoverEvent` is protected, but the accessibility delegate listens for the events it dispatches.
++    void passHoverEvent(MotionEvent event) {
++        dispatchHoverEvent(event);
++    }
++
+     private int mInputType = EditorInfo.TYPE_CLASS_TEXT;
+     private int mInBatch = 0;
+     private boolean mPending = false;
+@@ -694,6 +712,44 @@ public class SlintAndroidJavaHelper {
+         return color;
+     }
+ 
++    // The view that covers the content of the activity. The accessibility delegate is installed on it.
++    public boolean claim_accessibility_host() {
++        return mInputView.claimAccessibility();
++    }
++
++    public View get_input_view() {
++        return mInputView;
++    }
++
++    // The origin of the window relative to the input view, both on screen. AccessKit expects the
++    // bounds of the nodes relative to the view that hosts the accessibility delegate.
++    public Rect get_window_origin_in_view() {
++        int[] view = new int[2];
++        mInputView.getLocationOnScreen(view);
++        int[] window = new int[2];
++        rootView().getLocationOnScreen(window);
++        return new Rect(window[0] - view[0], window[1] - view[1], 0, 0);
++    }
++
++    // Hover events, which touch exploration is made of, arrive on the native input queue and never
++    // reach the view hierarchy of a native activity. Pass them on to the input view, where the
++    // accessibility delegate listens for them.
++    public void dispatch_hover_event(int action, float x, float y) {
++        mActivity.runOnUiThread(() -> {
++            AccessibilityManager manager = (AccessibilityManager) mActivity.getSystemService(Context.ACCESSIBILITY_SERVICE);
++            if (manager == null || !manager.isTouchExplorationEnabled()) {
++                return;
++            }
++            int[] origin = new int[2];
++            mInputView.getLocationInWindow(origin);
++            long now = SystemClock.uptimeMillis();
++            MotionEvent event = MotionEvent.obtain(now, now, action, x - origin[0], y - origin[1], 0);
++            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
++            mInputView.passHoverEvent(event);
++            event.recycle();
++        });
++    }
++
+     // Get the size of the window
+     public Rect get_view_rect() {
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+diff --git a/internal/backends/android-activity/javahelper.rs b/internal/backends/android-activity/javahelper.rs
+index 03b21330a..32136ccc8 100644
+--- a/internal/backends/android-activity/javahelper.rs
++++ b/internal/backends/android-activity/javahelper.rs
+@@ -40,6 +40,7 @@ pub(crate) fn font_scale_to_logical_length(font_scale: f32) -> Option<LogicalLen
+     type_map = {
+         AndroidActivity => "android.app.Activity",
+         AndroidRect => "android.graphics.Rect",
++        AndroidView => "android.view.View",
+     },
+     constructors {
+         fn new(activity: AndroidActivity),
+@@ -81,6 +82,22 @@ fn get_view_rect {
+             name = "get_view_rect",
+             sig = () -> AndroidRect,
+         },
++        fn get_window_origin_in_view {
++            name = "get_window_origin_in_view",
++            sig = () -> AndroidRect,
++        },
++        fn claim_accessibility_host {
++            name = "claim_accessibility_host",
++            sig = () -> jboolean,
++        },
++        fn get_input_view {
++            name = "get_input_view",
++            sig = () -> AndroidView,
++        },
++        fn dispatch_hover_event {
++            name = "dispatch_hover_event",
++            sig = (action: jint, x: jfloat, y: jfloat),
++        },
+         fn finish_activity {
+             name = "finish_activity",
+             sig = (),
+@@ -226,6 +243,10 @@ fn get_package_name() -> JString,
+     },
+ }
+ 
++bind_java_type! {
++    AndroidView => "android.view.View",
++}
++
+ bind_java_type! {
+     AndroidRect => "android.graphics.Rect",
+     fields {
+@@ -650,6 +671,55 @@ pub fn set_handle_color(&self, color: Color) -> Result<(), jni::errors::Error> {
+         })
+     }
+ 
++    /// Installs an AccessKit adapter on the view that covers the activity, unless there is one
++    /// already: `accesskit_android` panics on the UI thread when the view has a delegate.
++    #[cfg(feature = "accessibility")]
++    pub fn install_accessibility_adapter(
++        &self,
++        activation_handler: impl accesskit::ActivationHandler + Send + 'static,
++        action_handler: impl accesskit::ActionHandler + Send + 'static,
++    ) -> Result<Option<accesskit_android::InjectingAdapter>, jni::errors::Error> {
++        self.with_jni_env(|env, helper| {
++            if !helper.claim_accessibility_host(env)? {
++                return Ok(None);
++            }
++            let view = helper.get_input_view(env)?;
++            // accesskit_android uses version 0.21 of the jni crate, while this crate uses
++            // version 0.22. Both wrap the same JNI environment and object reference, which
++            // only need to stay valid for this call.
++            let mut env_021 = unsafe { jni_021::JNIEnv::from_raw(env.get_raw().cast()) }
++                .map_err(|_| jni::errors::Error::NullPtr("JNIEnv"))?;
++            let view_021 = unsafe { jni_021::objects::JObject::from_raw(view.as_raw().cast()) };
++            Ok(Some(accesskit_android::InjectingAdapter::new(
++                &mut env_021,
++                &view_021,
++                activation_handler,
++                action_handler,
++            )))
++        })
++    }
++
++    /// The origin of the window relative to the view that hosts the accessibility delegate, in
++    /// physical pixels.
++    #[cfg(feature = "accessibility")]
++    pub fn window_origin_in_view(&self) -> Result<(i32, i32), jni::errors::Error> {
++        self.with_jni_env(|env, helper| {
++            let rect = helper.get_window_origin_in_view(env)?;
++            Ok((rect.left(env)?, rect.top(env)?))
++        })
++    }
++
++    /// Passes a hover event of the native input queue on to the view that hosts the accessibility
++    /// delegate. `action` is a `MotionEvent.ACTION_HOVER_*` value, the position is in window pixels.
++    #[cfg(feature = "accessibility")]
++    pub fn dispatch_hover_event(&self, action: i32, x: f32, y: f32) {
++        if let Err(e) =
++            self.with_jni_env(|env, helper| helper.dispatch_hover_event(env, action, x, y))
++        {
++            i_slint_core::debug_log!("Passing a hover event to accessibility failed: {e:#?}");
++        }
++    }
++
+     pub fn set_light_system_bars(&self, light: bool) -> Result<(), jni::errors::Error> {
+         self.with_jni_env(|env, helper| helper.set_light_system_bars(env, light))
+     }
+@@ -994,6 +1064,10 @@ fn callback_set_insets<'local>(
+                     keyboard_right as _,
+                 ),
+             );
++            // The insets, like the keyboard, can move the view that hosts the accessibility
++            // delegate without resizing the window.
++            #[cfg(feature = "accessibility")]
++            w.accessibility_check_origin();
+         }
+     })
+     .unwrap();
+diff --git a/internal/backends/android-activity/lib.rs b/internal/backends/android-activity/lib.rs
+index 06df1f362..cccb2b6f2 100644
+--- a/internal/backends/android-activity/lib.rs
++++ b/internal/backends/android-activity/lib.rs
+@@ -9,6 +9,8 @@
+ #![cfg_attr(slint_nightly_test, feature(non_exhaustive_omitted_patterns_lint))]
+ #![cfg_attr(slint_nightly_test, warn(non_exhaustive_omitted_patterns))]
+ 
++#[cfg(feature = "accessibility")]
++mod accessibility;
+ mod androidwindowadapter;
+ mod javahelper;
+ mod vsync;
+diff --git a/internal/backends/selector/Cargo.toml b/internal/backends/selector/Cargo.toml
+index aa040b0a4..06ce41820 100644
+--- a/internal/backends/selector/Cargo.toml
++++ b/internal/backends/selector/Cargo.toml
+@@ -85,7 +85,7 @@ renderer-software = [
+ renderer-vello = ["i-slint-backend-winit?/renderer-vello", "i-slint-backend-linuxkms?/renderer-vello"]
+ 
+ rtti = ["i-slint-core/rtti", "i-slint-backend-qt?/rtti"]
+-accessibility = ["i-slint-backend-winit?/accessibility"]
++accessibility = ["i-slint-backend-winit?/accessibility", "i-slint-backend-android-activity?/accessibility"]
+ 
+ raw-window-handle-06 = ["i-slint-core/raw-window-handle-06", "i-slint-backend-winit?/raw-window-handle-06"]
+ 
+-- 
+2.54.0 (Apple Git-157)
+

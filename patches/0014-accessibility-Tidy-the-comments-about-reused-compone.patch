@@ -1,0 +1,43 @@
+From dbd1079fcabca97c738f13d3d5c8c40f027a5cd4 Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Thu, 19 Nov 2026 14:50:36 +0100
+Subject: [PATCH 14/21] accessibility: Tidy the comments about reused component
+ ids
+
+(cherry picked from commit f691c7839a3587ac1977974ad9aa3f8ff645750c)
+---
+ internal/core/accessibility/accesskit_tree.rs | 4 ++--
+ internal/interpreter/tests/accesskit_tree.rs  | 2 --
+ 2 files changed, 2 insertions(+), 4 deletions(-)
+
+diff --git a/internal/core/accessibility/accesskit_tree.rs b/internal/core/accessibility/accesskit_tree.rs
+index 268e05a05..93c502f11 100644
+--- a/internal/core/accessibility/accesskit_tree.rs
++++ b/internal/core/accessibility/accesskit_tree.rs
+@@ -135,8 +135,8 @@ pub fn should_send_focus(&self) -> bool {
+ const NODE_ID_INDEX_MASK: u64 = (1 << NODE_ID_INDEX_BITS) - 1; // 0xFFFF
+ const NODE_ID_COMPONENT_BITS: u32 = 22;
+ const NODE_ID_COMPONENT_MASK: u64 = (1 << NODE_ID_COMPONENT_BITS) - 1; // 0x3FFFFF
+-/// How many freed component ids queue up before the oldest one is handed out again. It bounds
+-/// the memory of the queue and the time before an id comes back.
++/// How many freed component ids queue up before the oldest one is handed out again.
++/// It bounds the memory of the queue and the time before an id comes back.
+ const MIN_FREE_COMPONENT_IDS_TO_REUSE: usize = 100_000;
+ 
+ // NodeIds for the TextRun children of a text input:
+diff --git a/internal/interpreter/tests/accesskit_tree.rs b/internal/interpreter/tests/accesskit_tree.rs
+index f0b884608..23834c81b 100644
+--- a/internal/interpreter/tests/accesskit_tree.rs
++++ b/internal/interpreter/tests/accesskit_tree.rs
+@@ -537,8 +537,6 @@ fn a_destroyed_component_does_not_hand_its_node_ids_to_the_next_one() {
+     f.instance.set_property("show", Value::Bool(true)).unwrap();
+     let second = node_by_label(&f.tree.build_new_tree(), "Shown").0;
+ 
+-    // A screen reader that still holds the first id (its focus, say) must not find the new
+-    // node under it.
+     assert_ne!(first, second);
+ }
+ 
+-- 
+2.54.0 (Apple Git-157)
+

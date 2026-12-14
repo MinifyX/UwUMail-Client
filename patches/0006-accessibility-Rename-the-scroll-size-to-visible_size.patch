@@ -1,0 +1,130 @@
+From 2a02a06772d35bea8ffadfe268968b9a6910a43d Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Fri, 20 Nov 2026 09:56:55 +0100
+Subject: [PATCH 06/21] accessibility: Rename the scroll size to visible_size
+ and document it on Flickable
+
+Name the size of the visible part `visible_size`, because "viewport" already
+means several things in the codebase.
+
+Move the paragraph about scrolling with assistive technologies from the
+accessibility properties to the `Flickable` reference.
+
+(cherry picked from commit 98f11dc7250f59da54edef5bec84665f967f4a3a)
+---
+ docs/astro/src/content/docs/reference/common.mdx |  3 ---
+ internal/compiler/builtin_elements.rs            |  6 ++++++
+ internal/core/accessibility/accesskit_tree.rs    | 14 +++++++-------
+ internal/core/items/flickable.rs                 | 10 +++++-----
+ internal/interpreter/tests/accesskit_tree.rs     |  2 +-
+ 5 files changed, 19 insertions(+), 16 deletions(-)
+
+diff --git a/docs/astro/src/content/docs/reference/common.mdx b/docs/astro/src/content/docs/reference/common.mdx
+index 002c9897b..dcc754c44 100644
+--- a/docs/astro/src/content/docs/reference/common.mdx
++++ b/docs/astro/src/content/docs/reference/common.mdx
+@@ -357,9 +357,6 @@ If no ancestor is a `Flickable`, the call does nothing.
+ Use the following `accessible-` properties to make your items interact well with software like screen readers, braille terminals and other software to make your application accessible.
+ `accessible-role` must be set in order to be able to set any other accessible property or callback.
+ 
+-An element with an `accessible-role` that contains a `Flickable`, such as a `ListView` or a `TextEdit`, can also be scrolled by assistive technologies, without any callback.
+-Give a plain `ScrollView` or `Flickable` an `accessible-role` to make it scrollable this way.
+-
+ ### accessible-role
+ <SlintProperty typeName="enum" enumName="AccessibleRole">
+ The role of the element. This property is mandatory to be able to use any other accessible properties. It should be set to a constant value. (default value: `none` for most elements, but `text` for the Text element)
+diff --git a/internal/compiler/builtin_elements.rs b/internal/compiler/builtin_elements.rs
+index 45878dd01..597af51b8 100644
+--- a/internal/compiler/builtin_elements.rs
++++ b/internal/compiler/builtin_elements.rs
+@@ -1688,6 +1688,12 @@ macro_rules! element {
+         /// Call `scroll-to()` to scroll to a position in the content.
+         /// To bring an element inside the `Flickable` into view, call
+         /// [`ensure-visible()`](/reference/common/#ensure-visiblebehavior-scrollbehavior) on that element instead.
++        ///
++        /// ## Scrolling with Assistive Technologies
++        ///
++        /// An element with an `accessible-role` that contains a `Flickable`, such as a `ListView` or a `TextEdit`,
++        /// can be scrolled by assistive technologies, without any callback.
++        /// Give a plain `ScrollView` or `Flickable` an `accessible-role` to make it scrollable this way.
+         /// \group:gestures
+         @expands_to_parent_geometry @constant_layout_info(1.)
+         Flickable: Flickable
+diff --git a/internal/core/accessibility/accesskit_tree.rs b/internal/core/accessibility/accesskit_tree.rs
+index d3660c99b..bcc8f9809 100644
+--- a/internal/core/accessibility/accesskit_tree.rs
++++ b/internal/core/accessibility/accesskit_tree.rs
+@@ -740,21 +740,21 @@ fn scroll_request(&self, request: &ActionRequest) -> Option<DeferredAccessKitAct
+         let (flickable_item, flickable) = find_exposed_flickable(&item)?;
+         let metrics = flickable.as_pin_ref().scroll_metrics(&flickable_item);
+ 
+-        // A page moves 90% of the viewport, so the next page repeats the last 10%.
++        // A page moves 90% of the visible size, so the next page repeats the last 10%.
+         const PAGE: f32 = 0.9;
+-        // The items are not known here, so one item is approximated by 10% of the viewport.
++        // The items are not known here, so one item is approximated by 10% of the visible size.
+         const ITEM: f32 = 0.1;
+         let fraction = match request.data {
+             Some(accesskit::ActionData::ScrollUnit(accesskit::ScrollUnit::Item)) => ITEM,
+             _ => PAGE,
+         };
+-        let amount = |viewport: crate::Coord| viewport as f32 * fraction;
++        let amount = |visible: crate::Coord| visible as f32 * fraction;
+         let (current_x, current_y) = (metrics.offset.x as f32, metrics.offset.y as f32);
+         let (x, y) = match request.action {
+-            Action::ScrollLeft => (current_x - amount(metrics.viewport.width), current_y),
+-            Action::ScrollRight => (current_x + amount(metrics.viewport.width), current_y),
+-            Action::ScrollUp => (current_x, current_y - amount(metrics.viewport.height)),
+-            Action::ScrollDown => (current_x, current_y + amount(metrics.viewport.height)),
++            Action::ScrollLeft => (current_x - amount(metrics.visible_size.width), current_y),
++            Action::ScrollRight => (current_x + amount(metrics.visible_size.width), current_y),
++            Action::ScrollUp => (current_x, current_y - amount(metrics.visible_size.height)),
++            Action::ScrollDown => (current_x, current_y + amount(metrics.visible_size.height)),
+             Action::SetScrollOffset => {
+                 let Some(accesskit::ActionData::SetScrollOffset(point)) = request.data else {
+                     return None;
+diff --git a/internal/core/items/flickable.rs b/internal/core/items/flickable.rs
+index 7dfdad613..a3e8bb959 100644
+--- a/internal/core/items/flickable.rs
++++ b/internal/core/items/flickable.rs
+@@ -463,11 +463,11 @@ pub(crate) fn reveal_points(
+     /// distance between the top left corners of the content and of the visible part, and the
+     /// largest such distance.
+     pub fn scroll_metrics(self: Pin<&Self>, self_rc: &ItemRc) -> ScrollMetrics {
+-        let viewport = Self::geometry_without_virtual_keyboard(self_rc).size;
+-        let max_x = (self.content_width().get() - viewport.width).max(0 as Coord);
+-        let max_y = (self.content_height().get() - viewport.height).max(0 as Coord);
++        let visible_size = Self::geometry_without_virtual_keyboard(self_rc).size;
++        let max_x = (self.content_width().get() - visible_size.width).max(0 as Coord);
++        let max_y = (self.content_height().get() - visible_size.height).max(0 as Coord);
+         ScrollMetrics {
+-            viewport,
++            visible_size,
+             offset: LogicalPoint::new(
+                 (-self.content_x().get()).max(0 as Coord).min(max_x),
+                 (-self.content_y().get()).max(0 as Coord).min(max_y),
+@@ -499,7 +499,7 @@ pub(crate) fn geometry_without_virtual_keyboard(self_rc: &ItemRc) -> LogicalRect
+ #[derive(Clone, Copy, Debug, PartialEq)]
+ pub struct ScrollMetrics {
+     /// The size of the visible part of the content.
+-    pub viewport: LogicalSize,
++    pub visible_size: LogicalSize,
+     /// The distance between the top left corners of the content and of the visible part.
+     pub offset: LogicalPoint,
+     /// The largest value of `offset`.
+diff --git a/internal/interpreter/tests/accesskit_tree.rs b/internal/interpreter/tests/accesskit_tree.rs
+index 1c5f488bf..258b4b503 100644
+--- a/internal/interpreter/tests/accesskit_tree.rs
++++ b/internal/interpreter/tests/accesskit_tree.rs
+@@ -436,7 +436,7 @@ fn list_view_reports_and_performs_scrolling() {
+     assert_eq!(list.role(), Role::ListBox);
+     assert_eq!(list.scroll_y(), Some(0.));
+     assert_eq!(list.scroll_y_min(), Some(0.));
+-    // 100 rows of 30 logical pixels in a viewport that is the window less the strip and the button
++    // 100 rows of 30 logical pixels in a visible part that is the window less the strip and the button
+     assert_eq!(list.scroll_y_max(), Some(3000. - 230.));
+     assert_eq!(list.scroll_x(), None);
+     assert!(list.supports_action(Action::ScrollDown));
+-- 
+2.54.0 (Apple Git-157)
+

@@ -1,0 +1,286 @@
+From 0ada30830a220bd889fc71f6b3b4a509ec511c6f Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Sun, 15 Nov 2026 18:27:31 +0100
+Subject: [PATCH 11/21] accessibility: Add the accessible-modal property
+
+An overlay such as a sheet or a dialog, built from elements stacked on
+top of the content, covers the content on screen but not for screen
+readers: they can still reach everything behind it. Slint has no way to
+hide elements from assistive technologies without also hiding them on
+screen.
+
+Add `accessible-modal` for the element that covers the rest. While it is
+shown, the elements that it is stacked above are hidden from assistive
+technologies, which is how they are reached in the accessibility tree
+built for AccessKit, and the node of the modal element is marked as
+modal. These are its earlier siblings and the earlier siblings of its
+ancestors, in other words everything painted below it. A modal element
+that isn't visible hides nothing.
+
+== Implementation Notes ==
+An element with a `visible` binding is wrapped by an element of its own,
+so the modal property can sit on an element nested in the later sibling.
+For that reason the check looks at the later siblings that are
+accessible, or at the first accessible elements below the siblings that
+are not.
+
+Every node depends on the modal property of the elements above it
+through its own property tracker, so showing or hiding the modal element
+rebuilds just the nodes behind it.
+
+ChangeLog: Added the `accessible-modal` property, which hides the elements behind an overlay from assistive technologies
+(cherry picked from commit cbd552d7d5823ca021615e54d88a672c9d945e17)
+---
+ .../src/content/docs/reference/common.mdx     | 26 ++++++
+ internal/compiler/typeregister.rs             |  1 +
+ internal/core/accessibility.rs                |  1 +
+ internal/core/accessibility/accesskit_tree.rs | 43 ++++++++-
+ internal/interpreter/tests/accesskit_tree.rs  | 93 +++++++++++++++++++
+ 5 files changed, 163 insertions(+), 1 deletion(-)
+
+diff --git a/docs/astro/src/content/docs/reference/common.mdx b/docs/astro/src/content/docs/reference/common.mdx
+index dcc754c44..f4e2e9136 100644
+--- a/docs/astro/src/content/docs/reference/common.mdx
++++ b/docs/astro/src/content/docs/reference/common.mdx
+@@ -416,6 +416,32 @@ for i in 5: Rectangle {
+ The label for an interactive element. (default value: empty for most elements, or the value of the `text` property for Text elements)
+ </SlintProperty>
+ 
++### accessible-modal
++<SlintProperty typeName="bool" propName="accessible-modal" defaultValue="false">
++Marks the element as a modal surface, such as a sheet or an overlay that covers the rest of the window.
++Assistive technologies can then only reach the modal element and what is on top of it: the elements that
++the modal element is stacked above, that is its earlier siblings and the earlier siblings of its ancestors,
++are hidden from them for as long as it is shown. They stay visible on screen, so this does not replace
++`visible`, and what the modal element covers still responds to input unless you stop it.
++
++```slint
++Window {
++    property <bool> sheet-open;
++
++    Rectangle {
++        accessible-role: button;
++        accessible-label: "Open the sheet";
++    }
++
++    if sheet-open: Rectangle {
++        accessible-role: region;
++        accessible-label: "Sheet";
++        accessible-modal: true;
++    }
++}
++```
++</SlintProperty>
++
+ ### accessible-orientation
+ <SlintProperty typeName="enum" enumName="Orientation">
+ The orientation of the element when it makes sense, such as a `Slider` or a `ScrollBar`. Assistive
+diff --git a/internal/compiler/typeregister.rs b/internal/compiler/typeregister.rs
+index 2d6ab5685..eb0e2b3fc 100644
+--- a/internal/compiler/typeregister.rs
++++ b/internal/compiler/typeregister.rs
+@@ -372,6 +372,7 @@ pub fn reserved_accessibility_properties() -> impl Iterator<Item = (&'static str
+         ("accessible-expanded", Type::Bool),
+         ("accessible-id", Type::String),
+         ("accessible-label", Type::String),
++        ("accessible-modal", Type::Bool),
+         ("accessible-value", Type::String),
+         ("accessible-value-maximum", Type::Float32),
+         ("accessible-value-minimum", Type::Float32),
+diff --git a/internal/core/accessibility.rs b/internal/core/accessibility.rs
+index fb54b1a39..2574057c5 100644
+--- a/internal/core/accessibility.rs
++++ b/internal/core/accessibility.rs
+@@ -34,6 +34,7 @@ pub enum AccessibleStringProperty {
+     ItemSelected,
+     Label,
+     LiveRegion,
++    Modal,
+     Orientation,
+     PlaceholderText,
+     ReadOnly,
+diff --git a/internal/core/accessibility/accesskit_tree.rs b/internal/core/accessibility/accesskit_tree.rs
+index 42f26c96d..94bb4b016 100644
+--- a/internal/core/accessibility/accesskit_tree.rs
++++ b/internal/core/accessibility/accesskit_tree.rs
+@@ -883,10 +883,14 @@ fn build_node_without_children(
+             node.set_disabled();
+         }
+ 
+-        if !item.is_visible() || self.is_blocked_by_popup(item) {
++        if !item.is_visible() || is_behind_modal(item) || self.is_blocked_by_popup(item) {
+             node.set_hidden();
+         }
+ 
++        if is_modal(item) {
++            node.set_modal();
++        }
++
+         if item.borrow().as_ref().clips_children() {
+             node.set_clips_children();
+         }
+@@ -1087,6 +1091,43 @@ fn notify(self: Pin<&Self>) {
+     }
+ }
+ 
++/// Whether `item` is shown and has `accessible-modal` set.
++fn is_modal(item: &ItemRc) -> bool {
++    item.is_visible()
++        && item
++            .accessible_string_property(AccessibleStringProperty::Modal)
++            .is_some_and(|x| x == "true")
++}
++
++/// Whether `item` is a modal accessible item, or only wraps some, as an element with a `visible`
++/// binding does.
++fn is_or_wraps_modal(item: &ItemRc) -> bool {
++    if item.is_accessible() {
++        is_modal(item)
++    } else {
++        crate::accessibility::accessible_descendents(item).any(|x| is_modal(&x))
++    }
++}
++
++/// Whether a modal item is stacked on top of `item`: a later sibling of `item`, or of one of its
++/// ancestors. The modal item covers `item`, so assistive technologies shouldn't reach it.
++fn is_behind_modal(item: &ItemRc) -> bool {
++    let mut current = item.clone();
++    loop {
++        let mut sibling = current.next_sibling();
++        while let Some(candidate) = sibling {
++            if is_or_wraps_modal(&candidate) {
++                return true;
++            }
++            sibling = candidate.next_sibling();
++        }
++        match current.parent_item(ParentItemTraversalMode::StopAtPopups) {
++            Some(parent) => current = parent,
++            None => return false,
++        }
++    }
++}
++
+ struct CachedNode {
+     id: NodeId,
+     children: Vec<NodeId>,
+diff --git a/internal/interpreter/tests/accesskit_tree.rs b/internal/interpreter/tests/accesskit_tree.rs
+index e80738075..0faf960aa 100644
+--- a/internal/interpreter/tests/accesskit_tree.rs
++++ b/internal/interpreter/tests/accesskit_tree.rs
+@@ -114,6 +114,7 @@ fn new() -> Self {
+ 
+     fn with_source(source: &str) -> Self {
+         i_slint_backend_testing::init_no_event_loop();
++        let result = spin_on::spin_on(
+         let result = spin_on::spin_on(
+             Compiler::default().build_from_source(source.into(), Default::default()),
+         );
+@@ -180,6 +181,7 @@ fn new_tree_describes_the_item_tree() {
+ }
+ 
+ const POPUP_SOURCE: &str = r#"
++const MODAL_SOURCE: &str = r#"
+ export component TestCase inherits Window {
+     width: 400px;
+     height: 300px;
+@@ -311,6 +313,97 @@ fn a_popup_that_does_not_close_itself_blocks_input_too() {
+     // Input to the rest of the window is blocked here too.
+     let hidden = hidden_labels(&f.tree.build_new_tree());
+     assert_eq!(hidden, ["Background", "Beside", "Opener"], "{hidden:?}");
++    in-out property <bool> sheet-open: false;
++    in-out property <bool> sheet-shown: true;
++
++    // Painted first, so below everything that follows
++    VerticalLayout {
++        Rectangle {
++            accessible-role: button;
++            accessible-label: "Background";
++        }
++    }
++
++    Rectangle {
++        accessible-role: button;
++        accessible-label: "Also behind";
++    }
++
++    Rectangle {
++        accessible-role: region;
++        accessible-label: "Sheet";
++        accessible-modal: root.sheet-open;
++        visible: root.sheet-shown;
++
++        Rectangle {
++            accessible-role: button;
++            accessible-label: "In the sheet";
++        }
++    }
++
++    Rectangle {
++        accessible-role: button;
++        accessible-label: "In front";
++    }
++}
++"#;
++
++fn is_hidden(f: &mut Fixture, label: &str) -> bool {
++    let update = f.tree.build_new_tree();
++    node_by_label(&update, label).1.is_hidden()
++}
++
++#[test]
++fn a_modal_item_hides_what_is_behind_it() {
++    let mut f = Fixture::with_source(MODAL_SOURCE);
++    // Nothing is hidden while the sheet is closed
++    let update = f.tree.build_new_tree();
++    for label in ["Background", "Also behind", "Sheet", "In the sheet", "In front"] {
++        assert!(!node_by_label(&update, label).1.is_hidden(), "{label} is hidden");
++    }
++    assert!(!node_by_label(&update, "Sheet").1.is_modal());
++
++    f.instance.set_property("sheet-open", Value::Bool(true)).unwrap();
++    let update = f.tree.build_new_tree();
++    assert!(node_by_label(&update, "Sheet").1.is_modal());
++    // The content below the sheet is out of reach, also in a layout, and so is nothing else
++    for label in ["Background", "Also behind"] {
++        assert!(node_by_label(&update, label).1.is_hidden(), "{label} is not hidden");
++    }
++    for label in ["Sheet", "In the sheet", "In front"] {
++        assert!(!node_by_label(&update, label).1.is_hidden(), "{label} is hidden");
++    }
++
++    f.instance.set_property("sheet-open", Value::Bool(false)).unwrap();
++    assert!(!is_hidden(&mut f, "Background"));
++}
++
++#[test]
++fn a_changing_modal_item_updates_the_nodes_behind_it() {
++    let mut f = Fixture::with_source(MODAL_SOURCE);
++    let first = f.tree.build_new_tree();
++    let (background, _) = node_by_label(&first, "Background");
++    let (front, _) = node_by_label(&first, "In front");
++
++    f.instance.set_property("sheet-open", Value::Bool(true)).unwrap();
++    let update = f.tree.rebuild_dirty_nodes();
++    let hidden =
++        |id: NodeId| update.nodes.iter().find(|(i, _)| *i == id).map(|(_, n)| n.is_hidden());
++    assert_eq!(hidden(background), Some(true), "the background is rebuilt as hidden");
++    assert_eq!(hidden(front), None, "what is in front is not rebuilt");
++
++    f.instance.set_property("sheet-open", Value::Bool(false)).unwrap();
++    let update = f.tree.rebuild_dirty_nodes();
++    let node = update.nodes.iter().find(|(i, _)| *i == background).unwrap();
++    assert!(!node.1.is_hidden(), "the background is back");
++}
++
++#[test]
++fn an_invisible_modal_item_hides_nothing() {
++    let mut f = Fixture::with_source(MODAL_SOURCE);
++    f.instance.set_property("sheet-open", Value::Bool(true)).unwrap();
++    f.instance.set_property("sheet-shown", Value::Bool(false)).unwrap();
++    assert!(!is_hidden(&mut f, "Background"));
+ }
+ 
+ #[test]
+-- 
+2.54.0 (Apple Git-157)
+

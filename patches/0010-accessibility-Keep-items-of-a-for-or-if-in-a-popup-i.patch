@@ -1,0 +1,127 @@
+From a9adb6d7376820e533460d6000ce8383e173440c Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Thu, 19 Nov 2026 14:32:27 +0100
+Subject: [PATCH 10/21] accessibility: Keep items of a for or if in a popup in
+ reach while it is open
+
+(cherry picked from commit 90d51682cf24388e0007c86d337650443e1727d0)
+---
+ internal/core/accessibility/accesskit_tree.rs | 18 +++++--
+ internal/interpreter/tests/accesskit_tree.rs  | 54 +++++++++++++++++--
+ 2 files changed, 66 insertions(+), 6 deletions(-)
+
+diff --git a/internal/core/accessibility/accesskit_tree.rs b/internal/core/accessibility/accesskit_tree.rs
+index 4662afac0..42f26c96d 100644
+--- a/internal/core/accessibility/accesskit_tree.rs
++++ b/internal/core/accessibility/accesskit_tree.rs
+@@ -781,8 +781,20 @@ fn scroll_request(&self, request: &ActionRequest) -> Option<DeferredAccessKitAct
+     /// away from it as well. The popups themselves, and what they open from, stay in reach.
+     fn is_blocked_by_popup(&self, item: &ItemRc) -> bool {
+         let Some(modal) = &self.modal_popups else { return false };
+-        !modal.trees.iter().any(|tree| vtable::VRc::ptr_eq(tree, item.item_tree()))
+-            && !modal.ancestors.contains(item)
++        if modal.ancestors.contains(item) {
++            return false;
++        }
++        // Items of a `for` or `if` in a popup are in a repeated tree, so look through the parents.
++        let mut current = item.clone();
++        loop {
++            if modal.trees.iter().any(|tree| vtable::VRc::ptr_eq(tree, current.item_tree())) {
++                return false;
++            }
++            match current.parent_item(ParentItemTraversalMode::StopAtPopups) {
++                Some(parent) => current = parent,
++                None => return true,
++            }
++        }
+     }
+ 
+     fn build_node_without_children(
+@@ -1078,7 +1090,7 @@ fn notify(self: Pin<&Self>) {
+ struct CachedNode {
+     id: NodeId,
+     children: Vec<NodeId>,
+-    /// Where the window of the item is, which is not the origin for the items of a popup.
++    /// The origin of the popup the item is in, or zero for an item of the main window.
+     window_position: LogicalPoint,
+     tracker: Pin<Box<PropertyTracker>>,
+ }
+diff --git a/internal/interpreter/tests/accesskit_tree.rs b/internal/interpreter/tests/accesskit_tree.rs
+index bc927a356..e80738075 100644
+--- a/internal/interpreter/tests/accesskit_tree.rs
++++ b/internal/interpreter/tests/accesskit_tree.rs
+@@ -245,8 +245,8 @@ fn an_open_popup_hides_the_rest_of_the_window() {
+ 
+     f.instance.invoke("open-popup", &[]).unwrap();
+     let update = f.tree.build_new_tree();
+-    // What is not in reach of the popup is hidden, and so is the rest of the window: the popup
+-    // blocks input to it. The button that opened the popup is what the popup is a child of.
++    // The popup blocks input to the rest of the window, so that is hidden.
++    // The button that opened the popup is what the popup is a child of.
+     let hidden = hidden_labels(&update);
+     assert_eq!(hidden, ["Background", "Beside"], "{hidden:?}");
+     assert!(!node_by_label(&update, "In the popup").1.is_hidden());
+@@ -256,11 +256,59 @@ fn an_open_popup_hides_the_rest_of_the_window() {
+     assert!(hidden_labels(&f.tree.build_new_tree()).is_empty());
+ }
+ 
++const REPEATED_POPUP_SOURCE: &str = r#"
++export component TestCase inherits Window {
++    width: 400px;
++    height: 300px;
++
++    in property <[string]> items: ["First", "Second"];
++    in property <bool> show-extra: true;
++    public function open-popup() { popup.show(); }
++
++    Rectangle {
++        accessible-role: button;
++        accessible-label: "Background";
++    }
++
++    opener := Rectangle {
++        accessible-role: button;
++        accessible-label: "Opener";
++        height: 20px;
++
++        popup := PopupWindow {
++            y: 30px;
++            width: 100px;
++            height: 80px;
++            for item in root.items: Rectangle {
++                accessible-role: button;
++                accessible-label: item;
++            }
++            if root.show-extra: Rectangle {
++                accessible-role: button;
++                accessible-label: "Extra";
++            }
++        }
++    }
++}
++"#;
++
++#[test]
++fn items_repeated_in_a_popup_are_not_hidden() {
++    let mut f = Fixture::with_source(REPEATED_POPUP_SOURCE);
++    f.instance.invoke("open-popup", &[]).unwrap();
++    let update = f.tree.build_new_tree();
++    let hidden = hidden_labels(&update);
++    assert_eq!(hidden, ["Background"], "{hidden:?}");
++    for label in ["First", "Second", "Extra"] {
++        assert!(!node_by_label(&update, label).1.is_hidden(), "{label}");
++    }
++}
++
+ #[test]
+ fn a_popup_that_does_not_close_itself_blocks_input_too() {
+     let mut f = Fixture::with_source(POPUP_SOURCE);
+     f.instance.invoke("open-quiet-popup", &[]).unwrap();
+-    // Input to the rest of the window is blocked here too
++    // Input to the rest of the window is blocked here too.
+     let hidden = hidden_labels(&f.tree.build_new_tree());
+     assert_eq!(hidden, ["Background", "Beside", "Opener"], "{hidden:?}");
+ }
+-- 
+2.54.0 (Apple Git-157)
+

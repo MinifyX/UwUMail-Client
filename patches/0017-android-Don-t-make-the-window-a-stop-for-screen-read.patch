@@ -1,0 +1,75 @@
+From 41647433631de8b1508ce7a109fb81d9b0d02a7d Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Sun, 15 Nov 2026 17:53:07 +0100
+Subject: [PATCH 17/21] android: Don't make the window a stop for screen
+ readers
+
+The node of the window carries the title of the window as its label.
+TalkBack takes a labelled node for a stop to focus. When a touch hits
+no element, or the element it focused is gone, it lands on the node of
+the window, speaks the title and draws the frame of its focus around the
+whole window.
+
+Android names the window after the activity already. Leave the label
+off the node of the window, so it is not a stop.
+
+(cherry picked from commit dc460ba4bee6902f6afdf307c179c1f8db3d3b61)
+---
+ .../android-activity/accessibility.rs         | 20 ++++++++++++++++---
+ 1 file changed, 17 insertions(+), 3 deletions(-)
+
+diff --git a/internal/backends/android-activity/accessibility.rs b/internal/backends/android-activity/accessibility.rs
+index f942c52ff..ea9eb9de7 100644
+--- a/internal/backends/android-activity/accessibility.rs
++++ b/internal/backends/android-activity/accessibility.rs
+@@ -11,7 +11,7 @@
+ 
+ use crate::androidwindowadapter::AndroidWindowAdapter;
+ use crate::javahelper::JavaHelper;
+-use accesskit::{ActionHandler, ActionRequest, ActivationHandler, TreeUpdate};
++use accesskit::{ActionHandler, ActionRequest, ActivationHandler, Role, TreeUpdate};
+ use accesskit_android::InjectingAdapter;
+ use i_slint_core::accessibility::accesskit_tree::{AccessKitHost, AccessKitTree};
+ use i_slint_core::api::invoke_from_event_loop;
+@@ -75,7 +75,7 @@ pub(crate) fn new(
+     fn send_tree(&mut self, origin_in_view: (i32, i32)) {
+         self.origin_in_view = origin_in_view;
+         self.tree.set_physical_offset(origin_in_view.0 as f64, origin_in_view.1 as f64);
+-        self.adapter.update_if_active(|| self.tree.build_new_tree());
++        self.adapter.update_if_active(|| without_window_label(self.tree.build_new_tree()));
+         self.initial_tree_sent = true;
+     }
+ 
+@@ -137,7 +137,7 @@ fn rebuild_dirty_nodes(&mut self) {
+         if !self.is_live() || self.pending_update || !self.tree.has_dirty_nodes() {
+             return;
+         }
+-        self.adapter.update_if_active(|| self.tree.rebuild_dirty_nodes());
++        self.adapter.update_if_active(|| without_window_label(self.tree.rebuild_dirty_nodes()));
+     }
+ 
+     fn update_focus(&mut self) {
+@@ -153,6 +153,20 @@ fn run_later(&self, callback: impl FnOnce(&mut Accessibility) + 'static) {
+     }
+ }
+ 
++/// Takes the label off the node of the window.
++///
++/// Android names the window after the activity. With a label of its own, the node of the window
++/// is a stop for screen readers, which land on it when a touch hits no element and then frame the
++/// whole window.
++fn without_window_label(mut update: TreeUpdate) -> TreeUpdate {
++    for (_, node) in &mut update.nodes {
++        if node.role() == Role::Window {
++            node.clear_label();
++        }
++    }
++    update
++}
++
+ fn run_with_accessibility_later(
+     window_adapter_weak: Weak<AndroidWindowAdapter>,
+     callback: impl FnOnce(&mut Accessibility) + 'static,
+-- 
+2.54.0 (Apple Git-157)
+

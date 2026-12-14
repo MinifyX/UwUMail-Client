@@ -1,0 +1,242 @@
+From 0fbecc4e3cffcc427c66c5a55082c78988abd3e2 Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Thu, 19 Nov 2026 09:26:46 +0100
+Subject: [PATCH 02/21] accessibility: Share the AccessKit update rules between
+ backends
+
+The winit backend decided on its own when to send the whole tree again, the dirty nodes and a focus change. Put these rules in AccessKitUpdateState next to AccessKitTree, so another backend does not repeat them.
+
+winit only sends when the platform has the tree, which it never did otherwise either, as the update is a no-op for an inactive adapter.
+
+(cherry picked from commit b2c889374b0278ab5daf635d399eff9f800300c3)
+---
+ internal/backends/winit/accesskit.rs          |  34 ++----
+ internal/core/accessibility/accesskit_tree.rs | 111 ++++++++++++++++++
+ 2 files changed, 122 insertions(+), 23 deletions(-)
+
+diff --git a/internal/backends/winit/accesskit.rs b/internal/backends/winit/accesskit.rs
+index eaa0d4ecf..5c7ef386d 100644
+--- a/internal/backends/winit/accesskit.rs
++++ b/internal/backends/winit/accesskit.rs
+@@ -5,7 +5,7 @@
+ 
+ use accesskit::ActionRequest;
+ use i_slint_core::accessibility::accesskit_tree::{
+-    AccessKitHost, AccessKitTree, DeferredAccessKitAction,
++    AccessKitHost, AccessKitTree, AccessKitUpdateState, DeferredAccessKitAction,
+ };
+ use i_slint_core::item_tree::ItemTreeRef;
+ 
+@@ -30,8 +30,7 @@ pub struct AccessKitAdapter {
+     inner: accesskit_winit::Adapter,
+     window_adapter_weak: Weak<WinitWindowAdapter>,
+     tree: AccessKitTree,
+-    pending_update: bool,
+-    initial_tree_sent: bool,
++    update_state: AccessKitUpdateState,
+ }
+ 
+ impl AccessKitAdapter {
+@@ -52,8 +51,7 @@ pub fn new(
+                 window_adapter_weak.clone(),
+                 Rc::new(WinitAccessKitHost { window_adapter_weak }),
+             ),
+-            pending_update: false,
+-            initial_tree_sent: false,
++            update_state: Default::default(),
+         }
+     }
+ 
+@@ -76,12 +74,12 @@ pub fn process_accesskit_event(
+         match window_event {
+             accesskit_winit::WindowEvent::InitialTreeRequested => {
+                 self.inner.update_if_active(|| self.tree.build_new_tree());
+-                self.initial_tree_sent = true;
++                self.update_state.set_initial_tree_sent();
+                 None
+             }
+             accesskit_winit::WindowEvent::ActionRequested(r) => self.handle_request(r),
+             accesskit_winit::WindowEvent::AccessibilityDeactivated => {
+-                self.initial_tree_sent = false;
++                self.update_state.set_deactivated();
+                 self.tree.clear_text_state();
+                 None
+             }
+@@ -89,14 +87,7 @@ pub fn process_accesskit_event(
+     }
+ 
+     pub fn handle_focus_item_change(&mut self) {
+-        // Ignore focus changes until an initial tree was sent, to avoid sending `tree: None`.
+-        if !self.initial_tree_sent {
+-            return;
+-        }
+-        // Don't send a tree update now with an empty tree/node list when we know that the structure
+-        // if the tree has changed. It might be that the focus node is not known yet to AccessKit.
+-        // The pending update will take care of setting the focus node.
+-        if self.pending_update {
++        if !self.update_state.should_send_focus() {
+             return;
+         }
+         self.inner.update_if_active(|| self.tree.focus_update())
+@@ -107,16 +98,16 @@ fn handle_request(&self, request: ActionRequest) -> Option<DeferredAccessKitActi
+     }
+ 
+     pub fn reload_tree(&mut self) {
+-        if self.pending_update {
++        if !self.update_state.should_schedule_reload() {
+             return;
+         }
+-        self.pending_update = true;
+ 
+         self.invoke_later(|self_cell, _| {
+             let mut self_ = self_cell.borrow_mut();
+             let self_ = &mut *self_;
+-            self_.pending_update = false;
+-            self_.inner.update_if_active(|| self_.tree.build_new_tree())
++            if self_.update_state.reload_started() {
++                self_.inner.update_if_active(|| self_.tree.build_new_tree())
++            }
+         });
+     }
+ 
+@@ -126,10 +117,7 @@ pub fn unregister_item_tree(&mut self, component: ItemTreeRef) {
+     }
+ 
+     fn rebuild_tree_of_dirty_nodes(&mut self) {
+-        // Don't end a tree update now with an empty tree/node list when we know that the structure
+-        // if the tree has changed. It might be that the focus node is not known yet to AccessKit.
+-        // The pending update will take care rebuilding the entire tree anyway.
+-        if self.pending_update || !self.tree.has_dirty_nodes() {
++        if !self.update_state.should_send_dirty_nodes(&self.tree) {
+             return;
+         }
+ 
+diff --git a/internal/core/accessibility/accesskit_tree.rs b/internal/core/accessibility/accesskit_tree.rs
+index 1bdc58baf..6ff025cb9 100644
+--- a/internal/core/accessibility/accesskit_tree.rs
++++ b/internal/core/accessibility/accesskit_tree.rs
+@@ -60,6 +60,76 @@ pub trait AccessKitHost {
+     fn focus_dirty(&self);
+ }
+ 
++/// What a backend has sent to its platform adapter, and the rules for when a further update is
++/// worth sending.
++///
++/// A backend keeps one next to its [`AccessKitTree`] and asks it before every update.
++pub struct AccessKitUpdateState {
++    initial_tree_sent: bool,
++    pending_update: bool,
++    enabled: bool,
++}
++
++impl Default for AccessKitUpdateState {
++    fn default() -> Self {
++        Self { initial_tree_sent: false, pending_update: false, enabled: true }
++    }
++}
++
++impl AccessKitUpdateState {
++    /// The platform asked for the tree and the whole tree was sent.
++    pub fn set_initial_tree_sent(&mut self) {
++        self.initial_tree_sent = true;
++    }
++
++    /// The platform does not use the tree anymore.
++    pub fn set_deactivated(&mut self) {
++        self.initial_tree_sent = false;
++    }
++
++    /// Whether updates are wanted. Backends whose platform can switch the accessibility services
++    /// on and off without dropping the adapter turn this off; nothing is sent while it is.
++    pub fn set_enabled(&mut self, enabled: bool) {
++        self.enabled = enabled;
++    }
++
++    /// The platform has the tree and listens to updates.
++    pub fn is_live(&self) -> bool {
++        self.initial_tree_sent && self.enabled
++    }
++
++    /// Whether the whole tree should be sent again, because its structure changed. Returns `false`
++    /// when that is not needed or already scheduled. When it returns `true`, the backend schedules
++    /// the reload and calls [`Self::reload_started`] when it runs.
++    pub fn should_schedule_reload(&mut self) -> bool {
++        if self.pending_update || !self.initial_tree_sent {
++            return false;
++        }
++        self.pending_update = true;
++        true
++    }
++
++    /// The scheduled reload runs now. Returns whether the tree should be sent.
++    pub fn reload_started(&mut self) -> bool {
++        self.pending_update = false;
++        self.enabled
++    }
++
++    /// Whether the nodes that were marked dirty should be sent. A pending reload sends everything
++    /// anyway, and the focus node might not be known to the platform yet when the structure
++    /// changed.
++    pub fn should_send_dirty_nodes(&self, tree: &AccessKitTree) -> bool {
++        self.is_live() && !self.pending_update && tree.has_dirty_nodes()
++    }
++
++    /// Whether a focus change should be sent. Sending one before the initial tree would send a
++    /// `tree: None`, and for the reason of [`Self::should_send_dirty_nodes`] it waits for a pending
++    /// reload.
++    pub fn should_send_focus(&self) -> bool {
++        self.is_live() && !self.pending_update
++    }
++}
++
+ const NODE_ID_INDEX_BITS: u32 = 16;
+ const NODE_ID_INDEX_MASK: u64 = (1 << NODE_ID_INDEX_BITS) - 1; // 0xFFFF
+ const NODE_ID_COMPONENT_BITS: u32 = 22;
+@@ -938,3 +1008,44 @@ struct AccessiblePopup {
+     parent_node: NodeId,
+     component: ItemTreeRc,
+ }
++
++#[cfg(test)]
++mod update_state_tests {
++    use super::AccessKitUpdateState;
++
++    #[test]
++    fn nothing_is_sent_before_the_initial_tree() {
++        let mut state = AccessKitUpdateState::default();
++        assert!(!state.should_send_focus());
++        assert!(!state.should_schedule_reload());
++        state.set_initial_tree_sent();
++        assert!(state.should_send_focus());
++        state.set_deactivated();
++        assert!(!state.should_send_focus());
++    }
++
++    #[test]
++    fn a_reload_is_scheduled_once_and_blocks_focus_updates() {
++        let mut state = AccessKitUpdateState::default();
++        state.set_initial_tree_sent();
++        assert!(state.should_schedule_reload());
++        assert!(!state.should_schedule_reload());
++        assert!(!state.should_send_focus());
++        assert!(state.reload_started());
++        assert!(state.should_send_focus());
++        assert!(state.should_schedule_reload());
++    }
++
++    #[test]
++    fn nothing_is_sent_while_disabled() {
++        let mut state = AccessKitUpdateState::default();
++        state.set_initial_tree_sent();
++        state.set_enabled(false);
++        assert!(!state.is_live());
++        assert!(!state.should_send_focus());
++        assert!(state.should_schedule_reload());
++        assert!(!state.reload_started());
++        state.set_enabled(true);
++        assert!(state.should_send_focus());
++    }
++}
+-- 
+2.54.0 (Apple Git-157)
+

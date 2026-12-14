@@ -1,0 +1,411 @@
+From e42c9f39b9a28aceb8c06fdea7e1e34586c13787 Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Thu, 19 Nov 2026 14:45:47 +0100
+Subject: [PATCH 12/21] accessibility: Compute the nodes behind a modal item
+ top-down
+
+(cherry picked from commit feaf4ba6707de759d2318284cade4765f85668a7)
+---
+ .../src/content/docs/reference/common.mdx     |  10 +-
+ internal/core/accessibility/accesskit_tree.rs | 176 ++++++++++++------
+ internal/interpreter/tests/accesskit_tree.rs  |  68 ++++++-
+ 3 files changed, 182 insertions(+), 72 deletions(-)
+
+diff --git a/docs/astro/src/content/docs/reference/common.mdx b/docs/astro/src/content/docs/reference/common.mdx
+index f4e2e9136..31648a576 100644
+--- a/docs/astro/src/content/docs/reference/common.mdx
++++ b/docs/astro/src/content/docs/reference/common.mdx
+@@ -419,10 +419,12 @@ The label for an interactive element. (default value: empty for most elements, o
+ ### accessible-modal
+ <SlintProperty typeName="bool" propName="accessible-modal" defaultValue="false">
+ Marks the element as a modal surface, such as a sheet or an overlay that covers the rest of the window.
+-Assistive technologies can then only reach the modal element and what is on top of it: the elements that
+-the modal element is stacked above, that is its earlier siblings and the earlier siblings of its ancestors,
+-are hidden from them for as long as it is shown. They stay visible on screen, so this does not replace
+-`visible`, and what the modal element covers still responds to input unless you stop it.
++Assistive technologies can then only reach the modal element and what is on top of it.
++The elements that the modal element is stacked above are hidden from them for as long as it is shown.
++These are its earlier siblings and the earlier siblings of its ancestors.
++They stay visible on screen, so this does not replace `visible`.
++What the modal element covers still responds to input unless you stop it.
++This only works with the AccessKit-based backends, not with the Qt backend.
+ 
+ ```slint
+ Window {
+diff --git a/internal/core/accessibility/accesskit_tree.rs b/internal/core/accessibility/accesskit_tree.rs
+index 94bb4b016..c40ce6007 100644
+--- a/internal/core/accessibility/accesskit_tree.rs
++++ b/internal/core/accessibility/accesskit_tree.rs
+@@ -23,7 +23,7 @@
+ use alloc::vec::Vec;
+ use core::pin::Pin;
+ use core::ptr::NonNull;
+-use std::collections::HashMap;
++use std::collections::{HashMap, HashSet};
+ 
+ use accesskit::{
+     Action, ActionRequest, Live, Node, NodeId, Orientation, Role, Toggled, TreeId, TreeInfo,
+@@ -195,6 +195,10 @@ pub struct AccessKitTree {
+     all_nodes: Vec<CachedNode>,
+     root_node_id: NodeId,
+     global_property_tracker: Pin<Rc<AccessibilityPropertyTracker>>,
++    /// Tracks the properties that decide which nodes are behind a modal item.
++    modal_tracker: Pin<Rc<AccessibilityPropertyTracker>>,
++    /// The nodes that a modal item covers.
++    behind_modal: HashSet<NodeId>,
+     focused_node_tracker: Pin<Box<PropertyTracker<false, DelegateFocusPropertyTracker>>>,
+     /// Emission state, keyed by the inner `TextInput`'s `ItemRc`. Its per-entry property tracker
+     /// stays empty on purpose: the state has to outlive the edits it describes, so that NodeIds
+@@ -214,6 +218,10 @@ pub fn new(window_adapter_weak: Weak<dyn WindowAdapter>, host: Rc<dyn AccessKitH
+             global_property_tracker: Rc::pin(PropertyTracker::new_with_dirty_handler(
+                 AccessibilityPropertyDirtyHandler { host: host.clone() },
+             )),
++            modal_tracker: Rc::pin(PropertyTracker::new_with_dirty_handler(
++                AccessibilityPropertyDirtyHandler { host: host.clone() },
++            )),
++            behind_modal: Default::default(),
+             focused_node_tracker: Box::pin(PropertyTracker::new_with_dirty_handler(
+                 DelegateFocusPropertyTracker { host: host.clone() },
+             )),
+@@ -334,7 +342,9 @@ pub fn focus_update(&mut self) -> TreeUpdate {
+     /// This is `false` when a notification arrives after a tree structure change emptied the
+     /// tree: the pending [`Self::build_new_tree`] sends everything anyway.
+     pub fn has_dirty_nodes(&self) -> bool {
+-        (self.global_property_tracker.is_dirty() || self.focused_node_tracker.is_dirty())
++        (self.global_property_tracker.is_dirty()
++            || self.modal_tracker.is_dirty()
++            || self.focused_node_tracker.is_dirty())
+             && !self.all_nodes.is_empty()
+     }
+ 
+@@ -348,45 +358,54 @@ pub fn rebuild_dirty_nodes(&mut self) -> TreeUpdate {
+         };
+         let window = window_adapter.window();
+ 
++        let modal_changed = if self.modal_tracker.is_dirty() {
++            self.update_behind_modal(window)
++        } else {
++            HashSet::new()
++        };
++
+         let tracker = self.global_property_tracker.clone();
+         tracker.as_ref().evaluate_as_dependency_root(|| {
+             let nodes_vec: Vec<(NodeId, Node)> = self
+                 .all_nodes
+                 .iter()
+                 .flat_map(|cached_node| {
+-                    cached_node
+-                        .tracker
+-                        .as_ref()
+-                        .evaluate_if_dirty(|| {
+-                            let scale_factor = ScaleFactor::new(window.scale_factor());
+-                            let Some(item) = self.item_rc_for_node_id(cached_node.id) else {
+-                                return Vec::new();
+-                            };
+-
+-                            let mut node = self.build_node_without_children(
+-                                &item,
+-                                scale_factor,
+-                                cached_node.window_position,
+-                            );
+-                            node.set_children(cached_node.children.clone());
+-
+-                            let mut emitted: Vec<(NodeId, Node)> = Vec::new();
+-                            self.try_emit_text_input_accessibility(
+-                                &item,
+-                                &mut node,
+-                                cached_node.id,
+-                                scale_factor,
+-                                cached_node.window_position,
+-                                &mut emitted,
+-                                &window_adapter,
+-                            );
+-
+-                            let mut out = Vec::with_capacity(1 + emitted.len());
+-                            out.push((cached_node.id, node));
+-                            out.extend(emitted);
+-                            out
+-                        })
+-                        .unwrap_or_default()
++                    let build = || {
++                        let scale_factor = ScaleFactor::new(window.scale_factor());
++                        let Some(item) = self.item_rc_for_node_id(cached_node.id) else {
++                            return Vec::new();
++                        };
++
++                        let mut node = self.build_node_without_children(
++                            &item,
++                            scale_factor,
++                            cached_node.window_position,
++                            self.behind_modal.contains(&cached_node.id),
++                        );
++                        node.set_children(cached_node.children.clone());
++
++                        let mut emitted: Vec<(NodeId, Node)> = Vec::new();
++                        self.try_emit_text_input_accessibility(
++                            &item,
++                            &mut node,
++                            cached_node.id,
++                            scale_factor,
++                            cached_node.window_position,
++                            &mut emitted,
++                            &window_adapter,
++                        );
++
++                        let mut out = Vec::with_capacity(1 + emitted.len());
++                        out.push((cached_node.id, node));
++                        out.extend(emitted);
++                        out
++                    };
++                    let tracker = cached_node.tracker.as_ref();
++                    if modal_changed.contains(&cached_node.id) {
++                        tracker.evaluate(build)
++                    } else {
++                        tracker.evaluate_if_dirty(build).unwrap_or_default()
++                    }
+                 })
+                 .collect();
+ 
+@@ -551,8 +570,14 @@ fn build_node_for_item_recursively(
+         // going dirty rebuilds the node.
+         let (node, text_run_nodes) = {
+             let mut text_run_nodes: Vec<(NodeId, Node)> = Vec::new();
++            let behind_modal = self.behind_modal.contains(&id);
+             let node = tracker.as_ref().evaluate(|| {
+-                let mut n = self.build_node_without_children(&item, scale_factor, window_position);
++                let mut n = self.build_node_without_children(
++                    &item,
++                    scale_factor,
++                    window_position,
++                    behind_modal,
++                );
+                 n.set_children(descendant_children.clone());
+                 self.try_emit_text_input_accessibility(
+                     &item,
+@@ -679,6 +704,7 @@ pub fn build_new_tree(&mut self) -> TreeUpdate {
+             .collect::<Vec<_>>();
+ 
+         self.modal_popups = modal_popups(window_inner, &root_item);
++        self.update_behind_modal(window);
+ 
+         self.all_nodes.clear();
+         let mut nodes = Vec::new();
+@@ -797,11 +823,62 @@ fn is_blocked_by_popup(&self, item: &ItemRc) -> bool {
+         }
+     }
+ 
++    /// Finds the nodes that a modal item covers, and returns the ones that changed since the last
++    /// call. A modal item is stacked on top of the later siblings of its earlier siblings and
++    /// their descendants, so the state is passed down from the parent while visiting the children.
++    fn update_behind_modal(&mut self, window: &Window) -> HashSet<NodeId> {
++        let window_inner = WindowInner::from_pub(window);
++        let Some(component) = window_inner.try_component() else {
++            return core::mem::take(&mut self.behind_modal);
++        };
++        let roots = core::iter::once(ItemRc::new_root(component))
++            .chain(
++                window_inner
++                    .active_popups()
++                    .iter()
++                    .filter(|popup| matches!(popup.location, PopupWindowLocation::ChildWindow(_)))
++                    .map(|popup| ItemRc::new_root(popup.component.clone())),
++            )
++            .collect::<Vec<_>>();
++
++        let tracker = self.modal_tracker.clone();
++        let behind_modal = tracker.as_ref().evaluate_as_dependency_root(|| {
++            let mut behind_modal = HashSet::new();
++            for root in &roots {
++                self.collect_behind_modal(root, false, &mut behind_modal);
++            }
++            behind_modal
++        });
++        let changed = behind_modal.symmetric_difference(&self.behind_modal).copied().collect();
++        self.behind_modal = behind_modal;
++        changed
++    }
++
++    fn collect_behind_modal(&mut self, item: &ItemRc, behind: bool, out: &mut HashSet<NodeId>) {
++        let mut children = Vec::new();
++        let mut child = item.first_child();
++        while let Some(c) = child {
++            child = c.next_sibling();
++            children.push(c);
++        }
++        // Later siblings are painted on top.
++        let mut modal_above = false;
++        for child in children.iter().rev() {
++            let child_behind = behind || modal_above;
++            if child_behind && child.is_accessible() {
++                out.insert(self.encode_item_node_id(child));
++            }
++            self.collect_behind_modal(child, child_behind, out);
++            modal_above = modal_above || is_or_wraps_modal(child);
++        }
++    }
++
+     fn build_node_without_children(
+         &self,
+         item: &ItemRc,
+         scale_factor: ScaleFactor,
+         window_position: LogicalPoint,
++        behind_modal: bool,
+     ) -> Node {
+         let is_checkable = item
+             .accessible_string_property(AccessibleStringProperty::Checkable)
+@@ -883,7 +960,7 @@ fn build_node_without_children(
+             node.set_disabled();
+         }
+ 
+-        if !item.is_visible() || is_behind_modal(item) || self.is_blocked_by_popup(item) {
++        if !item.is_visible() || behind_modal || self.is_blocked_by_popup(item) {
+             node.set_hidden();
+         }
+ 
+@@ -1093,10 +1170,8 @@ fn notify(self: Pin<&Self>) {
+ 
+ /// Whether `item` is shown and has `accessible-modal` set.
+ fn is_modal(item: &ItemRc) -> bool {
+-    item.is_visible()
+-        && item
+-            .accessible_string_property(AccessibleStringProperty::Modal)
+-            .is_some_and(|x| x == "true")
++    item.accessible_string_property(AccessibleStringProperty::Modal).is_some_and(|x| x == "true")
++        && item.is_visible()
+ }
+ 
+ /// Whether `item` is a modal accessible item, or only wraps some, as an element with a `visible`
+@@ -1109,25 +1184,6 @@ fn is_or_wraps_modal(item: &ItemRc) -> bool {
+     }
+ }
+ 
+-/// Whether a modal item is stacked on top of `item`: a later sibling of `item`, or of one of its
+-/// ancestors. The modal item covers `item`, so assistive technologies shouldn't reach it.
+-fn is_behind_modal(item: &ItemRc) -> bool {
+-    let mut current = item.clone();
+-    loop {
+-        let mut sibling = current.next_sibling();
+-        while let Some(candidate) = sibling {
+-            if is_or_wraps_modal(&candidate) {
+-                return true;
+-            }
+-            sibling = candidate.next_sibling();
+-        }
+-        match current.parent_item(ParentItemTraversalMode::StopAtPopups) {
+-            Some(parent) => current = parent,
+-            None => return false,
+-        }
+-    }
+-}
+-
+ struct CachedNode {
+     id: NodeId,
+     children: Vec<NodeId>,
+diff --git a/internal/interpreter/tests/accesskit_tree.rs b/internal/interpreter/tests/accesskit_tree.rs
+index 0faf960aa..5300e25ea 100644
+--- a/internal/interpreter/tests/accesskit_tree.rs
++++ b/internal/interpreter/tests/accesskit_tree.rs
+@@ -348,9 +348,8 @@ fn a_popup_that_does_not_close_itself_blocks_input_too() {
+ }
+ "#;
+ 
+-fn is_hidden(f: &mut Fixture, label: &str) -> bool {
+-    let update = f.tree.build_new_tree();
+-    node_by_label(&update, label).1.is_hidden()
++fn is_hidden(update: &TreeUpdate, label: &str) -> bool {
++    node_by_label(update, label).1.is_hidden()
+ }
+ 
+ #[test]
+@@ -359,7 +358,7 @@ fn a_modal_item_hides_what_is_behind_it() {
+     // Nothing is hidden while the sheet is closed
+     let update = f.tree.build_new_tree();
+     for label in ["Background", "Also behind", "Sheet", "In the sheet", "In front"] {
+-        assert!(!node_by_label(&update, label).1.is_hidden(), "{label} is hidden");
++        assert!(!is_hidden(&update, label), "{label} is hidden");
+     }
+     assert!(!node_by_label(&update, "Sheet").1.is_modal());
+ 
+@@ -368,14 +367,67 @@ fn a_modal_item_hides_what_is_behind_it() {
+     assert!(node_by_label(&update, "Sheet").1.is_modal());
+     // The content below the sheet is out of reach, also in a layout, and so is nothing else
+     for label in ["Background", "Also behind"] {
+-        assert!(node_by_label(&update, label).1.is_hidden(), "{label} is not hidden");
++        assert!(is_hidden(&update, label), "{label} is not hidden");
+     }
+     for label in ["Sheet", "In the sheet", "In front"] {
+-        assert!(!node_by_label(&update, label).1.is_hidden(), "{label} is hidden");
++        assert!(!is_hidden(&update, label), "{label} is hidden");
+     }
+ 
+     f.instance.set_property("sheet-open", Value::Bool(false)).unwrap();
+-    assert!(!is_hidden(&mut f, "Background"));
++    assert!(!is_hidden(&f.tree.build_new_tree(), "Background"));
++}
++
++const CONDITIONAL_MODAL_SOURCE: &str = r#"
++export component TestCase inherits Window {
++    width: 400px;
++    height: 300px;
++
++    in-out property <bool> cond: false;
++
++    VerticalLayout {
++        Rectangle {
++            accessible-role: button;
++            accessible-label: "Background";
++        }
++    }
++
++    Rectangle {
++        accessible-role: region;
++        accessible-label: "Container";
++        Rectangle {
++            accessible-role: button;
++            accessible-label: "In the container";
++        }
++    }
++
++    if root.cond: Rectangle {
++        accessible-role: region;
++        accessible-label: "Sheet";
++        accessible-modal: true;
++    }
++
++    Rectangle {
++        accessible-role: button;
++        accessible-label: "In front";
++    }
++}
++"#;
++
++#[test]
++fn a_modal_item_from_an_if_hides_what_is_behind_it() {
++    let mut f = Fixture::with_source(CONDITIONAL_MODAL_SOURCE);
++    assert!(!is_hidden(&f.tree.build_new_tree(), "Background"));
++
++    f.instance.set_property("cond", Value::Bool(true)).unwrap();
++    let update = f.tree.build_new_tree();
++    assert!(is_hidden(&update, "Background"));
++    assert!(is_hidden(&update, "Container"));
++    assert!(is_hidden(&update, "In the container"));
++    assert!(node_by_label(&update, "Sheet").1.is_modal());
++    assert!(!is_hidden(&update, "In front"));
++
++    f.instance.set_property("cond", Value::Bool(false)).unwrap();
++    assert!(!is_hidden(&f.tree.build_new_tree(), "Background"));
+ }
+ 
+ #[test]
+@@ -403,7 +455,7 @@ fn an_invisible_modal_item_hides_nothing() {
+     let mut f = Fixture::with_source(MODAL_SOURCE);
+     f.instance.set_property("sheet-open", Value::Bool(true)).unwrap();
+     f.instance.set_property("sheet-shown", Value::Bool(false)).unwrap();
+-    assert!(!is_hidden(&mut f, "Background"));
++    assert!(!is_hidden(&f.tree.build_new_tree(), "Background"));
+ }
+ 
+ #[test]
+-- 
+2.54.0 (Apple Git-157)
+

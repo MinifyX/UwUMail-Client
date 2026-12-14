@@ -1,0 +1,14 @@
+// Copyright © SixtyFPS GmbH <info@slint.dev>
+// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
+
+component Foo inherits Rectangle {}
+component Bar inherits Rectangle {}
+
+export { Foo }
+//       > <error{Duplicated export 'Foo'}
+export { Foo }
+//       > <error{Duplicated export 'Foo'}
+export { Bar }
+//       > <error{Duplicated export 'Bar'}
+export { Foo as Bar }
+//              > <error{Duplicated export 'Bar'}

@@ -1,0 +1,133 @@
+From 8430dc893e28608204ced14cfa399f48683bc439 Mon Sep 17 00:00:00 2001
+From: fidderr <r.fidder@hotmail.com>
+Date: Sun, 15 Nov 2026 19:37:40 +0100
+Subject: [PATCH 13/21] accessibility: Do not reuse freed component ids at once
+
+A screen reader that holds the id of a node of a destroyed component (its focus, say) found a new component's node under the same id, so focus jumped to an arbitrary element after a screen change. Freed ids now queue up and the oldest is reused only after 100000 others.
+
+(cherry picked from commit 80308baaebfa8aa94790e58d6b1a67a5517a4b29)
+---
+ internal/core/accessibility/accesskit_tree.rs | 25 +++++++++----
+ internal/interpreter/tests/accesskit_tree.rs  | 37 +++++++++++++++++++
+ 2 files changed, 55 insertions(+), 7 deletions(-)
+
+diff --git a/internal/core/accessibility/accesskit_tree.rs b/internal/core/accessibility/accesskit_tree.rs
+index c40ce6007..268e05a05 100644
+--- a/internal/core/accessibility/accesskit_tree.rs
++++ b/internal/core/accessibility/accesskit_tree.rs
+@@ -18,6 +18,7 @@
+ //! `WindowAdapterInternal::handle_focus_change`).
+ 
+ use alloc::boxed::Box;
++use alloc::collections::VecDeque;
+ use alloc::rc::{Rc, Weak};
+ use alloc::string::ToString;
+ use alloc::vec::Vec;
+@@ -134,6 +135,9 @@ pub fn should_send_focus(&self) -> bool {
+ const NODE_ID_INDEX_MASK: u64 = (1 << NODE_ID_INDEX_BITS) - 1; // 0xFFFF
+ const NODE_ID_COMPONENT_BITS: u32 = 22;
+ const NODE_ID_COMPONENT_MASK: u64 = (1 << NODE_ID_COMPONENT_BITS) - 1; // 0x3FFFFF
++/// How many freed component ids queue up before the oldest one is handed out again. It bounds
++/// the memory of the queue and the time before an id comes back.
++const MIN_FREE_COMPONENT_IDS_TO_REUSE: usize = 100_000;
+ 
+ // NodeIds for the TextRun children of a text input:
+ //
+@@ -189,7 +193,7 @@ pub struct AccessKitTree {
+     window_adapter_weak: Weak<dyn WindowAdapter>,
+     host: Rc<dyn AccessKitHost>,
+     next_component_id: u32,
+-    free_component_ids: Vec<u32>,
++    free_component_ids: VecDeque<u32>,
+     components_by_id: HashMap<u32, ItemTreeWeak>,
+     component_ids: HashMap<NonNull<u8>, u32>,
+     all_nodes: Vec<CachedNode>,
+@@ -470,17 +474,24 @@ fn find_node_id_by_item_rc(&mut self, mut item: ItemRc) -> NodeId {
+     }
+ 
+     fn alloc_component_id(&mut self) -> u32 {
+-        self.free_component_ids.pop().unwrap_or_else(|| {
+-            let id = self.next_component_id;
+-            self.next_component_id += 1;
+-            id
+-        })
++        // A screen reader can still hold the id of a node of a destroyed component (its focus,
++        // say). Handing that id to a new component at once would put the focus on an unrelated
++        // node, so freed ids are reused oldest first and only once enough of them are queued.
++        let exhausted = u64::from(self.next_component_id) > NODE_ID_COMPONENT_MASK;
++        if (self.free_component_ids.len() >= MIN_FREE_COMPONENT_IDS_TO_REUSE || exhausted)
++            && let Some(id) = self.free_component_ids.pop_front()
++        {
++            return id;
++        }
++        let id = self.next_component_id;
++        self.next_component_id += 1;
++        id
+     }
+ 
+     fn forget_component(&mut self, component_ptr: NonNull<u8>) {
+         if let Some(component_id) = self.component_ids.remove(&component_ptr) {
+             self.components_by_id.remove(&component_id);
+-            self.free_component_ids.push(component_id);
++            self.free_component_ids.push_back(component_id);
+         }
+         self.text_state.component_destroyed_at(component_ptr);
+     }
+diff --git a/internal/interpreter/tests/accesskit_tree.rs b/internal/interpreter/tests/accesskit_tree.rs
+index 5300e25ea..f0b884608 100644
+--- a/internal/interpreter/tests/accesskit_tree.rs
++++ b/internal/interpreter/tests/accesskit_tree.rs
+@@ -115,6 +115,7 @@ fn new() -> Self {
+     fn with_source(source: &str) -> Self {
+         i_slint_backend_testing::init_no_event_loop();
+         let result = spin_on::spin_on(
++        let result = spin_on::spin_on(
+         let result = spin_on::spin_on(
+             Compiler::default().build_from_source(source.into(), Default::default()),
+         );
+@@ -505,6 +506,42 @@ fn node_ids_survive_a_rebuild() {
+     assert_eq!(first.tree.as_ref().unwrap().root, second.tree.as_ref().unwrap().root);
+ }
+ 
++const REPEATED_SOURCE: &str = r#"
++export component TestCase inherits Window {
++    width: 400px;
++    height: 300px;
++    in-out property <bool> show: true;
++
++    VerticalLayout {
++        if root.show: Rectangle {
++            height: 40px;
++            accessible-role: button;
++            accessible-label: "Shown";
++        }
++        Rectangle {
++            height: 40px;
++            accessible-role: button;
++            accessible-label: "Always";
++        }
++    }
++}
++"#;
++
++#[test]
++fn a_destroyed_component_does_not_hand_its_node_ids_to_the_next_one() {
++    let mut f = Fixture::with_source(REPEATED_SOURCE);
++    let first = node_by_label(&f.tree.build_new_tree(), "Shown").0;
++
++    f.instance.set_property("show", Value::Bool(false)).unwrap();
++    f.tree.build_new_tree();
++    f.instance.set_property("show", Value::Bool(true)).unwrap();
++    let second = node_by_label(&f.tree.build_new_tree(), "Shown").0;
++
++    // A screen reader that still holds the first id (its focus, say) must not find the new
++    // node under it.
++    assert_ne!(first, second);
++}
++
+ #[test]
+ fn changed_property_rebuilds_only_its_node() {
+     let mut f = Fixture::new();
+-- 
+2.54.0 (Apple Git-157)
+
