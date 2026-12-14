@@ -26,6 +26,7 @@ pub mod jmap_news;
 pub mod jmap_prm;
 pub mod jmap_profile;
 pub mod jmap_push;
+pub mod jmap_receipts;
 pub mod jmap_scheduled;
 pub mod jmap_settings;
 pub mod jmap_shipments;

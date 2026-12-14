@@ -96,6 +96,8 @@ pub struct Shipment {
     /// The parcels the person put into this one, oldest first. `None` where the server can't
     /// merge (before UwUMail-Server 0.40.0, or kept on this device).
     pub merged: Option<Vec<MergedShipment>>,
+    /// Its payments, invoices and refunds in short (UwUMail servers with receipts).
+    pub receipts: Vec<crate::jmap_receipts::ShipmentReceipt>,
 }
 
 /// A parcel merged into another (`Shipment/set` `mergeIds`); its events are the other's now.
@@ -525,6 +527,7 @@ mod tests {
             carrier: Some(Carrier::Dhl),
             numbers: numbers.iter().map(|n| n.to_string()).collect(),
             tracking_url: None,
+            shop_tracking_url: None,
             status,
             expected: None,
             merchant: Some("Shop".into()),

@@ -1079,6 +1079,8 @@ export type BackendEvent =
   | { type: "shipments:changed"; notices?: ShipmentNotice[] }
   /** News sources, collections or items changed on the server. */
   | { type: "news:changed" }
+  /** Receipts changed: a payment mail arrived, or they were edited here or elsewhere. */
+  | { type: "receipts:changed" }
   /** Approvals AI assistants wait for changed; `notices` already rang where the shell rings. */
   | { type: "approvals:changed"; accountId: string; notices?: McpApprovalNotice[] }
   | ({ type: "update:ready" } & UpdateInfo);
@@ -2153,6 +2155,107 @@ export interface Shipment {
   refreshable?: boolean;
   /** The parcels put into this one, oldest first; null or missing where its server can't merge. */
   merged?: MergedShipment[] | null;
+  /** Its payments, invoices and refunds in short (UwUMail servers with receipts). */
+  receipts?: ShipmentReceipt[];
+}
+
+/** A receipt as a parcel lists it (`Shipment.receipts`). */
+export interface ShipmentReceipt {
+  id: string;
+  kind: ReceiptKind;
+  amount: number;
+  currency: string;
+  method: string | null;
+  /** It has a PDF document. */
+  invoice: boolean;
+}
+
+// Receipts („Belege“, UwUMail Server's `urn:uwumail:jmap:receipts`, its docs/jmap-receipts.md).
+
+export type ReceiptKind = "payment" | "invoice" | "refund";
+
+/** A PDF of a receipt's mails, kept with the receipt even when the mail is deleted. */
+export interface ReceiptDocument {
+  /** This device's message id while the mail is here. */
+  emailId: string | null;
+  blobId: string;
+  name: string;
+  type: string;
+  size: number;
+}
+
+export interface Receipt {
+  accountId: string;
+  id: string;
+  kind: ReceiptKind;
+  /** Minor units (cents), negative for a refund. */
+  amount: number;
+  /** ISO 4217. */
+  currency: string;
+  payee: string;
+  payeeAddress: string | null;
+  provider: string | null;
+  method: string | null;
+  transactionId: string | null;
+  orderRef: string | null;
+  invoiceRef: string | null;
+  /** `YYYY-MM-DD`. */
+  date: string;
+  business: boolean;
+  merchantRemembered: boolean;
+  shipmentId: string | null;
+  /** Its mails stored here (this device's message ids), oldest first. */
+  emailIds: string[];
+  documents: ReceiptDocument[];
+  /** Set while a deleted business receipt waits in the trash. */
+  trashedAt: string | null;
+  purgeAfter: string | null;
+  created: string;
+  updated: string;
+}
+
+/** The receipts of a filter; `complete` is false when a list stopped early or a mailbox couldn't answer. */
+export interface ReceiptList {
+  receipts: Receipt[];
+  complete: boolean;
+}
+
+export type ReceiptExportFormat = "csv" | "zip";
+
+/** A mailbox whose server keeps receipts, and how. */
+export interface ReceiptAccount {
+  accountId: string;
+  /** Days a deleted business receipt stays in the trash. */
+  graceDays: number;
+  retentionYears: number;
+  exportFormats: ReceiptExportFormat[];
+}
+
+/** `Receipt/query` conditions; `after` inclusive, `before` exclusive (`YYYY-MM-DD`); `emailId` is this device's. */
+export interface ReceiptFilter {
+  after?: string;
+  before?: string;
+  business?: boolean;
+  kind?: ReceiptKind;
+  text?: string;
+  emailId?: string;
+  shipmentId?: string;
+  trashed?: boolean;
+}
+
+export interface ReceiptPatch {
+  business?: boolean;
+  merchantRemembered?: boolean;
+  /** Back from the trash. */
+  restore?: true;
+}
+
+export interface ReceiptExportInput {
+  after: string;
+  before: string;
+  /** Only business receipts; false exports all. */
+  business: boolean;
+  format: ReceiptExportFormat;
 }
 
 /** A parcel merged into another; its events are the other's now. */

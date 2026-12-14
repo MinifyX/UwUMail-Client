@@ -42,6 +42,9 @@ pub const SHIPMENTS: &str = "urn:uwumail:jmap:shipments";
 /// A UwUMail server that reads feeds for the login's own account (`NewsSource/*`, `NewsItem/*`,
 /// UwUMail-Server docs/news.md).
 pub const NEWS: &str = "urn:uwumail:jmap:news";
+/// A UwUMail server that reads payments, invoices and refunds from the mail of the login's own
+/// account (`Receipt/*`, UwUMail-Server docs/jmap-receipts.md).
+pub const RECEIPTS: &str = "urn:uwumail:jmap:receipts";
 /// A UwUMail server that keeps notes, relationships and plans per contact for the login's own
 /// account (`ContactEntry/*`, private `uwu*` card properties; UwUMail-Server docs/plans/prm.md).
 pub const PRM: &str = "urn:uwumail:jmap:prm";
@@ -184,6 +187,9 @@ pub struct Session {
     /// The carriers the server asks itself for the own account's parcels (`lookupCarriers` of
     /// `SHIPMENTS`); empty while the lookup is off or on older servers.
     pub lookup_carriers: Vec<String>,
+    /// The server keeps the receipts of the own account (`RECEIPTS` in its
+    /// `accountCapabilities`); they come and go with the parcel switch.
+    pub receipts: Option<crate::jmap_receipts::ReceiptsSession>,
     /// The server reads feeds for the own account (`NEWS` in its `accountCapabilities`, only
     /// while the admin has News on).
     pub news: bool,
@@ -416,6 +422,14 @@ impl Session {
             .filter_map(|carrier| carrier.as_str().filter(|c| c.len() <= 40).map(String::from))
             .take(20)
             .collect();
+        let receipts = (capabilities.contains_key(RECEIPTS)
+            && document
+                .get("accounts")
+                .and_then(|accounts| accounts.get(&account_id))
+                .and_then(|account| account.get("accountCapabilities"))
+                .and_then(Value::as_object)
+                .is_some_and(|own| own.contains_key(RECEIPTS)))
+        .then(|| crate::jmap_receipts::ReceiptsSession::parse(&own_capability(RECEIPTS).unwrap_or_default()));
         let principals = own_capability(PRINCIPALS);
         let own_principal_id = principals
             .as_ref()
@@ -470,6 +484,7 @@ impl Session {
             shipments,
             shipments_offered,
             lookup_carriers,
+            receipts,
             news,
             prm,
             prm_calendars,
@@ -526,6 +541,7 @@ impl Session {
             shipments: false,
             shipments_offered: false,
             lookup_carriers: Vec::new(),
+            receipts: None,
             news: false,
             prm: false,
             prm_calendars: false,
@@ -849,6 +865,9 @@ impl Client {
         }
         if self.session.news {
             using.push(NEWS);
+        }
+        if self.session.receipts.is_some() {
+            using.push(RECEIPTS);
         }
         if self.session.prm {
             using.push(PRM);

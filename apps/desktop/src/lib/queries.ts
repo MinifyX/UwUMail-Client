@@ -70,6 +70,10 @@ export const queryKeys = {
   hiddenShipments: ["shipments", "hidden"] as const,
   /** Per mailbox whether it has parcels; under "shipments", so a change of those refreshes it too. */
   shipmentAccounts: ["shipments", "accounts"] as const,
+  /** Mailboxes with receipts; under "shipments", as they come and go with the parcel switch. */
+  receiptAccounts: ["shipments", "receiptAccounts"] as const,
+  /** Every receipt list and the card above a mail, so one invalidation reloads them all. */
+  receipts: ["receipts"] as const,
   /** Per mailbox whether its DMARC/TLS reports go to the report overview. */
   reportAccounts: ["reports", "accounts"] as const,
   /** The sender groups with their unread counts. */
@@ -704,6 +708,7 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.serverAccountFeatures });
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
           void client.invalidateQueries({ queryKey: queryKeys.shipmentAccounts });
+          void client.invalidateQueries({ queryKey: queryKeys.receiptAccounts });
           void client.invalidateQueries({ queryKey: [...queryKeys.news, "accounts"] });
           void client.invalidateQueries({ queryKey: ["reports"] });
           void client.invalidateQueries({ queryKey: queryKeys.mcpApprovals });
@@ -728,6 +733,11 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.calendarEvents });
           break;
         case "shipments:changed":
+          void client.invalidateQueries({ queryKey: queryKeys.shipments });
+          break;
+        case "receipts:changed":
+          void client.invalidateQueries({ queryKey: queryKeys.receipts });
+          // The parcels list their receipts in short.
           void client.invalidateQueries({ queryKey: queryKeys.shipments });
           break;
         case "news:changed":
