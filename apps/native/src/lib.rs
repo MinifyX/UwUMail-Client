@@ -42,6 +42,8 @@ pub mod gallery;
 pub mod invitation;
 pub mod look;
 pub mod mail;
+/// Ordnen in der Seitenleiste: Ordner, Labels, Absendergruppen, maskierte Adressen.
+mod organize;
 pub mod reader;
 
 use std::cell::RefCell;
@@ -163,6 +165,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let toast = Rc::new(slint::Timer::default());
     let ctx = Ctx { ui: ui.as_weak(), app: app.clone(), body: body.clone(), toast: toast.clone() };
     wire(&ui, &ctx);
+    organize::attach(&ui, &ctx);
 
     body.on_link({
         let ctx = ctx.clone();

@@ -22,6 +22,8 @@ tempfile.workspace = true
 # The engine's runtime (src/engine.rs).
 tokio.workspace = true
 uwumail-core.workspace = true
+# The assistant's labels come as JSON (src/organize.rs).
+serde_json.workspace = true
 
 # The mail body: the system web view as a child window over the reader pane. `image` writes the
 # gallery's screenshots (PNG only).
@@ -64,5 +66,4 @@ slint-build = "1.19"
 # The Stalwart test (tests/integration/stalwart.rs) looks at the server itself.
 [dev-dependencies]
 reqwest.workspace = true
-serde_json.workspace = true
 uuid.workspace = true
