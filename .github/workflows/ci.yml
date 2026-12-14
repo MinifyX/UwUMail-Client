@@ -92,6 +92,27 @@ jobs:
           UWUMAIL_TEST_MAILSERVER: 127.0.0.1
           UWUMAIL_TEST_JMAP: http://127.0.0.1:8080
 
+  # The native app's macOS part (src/macos.rs: menus, Dock, notifications, Apple events) only
+  # compiles on a Mac; the Linux job above can't see it. Clippy for the DMG and the App Store build,
+  # and the tests that only run there. In parallel with the others.
+  native-macos:
+    name: Native app (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          prefix-key: v2-rust
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo clippy -p uwumail-native --all-targets --locked -- -D warnings
+      - run: cargo clippy -p uwumail-native --no-default-features --features store --locked -- -D warnings
+      - run: cargo test -p uwumail-native --lib --locked -- notifications updates
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest
