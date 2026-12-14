@@ -17,7 +17,7 @@ export component ToolRow inherits Rectangle {
     property <bool> keyboard;
 
     min-height: subtitle != "" ? 56px : 44px;
-    border-radius: Type.radius-row;
+    border-radius: Metrics.radius-row;
     background: selected ? Tokens.accent-tint : touch.has-hover ? Tokens.accent-tint.with-alpha(0.5) : transparent;
     animate background { duration: Motion.fast; }
     forward-focus: scope;
@@ -88,7 +88,7 @@ export component ToolRow inherits Rectangle {
     }
     FocusRing {
         shown: scope.has-focus && keyboard;
-        radius: Type.radius-row;
+        radius: Metrics.radius-row;
     }
 }
 
