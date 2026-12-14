@@ -1,0 +1,466 @@
+// UwUMail, native: News (Tauri: features/news). The views and sources on the left, the
+// articles of the chosen one in the middle, the article on the right; below the desktop one
+// pane at a time. Sources are added and removed here, the retention and OPML import/export sit
+// in the page's settings. Rust (news.rs) fills `NewsData` from uwumail-core.
+//
+// Keys: in the article list the arrows move and Enter opens; in the reader `s` stars, `m`
+// toggles read, Escape goes back on narrow windows.
+
+import { Tokens, Type, Icons, Icon, Spinner, Button, ButtonKind, ButtonSize, IconButton, ListView, ListRow, TextField, MenuEntry, Select, Dialog, DialogSize, EmptyState, FocusRing } from "components/index.slint";
+import { SectionIcons, SectionFrame, SectionBar, Hint, HintTone } from "sections.slint";
+
+export struct NewsViewRow {
+    label: string,
+    count: int,
+    // A heading ("Quellen", a folder) instead of a view.
+    heading: bool,
+    // A source whose fetch fails.
+    failing: bool,
+}
+
+export struct NewsItemRow {
+    title: string,
+    source: string,
+    when: string,
+    summary: string,
+    unread: bool,
+    starred: bool,
+    // The source's, as the mail list's avatars.
+    initials: string,
+    color: int,
+}
+
+export struct NewsArticle {
+    shown: bool,
+    title: string,
+    meta: string,
+    text: string,
+    link: string,
+    starred: bool,
+    read: bool,
+    // The server can fetch the whole article; `full` while it is shown.
+    has-full-text: bool,
+    full: bool,
+    note: string,
+}
+
+export global NewsData {
+    in property <bool> available;
+    in property <bool> loading;
+    in property <string> error;
+    in property <[MenuEntry]> accounts;
+    in-out property <int> account;
+    in property <[NewsViewRow]> views;
+    // The same as options of the narrow window's picker.
+    in property <[MenuEntry]> view-options;
+    in-out property <int> view;
+    in property <string> view-name;
+    // The chosen view is a source (it can be removed).
+    in property <bool> view-is-source;
+    in property <[NewsItemRow]> items;
+    in-out property <int> item: -1;
+    in property <string> empty-title;
+    in property <string> empty-body;
+    in property <NewsArticle> article;
+
+    // The open dialog: 0 none, 1 add a source, 2 remove the source, 3 settings.
+    in-out property <int> dialog;
+    in-out property <string> field-url;
+    in-out property <string> field-folder;
+    in property <string> url-error;
+    in property <string> remove-title;
+    in property <[MenuEntry]> retention-options;
+    in-out property <int> retention;
+    in-out property <string> opml-path;
+    in property <string> settings-note;
+
+    callback set-account(int);
+    callback pick-view(int);
+    callback open-item(int);
+    callback back();
+    callback reload();
+    callback toggle-star();
+    callback toggle-read();
+    callback toggle-full();
+    callback open-browser();
+    callback mark-all-read();
+    callback add-source();
+    callback remove-source();
+    callback settings();
+    callback set-retention(int);
+    callback export-opml();
+    callback import-opml();
+    callback confirm();
+    callback close-dialog();
+}
+
+component Views inherits Rectangle {
+    list := ListView {
+        label: "Quellen";
+        count: NewsData.views.length;
+        row-height: 36px;
+        current: NewsData.view;
+        skip(i) => { return NewsData.views[i].heading; }
+        current-changed(i) => { NewsData.pick-view(i); }
+        for row[i] in NewsData.views: ListRow {
+            index: i;
+            height: 36px;
+            ring: list.keyboard-focus;
+            selected: i == NewsData.view;
+            heading: row.heading;
+            title: row.label;
+            count: row.count;
+            icon: row.failing ? Icons.warning : SectionIcons.feed;
+            spoken: row.failing ? "\{row.label}, Abruf schlägt fehl" : row.count > 0 ? "\{row.label}, \{row.count} ungelesen" : row.label;
+            clicked => {
+                list.clicked-row(i);
+                NewsData.pick-view(i);
+            }
+        }
+    }
+}
+
+component Items inherits Rectangle {
+    list := ListView {
+        label: "Artikel: \{NewsData.view-name}";
+        count: NewsData.items.length;
+        row-height: 76px;
+        current: NewsData.item;
+        activated(i) => { NewsData.open-item(i); }
+        for row[i] in NewsData.items: ListRow {
+            index: i;
+            height: 76px;
+            ring: list.keyboard-focus;
+            selected: i == NewsData.item;
+            title: row.title;
+            subtitle: row.source;
+            detail: row.summary;
+            meta: row.when;
+            unread: row.unread;
+            flagged: row.starred;
+            initials: row.initials;
+            avatar-color: row.color;
+            spoken: "\{row.unread ? "Ungelesen, " : ""}\{row.starred ? "gemerkt, " : ""}\{row.title}, \{row.source}, \{row.when}";
+            clicked => {
+                list.clicked-row(i);
+                NewsData.open-item(i);
+            }
+        }
+    }
+    public function focus-list() {
+        list.focus();
+    }
+}
+
+component Reader inherits Rectangle {
+    in property <bool> show-back;
+    in property <image> nyu;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Artikel";
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (!NewsData.article.shown) {
+                return reject;
+            }
+            if (event.text == "s") {
+                NewsData.toggle-star();
+                return accept;
+            }
+            if (event.text == "m") {
+                NewsData.toggle-read();
+                return accept;
+            }
+            if (event.text == Key.Escape && show-back) {
+                NewsData.back();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    if !NewsData.article.shown: EmptyState {
+        nyu: nyu;
+        title: "Wähl links einen Artikel aus";
+        compact: true;
+    }
+    if NewsData.article.shown: VerticalLayout {
+        HorizontalLayout {
+            height: 52px;
+            padding: Tokens.space-2;
+            spacing: Tokens.space-1;
+            if show-back: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.back;
+                label: "Zurück";
+                clicked => { NewsData.back(); }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: SectionIcons.star;
+                label: NewsData.article.starred ? "Nicht mehr merken" : "Merken";
+                toggle: true;
+                pressed: NewsData.article.starred;
+                ink: NewsData.article.starred ? Tokens.accent-ink : Tokens.muted;
+                clicked => { NewsData.toggle-star(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: NewsData.article.read ? Icons.mail : Icons.read;
+                label: NewsData.article.read ? "Als ungelesen markieren" : "Als gelesen markieren";
+                clicked => { NewsData.toggle-read(); }
+            }
+            if NewsData.article.link != "": IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: SectionIcons.external;
+                label: "Im Browser öffnen";
+                clicked => { NewsData.open-browser(); }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Tokens.hairline;
+        }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: body.preferred-height;
+            body := VerticalLayout {
+                padding: Tokens.space-5;
+                spacing: Tokens.space-3;
+                alignment: start;
+                Text {
+                    text: NewsData.article.title;
+                    wrap: word-wrap;
+                    font-size: Type.title;
+                    font-weight: 800;
+                    color: Tokens.ink;
+                    accessible-role: AccessibleRole.text;
+                }
+                Text {
+                    text: NewsData.article.meta;
+                    wrap: word-wrap;
+                    font-size: Type.meta;
+                    color: Tokens.muted;
+                }
+                if NewsData.article.has-full-text: HorizontalLayout {
+                    alignment: start;
+                    Button {
+                        text: NewsData.article.full ? "Feed-Text zeigen" : "Ganzen Artikel zeigen";
+                        size: ButtonSize.small;
+                        clicked => { NewsData.toggle-full(); }
+                    }
+                }
+                if NewsData.article.note != "": Hint {
+                    text: NewsData.article.note;
+                }
+                Text {
+                    text: NewsData.article.text;
+                    wrap: word-wrap;
+                    font-size: Type.reading;
+                    color: Tokens.ink;
+                    accessible-role: AccessibleRole.text;
+                }
+            }
+        }
+    }
+}
+
+component NewsDialog inherits Dialog {
+    in property <int> kind;
+    title: kind == 1 ? "Quelle hinzufügen" : kind == 2 ? NewsData.remove-title : "News-Einstellungen";
+    size: DialogSize.small;
+    primary: kind == 1 ? "Abonnieren" : kind == 2 ? "Quelle entfernen" : "";
+    secondary: kind == 3 ? "Schließen" : "Abbrechen";
+    danger: kind == 2;
+    accepted => { NewsData.confirm(); }
+    cancelled => { NewsData.close-dialog(); }
+
+    if kind == 1: TextField {
+        label: "Adresse";
+        hint: "Ein Feed, eine Website oder nur der Name der Seite.";
+        input-type: InputType.text;
+        text <=> NewsData.field-url;
+        error: NewsData.url-error;
+    }
+    if kind == 1: TextField {
+        label: "Ordner (optional)";
+        hint: "Quellen mit gleichem Ordner stehen zusammen.";
+        text <=> NewsData.field-folder;
+    }
+    if kind == 2: Text {
+        text: "Ihre Artikel verschwinden mit, auch gemerkte.";
+        wrap: word-wrap;
+        font-size: Type.reading;
+        color: Tokens.muted;
+    }
+    if kind == 3: Select {
+        label: "Artikel behalten";
+        options: NewsData.retention-options;
+        current <=> NewsData.retention;
+        selected(i) => { NewsData.set-retention(i); }
+    }
+    if kind == 3: Text {
+        text: "Gemerkte bleiben immer.";
+        font-size: Type.caption;
+        color: Tokens.muted;
+    }
+    if kind == 3: HorizontalLayout {
+        alignment: start;
+        Button {
+            text: "OPML exportieren";
+            icon: Icons.download;
+            size: ButtonSize.small;
+            clicked => { NewsData.export-opml(); }
+        }
+    }
+    if kind == 3: TextField {
+        label: "OPML importieren";
+        hint: "Pfad zur OPML-Datei (höchstens 2 MB)";
+        text <=> NewsData.opml-path;
+        accepted => { NewsData.import-opml(); }
+    }
+    if kind == 3: HorizontalLayout {
+        alignment: start;
+        Button {
+            text: "OPML importieren";
+            icon: SectionIcons.upload;
+            size: ButtonSize.small;
+            enabled: NewsData.opml-path != "";
+            clicked => { NewsData.import-opml(); }
+        }
+    }
+    if kind == 3 && NewsData.settings-note != "": Hint {
+        text: NewsData.settings-note;
+    }
+}
+
+export component NewsPage inherits SectionFrame {
+    in property <bool> phone;
+    in property <length> window-width;
+    in property <length> window-height;
+    in property <image> nyu;
+    title: "News";
+
+    property <bool> wide: !phone && root.width >= 980px;
+    property <bool> reading: NewsData.article.shown;
+
+    VerticalLayout {
+        SectionBar {
+            title: "News";
+            subtitle: wide ? "" : NewsData.view-name;
+            if NewsData.loading: VerticalLayout {
+                alignment: center;
+                Spinner {
+                    accessible-role: AccessibleRole.progress-indicator;
+                    accessible-label: "News werden geladen";
+                }
+            }
+            if NewsData.accounts.length > 1: VerticalLayout {
+                alignment: center;
+                width: 200px;
+                Select {
+                    options: NewsData.accounts;
+                    current <=> NewsData.account;
+                    selected(i) => { NewsData.set-account(i); }
+                }
+            }
+            if !wide: VerticalLayout {
+                alignment: center;
+                width: 180px;
+                Select {
+                    options: NewsData.view-options;
+                    current <=> NewsData.view;
+                    selected(i) => { NewsData.pick-view(i); }
+                }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.read;
+                label: "Alles als gelesen markieren";
+                clicked => { NewsData.mark-all-read(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.add;
+                label: "Quelle hinzufügen";
+                clicked => { NewsData.add-source(); }
+            }
+            if NewsData.view-is-source: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.delete;
+                label: "Quelle entfernen";
+                clicked => { NewsData.remove-source(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.settings;
+                label: "News-Einstellungen";
+                clicked => { NewsData.settings(); }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Tokens.hairline;
+        }
+        if NewsData.error != "": HorizontalLayout {
+            padding: Tokens.space-3;
+            Hint {
+                text: NewsData.error;
+                tone: HintTone.danger;
+            }
+        }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            if wide: Views {
+                width: 230px;
+            }
+            if wide: Rectangle {
+                width: 1px;
+                background: Tokens.hairline;
+            }
+            Rectangle {
+                width: wide ? 360px : (reading ? 0 : parent.width);
+                visible: wide || !reading;
+                if NewsData.items.length > 0: items := Items {
+                }
+                if NewsData.items.length == 0 && !NewsData.loading: EmptyState {
+                    nyu: nyu;
+                    compact: true;
+                    title: NewsData.empty-title;
+                    body: NewsData.empty-body;
+                }
+            }
+            if wide: Rectangle {
+                width: 1px;
+                background: Tokens.hairline;
+            }
+            if wide || reading: Reader {
+                horizontal-stretch: 1;
+                show-back: !wide;
+                nyu: nyu;
+            }
+        }
+    }
+
+    dialog := NewsDialog {
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: window-width;
+        height: window-height;
+        phone: phone;
+        sheet: phone;
+        kind: NewsData.dialog;
+    }
+    property <int> open: NewsData.dialog;
+    changed open => {
+        if (open > 0) {
+            dialog.show();
+        } else {
+            dialog.close();
+        }
+    }
+}

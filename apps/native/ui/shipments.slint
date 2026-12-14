@@ -1,0 +1,484 @@
+// UwUMail, native: the parcels page (Tauri: features/shipments/ShipmentsView.tsx). Cards in
+// groups (today, on the way, delivered in the last 7 days, hidden on request); each with its
+// status, the progress line, when it comes, its history and a menu (mark a status, rename,
+// hide, merge, delete). Rust (shipments.rs) fills `ShipmentsData` from uwumail-core.
+
+import { Tokens, Type, Icons, Icon, Spinner, Button, ButtonKind, ButtonSize, IconButton, Tag, TagTone, TextField, Checkbox, MenuEntry, Menu, Select, Dialog, DialogSize, EmptyState } from "components/index.slint";
+import { SectionIcons, SectionFrame, SectionBar, Hint, HintTone, GroupHeading } from "sections.slint";
+
+export struct ShipmentLine {
+    when: string,
+    status: string,
+    text: string,
+    source: string,
+}
+
+export struct ShipmentCard {
+    // Non-empty on the first card of a group: the group's heading.
+    heading: string,
+    title: string,
+    sub: string,
+    status: string,
+    // 0 neutral, 1 success, 2 warning, 3 danger.
+    tone: int,
+    expected: string,
+    finished: string,
+    progress: bool,
+    step: int,
+    failed: bool,
+    // The progress line's five names (the current one may be the pickup or the failed try).
+    steps: [string],
+    pickup: string,
+    hint: string,
+    number: string,
+    looked-up: string,
+    lookup-error: string,
+    history: [ShipmentLine],
+    expanded: bool,
+    merged: [string],
+    tracking: string,
+    shop-tracking: string,
+    refreshable: bool,
+    hidden: bool,
+    menu: [MenuEntry],
+}
+
+export global ShipmentsData {
+    in property <bool> available;
+    in property <bool> loading;
+    in property <string> error;
+    in property <[ShipmentCard]> cards;
+    in property <int> hidden-count;
+    in property <bool> show-hidden;
+    in property <bool> can-add;
+
+    // The open dialog: 0 none, 1 add, 2 rename, 3 delete, 4 merge.
+    in-out property <int> dialog;
+    in property <string> dialog-title;
+    in property <string> dialog-body;
+    in property <bool> not-parcel;
+    in-out property <string> field-name;
+    in-out property <string> field-number;
+    in property <string> number-error;
+    in-out property <int> field-account;
+    in-out property <int> field-carrier;
+    in-out property <bool> ignore-senders;
+    in property <[MenuEntry]> accounts;
+    in property <[MenuEntry]> carriers;
+    in property <[MenuEntry]> merge-options;
+    in-out property <int> merge-choice;
+
+    callback reload();
+    callback toggle-hidden();
+    callback menu(int, int);
+    callback open-link(string);
+    callback look-up(int);
+    callback unhide(int);
+    callback unmerge(int, int);
+    callback toggle-history(int);
+    callback add();
+    callback confirm();
+    callback close-dialog();
+}
+
+component Progress inherits HorizontalLayout {
+    in property <ShipmentCard> card;
+    in property <bool> narrow;
+    spacing: 6px;
+    accessible-role: AccessibleRole.list;
+    accessible-label: "Sendungsverlauf: \{card.steps[card.step]}";
+    for name[i] in card.steps: VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 4px;
+        Rectangle {
+            height: 6px;
+            border-radius: 3px;
+            background: i > card.step ? Tokens.hairline : i == card.step && card.failed ? Tokens.warning : Tokens.success;
+        }
+        if !narrow: Text {
+            text: name;
+            overflow: elide;
+            font-size: Type.caption;
+            font-weight: i == card.step ? 650 : 400;
+            color: i == card.step ? Tokens.ink : Tokens.muted;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+}
+
+component LinkButton inherits Button {
+    size: ButtonSize.small;
+    kind: ButtonKind.ghost;
+}
+
+component Card inherits Rectangle {
+    in property <ShipmentCard> card;
+    in property <int> index;
+    in property <bool> narrow;
+    background: Tokens.surface;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "\{card.title}, \{card.status}";
+
+    VerticalLayout {
+        padding: Tokens.space-4;
+        spacing: Tokens.space-3;
+        HorizontalLayout {
+            spacing: Tokens.space-3;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: Tokens.radius-control;
+                background: Tokens.canvas;
+                Icon {
+                    source: SectionIcons.parcel;
+                    size: 22px;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: card.title;
+                    wrap: word-wrap;
+                    font-size: Type.body;
+                    font-weight: 650;
+                    color: Tokens.ink;
+                    accessible-role: AccessibleRole.text;
+                }
+                Text {
+                    text: card.sub;
+                    overflow: elide;
+                    font-size: Type.meta;
+                    color: Tokens.muted;
+                }
+                if narrow: HorizontalLayout {
+                    alignment: start;
+                    padding-top: 4px;
+                    Tag {
+                        text: card.status;
+                        tone: card.tone == 1 ? TagTone.success : card.tone == 2 ? TagTone.warning : card.tone == 3 ? TagTone.danger : TagTone.neutral;
+                    }
+                }
+            }
+            if !narrow: VerticalLayout {
+                alignment: center;
+                Tag {
+                    text: card.status;
+                    tone: card.tone == 1 ? TagTone.success : card.tone == 2 ? TagTone.warning : card.tone == 3 ? TagTone.danger : TagTone.neutral;
+                }
+            }
+            more := IconButton {
+                icon: Icons.more;
+                small: true;
+                label: "Aktionen für \{card.title}";
+                clicked => { menu.show(); }
+                menu := Menu {
+                    x: parent.width - self.width;
+                    y: parent.height + 6px;
+                    label: "Aktionen für \{card.title}";
+                    entries: card.menu;
+                    activated(i) => { ShipmentsData.menu(index, i); }
+                }
+            }
+        }
+        if card.expected != "": Text {
+            text: "Voraussichtlich \{card.expected}";
+            wrap: word-wrap;
+            font-size: Type.reading;
+            color: Tokens.ink;
+        }
+        if card.finished != "": Text {
+            text: card.finished;
+            font-size: Type.meta;
+            color: Tokens.muted;
+        }
+        if card.progress: Progress {
+            card: card;
+            narrow: narrow;
+        }
+        if card.pickup != "": Hint {
+            text: card.pickup;
+        }
+        if card.hint != "": Hint {
+            text: card.hint;
+            tone: HintTone.warning;
+        }
+        if card.number != "": Text {
+            text: "Sendungsnummer \{card.number}";
+            font-size: Type.meta;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.text;
+        }
+        if card.looked-up != "" || card.lookup-error != "": Text {
+            text: card.lookup-error != "" ? "\{card.looked-up} · \{card.lookup-error}" : card.looked-up;
+            wrap: word-wrap;
+            font-size: Type.caption;
+            color: card.lookup-error != "" ? Tokens.warning-ink : Tokens.muted;
+        }
+        if card.history.length > 0: HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                text: card.expanded ? "Verlauf ausblenden" : "Verlauf (\{card.history.length})";
+                icon: card.expanded ? Icons.chevron-down : Icons.chevron-right;
+                clicked => { ShipmentsData.toggle-history(index); }
+            }
+        }
+        if card.expanded: VerticalLayout {
+            spacing: Tokens.space-2;
+            padding-left: Tokens.space-2;
+            accessible-role: AccessibleRole.list;
+            accessible-label: "Verlauf";
+            for line in card.history: VerticalLayout {
+                accessible-role: AccessibleRole.list-item;
+                accessible-label: "\{line.when}: \{line.status}. \{line.text} \{line.source}";
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    Text {
+                        text: line.when;
+                        font-size: Type.caption;
+                        color: Tokens.muted;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    Text {
+                        text: line.status;
+                        horizontal-stretch: 1;
+                        font-size: Type.meta;
+                        font-weight: 650;
+                        color: Tokens.ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                }
+                if line.text != "": Text {
+                    text: line.text;
+                    wrap: word-wrap;
+                    font-size: Type.meta;
+                    color: Tokens.ink;
+                    accessible-role: AccessibleRole.none;
+                }
+                Text {
+                    text: line.source;
+                    font-size: Type.caption;
+                    color: Tokens.muted;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+        }
+        if card.merged.length > 0: VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: "Zusammengeführt";
+                font-size: Type.meta;
+                font-weight: 650;
+                color: Tokens.muted;
+            }
+            for name[k] in card.merged: HorizontalLayout {
+                spacing: Tokens.space-2;
+                Text {
+                    text: name;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    font-size: Type.meta;
+                    color: Tokens.ink;
+                }
+                LinkButton {
+                    text: "Wieder trennen";
+                    accessible-label: "\{name} wieder trennen";
+                    clicked => { ShipmentsData.unmerge(index, k); }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: Tokens.space-2;
+            if card.tracking != "": Button {
+                text: "Sendung verfolgen";
+                icon: SectionIcons.external;
+                size: ButtonSize.small;
+                accessible-label: "Sendung verfolgen (öffnet im Browser)";
+                clicked => { ShipmentsData.open-link(card.tracking); }
+            }
+            if card.shop-tracking != "": Button {
+                text: "Beim Shop ansehen";
+                icon: SectionIcons.external;
+                size: ButtonSize.small;
+                accessible-label: "Beim Shop ansehen (öffnet im Browser)";
+                clicked => { ShipmentsData.open-link(card.shop-tracking); }
+            }
+            if card.refreshable: Button {
+                text: "Jetzt aktualisieren";
+                icon: Icons.refresh;
+                size: ButtonSize.small;
+                clicked => { ShipmentsData.look-up(index); }
+            }
+            if card.hidden: Button {
+                text: "Wieder einblenden";
+                icon: SectionIcons.show;
+                size: ButtonSize.small;
+                clicked => { ShipmentsData.unhide(index); }
+            }
+        }
+    }
+}
+
+component ShipmentDialog inherits Dialog {
+    in property <int> kind;
+    title: ShipmentsData.dialog-title;
+    size: DialogSize.small;
+    primary: kind == 1 ? "Hinzufügen" : kind == 2 ? "Speichern" : kind == 3 ? (ShipmentsData.not-parcel ? "Kein Paket" : "Löschen") : "Zusammenführen";
+    danger: kind == 3;
+    accepted => { ShipmentsData.confirm(); }
+    cancelled => { ShipmentsData.close-dialog(); }
+
+    if ShipmentsData.dialog-body != "": Text {
+        text: ShipmentsData.dialog-body;
+        wrap: word-wrap;
+        font-size: Type.reading;
+        color: Tokens.muted;
+    }
+    if kind == 1 && ShipmentsData.accounts.length > 1: Select {
+        label: "Postfach";
+        options: ShipmentsData.accounts;
+        current <=> ShipmentsData.field-account;
+    }
+    if kind == 1: Select {
+        label: "Versanddienst";
+        options: ShipmentsData.carriers;
+        current <=> ShipmentsData.field-carrier;
+    }
+    if kind == 1: TextField {
+        label: "Sendungsnummer";
+        text <=> ShipmentsData.field-number;
+        error: ShipmentsData.number-error;
+    }
+    if kind == 1 || kind == 2: TextField {
+        label: kind == 1 ? "Name (optional)" : "Name";
+        hint: kind == 2 ? "Leer lassen, dann steht hier wieder der Shop." : "";
+        text <=> ShipmentsData.field-name;
+    }
+    if kind == 3 && ShipmentsData.not-parcel: Checkbox {
+        text: "Auch nichts mehr von diesem Absender als Paket anzeigen";
+        checked <=> ShipmentsData.ignore-senders;
+    }
+    if kind == 4: Select {
+        label: "Paket";
+        options: ShipmentsData.merge-options;
+        current <=> ShipmentsData.merge-choice;
+    }
+}
+
+export component ShipmentsPage inherits SectionFrame {
+    in property <bool> phone;
+    in property <length> window-width;
+    in property <length> window-height;
+    in property <image> nyu;
+    title: "Pakete";
+
+    property <bool> narrow: phone || root.width < 620px;
+
+    VerticalLayout {
+        SectionBar {
+            title: "Pakete";
+            if ShipmentsData.loading: VerticalLayout {
+                alignment: center;
+                Spinner {
+                    accessible-role: AccessibleRole.progress-indicator;
+                    accessible-label: "Pakete werden geladen";
+                }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.refresh;
+                label: "Aktualisieren";
+                clicked => { ShipmentsData.reload(); }
+            }
+            if ShipmentsData.can-add && !narrow: VerticalLayout {
+                alignment: center;
+                Button {
+                    text: "Sendung hinzufügen";
+                    icon: Icons.add;
+                    size: ButtonSize.small;
+                    kind: ButtonKind.primary;
+                    clicked => { ShipmentsData.add(); }
+                }
+            }
+            if ShipmentsData.can-add && narrow: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.add;
+                label: "Sendung hinzufügen";
+                clicked => { ShipmentsData.add(); }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Tokens.hairline;
+        }
+        if ShipmentsData.error != "": HorizontalLayout {
+            padding: Tokens.space-3;
+            Hint {
+                text: ShipmentsData.error;
+                tone: HintTone.danger;
+            }
+        }
+        if ShipmentsData.cards.length == 0 && !ShipmentsData.loading && ShipmentsData.hidden-count == 0: Rectangle {
+            vertical-stretch: 1;
+            EmptyState {
+                nyu: nyu;
+                title: "Gerade keine Pakete";
+                body: "Versandmails erkennt UwUMail von selbst. Eine Sendungsnummer kannst du auch selbst hinzufügen.";
+            }
+        }
+        if ShipmentsData.cards.length > 0 || ShipmentsData.hidden-count > 0: Flickable {
+            vertical-stretch: 1;
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                padding: narrow ? Tokens.space-3 : Tokens.space-5;
+                spacing: Tokens.space-3;
+                alignment: start;
+                for card[i] in ShipmentsData.cards: VerticalLayout {
+                    spacing: Tokens.space-2;
+                    if card.heading != "": GroupHeading {
+                        text: card.heading;
+                    }
+                    Card {
+                        card: card;
+                        index: i;
+                        narrow: narrow;
+                    }
+                }
+                if ShipmentsData.hidden-count > 0: HorizontalLayout {
+                    alignment: start;
+                    Button {
+                        text: ShipmentsData.show-hidden ? "Ausgeblendete verbergen" : "Ausgeblendete anzeigen (\{ShipmentsData.hidden-count})";
+                        icon: ShipmentsData.show-hidden ? SectionIcons.hide : SectionIcons.show;
+                        size: ButtonSize.small;
+                        kind: ButtonKind.ghost;
+                        clicked => { ShipmentsData.toggle-hidden(); }
+                    }
+                }
+            }
+        }
+    }
+
+    // Over the whole window, wherever the page sits in it.
+    dialog := ShipmentDialog {
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: window-width;
+        height: window-height;
+        phone: phone;
+        sheet: phone;
+        kind: ShipmentsData.dialog;
+    }
+    property <int> open: ShipmentsData.dialog;
+    changed open => {
+        if (open > 0) {
+            dialog.show();
+        } else {
+            dialog.close();
+        }
+    }
+}
