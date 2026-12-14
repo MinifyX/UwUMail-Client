@@ -2,7 +2,9 @@
 // and the mailboxes on this device. One column of cards, at most 720 px wide, that scrolls; the
 // same on every form factor. Rust fills `SettingsData` and hears every change (settings.rs).
 
-import { Tokens, Type, Metrics, Switch, Select, MenuEntry, Avatar } from "components/index.slint";
+import {
+    Tokens, Type, Metrics, Icons, Switch, Select, MenuEntry, Avatar, TextField, Button, IconButton, Checkbox,
+} from "components/index.slint";
 
 // The settings as the page shows them: an index into each Select's options, a flag per Switch.
 export struct SettingsForm {
@@ -39,6 +41,101 @@ export global SettingsData {
     callback choose(string, int);
     // A Switch changed: the setting's key on the server and its new state.
     callback toggle(string, bool);
+
+    // Quiet hours: on, from, to ("HH:MM"), the days Monday first.
+    in property <bool> quiet-enabled;
+    in-out property <string> quiet-from;
+    in-out property <string> quiet-to;
+    in-out property <[bool]> quiet-days;
+    in property <string> quiet-error;
+    callback quiet(bool, string, string, [bool]);
+
+    // Lists by their key on the server: "trustedSenders", "linkDomains".
+    in property <[string]> trusted;
+    in property <string> trusted-error;
+    in property <[string]> link-domains;
+    in property <string> link-error;
+    // The list and the typed text; Rust empties the field on success through `added`.
+    callback add-entry(string, string);
+    callback remove-entry(string, string);
+    // Count up when an entry was taken, so that list's field empties.
+    in property <int> trusted-added;
+    in property <int> link-added;
+}
+
+// A list the person adds to and removes from, with a field to type a new entry.
+component EntryEditor inherits VerticalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in property <string> placeholder;
+    in property <string> noun;
+    in property <[string]> entries;
+    in property <string> error;
+    callback add(string);
+    callback remove(string);
+
+    spacing: Tokens.space-2;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: label;
+
+    Text {
+        text: label;
+        font-size: Type.body;
+        font-weight: 600;
+        color: Tokens.ink;
+        accessible-role: AccessibleRole.none;
+    }
+    Text {
+        text: hint;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.muted;
+        accessible-role: AccessibleRole.none;
+    }
+    for entry in entries: HorizontalLayout {
+        spacing: Tokens.space-2;
+        min-height: Metrics.target;
+        Text {
+            text: entry;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            font-size: Type.body;
+            color: Tokens.ink;
+        }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.delete;
+            label: entry + " entfernen";
+            clicked => { root.remove(entry); }
+        }
+    }
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        field := TextField {
+            horizontal-stretch: 1;
+            placeholder: placeholder;
+            spoken: noun;
+            error: root.error;
+            accepted => { root.submit(); }
+        }
+        Button {
+            y: 0;
+            height: Metrics.field;
+            text: "Hinzufügen";
+            icon: Icons.add;
+            clicked => { root.submit(); }
+        }
+    }
+    // A new entry was taken: the field empties.
+    changed added-count => { field.text = ""; }
+    in property <int> added-count;
+
+    function submit() {
+        if (field.text != "") {
+            root.add(field.text);
+        }
+    }
 }
 
 component Section inherits Rectangle {
@@ -194,6 +291,77 @@ export component SettingsPage inherits Rectangle {
             }
 
             Section {
+                title: "Benachrichtigungen";
+                Switch {
+                    text: "Ruhezeiten";
+                    description: "In dieser Zeit melden sich neue Mails nicht.";
+                    checked: SettingsData.quiet-enabled;
+                    toggled(on) => { root.quiet(on); }
+                }
+                if SettingsData.quiet-enabled: HorizontalLayout {
+                    spacing: Tokens.space-3;
+                    from := TextField {
+                        label: "Von";
+                        placeholder: "22:00";
+                        text <=> SettingsData.quiet-from;
+                        error: SettingsData.quiet-error;
+                        edited => { root.quiet(true); }
+                    }
+                    to := TextField {
+                        label: "Bis";
+                        placeholder: "07:00";
+                        text <=> SettingsData.quiet-to;
+                        edited => { root.quiet(true); }
+                    }
+                }
+                if SettingsData.quiet-enabled: HorizontalLayout {
+                    spacing: Tokens.space-1;
+                    accessible-role: AccessibleRole.groupbox;
+                    accessible-label: "Tage";
+                    for day[i] in [
+                        { short: "Mo", name: "Montag" },
+                        { short: "Di", name: "Dienstag" },
+                        { short: "Mi", name: "Mittwoch" },
+                        { short: "Do", name: "Donnerstag" },
+                        { short: "Fr", name: "Freitag" },
+                        { short: "Sa", name: "Samstag" },
+                        { short: "So", name: "Sonntag" },
+                    ]: Checkbox {
+                        text: day.short;
+                        spoken: day.name;
+                        checked: SettingsData.quiet-days[i];
+                        toggled(on) => { root.quiet-day(i, on); }
+                    }
+                }
+            }
+
+            Section {
+                title: "Vertrauen";
+                EntryEditor {
+                    label: "Bilder immer laden von";
+                    hint: "Für diese Adressen und Domains lädt UwUMail Bilder aus dem Internet ohne zu fragen.";
+                    placeholder: "name@example.com oder @example.com";
+                    noun: "Absender, deren Bilder immer laden";
+                    entries: SettingsData.trusted;
+                    error: SettingsData.trusted-error;
+                    added-count: SettingsData.trusted-added;
+                    add(text) => { SettingsData.add-entry("trustedSenders", text); }
+                    remove(entry) => { SettingsData.remove-entry("trustedSenders", entry); }
+                }
+                EntryEditor {
+                    label: "Links ohne Nachfrage öffnen";
+                    hint: "Links zu diesen Webseiten öffnen sich direkt. Getarnte Links fragen trotzdem.";
+                    placeholder: "example.com";
+                    noun: "Webseite, deren Links ohne Nachfrage öffnen";
+                    entries: SettingsData.link-domains;
+                    error: SettingsData.link-error;
+                    added-count: SettingsData.link-added;
+                    add(text) => { SettingsData.add-entry("linkDomains", text); }
+                    remove(entry) => { SettingsData.remove-entry("linkDomains", entry); }
+                }
+            }
+
+            Section {
                 title: "Postfächer";
                 for account in SettingsData.accounts: HorizontalLayout {
                     spacing: Tokens.space-3;
@@ -232,5 +400,14 @@ export component SettingsPage inherits Rectangle {
                 }
             }
         }
+    }
+
+    function quiet(on: bool) {
+        SettingsData.quiet(on, SettingsData.quiet-from, SettingsData.quiet-to, SettingsData.quiet-days);
+    }
+
+    function quiet-day(i: int, on: bool) {
+        SettingsData.quiet-days[i] = on;
+        quiet(true);
     }
 }

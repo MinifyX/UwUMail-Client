@@ -104,6 +104,8 @@ export component TextField inherits VerticalLayout {
 // A square box with a label beside it; the whole row is the target.
 export component Checkbox inherits Rectangle {
     in property <string> text;
+    // The name screen readers hear instead of `text` (e.g. "Montag" for "Mo").
+    in property <string> spoken;
     in property <bool> enabled: true;
     in-out property <bool> checked;
     callback toggled(bool);
@@ -115,7 +117,7 @@ export component Checkbox inherits Rectangle {
     opacity: enabled ? 1 : 0.55;
     forward-focus: scope;
     accessible-role: AccessibleRole.checkbox;
-    accessible-label: text;
+    accessible-label: spoken != "" ? spoken : text;
     accessible-checkable: true;
     accessible-checked: checked;
     accessible-enabled: enabled;

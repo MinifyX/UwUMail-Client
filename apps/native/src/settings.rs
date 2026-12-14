@@ -14,11 +14,12 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use serde_json::{Value, json};
 use uwumail_core::settings_sync::{
-    SettingsPatch, SettingsValues, SyncedSettings, apply_patch, apply_to_settings, is_syncable, settings_to_values,
+    QUIET_HOURS_KEY, QuietHours, SettingsPatch, SettingsValues, SyncedSettings, apply_to_settings, is_syncable,
+    settings_to_values,
 };
 
 use uwumail_core::store::Store;
@@ -87,8 +88,10 @@ impl Settings {
         self.set(key, Value::Bool(on))
     }
 
+    /// Sets `key`; `null` removes a list entry or turns the quiet hours off.
     fn set(&mut self, key: &str, value: Value) -> bool {
-        if !is_syncable(key, &value) {
+        let removal = value.is_null() && (key.contains(':') || key == QUIET_HOURS_KEY);
+        if !removal && !is_syncable(key, &value) {
             return false;
         }
         let mut patch = SettingsPatch::new();
@@ -99,9 +102,83 @@ impl Settings {
             return false;
         }
         self.current = next;
-        self.pending = apply_patch(&self.pending, &patch);
+        // The latest value of a key goes to the server, a `null` too.
+        self.pending.insert(key.to_string(), patch[key].clone());
         self.save();
         true
+    }
+
+    /// The quiet hours as the page shows them; `days` Monday first. An error for times the core
+    /// doesn't take ("HH:MM").
+    pub fn set_quiet_hours(&mut self, enabled: bool, from: &str, to: &str, days: [bool; 7]) -> Result<(), String> {
+        let hours = QuietHours {
+            enabled,
+            from: from.trim().to_string(),
+            to: to.trim().to_string(),
+            // Monday first on the page, Sunday = 0 on the server.
+            days: (0..7u8).filter(|day| days[(usize::from(*day) + 6) % 7]).collect(),
+        };
+        if hours == self.current.quiet_hours {
+            return Ok(());
+        }
+        let value = serde_json::to_value(&hours).unwrap_or(Value::Null);
+        if enabled && !is_syncable(QUIET_HOURS_KEY, &value) {
+            return Err("Gib die Zeiten als Stunde:Minute ein, etwa 22:00, und wähle mindestens einen Tag.".into());
+        }
+        if enabled {
+            self.set(QUIET_HOURS_KEY, value);
+        } else {
+            self.set(QUIET_HOURS_KEY, Value::Null);
+        }
+        // Times and days stay on this device while the quiet hours are off.
+        self.current.quiet_hours = hours;
+        self.save();
+        Ok(())
+    }
+
+    /// Adds an address or `@domain` whose pictures always load, or a site whose links open without
+    /// asking. An error says what the core didn't take.
+    pub fn add_entry(&mut self, list: &str, text: &str) -> Result<(), String> {
+        let entry = match list {
+            "trustedSenders" => text.trim().to_lowercase(),
+            "linkDomains" => link_domain(text).ok_or("Das ist keine Adresse einer Webseite.")?,
+            _ => return Err(String::new()),
+        };
+        let key = format!("{list}:{entry}");
+        if !is_syncable(&key, &Value::Bool(true)) {
+            return Err(match list {
+                "trustedSenders" => {
+                    "Gib eine E-Mail-Adresse oder eine Domain mit @ davor ein, etwa @example.com.".into()
+                }
+                _ => "Das ist keine Adresse einer Webseite.".into(),
+            });
+        }
+        self.set(&key, Value::Bool(true));
+        Ok(())
+    }
+
+    pub fn remove_entry(&mut self, list: &str, entry: &str) -> bool {
+        self.set(&format!("{list}:{entry}"), Value::Null)
+    }
+
+    pub fn entries(&self, list: &str) -> Vec<String> {
+        let mut entries = match list {
+            "trustedSenders" => self.current.trusted_senders.clone(),
+            "linkDomains" => self.current.link_domains.clone(),
+            _ => Vec::new(),
+        };
+        entries.sort();
+        entries
+    }
+
+    /// The quiet hours for the page: on, from, to, the days Monday first.
+    pub fn quiet_hours(&self) -> (bool, String, String, [bool; 7]) {
+        let hours = &self.current.quiet_hours;
+        let mut days = [false; 7];
+        for day in &hours.days {
+            days[(usize::from(*day) + 6) % 7] = true;
+        }
+        (hours.enabled, hours.from.clone(), hours.to.clone(), days)
     }
 
     fn save(&self) {
@@ -169,8 +246,12 @@ impl Settings {
 /// `UWUMAIL_THEME` forced one).
 pub fn attach(ui: &AppWindow, settings: Settings, look: &Look, store: &Store) {
     let data = ui.global::<SettingsData>();
-    data.set_form(settings.form());
-    data.set_status(settings.status().into());
+    show(&settings, &data);
+    let (enabled, from, to, days) = settings.quiet_hours();
+    data.set_quiet_enabled(enabled);
+    data.set_quiet_from(from.into());
+    data.set_quiet_to(to.into());
+    data.set_quiet_days(ModelRc::new(VecModel::from(days.to_vec())));
     data.set_accounts(ModelRc::new(VecModel::from(account_rows(store))));
     let forced = look.theme.is_some();
     let high_contrast = look.high_contrast;
@@ -184,9 +265,7 @@ pub fn attach(ui: &AppWindow, settings: Settings, look: &Look, store: &Store) {
         move |key: &str| {
             let Some(ui) = weak.upgrade() else { return };
             let settings = settings.borrow();
-            let data = ui.global::<SettingsData>();
-            data.set_form(settings.form());
-            data.set_status(settings.status().into());
+            show(&settings, &ui.global::<SettingsData>());
             if key == "theme" && !forced {
                 let tokens = ui.global::<Tokens>();
                 tokens.set_theme(settings.theme_index(ui.get_system_scheme(), high_contrast));
@@ -203,10 +282,81 @@ pub fn attach(ui: &AppWindow, settings: Settings, look: &Look, store: &Store) {
             changed(&key);
         }
     });
-    data.on_toggle(move |key, on| {
-        settings.borrow_mut().toggle(&key, on);
-        changed(&key);
+    data.on_toggle({
+        let (settings, changed) = (settings.clone(), changed.clone());
+        move |key, on| {
+            settings.borrow_mut().toggle(&key, on);
+            changed(&key);
+        }
     });
+    data.on_quiet({
+        let (settings, changed, weak) = (settings.clone(), changed.clone(), ui.as_weak());
+        move |on, from, to, days| {
+            let Some(ui) = weak.upgrade() else { return };
+            let data = ui.global::<SettingsData>();
+            let mut wanted = [false; 7];
+            for (i, day) in days.iter().take(7).enumerate() {
+                wanted[i] = day;
+            }
+            // Half-typed times wait silently; a full one the core refuses gets a word.
+            let typed = |t: &str| t.trim().len() >= 5;
+            let result = settings.borrow_mut().set_quiet_hours(on, &from, &to, wanted);
+            data.set_quiet_enabled(on);
+            let error = match result {
+                Err(error) if typed(&from) && typed(&to) => error,
+                _ => String::new(),
+            };
+            data.set_quiet_error(error.into());
+            changed(QUIET_HOURS_KEY);
+        }
+    });
+    data.on_add_entry({
+        let (settings, changed, weak) = (settings.clone(), changed.clone(), ui.as_weak());
+        move |list, text| {
+            let Some(ui) = weak.upgrade() else { return };
+            let data = ui.global::<SettingsData>();
+            let result = settings.borrow_mut().add_entry(&list, &text);
+            let error = result.as_ref().err().cloned().unwrap_or_default();
+            let taken = i32::from(result.is_ok());
+            match list.as_str() {
+                "linkDomains" => {
+                    data.set_link_error(error.into());
+                    data.set_link_added(data.get_link_added() + taken);
+                }
+                _ => {
+                    data.set_trusted_error(error.into());
+                    data.set_trusted_added(data.get_trusted_added() + taken);
+                }
+            }
+            changed(&list);
+        }
+    });
+    data.on_remove_entry(move |list, entry| {
+        settings.borrow_mut().remove_entry(&list, &entry);
+        changed(&list);
+    });
+}
+
+/// Puts what the settings hold on the page (the quiet hours' fields only at the start, so typing
+/// isn't overwritten).
+fn show(settings: &Settings, data: &SettingsData<'_>) {
+    data.set_form(settings.form());
+    data.set_status(settings.status().into());
+    let list =
+        |name| ModelRc::new(VecModel::from(settings.entries(name).into_iter().map(Into::into).collect::<Vec<_>>()));
+    data.set_trusted(list("trustedSenders"));
+    data.set_link_domains(list("linkDomains"));
+}
+
+/// The registrable domain of what was typed (`https://mail.shop.example/x` → `shop.example`), as
+/// the links check compares it.
+fn link_domain(text: &str) -> Option<String> {
+    let text = text.trim();
+    let url = if text.contains("://") { text.to_string() } else { format!("https://{text}") };
+    let host = uwumail_core::links::target_host(&url)?;
+    let domain = uwumail_core::links::domains::registrable_domain(&host);
+    // A site has a name with a dot; "https" alone is a slip of the keyboard.
+    domain.contains('.').then_some(domain)
 }
 
 /// Where `value` is among the options of `key`; the first option for a value the page has no
@@ -320,5 +470,42 @@ mod tests {
         assert!(!again.current().dark_images);
         // A fresh start has nothing pending: the file holds values, not the queue.
         assert!(again.pending().is_empty());
+    }
+
+    #[test]
+    fn quiet_hours_go_monday_first_and_off_keeps_the_times() {
+        let mut settings = Settings::load(None);
+        let workdays = [true, true, true, true, true, false, false];
+        assert!(settings.set_quiet_hours(true, "21:30", "06:45", workdays).is_ok());
+        let hours = &settings.current().quiet_hours;
+        assert!(hours.enabled);
+        assert_eq!(hours.days, vec![1, 2, 3, 4, 5]);
+        assert_eq!(settings.quiet_hours(), (true, "21:30".into(), "06:45".into(), workdays));
+        assert_eq!(settings.pending().get(QUIET_HOURS_KEY).unwrap()["from"], json!("21:30"));
+        // Off: the server forgets them, this device keeps the times.
+        assert!(settings.set_quiet_hours(false, "21:30", "06:45", workdays).is_ok());
+        assert_eq!(settings.pending().get(QUIET_HOURS_KEY), Some(&Value::Null));
+        assert_eq!(settings.quiet_hours().1, "21:30");
+        assert!(settings.set_quiet_hours(true, "25:00", "06:45", workdays).is_err());
+        assert!(!settings.current().quiet_hours.enabled);
+    }
+
+    #[test]
+    fn trusted_senders_and_link_domains_are_checked_by_the_core() {
+        let mut settings = Settings::load(None);
+        assert!(settings.add_entry("trustedSenders", " Leni@Example.com ").is_ok());
+        assert!(settings.add_entry("trustedSenders", "@shop.example").is_ok());
+        assert!(settings.add_entry("trustedSenders", "nobody").is_err());
+        assert_eq!(settings.entries("trustedSenders"), vec!["@shop.example", "leni@example.com"]);
+        assert_eq!(settings.pending().get("trustedSenders:leni@example.com"), Some(&json!(true)));
+
+        assert!(settings.add_entry("linkDomains", "https://mail.shop.example.co.uk/x").is_ok());
+        assert!(settings.add_entry("linkDomains", "not a site").is_err());
+        assert!(settings.add_entry("linkDomains", "https").is_err());
+        assert_eq!(settings.entries("linkDomains"), vec!["example.co.uk"]);
+
+        assert!(settings.remove_entry("trustedSenders", "@shop.example"));
+        assert_eq!(settings.entries("trustedSenders"), vec!["leni@example.com"]);
+        assert_eq!(settings.pending().get("trustedSenders:@shop.example"), Some(&Value::Null));
     }
 }
