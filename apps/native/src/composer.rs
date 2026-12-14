@@ -18,6 +18,7 @@ use std::time::Duration;
 use chrono::{Datelike, Local, TimeZone};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use uwumail_core::compose::{self, LaterPreset, Mode, QuoteTexts, SignatureUse, reminder};
+use uwumail_core::mailto::MailtoDraft;
 use uwumail_core::model::{Address, MailboxView, Message, OutgoingAttachment, OutgoingMessage, Signature};
 
 use crate::editor::{Editor, Event};
@@ -195,8 +196,17 @@ impl Composer {
         self.0.editor.borrow().clone().expect("made in new()")
     }
 
+    /// Opens the composer for a new mail with what a clicked `mailto:` link fills in.
+    pub fn mailto(&self, link: MailtoDraft) {
+        self.start_with(0, Some(link));
+    }
+
     /// Opens the composer: 0 a new mail, 1 reply, 2 reply all, 3 forward of the open mail.
     fn start(&self, mode: i32) {
+        self.start_with(mode, None);
+    }
+
+    fn start_with(&self, mode: i32, link: Option<MailtoDraft>) {
         let ui = self.ui();
         let compose = ui.global::<Compose>();
         if compose.get_open() {
@@ -231,8 +241,9 @@ impl Composer {
         let mine: Vec<String> = accounts.iter().map(|a| a.email.clone()).collect();
         let draft = match &source {
             Some(message) => compose::answer(mode, message, &mine, &full_date(&message.date), &QuoteTexts::GERMAN),
-            None => compose::Draft::default(),
+            None => link.as_ref().map(mailto_draft).unwrap_or_default(),
         };
+        let bcc = link.as_ref().map(|l| compose::format_recipients(&l.bcc)).unwrap_or_default();
         let signatures = store.signatures().unwrap_or_default();
         drop(app);
 
@@ -258,8 +269,8 @@ impl Composer {
         compose.set_sender(sender as i32);
         compose.set_to(compose::format_recipients(&draft.to).into());
         compose.set_cc(compose::format_recipients(&draft.cc).into());
-        compose.set_bcc(SharedString::default());
-        compose.set_copies(!draft.cc.is_empty());
+        compose.set_copies(!draft.cc.is_empty() || !bcc.is_empty());
+        compose.set_bcc(bcc.into());
         compose.set_subject(draft.subject.clone().into());
         compose.set_signature(chosen.and_then(|c| own.iter().position(|s| s.id == c.id)).map_or(0, |i| i as i32 + 1));
         compose.set_signatures(signature_entries(&own));
@@ -782,6 +793,23 @@ impl Composer {
 
 /// The mail open in the reader: the newest of its thread, as the reader shows it.
 /// The newest mail of the open conversation.
+/// A `mailto:` link as the start of a new mail; its plain `body` becomes paragraphs.
+fn mailto_draft(link: &MailtoDraft) -> compose::Draft {
+    let html = if link.body.trim().is_empty() {
+        String::new()
+    } else {
+        link.body
+            .replace("\r\n", "\n")
+            .split("\n\n")
+            .map(|part| {
+                let text = part.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+                format!("<p>{}</p>", text.replace('\n', "<br>"))
+            })
+            .collect()
+    };
+    compose::Draft { to: link.to.clone(), cc: link.cc.clone(), subject: link.subject.clone(), html, in_reply_to: None }
+}
+
 fn open_message(app: &App) -> Option<Message> {
     app.mailbox.store.get_thread(app.open.as_ref()?, false).ok()?.messages.pop()
 }
@@ -849,6 +877,20 @@ fn later_label(preset: LaterPreset, at: &chrono::DateTime<Local>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mailto_link_starts_a_new_mail() {
+        let link = uwumail_core::mailto::parse(
+            "mailto:a@example.com?cc=b@example.com&subject=Hi&body=1%20<2>%0A%0Azwei%0Adrei",
+        )
+        .expect("link");
+        let draft = mailto_draft(&link);
+        assert_eq!(draft.to[0].email, "a@example.com");
+        assert_eq!(draft.cc[0].email, "b@example.com");
+        assert_eq!(draft.subject, "Hi");
+        assert_eq!(draft.html, "<p>1 &lt;2&gt;</p><p>zwei<br>drei</p>");
+        assert!(mailto_draft(&uwumail_core::mailto::MailtoDraft::default()).html.is_empty());
+    }
 
     #[test]
     fn dates_and_labels_read_naturally() {

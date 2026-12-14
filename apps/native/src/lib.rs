@@ -56,9 +56,13 @@ pub mod gallery;
 /// A mail's invitation as a card for the reader, and its answer.
 pub mod invitation;
 pub mod look;
+#[cfg(target_os = "macos")]
+mod macos;
 pub mod mail;
 /// Parcels, news and reports: the pages beside the mail.
 mod news;
+#[cfg(target_os = "macos")]
+mod notifications;
 /// Ordnen in der Seitenleiste: Ordner, Labels, Absendergruppen, maskierte Adressen.
 mod organize;
 mod outbox;
@@ -72,8 +76,11 @@ pub mod scheduled;
 mod sections;
 /// Shared mailboxes: adding them and searching again.
 pub mod shared;
+mod shell;
 mod shipments;
 pub mod templates;
+#[cfg(all(feature = "self-update", target_os = "macos"))]
+pub mod updates;
 pub mod wakeups;
 /// Windows: tray, one instance, `mailto:`, `--autostart`, toasts and updates.
 #[cfg(windows)]
@@ -94,12 +101,25 @@ use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
 use look::Look;
 use mail::{DayGroup, Done, Entry, Listing, Mailbox, Undo};
+use shell::Command;
 use uwumail_core::model::{FolderRole, MailboxView, ThreadSummary, UnifiedRole};
 use uwumail_core::search_query::{SEARCH_OPERATORS, with_search_term};
 use uwumail_core::store::Store;
 use uwumail_core::{Engine, EngineOptions};
 
 slint::include_modules!();
+
+/// Whether this UwUMail updates itself (the app menu shows "Nach Updates suchen …" then).
+#[cfg(target_os = "macos")]
+fn updates_available() -> bool {
+    #[cfg(feature = "self-update")]
+    return updates::available();
+    #[cfg(not(feature = "self-update"))]
+    false
+}
+
+/// The toast's button for a downloaded update.
+const UPDATE_ACTION: &str = "Neu starten";
 
 /// What the list dialog is open for.
 enum Choice {
@@ -151,6 +171,11 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     // Another UwUMail took this start's arguments, or a waiting update's setup takes over.
     #[cfg(windows)]
     let Some(start) = winshell::before_start() else { return Ok(()) };
+    // macOS: a downloaded update installs before anything opens; the setup starts UwUMail again.
+    #[cfg(all(feature = "self-update", target_os = "macos"))]
+    if updates::apply_pending_on_start() {
+        return Ok(());
+    }
     let online = engine::Online::from_env()?;
     let (dir, store, data_dir) = open_store(online.as_deref())?;
     // The assistant's engine: the online one, or one of its own over the demo's database, on a
@@ -164,6 +189,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         (None, Some(runtime), Some(dir)) => Some((open_engine(runtime, dir)?, runtime.handle().clone())),
         _ => None,
     };
+    #[cfg(target_os = "macos")]
+    macos::select_backend()?;
     let ui = AppWindow::new()?;
     let look = Look::from_env();
     apply_look(&ui, &look);
@@ -251,6 +278,20 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     // Writing: the composer, with its own web view as the editor (see composer.rs). Drafts and mail
     // go to the engine when there is one, else to the store.
     let writer = composer::Composer::new(&ui, app.clone(), online.clone());
+    shell::set_handler({
+        let ctx = ctx.clone();
+        let writer = writer.clone();
+        move |command| ctx.command(command, &writer)
+    });
+    // The Apple events first (a mailto: link UwUMail was started for), the menus once the event
+    // loop runs and winit has set its own.
+    #[cfg(target_os = "macos")]
+    {
+        macos::install();
+        slint::Timer::single_shot(Duration::ZERO, macos::install_menus);
+    }
+    #[cfg(all(feature = "self-update", target_os = "macos"))]
+    updates::start(|update| shell::send(Command::UpdateReady(update.version)));
 
     body.on_link({
         let ctx = ctx.clone();
@@ -305,6 +346,13 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             let _ = slint::quit_event_loop();
         });
     }
+    // macOS: closing the window only hides it; UwUMail stays in the Dock and the menu bar,
+    // keeps fetching mail, and quits from the menu (Command::Quit).
+    #[cfg(target_os = "macos")]
+    {
+        ui.show()?;
+        slint::run_event_loop_until_quit()?;
+    }
     #[cfg(windows)]
     {
         let _shell = winshell::attach(&ui, online.clone(), shell_hooks(&ctx));
@@ -318,7 +366,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         // Runs on while the window is hidden in the tray, until "Quit UwUMail".
         slint::run_event_loop_until_quit()?;
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     ui.run()?;
     drop(ticker);
     Ok(())
@@ -368,10 +416,8 @@ fn wire(ui: &AppWindow, ctx: &Ctx) {
     on!(on_choice_closed, |c| c.app.borrow_mut().choice = Choice::None);
     on!(on_link_accepted, |c| c.open_link());
     on!(on_delete_accepted, |c| c.delete_for_good());
-    // A toast of the parcels, news or reports page has its own undo.
-    on!(on_toast_acted, |c| if !sections::take_undo() {
-        c.undo()
-    });
+    // The update toast installs; a toast of the parcels, news or reports page has its own undo.
+    on!(on_toast_acted, |c| c.toast_acted());
     on!(on_toast_dismissed, |c| c.hide_toast());
     on!(on_invitation_answered, |c, choice, comment| c.answer_invitation(choice, &comment));
     extras::wire(ui, ctx);
@@ -875,6 +921,149 @@ impl Ctx {
         }
     }
 
+    /// The toast's button: undo, or install the update it announced.
+    fn toast_acted(&self) {
+        let update = self.ui().is_some_and(|ui| ui.get_toast_action() == UPDATE_ACTION);
+        if update {
+            self.hide_toast();
+            shell::send(Command::InstallUpdate);
+        } else if !sections::take_undo() {
+            self.undo();
+        }
+    }
+
+    /// Carries out what came from outside the window (menu bar, Dock, a link, the updater).
+    fn command(&self, command: Command, composer: &composer::Composer) {
+        let Some(ui) = self.ui() else { return };
+        match command {
+            Command::Show => self.show_window(),
+            Command::Section(section) => {
+                self.show_window();
+                ui.set_section(section);
+            }
+            Command::NewMail | Command::Reply | Command::ReplyAll | Command::Forward => {
+                let mode = match command {
+                    Command::Reply => 1,
+                    Command::ReplyAll => 2,
+                    Command::Forward => 3,
+                    _ => 0,
+                };
+                self.show_window();
+                ui.set_section(0);
+                ui.invoke_compose(mode);
+            }
+            Command::Mailto(url) => match uwumail_core::mailto::from_args([url.as_str()]) {
+                Some(draft) => {
+                    self.show_window();
+                    ui.set_section(0);
+                    composer.mailto(draft);
+                }
+                None => body::log("not a mailto: link"),
+            },
+            Command::Action("undo") => self.undo(),
+            Command::Action(name) => {
+                ui.set_section(0);
+                self.action(name, false);
+            }
+            Command::Go(place) => {
+                let (view, name) = match place {
+                    "sent" => (MailboxView::Unified { role: UnifiedRole::Sent }, "Gesendet"),
+                    "drafts" => (MailboxView::Unified { role: UnifiedRole::Drafts }, "Entwürfe"),
+                    "flagged" => (MailboxView::Unified { role: UnifiedRole::Flagged }, "Markiert"),
+                    _ => (MailboxView::Unified { role: UnifiedRole::Inbox }, "Alle Posteingänge"),
+                };
+                self.show_window();
+                ui.set_section(0);
+                self.open_view(view, name);
+            }
+            Command::Refresh => self.refresh(true),
+            Command::Search => {
+                self.show_window();
+                ui.set_section(0);
+                ui.invoke_focus_search();
+            }
+            Command::Shortcuts => {
+                self.show_window();
+                self.shortcuts();
+            }
+            Command::Open(url) => {
+                if let Err(err) = open_externally(url) {
+                    self.show_toast(&format!("Nicht geöffnet: {err}"), "", true);
+                }
+            }
+            Command::CheckUpdates => self.check_updates(),
+            Command::Notice(text) => self.show_toast(&text, "", false),
+            Command::UpdateReady(version) => {
+                #[cfg(target_os = "macos")]
+                macos::update_ready(&version);
+                self.show_toast(&format!("UwUMail {version} ist bereit"), UPDATE_ACTION, false);
+            }
+            Command::InstallUpdate =>
+            {
+                #[cfg(all(feature = "self-update", target_os = "macos"))]
+                match updates::install_now() {
+                    Ok(()) => {
+                        let _ = slint::quit_event_loop();
+                    }
+                    Err(err) => self.show_toast(&err, "", true),
+                }
+            }
+            Command::Quit => {
+                let _ = slint::quit_event_loop();
+            }
+        }
+    }
+
+    /// New mail rings while UwUMail isn't in front (macOS; elsewhere with the desktop packages).
+    fn notify(&self, event: &uwumail_core::model::EngineEvent) {
+        #[cfg(target_os = "macos")]
+        if let Some(online) = &self.app.borrow().online {
+            for (tag, title, body) in notifications::for_event(&online.engine, event, macos::is_active()) {
+                macos::notify(&tag, &title, &body);
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = event;
+    }
+
+    fn show_window(&self) {
+        let Some(ui) = self.ui() else { return };
+        if let Err(err) = ui.show() {
+            body::log(&format!("no window: {err}"));
+        }
+        #[cfg(target_os = "macos")]
+        macos::activate();
+    }
+
+    /// "Nach Updates suchen …" in the app menu.
+    fn check_updates(&self) {
+        #[cfg(all(feature = "self-update", target_os = "macos"))]
+        {
+            if !updates::available() {
+                self.show_toast("Diese UwUMail aktualisiert sich nicht selbst", "", false);
+                return;
+            }
+            self.show_toast("Suche nach Updates …", "", false);
+            std::thread::spawn(|| {
+                shell::send(match updates::check(updates::Channel::default()) {
+                    Ok(Some(update)) => Command::UpdateReady(update.version),
+                    Ok(None) => Command::Notice("UwUMail ist auf dem neuesten Stand".into()),
+                    Err(err) => Command::Notice(err),
+                })
+            });
+        }
+        #[cfg(not(all(feature = "self-update", target_os = "macos")))]
+        self.show_toast(
+            if cfg!(feature = "store") {
+                "Updates kommen aus dem App Store"
+            } else {
+                "Diese UwUMail aktualisiert sich nicht selbst"
+            },
+            "",
+            false,
+        );
+    }
+
     fn undo(&self) {
         let undo = self.app.borrow_mut().undo.take();
         let Some(undo) = undo else { return };
@@ -1256,7 +1445,14 @@ fn show_sidebar(ui: &AppWindow, app: &mut App) {
     let row = app.entries.iter().position(|e| e.view.as_ref().is_some_and(|v| same_view(v, &app.view)));
     ui.set_sidebar(ModelRc::new(VecModel::from(rows)));
     ui.set_current_folder(row.map_or(-1, |i| i as i32));
-    ui.set_unread(mail::inbox_unread(&app.mailbox.store).unwrap_or_default() as i32);
+    show_unread(ui, mail::inbox_unread(&app.mailbox.store).unwrap_or_default());
+}
+
+/// The inbox's unread count: the Mail tab's badge, and on macOS the Dock icon's.
+fn show_unread(ui: &AppWindow, count: u32) {
+    ui.set_unread(count as i32);
+    #[cfg(target_os = "macos")]
+    macos::set_badge(count as usize);
 }
 
 /// Only the counts changed: the sidebar's numbers and the Mail tab's badge.
@@ -1275,7 +1471,7 @@ fn show_counts(ui: &AppWindow, app: &mut App) {
         }
     }
     app.entries = entries;
-    ui.set_unread(mail::inbox_unread(&app.mailbox.store).unwrap_or_default() as i32);
+    show_unread(ui, mail::inbox_unread(&app.mailbox.store).unwrap_or_default());
 }
 
 /// Opens `app.view` from its top, without a search.
@@ -1539,16 +1735,21 @@ fn follow_engine(ctx: &Ctx, mut events: tokio::sync::broadcast::Receiver<uwumail
     let follow = slint::spawn_local(async move {
         loop {
             let mut changed = match events.recv().await {
-                Ok(event) => matches!(event, EngineEvent::MailChanged { .. } | EngineEvent::MailReceived { .. }),
+                Ok(event) => {
+                    ctx.notify(&event);
+                    matches!(event, EngineEvent::MailChanged { .. } | EngineEvent::MailReceived { .. })
+                }
                 Err(RecvError::Lagged(_)) => true,
                 Err(RecvError::Closed) => return,
             };
             // A sync sends many at once: one reload for all that are waiting.
             loop {
                 match events.try_recv() {
-                    Ok(EngineEvent::MailChanged { .. } | EngineEvent::MailReceived { .. })
-                    | Err(TryRecvError::Lagged(_)) => changed = true,
-                    Ok(_) => {}
+                    Ok(event) => {
+                        ctx.notify(&event);
+                        changed |= matches!(event, EngineEvent::MailChanged { .. } | EngineEvent::MailReceived { .. });
+                    }
+                    Err(TryRecvError::Lagged(_)) => changed = true,
                     Err(_) => break,
                 }
             }
@@ -1682,7 +1883,7 @@ pub(crate) fn open_externally(target: &str) -> Result<(), String> {
     }
     #[cfg(target_os = "macos")]
     {
-        std::process::Command::new("open").arg(target).spawn().map(drop).map_err(|e| e.to_string())
+        macos::open(target)
     }
     #[cfg(target_os = "linux")]
     {

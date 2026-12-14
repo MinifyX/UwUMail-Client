@@ -8,6 +8,16 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+default = ["self-update"]
+# macOS: looks for new versions in the signed feed and hands them to UwUMail's setup
+# (src/updates.rs). Off in the Mac App Store build, which the store keeps up to date; Windows has
+# its own in src/winshell.
+self-update = ["dep:minisign-verify", "dep:semver"]
+# The Mac App Store build (scripts/macos-app.sh --store): no updater, opening at login through
+# the system instead of the setup's LaunchAgent.
+store = []
+
 [lib]
 # cdylib: the library Android's NativeActivity loads (libuwumail_native.so).
 crate-type = ["rlib", "cdylib"]
@@ -33,6 +43,21 @@ uwumail-core.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }
 wry = "0.57"
 rfd = { version = "0.16", default-features = false, features = ["gtk3"] }
+
+# The menu bar, the Dock, notifications, mailto: links (src/macos).
+[target.'cfg(target_os = "macos")'.dependencies]
+# Slint's winit backend built here instead of by slint, only to switch off the small menu Slint
+# puts up and sets again on every activation: src/macos.rs has the full one. Same version as slint.
+i-slint-backend-winit = { version = "=1.19.1", default-features = false }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSBundle", "NSData", "NSGeometry", "NSObject", "NSString", "NSURL", "NSUserNotification"] }
+# The updater (feature self-update, src/updates.rs).
+base64.workspace = true
+minisign-verify = { version = "0.2", optional = true }
+reqwest.workspace = true
+semver = { version = "1", optional = true }
+serde.workspace = true
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSButton", "NSControl", "NSDockTile", "NSImage", "NSMenu", "NSMenuItem", "NSResponder", "NSRunningApplication", "NSStatusBar", "NSStatusBarButton", "NSStatusItem", "NSView", "NSEvent", "NSWorkspace"] }
 
 # The title bar in the app's theme, the system's high contrast and animation settings.
 [target.'cfg(windows)'.dependencies]
