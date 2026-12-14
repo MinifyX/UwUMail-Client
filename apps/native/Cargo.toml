@@ -19,6 +19,8 @@ percent-encoding.workspace = true
 # The device's time zone for new events (see src/engine.rs).
 iana-time-zone = "0.1"
 tempfile.workspace = true
+# The workspaces' file (src/workspaces.rs).
+serde_json.workspace = true
 # The engine's runtime (src/engine.rs).
 tokio.workspace = true
 uwumail-core.workspace = true
@@ -64,5 +66,4 @@ slint-build = "1.19"
 # The Stalwart test (tests/integration/stalwart.rs) looks at the server itself.
 [dev-dependencies]
 reqwest.workspace = true
-serde_json.workspace = true
 uuid.workspace = true

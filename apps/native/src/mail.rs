@@ -126,11 +126,17 @@ pub fn account_color(name: &str) -> u32 {
 
 /// The sidebar: all inboxes (with more than one mailbox), each mailbox with its folders, the labels.
 pub fn sidebar(store: &Store) -> Result<Vec<Entry>> {
-    let accounts = store.accounts()?;
+    crate::workspaces::note(store);
+    let mut accounts = store.accounts()?;
+    accounts.retain(|a| crate::workspaces::shows(&a.id));
     let folders = store.folders(None)?;
     let mut entries = Vec::new();
     if accounts.len() > 1 {
-        let inbox_unread = folders.iter().filter(|f| f.role == Some(FolderRole::Inbox)).map(|f| f.unread).sum();
+        let inbox_unread = folders
+            .iter()
+            .filter(|f| f.role == Some(FolderRole::Inbox) && crate::workspaces::shows(&f.account_id))
+            .map(|f| f.unread)
+            .sum();
         entries.push(Entry::heading("Alle Postfächer", None));
         for (label, role, icon, unread) in [
             ("Alle Posteingänge", UnifiedRole::Inbox, Icon::Inbox, inbox_unread),
@@ -216,7 +222,8 @@ impl Listing {
                 filter: ListFilter::All,
                 search: search.filter(|s| !s.trim().is_empty()),
                 conversations: true,
-                account_ids: None,
+                // Only the active workspace's mailboxes while workspaces are on.
+                account_ids: crate::workspaces::account_filter(),
                 cursor: None,
                 limit: MAX_PAGE,
                 labels: Vec::new(),

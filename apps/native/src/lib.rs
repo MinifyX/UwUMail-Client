@@ -31,6 +31,10 @@ fn android_main(app: slint::android::AndroidApp) {
     }
 }
 
+/// AI assistants' approvals.
+pub mod approvals;
+/// Searching the server's backups for deleted mail.
+pub mod backups;
 mod body;
 mod calendar;
 mod demo;
@@ -42,7 +46,15 @@ pub mod gallery;
 pub mod invitation;
 pub mod look;
 pub mod mail;
+/// The command palette (Ctrl/Cmd+K).
+pub mod palette;
 pub mod reader;
+/// Mail rules (Sieve on the server).
+pub mod rules;
+/// Shared mailboxes: adding them and searching again.
+pub mod shared;
+/// Private and business workspaces.
+pub mod workspaces;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -112,6 +124,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let ui = AppWindow::new()?;
     let look = Look::from_env();
     apply_look(&ui, &look);
+    workspaces::attach(&ui);
     if let Ok(dir) = std::env::var("UWUMAIL_NYU_DIR") {
         ui.set_nyu(nyu_pose(&dir, "schlaeft"));
         ui.set_nyu_idle(nyu_pose(&dir, "brief"));
@@ -158,11 +171,26 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         None => calendar::Calendar::demo(today),
     };
     calendar::attach(&ui, calendar);
+    rules::attach(&ui, online.clone());
+    backups::attach(&ui, online.clone());
+    approvals::attach(&ui, online.clone());
+    shared::attach(&ui, online.clone());
 
     let body = body::Body::new(&ui)?;
     let toast = Rc::new(slint::Timer::default());
     let ctx = Ctx { ui: ui.as_weak(), app: app.clone(), body: body.clone(), toast: toast.clone() };
     wire(&ui, &ctx);
+    palette::attach(&ui, {
+        let ctx = ctx.clone();
+        move |key| {
+            ctx.key(key, false, key == "I", false);
+        }
+    });
+    palette::open_from_env(&ui);
+    workspaces::on_change({
+        let ctx = ctx.clone();
+        move || ctx.workspace_changed()
+    });
 
     body.on_link({
         let ctx = ctx.clone();
@@ -289,6 +317,23 @@ impl Ctx {
         app.view_name = entry.label;
         ui.set_search_text(SharedString::new());
         show_view(&ui, &mut app);
+    }
+
+    /// The workspace changed: its sidebar, and a folder of a mailbox now hidden gives way to all
+    /// inboxes.
+    fn workspace_changed(&self) {
+        let Some(ui) = self.ui() else { return };
+        let (view, name) = {
+            let mut app = self.app.borrow_mut();
+            show_sidebar(&ui, &mut app);
+            match &app.view {
+                MailboxView::Folder { account_id, .. } if !workspaces::shows(account_id) => {
+                    (MailboxView::Unified { role: UnifiedRole::Inbox }, "Alle Posteingänge".to_string())
+                }
+                view => (view.clone(), app.view_name.clone()),
+            }
+        };
+        self.open_view(view, &name);
     }
 
     /// A view without a sidebar row (`g s`, `g d`), or one with.
@@ -842,6 +887,14 @@ impl Ctx {
         }
         let key = |k: slint::platform::Key| SharedString::from(k);
         let lower = text.to_lowercase();
+        if ctrl && lower == "k" {
+            palette::open(&ui);
+            return true;
+        }
+        // Outside the mail page only the palette and the shortcut list.
+        if ui.get_section() != 0 && text != "?" {
+            return false;
+        }
         if ctrl {
             if lower == "a" {
                 let mut app = self.app.borrow_mut();
@@ -860,6 +913,11 @@ impl Ctx {
                 "s" => Some((MailboxView::Unified { role: UnifiedRole::Sent }, "Gesendet")),
                 "d" => Some((MailboxView::Unified { role: UnifiedRole::Drafts }, "Entwürfe")),
                 "f" => Some((MailboxView::Unified { role: UnifiedRole::Flagged }, "Markiert")),
+                "p" | "b" if workspaces::enabled() => {
+                    use uwumail_core::workspaces::Workspace;
+                    workspaces::switch(if lower == "b" { Workspace::Business } else { Workspace::Private });
+                    return true;
+                }
                 _ => None,
             };
             if let Some((view, name)) = place {
@@ -1017,7 +1075,7 @@ fn operator_help(key: &str) -> &'static str {
 }
 
 /// The keys `?` lists (as `commands.ts` of the Tauri app).
-const SHORTCUTS: [(&str, &str); 19] = [
+const SHORTCUTS: [(&str, &str); 21] = [
     ("j / k, ↓ / ↑", "nächste / vorige Unterhaltung"),
     ("Umschalt+↓ / ↑", "Auswahl erweitern"),
     ("Pos1 / Ende", "zum Anfang / ans Ende (lädt den Rest)"),
@@ -1035,7 +1093,9 @@ const SHORTCUTS: [(&str, &str); 19] = [
     ("z", "rückgängig"),
     ("/", "suchen"),
     ("g i/s/d/f", "Eingang, Gesendet, Entwürfe, Markiert"),
+    ("g p / g b", "Privat / Business (wenn getrennt)"),
     ("Esc", "Auswahl, Suche oder Mail schließen"),
+    ("Strg+K", "Befehlspalette"),
     ("?", "diese Liste"),
 ];
 

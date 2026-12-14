@@ -1,0 +1,92 @@
+// The command palette (Ctrl/Cmd+K): type to filter the app's commands, arrows to pick, Enter to
+// run. Its commands and what they do are in palette.rs.
+
+import { Tokens, Type, Icons, TextField, Dialog, DialogSize } from "components/index.slint";
+import { ToolRow, Note } from "toolkit.slint";
+
+export struct PaletteRow {
+    title: string,
+    // The shortcut, e.g. "g i".
+    keys: string,
+    icon: image,
+}
+
+export global PaletteData {
+    in-out property <bool> open;
+    in-out property <string> query;
+    in property <[PaletteRow]> rows;
+    in-out property <int> current;
+    callback search(string);
+    callback run(int);
+}
+
+export component PaletteDialog inherits Dialog {
+    title: "Befehle";
+    size: DialogSize.medium;
+    primary: "";
+    cancelled => { PaletteData.open = false; }
+
+    keys := FocusScope {
+        // The field keeps the focus; the arrows and Enter steer the list from it.
+        capture-key-pressed(event) => {
+            if (field.has-focus && event.text == Key.DownArrow) {
+                PaletteData.current = min(PaletteData.rows.length - 1, PaletteData.current + 1);
+                root.scroll-to(PaletteData.current);
+                return accept;
+            }
+            if (field.has-focus && event.text == Key.UpArrow) {
+                PaletteData.current = max(0, PaletteData.current - 1);
+                root.scroll-to(PaletteData.current);
+                return accept;
+            }
+            if (field.has-focus && event.text == Key.Return && PaletteData.rows.length > 0) {
+                root.run(PaletteData.current);
+                return accept;
+            }
+            reject
+        }
+        VerticalLayout {
+            spacing: Tokens.space-3;
+            field := TextField {
+                label: "Befehl";
+                placeholder: "Befehl eingeben";
+                text <=> PaletteData.query;
+                edited(text) => { PaletteData.search(text); }
+                init => { self.focus(); }
+            }
+            if PaletteData.rows.length == 0: Note {
+                text: "Kein passender Befehl";
+            }
+            list := Flickable {
+                height: min(PaletteData.rows.length * 44px, 420px);
+                content-height: column.preferred-height;
+                accessible-role: AccessibleRole.list;
+                accessible-label: "Befehle";
+                column := VerticalLayout {
+                    for row[i] in PaletteData.rows: ToolRow {
+                        height: 44px;
+                        title: row.title;
+                        meta: row.keys;
+                        icon: row.icon;
+                        selected: i == PaletteData.current;
+                        clicked => { root.run(i); }
+                    }
+                }
+            }
+        }
+    }
+
+    function scroll-to(i: int) {
+        if (i * 44px < -list.content-y) {
+            list.content-y = -i * 44px;
+        } else if ((i + 1) * 44px > -list.content-y + list.height) {
+            list.content-y = -((i + 1) * 44px - list.height);
+        }
+    }
+
+    // Close first, then run: the command may open a dialog of its own.
+    function run(i: int) {
+        PaletteData.open = false;
+        PaletteData.run(i);
+    }
+}

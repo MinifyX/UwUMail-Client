@@ -12,6 +12,9 @@ import {
 } from "components/index.slint";
 import { CalendarPage } from "calendar.slint";
 import { Invitation, InvitationCard } from "invitation.slint";
+import { Tools } from "tools.slint";
+import { ApprovalsData, ApprovalsBanner } from "approvals.slint";
+import { WorkspacesData, WorkspaceSwitch } from "workspaces.slint";
 import "../fonts/UwUSans.ttf";
 
 export struct SidebarRow {
@@ -704,7 +707,7 @@ export component AppWindow inherits Window {
     out property <length> body-y: reader.body-y;
     out property <length> body-width: reader.body-width;
     out property <length> body-height: reader.body-height;
-    out property <bool> reading: section == 0 && has-mail && !drawer-open && !covered;
+    out property <bool> reading: section == 0 && has-mail && !drawer-open && !covered && !tools.open;
 
     callback folder-activated(int);
     callback thread-activated(int);
@@ -759,7 +762,7 @@ export component AppWindow inherits Window {
             reject
         }
         key-pressed(event) => {
-            if (section == 0 && root.key(event.text, event.modifiers.control || event.modifiers.meta, event.modifiers.shift, event.modifiers.alt)) {
+            if ((section == 0 || event.modifiers.control || event.modifiers.meta || event.text == "?") && root.key(event.text, event.modifiers.control || event.modifiers.meta, event.modifiers.shift, event.modifiers.alt)) {
                 return accept;
             }
             reject
@@ -792,6 +795,9 @@ export component AppWindow inherits Window {
 
             VerticalLayout {
                 horizontal-stretch: 1;
+                // Above every page: an AI assistant waits, and the workspaces (tools.slint).
+                if ApprovalsData.pending > 0: ApprovalsBanner { }
+                if WorkspacesData.enabled: WorkspaceSwitch { }
                 Rectangle {
                     vertical-stretch: 1;
 
@@ -1080,6 +1086,15 @@ export component AppWindow inherits Window {
             font-size: Type.body;
             color: Tokens.ink;
         }
+    }
+
+    // Palette, rules, backups, approvals, shared mailboxes, workspaces (tools.slint).
+    tools := Tools {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        phone: phone;
     }
 
     public function show-choice() {
