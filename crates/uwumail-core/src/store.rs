@@ -2217,10 +2217,13 @@ fn summarize(id: &str, messages: &[Message]) -> Option<ThreadSummary> {
     let mut picture_addresses = std::collections::HashMap::new();
     // A sender counts as the server only when every one of its mails here is the server's notice.
     let mut notices = std::collections::HashMap::new();
+    let mut picture_messages = std::collections::HashMap::new();
     let mut seen = HashSet::new();
     for message in messages {
         let notice = notices.entry(message.from.email.to_lowercase()).or_insert(true);
         *notice &= message.system_notice;
+        // Oldest first, so each sender's newest mail stays.
+        picture_messages.insert(message.from.email.to_lowercase(), message.id.clone());
         if seen.insert(message.from.email.to_lowercase()) {
             participants.push(message.from.clone());
             if let Some(picture) = &message.picture_address {
@@ -2243,6 +2246,7 @@ fn summarize(id: &str, messages: &[Message]) -> Option<ThreadSummary> {
             senders.sort();
             senders
         },
+        picture_messages,
         snippet: last.snippet.clone(),
         last_date: last.date.clone(),
         message_count: messages.len() as u32,

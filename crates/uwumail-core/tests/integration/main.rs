@@ -28,4 +28,5 @@ mod uwumail_server_caldav;
 mod uwumail_server_calendar;
 mod uwumail_server_contacts;
 mod uwumail_server_imap;
+mod uwumail_server_receipts;
 mod verification_codes;

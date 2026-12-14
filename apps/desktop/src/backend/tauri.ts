@@ -122,6 +122,12 @@ import type {
   ShipmentPatch,
   ShipmentRefusal,
   ShipmentStatus,
+  ReceiptList,
+  ReceiptAccount,
+  ReceiptDocument,
+  ReceiptExportInput,
+  ReceiptFilter,
+  ReceiptPatch,
   BackupFilter,
   BackupPreview,
   BackupRestoreOutcome,
@@ -298,6 +304,7 @@ const EVENT_NAMES = [
   "assist:changed",
   "shipments:changed",
   "news:changed",
+  "receipts:changed",
   "approvals:changed",
 ] as const;
 
@@ -804,6 +811,30 @@ export class TauriBackend implements Backend {
     return call<IgnoredSender[]>("shipment_ignored", { accountId, remove });
   }
 
+  receiptAccounts() {
+    return call<ReceiptAccount[]>("receipt_accounts");
+  }
+
+  receipts(filter: ReceiptFilter, accountId?: string) {
+    return call<ReceiptList>("receipts", { filter, accountId: accountId ?? null });
+  }
+
+  updateReceipt(accountId: string, id: string, patch: ReceiptPatch) {
+    return call<void>("update_receipt", { accountId, id, patch });
+  }
+
+  deleteReceipt(accountId: string, id: string) {
+    return call<string | null>("delete_receipt", { accountId, id });
+  }
+
+  saveReceiptDocument(accountId: string, document: ReceiptDocument) {
+    return call<boolean>("save_receipt_document", { accountId, blobId: document.blobId, name: document.name });
+  }
+
+  exportReceipts(accountId: string, input: ReceiptExportInput) {
+    return call<boolean>("export_receipts", { accountId, input });
+  }
+
   maskedAddresses(accountId: string) {
     return call<MaskedAddress[]>("masked_addresses", { accountId });
   }
@@ -1015,7 +1046,7 @@ export class TauriBackend implements Backend {
   async getSenderPicture(email: string, lookup: SenderPictureLookup = {}): Promise<SenderPicture | null> {
     const picture = await call<{ path: string | null; dataUrl: string | null; kind: SenderPicture["kind"] } | null>(
       "get_sender_picture",
-      { email, lookup },
+      { email, lookup: { local: lookup.local, logo: lookup.logo, fresh: lookup.fresh }, message: lookup.message },
     );
     // SVGs and the server's pictures come as data, never as a file of the app's own origin (W-35).
     const url = picture?.dataUrl ?? (picture?.path ? convertFileSrc(picture.path) : null);
