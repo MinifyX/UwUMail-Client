@@ -146,7 +146,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let ui = AppWindow::new()?;
     let look = Look::from_env();
     apply_look(&ui, &look);
-    if let Ok(dir) = std::env::var("UWUMAIL_NYU_DIR") {
+    if let Some(dir) = nyu_dir() {
         ui.set_nyu(nyu_pose(&dir, "schlaeft"));
         ui.set_nyu_idle(nyu_pose(&dir, "brief"));
     }
@@ -1435,6 +1435,15 @@ fn apply_look(ui: &AppWindow, look: &Look) {
 /// The native title bar in the window's theme (see `look::title_bar`).
 pub(crate) fn follow_theme(window: &slint::Window, tokens: &Tokens<'_>) {
     look::title_bar(window, tokens.get_theme(), tokens.get_surface(), tokens.get_ink());
+}
+
+/// Nyu's poses: `UWUMAIL_NYU_DIR`, else `nyu/` next to the program, where a release build puts
+/// them (the `nyu-assets` action, docs/design-export.md). Builds without them show no Nyu.
+pub(crate) fn nyu_dir() -> Option<String> {
+    std::env::var("UWUMAIL_NYU_DIR").ok().or_else(|| {
+        let dir = std::env::current_exe().ok()?.parent()?.join("nyu");
+        dir.is_dir().then(|| dir.to_string_lossy().into_owned())
+    })
 }
 
 /// A pose that is missing or fails to load means no Nyu, never a broken image (Design 2.1).

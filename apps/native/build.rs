@@ -1,5 +1,8 @@
 fn main() {
-    slint_build::compile("ui/main.slint").expect("ui/main.slint compiles");
+    // `@uwusuite`: Tokens, Ease, Type and Icons from UwUSuite Design (docs/design-export.md).
+    let config = slint_build::CompilerConfiguration::new()
+        .with_library_paths([("uwusuite".into(), uwu_slint::LIBRARY.into())].into());
+    slint_build::compile_with_config("ui/main.slint", config).expect("ui/main.slint compiles");
     #[cfg(windows)]
     windows_program();
 }

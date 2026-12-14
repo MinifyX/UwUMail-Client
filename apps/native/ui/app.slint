@@ -69,9 +69,9 @@ export struct ReaderState {
 
 global Places {
     pure public function icon(kind: int) -> image {
-        return kind == 0 ? Icons.inbox : kind == 1 ? Icons.mail : kind == 2 ? Icons.flag : kind == 3 ? Icons.drafts
-            : kind == 4 ? Icons.sent : kind == 5 ? Icons.archive : kind == 6 ? Icons.spam : kind == 7 ? Icons.delete
-            : kind == 9 ? Icons.snooze : kind == 10 ? Icons.label : Icons.folder;
+        return kind == 0 ? Icons.inbox : kind == 1 ? Icons.mail : kind == 2 ? Icons.favorite : kind == 3 ? Icons.drafts
+            : kind == 4 ? Icons.send : kind == 5 ? Icons.archive : kind == 6 ? Icons.spam : kind == 7 ? Icons.delete
+            : kind == 9 ? Icons.pending : kind == 10 ? Icons.label : Icons.folder;
     }
 }
 
@@ -283,13 +283,13 @@ component MessageList inherits Rectangle {
                 }
                 IconButton {
                     y: (parent.height - self.height) / 2;
-                    icon: Icons.read;
+                    icon: Icons.unread;
                     label: "Gelesen";
                     clicked => { root.bulk("read"); }
                 }
                 if !phone: IconButton {
                     y: (parent.height - self.height) / 2;
-                    icon: Icons.flag;
+                    icon: Icons.favorite;
                     label: "Markieren";
                     clicked => { root.bulk("flag"); }
                 }
@@ -559,14 +559,14 @@ component AssistButton inherits Rectangle {
             { label: "KI-Assistent", heading: true },
             { label: "Unterhaltung zusammenfassen", icon: Icons.ai, disabled: !can.summarize },
             { label: "Neueste Mail zusammenfassen", icon: Icons.mail, disabled: !can.summarize },
-            { label: "Auf Spam prüfen", icon: Icons.shield, disabled: !can.spam },
-            { label: "Neu labeln", icon: Icons.tag, disabled: !can.labels },
+            { label: "Auf Spam prüfen", icon: Icons.security-check, disabled: !can.spam },
+            { label: "Neu labeln", icon: Icons.label, disabled: !can.labels },
             { label: "Termin suchen", icon: Icons.calendar, disabled: !can.events },
         ] : [
             { label: "KI-Assistent", heading: true },
             { label: "Zusammenfassen", icon: Icons.ai, disabled: !can.summarize },
-            { label: "Auf Spam prüfen", icon: Icons.shield, disabled: !can.spam },
-            { label: "Neu labeln", icon: Icons.tag, disabled: !can.labels },
+            { label: "Auf Spam prüfen", icon: Icons.security-check, disabled: !can.spam },
+            { label: "Neu labeln", icon: Icons.label, disabled: !can.labels },
             { label: "Termin suchen", icon: Icons.calendar, disabled: !can.events },
         ];
         activated(i) => { root.action(count > 1 ? i - 1 : i); }
@@ -690,14 +690,14 @@ component Reader inherits Rectangle {
                 }
                 IconButton {
                     y: (parent.height - self.height) / 2;
-                    icon: state.unread ? Icons.read : Icons.mail;
+                    icon: state.unread ? Icons.unread : Icons.mail;
                     label: state.unread ? "Als gelesen markieren" : "Als ungelesen markieren (U)";
                     enabled: reading;
                     clicked => { root.action(state.unread ? "read" : "unread"); }
                 }
                 if !compact: IconButton {
                     y: (parent.height - self.height) / 2;
-                    icon: Icons.flag;
+                    icon: Icons.favorite;
                     label: state.flagged ? "Markierung entfernen (S)" : "Markieren (S)";
                     // Not a toggle of its own: the state comes back from the store.
                     pressed: state.flagged;
@@ -720,7 +720,7 @@ component Reader inherits Rectangle {
                 }
                 if !compact: IconButton {
                     y: (parent.height - self.height) / 2;
-                    icon: Icons.snooze;
+                    icon: Icons.pending;
                     label: "Später (B)";
                     enabled: reading;
                     clicked => { root.action("snooze"); }

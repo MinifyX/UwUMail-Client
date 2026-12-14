@@ -3,7 +3,7 @@
 // editable page sits over `editor` (see editor.rs). Rust fills and reads `Compose`.
 
 import {
-    Tokens, Type, Metrics, Icons, Button, ButtonKind, ButtonSize, IconButton, TextField, Select, MenuEntry, MenuList,
+    Tokens, Type, Metrics, Icons, EditorIcons, Button, ButtonKind, ButtonSize, IconButton, TextField, Select, MenuEntry, MenuList,
 } from "components/index.slint";
 
 // A file that goes with the mail: its name and its size as text ("2,3 MB").
@@ -239,21 +239,21 @@ export component Composer inherits Rectangle {
                 }
                 IconButton {
                     small: true;
-                    icon: Icons.underline;
+                    icon: EditorIcons.underline;
                     label: "Unterstrichen";
                     enabled: !Compose.choosing-later;
                     clicked => { Compose.format("underline"); }
                 }
                 IconButton {
                     small: true;
-                    icon: Icons.list;
+                    icon: Icons.bullet-list;
                     label: "Aufzählung";
                     enabled: !Compose.choosing-later;
                     clicked => { Compose.format("insertUnorderedList"); }
                 }
                 numbered := IconButton {
                     small: true;
-                    icon: Icons.list-ordered;
+                    icon: EditorIcons.list-ordered;
                     label: "Nummerierte Liste";
                     enabled: !Compose.choosing-later;
                     clicked => { Compose.format("insertOrderedList"); }
@@ -429,7 +429,7 @@ export component Composer inherits Rectangle {
                 }
                 later-button := Button {
                     text: "Später senden";
-                    icon: Icons.clock;
+                    icon: Icons.pending;
                     enabled: !Compose.busy;
                     clicked => { Compose.choose-later(); }
                 }
