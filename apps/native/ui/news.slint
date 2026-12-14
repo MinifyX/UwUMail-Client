@@ -6,7 +6,7 @@
 // Keys: in the article list the arrows move and Enter opens; in the reader `s` stars, `m`
 // toggles read, Escape goes back on narrow windows.
 
-import { Tokens, Type, Icons, Icon, Spinner, Button, ButtonKind, ButtonSize, IconButton, ListView, ListRow, TextField, MenuEntry, Select, Dialog, DialogSize, EmptyState, FocusRing } from "components/index.slint";
+import { Tokens, Type, Metrics, Icons, Icon, Spinner, Button, ButtonKind, ButtonSize, IconButton, ListView, ListRow, TextField, MenuEntry, Select, Dialog, DialogSize, EmptyState, FocusRing } from "components/index.slint";
 import { SectionIcons, SectionFrame, SectionBar, Hint, HintTone } from "sections.slint";
 
 export struct NewsViewRow {
@@ -98,13 +98,13 @@ component Views inherits Rectangle {
     list := ListView {
         label: "Quellen";
         count: NewsData.views.length;
-        row-height: 36px;
+        row-height: Metrics.row;
         current: NewsData.view;
         skip(i) => { return NewsData.views[i].heading; }
         current-changed(i) => { NewsData.pick-view(i); }
         for row[i] in NewsData.views: ListRow {
             index: i;
-            height: 36px;
+            height: Metrics.row;
             ring: list.keyboard-focus;
             selected: i == NewsData.view;
             heading: row.heading;

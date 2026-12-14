@@ -116,10 +116,7 @@ pub fn attach(ui: &AppWindow, online: Option<Arc<Online>>) {
     data.set_retention_options(ModelRc::new(VecModel::from(
         RETENTION
             .iter()
-            .map(|d| MenuEntry {
-                label: if *d == 1 { "1 Tag".into() } else { format!("{d} Tage").into() },
-                ..Default::default()
-            })
+            .map(|d| MenuEntry { label: format!("{d} Tage").into(), ..Default::default() })
             .collect::<Vec<_>>(),
     )));
     let in_demo = online.is_none();

@@ -4,7 +4,7 @@
 // question in the mail page whether a mailbox's reports should go here (ReportsBanner.tsx).
 // Rust (reports.rs) fills `ReportsData` from uwumail-core.
 
-import { Tokens, Type, Icons, Icon, Spinner, Button, ButtonKind, ButtonSize, IconButton, Tag, TagTone, Tabs, EmptyState } from "components/index.slint";
+import { Tokens, Type, Shade, Icons, Icon, Spinner, Button, ButtonKind, ButtonSize, IconButton, Tag, TagTone, Tabs, EmptyState } from "components/index.slint";
 import { SectionIcons, SectionFrame, SectionBar, Hint, HintTone } from "sections.slint";
 
 export struct ReportTag {
@@ -344,7 +344,7 @@ export component ReportsPrompt inherits Rectangle {
     border-radius: Tokens.radius-card;
     border-width: 1px;
     border-color: Tokens.hairline;
-    drop-shadow-color: #00000030;
+    drop-shadow-color: Shade.float;
     drop-shadow-blur: 18px;
     accessible-role: AccessibleRole.groupbox;
     accessible-label: "DMARC- und TLS-Reports";

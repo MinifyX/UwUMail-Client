@@ -134,8 +134,9 @@ struct Page {
     accounts: Vec<(String, String)>,
     /// Mailboxes whose server refused a merge: no more offers.
     merge_refused: HashSet<String>,
-    /// The card a dialog is for, and the parcels the merge dialog offers.
-    dialog_for: Option<usize>,
+    /// The parcel a dialog is for (not its card: a reload may reorder them), and the parcels the
+    /// merge dialog offers.
+    dialog_for: Option<Shipment>,
     merge_options: Vec<Shipment>,
     loading: bool,
 }
@@ -535,16 +536,16 @@ fn menu(index: i32, entry: i32) {
     match action {
         Action::Mark(status) => mark(shipment, status),
         Action::Hide => set_hidden(shipment, true, Some("Paket ausgeblendet")),
-        Action::Rename | Action::Delete | Action::Merge => open_dialog(index as usize, shipment, action),
+        Action::Rename | Action::Delete | Action::Merge => open_dialog(shipment, action),
     }
 }
 
-fn open_dialog(index: usize, shipment: Shipment, action: Action) {
+fn open_dialog(shipment: Shipment, action: Action) {
     with_page(|page| {
         let Some(ui) = page.weak.upgrade() else { return };
         let data = ui.global::<ShipmentsData>();
         let name = card_title(&shipment);
-        page.dialog_for = Some(index);
+        page.dialog_for = Some(shipment.clone());
         let not_parcel = shipment.merged.is_some();
         data.set_not_parcel(not_parcel);
         data.set_ignore_senders(false);
@@ -592,7 +593,7 @@ fn confirm() {
     let Some((kind, card, ui)) = with_page(|page| {
         let ui = page.weak.upgrade()?;
         let kind = ui.global::<ShipmentsData>().get_dialog();
-        Some((kind, page.dialog_for.and_then(|i| page.cards.get(i).cloned()), ui))
+        Some((kind, page.dialog_for.clone(), ui))
     })
     .flatten() else {
         return;
