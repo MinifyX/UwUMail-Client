@@ -28,6 +28,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "accesskit_android"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "039f2421a22320d0c3ceee3f388a3bd01fe7aeb528b996c3ae34da8ad40a45d5"
+dependencies = [
+ "accesskit",
+ "accesskit_consumer",
+ "jni 0.21.1",
+ "log",
+]
+
+[[package]]
 name = "accesskit_atspi_common"
 version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -218,6 +230,27 @@ dependencies = [
 
 [[package]]
 name = "android-activity"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee91c0c2905bae44f84bfa4e044536541df26b7703fd0888deeb9060fcc44289"
+dependencies = [
+ "android-properties",
+ "bitflags 2.13.2",
+ "cc",
+ "cesu8",
+ "jni 0.21.1",
+ "jni-sys 0.3.1",
+ "libc",
+ "log",
+ "ndk 0.8.0",
+ "ndk-context",
+ "ndk-sys 0.5.0+25.2.9519653",
+ "num_enum",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "android-activity"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0f2a1bb052857d5dd49572219344a7332b31b76405648eabac5bc68978251bcd"
@@ -228,11 +261,20 @@ dependencies = [
  "jni 0.22.4",
  "libc",
  "log",
- "ndk",
+ "ndk 0.9.0",
  "ndk-context",
- "ndk-sys",
+ "ndk-sys 0.6.0+11769913",
  "num_enum",
  "thiserror 2.0.20",
+]
+
+[[package]]
+name = "android-build"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f9fc9904ad2ad097c3c1cfe2eacaaf0fc24710936fa9ed941cb310b7c6ed2ab7"
+dependencies = [
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1341,8 +1383,7 @@ dependencies = [
 [[package]]
 name = "const-field-offset"
 version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d535c69e75b4e3c69e17205b5b37a91936c54086cecd339b70071500786acb9c"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "const-field-offset-macro",
  "field-offset",
@@ -1351,8 +1392,7 @@ dependencies = [
 [[package]]
 name = "const-field-offset-macro"
 version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93d5848843a221ac268cfdd6bfd14e68d5d3dfa79d52c880aafab93f9517fb74"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3301,10 +3341,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "i-slint-backend-android-activity"
+version = "1.19.1"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
+dependencies = [
+ "accesskit",
+ "accesskit_android",
+ "android-activity 0.5.2",
+ "android-activity 0.6.1",
+ "android-build",
+ "i-slint-common",
+ "i-slint-core",
+ "i-slint-renderer-skia",
+ "jni 0.21.1",
+ "jni 0.22.4",
+ "ndk 0.9.0",
+ "raw-window-handle",
+]
+
+[[package]]
 name = "i-slint-backend-linuxkms"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8d422c55c4b1b564d5622edfbb99036a68b558dbfee3f48257cc11c6cd4ba105"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "bytemuck",
  "calloop 0.14.5",
@@ -3330,10 +3388,10 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-selector"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "413d6a72d11da38259d1b53c6a32b60dbf820aef6b95d73fc236bdf76bdae316"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "cfg_aliases",
+ "i-slint-backend-android-activity",
  "i-slint-backend-linuxkms",
  "i-slint-backend-testing",
  "i-slint-backend-winit",
@@ -3346,8 +3404,7 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-testing"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "930e2c0fc1722c5e14b5dca9ac3e1f11e7cf60f5f8ba50bc208b0671cebcdbe2"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "cfg_aliases",
  "i-slint-common",
@@ -3359,8 +3416,7 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-winit"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d170c0918bd38f3afd3dcced2056f8741b8652867ab2554d58a47ad870eab09"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -3406,8 +3462,7 @@ dependencies = [
 [[package]]
 name = "i-slint-common"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "676891b286d16a92564780d48b8890f2eca3a49f02b5ecdaa0201e84cb9c10b0"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "derive_more",
  "euclid",
@@ -3425,8 +3480,7 @@ dependencies = [
 [[package]]
 name = "i-slint-compiler"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1667da24d1930e9f28e41a987e74611c6c923598d7c67a338ed585ad8b43a900"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "annotate-snippets",
  "by_address",
@@ -3464,8 +3518,7 @@ dependencies = [
 [[package]]
 name = "i-slint-core"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8764dedbc051cd5813c320dfe91e0c5be99169f171e1385c6fc183ae7e1b90ba"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "accesskit",
  "bitflags 2.13.2",
@@ -3517,8 +3570,7 @@ dependencies = [
 [[package]]
 name = "i-slint-core-macros"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3321045008b1322dec5101fb5de8ebd32b28862ebefe4ef65ab30b6096e09ac"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "quote",
  "serde_json",
@@ -3528,8 +3580,7 @@ dependencies = [
 [[package]]
 name = "i-slint-renderer-femtovg"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f4efddbd0a02cc8f0ea1b9bb308e3ec7fe2feefdcf1bc43fb17d450e8285573"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "const-field-offset",
  "femtovg",
@@ -3548,8 +3599,7 @@ dependencies = [
 [[package]]
 name = "i-slint-renderer-skia"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8cfe63a57dc99c4a502b5cd805458380a98bcd30c80b21260d40597026fea11b"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "bytemuck",
  "cfg_aliases",
@@ -3586,8 +3636,7 @@ dependencies = [
 [[package]]
 name = "i-slint-renderer-software"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5ec483856c0dc16a6ad3d9048162231db2e018a389625967ce975ad8025d9b33"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "bytemuck",
  "clru",
@@ -4886,6 +4935,20 @@ checksum = "308d96db8debc727c3fd9744aac51751243420e46edf401010908da7f8d5e57c"
 
 [[package]]
 name = "ndk"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2076a31b7010b17a38c01907c45b945e8f11495ee4dd588309718901b1f7a5b7"
+dependencies = [
+ "bitflags 2.13.2",
+ "jni-sys 0.3.1",
+ "log",
+ "ndk-sys 0.5.0+25.2.9519653",
+ "num_enum",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "ndk"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3f42e7bbe13d351b6bead8286a43aac9534b82bd3cc43e47037f012ebfd62d4"
@@ -4893,7 +4956,7 @@ dependencies = [
  "bitflags 2.13.2",
  "jni-sys 0.3.1",
  "log",
- "ndk-sys",
+ "ndk-sys 0.6.0+11769913",
  "num_enum",
  "raw-window-handle",
  "thiserror 1.0.69",
@@ -4904,6 +4967,15 @@ name = "ndk-context"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "27b02d87554356db9e9a873add8782d4ea6e3e58ea071a9adb9a2e8ddb884a8b"
+
+[[package]]
+name = "ndk-sys"
+version = "0.5.0+25.2.9519653"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c196769dd60fd4f363e11d948139556a344e79d451aeb2fa2fd040738ef7691"
+dependencies = [
+ "jni-sys 0.3.1",
+]
 
 [[package]]
 name = "ndk-sys"
@@ -5099,7 +5171,7 @@ version = "0.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "680998035259dcfcafe653688bf2aa6d3e2dc05e98be6ab46afb089dc84f1df8"
 dependencies = [
- "proc-macro-crate 3.5.0",
+ "proc-macro-crate 2.0.2",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -5239,7 +5311,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
 dependencies = [
  "bitflags 2.13.2",
+ "block2 0.6.2",
  "dispatch2",
+ "libc",
  "objc2 0.6.5",
 ]
 
@@ -7508,10 +7582,10 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 [[package]]
 name = "slint"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c513481458768be8e3521948c1d00d3b90b6a56df93790a77773c69cbda1a60"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "const-field-offset",
+ "i-slint-backend-android-activity",
  "i-slint-backend-linuxkms",
  "i-slint-backend-selector",
  "i-slint-backend-winit",
@@ -7529,8 +7603,7 @@ dependencies = [
 [[package]]
 name = "slint-build"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b4f942e3dff10848c7027e465ecdde27297cff5f8db597800d61922e8c083931"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "derive_more",
  "fontique",
@@ -7542,8 +7615,7 @@ dependencies = [
 [[package]]
 name = "slint-macros"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "100eae657ddb5e10b8f3a5d61ac11ee6c8a9690d832673e89f117f1425259a66"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "i-slint-compiler",
  "proc-macro2",
@@ -7690,7 +7762,7 @@ dependencies = [
  "fastrand",
  "js-sys",
  "memmap2",
- "ndk",
+ "ndk 0.9.0",
  "objc2 0.6.5",
  "objc2-core-foundation",
  "objc2-core-graphics",
@@ -8053,9 +8125,9 @@ dependencies = [
  "jni 0.21.1",
  "libc",
  "log",
- "ndk",
+ "ndk 0.9.0",
  "ndk-context",
- "ndk-sys",
+ "ndk-sys 0.6.0+11769913",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
@@ -9276,7 +9348,13 @@ dependencies = [
 name = "uwumail-native"
 version = "0.13.0-beta.8"
 dependencies = [
+ "block2 0.6.2",
  "gtk",
+ "jni 0.21.1",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-foundation 0.3.2",
+ "objc2-ui-kit 0.3.2",
  "slint",
  "slint-build",
  "tempfile",
@@ -9372,8 +9450,7 @@ dependencies = [
 [[package]]
 name = "vtable"
 version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b61cfbcacfc3669ee9afb88566e2b5eb7de86ebcf7b81409c3f8a767e0e0e7ce"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "const-field-offset",
  "portable-atomic",
@@ -9384,8 +9461,7 @@ dependencies = [
 [[package]]
 name = "vtable-macro"
 version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66a8daeaea1a2d710306a00be752bda09b11011e4aa0e816ad768348491a1ab6"
+source = "git+https://github.com/MinifyX/UwUMail-Client?branch=vendor%2Fslint-1.19-a11y#40b3700d4e8a1d57d2aa48c7a9b7b524620fdc78"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -10513,7 +10589,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a6755fa58a9f8350bd1e472d4c3fcc25f824ec358933bba33306d0b63df5978d"
 dependencies = [
  "ahash",
- "android-activity",
+ "android-activity 0.6.1",
  "atomic-waker",
  "bitflags 2.13.2",
  "block2 0.5.1",
@@ -10528,7 +10604,7 @@ dependencies = [
  "js-sys",
  "libc",
  "memmap2",
- "ndk",
+ "ndk 0.9.0",
  "objc2 0.5.3",
  "objc2-app-kit 0.2.2",
  "objc2-foundation 0.2.2",
@@ -10631,7 +10707,7 @@ dependencies = [
  "javascriptcore-rs",
  "jni 0.21.1",
  "libc",
- "ndk",
+ "ndk 0.9.0",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-core-foundation",
