@@ -6,7 +6,8 @@
 
 use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveTime, SecondsFormat, TimeZone, Utc};
 use serde::{Deserialize, Serialize};
-use uwumail_labels::{Carrier, Day, Pickup as FoundPickup, ShipmentFacts, ShipmentStatus};
+pub use uwumail_labels::{Carrier, ShipmentStatus};
+use uwumail_labels::{Day, Pickup as FoundPickup, ShipmentFacts};
 
 use crate::error::{Error, Result};
 
@@ -324,6 +325,84 @@ impl Shipment {
             .collect::<Vec<_>>()
             .join(" ")
     }
+}
+
+/// The statuses a person may set by hand on a shipment at `status`, in order (as the server takes
+/// them, [`ShipmentStatus::moves_to`]).
+pub fn markable(status: &str) -> Vec<ShipmentStatus> {
+    let from = status_of(status);
+    ShipmentStatus::ALL.into_iter().filter(|&to| from.moves_to(to)).collect()
+}
+
+/// The step of the progress line (ordered … delivered, 0..=4) a status is at; a pickup or a failed
+/// try sits at the last mile, returns and cancellations at the transit.
+pub fn step_of(status: &str) -> usize {
+    match status_of(status) {
+        ShipmentStatus::Ordered => 0,
+        ShipmentStatus::Shipped => 1,
+        ShipmentStatus::OutForDelivery | ShipmentStatus::ReadyForPickup | ShipmentStatus::DeliveryFailed => 3,
+        ShipmentStatus::Delivered => 4,
+        _ => 2,
+    }
+}
+
+/// When it was finished: delivered, sent back or cancelled.
+pub fn finished_at(shipment: &Shipment) -> &str {
+    [shipment.delivered_at.as_deref().unwrap_or_default(), &shipment.status_at, &shipment.updated]
+        .into_iter()
+        .find(|at| !at.is_empty())
+        .unwrap_or_default()
+}
+
+/// The local day of an expected time, or the day a bare date names.
+pub fn local_day<Tz: TimeZone>(value: &str, tz: &Tz) -> Option<NaiveDate> {
+    NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        .ok()
+        .or_else(|| DateTime::parse_from_rfc3339(value).ok().map(|at| at.with_timezone(tz).date_naive()))
+}
+
+/// The parcels page's groups (as the Tauri app's `groupShipments`).
+#[derive(Debug, Default, PartialEq)]
+pub struct ShipmentGroups {
+    /// Out for delivery or expected today.
+    pub today: Vec<Shipment>,
+    /// The others still coming, soonest expected first.
+    pub on_the_way: Vec<Shipment>,
+    /// Finished in the last 7 days, last finished first.
+    pub delivered: Vec<Shipment>,
+}
+
+/// Sorts the shown shipments into [`ShipmentGroups`]; hidden ones and those finished more than a
+/// week ago are left out.
+pub fn group<Tz: TimeZone>(list: Vec<Shipment>, now: DateTime<Utc>, tz: &Tz) -> ShipmentGroups {
+    let today = now.with_timezone(tz).date_naive();
+    let expected = |s: &Shipment| s.expected.as_ref().and_then(|e| e.from.as_deref()).and_then(|f| local_day(f, tz));
+    let mut groups = ShipmentGroups::default();
+    for shipment in list.into_iter().filter(|s| !s.hidden) {
+        if status_of(&shipment.status).is_done() {
+            if now.timestamp() - seconds(finished_at(&shipment)) <= 7 * 86_400 {
+                groups.delivered.push(shipment);
+            }
+        } else if shipment.status == ShipmentStatus::OutForDelivery.id() || expected(&shipment) == Some(today) {
+            groups.today.push(shipment);
+        } else {
+            groups.on_the_way.push(shipment);
+        }
+    }
+    groups.on_the_way.sort_by(|a, b| {
+        let day = |s: &Shipment| expected(s).unwrap_or(NaiveDate::MAX);
+        day(a).cmp(&day(b)).then_with(|| seconds(&b.updated).cmp(&seconds(&a.updated)))
+    });
+    groups.delivered.sort_by_key(|s| std::cmp::Reverse(seconds(finished_at(s))));
+    groups
+}
+
+/// The parcels `shipment` can take in: same mailbox, its server merges, not itself.
+pub fn merge_candidates<'a>(shipment: &Shipment, all: &'a [Shipment]) -> Vec<&'a Shipment> {
+    if shipment.merged.is_none() {
+        return Vec::new();
+    }
+    all.iter().filter(|o| o.account_id == shipment.account_id && o.id != shipment.id && o.merged.is_some()).collect()
 }
 
 /// Puts what one mail tells into an account's shipments (all of them, in `list`). Returns the
@@ -669,5 +748,42 @@ mod tests {
             !shipment.mark("2026-11-15T13:00:00Z", ShipmentStatus::Delivered, true, now),
             "nothing left to take back"
         );
+    }
+
+    #[test]
+    fn grouped_for_the_page() {
+        let now = at("2026-11-15T12:00:00Z");
+        let parcel = |id: &str, status: &str, expected: Option<&str>, status_at: &str| Shipment {
+            id: id.into(),
+            status: status.into(),
+            status_at: status_at.into(),
+            updated: status_at.into(),
+            expected: expected.map(|from| Expected { from: Some(from.into()), to: None, all_day: true }),
+            ..Default::default()
+        };
+        let list = vec![
+            parcel("late", "inTransit", Some("2026-11-20"), "2026-11-14T08:00:00Z"),
+            parcel("soon", "shipped", Some("2026-11-16T09:00:00+01:00"), "2026-11-13T08:00:00Z"),
+            parcel("now", "outForDelivery", None, "2026-11-15T07:00:00Z"),
+            parcel("due", "inTransit", Some("2026-11-15"), "2026-11-14T07:00:00Z"),
+            parcel("done", "delivered", None, "2026-11-12T07:00:00Z"),
+            parcel("old", "delivered", None, "2026-10-01T07:00:00Z"),
+            Shipment { hidden: true, ..parcel("gone", "inTransit", None, "2026-11-15T07:00:00Z") },
+        ];
+        let ids = |list: &[Shipment]| list.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
+        let groups = group(list, now, &Utc);
+        assert_eq!(ids(&groups.today), ["now", "due"]);
+        assert_eq!(ids(&groups.on_the_way), ["soon", "late"]);
+        assert_eq!(ids(&groups.delivered), ["done"]);
+        assert_eq!(
+            markable("delivered"),
+            [
+                ShipmentStatus::ReadyForPickup,
+                ShipmentStatus::DeliveryFailed,
+                ShipmentStatus::Returned,
+                ShipmentStatus::Cancelled
+            ]
+        );
+        assert_eq!((step_of("ordered"), step_of("readyForPickup"), step_of("delivered")), (0, 3, 4));
     }
 }
