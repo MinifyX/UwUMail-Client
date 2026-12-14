@@ -9381,6 +9381,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+ "uwumail-android",
  "uwumail-core",
  "windows-sys 0.61.2",
  "wry",

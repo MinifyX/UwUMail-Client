@@ -58,6 +58,12 @@ pub fn csp(pictures: bool) -> String {
     }
 }
 
+/// The activity's internal data folder (Android).
+#[cfg(target_os = "android")]
+pub fn files_dir() -> Option<std::path::PathBuf> {
+    platform::files_dir()
+}
+
 /// Opens a web or mail address in the system's browser or mail app (iOS, Android).
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn open_url(url: &str) -> Result<(), String> {

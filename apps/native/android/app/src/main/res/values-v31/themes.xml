@@ -1,0 +1,12 @@
+<resources>
+    <!-- Nyu on pastel pink while the app starts (Android 12+ draws it itself). -->
+    <style name="Theme.UwUMail" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:colorPrimary">@color/uwu_pink</item>
+        <item name="android:colorAccent">@color/uwu_pink</item>
+        <item name="android:windowBackground">@color/uwu_canvas</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_nyu</item>
+    </style>
+</resources>

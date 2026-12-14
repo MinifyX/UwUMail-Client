@@ -21,15 +21,18 @@ use uwumail_core::{Engine, EngineOptions};
 
 pub struct Online {
     pub engine: Engine,
-    runtime: tokio::runtime::Runtime,
-    dir: tempfile::TempDir,
+    runtime: tokio::runtime::Handle,
+    database: PathBuf,
+    /// The runtime and the copy's folder, when this engine has its own (not on Android, where the
+    /// process's engine is shared, see `android`).
+    _own: Option<(tokio::runtime::Runtime, tempfile::TempDir)>,
 }
 
 /// A JMAP mailbox to add, from `UWUMAIL_NATIVE_JMAP`, `_USER` and `_PASSWORD`.
-struct TestAccount {
-    url: String,
-    user: String,
-    password: String,
+pub(crate) struct TestAccount {
+    pub(crate) url: String,
+    pub(crate) user: String,
+    pub(crate) password: String,
 }
 
 impl TestAccount {
@@ -83,12 +86,23 @@ impl Online {
             let _inside = runtime.enter();
             engine.start()?;
         }
-        Ok(Self { engine, runtime, dir })
+        Ok(Self {
+            engine,
+            runtime: runtime.handle().clone(),
+            database: dir.path().join("uwumail.db"),
+            _own: Some((runtime, dir)),
+        })
+    }
+
+    /// An engine that runs already, on `runtime`, with its database at `database` (Android: the
+    /// process's engine from uwumail-android, which also serves push and notifications).
+    pub fn shared(engine: Engine, runtime: tokio::runtime::Handle, database: PathBuf) -> Self {
+        Self { engine, runtime, database, _own: None }
     }
 
     /// The database the engine syncs into, for the page to read.
     pub fn database(&self) -> PathBuf {
-        self.dir.path().join("uwumail.db")
+        self.database.clone()
     }
 
     /// Starts `work` on the engine's runtime; the handle can be awaited from Slint's event loop
@@ -115,7 +129,7 @@ impl Online {
 }
 
 /// Adds the test mailbox. A copy that has it already is refused: its password was only in memory.
-async fn add_test_account(engine: &Engine, account: TestAccount) -> Result<(), Box<dyn Error>> {
+pub(crate) async fn add_test_account(engine: &Engine, account: TestAccount) -> Result<(), Box<dyn Error>> {
     if engine.list_accounts()?.iter().any(|a| a.email.eq_ignore_ascii_case(&account.user)) {
         return Err("UWUMAIL_NATIVE_DATA has this mailbox already; start with an empty folder".into());
     }

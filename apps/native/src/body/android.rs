@@ -22,6 +22,11 @@ pub fn remember_app(app: &slint::android::AndroidApp) {
     let _ = APP.set(app.clone());
 }
 
+/// The activity's internal data folder (`Context.getFilesDir()`).
+pub fn files_dir() -> Option<std::path::PathBuf> {
+    APP.get()?.internal_data_path()
+}
+
 pub struct Host {
     vm: JavaVM,
     activity: GlobalRef,
@@ -36,7 +41,7 @@ pub struct View {
     bounds: Cell<Bounds>,
 }
 
-const HELPER: &str = "app.uwumail.nativespike.BodyView";
+const HELPER: &str = "app.uwumail.BodyView";
 const SIGNATURE: &str = "(Landroid/app/Activity;Ljava/lang/String;IIIIZ)V";
 
 impl Host {

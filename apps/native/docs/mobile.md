@@ -9,10 +9,10 @@ Android-Emulator „Medium Phone“ mit API 37 (arm64, Google-Play-Image). Demo-
 - iOS: `apps/native/scripts/ios-app.sh simulator|device`. Dabei entsteht ein .app ohne Xcode-Projekt. Die
   Info.plist enthält das Scene-Manifest mit `SlintWindowSceneDelegate`, das iOS 27 verlangt. Für
   ein Gerät braucht es ein Provisioning-Profil für `app.uwumail.nativespike` (`UWUMAIL_PROFILE`).
-- Android: `apps/native/scripts/android-apk.sh`. Das APK entsteht ohne Gradle: NativeActivity, die
-  Rust-Bibliothek, `classes.dex` mit dem Java-Helfer für den WebView und eine Signatur mit dem
-  Debug-Key. Nötig ist **NDK 30**, weil die vorgebauten Skia-Binaries von Slint `__hash_memory` aus
-  dem libc++ von NDK 30 brauchen. Mit NDK 29 bricht `dlopen` ab. libc++ wird statisch gelinkt.
+- Android: `apps/native/scripts/android.sh` (Gradle-Projekt in `apps/native/android`, siehe
+  `docs/android.md`). Nötig ist **NDK 30**, weil die vorgebauten Skia-Binaries von Slint
+  `__hash_memory` aus dem libc++ von NDK 30 brauchen. Mit NDK 29 bricht `dlopen` ab. libc++ wird
+  statisch gelinkt.
 
 ## Ergebnis
 
