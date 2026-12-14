@@ -9,7 +9,8 @@
 //! existing store (`UWUMAIL_NATIVE_STORE=<path to the app's database>`; the copy is migrated, the
 //! original is never opened). `UWUMAIL_NYU_DIR` names a folder with Nyu's poses (`schlaeft.webp`,
 //! `brief.webp`; without it there is no Nyu), `UWUMAIL_NATIVE_OPEN=<n>` opens the n-th mail (1 when
-//! empty; for measuring and pictures), `UWUMAIL_NATIVE_SECTION=<0..4>` opens a page of the bar (1
+//! empty; for measuring and pictures), `UWUMAIL_NATIVE_SEARCH=<text>` searches at the start,
+//! `UWUMAIL_NATIVE_SECTION=<0..4>` opens a page of the bar (1
 //! the calendar, `UWUMAIL_CALENDAR_VIEW=1` there in the week, `UWUMAIL_CALENDAR_OPEN=<title|neu>`
 //! opens the editor; `UWUMAIL_NATIVE_DATA=<the app's data folder>`: calendars from the accounts,
 //! see `engine`), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
@@ -54,6 +55,7 @@ pub mod mail;
 mod outbox;
 pub mod reader;
 pub mod scheduled;
+mod search;
 pub mod templates;
 /// Windows: tray, one instance, `mailto:`, `--autostart`, toasts and updates.
 #[cfg(windows)]
@@ -73,7 +75,7 @@ use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 use look::Look;
 use mail::{DayGroup, Done, Entry, Listing, Mailbox, Undo};
 use uwumail_core::model::{FolderRole, MailboxView, ThreadSummary, UnifiedRole};
-use uwumail_core::search_query::{SEARCH_OPERATORS, with_search_term};
+use uwumail_core::search_query::SearchQuery;
 use uwumail_core::store::Store;
 use uwumail_core::{Engine, EngineOptions};
 
@@ -86,7 +88,7 @@ enum Choice {
     Label { threads: Vec<String>, labels: Vec<(String, String)> },
     Snooze { threads: Vec<String>, options: Vec<(String, i64)> },
     More { threads: Vec<String>, actions: Vec<&'static str> },
-    SearchHelp,
+    SearchFilter,
     Shortcuts,
 }
 
@@ -109,6 +111,8 @@ struct App {
     pictures: HashSet<String>,
     undo: Option<Undo>,
     choice: Choice,
+    /// The filter whose value the ask dialog wants, and the values it offers.
+    ask: Option<(search::Filter, Vec<String>)>,
     /// The link the question is about, and what "delete for good" would delete.
     link: Option<String>,
     doomed: Vec<String>,
@@ -182,6 +186,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         pictures: HashSet::new(),
         undo: None,
         choice: Choice::None,
+        ask: None,
         link: None,
         doomed: Vec::new(),
         g_at: None,
@@ -232,6 +237,10 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     // UWUMAIL_NATIVE_SECTION=1 starts on the calendar (for pictures), like a click in the bar.
     if let Some(section) = std::env::var("UWUMAIL_NATIVE_SECTION").ok().and_then(|s| s.parse().ok()) {
         ui.set_section(section);
+    }
+    if let Ok(text) = std::env::var("UWUMAIL_NATIVE_SEARCH") {
+        ui.set_search_text(text.as_str().into());
+        ui.invoke_search(text.into());
     }
     if let Ok(which) = std::env::var("UWUMAIL_NATIVE_OPEN") {
         let index = which.parse::<i32>().unwrap_or(1).max(1) - 1;
@@ -321,7 +330,11 @@ fn wire(ui: &AppWindow, ctx: &Ctx) {
     on!(on_bulk, |c, name| c.action(&name, true));
     on!(on_refresh, |c| c.refresh(true));
     on!(on_search, |c, text| c.search(&text));
-    on!(on_search_help, |c| c.search_help());
+    on!(on_search_filter, |c| c.search_filter());
+    on!(on_search_chip_removed, |c, index| c.remove_search_part(index as usize));
+    on!(on_search_edited, |c, text| c.search_edited(&text));
+    on!(on_ask_accepted, |c, text| c.ask_answered(&text));
+    on!(on_ask_picked, |c, index| c.ask_picked(index as usize));
     on!(on_key, |c, text, ctrl, shift, alt| c.key(&text, ctrl, shift, alt));
     on!(on_choice_chosen, |c, index| c.chosen(index as usize));
     on!(on_choice_closed, |c| c.app.borrow_mut().choice = Choice::None);
@@ -705,14 +718,10 @@ impl Ctx {
                     });
                     return;
                 }
-                Choice::SearchHelp => {
+                Choice::SearchFilter => {
                     drop(app);
-                    if let Some(operator) = SEARCH_OPERATORS.get(index)
-                        && let Some(ui) = self.ui()
-                    {
-                        let text = with_search_term(&ui.get_search_text(), operator.example);
-                        ui.set_search_text(text.into());
-                        ui.invoke_focus_search();
+                    if let Some((filter, _)) = search::FILTERS.get(index) {
+                        self.pick_filter(*filter);
                     }
                     return;
                 }
@@ -891,22 +900,74 @@ impl Ctx {
         ui.invoke_focus_list();
     }
 
-    fn search_help(&self) {
+    fn search_filter(&self) {
         let Some(ui) = self.ui() else { return };
-        let entries: Vec<MenuEntry> = SEARCH_OPERATORS
-            .iter()
-            .map(|operator| MenuEntry {
-                label: format!("{}  ·  {}", operator.example, operator_help(operator.key)).into(),
-                icon: Image::default(),
-                danger: false,
-                heading: false,
-                disabled: false,
-            })
-            .collect();
-        self.app.borrow_mut().choice = Choice::SearchHelp;
-        ui.set_choice_title("Suchoperatoren".into());
+        let entries: Vec<MenuEntry> = search::FILTERS.iter().map(|(_, label)| menu_entry(label)).collect();
+        self.app.borrow_mut().choice = Choice::SearchFilter;
+        ui.set_choice_title("Filter hinzufügen".into());
         ui.set_choice_entries(ModelRc::new(VecModel::from(entries)));
         ui.invoke_show_choice();
+    }
+
+    /// A filter from the list: one without a value goes on or off at once, the others ask.
+    fn pick_filter(&self, filter: search::Filter) {
+        let Some(ui) = self.ui() else { return };
+        if let Some(part) = filter.toggle() {
+            self.apply_search(search::toggled(&ui.get_search_text(), &part));
+            return;
+        }
+        let today = Local::now().date_naive();
+        let suggestions = filter.suggestions(&self.app.borrow().listing.threads, today);
+        let (title, placeholder) = filter.question();
+        ui.set_ask_title(title.into());
+        ui.set_ask_placeholder(placeholder.into());
+        ui.set_ask_text(SharedString::new());
+        let entries: Vec<MenuEntry> = suggestions.iter().map(|(label, _)| menu_entry(label)).collect();
+        ui.set_ask_entries(ModelRc::new(VecModel::from(entries)));
+        self.app.borrow_mut().ask = Some((filter, suggestions.into_iter().map(|(_, value)| value).collect()));
+        // The question opens once the list is gone.
+        let weak = self.ui.clone();
+        slint::Timer::single_shot(Duration::from_millis(10), move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.invoke_show_ask();
+            }
+        });
+    }
+
+    fn ask_answered(&self, value: &str) {
+        let Some((filter, _)) = self.app.borrow_mut().ask.take() else { return };
+        let Some(ui) = self.ui() else { return };
+        match filter.part(value) {
+            Ok(part) => self.apply_search(search::with_part(&ui.get_search_text(), &part)),
+            Err(problem) => self.show_toast(problem, "", true),
+        }
+    }
+
+    fn ask_picked(&self, index: usize) {
+        let value = self.app.borrow().ask.as_ref().and_then(|(_, values)| values.get(index).cloned());
+        if let Some(value) = value {
+            self.ask_answered(&value);
+        }
+    }
+
+    fn remove_search_part(&self, index: usize) {
+        let Some(ui) = self.ui() else { return };
+        self.apply_search(SearchQuery::parse(&ui.get_search_text()).without(index).to_text());
+    }
+
+    /// The field changed (typed or set): the pills and the sentence follow it.
+    fn search_edited(&self, text: &str) {
+        let Some(ui) = self.ui() else { return };
+        let query = SearchQuery::parse(text);
+        let chips: Vec<SharedString> = query.parts().iter().map(|part| part.label().into()).collect();
+        ui.set_search_chips(ModelRc::new(VecModel::from(chips)));
+        ui.set_search_sentence(query.describe().into());
+    }
+
+    fn apply_search(&self, text: String) {
+        let Some(ui) = self.ui() else { return };
+        ui.set_search_text(text.as_str().into());
+        self.search(&text);
     }
 
     fn shortcuts(&self) {
@@ -1094,19 +1155,8 @@ impl Ctx {
 }
 
 /// The search operators in German, for the help.
-fn operator_help(key: &str) -> &'static str {
-    match key {
-        "from" => "von wem",
-        "to" => "an wen (An oder Cc)",
-        "subject" => "im Betreff",
-        "phrase" => "genau diese Wörter",
-        "hasAttachment" => "mit Anhang",
-        "unread" => "ungelesen",
-        "flagged" => "markiert",
-        "after" => "ab einem Tag (JJJJ-MM-TT)",
-        "before" => "vor einem Tag (JJJJ-MM-TT)",
-        _ => "",
-    }
+fn menu_entry(label: &str) -> MenuEntry {
+    MenuEntry { label: label.into(), icon: Image::default(), danger: false, heading: false, disabled: false }
 }
 
 /// The keys `?` lists (as `commands.ts` of the Tauri app).
@@ -1735,12 +1785,5 @@ mod tests {
         assert!(rows.iter().any(|r| r.labels == "Rechnung"));
         assert!(rows.iter().any(|r| r.attachment));
         assert!(rows.iter().any(|r| r.count == 2));
-    }
-
-    #[test]
-    fn every_search_operator_has_help() {
-        for operator in SEARCH_OPERATORS {
-            assert!(!operator_help(operator.key).is_empty(), "{}", operator.key);
-        }
     }
 }

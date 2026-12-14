@@ -1,0 +1,109 @@
+// The search field's filters to click together, as the "Bausteine" of UwUNotes: a "Filter" pill
+// that opens the list of filters, one pill per filter in the search (a tap removes it), and the
+// search in a sentence. The text stays the truth: the pills only read and write it (see lib.rs).
+
+import { Tokens, Type, Icons, Icon, FocusRing } from "components/index.slint";
+
+component SearchChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <string> label;
+    callback clicked();
+    property <bool> keyboard;
+
+    height: 32px;
+    border-radius: self.height / 2;
+    border-width: 1px;
+    border-color: active ? Tokens.accent-tint-strong : Tokens.border;
+    background: active ? (touch.has-hover ? Tokens.accent-tint-strong : Tokens.accent-tint)
+        : touch.has-hover ? Tokens.accent-tint : transparent;
+    accessible-role: AccessibleRole.button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+
+    scope := FocusScope {
+        focus-gained(reason) => { keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 6px;
+        if !active: Icon {
+            y: (parent.height - self.height) / 2;
+            source: Icons.add;
+            tint: Tokens.muted;
+            size: 14px;
+        }
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-size: 13px;
+            font-weight: 500;
+            color: active ? Tokens.accent-ink : Tokens.ink;
+            accessible-role: AccessibleRole.none;
+        }
+        if active: Icon {
+            y: (parent.height - self.height) / 2;
+            source: Icons.close;
+            tint: Tokens.accent-ink;
+            size: 14px;
+        }
+    }
+
+    FocusRing {
+        shown: scope.has-focus && keyboard;
+        radius: root.height / 2;
+    }
+}
+
+export component SearchChips inherits VerticalLayout {
+    in property <[string]> chips;
+    in property <string> sentence;
+    callback add();
+    callback remove(int);
+
+    spacing: Tokens.space-1;
+    // One row that scrolls sideways when the filters outgrow it.
+    Flickable {
+        height: 32px;
+        content-width: max(self.width, row.preferred-width);
+        row := HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            SearchChip {
+                text: "Filter";
+                label: "Filter hinzufügen";
+                clicked => { root.add(); }
+            }
+            for chip[i] in chips: SearchChip {
+                text: chip;
+                active: true;
+                label: "Filter entfernen: " + chip;
+                clicked => { root.remove(i); }
+            }
+        }
+    }
+    if sentence != "": Text {
+        text: sentence;
+        wrap: word-wrap;
+        font-size: Type.meta;
+        color: Tokens.muted;
+        accessible-role: AccessibleRole.text;
+        accessible-live-region: AccessibleLiveness.polite;
+    }
+}
