@@ -1358,8 +1358,19 @@ export component AppWindow inherits Window {
         height: root.height;
         title: "Eingeplant";
         phone: phone;
-        cancelled => { root.covered = false; }
-        ScheduledList { }
+        cancelled => {
+            root.covered = false;
+            Scheduled.choosing = -1;
+        }
+        ScheduledList {
+            narrow: phone;
+        }
+    }
+
+    public function hide-scheduled() {
+        covered = false;
+        Scheduled.choosing = -1;
+        scheduled.close();
     }
 
     public function show-scheduled() {

@@ -2,7 +2,7 @@
 // ScheduledSends. Rust (src/scheduled.rs) fills `Scheduled`; the sidebar shows `ScheduledNav`
 // while something waits, and the shell opens a Dialog with `ScheduledList` from it.
 
-import { Tokens, Type, Icons, Icon, Badge, Button, ButtonKind, ButtonSize } from "components/index.slint";
+import { Tokens, Type, Icons, Icon, Badge, Button, ButtonKind, ButtonSize, MenuEntry, MenuList } from "components/index.slint";
 
 export struct ScheduledRow {
     subject: string,
@@ -22,8 +22,18 @@ export global Scheduled {
     in property <int> busy: -1;
     // What the last action did or why it failed, read out politely.
     in property <string> status;
+    // The row whose "Neue Zeit" shows its times, -1 while none does; and those times.
+    in-out property <int> choosing: -1;
+    in property <[MenuEntry]> times;
+    // A composer takes the mail: "Bearbeiten" shows (stops the mail and opens it there).
+    in property <bool> can-edit;
     callback send-now(int);
     callback stop(int);
+    callback edit(int);
+    // Shows the times for row `i` (or hides them again).
+    callback new-time(int);
+    // One of `times` for the row `choosing`.
+    callback time-picked(int);
     // The dialog opens: the list is read again.
     callback opened();
 }
@@ -78,8 +88,32 @@ export component ScheduledNav inherits Rectangle {
     }
 }
 
-// The dialog's body: when each mail goes, and "Jetzt senden" or "Stoppen" (back to Drafts).
+// "Jetzt senden" and "Stoppen" for row `index`.
+component SendOrStop inherits HorizontalLayout {
+    in property <int> index;
+    spacing: Tokens.space-2;
+    alignment: start;
+    Button {
+        text: "Jetzt senden";
+        icon: Icons.sent;
+        size: ButtonSize.small;
+        enabled: Scheduled.busy < 0;
+        clicked => { Scheduled.send-now(index); }
+    }
+    Button {
+        text: "Stoppen";
+        kind: ButtonKind.ghost;
+        size: ButtonSize.small;
+        enabled: Scheduled.busy < 0;
+        busy: Scheduled.busy == index;
+        clicked => { Scheduled.stop(index); }
+    }
+}
+
+// The dialog's body: when each mail goes, and "Bearbeiten", "Neue Zeit", "Jetzt senden" or
+// "Stoppen" (back to Drafts). `narrow` puts the buttons on two lines (phones).
 export component ScheduledList inherits VerticalLayout {
+    in property <bool> narrow;
     spacing: Tokens.space-3;
 
     if Scheduled.rows.length == 0: Text {
@@ -153,21 +187,32 @@ export component ScheduledList inherits VerticalLayout {
                         padding-top: Tokens.space-1;
                         spacing: Tokens.space-2;
                         alignment: start;
-                        Button {
-                            text: "Jetzt senden";
-                            icon: Icons.sent;
+                        if Scheduled.can-edit: Button {
+                            text: "Bearbeiten";
+                            icon: Icons.drafts;
                             size: ButtonSize.small;
                             enabled: Scheduled.busy < 0;
-                            clicked => { Scheduled.send-now(i); }
+                            clicked => { Scheduled.edit(i); }
                         }
                         Button {
-                            text: "Stoppen";
-                            kind: ButtonKind.ghost;
+                            text: "Neue Zeit";
+                            icon: Icons.snooze;
                             size: ButtonSize.small;
                             enabled: Scheduled.busy < 0;
-                            busy: Scheduled.busy == i;
-                            clicked => { Scheduled.stop(i); }
+                            clicked => { Scheduled.new-time(i); }
                         }
+                        if !narrow: SendOrStop {
+                            index: i;
+                        }
+                    }
+                    if narrow: SendOrStop {
+                        index: i;
+                    }
+                    if Scheduled.choosing == i: MenuList {
+                        entries: Scheduled.times;
+                        label: "Neue Zeit";
+                        activated(t) => { Scheduled.time-picked(t); }
+                        dismissed => { Scheduled.choosing = -1; }
                     }
                 }
             }
