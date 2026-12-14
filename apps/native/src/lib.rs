@@ -43,6 +43,8 @@ pub mod invitation;
 pub mod look;
 pub mod mail;
 pub mod reader;
+mod scheduled;
+pub mod templates;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -170,6 +172,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     });
     if let Some(online) = &online {
         follow_engine(&ctx, online.engine.subscribe());
+        scheduled::attach(&ui, online.clone());
     }
 
     // Snoozed mail comes back when it is due; the list and the counts follow the store.
