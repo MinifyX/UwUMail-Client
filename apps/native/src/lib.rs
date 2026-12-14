@@ -48,7 +48,7 @@ pub mod invitation;
 pub mod look;
 pub mod mail;
 pub mod reader;
-mod scheduled;
+pub mod scheduled;
 pub mod templates;
 /// Windows: tray, one instance, `mailto:`, `--autostart`, toasts and updates.
 #[cfg(windows)]
