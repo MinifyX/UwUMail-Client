@@ -209,7 +209,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     wire(&ui, &ctx);
     // Writing: the composer, with its own web view as the editor (see composer.rs). Drafts and mail
     // go to the engine when there is one, else to the store.
-    let _composer = composer::Composer::new(&ui, app.clone(), online.clone());
+    let writer = composer::Composer::new(&ui, app.clone(), online.clone());
 
     body.on_link({
         let ctx = ctx.clone();
@@ -218,6 +218,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     if let Some(online) = &online {
         follow_engine(&ctx, online.engine.subscribe());
         scheduled::attach(&ui, online.clone());
+        let writer = writer.clone();
+        scheduled::set_editor(&ui, move |message| writer.edit(message));
     }
 
     // Snoozed mail comes back when it is due; the list and the counts follow the store.
