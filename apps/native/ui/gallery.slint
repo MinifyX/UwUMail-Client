@@ -1,0 +1,419 @@
+// The component gallery: every component of components/ in one window, in the theme picked at the
+// top. `cargo run -p uwumail-native --bin gallery`; `--shots <dir>` saves one picture per theme.
+
+import {
+    Tokens, Type, Motion, Metrics, Icons, Button, ButtonKind, ButtonSize, IconButton, TextField,
+    Checkbox, Switch, MenuEntry, MenuList, Menu, Select, Dialog, DialogSize, Toast, ToastTone, Badge,
+    Tag, TagTone, Avatar, Tabs, EmptyState, ListView, ListRow,
+} from "components/index.slint";
+import "../fonts/UwUSans.ttf";
+
+component Card inherits Rectangle {
+    in property <string> title;
+    background: Tokens.surface;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: title;
+    VerticalLayout {
+        padding: Tokens.space-5;
+        spacing: 14px;
+        Text {
+            text: title;
+            font-size: Type.caption;
+            font-weight: 700;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.none;
+        }
+        @children
+    }
+}
+
+export component GalleryWindow inherits Window {
+    in property <image> nyu;
+    in-out property <string> picked: "Noch nichts gewählt";
+    // The theme tabs: Rust repaints the title bar.
+    callback theme-changed(int);
+
+    title: "UwUMail – Komponenten";
+    preferred-width: 1360px;
+    preferred-height: 980px;
+    min-width: 640px;
+    min-height: 440px;
+    background: Tokens.canvas;
+    default-font-family: "UwU Sans";
+    default-font-size: Type.body;
+    forward-focus: themes;
+
+    property <[MenuEntry]> menu-entries: [
+        { label: "Antworten", icon: Icons.reply },
+        { label: "Archivieren", icon: Icons.archive },
+        { label: "Ordner", heading: true },
+        { label: "Posteingang", icon: Icons.inbox },
+        { label: "Nicht verfügbar", icon: Icons.mail, disabled: true },
+        { label: "Löschen", icon: Icons.delete, danger: true },
+    ];
+    property <[MenuEntry]> designs: [{ label: "System" }, { label: "Hell" }, { label: "Dunkel" }];
+
+    public function open-dialog() {
+        dialog.show();
+    }
+
+    public function open-sheet() {
+        sheet.show();
+    }
+
+    public function open-menu() {
+        menu.show();
+    }
+
+    public function close-overlays() {
+        menu.close();
+        dialog.close();
+        sheet.close();
+    }
+
+    Flickable {
+        content-width: self.width;
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            padding: Tokens.space-6;
+            spacing: Tokens.space-4;
+
+            HorizontalLayout {
+                spacing: Tokens.space-4;
+                Text {
+                    text: "UwUSuite Design 2.1 in Slint";
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    font-size: Type.title;
+                    font-weight: 700;
+                    color: Tokens.ink;
+                }
+                themes := Tabs {
+                    label: "Design";
+                    tabs: ["Hell", "Dunkel", "Kontrast hell", "Kontrast dunkel"];
+                    current: Tokens.theme;
+                    selected(i) => {
+                        Tokens.theme = i;
+                        root.theme-changed(i);
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Tokens.space-4;
+                alignment: stretch;
+
+                // Column 1: buttons, fields.
+                VerticalLayout {
+                    spacing: Tokens.space-4;
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    Card {
+                        title: "BUTTONS";
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            alignment: start;
+                            Button {
+                                text: "Senden";
+                                kind: ButtonKind.primary;
+                                icon: Icons.mail;
+                                clicked => { picked = "Senden"; }
+                            }
+                            Button {
+                                text: "Entwurf";
+                                clicked => { picked = "Entwurf"; }
+                            }
+                            Button {
+                                text: "Später";
+                                kind: ButtonKind.ghost;
+                            }
+                            Button {
+                                text: "Löschen";
+                                kind: ButtonKind.danger;
+                                icon: Icons.delete;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            alignment: start;
+                            Button {
+                                text: "Klein";
+                                size: ButtonSize.small;
+                            }
+                            Button {
+                                text: "Groß";
+                                size: ButtonSize.large;
+                                kind: ButtonKind.primary;
+                            }
+                            Button {
+                                text: "Sendet";
+                                busy: true;
+                            }
+                            Button {
+                                text: "Aus";
+                                enabled: false;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Tokens.space-1;
+                            alignment: start;
+                            IconButton {
+                                icon: Icons.add;
+                                label: "Neue Nachricht";
+                            }
+                            IconButton {
+                                icon: Icons.search;
+                                label: "Suchen";
+                            }
+                            IconButton {
+                                icon: Icons.settings;
+                                label: "Einstellungen";
+                                toggle: true;
+                                pressed: true;
+                            }
+                            IconButton {
+                                icon: Icons.more;
+                                label: "Mehr";
+                                small: true;
+                                clicked => { menu.show(); }
+                                menu := Menu {
+                                    x: 0;
+                                    y: parent.height + 6px;
+                                    label: "Mehr";
+                                    entries: menu-entries;
+                                    activated(i) => { picked = menu-entries[i].label; }
+                                }
+                            }
+                        }
+                        Text {
+                            text: "Zuletzt: \{picked}";
+                            font-size: Type.meta;
+                            color: Tokens.muted;
+                        }
+                    }
+                    Card {
+                        title: "FELDER";
+                        TextField {
+                            label: "Name";
+                            placeholder: "Wie heißt du?";
+                            hint: "So sehen dich Empfänger.";
+                        }
+                        TextField {
+                            label: "E-Mail-Adresse";
+                            text: "mini@";
+                            error: "Da fehlt noch die Domain.";
+                        }
+                        TextField {
+                            label: "Server";
+                            text: "imap.example.com";
+                            enabled: false;
+                        }
+                        Select {
+                            label: "Design";
+                            options: designs;
+                            current: 1;
+                        }
+                    }
+                }
+
+                // Column 2: choices, status, menu.
+                VerticalLayout {
+                    spacing: Tokens.space-4;
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    Card {
+                        title: "AUSWAHL";
+                        Checkbox {
+                            text: "Bilder automatisch laden";
+                        }
+                        Checkbox {
+                            text: "Lesebestätigung senden";
+                            checked: true;
+                        }
+                        Switch {
+                            text: "Weniger Bewegung";
+                            description: "Animationen werden sofort fertig.";
+                            checked <=> Motion.reduced;
+                        }
+                        Switch {
+                            text: "Touch-Größen";
+                            description: "Alle Ziele mindestens 44 px.";
+                            checked <=> Metrics.touch;
+                        }
+                        Tabs {
+                            label: "Ansicht";
+                            tabs: ["Alle", "Ungelesen", "Markiert"];
+                        }
+                    }
+                    Card {
+                        title: "STATUS";
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            alignment: start;
+                            Badge {
+                                count: 3;
+                            }
+                            Badge {
+                                count: 42;
+                            }
+                            Badge {
+                                count: 1200;
+                            }
+                            Tag {
+                                text: "Beta";
+                                tone: TagTone.accent;
+                            }
+                            Tag {
+                                text: "Neu";
+                                tone: TagTone.success;
+                            }
+                            Tag {
+                                text: "Offline";
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            alignment: start;
+                            Tag {
+                                text: "Prüfen";
+                                tone: TagTone.warning;
+                            }
+                            Tag {
+                                text: "Fehler";
+                                tone: TagTone.danger;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            alignment: start;
+                            for c in [0, 1, 2, 3, 4, 5]: Avatar {
+                                initials: ["LL", "JB", "MS", "TW", "UT", "PD"][c];
+                                tint: c;
+                                size: c == 0 ? 48px : c == 5 ? 28px : 36px;
+                            }
+                        }
+                    }
+                    Card {
+                        title: "MENÜ";
+                        MenuList {
+                            width: 240px;
+                            still: true;
+                            label: "Aktionen";
+                            entries: menu-entries;
+                            checked: 3;
+                            current: 1;
+                        }
+                    }
+                }
+
+                // Column 3: list, toasts, empty state, overlays.
+                VerticalLayout {
+                    spacing: Tokens.space-4;
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    Card {
+                        title: "LISTE";
+                        list := ListView {
+                            height: 4 * 80px + 2 * Metrics.row;
+                            label: "Beispiele";
+                            count: 6;
+                            row-height: 80px;
+                            current: 1;
+                            for row[i] in [
+                                { t: "Leni Lange", n: "LL", s: "Treffen am Freitag?", d: "Ich bringe Kuchen mit.", m: "09:15", u: true, c: 0 },
+                                { t: "Jonas Berg", n: "JB", s: "Fotos vom Wochenende", d: "Hier sind die Bilder vom See.", m: "08:02", u: false, c: 1 },
+                                { t: "Mira Sommer", n: "MS", s: "Kurze Frage zum Projekt", d: "Hast du kurz Zeit?", m: "Gestern", u: true, c: 2 },
+                                { t: "Paketdienst", n: "P", s: "Dein Paket ist unterwegs", d: "Zustellung morgen.", m: "Mo", u: false, c: 4 },
+                            ]: ListRow {
+                                height: 80px;
+                                index: i;
+                                title: row.t;
+                                subtitle: row.s;
+                                detail: row.d;
+                                meta: row.m;
+                                unread: row.u;
+                                flagged: i == 2;
+                                initials: row.n;
+                                avatar-color: row.c;
+                                selected: i == list.current;
+                                ring: list.keyboard-focus;
+                                clicked => { list.clicked-row(i); }
+                            }
+                        }
+                    }
+                    Card {
+                        title: "HINWEISE";
+                        Toast {
+                            text: "Nachricht gesendet.";
+                            tone: ToastTone.success;
+                            action: "Rückgängig";
+                        }
+                        Toast {
+                            text: "Nicht gesendet";
+                            detail: "Der Server sagt, das Passwort stimmt nicht.";
+                            tone: ToastTone.error;
+                        }
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            alignment: start;
+                            Button {
+                                text: "Dialog";
+                                clicked => { dialog.show(); }
+                            }
+                            Button {
+                                text: "Sheet";
+                                clicked => { sheet.show(); }
+                            }
+                        }
+                    }
+                    Card {
+                        title: "LEERER ZUSTAND";
+                        EmptyState {
+                            nyu: nyu;
+                            compact: true;
+                            padding: 0;
+                            title: "Posteingang leer!";
+                            body: "Zeit für einen Tee (っ˘ω˘ς)";
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    dialog := Dialog {
+        width: root.width;
+        height: root.height;
+        title: "Nachricht löschen?";
+        size: DialogSize.small;
+        warning: true;
+        primary: "Löschen";
+        danger: true;
+        accepted => { picked = "Gelöscht"; }
+        Text {
+            text: "„Treffen am Freitag?“ landet im Papierkorb. Du kannst sie dort 30 Tage lang zurückholen.";
+            wrap: word-wrap;
+            font-size: Type.body;
+            color: Tokens.ink;
+        }
+    }
+
+    sheet := Dialog {
+        width: root.width;
+        height: root.height;
+        title: "Konto hinzufügen";
+        sheet: true;
+        primary: "Weiter";
+        TextField {
+            label: "E-Mail-Adresse";
+            placeholder: "du@example.com";
+        }
+        Checkbox {
+            text: "Einstellungen selbst eingeben";
+        }
+    }
+}

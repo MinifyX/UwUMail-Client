@@ -1,13 +1,16 @@
-//! Spike: UwUMail with a native Slint interface over `uwumail-core`, no Tauri and no web view
-//! for the interface. Only the mail body is HTML, shown by the system web view (wry) laid over
-//! the reader pane as a child window.
+//! UwUMail with a native Slint interface over `uwumail-core`, no Tauri and no web view for the
+//! interface. Only the mail body is HTML, shown by the system web view (wry) laid over the reader
+//! pane as a child window. The components (UwUSuite Design 2.1) live in `ui/components`, the shell
+//! and the mail page in `ui/app.slint`, a gallery of all components in `ui/gallery.slint`
+//! (`--bin gallery`).
 //!
 //! Data: a demo store made in memory (`UWUMAIL_DEMO_COUNT` mails, default 5000), or a copy of an
 //! existing store (`UWUMAIL_NATIVE_STORE=<path to the app's database>`; the copy is migrated, the
-//! original is never opened). `UWUMAIL_THEME=light|dark|high-light|high-dark` overrides the
-//! system's scheme, `UWUMAIL_NYU_DIR` names a folder with Nyu's poses (`schlaeft.webp`,
+//! original is never opened). `UWUMAIL_NYU_DIR` names a folder with Nyu's poses (`schlaeft.webp`,
 //! `brief.webp`; without it there is no Nyu), `UWUMAIL_NATIVE_OPEN=1` opens the first mail
-//! (for measuring), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file.
+//! (for measuring), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
+//! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second and quits. Theme,
+//! motion and form factor: see `look`.
 //!
 //! Desktop and iOS start through `main.rs`; Android loads the library and calls `android_main`.
 
@@ -26,6 +29,9 @@ fn android_main(app: slint::android::AndroidApp) {
 
 mod body;
 mod demo;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod gallery;
+pub mod look;
 
 use std::cell::RefCell;
 use std::error::Error;
@@ -34,6 +40,8 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use slint::{ComponentHandle, Image, ModelRc, VecModel};
+
+use look::Look;
 use uwumail_core::model::{FolderRole, ListFilter, MailboxView, ThreadQuery};
 use uwumail_core::store::Store;
 
@@ -43,6 +51,8 @@ struct State {
     store: Store,
     /// Per sidebar row: the account and folder it opens, `None` for headings.
     folders: Vec<Option<(String, String)>>,
+    /// Per sidebar row: the folder's name.
+    names: Vec<String>,
     threads: Vec<String>,
 }
 
@@ -51,22 +61,19 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
     let (_dir, store) = open_store()?;
     let ui = AppWindow::new()?;
-    if let Ok(theme) = std::env::var("UWUMAIL_THEME") {
-        let index = ["light", "dark", "high-light", "high-dark"].iter().position(|t| *t == theme);
-        ui.global::<Tokens>().set_theme(index.unwrap_or(0) as i32);
-    }
+    let look = Look::from_env();
+    apply_look(&ui, &look);
     if let Ok(dir) = std::env::var("UWUMAIL_NYU_DIR") {
-        // A pose that is missing or fails to load means no Nyu, never a broken image (Design 2.1).
-        let pose =
-            |name: &str| Image::load_from_path(&Path::new(&dir).join(format!("{name}.webp"))).unwrap_or_default();
-        ui.set_nyu(pose("schlaeft"));
-        ui.set_nyu_idle(pose("brief"));
+        ui.set_nyu(nyu_pose(&dir, "schlaeft"));
+        ui.set_nyu_idle(nyu_pose(&dir, "brief"));
     }
 
-    let (rows, folders) = sidebar(&store)?;
+    let (rows, folders, unread) = sidebar(&store)?;
+    let names = rows.iter().map(|row| row.label.to_string()).collect();
     ui.set_sidebar(ModelRc::new(VecModel::from(rows)));
+    ui.set_unread(unread);
     let first = folders.iter().position(Option::is_some).unwrap_or(0);
-    let state = Rc::new(RefCell::new(State { store, folders, threads: Vec::new() }));
+    let state = Rc::new(RefCell::new(State { store, folders, names, threads: Vec::new() }));
     ui.set_current_folder(first as i32);
     show_folder(&ui, &mut state.borrow_mut(), first);
 
@@ -105,11 +112,49 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         ui.set_current_thread(0);
         ui.invoke_thread_activated(0);
     }
+    let weak = ui.as_weak();
     slint::Timer::single_shot(std::time::Duration::ZERO, move || {
         body::log(&format!("ready after {} ms", started.elapsed().as_millis()));
+        if let Some(ui) = weak.upgrade() {
+            follow_theme(ui.window(), &ui.global::<Tokens>());
+        }
     });
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if let Some(path) = std::env::var_os("UWUMAIL_SHOT") {
+        let weak = ui.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(1200), move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if let Err(err) = gallery::save_snapshot(ui.window(), Path::new(&path)) {
+                body::log(&format!("no picture: {err}"));
+            }
+            let _ = slint::quit_event_loop();
+        });
+    }
     ui.run()?;
     Ok(())
+}
+
+/// Theme, motion and form factor for a new window (before it is shown).
+fn apply_look(ui: &AppWindow, look: &Look) {
+    let tokens = ui.global::<Tokens>();
+    tokens.set_theme(look.theme_for(tokens.get_theme()));
+    ui.global::<Motion>().set_reduced(look.reduced_motion);
+    if let Some(form) = look.form {
+        ui.set_forced_form(form.index());
+        ui.global::<Metrics>().set_touch(form.touch());
+        let (width, height) = form.size();
+        ui.window().set_size(slint::LogicalSize::new(width, height));
+    }
+}
+
+/// The native title bar in the window's theme (see `look::title_bar`).
+pub(crate) fn follow_theme(window: &slint::Window, tokens: &Tokens<'_>) {
+    look::title_bar(window, tokens.get_theme(), tokens.get_surface(), tokens.get_ink());
+}
+
+/// A pose that is missing or fails to load means no Nyu, never a broken image (Design 2.1).
+pub(crate) fn nyu_pose(dir: &str, name: &str) -> Image {
+    Image::load_from_path(&Path::new(dir).join(format!("{name}.webp"))).unwrap_or_default()
 }
 
 /// The demo store, or a migrated copy of a real one in a temporary folder.
@@ -138,10 +183,11 @@ fn open_store() -> Result<(tempfile::TempDir, Store), Box<dyn Error>> {
     Ok((dir, store))
 }
 
-type Sidebar = (Vec<SidebarRow>, Vec<Option<(String, String)>>);
+/// The sidebar's rows, the folder each row opens, and the unread mail of all inboxes.
+type Sidebar = (Vec<SidebarRow>, Vec<Option<(String, String)>>, i32);
 
 fn sidebar(store: &Store) -> Result<Sidebar, Box<dyn Error>> {
-    let (mut rows, mut targets) = (Vec::new(), Vec::new());
+    let (mut rows, mut targets, mut unread) = (Vec::new(), Vec::new(), 0);
     for account in store.accounts()? {
         rows.push(SidebarRow {
             heading: true,
@@ -154,6 +200,9 @@ fn sidebar(store: &Store) -> Result<Sidebar, Box<dyn Error>> {
         // The inbox first, the rest as the store sorts them.
         folders.sort_by_key(|f| f.role != Some(FolderRole::Inbox));
         for folder in folders {
+            if folder.role == Some(FolderRole::Inbox) {
+                unread += folder.unread as i32;
+            }
             rows.push(SidebarRow {
                 heading: false,
                 label: folder.name.into(),
@@ -163,7 +212,7 @@ fn sidebar(store: &Store) -> Result<Sidebar, Box<dyn Error>> {
             targets.push(Some((account.id.clone(), folder.id)));
         }
     }
-    Ok((rows, targets))
+    Ok((rows, targets, unread))
 }
 
 fn show_folder(ui: &AppWindow, state: &mut State, index: usize) {
@@ -184,13 +233,15 @@ fn show_folder(ui: &AppWindow, state: &mut State, index: usize) {
     };
     let threads = state.store.list_threads(&query).map(|page| page.threads).unwrap_or_default();
     state.threads = threads.iter().map(|t| t.id.clone()).collect();
+    ui.set_folder_name(state.names.get(index).cloned().unwrap_or_default().into());
     let rows: Vec<ThreadRow> = threads
         .iter()
         .map(|t| {
-            let sender =
-                t.participants.first().map(|a| a.name.clone().unwrap_or_else(|| a.email.clone())).unwrap_or_default();
+            let first = t.participants.first();
+            let sender = first.map(|a| a.name.clone().unwrap_or_else(|| a.email.clone())).unwrap_or_default();
             ThreadRow {
                 initials: initials(&sender).into(),
+                color: avatar_color(first.map(|a| a.email.as_str()).unwrap_or(&sender)),
                 sender: sender.into(),
                 subject: t.subject.clone().into(),
                 snippet: t.snippet.clone().into(),
@@ -203,6 +254,14 @@ fn show_folder(ui: &AppWindow, state: &mut State, index: usize) {
         .collect();
     ui.set_threads(ModelRc::new(VecModel::from(rows)));
     ui.set_current_thread(-1);
+}
+
+/// One of the six avatar tints, stable per address: `avatarColor()` of UwUSuite Design (a Java
+/// string hash over UTF-16 code units of the lower-cased seed).
+fn avatar_color(seed: &str) -> i32 {
+    let hash =
+        seed.to_lowercase().encode_utf16().fold(0i32, |hash, unit| hash.wrapping_mul(31).wrapping_add(i32::from(unit)));
+    (hash.unsigned_abs() % 6) as i32
 }
 
 fn initials(name: &str) -> String {
@@ -242,11 +301,26 @@ mod tests {
     }
 
     #[test]
+    fn avatar_colors_match_the_design_package() {
+        // Values of avatarColor() in @uwusuite/design 2.1 (node: AVATAR_COLORS.indexOf(...)).
+        assert_eq!(avatar_color("leni@example.com"), avatar_color("LENI@example.com"));
+        for seed in ["", "a", "mini@example.com", "Ünïcödé 🐱"] {
+            assert!((0..6).contains(&avatar_color(seed)), "{seed}");
+        }
+        assert_eq!(avatar_color(""), 0);
+        // "a" = 97, 97 % 6 = 1 (violet); "ab" = 97 * 31 + 98 = 3105, 3105 % 6 = 3 (mint).
+        assert_eq!(avatar_color("a"), 1);
+        assert_eq!(avatar_color("ab"), 3);
+    }
+
+    #[test]
     fn demo_store_lists_its_mail() {
         let store = Store::open_in_memory().unwrap();
         demo::seed(&store, 30).unwrap();
-        let (rows, targets) = sidebar(&store).unwrap();
+        let (rows, targets, unread) = sidebar(&store).unwrap();
         assert_eq!(rows.len(), targets.len());
+        // Every third demo mail is unread: 30 in the first inbox, 40 in the second.
+        assert_eq!(unread, 10 + 14);
         assert!(rows[0].heading && targets[0].is_none());
         let inbox = targets.iter().flatten().next().unwrap().clone();
         let page = store

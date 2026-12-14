@@ -9352,15 +9352,18 @@ version = "0.13.0-beta.8"
 dependencies = [
  "block2 0.6.2",
  "gtk",
+ "image",
  "jni 0.21.1",
  "objc2 0.6.5",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
  "objc2-ui-kit 0.3.2",
+ "raw-window-handle",
  "slint",
  "slint-build",
  "tempfile",
  "uwumail-core",
+ "windows-sys 0.61.2",
  "wry",
 ]
 

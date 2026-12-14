@@ -1,3 +1,3 @@
 fn main() {
-    slint_build::compile("ui/app.slint").expect("ui/app.slint compiles");
+    slint_build::compile("ui/main.slint").expect("ui/main.slint compiles");
 }

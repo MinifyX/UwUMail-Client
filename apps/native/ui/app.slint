@@ -1,23 +1,14 @@
-// UwUMail, native: three panes (mailboxes, messages, reader) in UwUSuite Design 2.1.
-// The mail body itself is not drawn here: a system web view sits over `body` (see main.rs).
+// UwUMail, native: the app shell (navigation between Mail, Kalender, Kontakte, Assistent and
+// Einstellungen) and the mail page in UwUSuite Design 2.1. Three panes on the desktop (folders,
+// messages, reader), two on a tablet (the folders in a drawer), one below 700 px with a way back.
+// The mail body itself is not drawn here: a system web view sits over `body` (see body.rs).
 
-import { ListView, ScrollView, Palette } from "std-widgets.slint";
-import { Tokens } from "tokens.slint";
-export { Tokens }
+import { Palette } from "std-widgets.slint";
+import {
+    Tokens, Type, Motion, Ease, Metrics, Icons, Form, NavItem, NavBar, ListView, ListRow, IconButton,
+    EmptyState,
+} from "components/index.slint";
 import "../fonts/UwUSans.ttf";
-
-// Desktop points (Windows/Linux) of DESIGN.md's size scale; tokens.slint leaves out the calc() ones.
-export global Type {
-    out property <length> badge: 11px;
-    out property <length> caption: 12px;
-    out property <length> meta: 13px;
-    out property <length> body: 14px;
-    out property <length> reading: 16px;
-    out property <length> section: 18px;
-    out property <length> title: 22px;
-    // rounded-xl: sidebar rows, menu items (DESIGN.md, Shapes).
-    out property <length> radius-row: 12px;
-}
 
 export struct SidebarRow {
     // An account's heading, or one of its folders.
@@ -30,6 +21,8 @@ export struct SidebarRow {
 export struct ThreadRow {
     sender: string,
     initials: string,
+    // One of the six avatar tints, stable per address (avatar_color in lib.rs).
+    color: int,
     subject: string,
     snippet: string,
     date: string,
@@ -38,307 +31,234 @@ export struct ThreadRow {
     attachment: bool,
 }
 
-// The 3 px focus ring of `--uwu-focus`: accent-solid, black or white in high contrast.
-component FocusRing inherits Rectangle {
-    in property <bool> shown;
-    in property <length> radius: Type.radius-row;
-    border-radius: radius;
-    border-width: shown ? 3px : 0;
-    border-color: Tokens.theme == 2 ? #000000 : Tokens.theme == 3 ? #ffffff : Tokens.accent-solid;
-}
-
-component Badge inherits Rectangle {
-    in property <int> count;
-    visible: count > 0;
-    height: 18px;
-    width: max(18px, label.preferred-width + 10px);
-    border-radius: 9px;
-    background: Tokens.accent-solid;
-    label := Text {
-        text: count > 999 ? "999+" : count;
-        color: Tokens.on-accent;
-        font-size: Type.badge;
-        font-weight: 700;
-    }
-}
-
-component Sidebar inherits Rectangle {
+// Mailboxes and folders, as a list with account headings.
+component Folders inherits Rectangle {
     in property <[SidebarRow]> rows;
     in-out property <int> current;
+    // Selection follows focus: every move.
     callback activated(int);
+    // A click or Enter: the drawer closes on it.
+    callback chosen(int);
 
     background: Tokens.canvas;
+    forward-focus: list;
 
-    scope := FocusScope {
-        accessible-role: AccessibleRole.list;
-        accessible-label: "Postfächer und Ordner";
-        accessible-item-count: rows.length;
-        accessible-delegate-focus: current;
-
-        key-pressed(event) => {
-            if (event.text == Key.DownArrow) {
-                root.step(1);
-                return accept;
-            }
-            if (event.text == Key.UpArrow) {
-                root.step(-1);
-                return accept;
-            }
-            reject
-        }
-
-        list := ScrollView {
-            VerticalLayout {
-                padding: Tokens.space-3;
-                spacing: 2px;
-                for row[i] in rows: Rectangle {
-                    accessible-role: AccessibleRole.list-item;
-                    accessible-label: row.unread > 0 ? "\{row.label}, \{row.unread} ungelesen" : row.label;
-                    accessible-item-index: i;
-                    accessible-item-selectable: !row.heading;
-                    accessible-item-selected: i == current;
-                    accessible-action-default => { root.choose(i); }
-
-                    min-height: row.heading ? 32px : 36px;
-                    border-radius: Type.radius-row;
-                    background: i == current ? Tokens.accent-tint : touch.has-hover && !row.heading ? Tokens.accent-tint.with-alpha(0.5) : transparent;
-
-                    HorizontalLayout {
-                        padding-left: Tokens.space-3;
-                        padding-right: Tokens.space-2;
-                        spacing: Tokens.space-2;
-                        alignment: stretch;
-                        if row.heading: Rectangle {
-                            width: 8px;
-                            Rectangle {
-                                width: 8px;
-                                height: 8px;
-                                border-radius: 4px;
-                                background: row.dot;
-                            }
-                        }
-                        Text {
-                            text: row.heading ? row.label.to-uppercase() : row.label;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                            font-size: row.heading ? Type.caption : Type.body;
-                            font-weight: row.heading ? 650 : 400;
-                            color: row.heading ? Tokens.muted : i == current ? Tokens.accent-ink : Tokens.ink;
-                        }
-                        Badge {
-                            count: row.unread;
-                            y: (parent.height - self.height) / 2;
-                        }
-                    }
-                    FocusRing {
-                        shown: scope.has-focus && i == current;
-                    }
-                    touch := TouchArea {
-                        enabled: !row.heading;
-                        clicked => {
-                            scope.focus();
-                            root.choose(i);
-                        }
-                    }
+    VerticalLayout {
+        padding: Tokens.space-3;
+        padding-right: Tokens.space-2;
+        list := ListView {
+            label: "Postfächer und Ordner";
+            count: rows.length;
+            row-height: Metrics.row;
+            current <=> root.current;
+            skip(i) => { return rows[i].heading; }
+            current-changed(i) => { root.activated(i); }
+            activated(i) => { root.chosen(i); }
+            for row[i] in rows: ListRow {
+                height: Metrics.row;
+                index: i;
+                heading: row.heading;
+                title: row.label;
+                count: row.unread;
+                dot: row.dot;
+                icon: Icons.inbox;
+                selected: i == root.current;
+                ring: list.keyboard-focus;
+                clicked => {
+                    list.clicked-row(i);
+                    root.chosen(i);
                 }
             }
-        }
-    }
-
-    function choose(i: int) {
-        current = i;
-        activated(i);
-    }
-
-    // Folders only: headings are skipped.
-    function step(by: int) {
-        let one = current + by;
-        let next = one >= 0 && one < rows.length && rows[one].heading ? one + by : one;
-        if (next >= 0 && next < rows.length) {
-            choose(next);
         }
     }
 }
 
 component MessageList inherits Rectangle {
     in property <[ThreadRow]> rows;
+    in property <string> folder;
+    in property <bool> show-menu;
     in property <image> nyu;
     in-out property <int> current: -1;
     callback activated(int);
-
-    property <length> row-height: 80px;
+    callback menu();
 
     background: Tokens.surface;
     border-radius: Tokens.radius-card;
     border-width: 1px;
     border-color: Tokens.hairline;
     clip: true;
+    forward-focus: list;
 
-    scope := FocusScope {
-        accessible-role: AccessibleRole.list;
-        accessible-label: "Nachrichten";
-        accessible-item-count: rows.length;
-        accessible-delegate-focus: current;
-
-        key-pressed(event) => {
-            if (event.text == Key.DownArrow) {
-                root.choose(min(rows.length - 1, current + 1));
-                return accept;
+    VerticalLayout {
+        // The list's own bar: the folder, and the drawer below the desktop.
+        HorizontalLayout {
+            padding: Tokens.space-2;
+            padding-left: show-menu ? Tokens.space-2 : Tokens.space-4;
+            spacing: Tokens.space-2;
+            min-height: 52px;
+            if show-menu: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.menu;
+                label: "Ordner";
+                clicked => { root.menu(); }
             }
-            if (event.text == Key.UpArrow) {
-                root.choose(max(0, current - 1));
-                return accept;
+            Text {
+                text: folder;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+                font-size: Type.section;
+                font-weight: 700;
+                color: Tokens.ink;
+                accessible-role: AccessibleRole.none;
             }
-            if (event.text == Key.Home) {
-                root.choose(0);
-                return accept;
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.search;
+                label: "Suchen";
             }
-            if (event.text == Key.End) {
-                root.choose(rows.length - 1);
-                return accept;
-            }
-            if (event.text == Key.PageDown) {
-                root.choose(min(rows.length - 1, current + floor(list.visible-height / row-height)));
-                return accept;
-            }
-            if (event.text == Key.PageUp) {
-                root.choose(max(0, current - floor(list.visible-height / row-height)));
-                return accept;
-            }
-            if (event.text == Key.Return) {
-                root.activated(current);
-                return accept;
-            }
-            reject
         }
-
         // A ListView only instantiates the rows in view: 10 000 mails cost as much as 12.
         list := ListView {
-            for row[i] in rows: Rectangle {
-                height: row-height;
-                accessible-role: AccessibleRole.list-item;
-                accessible-label: "\{row.unread ? "Ungelesen, " : ""}\{row.flagged ? "Markiert, " : ""}\{row.sender}, \{row.subject}, \{row.date}";
-                accessible-description: row.snippet;
-                accessible-item-index: i;
-                accessible-item-selectable: true;
-                accessible-item-selected: i == current;
-                accessible-action-default => { root.choose(i); }
-
-                Rectangle {
-                    x: Tokens.space-2;
-                    y: 2px;
-                    width: parent.width - 2 * Tokens.space-2;
-                    height: parent.height - 4px;
-                    border-radius: Type.radius-row;
-                    background: i == current ? Tokens.accent-tint : touch.has-hover ? Tokens.accent-tint.with-alpha(0.5) : transparent;
-
-                    HorizontalLayout {
-                        padding: Tokens.space-3;
-                        spacing: Tokens.space-3;
-                        Rectangle {
-                            width: 36px;
-                            height: 36px;
-                            border-radius: 18px;
-                            background: Tokens.avatar-pink;
-                            Text {
-                                text: row.initials;
-                                color: Tokens.avatar-pink-ink;
-                                font-size: Type.meta;
-                                font-weight: 700;
-                            }
-                        }
-                        VerticalLayout {
-                            spacing: 2px;
-                            HorizontalLayout {
-                                spacing: Tokens.space-2;
-                                Text {
-                                    text: row.sender;
-                                    overflow: elide;
-                                    horizontal-stretch: 1;
-                                    font-size: Type.body;
-                                    font-weight: row.unread ? 700 : 400;
-                                    color: Tokens.ink;
-                                }
-                                if row.unread: Rectangle {
-                                    width: 8px;
-                                    Rectangle {
-                                        width: 8px;
-                                        height: 8px;
-                                        border-radius: 4px;
-                                        background: Tokens.accent-solid;
-                                    }
-                                }
-                                Text {
-                                    text: row.date;
-                                    font-size: Type.meta;
-                                    color: Tokens.muted;
-                                }
-                            }
-                            Text {
-                                text: (row.flagged ? "★ " : "") + row.subject;
-                                overflow: elide;
-                                font-size: Type.body;
-                                font-weight: row.unread ? 600 : 400;
-                                color: Tokens.ink;
-                            }
-                            Text {
-                                text: row.snippet;
-                                overflow: elide;
-                                font-size: Type.meta;
-                                color: Tokens.muted;
-                            }
-                        }
-                    }
-                    FocusRing {
-                        shown: scope.has-focus && i == current;
-                    }
-                }
-                touch := TouchArea {
-                    clicked => {
-                        scope.focus();
-                        root.choose(i);
-                    }
-                }
+            label: "Nachrichten";
+            count: rows.length;
+            row-height: 80px;
+            current <=> root.current;
+            current-changed(i) => { root.activated(i); }
+            activated(i) => { root.activated(i); }
+            for row[i] in rows: ListRow {
+                height: 80px;
+                index: i;
+                title: row.sender;
+                subtitle: row.subject;
+                detail: row.snippet;
+                meta: row.date;
+                initials: row.initials;
+                avatar-color: row.color;
+                unread: row.unread;
+                flagged: row.flagged;
+                spoken: "\{row.unread ? "Ungelesen, " : ""}\{row.flagged ? "Markiert, " : ""}\{row.sender}, \{row.subject}, \{row.date}";
+                selected: i == root.current;
+                ring: list.keyboard-focus;
+                clicked => { list.clicked-row(i); }
             }
         }
     }
 
-    if rows.length == 0: VerticalLayout {
-        alignment: center;
-        spacing: Tokens.space-3;
-        if nyu.width > 0: Image {
-            source: nyu;
-            height: 150px;
-            image-fit: contain;
-            // Decorative: the text below says it all.
-            accessible-role: AccessibleRole.none;
+    if rows.length == 0: EmptyState {
+        y: 52px;
+        height: parent.height - 52px;
+        nyu: nyu;
+        compact: true;
+        title: "Hier ist alles erledigt";
+        body: "Du bist auf dem neuesten Stand.";
+    }
+}
+
+component Reader inherits Rectangle {
+    in property <string> subject;
+    in property <string> from;
+    in property <string> date;
+    in property <bool> reading;
+    in property <bool> show-back;
+    in property <image> nyu;
+    out property <length> body-x: body.absolute-position.x;
+    out property <length> body-y: body.absolute-position.y;
+    out property <length> body-width: body.width;
+    out property <length> body-height: body.height;
+    callback back();
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    clip: true;
+    accessible-role: AccessibleRole.main;
+    accessible-label: "Nachricht";
+
+    VerticalLayout {
+        padding: show-back ? Tokens.space-4 : Tokens.space-6;
+        padding-top: Tokens.space-2;
+        spacing: Tokens.space-2;
+        HorizontalLayout {
+            spacing: Tokens.space-1;
+            min-height: 52px;
+            if show-back: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.back;
+                label: "Zurück zur Liste";
+                ink: Tokens.accent-ink;
+                clicked => { root.back(); }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.reply;
+                label: "Antworten";
+                enabled: reading;
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.archive;
+                label: "Archivieren";
+                enabled: reading;
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.delete;
+                label: "Löschen";
+                enabled: reading;
+            }
         }
         Text {
-            text: "Hier ist alles erledigt";
-            horizontal-alignment: center;
-            font-size: Type.section;
+            text: subject;
+            wrap: word-wrap;
+            font-size: Type.title;
             font-weight: 700;
             color: Tokens.ink;
         }
-    }
-
-    function choose(i: int) {
-        if (i < 0 || i >= rows.length) {
-            return;
+        Text {
+            text: from + "  ·  " + date;
+            overflow: elide;
+            font-size: Type.meta;
+            color: Tokens.muted;
         }
-        current = i;
-        // Keep the current row in view.
-        if (i * row-height < -list.content-y) {
-            list.content-y = -i * row-height;
-        } else if ((i + 1) * row-height > -list.content-y + list.visible-height) {
-            list.content-y = -((i + 1) * row-height - list.visible-height);
+        Rectangle {
+            height: 1px;
+            background: Tokens.hairline;
         }
-        activated(i);
+        // Placeholder the web view is laid over.
+        body := Rectangle {
+            vertical-stretch: 1;
+        }
     }
+    if !reading: Rectangle {
+        background: Tokens.surface;
+        EmptyState {
+            nyu: nyu;
+            title: "Keine Nachricht ausgewählt";
+            body: "Wähle eine Nachricht aus der Liste.";
+        }
+    }
+}
 
-    public function focus-list() {
-        scope.focus();
+// Calendar, contacts, the assistant and the settings: empty pages until their phases.
+component Placeholder inherits Rectangle {
+    in property <string> title;
+    in property <string> body;
+    in property <image> nyu;
+    background: Tokens.surface;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    accessible-role: AccessibleRole.main;
+    accessible-label: title;
+    EmptyState {
+        nyu: nyu;
+        title: title;
+        body: body;
     }
 }
 
@@ -347,24 +267,36 @@ export component AppWindow inherits Window {
     in property <[ThreadRow]> threads;
     in-out property <int> current-folder;
     in-out property <int> current-thread: -1;
+    in property <string> folder-name;
     in property <string> subject;
     in property <string> from;
     in property <string> date;
     in property <image> nyu;
     // Nyu with UwUMail's letter, while nothing is open.
     in property <image> nyu-idle;
-    // Where the web view with the body goes, in logical pixels of the window.
-    out property <length> body-x: body.absolute-position.x;
-    out property <length> body-y: body.absolute-position.y;
-    out property <length> body-width: body.width;
-    out property <length> body-height: body.height;
-    out property <bool> reading: current-thread >= 0 && current-thread < threads.length;
-    // shortcut until the adaptive shell (Phase 1): below 700 px one pane at a time, the list or
-    // the open mail with a way back; no folder switching.
-    out property <bool> phone: root.width < 700px;
+    in property <int> unread;
+    // UWUMAIL_FORM: -1 follows the width, otherwise Form desktop (0), tablet (1), phone (2).
+    in property <int> forced-form: -1;
+    // Set while something native lies over the window (a dialog): the web view hides.
+    in property <bool> covered;
+    in-out property <int> section: 0;
+
+    out property <Form> form: forced-form == 0 ? Form.desktop : forced-form == 1 ? Form.tablet : forced-form == 2 ? Form.phone
+        : root.width < 700px ? Form.phone : root.width < 1100px ? Form.tablet : Form.desktop;
+    property <bool> phone: form == Form.phone;
+    property <bool> has-mail: current-thread >= 0 && current-thread < threads.length;
+    property <bool> drawer-open;
+
+    // Where the web view with the body goes, in logical pixels of the window, and whether it shows.
+    out property <length> body-x: reader.body-x;
+    out property <length> body-y: reader.body-y;
+    out property <length> body-width: reader.body-width;
+    out property <length> body-height: reader.body-height;
+    out property <bool> reading: section == 0 && has-mail && !drawer-open && !covered;
 
     callback folder-activated(int);
     callback thread-activated(int);
+    callback section-changed(int);
 
     title: "UwUMail";
     preferred-width: 1280px;
@@ -374,120 +306,212 @@ export component AppWindow inherits Window {
     background: Tokens.canvas;
     default-font-family: "UwU Sans";
     default-font-size: Type.body;
+    forward-focus: messages;
 
+    // The system's scheme; UWUMAIL_THEME and high contrast override it from Rust after this.
     init => {
         Tokens.theme = Palette.color-scheme == ColorScheme.dark ? 1 : 0;
-        messages.focus-list();
     }
 
-    HorizontalLayout {
-        // Placed, so the window's size does not come from this layout ('phone' depends on it).
-        x: 0;
-        y: 0;
-        width: root.width;
-        height: root.height;
-        // The notch, the home indicator and rounded corners on phones; zero on the desktop.
-        padding-top: root.safe-area-insets.top;
-        padding-bottom: root.safe-area-insets.bottom;
-        padding-left: root.safe-area-insets.left;
-        padding-right: root.safe-area-insets.right;
-        Sidebar {
-            width: phone ? 0 : 248px;
-            visible: !phone;
-            rows: sidebar;
-            current <=> current-folder;
-            activated(i) => { folder-activated(i); }
-        }
-        VerticalLayout {
-            padding: Tokens.space-2;
-            padding-left: phone ? Tokens.space-2 : 0;
-            width: phone ? (reading ? 0 : root.width - root.safe-area-insets.left - root.safe-area-insets.right) : 400px;
-            visible: !(phone && reading);
-            messages := MessageList {
-                rows: threads;
-                nyu: nyu;
-                current <=> current-thread;
-                activated(i) => { thread-activated(i); }
+    // Escape closes the drawer.
+    shortcuts := FocusScope {
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape && drawer-open) {
+                root.close-drawer();
+                return accept;
             }
+            reject
         }
-        VerticalLayout {
-            padding: Tokens.space-2;
-            padding-left: phone ? Tokens.space-2 : 0;
-            horizontal-stretch: 1;
-            max-width: phone && !reading ? 0 : 100000px;
-            visible: !phone || reading;
-            Rectangle {
-                background: Tokens.surface;
-                border-radius: Tokens.radius-card;
-                border-width: 1px;
-                border-color: Tokens.hairline;
-                clip: true;
-                accessible-role: AccessibleRole.main;
-                accessible-label: "Nachricht";
 
-                VerticalLayout {
-                    padding: phone ? Tokens.space-4 : Tokens.space-6;
-                    spacing: Tokens.space-2;
-                    if phone: Rectangle {
-                        height: 44px;
-                        accessible-role: AccessibleRole.button;
-                        accessible-label: "Zurück zur Liste";
-                        accessible-action-default => { current-thread = -1; }
-                        back := TouchArea {
-                            clicked => { current-thread = -1; }
+        HorizontalLayout {
+            // Placed, so the window's size does not come from this layout ('form' depends on it).
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            // The notch, the home indicator and rounded corners on phones; zero on the desktop.
+            padding-top: root.safe-area-insets.top;
+            padding-bottom: root.safe-area-insets.bottom;
+            padding-left: root.safe-area-insets.left;
+            padding-right: root.safe-area-insets.right;
+
+            if !phone: NavBar {
+                width: 96px;
+                items: [
+                    { label: "Mail", icon: Icons.mail, count: root.unread },
+                    { label: "Kalender", icon: Icons.calendar },
+                    { label: "Kontakte", icon: Icons.contacts },
+                    { label: "Assistent", icon: Icons.ai },
+                    { label: "Einstellungen", icon: Icons.settings },
+                ];
+                current <=> root.section;
+                selected(i) => { root.section-changed(i); }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Rectangle {
+                    vertical-stretch: 1;
+
+                    // The mail page: its panes in one layout; hidden panes take no width.
+                    HorizontalLayout {
+                        visible: section == 0;
+                        padding-right: Tokens.space-2;
+                        padding-bottom: Tokens.space-2;
+                        padding-top: Tokens.space-2;
+                        padding-left: phone ? Tokens.space-2 : 0;
+                        // On a phone one pane shows; the hidden ones may not leave gaps.
+                        spacing: phone ? 0 : Tokens.space-2;
+                        Folders {
+                            width: form == Form.desktop ? 248px : 0;
+                            visible: form == Form.desktop;
+                            rows: sidebar;
+                            current <=> current-folder;
+                            activated(i) => { folder-activated(i); }
                         }
-                        Text {
-                            x: 0;
-                            text: "‹ Zurück";
-                            vertical-alignment: center;
-                            font-size: Type.section;
-                            color: Tokens.accent-ink;
-                            accessible-role: AccessibleRole.none;
+                        messages := MessageList {
+                            // Fixed beside the reader, the whole width alone on a phone.
+                            min-width: phone ? 0 : form == Form.tablet ? 340px : 400px;
+                            max-width: phone ? (has-mail ? 0 : 100000px) : form == Form.tablet ? 340px : 400px;
+                            horizontal-stretch: phone ? 1 : 0;
+                            visible: !(phone && has-mail);
+                            rows: threads;
+                            folder: folder-name;
+                            nyu: nyu;
+                            show-menu: form != Form.desktop;
+                            current <=> current-thread;
+                            activated(i) => { thread-activated(i); }
+                            menu => { root.open-drawer(); }
+                        }
+                        reader := Reader {
+                            horizontal-stretch: 1;
+                            // Its content may not push the list aside when it is hidden.
+                            min-width: 0;
+                            max-width: phone && !has-mail ? 0 : 100000px;
+                            visible: !phone || has-mail;
+                            subject: subject;
+                            from: from;
+                            date: date;
+                            reading: has-mail;
+                            show-back: phone;
+                            nyu: nyu-idle;
+                            back => {
+                                current-thread = -1;
+                                messages.focus();
+                            }
                         }
                     }
+
+                    if section == 1: Placeholder {
+                        x: phone ? Tokens.space-2 : 0;
+                        y: Tokens.space-2;
+                        width: parent.width - Tokens.space-2 - self.x;
+                        height: parent.height - 2 * Tokens.space-2;
+                        nyu: nyu;
+                        title: "Kalender";
+                        body: "Termine kommen in Phase 5 hierher.";
+                    }
+                    if section == 2: Placeholder {
+                        x: phone ? Tokens.space-2 : 0;
+                        y: Tokens.space-2;
+                        width: parent.width - Tokens.space-2 - self.x;
+                        height: parent.height - 2 * Tokens.space-2;
+                        nyu: nyu;
+                        title: "Kontakte";
+                        body: "Dein Adressbuch kommt in Phase 4 hierher.";
+                    }
+                    if section == 3: Placeholder {
+                        x: phone ? Tokens.space-2 : 0;
+                        y: Tokens.space-2;
+                        width: parent.width - Tokens.space-2 - self.x;
+                        height: parent.height - 2 * Tokens.space-2;
+                        nyu: nyu;
+                        title: "Assistent";
+                        body: "Der Assistent kommt in Phase 6 hierher.";
+                    }
+                    if section == 4: Placeholder {
+                        x: phone ? Tokens.space-2 : 0;
+                        y: Tokens.space-2;
+                        width: parent.width - Tokens.space-2 - self.x;
+                        height: parent.height - 2 * Tokens.space-2;
+                        nyu: nyu;
+                        title: "Einstellungen";
+                        body: "Die Einstellungen kommen in Phase 4 hierher.";
+                    }
+                }
+
+                if phone: NavBar {
+                    horizontal: true;
+                    height: 72px;
+                    items: [
+                        { label: "Mail", icon: Icons.mail, count: root.unread },
+                        { label: "Kalender", icon: Icons.calendar },
+                        { label: "Kontakte", icon: Icons.contacts },
+                        { label: "Assistent", icon: Icons.ai },
+                        { label: "Einstellungen", icon: Icons.settings },
+                    ];
+                    current <=> root.section;
+                    selected(i) => { root.section-changed(i); }
+                }
+            }
+        }
+
+        // Below the desktop the folders slide in from the left over a scrim.
+        if drawer-open: Rectangle {
+            background: Tokens.scrim;
+            TouchArea {
+                clicked => { root.close-drawer(); }
+            }
+        }
+        Rectangle {
+            x: drawer-open ? root.safe-area-insets.left : -self.width - 30px;
+            y: root.safe-area-insets.top;
+            width: min(300px, root.width - 56px);
+            height: root.height - root.safe-area-insets.top - root.safe-area-insets.bottom;
+            visible: drawer-open || self.x > -self.width;
+            background: Tokens.canvas;
+            drop-shadow-color: #00000040;
+            drop-shadow-blur: 24px;
+            animate x { duration: Motion.enter; easing: Ease.out; }
+            accessible-role: AccessibleRole.navigation;
+            accessible-label: "Ordner";
+            VerticalLayout {
+                HorizontalLayout {
+                    padding: Tokens.space-3;
+                    padding-bottom: 0;
                     Text {
-                        text: subject;
-                        wrap: word-wrap;
-                        font-size: Type.title;
+                        text: "Ordner";
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        font-size: Type.section;
                         font-weight: 700;
                         color: Tokens.ink;
+                        accessible-role: AccessibleRole.none;
                     }
-                    Text {
-                        text: from + "  ·  " + date;
-                        overflow: elide;
-                        font-size: Type.meta;
-                        color: Tokens.muted;
-                    }
-                    Rectangle {
-                        height: 1px;
-                        background: Tokens.hairline;
-                    }
-                    // Placeholder the web view is laid over.
-                    body := Rectangle {
-                        vertical-stretch: 1;
+                    IconButton {
+                        icon: Icons.close;
+                        label: "Ordner schließen";
+                        clicked => { root.close-drawer(); }
                     }
                 }
-                if !reading: Rectangle {
-                    background: Tokens.surface;
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: Tokens.space-3;
-                        if nyu-idle.width > 0: Image {
-                            source: nyu-idle;
-                            height: 200px;
-                            image-fit: contain;
-                            accessible-role: AccessibleRole.none;
-                        }
-                        Text {
-                            text: "Keine Nachricht ausgewählt";
-                            horizontal-alignment: center;
-                            font-size: Type.section;
-                            font-weight: 700;
-                            color: Tokens.ink;
-                        }
-                    }
+                drawer-folders := Folders {
+                    vertical-stretch: 1;
+                    rows: sidebar;
+                    current <=> current-folder;
+                    activated(i) => { folder-activated(i); }
+                    chosen => { root.close-drawer(); }
                 }
             }
         }
+    }
+
+    function open-drawer() {
+        drawer-open = true;
+        drawer-folders.focus();
+    }
+
+    function close-drawer() {
+        drawer-open = false;
+        messages.focus();
     }
 }
