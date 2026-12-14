@@ -32,7 +32,22 @@ wry = "0.57"
 # The title bar in the app's theme, the system's high contrast and animation settings.
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Security", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# Running in the background on Windows (src/winshell): the tray, toasts that replace each other,
+# and the signed updater, as the Tauri app has them. Same versions as Tauri's, nothing built twice.
+tray-icon = { version = "0.25", default-features = false }
+windows = { workspace = true, features = ["Data_Xml_Dom", "UI_Notifications"] }
+sys-locale = "0.3"
+base64.workspace = true
+minisign-verify = "0.2"
+semver = "1"
+serde.workspace = true
+serde_json.workspace = true
+reqwest.workspace = true
+
+# The program's icon and version in Explorer, the taskbar and the setup's shortcuts.
+[target.'cfg(windows)'.build-dependencies]
+tauri-winres = "0.3"
 
 # winit everywhere but on Android, which has its own backend (android-activity).
 [target.'cfg(not(target_os = "android"))'.dependencies]
