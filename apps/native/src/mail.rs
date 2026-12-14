@@ -37,6 +37,7 @@ pub enum Icon {
     Folder,
     Snoozed,
     Label,
+    Group,
 }
 
 impl Icon {
@@ -107,7 +108,7 @@ fn role_name(role: Option<FolderRole>) -> Option<&'static str> {
 }
 
 /// `#rrggbb` as a number, for a label's colour.
-fn hex_color(color: &str) -> Option<u32> {
+pub(crate) fn hex_color(color: &str) -> Option<u32> {
     let hex = color.strip_prefix('#')?;
     (hex.len() == 6).then(|| u32::from_str_radix(hex, 16).ok()).flatten()
 }
@@ -169,6 +170,22 @@ pub fn sidebar(store: &Store) -> Result<Vec<Entry>> {
                 color: None,
                 view: Some(MailboxView::Folder { account_id: account.id.clone(), folder_id: folder.id.clone() }),
                 role: folder.role,
+            });
+        }
+    }
+    // Sender groups: their senders' mail waits there instead of in the inboxes.
+    let groups = store.sender_groups()?;
+    if !groups.is_empty() {
+        entries.push(Entry::heading("Gruppen", None));
+        for group in groups {
+            entries.push(Entry {
+                label: group.name,
+                unread: group.unread,
+                icon: Icon::Group,
+                depth: 0,
+                color: None,
+                view: Some(MailboxView::Group { group_id: group.id }),
+                role: None,
             });
         }
     }
