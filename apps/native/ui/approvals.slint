@@ -1,0 +1,204 @@
+// What AI assistants wait for: a banner over the pages while something is pending, and the dialog
+// with the list and exactly what would happen (approvals.rs).
+
+import { Tokens, Type, Icons, Icon, Button, ButtonKind, ButtonSize, Dialog, DialogSize } from "components/index.slint";
+import { ToolRow, Note, Heading } from "toolkit.slint";
+
+export struct ApprovalRow {
+    title: string,
+    summary: string,
+    meta: string,
+}
+
+export struct DetailLine {
+    label: string,
+    value: string,
+}
+
+export global ApprovalsData {
+    in-out property <bool> open;
+    // Pending approvals, for the banner.
+    in property <int> pending;
+    in property <string> status;
+    in property <int> status-tone;
+    in property <[ApprovalRow]> waiting;
+    in property <[ApprovalRow]> earlier;
+    // One approval instead of the list.
+    in property <bool> detail;
+    in property <string> d-title;
+    in property <string> d-summary;
+    in property <string> d-asked;
+    in property <string> d-expires;
+    in property <[DetailLine]> d-lines;
+    in property <string> d-warning;
+    in property <bool> d-can-approve;
+    in property <bool> d-can-reject;
+    in property <string> d-approve;
+    in property <string> d-result;
+    in property <int> d-result-tone;
+    in property <bool> busy;
+
+    callback show-list();
+    callback pick(bool, int);
+    callback back();
+    callback decide(bool);
+}
+
+// Over the pages while an assistant waits: one line and "Ansehen".
+export component ApprovalsBanner inherits Rectangle {
+    height: 52px;
+    background: Tokens.accent-tint;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: self.title;
+    property <string> title: ApprovalsData.pending == 1 ? "Ein KI-Assistent wartet auf deine Freigabe" : ApprovalsData.pending + " Freigaben warten auf dich";
+    HorizontalLayout {
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-3;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: Icons.ai;
+            size: 18px;
+            tint: Tokens.accent-ink;
+        }
+        Text {
+            text: title;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            font-size: Type.body;
+            font-weight: 600;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.text;
+            accessible-live-region: AccessibleLiveness.polite;
+        }
+        Button {
+            y: (parent.height - self.height) / 2;
+            height: self.preferred-height;
+            text: "Ansehen";
+            size: ButtonSize.small;
+            kind: ButtonKind.primary;
+            clicked => { ApprovalsData.show-list(); }
+        }
+    }
+}
+
+export component ApprovalsDialog inherits Dialog {
+    title: ApprovalsData.detail ? ApprovalsData.d-title : "Freigaben für KI-Assistenten";
+    size: DialogSize.medium;
+    primary: "";
+    cancelled => { ApprovalsData.open = false; }
+
+    Flickable {
+        vertical-stretch: 1;
+        preferred-height: page.preferred-height;
+        min-height: min(page.preferred-height, 240px);
+        content-height: page.preferred-height;
+        page := VerticalLayout {
+            spacing: Tokens.space-3;
+            alignment: start;
+
+            if !ApprovalsData.detail: Note {
+                text: "Ein KI-Assistent, der mit deinem Postfach verbunden ist, wartet auf dein Ja, bevor er etwas sendet, löscht oder ändert. Hier siehst du genau, was passieren würde.";
+            }
+            if ApprovalsData.status != "": Note {
+                tone: ApprovalsData.status-tone;
+                text: ApprovalsData.status;
+            }
+            if !ApprovalsData.detail && ApprovalsData.waiting.length > 0: Heading {
+                text: "Wartet auf dich";
+            }
+            if !ApprovalsData.detail: VerticalLayout {
+                spacing: Tokens.space-1;
+                accessible-role: AccessibleRole.list;
+                accessible-label: "Wartet auf dich";
+                for row[i] in ApprovalsData.waiting: ToolRow {
+                    title: row.title;
+                    subtitle: row.summary;
+                    meta: row.meta;
+                    icon: Icons.ai;
+                    clicked => { ApprovalsData.pick(true, i); }
+                }
+            }
+            if !ApprovalsData.detail && ApprovalsData.earlier.length > 0: Heading {
+                text: "Letzte 7 Tage";
+            }
+            if !ApprovalsData.detail: VerticalLayout {
+                spacing: Tokens.space-1;
+                accessible-role: AccessibleRole.list;
+                accessible-label: "Letzte 7 Tage";
+                for row[i] in ApprovalsData.earlier: ToolRow {
+                    title: row.title;
+                    subtitle: row.summary;
+                    meta: row.meta;
+                    faded: true;
+                    clicked => { ApprovalsData.pick(false, i); }
+                }
+            }
+
+            if ApprovalsData.detail: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: "Alle Freigaben";
+                    icon: Icons.back;
+                    kind: ButtonKind.ghost;
+                    clicked => { ApprovalsData.back(); }
+                }
+            }
+            if ApprovalsData.detail: Heading {
+                text: ApprovalsData.d-summary;
+            }
+            if ApprovalsData.detail: Note {
+                text: ApprovalsData.d-asked;
+            }
+            if ApprovalsData.detail: VerticalLayout {
+                spacing: Tokens.space-2;
+                for line in ApprovalsData.d-lines: VerticalLayout {
+                    spacing: 2px;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: line.label + ": " + line.value;
+                    Text {
+                        text: line.label;
+                        font-size: Type.meta;
+                        font-weight: 600;
+                        color: Tokens.muted;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    Text {
+                        text: line.value;
+                        wrap: word-wrap;
+                        font-size: Type.body;
+                        color: Tokens.ink;
+                        accessible-role: AccessibleRole.none;
+                    }
+                }
+            }
+            if ApprovalsData.detail && ApprovalsData.d-warning != "": Note {
+                tone: 1;
+                text: ApprovalsData.d-warning;
+            }
+            if ApprovalsData.detail && ApprovalsData.d-expires != "": Note {
+                text: ApprovalsData.d-expires;
+            }
+            if ApprovalsData.detail && ApprovalsData.d-result != "": Note {
+                tone: ApprovalsData.d-result-tone;
+                text: ApprovalsData.d-result;
+            }
+            if ApprovalsData.detail && (ApprovalsData.d-can-reject || ApprovalsData.d-can-approve): HorizontalLayout {
+                spacing: Tokens.space-2;
+                alignment: end;
+                if ApprovalsData.d-can-reject: Button {
+                    text: "Ablehnen";
+                    enabled: !ApprovalsData.busy;
+                    clicked => { ApprovalsData.decide(false); }
+                }
+                if ApprovalsData.d-can-approve: Button {
+                    text: ApprovalsData.d-approve;
+                    kind: ButtonKind.primary;
+                    busy: ApprovalsData.busy;
+                    clicked => { ApprovalsData.decide(true); }
+                }
+            }
+        }
+    }
+}

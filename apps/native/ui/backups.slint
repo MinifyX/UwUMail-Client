@@ -1,0 +1,210 @@
+// Searching the own deleted mail in the server's backups and taking it back (backups.rs).
+
+import {
+    Tokens, Type, Icons, TextField, Checkbox, Button, ButtonKind, ButtonSize, Dialog, DialogSize, MenuEntry, Select,
+    Tag, TagTone,
+} from "components/index.slint";
+import { Note, Heading } from "toolkit.slint";
+
+export struct BackupRow {
+    subject: string,
+    // Sender and date.
+    line: string,
+    // The folder it was in and the backups it is in.
+    detail: string,
+    in-mailbox: bool,
+    chosen: bool,
+}
+
+export global BackupsData {
+    in-out property <bool> open;
+    in property <[MenuEntry]> accounts;
+    in-out property <int> account;
+    // 0 nothing running, 1 searching, 2 restoring.
+    in property <int> busy;
+    in property <string> status;
+    in property <int> status-tone;
+    in-out property <string> text;
+    in-out property <string> from;
+    in-out property <string> to;
+    in property <string> found;
+    in property <string> indexing;
+    in property <[BackupRow]> rows;
+    in property <int> chosen;
+    // What the last restore did, one line per outcome.
+    in property <string> outcome;
+    // The mail looked at, instead of the list.
+    in property <bool> previewing;
+    in property <string> preview-subject;
+    in property <string> preview-line;
+    in property <string> preview-text;
+    in property <string> preview-attachments;
+
+    callback account-chosen(int);
+    callback search();
+    callback toggle(int);
+    callback preview(int);
+    callback back();
+    callback restore();
+}
+
+export component BackupsDialog inherits Dialog {
+    title: "Aus Backups zurückholen";
+    size: DialogSize.medium;
+    primary: "";
+    cancelled => { BackupsData.open = false; }
+
+    Flickable {
+        vertical-stretch: 1;
+        preferred-height: page.preferred-height;
+        min-height: min(page.preferred-height, 240px);
+        content-height: page.preferred-height;
+        page := VerticalLayout {
+            spacing: Tokens.space-3;
+            alignment: start;
+
+            if !BackupsData.previewing: Note {
+                text: "Gelöschte Mails aus den Backups deines Postfachs suchen. Gesucht wird in Betreff, Absender und Empfänger.";
+            }
+            if !BackupsData.previewing && BackupsData.accounts.length > 1: Select {
+                label: "Postfach";
+                options: BackupsData.accounts;
+                current <=> BackupsData.account;
+                selected(i) => { BackupsData.account-chosen(i); }
+            }
+            if !BackupsData.previewing && BackupsData.accounts.length > 0: TextField {
+                label: "Suchbegriff";
+                hint: "Betreff, Name oder Adresse";
+                text <=> BackupsData.text;
+                accepted => { BackupsData.search(); }
+            }
+            if !BackupsData.previewing && BackupsData.accounts.length > 0: HorizontalLayout {
+                spacing: Tokens.space-2;
+                TextField {
+                    label: "Von";
+                    placeholder: "TT.MM.JJJJ";
+                    text <=> BackupsData.from;
+                    accepted => { BackupsData.search(); }
+                }
+                TextField {
+                    label: "Bis";
+                    placeholder: "TT.MM.JJJJ";
+                    text <=> BackupsData.to;
+                    accepted => { BackupsData.search(); }
+                }
+            }
+            if !BackupsData.previewing && BackupsData.accounts.length > 0: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: "Suchen";
+                    icon: Icons.search;
+                    kind: ButtonKind.primary;
+                    busy: BackupsData.busy == 1;
+                    enabled: BackupsData.busy == 0;
+                    clicked => { BackupsData.search(); }
+                }
+            }
+            if BackupsData.status != "": Note {
+                tone: BackupsData.status-tone;
+                text: BackupsData.status;
+            }
+            if BackupsData.outcome != "": Note {
+                tone: 3;
+                text: BackupsData.outcome;
+            }
+
+            // The hits.
+            if !BackupsData.previewing && BackupsData.found != "": Heading {
+                text: BackupsData.found;
+                accessible-live-region: AccessibleLiveness.polite;
+            }
+            if !BackupsData.previewing && BackupsData.indexing != "": Note {
+                tone: 1;
+                text: BackupsData.indexing;
+            }
+            if !BackupsData.previewing: VerticalLayout {
+                spacing: Tokens.space-2;
+                accessible-role: AccessibleRole.list;
+                accessible-label: "Mails zum Zurückholen";
+                for row[i] in BackupsData.rows: Rectangle {
+                    border-radius: Tokens.radius-control;
+                    border-width: 1px;
+                    border-color: row.chosen ? Tokens.accent : Tokens.hairline;
+                    background: row.chosen ? Tokens.accent-tint : transparent;
+                    HorizontalLayout {
+                        padding: Tokens.space-2;
+                        padding-left: Tokens.space-3;
+                        spacing: Tokens.space-2;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Checkbox {
+                                text: row.subject;
+                                checked: row.chosen;
+                                enabled: !row.in-mailbox && BackupsData.busy == 0;
+                                toggled => { BackupsData.toggle(i); }
+                            }
+                            Note {
+                                text: row.line;
+                            }
+                            Note {
+                                text: row.detail;
+                            }
+                            if row.in-mailbox: HorizontalLayout {
+                                alignment: start;
+                                Tag {
+                                    text: "Schon im Postfach";
+                                    tone: TagTone.success;
+                                }
+                            }
+                        }
+                        Button {
+                            y: (parent.height - self.height) / 2;
+                            height: self.preferred-height;
+                            text: "Ansehen";
+                            size: ButtonSize.small;
+                            clicked => { BackupsData.preview(i); }
+                        }
+                    }
+                }
+            }
+            if !BackupsData.previewing && BackupsData.rows.length > 0: HorizontalLayout {
+                alignment: end;
+                Button {
+                    text: BackupsData.chosen > 0 ? "Zurückholen (" + BackupsData.chosen + ")" : "Zurückholen";
+                    kind: ButtonKind.primary;
+                    enabled: BackupsData.chosen > 0 && BackupsData.busy == 0;
+                    busy: BackupsData.busy == 2;
+                    clicked => { BackupsData.restore(); }
+                }
+            }
+
+            // One mail.
+            if BackupsData.previewing: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: "Zurück zu den Treffern";
+                    icon: Icons.back;
+                    kind: ButtonKind.ghost;
+                    clicked => { BackupsData.back(); }
+                }
+            }
+            if BackupsData.previewing: Heading {
+                text: BackupsData.preview-subject;
+            }
+            if BackupsData.previewing: Note {
+                text: BackupsData.preview-line;
+            }
+            if BackupsData.previewing && BackupsData.preview-attachments != "": Note {
+                text: "Anhänge: " + BackupsData.preview-attachments;
+            }
+            if BackupsData.previewing: Text {
+                text: BackupsData.preview-text;
+                wrap: word-wrap;
+                font-size: Type.body;
+                color: Tokens.ink;
+                accessible-role: AccessibleRole.text;
+            }
+        }
+    }
+}

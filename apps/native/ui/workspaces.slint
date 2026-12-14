@@ -1,0 +1,90 @@
+// Private and business workspaces: the switch over the pages while they are on, and the dialog
+// that turns them on, names them and sorts the mailboxes (workspaces.rs).
+
+import { Tokens, Type, Icons, TextField, Checkbox, Switch, Tabs, Dialog, DialogSize } from "components/index.slint";
+import { Note, Heading } from "toolkit.slint";
+
+export struct WorkspaceAccount {
+    email: string,
+    business: bool,
+}
+
+export global WorkspacesData {
+    in-out property <bool> open;
+    in property <bool> enabled;
+    in-out property <int> active;
+    // The two tabs, with the other workspace's unread inbox mail.
+    in property <[string]> tabs;
+    in property <string> private-name;
+    in property <string> business-name;
+    in property <[WorkspaceAccount]> accounts;
+
+    callback enable(bool);
+    callback switch(int);
+    callback assign(int, bool);
+    callback rename(string, string);
+}
+
+// Private | Business over the pages.
+export component WorkspaceSwitch inherits HorizontalLayout {
+    padding-left: Tokens.space-2;
+    padding-right: Tokens.space-2;
+    padding-top: Tokens.space-2;
+    alignment: start;
+    Tabs {
+        label: "Bereich";
+        tabs: WorkspacesData.tabs;
+        current: WorkspacesData.active;
+        selected(i) => { WorkspacesData.switch(i); }
+    }
+}
+
+export component WorkspacesDialog inherits Dialog {
+    title: "Privat & Business trennen";
+    size: DialogSize.medium;
+    primary: "";
+    cancelled => { WorkspacesData.open = false; }
+
+    Flickable {
+        vertical-stretch: 1;
+        preferred-height: page.preferred-height;
+        min-height: min(page.preferred-height, 240px);
+        content-height: page.preferred-height;
+        page := VerticalLayout {
+            spacing: Tokens.space-3;
+            alignment: start;
+            Switch {
+                text: "Privat & Business trennen";
+                description: "Zwei Bereiche mit eigenem Posteingang. Du siehst nur die Postfächer und Mails des aktiven Bereichs und wechselst oben mit einem Klick.";
+                checked: WorkspacesData.enabled;
+                toggled(on) => { WorkspacesData.enable(on); }
+            }
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                private := TextField {
+                    label: "Name für Privat";
+                    placeholder: "Privat";
+                    text: WorkspacesData.private-name;
+                    edited(text) => { WorkspacesData.rename(text, business.text); }
+                }
+                business := TextField {
+                    label: "Name für Business";
+                    placeholder: "Business";
+                    text: WorkspacesData.business-name;
+                    edited(text) => { WorkspacesData.rename(private.text, text); }
+                }
+            }
+            Heading {
+                text: "Welche Postfächer gehören zu " + (WorkspacesData.business-name != "" ? WorkspacesData.business-name : "Business") + "?";
+            }
+            Note {
+                text: "Alle anderen kommen zu " + (WorkspacesData.private-name != "" ? WorkspacesData.private-name : "Privat") + ". Gemeinsame Postfächer gehören zum Bereich ihres Kontos.";
+            }
+            for account[i] in WorkspacesData.accounts: Checkbox {
+                text: account.email;
+                checked: account.business;
+                toggled(on) => { WorkspacesData.assign(i, on); }
+            }
+        }
+    }
+}

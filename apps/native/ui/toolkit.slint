@@ -1,0 +1,165 @@
+// Parts the tool dialogs share (rules, backups, approvals, shared mailboxes, workspaces, palette).
+
+import { Tokens, Type, Motion, Metrics, Icon, FocusRing } from "components/index.slint";
+
+// One row of a tool's list: a title, a second line and a note on the right (a shortcut, a date,
+// a status). One tab stop each; Enter or Space acts like a click.
+export component ToolRow inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> meta;
+    in property <image> icon;
+    in property <bool> selected;
+    // Greyed out, e.g. a switched-off rule.
+    in property <bool> faded;
+    callback clicked();
+
+    property <bool> keyboard;
+
+    min-height: subtitle != "" ? 56px : 44px;
+    border-radius: Metrics.radius-row;
+    background: selected ? Tokens.accent-tint : touch.has-hover ? Tokens.accent-tint.with-alpha(0.5) : transparent;
+    animate background { duration: Motion.fast; }
+    forward-focus: scope;
+    accessible-role: AccessibleRole.button;
+    accessible-label: title;
+    accessible-item-selected: selected;
+    accessible-description: meta != "" ? subtitle + " · " + meta : subtitle;
+    accessible-action-default => { root.clicked(); }
+
+    scope := FocusScope {
+        focus-gained(reason) => { keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost => { keyboard = false; }
+        key-pressed(event) => {
+            keyboard = true;
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            scope.focus();
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-3;
+        padding-top: Tokens.space-2;
+        padding-bottom: Tokens.space-2;
+        spacing: Tokens.space-3;
+        if icon.width > 0: Icon {
+            y: (parent.height - self.height) / 2;
+            source: icon;
+            size: 18px;
+            tint: selected ? Tokens.accent-ink : Tokens.muted;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: title;
+                overflow: elide;
+                font-size: Type.body;
+                font-weight: 600;
+                color: faded ? Tokens.muted : Tokens.ink;
+                accessible-role: AccessibleRole.none;
+            }
+            if subtitle != "": Text {
+                text: subtitle;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.muted;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        if meta != "": Text {
+            text: meta;
+            vertical-alignment: center;
+            font-size: Type.meta;
+            color: Tokens.muted;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+    FocusRing {
+        shown: scope.has-focus && keyboard;
+        radius: Metrics.radius-row;
+    }
+}
+
+// A paragraph of explanation, or a notice in a tone (0 plain, 1 warning, 2 error, 3 success).
+export component Note inherits Text {
+    in property <int> tone;
+    wrap: word-wrap;
+    font-size: Type.meta;
+    color: tone == 1 ? Tokens.warning-ink : tone == 2 ? Tokens.danger-ink : tone == 3 ? Tokens.success-ink : Tokens.muted;
+    accessible-role: AccessibleRole.text;
+    accessible-live-region: tone == 0 ? AccessibleLiveness.off : AccessibleLiveness.polite;
+}
+
+// A bold small heading inside a dialog.
+export component Heading inherits Text {
+    font-size: Type.body;
+    font-weight: 700;
+    color: Tokens.ink;
+    wrap: word-wrap;
+    accessible-role: AccessibleRole.text;
+}
+
+// Several lines of text (a Sieve script), with a label above, in the TextField's frame.
+export component TextArea inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in-out property <string> text <=> input.text;
+    callback edited(string);
+
+    spacing: 6px;
+    forward-focus: input;
+
+    Text {
+        text: label;
+        font-size: Type.meta;
+        font-weight: 600;
+        color: Tokens.muted;
+        accessible-role: AccessibleRole.none;
+    }
+    Rectangle {
+        min-height: 160px;
+        vertical-stretch: 1;
+        border-radius: Tokens.radius-control;
+        background: Tokens.surface;
+        border-width: 1px;
+        border-color: input.has-focus ? Tokens.accent : Tokens.control;
+        opacity: enabled ? 1 : 0.55;
+        flick := Flickable {
+            x: 12px;
+            y: 8px;
+            width: parent.width - 24px;
+            height: parent.height - 16px;
+            content-height: max(self.height, input.preferred-height);
+            input := TextInput {
+                width: parent.width;
+                single-line: false;
+                wrap: word-wrap;
+                enabled: root.enabled;
+                font-size: Type.meta;
+                font-family: "monospace";
+                color: Tokens.ink;
+                selection-background-color: Tokens.accent-tint-strong;
+                selection-foreground-color: Tokens.ink;
+                accessible-role: AccessibleRole.text-input;
+                accessible-label: label;
+                edited => { root.edited(self.text); }
+            }
+        }
+        FocusRing {
+            shown: input.has-focus;
+            radius: Tokens.radius-control;
+        }
+    }
+}
