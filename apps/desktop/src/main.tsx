@@ -8,6 +8,7 @@ import { loadBackend } from "./backend/backend";
 import { applyUiFont, loadMailFont } from "./lib/fonts";
 import { keepMenusInView } from "./lib/menuInView";
 import { blockPinchZoom, blocksZoom } from "./lib/noZoom";
+import { refuseForeignDrops } from "./lib/noForeignDrops";
 import { useSettings } from "./state/settings";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { startAccountSync, watchSyncAccountChoice } from "./state/accountSync";
@@ -32,6 +33,8 @@ useSettings.subscribe((state, previous) => {
 if (blocksZoom) blockPinchZoom(document);
 // Menus that would open partly off the screen (mostly on phones) move back in.
 keepMenusInView();
+// Files and links dragged in from outside never replace the app (see lib/noForeignDrops).
+refuseForeignDrops(document);
 
 await loadBackend();
 // The settings that follow the account come from its UwUMail server, see state/accountSync.

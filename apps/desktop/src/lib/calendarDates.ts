@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/calendar/dates.rs
 /**
  * Date math for the calendar, without a date library.
  *

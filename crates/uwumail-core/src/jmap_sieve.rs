@@ -2,7 +2,8 @@
 //! Scripts (RFC 9661, `urn:ietf:params:jmap:sieve`).
 //!
 //! The engine only carries the script. Turning rules into Sieve and back is the page's business
-//! (apps/desktop/src/lib/sieveRules.ts, the same file as in the webmail).
+//! (apps/desktop/src/lib/sieveRules.ts, the same file as in the webmail); [`crate::sieve_rules`] does
+//! the same in Rust.
 
 use serde_json::{Value, json};
 

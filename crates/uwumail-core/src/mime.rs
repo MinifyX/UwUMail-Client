@@ -49,6 +49,9 @@ pub struct ParsedMessage {
     /// The address whose picture stands for this mail from a sending service (see
     /// [`brand_address`]), `None` for the sender's own.
     pub brand_address: Option<String>,
+    /// A UwUMail server wrote it itself (`uwuSystemNotice`): set only by the JMAP sync from what
+    /// the account's server says, never from the message, so the UwUMail icon can't be faked.
+    pub system_notice: bool,
 }
 
 /// Characters of a header value kept in [`ParsedMessage::label_headers`].
@@ -135,6 +138,16 @@ fn brand_address(
     findings.iter().all(|finding| finding.rule == "REPLY_TO_OTHER_SITE").then_some(brand)
 }
 
+/// Whether the message has a text part of its own, not one mail-parser made up from its HTML.
+fn has_text_part(message: &mail_parser::Message<'_>) -> bool {
+    message.text_body_count() > 0
+        && message.text_part(0).is_some_and(|part| {
+            part.content_type().is_none_or(|ct| {
+                ct.ctype().eq_ignore_ascii_case("text") && ct.subtype().is_none_or(|s| !s.eq_ignore_ascii_case("html"))
+            })
+        })
+}
+
 /// Parses a full message or just its header block.
 pub fn parse(raw: &[u8]) -> ParsedMessage {
     let Some(message) = MessageParser::default().parse(raw) else {
@@ -151,7 +164,10 @@ pub fn parse(raw: &[u8]) -> ParsedMessage {
 
     let text = match tnef_text {
         Some(body) => body.text.clone().or_else(|| body.html.as_deref().map(html_to_text)),
-        None => message.body_text(0).map(|t| t.into_owned()).filter(|_| body_present),
+        // mail-parser makes up text from an HTML-only message, gluing the words of neighbouring
+        // blocks together (`<div>Hallo</div><div>Welt</div>` gives "HalloWelt"): only a real
+        // text part counts, HTML goes through html_to_text below.
+        None => message.body_text(0).map(|t| t.into_owned()).filter(|_| body_present && has_text_part(&message)),
     };
     let raw_html = message.body_html(0).map(|h| h.into_owned()).filter(|_| body_present);
     // mail-parser synthesizes HTML from text parts; only keep real HTML.
@@ -172,7 +188,8 @@ pub fn parse(raw: &[u8]) -> ParsedMessage {
         None => (None, false),
     };
 
-    let snippet_source = text.clone().or_else(|| html.as_deref().map(html_to_text)).unwrap_or_default();
+    let text = text.or_else(|| html.as_deref().map(html_to_text).filter(|t| !t.trim().is_empty()));
+    let snippet_source = text.clone().unwrap_or_default();
     // The preview reads Microsoft Safe Links as the links they wrap.
     let snippet_source = uwumail_tnef::safelinks::unwrap_in_text(&snippet_source).into_owned();
 
@@ -225,6 +242,7 @@ pub fn parse(raw: &[u8]) -> ParsedMessage {
             .collect(),
         from_trusted,
         brand_address,
+        system_notice: false,
         calendar: message.parts.iter().any(|part| {
             part.content_type().is_some_and(|ct| {
                 let subtype = ct.subtype().unwrap_or_default();
@@ -397,6 +415,50 @@ fn body_background(html: &str) -> Option<String> {
     (!style.is_empty()).then_some(style)
 }
 
+/// Elements whose start and end break the text into lines.
+const BLOCK_TAGS: &[&str] = &[
+    "address",
+    "article",
+    "aside",
+    "blockquote",
+    "br",
+    "caption",
+    "dd",
+    "details",
+    "dialog",
+    "div",
+    "dl",
+    "dt",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "footer",
+    "form",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "header",
+    "hr",
+    "li",
+    "main",
+    "nav",
+    "ol",
+    "p",
+    "pre",
+    "section",
+    "summary",
+    "table",
+    "tbody",
+    "tfoot",
+    "thead",
+    "title",
+    "tr",
+    "ul",
+];
+
 /// Rough HTML to text conversion for snippets and search.
 pub fn html_to_text(html: &str) -> String {
     let mut out = String::with_capacity(html.len() / 2);
@@ -429,12 +491,15 @@ pub fn html_to_text(html: &str) -> String {
         match ch {
             '<' => {
                 in_tag = true;
-                if rest.starts_with("<br")
-                    || rest.starts_with("<p")
-                    || rest.starts_with("<div")
-                    || rest.starts_with("<tr")
-                {
+                // Blocks (opening or closing) end a line and table cells end a word, or the words
+                // on either side run together: `<p>Hallo</p><p>Welt</p>`, `<td>A</td><td>B</td>`.
+                let name: String =
+                    rest[1..].trim_start_matches('/').chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+                // One line break between blocks; only `<br>`s add up to empty lines.
+                if name == "br" || (BLOCK_TAGS.contains(&name.as_str()) && !out.ends_with('\n')) {
                     out.push('\n');
+                } else if matches!(name.as_str(), "td" | "th") {
+                    out.push(' ');
                 }
             }
             '>' if in_tag => in_tag = false,
@@ -653,6 +718,33 @@ Content-Type: text/html; charset=utf-8\r\n\
         let parsed = parse(raw.as_bytes());
         assert!(parsed.html.is_none());
         assert_eq!(parsed.text.as_deref().map(str::trim), Some("Just text"));
+    }
+
+    #[test]
+    fn snippets_keep_words_of_neighbouring_blocks_apart() {
+        let cases = [
+            ("<p>Hallo</p><p>Welt</p>", "Hallo Welt"),
+            ("<div>Hallo</div>Welt", "Hallo Welt"),
+            ("<h1>Hallo</h1>Welt", "Hallo Welt"),
+            ("<ul><li>Hallo</li><li>Welt</li></ul>", "Hallo Welt"),
+            ("<table><tr><td>Hallo</td><td>Welt</td></tr></table>", "Hallo Welt"),
+            ("Hallo<br>Welt", "Hallo Welt"),
+            ("Hallo<br/>Welt", "Hallo Welt"),
+            ("<blockquote>Hallo</blockquote><span>Welt</span>", "Hallo Welt"),
+            // Inline elements stay inside the word.
+            ("<p>Hal<b>lo</b> <i>Welt</i></p>", "Hallo Welt"),
+            ("<p>Hal<span>lo</span></p><pre>Welt</pre>", "Hallo Welt"),
+        ];
+        for (html, expected) in cases {
+            assert_eq!(snippet(&html_to_text(html)), expected, "{html}");
+        }
+        // Whole messages with only HTML, as sync stores them.
+        for (html, expected) in cases {
+            let raw = format!(
+                "From: a@b.example\r\nSubject: Hi\r\nContent-Type: text/html\r\n\r\n<html><body>{html}</body></html>\r\n"
+            );
+            assert_eq!(parse(raw.as_bytes()).snippet, expected, "{html}");
+        }
     }
 
     #[test]

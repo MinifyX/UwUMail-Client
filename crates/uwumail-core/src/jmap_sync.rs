@@ -27,6 +27,21 @@ const MAX_CHANGES: usize = 500;
 /// UwUMail asking (and collecting) forever; after that the known emails are compared instead.
 const MAX_CHANGE_ROUNDS: usize = 100;
 const LIGHT_PROPERTIES: [&str; 6] = ["id", "blobId", "mailboxIds", "keywords", "size", "receivedAt"];
+
+/// [`LIGHT_PROPERTIES`], on a UwUMail server with whether it wrote the mail itself.
+fn light_properties(client: &Client) -> Vec<&'static str> {
+    let mut properties = LIGHT_PROPERTIES.to_vec();
+    if client.session.system_notices {
+        properties.push("uwuSystemNotice");
+    }
+    properties
+}
+
+/// Whether the account's own UwUMail server says it wrote this mail itself; any other server is
+/// never asked, and its answer would not count.
+fn system_notice(client: &Client, email: &Value) -> bool {
+    client.session.system_notices && email.get("uwuSystemNotice") == Some(&Value::Bool(true))
+}
 /// Server search looks at this many of the newest matches.
 const SEARCH_LIMIT: usize = 200;
 
@@ -137,7 +152,7 @@ async fn initial_listing(client: &Client, store: &Store, account_id: &str) -> Re
                     json!({
                         "accountId": account,
                         "#ids": { "resultOf": "0", "name": "Email/query", "path": "/ids" },
-                        "properties": LIGHT_PROPERTIES,
+                        "properties": light_properties(client),
                     }),
                 ),
             ])
@@ -162,7 +177,7 @@ async fn changes_since(client: &Client, since: &str) -> Result<Listing> {
             json!({
                 "accountId": account,
                 "#ids": { "resultOf": "0", "name": "Email/changes", "path": path },
-                "properties": LIGHT_PROPERTIES,
+                "properties": light_properties(client),
             })
         };
         let responses = client
@@ -204,7 +219,7 @@ async fn existing(client: &Client, remote_ids: Vec<String>) -> Result<(Vec<Value
         let responses = client
             .call(vec![(
                 "Email/get",
-                json!({ "accountId": client.account_id(), "ids": chunk, "properties": LIGHT_PROPERTIES }),
+                json!({ "accountId": client.account_id(), "ids": chunk, "properties": light_properties(client) }),
             )])
             .await?;
         let answer = responses.get(0, "Email/get")?;
@@ -306,7 +321,8 @@ pub async fn sync_emails(
             Err(error) => return Err(error),
         };
         let (Some(id), Some(blob)) = (text(&email, "id"), text(&email, "blobId")) else { continue };
-        let parsed = mime::parse(&raw);
+        let mut parsed = mime::parse(&raw);
+        parsed.system_notice = system_notice(client, &email);
         if let Some(local) = store.insert_jmap_message(
             account_id,
             &folder_id,
@@ -369,6 +385,7 @@ async fn store_previews(
             if let Some(preview) = text(detail, "preview") {
                 parsed.snippet = preview.trim().to_string();
             }
+            parsed.system_notice = system_notice(client, &email);
             if let Some(local) = store.insert_jmap_message(
                 account_id,
                 &folder_id,
@@ -415,7 +432,7 @@ pub async fn search(
                 json!({
                     "accountId": account,
                     "#ids": { "resultOf": "0", "name": "Email/query", "path": "/ids" },
-                    "properties": LIGHT_PROPERTIES,
+                    "properties": light_properties(client),
                 }),
             ),
         ])

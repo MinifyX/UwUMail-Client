@@ -3,7 +3,8 @@
 //! JSON values, shared by the webmail and the apps.
 //!
 //! The engine only carries them. Which keys exist, how they map onto the app's settings and how
-//! both copies are merged is the page's business (apps/desktop/src/lib/settingsSync.ts).
+//! both copies are merged is [`crate::settings_sync`]'s business (ported from
+//! apps/desktop/src/lib/settingsSync.ts).
 
 use serde_json::{Map, Value, json};
 

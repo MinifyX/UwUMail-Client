@@ -118,6 +118,8 @@ interface UiState {
   shortcutsOpen: boolean;
   /** Conversations ticked in the list (Ctrl/Shift+click or x). */
   checkedThreadIds: string[];
+  /** Conversations dropped on a folder: the list leaves them out before the server answered. */
+  hiddenThreadIds: string[];
   /** Where a Shift range starts: the conversation last clicked or opened. */
   selectionAnchor: string | null;
   /** Where a Shift range ends: the row Shift+↑/↓ last reached. */
@@ -155,6 +157,9 @@ interface UiState {
   setPaletteOpen: (open: boolean) => void;
   setShortcutsOpen: (open: boolean) => void;
   setCheckedThreadIds: (ids: string[]) => void;
+  hideThreads: (ids: string[]) => void;
+  /** Shows hidden conversations again: the move failed or was undone, or they left the list. */
+  showThreads: (ids: string[]) => void;
   setSelectionAnchor: (id: string | null, cursor?: string | null) => void;
   /** Shift+↑/↓: grows or shrinks the ticked range from the anchor by one row. */
   extendSelection: (offset: 1 | -1) => void;
@@ -193,6 +198,7 @@ export const useUi = create<UiState>()((set, get) => ({
   paletteOpen: false,
   shortcutsOpen: false,
   checkedThreadIds: [],
+  hiddenThreadIds: [],
   selectionAnchor: null,
   selectionCursor: null,
   moving: null,
@@ -250,6 +256,13 @@ export const useUi = create<UiState>()((set, get) => ({
   setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
   setCheckedThreadIds: (ids) =>
     set(ids.length > 0 ? { checkedThreadIds: ids } : { checkedThreadIds: [], selectionCursor: null }),
+  hideThreads: (ids) => set((state) => ({ hiddenThreadIds: [...new Set([...state.hiddenThreadIds, ...ids])] })),
+  showThreads: (ids) =>
+    set((state) =>
+      state.hiddenThreadIds.some((id) => ids.includes(id))
+        ? { hiddenThreadIds: state.hiddenThreadIds.filter((id) => !ids.includes(id)) }
+        : {},
+    ),
   setSelectionAnchor: (id, cursor = null) => set({ selectionAnchor: id, selectionCursor: cursor }),
   extendSelection: (offset) => {
     const { visibleThreadIds, checkedThreadIds, selectionAnchor, selectionCursor, selectedThreadId } = get();

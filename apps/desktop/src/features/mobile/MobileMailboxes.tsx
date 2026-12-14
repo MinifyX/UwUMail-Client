@@ -1,6 +1,15 @@
-import { Badge, GroupedList, ListRow, ListSection, Screen, type MobilePlatform } from "@uwusuite/design";
+import {
+  Badge,
+  GroupedList,
+  ICONS,
+  ListRow,
+  ListSection,
+  Screen,
+  type MobilePlatform,
+  type RowTone,
+} from "@uwusuite/design";
 import type { ReactNode } from "react";
-import type { MailboxView } from "@/backend/types";
+import type { Folder, FolderRole, MailboxView } from "@/backend/types";
 import { useT } from "@/i18n";
 import { accountLabel } from "@/lib/accountLabel";
 import { resolveRefs } from "@/lib/arrangement";
@@ -18,8 +27,24 @@ import { WorkspaceSwitch } from "../workspaces/WorkspaceSwitch";
 
 const UNIFIED_ROLES = ["inbox", "unread", "flagged", "drafts", "sent"] as const;
 
-function flatten(nodes: FolderNode[]): FolderNode[] {
-  return nodes.flatMap((node) => [node, ...flatten(node.children)]);
+/** System folders get their own colour, so they stand out from the user's folders. */
+const ROLE_TONE: Partial<Record<FolderRole, RowTone>> = {
+  inbox: "pink",
+  sent: "solid",
+  drafts: "warning",
+  archive: "success",
+  trash: "danger",
+  junk: "danger",
+};
+
+const toneOf = (folder: Folder): RowTone => (folder.role && ROLE_TONE[folder.role]) || "neutral";
+
+/** The rows to show: a collapsed folder hides its subfolders, one that holds no mail shows only as a parent. */
+function visible(nodes: FolderNode[], collapsed: string[]): FolderNode[] {
+  return nodes.flatMap((node) => {
+    const children = collapsed.includes(node.folder.id) ? [] : visible(node.children, collapsed);
+    return node.folder.selectable || node.children.length > 0 ? [node, ...children] : children;
+  });
 }
 
 /**
@@ -42,6 +67,8 @@ export function MobileMailboxes({
   const { data: allFolders = [] } = useFolders();
   const order = useSettings((s) => s.accountsOrder);
   const favoriteRefs = useSettings((s) => s.favoriteFolders);
+  const collapsed = useSettings((s) => s.collapsedFolders);
+  const toggleFolder = useSettings((s) => s.toggleFolder);
   const tally = useUnifiedTally();
   const { entries } = useLabelDirectory();
   const { data: labelCounts = [] } = useLabelCounts(entries);
@@ -67,7 +94,7 @@ export function MobileMailboxes({
             <ListRow
               key={role}
               icon={UNIFIED_ICONS[role]}
-              iconTone="pink"
+              iconTone={(role !== "unread" && role !== "flagged" && ROLE_TONE[role]) || "pink"}
               title={t(`nav.${role}`)}
               trailing={role === "inbox" ? count(unreadInboxes) : undefined}
               onClick={() => onOpen({ kind: "unified", role })}
@@ -98,7 +125,7 @@ export function MobileMailboxes({
                 <ListRow
                   key={folder.id}
                   icon={folderIcon(folder)}
-                  iconTone="neutral"
+                  iconTone={toneOf(folder)}
                   title={folderLabel(folder, t)}
                   subtitle={accounts.length > 1 && account ? accountLabel(account) : undefined}
                   trailing={countsUnread(folder) ? count(folder.unread) : undefined}
@@ -111,20 +138,30 @@ export function MobileMailboxes({
 
         {topLevel(accounts, order).map((account) => (
           <ListSection key={account.id} header={accountLabel(account)}>
-            {flatten(buildFolderTree(folders.filter((f) => f.accountId === account.id)))
-              .filter(({ folder }) => folder.selectable)
-              .map(({ folder, depth }) => (
+            {visible(buildFolderTree(folders.filter((f) => f.accountId === account.id)), collapsed).map((node) => {
+              const { folder, depth } = node;
+              const parent = node.children.length > 0;
+              const open = !collapsed.includes(folder.id);
+              // A collapsed folder also shows what's unread inside it.
+              const unread = parent && !open ? node.unreadInside : countsUnread(folder) ? folder.unread : 0;
+              return (
                 <ListRow
                   key={folder.id}
-                  icon={folderIcon(folder)}
-                  iconTone="neutral"
-                  title={
-                    depth > 0 ? `${" ".repeat(Math.min(depth, 3))}${folderLabel(folder, t)}` : folderLabel(folder, t)
+                  icon={folder.selectable ? folderIcon(folder) : ICONS.folderOpen}
+                  iconTone={toneOf(folder)}
+                  title={folderLabel(folder, t)}
+                  depth={depth}
+                  expanded={parent ? open : undefined}
+                  onToggle={parent ? () => toggleFolder(folder.id) : undefined}
+                  trailing={count(unread)}
+                  onClick={
+                    folder.selectable
+                      ? () => onOpen({ kind: "folder", accountId: account.id, folderId: folder.id })
+                      : undefined
                   }
-                  trailing={countsUnread(folder) ? count(folder.unread) : undefined}
-                  onClick={() => onOpen({ kind: "folder", accountId: account.id, folderId: folder.id })}
                 />
-              ))}
+              );
+            })}
           </ListSection>
         ))}
 

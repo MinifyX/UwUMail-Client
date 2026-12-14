@@ -45,8 +45,3 @@ run `pnpm release`. That publishes Windows x64 only; ARM PCs, Macs and Linux PCs
 `UWUMAIL_UPDATE_KEY_DIR`. It waits until the release and the update feed are online and checks them.
 
 Versions with a suffix (`-beta.1`) go to the Beta channel only; plain versions go to everyone.
-
-## For the next release
-
-- de: Konten zeigen nach kurzen Verbindungsabbrüchen (Server-Update, Neustart) nicht mehr minutenlang „offline“.
-- en: Accounts no longer show "offline" for minutes after a short connection drop (server update, restart).

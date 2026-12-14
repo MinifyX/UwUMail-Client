@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/mail_dates/parse.rs
 /**
  * Finds dates, times and ranges in plain text, German and English, and resolves them against the
  * day a mail arrived: "morgen 14 Uhr", "am Freitag, 17.10. um 19:30 Uhr", "Oct 6–9",

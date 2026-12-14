@@ -1,13 +1,12 @@
 import clsx from "clsx";
-import { Badge, Icon, IconButton, ICONS } from "@uwusuite/design";
-import { useState } from "react";
+import { Badge, Icon, IconButton, ICONS, useDropTarget } from "@uwusuite/design";
 import type { MailboxView } from "@/backend/types";
 import { useT } from "@/i18n";
 import type { LabelEntry } from "@/lib/labelFilter";
 import { useAccounts } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
 import { useUi } from "@/state/ui";
-import { droppedThreads, isThreadDrag } from "../mail/threadDrag";
+import type { ThreadDrag } from "../mail/threadDrag";
 import { sameView } from "../mail/view";
 import { useLabelActions } from "./labelActions";
 import { useLabelCounts, useLabelDirectory } from "./useLabels";
@@ -38,10 +37,21 @@ function LabelItem({ entry, unread }: { entry: LabelEntry; unread: number }) {
   const view = useUi((s) => s.view);
   const setView = useUi((s) => s.setView);
   const { setOnThreads } = useLabelActions();
-  const [dropping, setDropping] = useState(false);
   const target = labelView(entry);
   const active = sameView(view, target);
-  const accepts = (event: React.DragEvent) => isThreadDrag(event.dataTransfer);
+  // The label goes on, the mail stays where it is.
+  const drop = useDropTarget<ThreadDrag, HTMLButtonElement>({
+    accepts: () => true,
+    onDrop: (drag) => {
+      useUi.getState().setCheckedThreadIds([]);
+      void setOnThreads(
+        drag.threads.map((thread) => thread.id),
+        entry,
+        true,
+      ).catch(() => {});
+    },
+    dropEffect: "copy",
+  });
 
   return (
     <li>
@@ -50,29 +60,10 @@ function LabelItem({ entry, unread }: { entry: LabelEntry; unread: number }) {
         onClick={() => setView(target)}
         aria-current={active ? "page" : undefined}
         title={entry.label.description || entry.label.name}
-        onDragOver={(event) => {
-          if (!accepts(event)) return;
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "copy";
-          setDropping(true);
-        }}
-        onDragLeave={() => setDropping(false)}
-        onDrop={(event) => {
-          setDropping(false);
-          if (!accepts(event)) return;
-          event.preventDefault();
-          const threadIds = droppedThreads(event.dataTransfer);
-          if (threadIds.length === 0) return;
-          useUi.getState().setCheckedThreadIds([]);
-          void setOnThreads(threadIds, entry, true).catch(() => {});
-        }}
+        {...drop.props}
         className={clsx(
           "flex h-8 w-full items-center gap-3 rounded-xl px-3 text-left text-[13.5px] transition-colors",
-          dropping
-            ? "bg-pink-tint-strong text-pink-ink ring-2 ring-pink"
-            : active
-              ? "bg-pink-tint font-semibold text-pink-ink"
-              : "text-ink/85 hover:bg-pink-tint/50",
+          active ? "bg-pink-tint font-semibold text-pink-ink" : "text-ink/85 hover:bg-pink-tint/50",
         )}
         aria-label={unread > 0 ? t("labels.navUnread", { name: entry.label.name, count: unread }) : undefined}
       >

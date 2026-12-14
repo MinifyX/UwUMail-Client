@@ -29,13 +29,17 @@ export async function moveBack(moved: MovedMessage[]) {
   for (const [folderId, ids] of byFolder) await backend().moveMessages(ids, folderId);
 }
 
-/** Tells that mail moved, with "Undo" in the toast and on "z". `refresh` runs after undoing. */
-export function announceMove(moved: MovedMessage[], message: string, refresh: () => unknown) {
+/**
+ * Tells that mail moved, with "Undo" in the toast and on "z". `refresh` runs after undoing;
+ * `onUndo` right when undo starts (e.g. to show rows the list hid at once).
+ */
+export function announceMove(moved: MovedMessage[], message: string, refresh: () => unknown, onUndo?: () => void) {
   if (moved.length === 0) {
     toast(message, "success");
     return;
   }
   const undo = () => {
+    onUndo?.();
     void moveBack(moved)
       .then(() => toast(translate("toast.moveUndone")))
       .catch((error: unknown) => toast(error instanceof Error ? error.message : String(error), "error"))

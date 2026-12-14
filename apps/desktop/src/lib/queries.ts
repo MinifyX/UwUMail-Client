@@ -450,12 +450,21 @@ export function useMessageActions() {
     }
   };
 
-  /** Moves mail and offers to put it back (also with "z"). */
-  const moveWithUndo = async (move: () => Promise<MovedMessage[]>, success: string, cameo?: CameoName) => {
+  /**
+   * Moves mail and offers to put it back (also with "z"). `restore` runs when the move failed or
+   * is undone, e.g. to show the rows the list hid right away.
+   */
+  const moveWithUndo = async (
+    move: () => Promise<MovedMessage[]>,
+    success: string,
+    cameo?: CameoName,
+    restore?: () => void,
+  ) => {
     try {
-      announceMove(await move(), success, invalidate);
+      announceMove(await move(), success, invalidate, restore);
       if (cameo) playNyu(cameo);
     } catch (error) {
+      restore?.();
       toast(error instanceof Error ? error.message : String(error), "error");
     } finally {
       await invalidate();
@@ -467,8 +476,18 @@ export function useMessageActions() {
     archive: (ids: string[]) => moveWithUndo(() => backend().archive(ids), t("toast.archived"), "archived"),
     /** Into the trash, or out of it for good after asking; see `trashMail`. */
     trash: (messages: Message[], leave?: () => void) => trashMail(client, messages, leave),
-    move: (ids: string[], folder: { id: string; name: string }) =>
-      moveWithUndo(() => backend().moveMessages(ids, folder.id), t("toast.moved", { folder: folder.name })),
+    /** `folder.name` is the path as the sidebar shows it; `count` what the toast counts (default: the messages). */
+    move: (
+      ids: string[],
+      folder: { id: string; name: string },
+      options: { count?: number; restore?: () => void } = {},
+    ) =>
+      moveWithUndo(
+        () => backend().moveMessages(ids, folder.id),
+        t("toast.movedCount", { count: options.count ?? ids.length, folder: folder.name }),
+        undefined,
+        options.restore,
+      ),
     spam: (ids: string[], spam: boolean) =>
       moveWithUndo(() => backend().markSpam(ids, spam), t(spam ? "toast.markedSpam" : "toast.markedNotSpam")),
     refresh: () => run(() => backend().syncNow()),

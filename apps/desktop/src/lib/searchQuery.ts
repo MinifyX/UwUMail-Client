@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/search_query.rs
 /**
  * The search field's operators, as the engine reads them (uwumail-core `search_query`): this copy
  * serves the help in the search field and the demo backend. Keep both in step.

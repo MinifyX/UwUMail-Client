@@ -7,6 +7,7 @@
 //! CalDAV's iCalendar is converted into it with `calcard` (`ical`), Graph's and Google's events by
 //! `graph_cal` and `google_cal`.
 
+pub mod dates;
 pub mod dav;
 pub mod google_cal;
 pub mod graph_cal;
@@ -15,6 +16,7 @@ pub mod invite;
 pub mod itip;
 pub mod jmap_cal;
 pub mod jscal;
+pub mod recurrence;
 pub mod xml;
 
 use std::sync::Arc;

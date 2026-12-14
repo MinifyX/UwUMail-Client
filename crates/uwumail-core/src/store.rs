@@ -239,6 +239,11 @@ WHERE lower(name) = lower(substr(email, instr(email, '@') + 1));
 -- the brand's domain, no phishing finding). Mail from before keeps the sender's own picture.
 ALTER TABLE messages ADD COLUMN brand_address TEXT;
 "#,
+    r#"
+-- The account's UwUMail server wrote the mail itself (`uwuSystemNotice`): the UwUMail icon as its
+-- sender's picture. Set only from the server's word when the mail is stored, never from the mail.
+ALTER TABLE messages ADD COLUMN system_notice INTEGER NOT NULL DEFAULT 0;
+"#,
 ];
 
 /// What this device remembers about one calendar.
@@ -426,6 +431,35 @@ fn restrict_permissions(path: &Path) {
 
 #[cfg(not(unix))]
 fn restrict_permissions(_path: &Path) {}
+
+/// The most rows one page of a list holds; more come with the page's `next_cursor`.
+pub const MAX_PAGE: u32 = 500;
+
+/// Where a list page starts. `next_cursor` hands out `k<last>:<key>`: the sort date and key of
+/// the last row shown, so the next page starts right after it however much mail arrived in
+/// between. A bare number is still read as an offset, as cursors were before.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ListCursor {
+    Offset(u32),
+    After { last: i64, key: String },
+}
+
+impl ListCursor {
+    fn parse(cursor: &str) -> Option<Self> {
+        if let Some(rest) = cursor.strip_prefix('k') {
+            let (last, key) = rest.split_once(':')?;
+            return Some(Self::After { last: last.parse().ok()?, key: key.to_string() });
+        }
+        cursor.parse().ok().map(Self::Offset)
+    }
+
+    fn encode(&self) -> String {
+        match self {
+            Self::Offset(offset) => offset.to_string(),
+            Self::After { last, key } => format!("k{last}:{key}"),
+        }
+    }
+}
 
 impl Store {
     /// Opens (or makes) the database. On Unix its folder is the owner's alone (0700), with the mail,
@@ -1068,9 +1102,9 @@ impl Store {
             "INSERT INTO messages (id, account_id, folder_id, uid, message_id, in_reply_to, refs, thread_id, subject,
                 from_json, to_json, cc_json, reply_to_json, date, seen, flagged, answered, draft, snippet, size,
                 has_body, body_html, body_text, has_remote, attachments_json, remote_id, blob_id, unsubscribe_json, bcc_json,
-                label_headers, calendar, from_trusted, brand_address)
+                label_headers, calendar, from_trusted, brand_address, system_notice)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20,
-                ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33)",
+                ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34)",
             params![
                 id,
                 account_id,
@@ -1105,6 +1139,7 @@ impl Store {
                 parsed.calendar,
                 parsed.from_trusted,
                 parsed.brand_address,
+                parsed.system_notice,
             ],
         )?;
 
@@ -1784,8 +1819,12 @@ impl Store {
         }
         let search = SearchQuery::parse(query.search.as_deref().unwrap_or_default());
         Self::search_clauses(&search, &chrono::Local, only.is_none(), &mut clauses, &mut values);
-        let limit = query.limit.clamp(1, 500);
-        let offset: u32 = query.cursor.as_deref().and_then(|c| c.parse().ok()).unwrap_or(0);
+        let limit = query.limit.clamp(1, MAX_PAGE);
+        let cursor = query.cursor.as_deref().and_then(ListCursor::parse);
+        let offset = match cursor {
+            Some(ListCursor::Offset(offset)) => offset,
+            _ => 0,
+        };
         let group = if query.conversations { "m.thread_id" } else { "m.id" };
         let trash = self.shows_trash(&query.view)?;
 
@@ -1800,21 +1839,37 @@ impl Store {
         } else {
             "MAX(m.date)".to_string()
         };
+        // After a keyset cursor: only rows that sort after the last one the previous page showed,
+        // so mail arriving between two pages neither repeats nor skips a row.
+        let after = match cursor {
+            Some(ListCursor::After { last, key }) => {
+                values.push(Value::Integer(last));
+                let last_at = values.len();
+                values.push(Value::Text(key));
+                format!("HAVING last < ?{last_at} OR (last = ?{last_at} AND {group} < ?{})", values.len())
+            }
+            _ => String::new(),
+        };
         let sql = format!(
-            "SELECT {group}, {last} AS last FROM messages m JOIN folders f ON f.id = m.folder_id
-             WHERE {} GROUP BY {group} ORDER BY last DESC LIMIT {} OFFSET {offset}",
+            "SELECT {group}, COALESCE({last}, 0) AS last FROM messages m JOIN folders f ON f.id = m.folder_id
+             WHERE {} GROUP BY {group} {after} ORDER BY last DESC, {group} DESC LIMIT {} OFFSET {offset}",
             clauses.join(" AND "),
             limit + 1
         );
-        let keys: Vec<String> = {
+        let keys: Vec<(String, i64)> = {
             let conn = self.conn();
             let mut stmt = conn.prepare(&sql)?;
-            let rows = stmt.query_map(params_from_iter(values.iter()), |row| row.get(0))?;
+            let rows = stmt.query_map(params_from_iter(values.iter()), |row| Ok((row.get(0)?, row.get(1)?)))?;
             rows.collect::<rusqlite::Result<_>>()?
         };
         let has_more = keys.len() > limit as usize;
+        let next_cursor = if has_more {
+            keys.get(limit as usize - 1).map(|(key, last)| ListCursor::After { last: *last, key: key.clone() }.encode())
+        } else {
+            None
+        };
         let mut threads = Vec::with_capacity(keys.len().min(limit as usize));
-        for key in keys.into_iter().take(limit as usize) {
+        for (key, _) in keys.into_iter().take(limit as usize) {
             let (id, messages) = if query.conversations {
                 let messages = self.thread_messages(&key, trash)?;
                 (if trash { format!("{TRASHED_THREAD}{key}") } else { key }, messages)
@@ -1826,7 +1881,7 @@ impl Store {
                 threads.push(summary);
             }
         }
-        Ok(ThreadPage { threads, next_cursor: has_more.then(|| (offset + limit).to_string()) })
+        Ok(ThreadPage { threads, next_cursor })
     }
 
     pub fn get_thread(&self, thread_id: &str, conversations: bool) -> Result<ThreadDetail> {
@@ -1850,7 +1905,7 @@ impl Store {
         "m.id, m.thread_id, m.account_id, m.folder_id, m.from_json, m.to_json, m.cc_json,
         m.reply_to_json, m.subject, m.date, m.seen, m.flagged, m.answered, m.draft, m.snippet, m.body_html,
         m.body_text, m.has_remote, m.attachments_json, m.message_id, m.unsubscribe_json, m.bcc_json, m.keywords,
-        m.brand_address";
+        m.brand_address, m.system_notice";
 
     fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         Ok(Message {
@@ -1880,6 +1935,7 @@ impl Store {
             unsubscribe: row.get::<_, Option<String>>(20)?.and_then(|text| serde_json::from_str(&text).ok()),
             keywords: assist::keywords_list(&row.get::<_, String>(22)?),
             picture_address: row.get(23)?,
+            system_notice: row.get(24)?,
         })
     }
 
@@ -2159,8 +2215,12 @@ fn summarize(id: &str, messages: &[Message]) -> Option<ThreadSummary> {
     let last = messages.last()?;
     let mut participants: Vec<Address> = Vec::new();
     let mut picture_addresses = std::collections::HashMap::new();
+    // A sender counts as the server only when every one of its mails here is the server's notice.
+    let mut notices = std::collections::HashMap::new();
     let mut seen = HashSet::new();
     for message in messages {
+        let notice = notices.entry(message.from.email.to_lowercase()).or_insert(true);
+        *notice &= message.system_notice;
         if seen.insert(message.from.email.to_lowercase()) {
             participants.push(message.from.clone());
             if let Some(picture) = &message.picture_address {
@@ -2177,6 +2237,12 @@ fn summarize(id: &str, messages: &[Message]) -> Option<ThreadSummary> {
         subject: messages[0].subject.clone(),
         participants,
         picture_addresses,
+        system_senders: {
+            let mut senders: Vec<String> =
+                notices.into_iter().filter(|(_, notice)| *notice).map(|(sender, _)| sender).collect();
+            senders.sort();
+            senders
+        },
         snippet: last.snippet.clone(),
         last_date: last.date.clone(),
         message_count: messages.len() as u32,
@@ -3157,6 +3223,88 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nPsst\r\n";
         assert_eq!(subjects(Some(vec!["acc".into()]), Some("freitag")), vec!["Spieleabend"]);
         // A workspace without mailboxes shows nothing rather than everything.
         assert!(subjects(Some(Vec::new()), None).is_empty());
+    }
+
+    #[test]
+    fn lists_page_with_a_cursor_that_survives_new_mail() {
+        let (store, _, inbox, _) = store_with_account();
+        let mail = |id: &str, subject: &str, hour: u32| {
+            raw(id, subject, "noah@x.example", None, "Hallo", &format!("Mon, 14 Sep 2026 {hour:02}:00:00 +0000"))
+        };
+        // Two at the same time: the key decides their order, the same on every page.
+        for (uid, (id, subject, hour)) in
+            [("a@x", "A", 9), ("b@x", "B", 10), ("c@x", "C", 11), ("d@x", "D", 11), ("e@x", "E", 12)]
+                .into_iter()
+                .enumerate()
+        {
+            insert(&store, &inbox, uid as u32 + 1, &mail(id, subject, hour)).unwrap();
+        }
+        for conversations in [true, false] {
+            let query = |cursor: Option<String>| ThreadQuery {
+                view: MailboxView::Unified { role: UnifiedRole::Inbox },
+                filter: ListFilter::All,
+                search: None,
+                conversations,
+                account_ids: None,
+                cursor,
+                limit: 2,
+                labels: Vec::new(),
+                include_folder_ids: Vec::new(),
+                show_reports: false,
+            };
+            let mut seen = Vec::new();
+            let mut cursor = None;
+            let mut pages = 0;
+            loop {
+                let page = store.list_threads(&query(cursor)).unwrap();
+                seen.extend(page.threads.into_iter().map(|t| t.subject));
+                pages += 1;
+                match page.next_cursor {
+                    Some(next) => {
+                        assert!(next.starts_with('k'), "{next}");
+                        cursor = Some(next);
+                    }
+                    None => break,
+                }
+            }
+            assert_eq!(pages, 3);
+            assert_eq!(seen.len(), 5);
+            assert_eq!(&seen[..1], ["E"]);
+            assert_eq!(&seen[3..], ["B", "A"]);
+            let mut middle = seen[1..3].to_vec();
+            middle.sort();
+            assert_eq!(middle, ["C", "D"]);
+
+            // A cursor from before: a plain offset.
+            let page = store.list_threads(&query(Some("3".into()))).unwrap();
+            assert_eq!(page.threads.into_iter().map(|t| t.subject).collect::<Vec<_>>(), ["B", "A"]);
+            // A cursor that is neither starts at the top.
+            assert_eq!(store.list_threads(&query(Some("k-oops".into()))).unwrap().threads.len(), 2);
+        }
+
+        // New mail between two pages neither repeats a row nor pushes one off the list.
+        let query = |cursor: Option<String>| ThreadQuery {
+            view: MailboxView::Unified { role: UnifiedRole::Inbox },
+            filter: ListFilter::All,
+            search: None,
+            conversations: false,
+            account_ids: None,
+            cursor,
+            limit: 2,
+            labels: Vec::new(),
+            include_folder_ids: Vec::new(),
+            show_reports: false,
+        };
+        let first = store.list_threads(&query(None)).unwrap();
+        insert(&store, &inbox, 6, &mail("f@x", "F", 13)).unwrap();
+        insert(&store, &inbox, 7, &mail("g@x", "G", 14)).unwrap();
+        let second = store.list_threads(&query(first.next_cursor)).unwrap();
+        let shown: Vec<String> = first.threads.into_iter().chain(second.threads).map(|t| t.subject).collect();
+        assert_eq!(shown.len(), 4);
+        assert!(!shown.contains(&"F".to_string()) && !shown.contains(&"G".to_string()), "{shown:?}");
+        let mut unique = shown.clone();
+        unique.dedup();
+        assert_eq!(unique, shown);
     }
 
     #[test]

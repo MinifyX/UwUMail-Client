@@ -19,6 +19,9 @@ pub const SUBMISSION: &str = "urn:ietf:params:jmap:submission";
 pub const SENDERS: &str = "urn:uwumail:jmap:senders";
 /// A UwUMail server's settings document shared by the webmail and the apps (UwUMail-Server docs/jmap-settings.md).
 pub const SETTINGS: &str = "urn:uwumail:jmap:settings";
+/// What the UwUMail webmail needs on top of JMAP; for the app, whether the server wrote a mail
+/// itself (`uwuSystemNotice`, UwUMail-Server docs/webmail.md). Only a UwUMail server offers it.
+pub const WEBMAIL: &str = "urn:uwumail:jmap:webmail";
 /// Sieve scripts (RFC 9661): mail rules on a UwUMail server.
 pub const SIEVE: &str = "urn:ietf:params:jmap:sieve";
 /// Calendars and events (draft-ietf-jmap-calendars).
@@ -168,6 +171,8 @@ pub struct Session {
     pub vapid_key: Option<String>,
     /// The server reads the text in a mail's pictures (`Email/imageText`, a UwUMail server).
     pub image_text: bool,
+    /// A UwUMail server: it says which mail it wrote itself (`uwuSystemNotice`).
+    pub system_notices: bool,
     /// The server finds sign-in codes in the mail of the login's own account (`VERIFICATION`).
     pub verification: bool,
     /// The server keeps the shipments of the login's own account (`SHIPMENTS` in its
@@ -460,6 +465,7 @@ impl Session {
                 .filter(|key| !key.is_empty())
                 .map(String::from),
             image_text: capabilities.contains_key(IMAGETEXT),
+            system_notices: capabilities.contains_key(WEBMAIL),
             verification: capabilities.contains_key(VERIFICATION),
             shipments,
             shipments_offered,
@@ -861,6 +867,9 @@ impl Client {
         }
         if self.session.mcp.is_some() {
             using.push(MCP);
+        }
+        if self.session.system_notices {
+            using.push(WEBMAIL);
         }
         let body = json!({ "using": using, "methodCalls": method_calls });
         let response = self
