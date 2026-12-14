@@ -122,6 +122,14 @@ fn is_address(text: &str) -> bool {
     crate::autoconfig::split_email(text).is_ok()
 }
 
+/// Whether shared mailboxes can be added under this account: a Microsoft 365 work account, or a
+/// JMAP login whose server shares mailboxes (there "adding" brings back one removed before); never
+/// a shared one.
+pub fn takes_shared_mailboxes(account: &crate::model::Account) -> bool {
+    let kind = account.auth == crate::model::AuthKind::Microsoft || account.protocol == crate::model::Protocol::Jmap;
+    kind && account.parent_id.is_none() && account.shared_search.is_some()
+}
+
 /// An address a shared mailbox can have: a plain `local@domain`, nothing that could end a header
 /// or command line or quote its way into one (it becomes an IMAP user, a sender, a Graph path).
 pub fn is_mailbox_address(text: &str) -> bool {
@@ -232,6 +240,31 @@ pub fn is_personal_address(email: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_top_accounts_with_a_search_take_shared_mailboxes() {
+        use crate::model::{Account, AccountColor, AccountStatus, AuthKind, Protocol, SharedSearch};
+        let account = Account {
+            id: "a".into(),
+            name: "Arbeit".into(),
+            email: "alex@contoso.example".into(),
+            display_name: "Alex".into(),
+            color: AccountColor::Pink,
+            auth: AuthKind::Microsoft,
+            status: AccountStatus::Idle,
+            protocol: Protocol::Imap,
+            protocols: Vec::new(),
+            parent_id: None,
+            shared_search: Some(SharedSearch::Done),
+            server_shared: false,
+            read_only: false,
+        };
+        assert!(takes_shared_mailboxes(&account));
+        assert!(!takes_shared_mailboxes(&Account { shared_search: None, ..account.clone() }));
+        assert!(!takes_shared_mailboxes(&Account { parent_id: Some("x".into()), ..account.clone() }));
+        assert!(!takes_shared_mailboxes(&Account { auth: AuthKind::Password, ..account.clone() }));
+        assert!(takes_shared_mailboxes(&Account { auth: AuthKind::Password, protocol: Protocol::Jmap, ..account }));
+    }
 
     /// Shaped like Exchange Online's answer, prefixes and all.
     const ANSWER: &str = r#"<?xml version="1.0" encoding="utf-8"?>
