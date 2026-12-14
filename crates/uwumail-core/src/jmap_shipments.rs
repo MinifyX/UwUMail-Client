@@ -74,6 +74,7 @@ pub fn parse(value: &Value) -> Option<Shipment> {
     for field in [&mut shipment.title, &mut shipment.merchant] {
         clip(field, shipments::TITLE_MAX_CHARS);
     }
+    crate::jmap_receipts::parse_shipment_receipts(&mut shipment.receipts);
     shipment.events.truncate(MAX_EVENTS);
     shipment.email_ids.truncate(MAX_EVENTS);
     shipment.events.sort_by_key(|event| shipments::seconds(&event.at));

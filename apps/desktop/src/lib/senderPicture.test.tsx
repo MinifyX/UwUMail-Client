@@ -104,7 +104,8 @@ describe("sender pictures", () => {
     await waitFor(() => expect(fake.getSenderPicture).toHaveBeenCalledTimes(2));
     expect(news.result.current).toBeNull();
     expect(fake.getSenderPicture).toHaveBeenCalledWith("news@example.com", { local: true, fresh: false });
-    expect(senderPictureKey("Kai@Example.com", true)).toEqual(["senderPicture", "kai@example.com", "local"]);
+    expect(senderPictureKey("Kai@Example.com", true)).toEqual(["senderPicture", "kai@example.com", "local", ""]);
+    expect(senderPictureKey("kai@example.com", false, "m1")).toEqual(["senderPicture", "kai@example.com", "all", "m1"]);
   });
 
   it("asks nothing for what isn't an address", () => {
