@@ -1,0 +1,236 @@
+// The settings page (phase 4): the choices that follow the account (uwumail_core::settings_sync)
+// and the mailboxes on this device. One column of cards, at most 720 px wide, that scrolls; the
+// same on every form factor. Rust fills `SettingsData` and hears every change (settings.rs).
+
+import { Tokens, Type, Metrics, Switch, Select, MenuEntry, Avatar } from "components/index.slint";
+
+// The settings as the page shows them: an index into each Select's options, a flag per Switch.
+export struct SettingsForm {
+    theme: int,
+    tone: int,
+    language: int,
+    nyu: int,
+    mail-appearance: int,
+    dark-images: bool,
+    sender-pictures: bool,
+    conversations: bool,
+    remote-images: int,
+    link-confirm: bool,
+    detect-events: bool,
+    undo-send: int,
+    attachment-reminder: bool,
+}
+
+export struct AccountRow {
+    name: string,
+    email: string,
+    // How it connects, e.g. "IMAP · imap.example.com".
+    detail: string,
+    initials: string,
+    tint: int,
+}
+
+export global SettingsData {
+    in-out property <SettingsForm> form;
+    in property <[AccountRow]> accounts;
+    // Where the settings are kept, one sentence.
+    in property <string> status;
+    // A Select changed: the setting's key on the server and the chosen option.
+    callback choose(string, int);
+    // A Switch changed: the setting's key on the server and its new state.
+    callback toggle(string, bool);
+}
+
+component Section inherits Rectangle {
+    in property <string> title;
+    background: Tokens.surface;
+    border-radius: Tokens.radius-card;
+    border-width: 1px;
+    border-color: Tokens.hairline;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: title;
+    VerticalLayout {
+        padding: Tokens.space-5;
+        spacing: Tokens.space-4;
+        Text {
+            text: title;
+            font-size: Type.section;
+            font-weight: 700;
+            color: Tokens.ink;
+            accessible-role: AccessibleRole.none;
+        }
+        @children
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    in property <bool> phone;
+
+    background: Tokens.canvas;
+    accessible-role: AccessibleRole.main;
+    accessible-label: "Einstellungen";
+    forward-focus: first;
+
+    flick := Flickable {
+        content-height: column.height;
+        content-width: self.width;
+
+        column := VerticalLayout {
+            // Centred, at most 720 px.
+            x: max(0px, (flick.width - self.width) / 2);
+            y: 0;
+            width: min(flick.width, 720px);
+            height: max(self.preferred-height, flick.height);
+            alignment: start;
+            padding: phone ? 0 : Tokens.space-4;
+            padding-top: Tokens.space-4;
+            padding-bottom: Tokens.space-8;
+            spacing: Tokens.space-4;
+
+            Text {
+                text: "Einstellungen";
+                font-size: Type.title;
+                font-weight: 700;
+                color: Tokens.ink;
+                accessible-role: AccessibleRole.none;
+            }
+            Text {
+                text: SettingsData.status;
+                wrap: word-wrap;
+                font-size: Type.meta;
+                color: Tokens.muted;
+            }
+
+            Section {
+                title: "Darstellung";
+                first := Select {
+                    label: "Design";
+                    options: [{ label: "Wie das System" }, { label: "Hell" }, { label: "Dunkel" }];
+                    current: SettingsData.form.theme;
+                    selected(i) => { SettingsData.choose("theme", i); }
+                }
+                Select {
+                    label: "Tonfall";
+                    options: [{ label: "Verspielt" }, { label: "Sachlich" }];
+                    current: SettingsData.form.tone;
+                    selected(i) => { SettingsData.choose("tone", i); }
+                }
+                Select {
+                    label: "Sprache";
+                    options: [{ label: "Wie das System" }, { label: "Deutsch" }, { label: "English" }];
+                    current: SettingsData.form.language;
+                    selected(i) => { SettingsData.choose("language", i); }
+                }
+                Select {
+                    label: "Nyus Animationen";
+                    options: [{ label: "An" }, { label: "Weniger" }, { label: "Aus" }];
+                    current: SettingsData.form.nyu;
+                    selected(i) => { SettingsData.choose("nyu.animations", i); }
+                }
+            }
+
+            Section {
+                title: "Mails lesen";
+                Switch {
+                    text: "Als Unterhaltungen zeigen";
+                    description: "Antworten stehen beim ersten Mail.";
+                    checked: SettingsData.form.conversations;
+                    toggled(on) => { SettingsData.toggle("conversations", on); }
+                }
+                Select {
+                    label: "Bilder aus dem Internet";
+                    options: [{ label: "Erst fragen" }, { label: "Immer laden" }];
+                    current: SettingsData.form.remote-images;
+                    selected(i) => { SettingsData.choose("remoteImages", i); }
+                }
+                Select {
+                    label: "Mails im dunklen Design";
+                    options: [{ label: "Automatisch" }, { label: "Immer hell" }, { label: "Immer dunkel" }];
+                    current: SettingsData.form.mail-appearance;
+                    selected(i) => { SettingsData.choose("mailAppearance", i); }
+                }
+                Switch {
+                    text: "Bilder im Dunkeln abdunkeln";
+                    checked: SettingsData.form.dark-images;
+                    toggled(on) => { SettingsData.toggle("darkImages", on); }
+                }
+                Switch {
+                    text: "Bilder der Absender zeigen";
+                    checked: SettingsData.form.sender-pictures;
+                    toggled(on) => { SettingsData.toggle("senderPictures", on); }
+                }
+                Switch {
+                    text: "Vor dem Öffnen von Links fragen";
+                    description: "Zeigt, wohin ein Link wirklich führt.";
+                    checked: SettingsData.form.link-confirm;
+                    toggled(on) => { SettingsData.toggle("linkConfirm", on); }
+                }
+                Switch {
+                    text: "Termine in Mails erkennen";
+                    checked: SettingsData.form.detect-events;
+                    toggled(on) => { SettingsData.toggle("mail.detectEvents", on); }
+                }
+            }
+
+            Section {
+                title: "Mails schreiben";
+                Select {
+                    label: "Senden rückgängig machen";
+                    options: [
+                        { label: "Sofort senden" },
+                        { label: "5 Sekunden" },
+                        { label: "10 Sekunden" },
+                        { label: "20 Sekunden" },
+                        { label: "30 Sekunden" },
+                    ];
+                    current: SettingsData.form.undo-send;
+                    selected(i) => { SettingsData.choose("undoSendSeconds", i); }
+                }
+                Switch {
+                    text: "An vergessene Anhänge erinnern";
+                    checked: SettingsData.form.attachment-reminder;
+                    toggled(on) => { SettingsData.toggle("compose.attachmentReminder", on); }
+                }
+            }
+
+            Section {
+                title: "Postfächer";
+                for account in SettingsData.accounts: HorizontalLayout {
+                    spacing: Tokens.space-3;
+                    min-height: Metrics.row;
+                    accessible-role: AccessibleRole.list-item;
+                    accessible-label: account.name + ", " + account.email + ", " + account.detail;
+                    Avatar {
+                        y: (parent.height - self.height) / 2;
+                        initials: account.initials;
+                        tint: account.tint;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text {
+                            text: account.name + " · " + account.email;
+                            overflow: elide;
+                            font-size: Type.body;
+                            font-weight: 600;
+                            color: Tokens.ink;
+                            accessible-role: AccessibleRole.none;
+                        }
+                        Text {
+                            text: account.detail;
+                            overflow: elide;
+                            font-size: Type.meta;
+                            color: Tokens.muted;
+                            accessible-role: AccessibleRole.none;
+                        }
+                    }
+                }
+                if SettingsData.accounts.length == 0: Text {
+                    text: "Noch kein Postfach eingerichtet.";
+                    font-size: Type.body;
+                    color: Tokens.muted;
+                }
+            }
+        }
+    }
+}

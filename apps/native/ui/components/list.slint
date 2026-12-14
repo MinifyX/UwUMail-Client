@@ -165,7 +165,8 @@ export component ListRow inherits Rectangle {
     in property <string> spoken;
     callback clicked();
 
-    property <bool> three-line: detail != "";
+    // With an avatar: two lines (title, subtitle) or three (and the detail).
+    property <bool> three-line: detail != "" || initials != "";
     property <string> name: spoken != "" ? spoken : count > 0 ? "\{title}, \{count} ungelesen" : title;
     property <bool> ios: Platform.os == OperatingSystemType.ios;
 
@@ -196,6 +197,7 @@ export component ListRow inherits Rectangle {
             }
             VerticalLayout {
                 spacing: 2px;
+                alignment: center;
                 HorizontalLayout {
                     spacing: Tokens.space-2;
                     Text {
@@ -231,7 +233,7 @@ export component ListRow inherits Rectangle {
                     color: Tokens.ink;
                     accessible-role: AccessibleRole.none;
                 }
-                Text {
+                if detail != "": Text {
                     text: detail;
                     overflow: elide;
                     font-size: Type.meta;

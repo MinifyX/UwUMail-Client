@@ -8,6 +8,8 @@ import { Icons } from "theme.slint";
 // (danger-ink, announced) or a hint (caption, muted), 6 px apart.
 export component TextField inherits VerticalLayout {
     in property <string> label;
+    // The name screen readers hear when the field shows no label of its own.
+    in property <string> spoken;
     in property <string> placeholder;
     in property <string> hint;
     in property <string> error;
@@ -67,7 +69,7 @@ export component TextField inherits VerticalLayout {
             selection-background-color: Tokens.accent-tint-strong;
             selection-foreground-color: Tokens.ink;
             accessible-role: AccessibleRole.text-input;
-            accessible-label: label;
+            accessible-label: spoken != "" ? spoken : label;
             accessible-placeholder-text: placeholder;
             accessible-description: error != "" ? error : hint;
             accessible-enabled: root.enabled;

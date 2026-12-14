@@ -9,7 +9,9 @@
 //! original is never opened). `UWUMAIL_NYU_DIR` names a folder with Nyu's poses (`schlaeft.webp`,
 //! `brief.webp`; without it there is no Nyu), `UWUMAIL_NATIVE_OPEN=1` opens the first mail
 //! (for measuring), `UWUMAIL_DEMO_DB=<file>` keeps the demo store in that file,
-//! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second and quits. Theme,
+//! `UWUMAIL_SHOT=<file.png>` saves a picture of the window after a second (`UWUMAIL_SHOT_MS`
+//! milliseconds) and quits, `UWUMAIL_SECTION=<0..4>` opens Mail, Kalender, Kontakte, Assistent or
+//! Einstellungen. Theme,
 //! motion and form factor: see `look`.
 //!
 //! Desktop and iOS start through `main.rs`; Android loads the library and calls `android_main`.
@@ -28,10 +30,12 @@ fn android_main(app: slint::android::AndroidApp) {
 }
 
 mod body;
+mod contacts;
 mod demo;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod gallery;
 pub mod look;
+mod settings;
 
 use std::cell::RefCell;
 use std::error::Error;
@@ -91,6 +95,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     show_folder(&ui, &mut state.borrow_mut(), first);
 
     let body = body::Body::new(&ui)?;
+    settings::attach(&ui, settings::Settings::from_env(), &look, &state.borrow().store);
+    contacts::attach(&ui, contacts::Contacts::new(contacts::demo_book()));
 
     ui.on_folder_activated({
         let (ui, state) = (ui.as_weak(), state.clone());
@@ -125,6 +131,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
     });
 
+    if let Some(section) = std::env::var("UWUMAIL_SECTION").ok().and_then(|s| s.parse::<i32>().ok()) {
+        ui.set_section(section.clamp(0, 4));
+    }
     if std::env::var("UWUMAIL_NATIVE_OPEN").is_ok() {
         ui.set_current_thread(0);
         ui.invoke_thread_activated(0);
@@ -139,7 +148,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Some(path) = std::env::var_os("UWUMAIL_SHOT") {
         let weak = ui.as_weak();
-        slint::Timer::single_shot(std::time::Duration::from_millis(1200), move || {
+        let after = std::env::var("UWUMAIL_SHOT_MS").ok().and_then(|ms| ms.parse().ok()).unwrap_or(1200);
+        slint::Timer::single_shot(std::time::Duration::from_millis(after), move || {
             let Some(ui) = weak.upgrade() else { return };
             if let Err(err) = gallery::save_snapshot(ui.window(), Path::new(&path)) {
                 body::log(&format!("no picture: {err}"));
