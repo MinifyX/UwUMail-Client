@@ -1,9 +1,9 @@
 {
-  "version": "0.13.0-beta.13",
-  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.13.0-beta.13/UwUMail-android.apk",
-  "sha256": "0ca654bb8fd573e8528d4abf2d6211e6e7d3431a2773b28f01ef5acf76a1b91e",
+  "version": "0.13.0-beta.14",
+  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.13.0-beta.14/UwUMail-android.apk",
+  "sha256": "3df269bb2e70badb22051b76471ff3218eb3537804b0f9450b09050fcd624e96",
   "notes": {
-    "de": "- Löschen, Archivieren, Verschieben, Spam, Gelesen, Markieren und Labels wirken sofort: Die Mail verschwindet bzw. ändert sich direkt, die Aktion läuft im Hintergrund und wird bei einem Fehler zurückgenommen\n- Nyu hat ihre eigenen Bilder für besondere Momente: Papierkorb, verschickt, Geburtstag, Mail von Freunden, Fotos, nachts und im Dezember mit Weihnachtsmütze\n- Pakete und Belege auf dem Desktop dreispaltig, beim Paket mit seinen Mails\n- UwUDocs: Mails und Anhänge in UwUDocs ablegen (Kontoeinstellungen → UwUDocs)\n- Dunkelmodus: Fotos werden nicht mehr umgefärbt, Zitate in Textmails sehen besser aus\n- Installer: Nyu steht wieder in der Mitte",
-    "en": "- Delete, archive, move, spam, read, flag and labels act at once: the mail disappears or changes right away, the action runs in the background and is undone if it fails\n- Nyu has her own pictures for special moments: trash, sent, birthdays, mail from friends, photos, late at night and a Santa hat in December\n- Parcels and receipts in three columns on desktop, a parcel with its mails\n- UwUDocs: file mails and attachments in UwUDocs (account settings → UwUDocs)\n- Dark mode: photos are no longer recoloured, quotes in plain-text mail look better\n- Installer: Nyu stands in the middle again"
+    "de": "- Neuer Spamfilter in der Seitenleiste: eigene erlaubte und blockierte Absender verwalten, mit Hinweisen der Regelprüfung; Admins sehen auch die Server-Regeln und Einstellungen (mit vollem Login)\n- Tracking-Pixel in Mails werden nicht mehr geladen (Einstellung, Hinweis in der Mail)\n- Dunkelmodus: Bilder, Logos und transparente Ecken werden nicht mehr umgefärbt\n- Zitate in Textmails als Zitatblock, lange eingeklappt\n- AVIF-Bilder laden wieder\n- Avatare von Hochformat-Fotos sind zentriert\n- Belege: PDF-Vorschau in der Beleg-Ansicht",
+    "en": "- New spam filter in the sidebar: manage your own allowed and blocked senders, with hints from the rule check; admins also see the server rules and settings (with a full login)\n- Tracking pixels in mails are no longer loaded (setting, hint in the mail)\n- Dark mode: images, logos and transparent corners are no longer recoloured\n- Quotes in plain-text mail show as quote blocks, long ones folded\n- AVIF pictures load again\n- Avatars of portrait photos are centred\n- Receipts: PDF preview in the receipt view"
   }
 }
