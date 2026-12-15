@@ -11,6 +11,7 @@ use uwumail_core::jmap_news::{NewsAccount, NewsEmail};
 use uwumail_core::jmap_prm::PrmSettings;
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
 use uwumail_core::jmap_receipts::{ReceiptExport, ReceiptFilter, ReceiptPatch};
+use uwumail_core::jmap_uwudocs::{UwuDocsPatch, UwuDocsStatus};
 use uwumail_core::model::{Person, ReportAccount, ReportOverview, SenderGroup};
 use uwumail_core::shipments::{IgnoredSender, Shipment, ShipmentAccount};
 use uwumail_core::{Engine, Error};
@@ -69,6 +70,32 @@ pub async fn update_profile_picture(
     patch: ProfilePatch,
 ) -> CommandResult<()> {
     engine.update_profile_picture(&account_id, &patch).await
+}
+
+/// Whether the mailbox's server is linked with UwUDocs; never the intake token.
+#[tauri::command]
+pub async fn uwudocs_status(engine: State<'_, Engine>, account_id: String) -> CommandResult<UwuDocsStatus> {
+    engine.uwudocs_status(&account_id).await
+}
+
+/// Links with a pairing code, changes the address or automatic receipts, or disconnects.
+#[tauri::command]
+pub async fn set_uwudocs(
+    engine: State<'_, Engine>,
+    account_id: String,
+    patch: UwuDocsPatch,
+) -> CommandResult<UwuDocsStatus> {
+    engine.set_uwudocs(&account_id, &patch).await
+}
+
+/// Files the mail, or one attachment of it, in UwUDocs.
+#[tauri::command]
+pub async fn send_to_uwudocs(
+    engine: State<'_, Engine>,
+    message_id: String,
+    attachment_id: Option<String>,
+) -> CommandResult<()> {
+    engine.send_to_uwudocs(&message_id, attachment_id.as_deref()).await
 }
 
 /// The mailbox's own deleted mail in its server's backups.

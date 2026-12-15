@@ -1893,6 +1893,8 @@ export interface ServerAccountFeatures {
   internalDomains?: string[] | null;
   /** The person may search their own deleted mail in the server's backups. */
   backups?: boolean;
+  /** The server can file the mailbox's mail in UwUDocs once linked with a pairing code. */
+  uwudocs?: boolean;
 }
 
 /** What to look for in the backups: the headers (subject, senders, recipients) and when it came. */
@@ -2489,4 +2491,24 @@ export interface NewsItemFilter {
   isStarred?: boolean;
   text?: string;
   before?: string;
+}
+
+/** The mailbox's link with UwUDocs, kept by its UwUMail server; the token never comes back. */
+export interface UwuDocsStatus {
+  connected: boolean;
+  url: string | null;
+  /** Receipts the server recognises are filed on their own. */
+  autoReceipts: boolean;
+  lastError: string | null;
+  /** ISO 8601, as the server writes it. */
+  lastSentAt: string | null;
+}
+
+export interface UwuDocsPatch {
+  /** The pairing code (`uwudocs1:…`) from UwUDocs. */
+  code?: string;
+  /** Another address for the same UwUDocs, e.g. an internal one. */
+  url?: string;
+  autoReceipts?: boolean;
+  disconnect?: boolean;
 }

@@ -58,6 +58,7 @@ import { AccountContacts } from "./AccountContacts";
 import { AccountReports } from "./AccountReports";
 import { AccountNews } from "./AccountNews";
 import { AccountShipments } from "./AccountShipments";
+import { AccountUwudocs } from "./AccountUwudocs";
 import { BlockedSenders } from "./BlockedSenders";
 import { LinkSettings } from "./LinkSettings";
 import { SettingsSyncRow } from "./SettingsSync";
@@ -604,6 +605,7 @@ function Accounts() {
               <AccountCalendar account={account} />
               <AccountContacts account={account} />
               <AccountShipments account={account} />
+              <AccountUwudocs account={account} />
               <AccountNews account={account} />
               <AccountReports account={account} />
               {(takesSharedMailboxes(account) || shared.length > 0) && (

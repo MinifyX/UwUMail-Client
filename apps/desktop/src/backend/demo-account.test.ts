@@ -37,6 +37,16 @@ describe("DemoBackend: what the UwUMail server keeps for the person", () => {
     expect((await demo.setProfilePicture("acc-private", null)).url).toBeNull();
   });
 
+  it("links with UwUDocs only by a pairing code, and unlinks", async () => {
+    const demo = new DemoBackend();
+    expect((await demo.uwudocsStatus("acc-private")).connected).toBe(false);
+    await expect(demo.setUwudocs("acc-private", { code: "nonsense" })).rejects.toMatchObject({ code: "invalid_input" });
+    const linked = await demo.setUwudocs("acc-private", { code: " uwudocs1:e30 ", autoReceipts: true });
+    expect(linked).toMatchObject({ connected: true, autoReceipts: true });
+    expect((await demo.setUwudocs("acc-private", { disconnect: true })).connected).toBe(false);
+    await expect(demo.uwudocsStatus("acc-studio")).rejects.toMatchObject({ code: "not_supported" });
+  });
+
   it("shares a calendar with people of the server, and leaves one shared with it", async () => {
     const demo = new DemoBackend();
     const people = await demo.calendarPeople("acc-private");
