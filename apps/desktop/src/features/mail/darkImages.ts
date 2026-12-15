@@ -131,6 +131,14 @@ function loaded(image: HTMLImageElement): Promise<boolean> {
   });
 }
 
+/** JPEG or lossy WebP: formats for photos. Graphics with text come as PNG or GIF (or lossless WebP). */
+async function photoFormat(blob: Blob): Promise<boolean> {
+  const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  const ascii = (from: number, to: number) => String.fromCharCode(...head.subarray(from, to));
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return true;
+  return ascii(0, 4) === "RIFF" && ascii(8, 16) === "WEBPVP8 ";
+}
+
 async function decode(src: string, crossOrigin: boolean): Promise<HTMLImageElement | null> {
   const image = new Image();
   if (crossOrigin) image.crossOrigin = "anonymous";
@@ -145,11 +153,19 @@ async function decode(src: string, crossOrigin: boolean): Promise<HTMLImageEleme
 
 /** Something the canvas may read: same-origin sources directly, remote ones via `loadRemote` or CORS. */
 async function readable(image: HTMLImageElement, src: string, loadRemote?: RemoteImageLoader) {
+  if (/^data:image\/(jpeg|jpg|pjpeg);/i.test(src)) return "photo";
+  if (/^blob:/i.test(src)) {
+    const own = await fetch(src)
+      .then((response) => response.blob())
+      .catch(() => null);
+    if (own && (await photoFormat(own).catch(() => false))) return "photo";
+  }
   if (/^(data|blob):/i.test(src)) return { source: image as CanvasImageSource, release: () => {} };
   // Remote pictures come from the app (`uwuimg:`, or `http://uwuimg.localhost` on Windows and Android).
   if (!/^(https?|uwuimg):/i.test(src)) return null;
   const blob = await loadRemote?.(src).catch(() => null);
   if (blob) {
+    if (await photoFormat(blob).catch(() => false)) return "photo";
     const url = URL.createObjectURL(blob);
     const decoded = await decode(url, false);
     if (decoded) return { source: decoded as CanvasImageSource, release: () => URL.revokeObjectURL(url) };
@@ -169,6 +185,8 @@ async function recolorImage(
   const height = image.naturalHeight;
   if (width * height < MIN_PIXELS || width * height > MAX_PIXELS) return { verdict: "unchanged" };
   const input = await readable(image, src, loadRemote);
+  // JPEG and lossy WebP have no see-through parts.
+  if (input === "photo") return { verdict: "solid" };
   if (!input) return null;
   const canvas = document.createElement("canvas");
   canvas.width = width;

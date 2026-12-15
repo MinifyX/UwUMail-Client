@@ -105,3 +105,42 @@ export function textToHtml(text: string): string {
     .map((paragraph) => `<p>${paragraph.replace(/\n/g, "<br>")}</p>`)
     .join("");
 }
+
+/** Quotes with more lines than this fold away in `plainToHtml`. */
+const FOLD_QUOTE_LINES = 3;
+const QUOTED = /^ ?>/;
+
+/**
+ * A plain text mail as HTML: like `textToHtml`, but lines quoted with "> " become (nested)
+ * <blockquote>s, and quotes longer than a few lines fold away behind `fold(lines)` as the summary.
+ * Text without quotes comes out exactly as `textToHtml` makes it.
+ */
+export function plainToHtml(text: string, fold?: (lines: number) => string): string {
+  const render = (lines: string[], top: boolean): string => {
+    let html = "";
+    for (let start = 0; start < lines.length;) {
+      const quoted = QUOTED.test(lines[start]!);
+      let end = start;
+      while (end < lines.length && QUOTED.test(lines[end]!) === quoted) end += 1;
+      const run = lines.slice(start, end);
+      start = end;
+      if (!quoted) {
+        const own = run.join("\n").replace(/^\n+|\n+$/g, "");
+        if (own) html += textToHtml(own);
+        continue;
+      }
+      const inner = run.map((line) => line.replace(/^ ?> ?/, ""));
+      while (inner.length > 0 && !inner[0]!.trim()) inner.shift();
+      while (inner.length > 0 && !inner[inner.length - 1]!.trim()) inner.pop();
+      if (inner.length === 0) continue;
+      const quote = `<blockquote>${render(inner, false)}</blockquote>`;
+      html +=
+        top && fold && inner.length > FOLD_QUOTE_LINES
+          ? `<details><summary>${escapeHtml(fold(inner.length))}</summary>${quote}</details>`
+          : quote;
+    }
+    return html;
+  };
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  return lines.some((line) => QUOTED.test(line)) ? render(lines, true) : textToHtml(text);
+}
