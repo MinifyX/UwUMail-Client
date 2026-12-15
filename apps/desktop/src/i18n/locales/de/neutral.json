@@ -3744,8 +3744,7 @@
       "source": "Quelle",
       "noPdf": "Zu diesem Beleg gibt es kein PDF.",
       "savePdf": "PDF sichern",
-      "linked": "Verknüpft",
-      "pdfSaved": "PDF liegt beim Beleg. Mit „PDF sichern“ öffnest du es."
+      "linked": "Verknüpft"
     }
   }
 }

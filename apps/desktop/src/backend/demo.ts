@@ -1222,6 +1222,11 @@ export class DemoBackend implements Backend {
     return true;
   }
 
+  async receiptDocument(accountId: string, document: ReceiptDocument) {
+    const url = this.receiptsOf(accountId).documentUrl(document);
+    return { url, filename: document.name, mimeType: document.type, size: document.size, dangerous: false };
+  }
+
   async exportReceipts(accountId: string, input: ReceiptExportInput) {
     await wait(500);
     const file = this.receiptsOf(accountId).export(input);

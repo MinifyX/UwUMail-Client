@@ -424,6 +424,17 @@ pub async fn delete_receipt(
     engine.delete_receipt(&account_id, &id).await
 }
 
+/// A receipt's PDF in the attachment cache, for the preview frame (asset protocol, like attachments).
+#[tauri::command]
+pub async fn receipt_document_file(
+    engine: State<'_, Engine>,
+    account_id: String,
+    blob_id: String,
+    name: String,
+) -> CommandResult<uwumail_core::attachments::AttachmentFile> {
+    engine.receipt_document(&account_id, &blob_id, &name).await
+}
+
 /// Saves a receipt's PDF where the person picks (Downloads on Android); false when cancelled.
 #[tauri::command]
 pub async fn save_receipt_document(
