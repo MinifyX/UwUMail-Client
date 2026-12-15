@@ -1,9 +1,9 @@
 {
-  "version": "0.13.0-beta.11",
-  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.13.0-beta.11/UwUMail-android.apk",
-  "sha256": "dc0ffb1dc861bfca3434b75da38efbcb84bc46e5941149ffb692a401589a2416",
+  "version": "0.13.0-beta.12",
+  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.13.0-beta.12/UwUMail-android.apk",
+  "sha256": "83b235bf1706032df3716f46f3869ff92bf0fbdeec59c4755eb9ec630ecefbb6",
   "notes": {
-    "de": "- Neues Aussehen nach UwUSuite Design 2.5: Nyu ist jetzt die gemalte Katze, auch in leeren Ordnern, beim Einrichten und im Installer\n- Akzentfarbe wählbar unter Einstellungen → Darstellung (Pink, Violett, Blau, Türkis, Graphit)\n- Suche zum Zusammenklicken: „+ Filter“ fragt nach Absender, Empfänger, Betreff, Wortlaut oder Datum, jede Bedingung erscheint als Pille zum Entfernen, darunter steht die Suche als Satz\n- Eingabefelder mit Knöpfen (z. B. das Auge im Passwortfeld) sitzen wieder richtig",
-    "en": "- New look after UwUSuite Design 2.5: Nyu is now the painted cat, in empty folders, during setup and in the installer\n- Pick an accent colour under Settings → Appearance (pink, violet, blue, teal, graphite)\n- Search you can click together: \"+ Filter\" asks for sender, recipient, subject, exact words or a date, every condition shows as a pill you can remove, with the search spelled out as a sentence below\n- Buttons inside fields (like the eye in the password field) sit in place again"
+    "de": "- Nyu ist wieder da: In 0.13.0-beta.11 durfte die App ihre eigenen Nyu-Bilder nicht laden",
+    "en": "- Nyu is back: in 0.13.0-beta.11 the app wasn't allowed to load its own Nyu pictures"
   }
 }
