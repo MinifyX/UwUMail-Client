@@ -20,9 +20,15 @@ object Launch {
     /** More files than this in one share are left out. */
     private const val MAX_SHARED_FILES = 100
 
+    /** Chat exports for PRM's import may be this big (plan prm-channels §13). */
+    private const val MAX_CHAT_EXPORT_BYTES = 50L * 1024 * 1024
+
     /** `app.uwumail://oauth?…`, where signing in with Microsoft or Google comes back to. */
     private const val OAUTH_SCHEME = "app.uwumail"
     private const val OAUTH_HOST = "oauth"
+
+    /** The "Chat importieren" share target (an alias of the window, switched on with PRM). */
+    private const val IMPORT_CHAT = "app.uwumail.ImportChat"
 
     fun handle(context: Context, intent: Intent?) {
         intent ?: return
@@ -51,6 +57,27 @@ object Launch {
                 intent.getStringExtra(MainActivity.EXTRA_SOURCE_ID)?.let { payload.put("sourceId", it) }
                 intent.getStringExtra(MainActivity.EXTRA_COLLECTION_ID)?.let { payload.put("collectionId", it) }
                 report(payload)
+            }
+            action == MainActivity.ACTION_PRM_CAPTURE -> {
+                // "Sprachnotiz" or a tap on "Wie war …?"; only UwUMail's own carry the token.
+                if (intent.getStringExtra(MainActivity.EXTRA_TOKEN) != Prefs.launchToken(context)) return
+                val contactId = intent.getStringExtra(MainActivity.EXTRA_CONTACT_ID) ?: return
+                intent.getStringExtra(Prm.EXTRA_MEETING)?.let { meeting ->
+                    val parsed = JSONObject(meeting)
+                    Prm.answered(context, parsed, "voice", null)
+                    Prm.cancelMeeting(context, parsed.getString("key"))
+                }
+                report(JSONObject().put("kind", "prmCapture").put("contactId", contactId))
+            }
+            action == Intent.ACTION_SEND && intent.component?.className == IMPORT_CHAT -> {
+                // "Chat importieren": one export file for the contacts' channels, not a mail.
+                val uri = streams(intent).firstOrNull { sharable(context, it) } ?: return
+                val app = context.applicationContext
+                thread(name = "uwumail-chat-import") {
+                    copy(app, uri, MAX_CHAT_EXPORT_BYTES, MAX_CHAT_EXPORT_BYTES + 1)?.let { file ->
+                        report(JSONObject().put("kind", "prmImport").put("file", file))
+                    }
+                }
             }
             action == Intent.ACTION_VIEW && intent.data?.scheme == OAUTH_SCHEME && intent.data?.host == OAUTH_HOST -> {
                 // Only the address counts, no extras. The engine gives it to the sign-in that is waiting,
@@ -123,7 +150,7 @@ object Launch {
      * Copies a shared file into the cache, where the engine can read it, as long as it fits the
      * `limit` left for this share. A file that doesn't is reported as too big, without its bytes.
      */
-    private fun copy(context: Context, uri: Uri, limit: Long): JSONObject? {
+    private fun copy(context: Context, uri: Uri, limit: Long, tooBig: Long = MAX_SHARED_BYTES + 1): JSONObject? {
         val folder = File(context.cacheDir, "shared/${UUID.randomUUID()}")
         return try {
             val resolver = context.contentResolver
@@ -149,7 +176,7 @@ object Launch {
             // Too big: keep the name for the "left out" hint, not the bytes.
             if (size > limit) {
                 target.writeBytes(ByteArray(0))
-                size = MAX_SHARED_BYTES + 1
+                size = tooBig
             }
             JSONObject()
                 .put("path", target.absolutePath)

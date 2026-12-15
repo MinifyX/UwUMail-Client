@@ -26,6 +26,9 @@ class MainActivity : TauriActivity() {
         const val ACTION_OPEN_MESSAGE = "app.uwumail.OPEN_MESSAGE"
         const val ACTION_OPEN_APPROVAL = "app.uwumail.OPEN_APPROVAL"
         const val ACTION_OPEN_NEWS = "app.uwumail.OPEN_NEWS"
+        const val ACTION_PRM_CAPTURE = "app.uwumail.PRM_CAPTURE"
+        const val EXTRA_CONTACT_ID = "contactId"
+        private const val REQUEST_CALL_LOG = 2
         const val EXTRA_ITEM_ID = "itemId"
         const val EXTRA_SOURCE_ID = "sourceId"
         const val EXTRA_COLLECTION_ID = "collectionId"
@@ -156,6 +159,24 @@ class MainActivity : TauriActivity() {
         if (Build.VERSION.SDK_INT < 33) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
         runOnUiThread { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1) }
+    }
+
+    private var callLogAnswer: CountDownLatch? = null
+
+    /** Asks for the call log (switching it on in PRM's settings). Blocks the calling (background) thread. */
+    fun requestCallLog(): Boolean {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) return true
+        val done = CountDownLatch(1)
+        callLogAnswer = done
+        runOnUiThread { requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG), REQUEST_CALL_LOG) }
+        // Android may never answer (window gone); after a while it counts as "no".
+        done.await(2, java.util.concurrent.TimeUnit.MINUTES)
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_CALL_LOG) callLogAnswer?.countDown()
     }
 
     /** A native yes/no dialog. Blocks the calling (background) thread until it's answered. */

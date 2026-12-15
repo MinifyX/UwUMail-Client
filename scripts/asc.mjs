@@ -3,7 +3,8 @@
 //
 //   node scripts/asc.mjs bundle
 //       Registers the bundle IDs app.uwumail (iPhone, iPad and Mac: one app) and
-//       app.uwumail.notify (its notification service extension) unless they are
+//       app.uwumail.notify (its notification service extension), and app.uwumail.widgets and
+//       app.uwumail.share (PRM's widget and share extensions, iOS only) unless they are
 //       there, with their capabilities: push for the app, App Groups for both
 //       (src/apple_push.rs). Which group (group.app.uwumail) is picked in the
 //       developer portal; the API can't (docs/app-store.md).
@@ -30,10 +31,14 @@ import { join } from "node:path";
 const API = "https://api.appstoreconnect.apple.com";
 const APP = "app.uwumail";
 const BUNDLES = [APP, `${APP}.notify`];
+/** The iPhone's PRM widget and share extensions (scripts/apple-extensions.sh); no Mac build has them. */
+const IOS_BUNDLES = [`${APP}.widgets`, `${APP}.share`];
 /** What each bundle ID needs switched on. A change invalidates its profiles; `profiles` remakes them. */
 const CAPABILITIES = {
   [APP]: ["PUSH_NOTIFICATIONS", "APP_GROUPS"],
   [`${APP}.notify`]: ["APP_GROUPS"],
+  [`${APP}.widgets`]: ["APP_GROUPS"],
+  [`${APP}.share`]: ["APP_GROUPS"],
 };
 const PLATFORMS = {
   ios: { type: "IOS_APP_STORE", name: "iOS", extension: "mobileprovision" },
@@ -136,7 +141,7 @@ async function profiles(platform, certificatePem, folder) {
   console.log(`Certificate: ${certificate.attributes.name} (${certificate.id})`);
 
   mkdirSync(folder, { recursive: true });
-  for (const identifier of BUNDLES) {
+  for (const identifier of platform === "ios" ? [...BUNDLES, ...IOS_BUNDLES] : BUNDLES) {
     const bundle = await ensureBundle(identifier);
 
     const name = `UwUMail ${kind.name} App Store ${identifier}`;
@@ -203,7 +208,7 @@ async function builds(count = "10") {
 }
 
 const [command, ...args] = process.argv.slice(2);
-if (command === "bundle") for (const identifier of BUNDLES) await ensureBundle(identifier);
+if (command === "bundle") for (const identifier of [...BUNDLES, ...IOS_BUNDLES]) await ensureBundle(identifier);
 else if (command === "profiles") await profiles(...args);
 else if (command === "builds") await builds(...args);
 else fail("Usage: node scripts/asc.mjs bundle | profiles <ios|macos> <certificate.pem> <folder> | builds [count]");

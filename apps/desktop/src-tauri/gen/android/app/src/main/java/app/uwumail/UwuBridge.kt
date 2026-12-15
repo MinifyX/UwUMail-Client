@@ -112,6 +112,20 @@ object UwuBridge {
                 window.confirm(args.getString("title"), args.getString("message"), args.getString("ok"), args.getString("cancel"))
                     .toString()
             }
+            "prmSync" -> {
+                Prm.sync(app, args.optJSONObject("snapshot"))
+                null
+            }
+            "prmTake" -> Prm.take(app)
+            "prmCallLogAllowed" -> {
+                val allowed = Prm.callLogAllowed(app) ?: return null
+                if (!allowed && args.optBoolean("request")) {
+                    (activity.get()?.requestCallLog() ?: false).toString()
+                } else {
+                    allowed.toString()
+                }
+            }
+            "prmCallLog" -> Prm.callLog(app, args.getLong("since"))
             else -> throw IllegalArgumentException("Unknown call $method")
         }
     }

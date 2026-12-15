@@ -63,6 +63,21 @@ node -e '
       `${head}${command} > "$SRCROOT/rust-build.log" 2>&1; status=$?; cat "$SRCROOT/rust-build.log"; exit $status`,
   );
   if (patched === before) console.error("::warning::Could not find the Rust build phase in project.yml");
+  // The App Intents of PRM (apple/Prm, apple/PrmApp) in the app itself, so Shortcuts finds them;
+  // Xcode extracts their metadata while it builds the app.
+  const [head, targets] = patched.split("\ntargets:\n");
+  const withIntents = targets?.replace(
+    "      - path: LaunchScreen.storyboard",
+    "      - path: ../../apple/Prm\n      - path: ../../apple/PrmApp\n      - path: LaunchScreen.storyboard",
+  );
+  if (!withIntents || withIntents === targets) {
+    console.error("::error::Could not add the App Intents to project.yml");
+    process.exit(1);
+  }
+  patched = `${head}\ntargets:\n${withIntents}`.replace(
+    "        ENABLE_BITCODE: false",
+    "        ENABLE_BITCODE: false\n        SWIFT_VERSION: \"5.0\"",
+  );
   fs.writeFileSync(file, patched);
 ' "$gen/project.yml"
 (cd "$gen" && xcodegen generate)
@@ -82,6 +97,7 @@ if [ "$what" != iphone ]; then
   test -n "$sim" || { echo "::error::The simulator build produced no app"; exit 1; }
   cp apps/desktop/src-tauri/apple/PrivacyInfo.xcprivacy "$sim/"
   bash scripts/apple-notify-ext.sh simulator "$sim"
+  bash scripts/apple-extensions.sh simulator "$sim"
   rm -rf "$out/simulator"
   mkdir -p "$out/simulator"
   cp -R "$sim" "$out/simulator/"
@@ -104,6 +120,8 @@ echo "iPhone app: $app"
 cp apps/desktop/src-tauri/apple/PrivacyInfo.xcprivacy "$app/"
 # The notification service extension, for pushes through UwUPush Relay (src/apple_push.rs).
 bash scripts/apple-notify-ext.sh iphone "$app"
+# The widget and share extensions of PRM (apple/Extensions).
+bash scripts/apple-extensions.sh iphone "$app"
 rm -rf "$RUNNER_TEMP/Payload"
 mkdir -p "$RUNNER_TEMP/Payload"
 cp -R "$app" "$RUNNER_TEMP/Payload/"
