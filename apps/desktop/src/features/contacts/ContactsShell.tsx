@@ -101,7 +101,7 @@ export function ContactsShell() {
   );
 }
 
-/** With PRM on, the contacts open on the chosen start page (`prm.start`, Heute by default). */
+/** With PRM on, the contacts open on the chosen start page (`prm.start`, Heute by default); PRM-1 servers keep the list. */
 function useStartPage(prmOn: boolean) {
   const accountId = usePrm2Account();
   const { data: values } = usePrmValues(accountId);
@@ -109,7 +109,7 @@ function useStartPage(prmOn: boolean) {
   useEffect(() => {
     if (!prmOn || page !== null || (accountId && !values)) return;
     const selected = useContactsUi.getState().selectedId;
-    useContactsUi.setState({ page: selected || values?.["prm.start"] === "all" ? "all" : "today" });
+    useContactsUi.setState({ page: !accountId || selected || values?.["prm.start"] === "all" ? "all" : "today" });
   }, [prmOn, page, accountId, values]);
 }
 

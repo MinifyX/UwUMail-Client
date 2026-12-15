@@ -551,7 +551,9 @@ mod tests {
         for method in ["PrmChannel/set", "PrmMessage/query", "Prm/capture", "Prm/checkIn"] {
             assert!(page_method_allowed(&PAGE, method), "{method}");
         }
-        for method in ["Email/get", "UserSettings/set", "ContactCard/set", "ContactEntry/set", "Prm/", "PrmChannel/get/x"] {
+        for method in
+            ["Email/get", "UserSettings/set", "ContactCard/set", "ContactEntry/set", "Prm/", "PrmChannel/get/x"]
+        {
             assert!(!page_method_allowed(&PAGE, method), "{method}");
         }
     }
