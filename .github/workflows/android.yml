@@ -60,6 +60,11 @@ jobs:
           key: android
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: pnpm install --frozen-lockfile
+      # Nyu's painted poses (private repo); without the secret the app has no Nyu.
+      - uses: MinifyX/UwUSuite-Design/.github/actions/nyu-assets@v2.5.0
+        with:
+          token: ${{ secrets.NYU_TOKEN }}
+          path: apps/desktop/public/nyu
 
       - name: Version code
         id: version

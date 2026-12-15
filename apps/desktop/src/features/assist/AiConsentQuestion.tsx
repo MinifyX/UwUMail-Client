@@ -42,7 +42,7 @@ export function AiConsentQuestion() {
     <Dialog open={pending !== null} onClose={notNow} width="sm">
       {pending && (
         <div className="flex flex-col gap-3 px-6 pt-2 pb-6">
-          <NyuScene name="search" className="w-36 self-center" />
+          <NyuScene name="search" className="h-24 w-auto self-center" />
           <h2 className="text-center text-[18px] font-extrabold text-balance">
             {t("assist.consent.title", { name: pending.destination.name })}
           </h2>

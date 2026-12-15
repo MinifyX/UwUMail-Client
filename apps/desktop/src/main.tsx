@@ -1,6 +1,7 @@
 import "./styles/app.css";
 import "./i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { loadNyuPoses } from "@uwusuite/design";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
@@ -35,6 +36,10 @@ if (blocksZoom) blockPinchZoom(document);
 keepMenusInView();
 // Files and links dragged in from outside never replace the app (see lib/noForeignDrops).
 refuseForeignDrops(document);
+
+// Nyu's painted poses are copied into /nyu/ by the release build (private Nyu repo); without them
+// there is simply no Nyu. Not awaited: Nyu on screen appears once they have loaded.
+void loadNyuPoses("/nyu/", { app: "brief" });
 
 await loadBackend();
 // The settings that follow the account come from its UwUMail server, see state/accountSync.

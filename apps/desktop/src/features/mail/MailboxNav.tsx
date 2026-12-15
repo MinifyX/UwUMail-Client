@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { LogoSymbol } from "@/components/ui/Logo";
 import {
   Badge,
   Button,
@@ -655,7 +656,12 @@ export function MailboxNav({
   return (
     <nav className={clsx("flex h-full flex-col gap-4 px-3 pt-4 pb-3", className)} style={style}>
       <div className="flex items-center justify-between px-2">
-        <Wordmark product="Mail" shell="mail" className="text-[19px]" hop={hops} />
+        <Wordmark
+          product="Mail"
+          icon={<LogoSymbol className="h-[1.3em] w-auto" />}
+          className="text-[19px]"
+          hop={hops}
+        />
       </div>
 
       {workspaceSwitch && <WorkspaceSwitch onCanvas className="-mt-1" />}

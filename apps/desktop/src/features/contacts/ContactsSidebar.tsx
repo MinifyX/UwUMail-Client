@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { LogoSymbol } from "@/components/ui/Logo";
 import clsx from "clsx";
 import {
   Button,
@@ -60,7 +61,7 @@ export function ContactsSidebar({
       {!inSheet && (
         <>
           <div className="flex items-center justify-between px-2">
-            <Wordmark product="Mail" shell="mail" className="text-[19px]" />
+            <Wordmark product="Mail" icon={<LogoSymbol className="h-[1.3em] w-auto" />} className="text-[19px]" />
           </div>
           <Button
             variant="primary"
@@ -256,7 +257,7 @@ function AddressBookList({ onNavigate }: { onNavigate?: () => void }) {
       <Dialog open={deleting !== null} onClose={() => setDeleting(null)} width="sm">
         {deleting && (
           <div className="flex flex-col items-center gap-3 px-6 pt-2 pb-6 text-center">
-            <NyuScene name="goodbye" className="w-36" />
+            <NyuScene name="goodbye" className="h-24 w-auto" />
             <h2 className="text-[18px] font-extrabold text-balance">
               {t("contacts.deleteBookTitle", { name: deleting.name })}
             </h2>

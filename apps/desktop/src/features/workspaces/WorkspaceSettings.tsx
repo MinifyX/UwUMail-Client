@@ -85,7 +85,7 @@ function WorkspaceSetup({
 
   return (
     <div className="flex flex-col items-center gap-3 px-6 pt-5 pb-6 text-center">
-      <NyuScene name="pick" className="w-40" />
+      <NyuScene name="pick" className="h-28 w-auto" />
       <h2 className="text-[18px] font-extrabold text-balance">
         {t("workspace.setupTitle", { name: nameOf("business") })}
       </h2>

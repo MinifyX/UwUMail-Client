@@ -1,4 +1,5 @@
 import { TitleBar, Wordmark } from "@uwusuite/design";
+import { LogoSymbol } from "@/components/ui/Logo";
 import { useTauriWindow } from "@uwusuite/design/tauri";
 import type { MouseEvent } from "react";
 import { desktopPlatform } from "@/lib/platform";
@@ -29,7 +30,7 @@ function FramelessTitleBar({ platform }: { platform: "windows" | "linux" }) {
         platform={platform}
         controls={controls}
         className="relative"
-        brand={<Wordmark product="Mail" shell="mail" />}
+        brand={<Wordmark product="Mail" icon={<LogoSymbol className="h-[1.3em] w-auto" />} />}
       >
         {/* Centred over the whole bar; the empty space around the field stays a drag region. */}
         {onboarded && section === "mail" && (

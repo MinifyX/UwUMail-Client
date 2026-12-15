@@ -33,10 +33,8 @@ function useNyuContacts(enabled: boolean) {
 }
 
 /**
- * Nyu greets a mail once it has opened: with a party hat on the sender's birthday, hearts for new
- * mail from a contact, a camera for photos, a nightcap late at night, or else it peeks and reads
- * along (see components/nyu/occasions). Once per conversation, when it and the contacts have
- * loaded (at most CONTACTS_WAIT_MS later).
+ * Nyu greets a mail once it has opened: cheering on the sender's birthday, happy about new mail
+ * from a contact, sparkling at photos, asleep late at night, or else it peeks and reads along (see components/nyu/occasions). Once per conversation, when it has finished loading.
  */
 export function useNyuOnOpen(detail: ThreadDetail | undefined): void {
   const level = useNyuLevel();

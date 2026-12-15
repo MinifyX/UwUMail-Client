@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import type { Hat } from "./hats";
 import { currentNyuLevel, type NyuLevel } from "./level";
 
 /**
@@ -18,16 +17,14 @@ export type CameoName =
   | "trashed"
   /** Mail was deleted for good: the lid shuts with a puff. */
   | "deleted"
-  /** A mail from a contact whose birthday is today: party hat and confetti. */
+  /** A mail from a contact whose birthday is today: Nyu cheers. */
   | "birthday"
   /** New mail from someone in the contacts: little hearts. */
   | "friend"
   /** A mail with photos attached: Nyu takes a picture too. */
   | "photos"
-  /** Late at night: Nyu in its nightcap, yawning under the moon. */
+  /** Late at night: Nyu sleeps. */
   | "night";
-
-export type { Hat } from "./hats";
 
 export interface CameoSpec {
   /** How long it stays with full movement, in milliseconds. */
@@ -60,7 +57,6 @@ export const REDUCED_DURATION = 1400;
 export interface Cameo {
   id: number;
   name: CameoName;
-  hat?: Hat;
   /** Still picture, no movement. */
   still: boolean;
   /** Milliseconds it stays. */
@@ -82,7 +78,6 @@ let nextId = 1;
 export interface PlayOptions {
   /** What the cooldown counts under; the name by default. */
   key?: string;
-  hat?: Hat;
   /** For tests: the level and the time instead of the real ones. */
   level?: NyuLevel;
   now?: number;
@@ -109,7 +104,6 @@ export function playNyu(name: CameoName, options: PlayOptions = {}): boolean {
       still,
       duration,
       until: now + duration,
-      ...(options.hat ? { hat: options.hat } : {}),
     },
     played: { ...played, [key]: now },
   });
@@ -118,11 +112,11 @@ export function playNyu(name: CameoName, options: PlayOptions = {}): boolean {
 
 /** Plays the first of several choices that may play now (see occasions.openCameos). */
 export function playFirstNyu(
-  choices: readonly { name: CameoName; key: string; hat?: Hat }[],
-  options: Omit<PlayOptions, "key" | "hat"> = {},
+  choices: readonly { name: CameoName; key: string }[],
+  options: Omit<PlayOptions, "key"> = {},
 ): CameoName | null {
   for (const choice of choices) {
-    if (playNyu(choice.name, { ...options, key: choice.key, ...(choice.hat ? { hat: choice.hat } : {}) })) {
+    if (playNyu(choice.name, { ...options, key: choice.key })) {
       return choice.name;
     }
   }

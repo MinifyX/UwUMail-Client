@@ -232,7 +232,7 @@ function LinkQuestion({ check, onDone }: { check: LinkCheck; onDone: () => void 
 
   return (
     <div className="flex flex-col items-center gap-3 px-6 pt-2 pb-6 text-center">
-      <NyuScene name="search" className="w-36" />
+      <NyuScene name="search" className="h-24 w-auto" />
       <h2 className="text-[18px] font-extrabold text-balance break-keep">
         {check.misleading ? t("link.warningTitle") : mail ? t("link.mailTitle") : t("link.confirmTitle")}
       </h2>

@@ -74,6 +74,11 @@ jobs:
           key: setup-macos-universal
           save-if: false
       - run: pnpm install --frozen-lockfile
+      # Nyu's painted poses (private repo); without the secret the app has no Nyu.
+      - uses: MinifyX/UwUSuite-Design/.github/actions/nyu-assets@v2.5.0
+        with:
+          token: ${{ secrets.NYU_TOKEN }}
+          path: apps/desktop/public/nyu
       # The newest Xcode of the image, at least 27: App Store Connect wants the current SDK (ITMS-90725).
       - name: Xcode
         run: bash scripts/apple-ci.sh xcode

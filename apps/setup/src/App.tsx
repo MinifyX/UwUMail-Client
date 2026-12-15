@@ -1,3 +1,4 @@
+import { nyuSvg } from "@uwusuite/design/nyu-svg";
 import { Button, Icon, ICONS, Toggle, Wordmark } from "@uwusuite/design";
 import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -85,7 +86,18 @@ function Window({
     <div className="setup-sparkles flex h-full flex-col">
       <header data-tauri-drag-region className="flex h-11 shrink-0 items-center gap-1 px-2">
         <span data-tauri-drag-region className="mr-auto pl-3">
-          <Wordmark product="Mail" shell="mail" className="text-body" />
+          <Wordmark
+            product="Mail"
+            className="text-body"
+            icon={
+              <span
+                className="inline-flex h-[1.3em] [&>svg]:h-full [&>svg]:w-auto"
+                aria-hidden
+                // A fixed string from the package's catalogue, no user input.
+                dangerouslySetInnerHTML={{ __html: nyuSvg({ shell: "mail", label: "" }) }}
+              />
+            }
+          />
         </span>
         <button
           type="button"
