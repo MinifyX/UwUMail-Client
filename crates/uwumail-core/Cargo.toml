@@ -41,6 +41,7 @@ url.workspace = true
 uuid.workspace = true
 uwumail-labels.workspace = true
 uwumail-tnef.workspace = true
+uwudocs-core.workspace = true
 
 # Desktop systems check certificates themselves. On Android that needs Java
 # classes loaded before the first connection, so IMAP, SMTP and HTTPS check
