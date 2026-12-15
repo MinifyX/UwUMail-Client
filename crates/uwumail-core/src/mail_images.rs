@@ -115,6 +115,10 @@ pub fn picture_request(query: &str) -> Option<(Option<String>, String)> {
 /// The media type of a picture the reader may show, read from its first bytes; `None` for anything
 /// else (an HTML page, a script), whatever type its server claimed.
 pub fn image_media_type(bytes: &[u8]) -> Option<&'static str> {
+    // UwUMail servers ask CDNs for AVIF first (Shopify, Cloudinary answer with it); the web views show it.
+    if bytes.len() > 12 && &bytes[4..8] == b"ftyp" && matches!(&bytes[8..12], b"avif" | b"avis") {
+        return Some("image/avif");
+    }
     Some(match sniff_image(bytes)? {
         "png" => "image/png",
         "jpg" => "image/jpeg",
@@ -397,6 +401,8 @@ mod tests {
     #[test]
     fn only_pictures_get_a_picture_type() {
         assert_eq!(image_media_type(PNG_2X1), Some("image/png"));
+        assert_eq!(image_media_type(b"\0\0\0\x1cftypavif\0\0\0\0"), Some("image/avif"));
+        assert_eq!(image_media_type(b"\0\0\0\x1cftypmp42\0\0\0\0"), None);
         assert_eq!(image_media_type(b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>"), Some("image/svg+xml"));
         assert_eq!(image_media_type(b"<html><script>alert(1)</script></html>"), None);
         assert_eq!(image_media_type(&[0, 0, 1, 0, 1, 0, 16, 16]), None, "icons are for sender pictures only");
