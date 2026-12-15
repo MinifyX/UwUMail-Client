@@ -49,18 +49,18 @@ describe("playing a cameo", () => {
     expect(current()!.name).toBe("archived");
   });
 
-  it("plays the first choice that may play", () => {
+  it("plays the first choice that may play and keeps the hat", () => {
     playNyu("birthday", { level: "full", key: "birthday:leni", now: T0 });
     finishNyu(current()!.id);
     const played = playFirstNyu(
       [
         { name: "birthday", key: "birthday:leni" },
-        { name: "peek", key: "peek" },
+        { name: "peek", key: "peek", hat: "santa" },
       ],
       { level: "full", now: T0 + 5000 },
     );
     expect(played).toBe("peek");
-    expect(current()).toMatchObject({ name: "peek" });
+    expect(current()).toMatchObject({ name: "peek", hat: "santa" });
     expect(playFirstNyu([{ name: "peek", key: "peek" }], { level: "off", now: T0 + 60_000 })).toBeNull();
   });
 

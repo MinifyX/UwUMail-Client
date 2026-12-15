@@ -4,12 +4,21 @@
  */
 
 import { dayIn, parseDay } from "@/lib/birthdays";
-import type { CameoName } from "./cameo";
+import type { CameoName, Hat } from "./cameo";
 
 /** Late at night: from 23:00 until 04:59, local time. */
 export function isLateNight(now: Date): boolean {
   const hour = now.getHours();
   return hour >= 23 || hour < 5;
+}
+
+/** A seasonal hat for Nyu: a Santa hat in December until Boxing Day, a party hat around New Year. */
+export function seasonalHat(now: Date): Hat | null {
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  if ((month === 12 && day === 31) || (month === 1 && day === 1)) return "party";
+  if (month === 12 && day <= 26) return "santa";
+  return null;
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -70,12 +79,13 @@ export interface OpenedMail {
 export interface CameoChoice {
   name: CameoName;
   key: string;
+  hat?: Hat;
 }
 
 /**
  * The scenes that fit, best first. The caller plays the first one that is not cooling down, so a
  * birthday greets once a day and then the mail gets the next best scene:
- * a contact's birthday → new mail from a contact → photos → late at night → a peek.
+ * a contact's birthday (party hat) → new mail from a contact → photos → late at night → a peek.
  */
 export function openCameos(mail: OpenedMail, contacts: readonly OccasionContact[], now: Date): CameoChoice[] {
   const choices: CameoChoice[] = [];
@@ -88,6 +98,7 @@ export function openCameos(mail: OpenedMail, contacts: readonly OccasionContact[
   if (contact && mail.unread) choices.push({ name: "friend", key: `friend:${sender}` });
   if (photoCount(mail.attachments) > 0) choices.push({ name: "photos", key: "photos" });
   if (isLateNight(now)) choices.push({ name: "night", key: "night" });
-  choices.push({ name: "peek", key: "peek" });
+  const hat = seasonalHat(now);
+  choices.push({ name: "peek", key: "peek", ...(hat ? { hat } : {}) });
   return choices;
 }
