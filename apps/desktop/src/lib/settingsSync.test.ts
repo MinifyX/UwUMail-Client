@@ -18,6 +18,7 @@ const base: SyncedSettings = {
   language: "system",
   conversations: true,
   remoteImages: "ask",
+  blockTrackers: "server",
   mailAppearance: "auto",
   darkImages: true,
   senderPictures: true,
@@ -58,6 +59,8 @@ describe("keys the server takes", () => {
     expect(isSyncable("assist.refineEvents", "on")).toBe(false);
     expect(isSyncable("nyu.animations", "reduced")).toBe(true);
     expect(isSyncable("nyu.animations", "wild")).toBe(false);
+    expect(isSyncable("blockTrackers", "off")).toBe(true);
+    expect(isSyncable("blockTrackers", true)).toBe(false);
     expect(isSyncable("assistRefineEvents", true)).toBe(false);
   });
 
@@ -133,6 +136,7 @@ describe("settings as keys", () => {
       [
         "assist.currency",
         "assist.refineEvents",
+        "blockTrackers",
         "compose.attachmentReminder",
         "conversations",
         "darkImages",

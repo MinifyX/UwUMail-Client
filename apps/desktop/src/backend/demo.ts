@@ -9,6 +9,7 @@ import { movesTo } from "@/lib/shipments";
 import { groupOf, matchesRule } from "@/lib/senderGroups";
 import { unsubscribeFallback, unsubscribeMail } from "@/lib/unsubscribe";
 import type { SaveOutcome } from "@/lib/settingsSyncQueue";
+import type { TrackerPolicy } from "@/features/mail/trackers";
 import { demoAttachmentBlob } from "./demo-attachments";
 import { DemoCalendar } from "./demo-calendar";
 import { DemoContacts } from "./demo-contacts";
@@ -2779,6 +2780,10 @@ export class DemoBackend implements Backend {
     // The demo's stand-in for the app "fetches" the sample mail's pictures; every other address
     // stays as it is and blocked, like one that can't be had.
     return (url: string) => DEMO_REMOTE_PICTURES[url.trim()]?.url ?? url;
+  }
+
+  async trackerPolicy(): Promise<TrackerPolicy | null> {
+    return null;
   }
 
   /** Sizes the way the app finds them out: each after its own moment, a dead host after a short wait. */

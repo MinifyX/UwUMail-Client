@@ -9,7 +9,7 @@ import { visibleText } from "@/lib/links";
 import { displayName, formatFullDate, formatListDate, formatLongDate } from "@/lib/format";
 import type { ImageProxy } from "@/lib/remoteImages";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCompanyDomain, useFolders } from "@/lib/queries";
+import { useCompanyDomain, useFolders, useTrackerPolicy } from "@/lib/queries";
 import { useUi } from "@/state/ui";
 import { useResolvedTheme } from "@/lib/theme";
 import { domainEntry, isDomainEntry, matchingEntries } from "@/lib/trustedSenders";
@@ -27,6 +27,7 @@ import { startNewContact, useContactsUi } from "../contacts/state";
 import { useContactsAvailable, useLoadedContacts } from "../contacts/useContactsData";
 import { openDraftMessage } from "../compose/openDraft";
 import { useInlineImages } from "./useInlineImages";
+import { blocksTrackers, stripTrackers } from "./trackers";
 import { nativeMobile } from "@/backend/mobile";
 import { backend } from "@/backend/backend";
 import { blockSender } from "./selection";
@@ -93,7 +94,7 @@ function AppearanceToggle({ message, appearance, autoDark }: AppearanceTogglePro
 }
 
 /** "Load images" for this mail, or always for the address or its whole company. */
-function RemoteImagesBanner({ email, onLoad }: { email: string; onLoad: () => void }) {
+function RemoteImagesBanner({ email, onLoad, trackers }: { email: string; onLoad: () => void; trackers: number }) {
   const { t } = useT();
   const trustSender = useSettings((s) => s.trustSender);
   const domain = useCompanyDomain(email);
@@ -110,7 +111,10 @@ function RemoteImagesBanner({ email, onLoad }: { email: string; onLoad: () => vo
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-accent-tint/70 px-4 py-2.5 text-[13px] text-accent-ink">
       <Icon icon={ICONS.imagesBlocked} className="shrink-0" />
-      <span className="min-w-[min(100%,14rem)] flex-1">{t("reader.remoteBlocked")}</span>
+      <span className="min-w-[min(100%,14rem)] flex-1">
+        {t("reader.remoteBlocked")}
+        {trackers > 0 && <span className="text-muted"> · {t("reader.trackersBlocked", { count: trackers })}</span>}
+      </span>
       <span className="ml-auto flex items-center gap-2">
         <Button size="sm" variant="secondary" onClick={onLoad}>
           {t("reader.remoteLoad")}
@@ -140,7 +144,15 @@ function RemoteImagesBanner({ email, onLoad }: { email: string; onLoad: () => vo
 }
 
 /** Quiet note in a mail whose images load because the sender is on the list. */
-function TrustedImagesNote({ entries, onUntrust }: { entries: string[]; onUntrust: () => void }) {
+function TrustedImagesNote({
+  entries,
+  onUntrust,
+  trackers,
+}: {
+  entries: string[];
+  onUntrust: () => void;
+  trackers: number;
+}) {
   const { t } = useT();
   const untrustSenders = useSettings((s) => s.untrustSenders);
   // A whole company says more than one of its addresses.
@@ -164,6 +176,7 @@ function TrustedImagesNote({ entries, onUntrust }: { entries: string[]; onUntrus
       >
         {t("reader.remoteUntrust")}
       </button>
+      {trackers > 0 && <span> · {t("reader.trackersBlocked", { count: trackers })}</span>}
     </p>
   );
 }
@@ -208,6 +221,15 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
   const senderChoice = useSettings((s) => s.senderAppearance[message.from.email.toLowerCase()]);
   const darkImages = useSettings((s) => s.darkImages);
   const [loadRemote, setLoadRemote] = useState(false);
+  // Trackers by the mail's own account's server; the choice is the person's (it follows them).
+  const trackerPolicy = useTrackerPolicy(message.accountId);
+  const blockTrackersChoice = useSettings((s) => s.blockTrackers);
+  const blockTrackers = blocksTrackers(trackerPolicy ?? null, blockTrackersChoice);
+  const shown = useMemo(() => {
+    if (!blockTrackers || message.bodyHtml === null) return { message, count: 0 };
+    const { html, count } = stripTrackers(message.bodyHtml, trackerPolicy?.extra ?? []);
+    return { message: count ? { ...message, bodyHtml: html } : message, count };
+  }, [message, blockTrackers, trackerPolicy]);
   const inlineImages = useInlineImages(message);
   const [autoDecision, setAutoDecision] = useState<{ key: string; dark: boolean } | null>(null);
 
@@ -222,7 +244,11 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
   // "load images" click still works.
   const inJunk = folders.find((folder) => folder.id === message.folderId)?.role === "junk";
   const trustedBy = matchingEntries(message.from.email, trustedSenders);
-  const allowRemote = loadRemote || (!inJunk && (remoteSetting === "always" || trustedBy.length > 0));
+  const wantsRemote = loadRemote || (!inJunk && (remoteSetting === "always" || trustedBy.length > 0));
+  // Nothing remote loads before the server's tracker rules are known (enforced, its extra patterns).
+  const allowRemote = wantsRemote && trackerPolicy !== undefined;
+  const banner = message.hasRemoteContent && !wantsRemote;
+  const trustedNote = message.hasRemoteContent && remoteSetting !== "always" && trustedBy.length > 0 && !inJunk;
 
   // A remembered choice for this sender wins; plain text otherwise follows the app.
   const preference = senderChoice ?? (message.bodyHtml !== null ? mailAppearance : "auto");
@@ -345,7 +371,7 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
                 <MessageMenu
                   message={message}
                   accounts={accounts}
-                  onPrint={() => printMessage(message, allowRemote, inlineImages.urls, imageProxy)}
+                  onPrint={() => printMessage(shown.message, allowRemote, inlineImages.urls, imageProxy)}
                 />
               )}
               <time dateTime={message.date} className="text-[12.5px] text-muted">
@@ -362,11 +388,14 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
         {!message.flags.draft && <ReceiptMailCard emailId={message.id} />}
         <MessageAssistCards message={message} inJunk={inJunk} />
 
-        {message.hasRemoteContent && !allowRemote && (
-          <RemoteImagesBanner email={message.from.email} onLoad={() => setLoadRemote(true)} />
+        {banner && (
+          <RemoteImagesBanner email={message.from.email} onLoad={() => setLoadRemote(true)} trackers={shown.count} />
         )}
-        {message.hasRemoteContent && remoteSetting !== "always" && trustedBy.length > 0 && !inJunk && (
-          <TrustedImagesNote entries={trustedBy} onUntrust={() => setLoadRemote(false)} />
+        {trustedNote && (
+          <TrustedImagesNote entries={trustedBy} onUntrust={() => setLoadRemote(false)} trackers={shown.count} />
+        )}
+        {!banner && !trustedNote && shown.count > 0 && (
+          <p className="-mt-1 px-1 text-[12px] text-muted">{t("reader.trackersBlocked", { count: shown.count })}</p>
         )}
 
         {dates.bar}
@@ -374,7 +403,7 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
 
         <div className="selectable">
           <MessageBody
-            message={message}
+            message={shown.message}
             allowRemote={allowRemote}
             appearance={appearance}
             onAutoDecision={(dark) => setAutoDecision({ key: decisionKey, dark })}

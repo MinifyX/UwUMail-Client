@@ -130,6 +130,7 @@ import type {
 } from "./types";
 import type { DomainSignatureChange } from "@/lib/domainSignatures";
 import type { ImageProxy } from "@/lib/remoteImages";
+import type { TrackerPolicy } from "@/features/mail/trackers";
 import type { SaveOutcome } from "@/lib/settingsSyncQueue";
 
 export type BackendErrorCode =
@@ -621,6 +622,11 @@ export interface Backend {
    * nothing to ask; the pictures then load as they come.
    */
   imageSizes(accountId: string): ImageSizeProbe | null;
+  /**
+   * What the account's UwUMail server says about tracking pixels (its default, whether the admin
+   * enforces it, the admin's own patterns). Null for every other account: the built-in list then.
+   */
+  trackerPolicy(accountId: string): Promise<TrackerPolicy | null>;
   /** The proxy remote pictures, sender pictures and one-click unsubscribes take; empty for none. */
   setPrivacyProxy(proxy: string): Promise<void>;
   /**

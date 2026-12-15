@@ -66,6 +66,11 @@ describe("protections from the server", () => {
     const relaxed = { ...here, linkConfirm: false, remoteImages: "always" as const };
     expect(holdBackWeakening({ linkConfirm: false, remoteImages: "always" }, relaxed).kept).toEqual({});
   });
+
+  it("never switches the tracker blocker off from the server", () => {
+    expect(holdBackWeakening({ blockTrackers: "off" }, here).kept).toEqual({ blockTrackers: "server" });
+    expect(holdBackWeakening({ blockTrackers: "on" }, here).take).toEqual({ blockTrackers: "on" });
+  });
 });
 
 describe("the settings sync's bookkeeping on this device", () => {
