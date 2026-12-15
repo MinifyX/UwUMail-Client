@@ -3687,6 +3687,39 @@
     "markBusiness": "Als geschäftlich markieren",
     "unmarkBusiness": "Nicht mehr geschäftlich",
     "forget": "Händler nicht mehr merken",
-    "toParcels": "Zurück zu den Paketen"
+    "toParcels": "Zurück zu den Paketen",
+    "desk": {
+      "view": "Ansicht",
+      "views": {
+        "all": "Alle Belege",
+        "business": "Geschäftlich",
+        "noPdf": "Ohne PDF"
+      },
+      "kind": "Art",
+      "kinds": {
+        "payment": "Zahlung",
+        "invoice": "Rechnung",
+        "refund": "Erstattung"
+      },
+      "span": "Zeitraum",
+      "count_one": "{{count}} Beleg",
+      "count_other": "{{count}} Belege",
+      "forTax": "für die Steuer",
+      "yearSpend": "Ausgaben {{year}}",
+      "average": "im Schnitt {{amount}} pro Monat",
+      "choose": "Wähl links einen Beleg aus.",
+      "unknownPayee": "Unbekannter Empfänger",
+      "date": "Datum",
+      "method": "Zahlungsart",
+      "number": "Nr. {{ref}}",
+      "order": "Bestellung",
+      "transaction": "Transaktion",
+      "tags": "Tags",
+      "source": "Quelle",
+      "noPdf": "Zu diesem Beleg gibt es kein PDF.",
+      "savePdf": "PDF sichern",
+      "linked": "Verknüpft",
+      "pdfSaved": "PDF liegt beim Beleg. Mit „PDF sichern“ öffnest du es."
+    }
   }
 }
