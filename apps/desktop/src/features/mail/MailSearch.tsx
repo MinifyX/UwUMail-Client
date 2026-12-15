@@ -1,11 +1,9 @@
 import clsx from "clsx";
 import { Icon, IconButton, ICONS } from "@uwusuite/design";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/i18n";
-import { withSearchTerm } from "@/lib/searchQuery";
 import { modKey } from "@/lib/platform";
 import { useUi } from "@/state/ui";
-import { SearchHelp } from "./SearchHelp";
 
 export const SEARCH_INPUT_ID = "uwu-search";
 
@@ -18,8 +16,18 @@ export function MailSearch({ compact = false, className }: { compact?: boolean; 
   const search = useUi((s) => s.search);
   const setSearch = useUi((s) => s.setSearch);
   const [draft, setDraft] = useState(search);
+  // What the field last handed over; anything else came from outside (the filter pills).
+  const sent = useRef(search);
   useEffect(() => {
-    const timer = setTimeout(() => setSearch(draft), 180);
+    if (search === sent.current) return;
+    sent.current = search;
+    setDraft(search);
+  }, [search]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      sent.current = draft;
+      setSearch(draft);
+    }, 180);
     return () => clearTimeout(timer);
   }, [draft, setSearch]);
 
@@ -58,14 +66,6 @@ export function MailSearch({ compact = false, className }: { compact?: boolean; 
           <kbd className="pointer-events-none mr-1 rounded-md border border-hairline px-1.5 font-sans text-[10.5px] font-semibold text-muted">
             {modKey} K
           </kbd>
-        )}
-        {!compact && (
-          <SearchHelp
-            onInsert={(term) => {
-              setDraft(withSearchTerm(draft, term));
-              document.getElementById(SEARCH_INPUT_ID)?.focus();
-            }}
-          />
         )}
         {draft && (
           <IconButton icon={ICONS.close} size="sm" label={t("list.clearSearch")} onClick={() => setDraft("")} />

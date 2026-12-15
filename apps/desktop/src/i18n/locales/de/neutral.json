@@ -2507,31 +2507,68 @@
     "include": "Unter „Alle Postfächer“ zeigen",
     "leaveOut": "Aus „Alle Postfächer“ ausblenden"
   },
-  "searchHelp": {
-    "open": "Suchtipps",
-    "title": "Suche verfeinern",
-    "hint": "Alles andere wird als Text gesucht.",
-    "example": {
-      "from": "from:leni@example.com",
-      "to": "to:noah",
-      "subject": "subject:Rechnung",
-      "phrase": "\"genau diese Worte\"",
-      "hasAttachment": "has:attachment",
-      "unread": "is:unread",
-      "flagged": "is:flagged",
-      "after": "after:2026-10-01",
-      "before": "before:2026-10-31"
+  "searchFilters": {
+    "title": "Filter der Suche",
+    "add": "Filter",
+    "remove": "Filter entfernen: {{filter}}",
+    "apply": "Hinzufügen",
+    "menu": {
+      "from": "Von …",
+      "to": "An …",
+      "subject": "Betreff …",
+      "word": "Genauer Wortlaut …",
+      "after": "Ab Datum …",
+      "before": "Vor Datum …"
     },
-    "desc": {
-      "from": "Von einem Namen oder einer Adresse",
-      "to": "An einen Namen oder eine Adresse (An oder Cc)",
-      "subject": "Wörter im Betreff",
-      "phrase": "Diese Wörter in dieser Reihenfolge",
-      "hasAttachment": "Mit Anhängen",
-      "unread": "Noch nicht gelesen",
+    "part": {
+      "unread": "Ungelesen",
       "flagged": "Markiert",
-      "after": "Ab diesem Tag",
-      "before": "Vor diesem Tag"
+      "hasAttachment": "Mit Anhang",
+      "from": "Von: {{value}}",
+      "to": "An: {{value}}",
+      "subject": "Betreff: {{value}}",
+      "word": "„{{value}}“",
+      "after": "Ab {{value}}",
+      "before": "Vor {{value}}"
+    },
+    "ask": {
+      "from": "Von wem?",
+      "to": "An wen?",
+      "subject": "Was steht im Betreff?",
+      "word": "Welcher Wortlaut?",
+      "after": "Ab welchem Tag?",
+      "before": "Vor welchem Tag?"
+    },
+    "placeholder": {
+      "from": "Name oder Adresse",
+      "to": "Name oder Adresse (An oder Cc)",
+      "subject": "Wörter aus dem Betreff",
+      "word": "Genau diese Wörter",
+      "after": "",
+      "before": ""
+    },
+    "quick": {
+      "today": "Heute",
+      "week": "Letzte 7 Tage",
+      "month": "Letzte 30 Tage",
+      "year": "Dieses Jahr",
+      "olderWeek": "Älter als eine Woche",
+      "olderMonth": "Älter als ein Monat",
+      "olderYear": "Älter als ein Jahr"
+    },
+    "sentence": {
+      "mails": "Mails",
+      "unread": "ungelesene",
+      "flagged": "markierte",
+      "from": "von {{value}}",
+      "to": "an {{value}}",
+      "attachment": "mit Anhang",
+      "subject": "mit {{value}} im Betreff",
+      "word": "mit {{value}}",
+      "after": "ab dem {{value}}",
+      "before": "vor dem {{value}}",
+      "quote": "„{{value}}“",
+      "and": " und "
     }
   },
   "templates": {

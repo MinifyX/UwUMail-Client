@@ -46,6 +46,7 @@ import { assigneeKeyword, DONE_KEYWORD, isDone } from "@/lib/assignment";
 import type { AssignFilter } from "@/state/ui";
 import { VerificationCodeBar } from "../verification/VerificationCodeBar";
 import { MailSearch, SEARCH_INPUT_ID } from "./MailSearch";
+import { SearchChips, SearchFilterButton } from "./SearchFilters";
 import { useSelectionActions } from "./selection";
 import { useSnoozedRows } from "./snooze";
 import { ThreadRow } from "./ThreadRow";
@@ -394,6 +395,7 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
         {variant === "simple" && <WorkspaceSwitch />}
 
         {!searchInTitleBar && <MailSearch />}
+        <SearchChips />
 
         {checked.length > 0 ? (
           <div
@@ -450,6 +452,8 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
           </div>
         ) : (
           <div className="uwu-scroller -mx-1 gap-2 px-1 pb-1" role="toolbar" aria-label={t("list.search")}>
+            <SearchFilterButton senders={threads.flatMap((thread) => thread.participants)} />
+            <span className="mx-0.5 h-5 w-px shrink-0 self-center bg-line" aria-hidden />
             {/* A shared mailbox's own filters come first: who has what is what its team looks for. */}
             {marked &&
               ASSIGN_FILTERS.map((item) => (

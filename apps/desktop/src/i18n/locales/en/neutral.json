@@ -2507,31 +2507,68 @@
     "include": "Show under All mailboxes",
     "leaveOut": "Leave out of All mailboxes"
   },
-  "searchHelp": {
-    "open": "Search tips",
-    "title": "Search with operators",
-    "hint": "Everything else is searched as text.",
-    "example": {
-      "from": "from:leni@example.com",
-      "to": "to:noah",
-      "subject": "subject:invoice",
-      "phrase": "\"exact words\"",
-      "hasAttachment": "has:attachment",
-      "unread": "is:unread",
-      "flagged": "is:flagged",
-      "after": "after:2026-10-01",
-      "before": "before:2026-10-31"
+  "searchFilters": {
+    "title": "Search filters",
+    "add": "Filter",
+    "remove": "Remove filter: {{filter}}",
+    "apply": "Add",
+    "menu": {
+      "from": "From …",
+      "to": "To …",
+      "subject": "Subject …",
+      "word": "Exact words …",
+      "after": "After date …",
+      "before": "Before date …"
     },
-    "desc": {
-      "from": "Sent by a name or address",
-      "to": "Sent to a name or address (To or Cc)",
-      "subject": "Words in the subject",
-      "phrase": "These words, in this order",
-      "hasAttachment": "With attachments",
-      "unread": "Not read yet",
+    "part": {
+      "unread": "Unread",
       "flagged": "Flagged",
-      "after": "From this day on",
-      "before": "Before this day"
+      "hasAttachment": "Has attachment",
+      "from": "From: {{value}}",
+      "to": "To: {{value}}",
+      "subject": "Subject: {{value}}",
+      "word": "“{{value}}”",
+      "after": "From {{value}}",
+      "before": "Before {{value}}"
+    },
+    "ask": {
+      "from": "From whom?",
+      "to": "To whom?",
+      "subject": "What's in the subject?",
+      "word": "Which exact words?",
+      "after": "From which day on?",
+      "before": "Before which day?"
+    },
+    "placeholder": {
+      "from": "Name or address",
+      "to": "Name or address (To or Cc)",
+      "subject": "Words from the subject",
+      "word": "These exact words",
+      "after": "",
+      "before": ""
+    },
+    "quick": {
+      "today": "Today",
+      "week": "Last 7 days",
+      "month": "Last 30 days",
+      "year": "This year",
+      "olderWeek": "Older than a week",
+      "olderMonth": "Older than a month",
+      "olderYear": "Older than a year"
+    },
+    "sentence": {
+      "mails": "mail",
+      "unread": "unread",
+      "flagged": "flagged",
+      "from": "from {{value}}",
+      "to": "to {{value}}",
+      "attachment": "with attachments",
+      "subject": "with {{value}} in the subject",
+      "word": "containing {{value}}",
+      "after": "from {{value}} on",
+      "before": "before {{value}}",
+      "quote": "“{{value}}”",
+      "and": " and "
     }
   },
   "templates": {

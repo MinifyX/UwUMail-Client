@@ -175,3 +175,85 @@ export function withSearchTerm(search: string, term: string): string {
   const trimmed = search.replace(/\s+$/, "");
   return trimmed ? `${trimmed} ${term}` : term;
 }
+
+/** One piece of a search as the pills under the field show it (uwumail-core `SearchPart`). */
+export type SearchPart =
+  | { kind: "unread" | "flagged" | "hasAttachment" }
+  | { kind: "from" | "to" | "subject" | "word"; value: string }
+  | { kind: "after" | "before"; day: string };
+
+/** Every piece, in the order the pills show them. */
+export function searchParts(query: SearchQuery): SearchPart[] {
+  return [
+    ...(query.unread ? [{ kind: "unread" } as const] : []),
+    ...(query.flagged ? [{ kind: "flagged" } as const] : []),
+    ...(query.hasAttachment ? [{ kind: "hasAttachment" } as const] : []),
+    ...query.from.map((value) => ({ kind: "from", value }) as const),
+    ...query.to.map((value) => ({ kind: "to", value }) as const),
+    ...query.subject.map((value) => ({ kind: "subject", value }) as const),
+    ...(query.after ? [{ kind: "after", day: query.after } as const] : []),
+    ...(query.before ? [{ kind: "before", day: query.before } as const] : []),
+    ...query.words.map((value) => ({ kind: "word", value }) as const),
+  ];
+}
+
+/** `"value"` when it has to be quoted to come back as one term; a value can't hold a quote. */
+const quoteIf = (value: string, needed: boolean) => (needed ? `"${value.replace(/"/g, " ")}"` : value);
+
+/** The text the parser reads back as this part. */
+export function partTerm(part: SearchPart): string {
+  const value = (v: string) => quoteIf(v, /\s|"/.test(v));
+  switch (part.kind) {
+    case "unread":
+      return "is:unread";
+    case "flagged":
+      return "is:flagged";
+    case "hasAttachment":
+      return "has:attachment";
+    case "from":
+    case "to":
+    case "subject":
+      return `${part.kind}:${value(part.value)}`;
+    case "after":
+    case "before":
+      return `${part.kind}:${part.day}`;
+    case "word":
+      // A known operator in front would read as that operator (`label:` and the like stay as typed).
+      return quoteIf(
+        part.value,
+        /\s/.test(part.value) || OPERATOR_FRONT.test(part.value) || part.value.startsWith('"'),
+      );
+  }
+}
+
+const OPERATOR_FRONT = /^(from|to|subject|has|is|before|after):/i;
+
+const samePart = (a: SearchPart, b: SearchPart) => partTerm(a) === partTerm(b);
+
+/** The search as text again, the way the field shows it. */
+export function searchText(query: SearchQuery): string {
+  return searchParts(query).map(partTerm).join(" ");
+}
+
+/** The search without its `index`th part. */
+export function withoutPart(search: string, index: number): string {
+  return searchText(
+    parseSearch(
+      searchParts(parseSearch(search))
+        .filter((_, i) => i !== index)
+        .map(partTerm)
+        .join(" "),
+    ),
+  );
+}
+
+/** The search with `part` added (a second date replaces the first), written out again. */
+export function withPart(search: string, part: SearchPart): string {
+  return searchText(parseSearch(withSearchTerm(search, partTerm(part))));
+}
+
+/** The search with `part` taken out when it is there, else added. */
+export function togglePart(search: string, part: SearchPart): string {
+  const index = searchParts(parseSearch(search)).findIndex((p) => samePart(p, part));
+  return index >= 0 ? withoutPart(search, index) : withPart(search, part);
+}
