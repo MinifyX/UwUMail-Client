@@ -25,6 +25,7 @@ import { demoRulesScript, demoValidateSieve } from "./demo-rules";
 import { DemoNews, demoNewsPicture } from "./demo-news";
 import { DemoSpam } from "./demo-spam";
 import { DEMO_GRACE_DAYS, DemoReceipts } from "./demo-receipts";
+import { DemoUwudocs } from "./demo-uwudocs";
 import { demoShipments } from "./demo-shipments";
 import { demoReportOverview, isReportMail } from "./demo-reports";
 import type {
@@ -39,6 +40,7 @@ import type {
   MaskedAddressPatch,
   ProfilePicture,
   ProfilePicturePatch,
+  UwuDocsDocument,
   UwuDocsPatch,
   UwuDocsStatus,
   ServerAccountFeatures,
@@ -1064,14 +1066,22 @@ export class DemoBackend implements Backend {
   private masked = new DemoMasked(lang(), () => {});
   /** The demo's own profile picture, kept in memory; it starts without one. */
   private profile: ProfilePicture = { url: null, visibility: "server", sendFace: false, updated: null };
-  /** The demo's link with UwUDocs, in memory; it starts without one. */
+  /** The demo's link with UwUDocs, in memory; it starts linked, this device not logged in there. */
   private uwudocs: UwuDocsStatus = {
-    connected: false,
-    url: null,
-    autoReceipts: false,
+    connected: true,
+    url: "https://docs.example.com",
+    autoReceipts: true,
     lastError: null,
     lastSentAt: null,
   };
+  private uwudocsDocs = new DemoUwudocs(lang());
+
+  private docsOf(accountId: string) {
+    this.serverOnly(accountId);
+    if (!this.uwudocs.connected)
+      throw new BackendError("not_supported", "Dieses Postfach ist nicht mit UwUDocs verbunden.");
+    return this.uwudocsDocs;
+  }
 
   private serverOnly(accountId: string) {
     if (accountId !== this.serverAccount || !this.accounts.some((account) => account.id === accountId)) {
@@ -1651,14 +1661,59 @@ export class DemoBackend implements Backend {
     return { ...this.uwudocs };
   }
 
-  async sendToUwudocs(messageId: string): Promise<void> {
+  async sendToUwudocs(
+    messageId: string,
+    attachmentId?: string,
+    options: { blobId?: string; again?: boolean } = {},
+  ): Promise<void> {
     await wait(400);
     const message = this.messages.find((m) => m.id === messageId);
     if (!message) throw new BackendError("not_found", "This message no longer exists.");
     this.serverOnly(message.accountId);
     if (!this.uwudocs.connected)
       throw new BackendError("invalid_input", "Dieses Postfach ist nicht mit UwUDocs verbunden.");
+    this.uwudocsDocs.send(
+      { emailId: messageId, blobId: options.blobId ?? attachmentId ?? null },
+      options.again ?? false,
+    );
     this.uwudocs.lastSentAt = new Date().toISOString();
+  }
+
+  async uwudocsLibraries() {
+    await wait(150);
+    if (!this.accounts.some((a) => a.id === this.serverAccount) || !this.uwudocs.connected) return [];
+    return [this.uwudocsDocs.library(this.serverAccount, this.uwudocs.url ?? "")];
+  }
+
+  async uwudocsLogin(accountId: string, name: string, password: string) {
+    await wait(300);
+    this.docsOf(accountId).login(name, password);
+  }
+
+  async uwudocsLogout(accountId: string) {
+    await wait(100);
+    this.docsOf(accountId).logout();
+  }
+
+  async uwudocsDocument(accountId: string, document: UwuDocsDocument) {
+    const url = this.docsOf(accountId).fileUrl(document.id);
+    return { url, filename: document.filename, mimeType: "application/pdf", size: 48211, dangerous: false };
+  }
+
+  async saveUwudocsDocument(accountId: string, document: UwuDocsDocument) {
+    await wait(60);
+    downloadLink(this.docsOf(accountId).fileUrl(document.id), document.filename);
+    return true;
+  }
+
+  async deleteUwudocsDocument(accountId: string, id: string) {
+    await wait(150);
+    this.docsOf(accountId).delete(id);
+  }
+
+  async setUwudocsArea(accountId: string, id: string, areas: string[] | null) {
+    await wait(100);
+    this.docsOf(accountId).setArea(id, areas);
   }
 
   async createFolder(input: { accountId?: string; name: string; parentId: string | null }) {

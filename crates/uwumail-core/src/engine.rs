@@ -167,6 +167,8 @@ struct Inner {
     assist: assist_ops::AssistState,
     /// Graph and Google tokens and addresses for calendars and contacts of cloud sign-ins.
     cloud: cloud_ops::CloudState,
+    /// UwUDocs logins per mailbox (`uwudocs_ops`); the tokens themselves live in the keychain.
+    uwudocs: Mutex<HashMap<String, uwudocs_core::Client>>,
     /// One search for shared mailboxes at a time (see `shared_ops`).
     shared_lock: AsyncMutex<()>,
     /// Where shared mailboxes are asked for; a local fake in tests.
@@ -250,7 +252,9 @@ mod shipment_ops;
 mod snooze_ops;
 mod spam_ops;
 mod vacation_ops;
+mod uwudocs_ops;
 mod verification_ops;
+pub use uwudocs_ops::UwuDocsLibrary;
 pub use snooze_ops::{SNOOZED_FOLDER, SnoozedMessage, UnsnoozeOutcome};
 pub use vacation_ops::{AccountVacation, VacationSupport};
 
@@ -301,6 +305,7 @@ impl Engine {
                 verification_codes: Mutex::new(verification_ops::CodeCache::default()),
                 assist: assist_ops::AssistState::new(),
                 cloud: cloud_ops::CloudState::default(),
+                uwudocs: Mutex::default(),
                 shared_lock: AsyncMutex::new(()),
                 autodiscover_url: Mutex::new(crate::shared::AUTODISCOVER_URL.to_string()),
                 ews_url: Mutex::new(crate::vacation::EWS_URL.to_string()),
@@ -717,6 +722,7 @@ impl Engine {
         self.remove_cached_attachments(account_id)?;
         self.inner.store.delete_account(account_id)?;
         self.inner.secrets.delete(account_id)?;
+        self.forget_uwudocs_quietly(account_id);
         self.inner.emit(EngineEvent::MailChanged { account_id: account_id.to_string() });
         self.inner.emit(EngineEvent::PushChanged { reregister: true });
         self.inner.emit(EngineEvent::AccountsChanged {});

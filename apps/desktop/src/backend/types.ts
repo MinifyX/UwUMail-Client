@@ -2502,6 +2502,58 @@ export interface UwuDocsStatus {
   lastError: string | null;
   /** ISO 8601, as the server writes it. */
   lastSentAt: string | null;
+  /** UwUDocs' transport key (hex), pinned when the app talks to UwUDocs itself. */
+  serverKey?: string | null;
+}
+
+/** A mail (this device's id, null when not stored here) or one attachment of it (the server's blob id). */
+export interface UwuDocsMailPart {
+  emailId: string | null;
+  blobId: string | null;
+}
+
+/** What UwUDocs recognised in a document; any of it may be missing, newer servers send more. */
+export interface UwuDocsFields {
+  kind?: string | null;
+  title?: string | null;
+  sender?: string | null;
+  /** `YYYY-MM-DD`. */
+  date?: string | null;
+  total_cents?: number | null;
+  invoice_number?: string | null;
+}
+
+/** A document in the person's UwUDocs (`uwudocs_libraries`). */
+export interface UwuDocsDocument {
+  id: string;
+  filename: string;
+  contentType: string;
+  /** Unix seconds. */
+  createdAt: number;
+  status: "pending" | "done" | "unreadable" | string;
+  fields: UwuDocsFields | null;
+  /** Ids of `UwuDocsLibrary.areas`. */
+  areas: string[];
+  areaByHand: boolean;
+  /** The mail it was filed from, when it came from this mailbox. */
+  source: UwuDocsMailPart | null;
+}
+
+export interface UwuDocsArea {
+  id: string;
+  name: string;
+}
+
+/** One mailbox linked with UwUDocs: its documents (once logged in on this device) and what it filed. */
+export interface UwuDocsLibrary {
+  accountId: string;
+  /** UwUDocs' address; `<url>/#/d/<id>` opens a document there. */
+  url: string;
+  state: "ok" | "loggedOut" | "expired" | "failed";
+  error: string | null;
+  documents: UwuDocsDocument[];
+  areas: UwuDocsArea[];
+  filed: UwuDocsMailPart[];
 }
 
 export interface UwuDocsPatch {

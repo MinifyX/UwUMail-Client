@@ -33,7 +33,7 @@ pub struct ServerAccountFeatures {
 
 impl Engine {
     /// The JMAP login of a mailbox, for what only its own server keeps.
-    async fn server_client(&self, account_id: &str) -> Result<Arc<JmapClient>> {
+    pub(super) async fn server_client(&self, account_id: &str) -> Result<Arc<JmapClient>> {
         if self.inner.store.account(account_id)?.protocol != Protocol::Jmap {
             return Err(Error::not_supported("This needs a mailbox on a UwUMail server."));
         }
@@ -126,14 +126,21 @@ impl Engine {
     }
 
     /// Files a mail (this device's message id) in UwUDocs, or one of its attachments (the app's
-    /// attachment id), through the mailbox's server.
-    pub async fn send_to_uwudocs(&self, message_id: &str, attachment_id: Option<&str>) -> Result<()> {
+    /// attachment id, or the server's `blob_id` as receipts name their PDFs), through the
+    /// mailbox's server. What went there already is refused unless `again`.
+    pub async fn send_to_uwudocs(
+        &self,
+        message_id: &str,
+        attachment_id: Option<&str>,
+        blob_id: Option<&str>,
+        again: bool,
+    ) -> Result<()> {
         let gone = || Error::not_found("This message no longer exists.");
         let location = self.inner.store.locations(&[message_id.to_string()])?.pop().ok_or_else(gone)?;
         let email_id = location.remote_id.ok_or_else(gone)?;
         let client = self.server_client(&location.account_id).await?;
         let blob_id = match attachment_id {
-            None => None,
+            None => blob_id.map(str::to_owned),
             Some(attachment_id) => {
                 let message = self.inner.store.messages_by_ids(&[message_id.to_string()])?.pop().ok_or_else(gone)?;
                 let arguments = serde_json::json!({
@@ -152,7 +159,7 @@ impl Engine {
                 Some(part.ok_or_else(|| Error::not_found("The server doesn't know this attachment."))?.blob_id.clone())
             }
         };
-        jmap_uwudocs::send(&client, &email_id, blob_id.as_deref()).await
+        jmap_uwudocs::send(&client, &email_id, blob_id.as_deref(), again).await
     }
 
     /// The people of a mailbox's server to share its calendars with.

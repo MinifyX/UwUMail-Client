@@ -87,6 +87,8 @@ import type {
   Person,
   ProfilePicture,
   ProfilePicturePatch,
+  UwuDocsDocument,
+  UwuDocsLibrary,
   UwuDocsPatch,
   UwuDocsStatus,
   Protocol,
@@ -158,7 +160,9 @@ export type BackendErrorCode =
   /** Sending broke off after the server may have taken the mail; it may have gone out. */
   | "maybe_sent"
   /** The AI assistant would send mail somewhere the person hasn't agreed to yet; nothing was sent. */
-  | "consent_required";
+  | "consent_required"
+  /** UwUDocs has this already; sending it again is the person's choice. */
+  | "already_filed";
 
 export class BackendError extends Error {
   readonly code: BackendErrorCode;
@@ -510,8 +514,28 @@ export interface Backend {
   uwudocsStatus(accountId: string): Promise<UwuDocsStatus>;
   /** Links with a pairing code, changes the address or automatic receipts, or disconnects. */
   setUwudocs(accountId: string, patch: UwuDocsPatch): Promise<UwuDocsStatus>;
-  /** Files the mail, or one of its attachments, in UwUDocs through its server. */
-  sendToUwudocs(messageId: string, attachmentId?: string): Promise<void>;
+  /**
+   * Files the mail, or one of its attachments (the app's id, or `blobId` the server's as receipts
+   * name their PDFs), in UwUDocs through its server. Already there: `already_filed` unless `again`.
+   */
+  sendToUwudocs(
+    messageId: string,
+    attachmentId?: string,
+    options?: { blobId?: string; again?: boolean },
+  ): Promise<void>;
+  /** Every mailbox linked with UwUDocs, with its documents where this device is logged in there. */
+  uwudocsLibraries(): Promise<UwuDocsLibrary[]>;
+  /** Logs in at the mailbox's UwUDocs; only the session is kept (keychain), never the password. */
+  uwudocsLogin(accountId: string, name: string, password: string): Promise<void>;
+  uwudocsLogout(accountId: string): Promise<void>;
+  /** A UwUDocs document as a file the preview can show. */
+  uwudocsDocument(accountId: string, document: UwuDocsDocument): Promise<AttachmentContent>;
+  /** Saves a UwUDocs document where the user picks; false when they cancelled. */
+  saveUwudocsDocument(accountId: string, document: UwuDocsDocument): Promise<boolean>;
+  /** Deletes it in UwUDocs, for good. */
+  deleteUwudocsDocument(accountId: string, id: string): Promise<void>;
+  /** Puts it into these areas by hand; null sorts it automatically again. */
+  setUwudocsArea(accountId: string, id: string, areas: string[] | null): Promise<void>;
   /** The mailbox's own deleted mail in its server's backups, newest first (up to 200). */
   searchBackups(accountId: string, filter: BackupFilter): Promise<BackupSearch>;
   /** Up to 10 mails from the backups with their text. */

@@ -2,7 +2,7 @@ import "@/test/dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Receipt, ReceiptList } from "@/backend/types";
+import type { Receipt, ReceiptList, UwuDocsDocument, UwuDocsLibrary } from "@/backend/types";
 import { i18n } from "@/i18n";
 import { useSettings } from "@/state/settings";
 import { ReceiptMailCard } from "./ReceiptMailCard";
@@ -13,7 +13,34 @@ const fake = {
   receiptAccounts: vi.fn(async () => [{ accountId: "acc", graceDays: 30, retentionYears: 10, exportFormats: ["csv"] }]),
   receipts: vi.fn(async (): Promise<ReceiptList> => ({ receipts: [], complete: true })),
   saveReceiptDocument: vi.fn(async () => true),
+  uwudocsLibraries: vi.fn(async (): Promise<UwuDocsLibrary[]> => []),
+  uwudocsLogin: vi.fn(async () => {}),
+  receiptDocument: vi.fn(() => new Promise(() => {})),
+  uwudocsDocument: vi.fn(() => new Promise(() => {})),
 };
+
+const library = (patch: Partial<UwuDocsLibrary> = {}): UwuDocsLibrary => ({
+  accountId: "acc",
+  url: "https://docs.example.com",
+  state: "ok",
+  error: null,
+  documents: [],
+  areas: [{ id: "work", name: "Work" }],
+  filed: [],
+  ...patch,
+});
+
+const doc = (id: string, title: string, source: UwuDocsDocument["source"] = null): UwuDocsDocument => ({
+  id,
+  filename: `${id}.pdf`,
+  contentType: "application/pdf",
+  createdAt: Math.floor(Date.now() / 1000),
+  status: "done",
+  fields: { title },
+  areas: ["work"],
+  areaByHand: false,
+  source,
+});
 
 vi.mock("@/backend/backend", async (original) => ({
   ...(await original<typeof import("@/backend/backend")>()),
@@ -62,6 +89,7 @@ describe("receipts view", () => {
     vi.clearAllMocks();
     fake.receipts.mockReset();
     fake.receipts.mockResolvedValue({ receipts: [], complete: true });
+    fake.uwudocsLibraries.mockResolvedValue([]);
   });
   afterEach(cleanup);
 
@@ -114,5 +142,38 @@ describe("receipts view", () => {
     wrap(<ReceiptMailCard emailId="e1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Invoice (PDF)" }));
     await waitFor(() => expect(fake.saveReceiptDocument).toHaveBeenCalledWith("acc", pdf));
+  });
+
+  it("logs in to UwUDocs from the Dokumente view, with name and password", async () => {
+    fake.receipts.mockResolvedValue({ receipts: [receipt()], complete: true });
+    fake.uwudocsLibraries.mockResolvedValue([library({ state: "loggedOut", areas: [] })]);
+    wrap(<ReceiptsView />);
+    expect(await screen.findByText("Not logged in here")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Log in to UwUDocs" })[0]!);
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "mini" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "geheim" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Log in to UwUDocs" }).at(-1)!);
+    await waitFor(() => expect(fake.uwudocsLogin).toHaveBeenCalledWith("acc", "mini", "geheim"));
+  });
+
+  it("lists UwUDocs documents with the receipts, one row for a filed receipt", async () => {
+    const pdf = { emailId: "e1", blobId: "B1", name: "R.pdf", type: "application/pdf", size: 1 };
+    const other = receipt({ id: "r2", payee: "Beispielladen-Süd", emailIds: ["e2"] });
+    fake.receipts.mockResolvedValue({ receipts: [receipt({ documents: [pdf] }), other], complete: true });
+    fake.uwudocsLibraries.mockResolvedValue([
+      library({
+        documents: [doc("d1", "Invoice Nord", { emailId: null, blobId: "B1" }), doc("d2", "Payslip")],
+        filed: [{ emailId: null, blobId: "B1" }],
+      }),
+    ]);
+    wrap(<ReceiptsView />);
+    expect(await screen.findByText("Payslip")).toBeTruthy();
+    // The filed receipt and its document are one row, marked; its document's title is no row of its own.
+    expect(screen.queryByText("Invoice Nord")).toBeNull();
+    expect(screen.getAllByText("UwUDocs").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /Not in UwUDocs/ }));
+    await waitFor(() => expect(screen.queryByText("Payslip")).toBeNull());
+    expect(screen.getAllByText("Beispielladen-Süd").length).toBeGreaterThan(0);
+    expect(screen.getByRole("checkbox", { name: "Select Beispielladen-Süd" })).toBeTruthy();
   });
 });
