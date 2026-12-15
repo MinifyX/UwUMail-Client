@@ -24,6 +24,8 @@ export const NYU_ANIMATIONS = ["on", "reduced", "off"] as const;
 export type NyuAnimations = (typeof NYU_ANIMATIONS)[number];
 export type LanguageSetting = "system" | "de" | "en";
 export type RemoteImages = "ask" | "always";
+/** Whether tracking pixels stay unloaded; "server" follows the account's server (on without one). */
+export type BlockTrackers = "server" | "on" | "off";
 /** Beta gets pre-releases (tags like v0.2.0-beta.1) before everyone else. */
 export type UpdateChannel = "stable" | "beta";
 /** How HTML mail looks while the app is dark. */
@@ -103,6 +105,7 @@ export interface Settings {
   language: LanguageSetting;
   conversations: boolean;
   remoteImages: RemoteImages;
+  blockTrackers: BlockTrackers;
   /** Addresses and `@domains` whose remote images are always allowed, see lib/trustedSenders. */
   trustedSenders: string[];
   /** Ask before a link from a mail opens. Disguised links ask anyway. */
@@ -242,6 +245,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "system",
   conversations: true,
   remoteImages: "ask",
+  blockTrackers: "server",
   trustedSenders: [],
   linkConfirm: true,
   linkDomains: [],

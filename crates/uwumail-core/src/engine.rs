@@ -1775,6 +1775,13 @@ impl Engine {
         Some((media_type.to_string(), Arc::unwrap_or_clone(bytes)))
     }
 
+    /// What the account's UwUMail server says about tracking pixels; None for every other account
+    /// (the reader then blocks the built-in list by default).
+    pub async fn tracker_policy(&self, account_id: &str) -> Option<crate::jmap::TrackerPolicy> {
+        let account = self.inner.store.account(account_id).ok()?;
+        self.inner.picture_server_for(&account).await?.session.trackers.clone()
+    }
+
     /// The sizes of a mail's remote pictures before they load, each passed to `on_size` as soon as
     /// it is known. A UwUMail server tells them for its own accounts (`imageSizesUrl`); for every
     /// other account they are read from the pictures fetched here, which then wait in memory for

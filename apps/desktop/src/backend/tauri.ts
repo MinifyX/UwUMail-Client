@@ -156,6 +156,7 @@ import type {
   NewsInvocation,
 } from "./types";
 import type { ImageProxy } from "@/lib/remoteImages";
+import type { TrackerPolicy } from "@/features/mail/trackers";
 import { cardFromInput, patchFromInput, toContactRecord, type JmapCard } from "./contacts";
 import { entryCreate, entryPatch, toContactEntry } from "./prm";
 import type { SaveOutcome } from "@/lib/settingsSyncQueue";
@@ -1362,6 +1363,10 @@ export class TauriBackend implements Backend {
   imageProxy(accountId: string): ImageProxy {
     const base = pictures();
     return (url) => `${base}?account=${encodeURIComponent(accountId)}&url=${encodeURIComponent(url)}`;
+  }
+
+  trackerPolicy(accountId: string) {
+    return call<TrackerPolicy | null>("tracker_policy", { accountId });
   }
 
   imageSizes(accountId: string): ImageSizeProbe {

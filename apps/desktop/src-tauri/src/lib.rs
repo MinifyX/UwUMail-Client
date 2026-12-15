@@ -1122,6 +1122,15 @@ async fn image_sizes(
     result
 }
 
+/// What the account's UwUMail server says about tracking pixels (see `Engine::tracker_policy`).
+#[tauri::command]
+async fn tracker_policy(
+    engine: State<'_, Engine>,
+    account_id: String,
+) -> CommandResult<Option<uwumail_core::jmap::TrackerPolicy>> {
+    Ok(engine.tracker_policy(&account_id).await)
+}
+
 #[tauri::command]
 fn cancel_image_sizes(probes: State<'_, ImageProbes>, probe: u32) {
     probes.stopper(probe).notify_one();
@@ -1727,6 +1736,7 @@ pub fn run() {
             fetch_mail_image,
             image_sizes,
             cancel_image_sizes,
+            tracker_policy,
             image_text,
             verification_codes,
             mcp_approvals,

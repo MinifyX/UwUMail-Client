@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use base64::Engine as _;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use tokio::time::timeout;
 use url::Url;
@@ -138,6 +139,16 @@ impl Auth {
     }
 }
 
+/// A UwUMail server's rules for tracking pixels: its default, whether the admin enforces it, and the
+/// admin's own patterns on top of the built-in ones.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TrackerPolicy {
+    pub block: bool,
+    pub enforced: bool,
+    pub extra: Vec<String>,
+}
+
 /// What the session resource tells us, with every URL made absolute.
 #[derive(Debug, Clone)]
 pub struct Session {
@@ -164,6 +175,9 @@ pub struct Session {
     pub picture_url: Option<String>,
     /// Where the server tells the sizes of remote pictures before they load (`{accountId}`), if it does.
     pub image_sizes_url: Option<String>,
+    /// What the server's admin says about tracking pixels (`trackers` of `REMOTE`); the reader
+    /// leaves them unloaded (features/mail/trackers.ts). None on other and older servers.
+    pub trackers: Option<TrackerPolicy>,
     /// The account whose address books this login sees, if the server has JMAP Contacts.
     pub contacts_account_id: Option<String>,
     /// The account whose birthdays the server moves out of calendars into contacts
@@ -469,6 +483,7 @@ impl Session {
             image_url: remote_url("imageUrl"),
             picture_url: remote_url("pictureUrl"),
             image_sizes_url: remote_url("imageSizesUrl"),
+            trackers: remote.and_then(|r| r.get("trackers")).and_then(|t| serde_json::from_value(t.clone()).ok()),
             contacts_account_id,
             birthdays_account_id,
             vapid_key: capabilities
@@ -1700,6 +1715,7 @@ mod tests {
         let no_mail = json!({ "capabilities": { CORE: {} }, "apiUrl": "/", "downloadUrl": "/", "uploadUrl": "/" });
         assert_eq!(Session::parse(&no_mail, &base).unwrap_err().code, ErrorCode::NotSupported);
         assert_eq!(session.image_url, None, "an ordinary server fetches no pictures for us");
+        assert_eq!(session.trackers, None, "nor says anything about trackers");
 
         let mut later = document.clone();
         later["accounts"] = json!({ "c": { "accountCapabilities": { SUBMISSION: { "maxDelayedSend": 2_592_000 } } } });
@@ -1821,6 +1837,13 @@ mod tests {
         let moved = session.rebased("https://mail.uwumail.test", "http://127.0.0.1:18080");
         assert!(moved.picture_url.unwrap().starts_with("http://127.0.0.1:18080/jmap/picture/"));
         assert_eq!(session.image_sizes_url, None, "a server of before 0.18 tells no sizes");
+        assert_eq!(session.trackers, None, "an older server says nothing about trackers");
+
+        let mut trackers = document.clone();
+        trackers["capabilities"][REMOTE]["trackers"] =
+            json!({ "block": true, "enforced": false, "extra": ["pixel.example.net"] });
+        let policy = Session::parse(&trackers, &base).unwrap().trackers.unwrap();
+        assert_eq!(policy, TrackerPolicy { block: true, enforced: false, extra: vec!["pixel.example.net".into()] });
 
         let mut remote = document.clone();
         remote["capabilities"][REMOTE]["imageSizesUrl"] = json!("/jmap/image/{accountId}/sizes");

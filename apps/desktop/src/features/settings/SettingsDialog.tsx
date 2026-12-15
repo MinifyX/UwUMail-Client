@@ -27,7 +27,8 @@ import { LogoSymbol } from "@/components/ui/Logo";
 import { i18n, useT } from "@/i18n";
 import { useIsPhone } from "@/lib/device";
 import { openLinkNow } from "@/state/links";
-import { useAccounts } from "@/lib/queries";
+import { useAccounts, useTrackerPolicy } from "@/lib/queries";
+import { useAccountSync } from "@/state/accountSync";
 import { isDomainEntry, sortEntries } from "@/lib/trustedSenders";
 import { workspaceOf } from "@/lib/workspaces";
 import { accountLabel } from "@/lib/accountLabel";
@@ -316,6 +317,31 @@ function Security() {
   );
 }
 
+/**
+ * Whether tracking pixels stay unloaded. Stays open while the settings account's server enforces
+ * it: the choice also counts for the other mailboxes.
+ */
+function BlockTrackersSetting() {
+  const { t } = useT();
+  const value = useSettings((s) => s.blockTrackers);
+  const update = useSettings((s) => s.update);
+  const enforced = useTrackerPolicy(useAccountSync((s) => s.accountId))?.enforced ?? false;
+  return (
+    <Row label={t("settings.blockTrackers")} description={enforced ? t("settings.blockTrackersEnforced") : undefined}>
+      <Segmented
+        label={t("settings.blockTrackers")}
+        value={value}
+        onChange={(blockTrackers) => update({ blockTrackers })}
+        options={[
+          { value: "server", label: t("settings.blockTrackersDefault") },
+          { value: "on", label: t("settings.blockTrackersOn") },
+          { value: "off", label: t("settings.blockTrackersOff") },
+        ]}
+      />
+    </Row>
+  );
+}
+
 function Reading() {
   const { t } = useT();
   const settings = useSettings();
@@ -348,6 +374,7 @@ function Reading() {
           ]}
         />
       </Row>
+      <BlockTrackersSetting />
       <TrustedSenders />
       <BlockedSenders />
       <LinkSettings />

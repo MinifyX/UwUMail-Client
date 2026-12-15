@@ -159,7 +159,11 @@ async function applySignatures(patch: SettingsPatch): Promise<SettingsPatch> {
  * everyone. The server's copy could have been changed by someone else (a taken-over server), so
  * from there these only ever get stricter. Switching one off takes a choice on this device.
  */
-const WEAKER: Partial<Record<keyof SyncedSettings, unknown>> = { linkConfirm: false, remoteImages: "always" };
+const WEAKER: Partial<Record<keyof SyncedSettings, unknown>> = {
+  linkConfirm: false,
+  remoteImages: "always",
+  blockTrackers: "off",
+};
 
 /**
  * Splits what came from the server into what this device takes and the choices it keeps as they

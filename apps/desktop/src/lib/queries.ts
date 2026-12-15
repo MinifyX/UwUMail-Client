@@ -81,6 +81,8 @@ export const queryKeys = {
   /** Under "reports", so new report mail refreshes the overview too. */
   reportOverview: (days: number) => ["reports", "overview", days] as const,
   maskedAddresses: (accountId: string) => ["maskedAddresses", accountId] as const,
+  /** Per mailbox what its UwUMail server says about tracking pixels. */
+  trackerPolicy: (accountId: string) => ["trackerPolicy", accountId] as const,
   profilePicture: (accountId: string) => ["profilePicture", accountId] as const,
   /** The people of a mailbox's server, to share calendars with. */
   calendarPeople: (accountId: string) => ["calendarPeople", accountId] as const,
@@ -356,6 +358,18 @@ export function useSenderPicture(email: string, message?: string): SenderPicture
   if (!data) return null;
   // Logos and website icons only while pictures for company senders are on.
   return everywhere || data.kind === "photo" ? data : null;
+}
+
+/** What the mailbox's UwUMail server says about tracking pixels; null for others and while it loads. */
+export function useTrackerPolicy(accountId: string | null) {
+  return (
+    useQuery({
+      queryKey: queryKeys.trackerPolicy(accountId ?? ""),
+      queryFn: () => backend().trackerPolicy(accountId!),
+      enabled: accountId !== null,
+      staleTime: Infinity,
+    }).data ?? null
+  );
 }
 
 /** Main domain of a company address; null for people at mail providers. */
@@ -706,6 +720,7 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.folders });
           void client.invalidateQueries({ queryKey: queryKeys.identities });
           void client.invalidateQueries({ queryKey: queryKeys.serverAccountFeatures });
+          void client.invalidateQueries({ queryKey: ["trackerPolicy"] });
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
           void client.invalidateQueries({ queryKey: queryKeys.shipmentAccounts });
           void client.invalidateQueries({ queryKey: queryKeys.receiptAccounts });
