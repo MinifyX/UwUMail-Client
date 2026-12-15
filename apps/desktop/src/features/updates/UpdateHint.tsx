@@ -35,7 +35,7 @@ export function UpdateHint() {
                   type="button"
                   onClick={() => setShowNotes(!showNotes)}
                   aria-expanded={showNotes}
-                  className="inline-flex items-center gap-0.5 font-semibold text-pink-ink hover:underline"
+                  className="inline-flex items-center gap-0.5 font-semibold text-accent-ink hover:underline"
                 >
                   {t("update.whatsNew")}
                   <Icon

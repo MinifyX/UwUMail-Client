@@ -90,7 +90,7 @@ export function NewsReader({
           icon={ICONS.favorite}
           label={item.isStarred ? t("news.unstar") : t("news.star")}
           aria-pressed={item.isStarred}
-          className={item.isStarred ? "text-pink-ink" : undefined}
+          className={item.isStarred ? "text-accent-ink" : undefined}
           onClick={() => void actions.setStarred(item, !item.isStarred)}
         />
         {webLink(item.link) && nativeMobile && (

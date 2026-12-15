@@ -33,7 +33,7 @@ function Thumbnail({ attachment, onOpen }: { attachment: Attachment; onOpen: () 
       type="button"
       onClick={onOpen}
       title={attachment.filename}
-      className="group relative block size-28 overflow-hidden rounded-xl border border-line bg-canvas hover:border-pink"
+      className="group relative block size-28 overflow-hidden rounded-xl border border-line bg-canvas hover:border-accent"
     >
       {data ? (
         <img
@@ -67,13 +67,13 @@ function Tile({ attachment, onOpen }: { attachment: Attachment; onOpen: () => vo
         "flex max-w-[280px] items-center gap-2.5 rounded-xl border py-2 pr-3 pl-2.5 text-left",
         dangerous
           ? "border-danger/40 bg-danger-tint hover:border-danger"
-          : "border-line bg-surface hover:border-pink hover:bg-pink-tint/40",
+          : "border-line bg-surface hover:border-accent hover:bg-accent-tint/40",
       )}
     >
       <span
         className={clsx(
           "grid size-8 shrink-0 place-items-center rounded-lg",
-          dangerous ? "bg-danger/15 text-danger-ink" : "bg-pink-tint text-pink-ink",
+          dangerous ? "bg-danger/15 text-danger-ink" : "bg-accent-tint text-accent-ink",
         )}
       >
         <Icon icon={Glyph} />

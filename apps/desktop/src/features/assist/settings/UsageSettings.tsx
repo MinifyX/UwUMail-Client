@@ -81,7 +81,7 @@ export function UsageSettings() {
                         <span
                           className={clsx(
                             "block h-full rounded-full",
-                            share.max >= 1 ? "bg-danger" : share.max > 0.8 ? "bg-warning" : "bg-pink",
+                            share.max >= 1 ? "bg-danger" : share.max > 0.8 ? "bg-warning" : "bg-accent",
                           )}
                           style={{ width: `${Math.max(2, Math.round(share.max * 100))}%` }}
                         />
@@ -115,7 +115,7 @@ export function UsageSettings() {
                     count: day.requests,
                     formatted: number.format(day.requests),
                   })}`}
-                  className={clsx("min-w-0 flex-1 rounded-t-[3px]", day.requests > 0 ? "bg-pink/70" : "bg-line/60")}
+                  className={clsx("min-w-0 flex-1 rounded-t-[3px]", day.requests > 0 ? "bg-accent/70" : "bg-line/60")}
                   style={{ height: `${day.requests > 0 ? Math.max(8, (day.requests / peak) * 100) : 4}%` }}
                 />
               ))}

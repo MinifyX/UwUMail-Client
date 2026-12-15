@@ -35,7 +35,7 @@ function SidebarLink({ icon: Glyph, label, onClick }: { icon: IconProps["icon"];
     <button
       type="button"
       onClick={onClick}
-      className="flex h-9 w-full items-center gap-3 rounded-xl px-3 text-left text-[13.5px] text-ink/85 transition-colors hover:bg-pink-tint/50"
+      className="flex h-9 w-full items-center gap-3 rounded-xl px-3 text-left text-[13.5px] text-ink/85 transition-colors hover:bg-accent-tint/50"
     >
       <Icon icon={Glyph} size="md" className="shrink-0 text-muted" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -315,7 +315,7 @@ function BookRow({
     <li
       className={clsx(
         "group relative flex h-9 items-center gap-2 rounded-xl pr-1 pl-3",
-        selected ? "bg-pink-tint text-pink-ink" : "hover:bg-pink-tint/50",
+        selected ? "bg-accent-tint text-accent-ink" : "hover:bg-accent-tint/50",
       )}
       onContextMenu={(event) => {
         if (items.length === 0) return;

@@ -55,7 +55,7 @@ export function MailSearch({ compact = false, className }: { compact?: boolean; 
         placeholder={compact ? t("titlebar.search") : t("list.search")}
         aria-label={t("list.search")}
         className={clsx(
-          "w-full border placeholder:text-muted focus:border-pink focus:bg-surface focus:shadow-focus focus:outline-none",
+          "w-full border placeholder:text-muted focus:border-accent focus:bg-surface focus:shadow-focus focus:outline-none",
           compact
             ? "h-7 rounded-[10px] border-hairline bg-canvas pr-16 pl-8 text-[12.5px]"
             : "h-10 rounded-full border-transparent bg-canvas pr-[4.5rem] pl-10 text-[13.5px]",

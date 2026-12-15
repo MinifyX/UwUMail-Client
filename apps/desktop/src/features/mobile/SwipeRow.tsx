@@ -14,7 +14,7 @@ const LONG_PRESS_MS = 450;
 
 const LOOKS: Record<Exclude<SwipeAction, "none">, { icon: IconProps["icon"]; className: string }> = {
   read: { icon: ICONS.unread, className: "bg-account-violet" },
-  archive: { icon: ICONS.archive, className: "bg-pink-solid" },
+  archive: { icon: ICONS.archive, className: "bg-accent-solid" },
   spam: { icon: ICONS.spam, className: "bg-account-coral" },
   trash: { icon: ICONS.delete, className: "bg-danger" },
   flag: { icon: ICONS.favorite, className: "bg-account-amber" },

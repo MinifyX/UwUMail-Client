@@ -108,7 +108,7 @@ function AssignForm({ senders, onDone }: { senders: Address[]; onDone: () => voi
                 key={value}
                 className={clsx(
                   "flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 transition-colors has-focus-visible:shadow-focus",
-                  groupId === value ? "bg-pink-tint text-pink-ink" : "hover:bg-hairline",
+                  groupId === value ? "bg-accent-tint text-accent-ink" : "hover:bg-hairline",
                 )}
               >
                 <input
@@ -219,7 +219,7 @@ function NameAndIcon({
               className={clsx(
                 "grid size-11 cursor-pointer place-items-center rounded-xl transition-colors has-focus-visible:shadow-focus",
                 icon === key
-                  ? "bg-pink-tint text-pink-ink ring-2 ring-pink"
+                  ? "bg-accent-tint text-accent-ink ring-2 ring-accent"
                   : "text-muted hover:bg-hairline hover:text-ink",
               )}
             >

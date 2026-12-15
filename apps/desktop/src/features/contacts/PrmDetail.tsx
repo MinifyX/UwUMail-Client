@@ -64,7 +64,7 @@ export function PrmDetail({
           icon={ICONS.favorite}
           label={t("prm.favorite")}
           aria-pressed={prm.favorite}
-          className={prm.favorite ? "text-pink-ink [&_svg]:fill-current" : undefined}
+          className={prm.favorite ? "text-accent-ink [&_svg]:fill-current" : undefined}
           onClick={() => void setPrivate(contact, { favorite: !prm.favorite })}
         />
         <Menu

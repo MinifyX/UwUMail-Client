@@ -133,7 +133,7 @@ export function NotificationSettings() {
                     onClick={() => toggleDay(day)}
                     className={clsx(
                       "h-8 min-w-11 rounded-full px-3 text-[12.5px] font-semibold focus-visible:shadow-focus focus-visible:outline-none",
-                      on ? "bg-pink-solid text-on-pink" : "bg-canvas text-muted hover:bg-pink-tint/60",
+                      on ? "bg-accent-solid text-on-accent" : "bg-canvas text-muted hover:bg-accent-tint/60",
                     )}
                   >
                     {dayName(day)}

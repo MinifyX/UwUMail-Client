@@ -34,7 +34,7 @@ export function ReportsBanner({ className }: { className?: string }) {
         <button
           type="button"
           onClick={() => setShowReports(false)}
-          className="min-h-8 shrink-0 rounded-lg px-1.5 font-semibold text-pink-ink hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+          className="min-h-8 shrink-0 rounded-lg px-1.5 font-semibold text-accent-ink hover:underline focus-visible:shadow-focus focus-visible:outline-none"
         >
           {t("reports.hide")}
         </button>
@@ -58,7 +58,7 @@ export function ReportsBanner({ className }: { className?: string }) {
       className={clsx("flex flex-col gap-2 rounded-2xl border border-hairline bg-surface p-3", className)}
     >
       <p className="flex gap-2.5 text-[13.5px] text-ink">
-        <Icon icon={ICONS.securityCheck} size="sm" className="mt-0.5 shrink-0 text-pink-ink" />
+        <Icon icon={ICONS.securityCheck} size="sm" className="mt-0.5 shrink-0 text-accent-ink" />
         <span className="min-w-0 break-words">
           {t(ask.share >= MOSTLY_REPORTS ? "reports.prompt.mostly" : "reports.prompt.text", {
             name,

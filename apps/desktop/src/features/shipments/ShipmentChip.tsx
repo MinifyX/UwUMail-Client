@@ -13,7 +13,7 @@ export function ShipmentChip({ emailId }: { emailId: string }) {
     <button
       type="button"
       onClick={() => showShipment(shipment)}
-      className="inline-flex items-center gap-1.5 self-start rounded-full border border-hairline bg-canvas px-3 py-1 text-[12.5px] font-semibold text-ink hover:bg-pink-tint/50 focus-visible:shadow-focus focus-visible:outline-hidden"
+      className="inline-flex items-center gap-1.5 self-start rounded-full border border-hairline bg-canvas px-3 py-1 text-[12.5px] font-semibold text-ink hover:bg-accent-tint/50 focus-visible:shadow-focus focus-visible:outline-hidden"
     >
       <Icon icon={ICONS.parcel} size="sm" className="text-muted" />
       {t("shipments.chip", { status: t(`shipments.status.${shipment.status}`) })}

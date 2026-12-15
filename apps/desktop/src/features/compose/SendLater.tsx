@@ -61,7 +61,7 @@ function SendLaterForm({ info, initial, confirmLabel, onClose, onPick }: Omit<Se
             <button
               type="button"
               onClick={() => onPick(at.toISOString())}
-              className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[13.5px] hover:bg-pink-tint/60"
+              className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[13.5px] hover:bg-accent-tint/60"
             >
               <Icon icon={ICONS.time} className="shrink-0 text-muted" />
               <span className="min-w-0 flex-1 truncate font-semibold">{t(`compose.later.${preset}`)}</span>
@@ -89,7 +89,7 @@ function SendLaterForm({ info, initial, confirmLabel, onClose, onPick }: Omit<Se
         )}
       </Field>
       <p
-        className="flex gap-2 rounded-xl bg-pink-tint/40 px-3 py-2.5 text-[12.5px] text-muted"
+        className="flex gap-2 rounded-xl bg-accent-tint/40 px-3 py-2.5 text-[12.5px] text-muted"
         data-testid="later-where"
       >
         {local ? (

@@ -127,17 +127,17 @@ export function ProfilePictureSettings({ accountId, options }: { accountId: stri
                 onClick={() => !chosen && void update({ visibility })}
                 className={clsx(
                   "flex items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors disabled:opacity-55",
-                  chosen ? "border-pink bg-pink-tint/50" : "border-line hover:bg-elevated",
+                  chosen ? "border-accent bg-accent-tint/50" : "border-line hover:bg-elevated",
                 )}
               >
                 <span
                   aria-hidden
                   className={clsx(
                     "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-2",
-                    chosen ? "border-pink" : "border-faint",
+                    chosen ? "border-accent" : "border-faint",
                   )}
                 >
-                  {chosen && <span className="size-2 rounded-full bg-pink" />}
+                  {chosen && <span className="size-2 rounded-full bg-accent" />}
                 </span>
                 <span className="flex flex-col gap-0.5">
                   <span className="text-[13.5px] font-semibold">{t(`profile.${visibility}.title`)}</span>

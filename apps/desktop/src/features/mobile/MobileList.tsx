@@ -260,7 +260,7 @@ export function MobileList({
         )}
       >
         {selecting && (
-          <div className="flex h-12 items-center gap-1 rounded-2xl bg-pink-tint px-1 text-pink-ink">
+          <div className="flex h-12 items-center gap-1 rounded-2xl bg-accent-tint px-1 text-accent-ink">
             <IconButton icon={ICONS.close} label={t("mobile.selection.clear")} onClick={() => setSelected(new Set())} />
             <p className="min-w-0 flex-1 truncate text-[15px] font-bold">
               {t("mobile.selected", { count: selected.size })}
@@ -358,7 +358,7 @@ export function MobileList({
                         <span
                           aria-hidden
                           className={clsx(
-                            "pointer-events-none absolute grid animate-pop place-items-center rounded-full bg-pink-solid text-on-pink",
+                            "pointer-events-none absolute grid animate-pop place-items-center rounded-full bg-accent-solid text-on-accent",
                             density === "compact"
                               ? "top-2 left-6 size-7"
                               : clsx("top-3 left-[26px]", layout === "pro" ? "size-9" : "size-10"),

@@ -204,15 +204,17 @@ export function TimeGrid({ days, occurrences, calendars }: TimeGridProps) {
               setView("day");
             }}
             aria-label={t("calendar.openDay", { date: formatDayLong(day) })}
-            className="flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 hover:bg-pink-tint/40"
+            className="flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 hover:bg-accent-tint/40"
           >
-            <span className={clsx("text-[11.5px] font-bold uppercase", day === today ? "text-pink-ink" : "text-muted")}>
+            <span
+              className={clsx("text-[11.5px] font-bold uppercase", day === today ? "text-accent-ink" : "text-muted")}
+            >
               {formatWeekdayShort(day)}
             </span>
             <span
               className={clsx(
                 "grid size-8 place-items-center rounded-full text-[17px] font-extrabold",
-                day === today && "bg-pink-solid text-on-pink",
+                day === today && "bg-accent-solid text-on-accent",
               )}
             >
               {Number(day.slice(8))}
@@ -304,12 +306,12 @@ export function TimeGrid({ days, occurrences, calendars }: TimeGridProps) {
                   aria-label={formatDayLong(day)}
                   className={clsx(
                     "relative min-w-0 flex-1 border-l border-hairline",
-                    day === today && "bg-pink-tint/15",
+                    day === today && "bg-accent-tint/15",
                   )}
                 >
                   {interaction?.kind === "select" && interaction.moved && interaction.day === index && (
                     <div
-                      className="pointer-events-none absolute inset-x-1 rounded-lg bg-pink/25 ring-2 ring-pink"
+                      className="pointer-events-none absolute inset-x-1 rounded-lg bg-accent/25 ring-2 ring-accent"
                       style={{
                         top: interaction.from * PER_MINUTE,
                         height: (interaction.to - interaction.from) * PER_MINUTE,

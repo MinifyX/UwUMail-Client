@@ -35,8 +35,8 @@ body {
 }
 
 .setup-control[data-kind="close"]:hover {
-  background: var(--uwu-pink-solid);
-  color: var(--uwu-on-pink);
+  background: var(--uwu-accent-solid);
+  color: var(--uwu-on-accent);
 }
 
 /* The window controls' 10 px glyphs, as in the package's title bar. */

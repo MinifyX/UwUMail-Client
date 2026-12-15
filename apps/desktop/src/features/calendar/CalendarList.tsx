@@ -253,7 +253,7 @@ function CalendarRow({
   return (
     <li
       className={clsx(
-        "group relative flex items-center gap-2.5 rounded-xl pr-1 pl-3 hover:bg-pink-tint/50",
+        "group relative flex items-center gap-2.5 rounded-xl pr-1 pl-3 hover:bg-accent-tint/50",
         calendar.sharedBy ? "min-h-9 py-1" : "h-9",
       )}
       onContextMenu={(event) => {

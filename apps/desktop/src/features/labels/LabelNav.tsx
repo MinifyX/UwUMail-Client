@@ -63,7 +63,7 @@ function LabelItem({ entry, unread }: { entry: LabelEntry; unread: number }) {
         {...drop.props}
         className={clsx(
           "flex h-8 w-full items-center gap-3 rounded-xl px-3 text-left text-[13.5px] transition-colors",
-          active ? "bg-pink-tint font-semibold text-pink-ink" : "text-ink/85 hover:bg-pink-tint/50",
+          active ? "bg-accent-tint font-semibold text-accent-ink" : "text-ink/85 hover:bg-accent-tint/50",
         )}
         aria-label={unread > 0 ? t("labels.navUnread", { name: entry.label.name, count: unread }) : undefined}
       >
@@ -121,7 +121,7 @@ export function LabelNav() {
           <button
             type="button"
             onClick={() => openSettings("labels")}
-            className="flex h-8 items-center gap-3 rounded-xl px-3 text-left text-[13px] text-muted hover:bg-pink-tint/50 hover:text-ink"
+            className="flex h-8 items-center gap-3 rounded-xl px-3 text-left text-[13px] text-muted hover:bg-accent-tint/50 hover:text-ink"
           >
             <Icon icon={ICONS.add} size="md" className="shrink-0" />
             {t("labels.create")}

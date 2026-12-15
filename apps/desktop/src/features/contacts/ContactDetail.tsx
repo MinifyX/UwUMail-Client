@@ -70,7 +70,7 @@ export function ContactInfo({
             <button
               type="button"
               onClick={() => writeTo(contact, email.address)}
-              className="text-left break-all text-pink-ink hover:underline"
+              className="text-left break-all text-accent-ink hover:underline"
             >
               {email.address}
             </button>
@@ -84,7 +84,7 @@ export function ContactInfo({
             label={t("contacts.phone")}
             kind={t(`contacts.kinds.${phone.kind}`)}
           >
-            <a href={`tel:${phone.number.replace(/[^\d+]/g, "")}`} className="text-pink-ink hover:underline">
+            <a href={`tel:${phone.number.replace(/[^\d+]/g, "")}`} className="text-accent-ink hover:underline">
               {phone.number}
             </a>
           </Row>
@@ -97,7 +97,7 @@ export function ContactInfo({
                 href={social.uri}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="break-all text-pink-ink hover:underline"
+                className="break-all text-accent-ink hover:underline"
               >
                 {social.user || social.uri}
               </a>
@@ -114,7 +114,7 @@ export function ContactInfo({
                 href={site}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="break-all text-pink-ink hover:underline"
+                className="break-all text-accent-ink hover:underline"
               >
                 {site}
               </a>

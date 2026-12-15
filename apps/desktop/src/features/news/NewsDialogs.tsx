@@ -102,7 +102,7 @@ export function AddSourceDialog({
                 <input
                   type="radio"
                   name="feed"
-                  className="mt-1 accent-[var(--uwu-pink)]"
+                  className="mt-1 accent-[var(--uwu-accent)]"
                   checked={chosen === feed.url}
                   onChange={() => setChosen(feed.url)}
                 />
@@ -372,7 +372,7 @@ export function CollectionDialog({
                 >
                   <input
                     type="checkbox"
-                    className="accent-[var(--uwu-pink)]"
+                    className="accent-[var(--uwu-accent)]"
                     checked={picked.includes(source.id)}
                     onChange={(e) =>
                       setPicked(e.target.checked ? [...picked, source.id] : picked.filter((id) => id !== source.id))
@@ -494,7 +494,7 @@ export function MailSourceDialog({
                 <input
                   type="radio"
                   name="matcher"
-                  className="accent-[var(--uwu-pink)]"
+                  className="accent-[var(--uwu-accent)]"
                   disabled={!!m.sourceId}
                   checked={chosen === index}
                   onChange={() => setChosen(index)}

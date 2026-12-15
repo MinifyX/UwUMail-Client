@@ -30,7 +30,7 @@ function BarButton({ icon: Glyph, label, onClick }: { icon: IconProps["icon"]; l
     <button
       type="button"
       onClick={onClick}
-      className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-muted active:bg-pink-tint active:text-pink-ink"
+      className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-muted active:bg-accent-tint active:text-accent-ink"
     >
       <Icon icon={Glyph} size="lg" />
       <span className="max-w-full truncate text-[11px] font-semibold">{label}</span>
@@ -171,7 +171,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
                       setMenuOpen(false);
                       useAssignDialog.getState().open([data.thread.id], latest.accountId);
                     }}
-                    className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-pink-tint"
+                    className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
                   >
                     <Icon icon={ICONS.account} size="md" className="text-muted" />
                     {t("assign.menu")}
@@ -182,7 +182,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
                       setMenuOpen(false);
                       void assignActions.setDone([data.thread.id], !done);
                     }}
-                    className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-pink-tint"
+                    className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
                   >
                     <Icon icon={ICONS.done} size="md" className="text-muted" />
                     {done ? t("assign.markOpen") : t("assign.markDone")}
@@ -195,7 +195,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
                   setMenuOpen(false);
                   requestMove(all, back);
                 }}
-                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-pink-tint"
+                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
               >
                 <Icon icon={ICONS.move} size="md" className="text-muted" />
                 {t("reader.move")}
@@ -206,7 +206,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
                   setMenuOpen(false);
                   requestSnooze(all, back);
                 }}
-                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-pink-tint"
+                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
               >
                 <Icon icon={ICONS.reminder} size="md" className="text-muted" />
                 {t("snooze.action")}
@@ -218,7 +218,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
                     setMenuOpen(false);
                     leaveAfter(unsnooze(all, [data.thread.id]));
                   }}
-                  className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-pink-tint"
+                  className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
                 >
                   <Icon icon={ICONS.inbox} size="md" className="text-muted" />
                   {t("snooze.unsnooze")}
@@ -227,7 +227,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
               <button
                 type="button"
                 onClick={() => leaveAfter(actions.spam(ids, !inJunk))}
-                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-pink-tint"
+                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
               >
                 {inJunk ? (
                   <Icon icon={ICONS.notSpam} size="md" className="text-muted" />
@@ -239,7 +239,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
               <button
                 type="button"
                 onClick={() => leaveAfter(actions.setFlags([latest.id], { seen: false }))}
-                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-pink-tint"
+                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
               >
                 <Icon icon={ICONS.unread} size="md" className="text-muted" />
                 {t("reader.markUnread")}
@@ -270,7 +270,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
             <button
               type="button"
               onClick={() => expand(ids)}
-              className="self-start rounded-full bg-pink-tint px-3 py-1.5 text-[13px] font-semibold text-pink-ink"
+              className="self-start rounded-full bg-accent-tint px-3 py-1.5 text-[13px] font-semibold text-accent-ink"
             >
               {t("reader.earlier", { count: hiddenCount })}
             </button>

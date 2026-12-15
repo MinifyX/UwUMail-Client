@@ -81,7 +81,7 @@ export function MonthView({ weeks, month, occurrences, calendars }: MonthViewPro
                   className={clsx(
                     "flex min-h-0 min-w-0 flex-col gap-0.5 overflow-hidden border-r border-hairline px-1 pt-1 pb-1 last:border-r-0",
                     outside && "bg-canvas/60",
-                    dropDay === day && "bg-pink-tint/60",
+                    dropDay === day && "bg-accent-tint/60",
                   )}
                 >
                   <button
@@ -94,10 +94,10 @@ export function MonthView({ weeks, month, occurrences, calendars }: MonthViewPro
                     className={clsx(
                       "grid size-7 shrink-0 place-items-center self-center rounded-full text-[12.5px] font-bold transition-colors",
                       day === today
-                        ? "bg-pink-solid text-on-pink"
+                        ? "bg-accent-solid text-on-accent"
                         : outside
-                          ? "text-muted hover:bg-pink-tint/60"
-                          : "text-ink hover:bg-pink-tint/60",
+                          ? "text-muted hover:bg-accent-tint/60"
+                          : "text-ink hover:bg-accent-tint/60",
                     )}
                   >
                     {Number(day.slice(8))}
@@ -157,7 +157,7 @@ export function MonthView({ weeks, month, occurrences, calendars }: MonthViewPro
                         }}
                         className={clsx(
                           "flex h-[22px] w-full shrink-0 items-center gap-1.5 truncate rounded-md px-1.5 text-left text-[12px]",
-                          bar ? `${EVENT_TINT} font-semibold` : "hover:bg-pink-tint/50",
+                          bar ? `${EVENT_TINT} font-semibold` : "hover:bg-accent-tint/50",
                           canDrag(occurrence) && "touch-none",
                         )}
                       >
@@ -175,7 +175,7 @@ export function MonthView({ weeks, month, occurrences, calendars }: MonthViewPro
                         setDate(day);
                         setView("day");
                       }}
-                      className="h-[22px] shrink-0 truncate rounded-md px-1.5 text-left text-[12px] font-semibold text-muted hover:bg-pink-tint/50 hover:text-ink"
+                      className="h-[22px] shrink-0 truncate rounded-md px-1.5 text-left text-[12px] font-semibold text-muted hover:bg-accent-tint/50 hover:text-ink"
                     >
                       {t("calendar.more", { count: hidden + 1 })}
                     </button>

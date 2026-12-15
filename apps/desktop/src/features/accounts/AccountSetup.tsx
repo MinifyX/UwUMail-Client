@@ -403,7 +403,7 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
             ]}
           />
           <p className="flex items-center gap-1.5 text-[12.5px] text-muted">
-            <Icon icon={ICONS.automatic} size="xs" className="shrink-0 text-pink-ink" />
+            <Icon icon={ICONS.automatic} size="xs" className="shrink-0 text-accent-ink" />
             {usesJmap ? t("account.protocolJmapHint") : t("account.protocolImapHint")}
           </p>
         </div>
@@ -411,7 +411,7 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
 
       {provider ? (
         <div className="flex flex-col gap-3">
-          <p className="flex gap-2 rounded-2xl bg-pink-tint/60 px-4 py-3 text-[13px] text-pink-ink">
+          <p className="flex gap-2 rounded-2xl bg-accent-tint/60 px-4 py-3 text-[13px] text-accent-ink">
             <Icon icon={ICONS.signIn} className="mt-0.5 shrink-0" />
             {t("account.oauthHint", { provider })}
           </p>
@@ -457,7 +457,7 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
         </div>
       ) : uwumailLogin ? (
         <div className="flex flex-col gap-3">
-          <p className="flex gap-2 rounded-2xl bg-pink-tint/60 px-4 py-3 text-[13px] text-pink-ink">
+          <p className="flex gap-2 rounded-2xl bg-accent-tint/60 px-4 py-3 text-[13px] text-accent-ink">
             <Icon icon={ICONS.signIn} className="mt-0.5 shrink-0" />
             {t("account.uwumailLoginHint")}
           </p>
@@ -608,7 +608,7 @@ export function AccountSetup({ onDone, footer, onDirtyChange }: AccountSetupProp
       )}
 
       {consentUrl && (
-        <div className="flex flex-col gap-2 rounded-2xl bg-pink-tint/60 px-4 py-3 text-[13px] text-pink-ink">
+        <div className="flex flex-col gap-2 rounded-2xl bg-accent-tint/60 px-4 py-3 text-[13px] text-accent-ink">
           <p className="flex gap-2">
             <Icon icon={ICONS.warning} className="mt-0.5 shrink-0" />
             <span>

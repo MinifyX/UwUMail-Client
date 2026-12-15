@@ -191,7 +191,7 @@ function ShareForm({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t("sharing.search")}
                 aria-label={t("sharing.search")}
-                className="h-10 w-full rounded-full border border-transparent bg-canvas pr-4 pl-10 text-[13.5px] placeholder:text-muted focus:border-pink focus:bg-surface focus:shadow-focus focus:outline-none"
+                className="h-10 w-full rounded-full border border-transparent bg-canvas pr-4 pl-10 text-[13.5px] placeholder:text-muted focus:border-accent focus:bg-surface focus:shadow-focus focus:outline-none"
               />
             </div>
             {isPending ? (
@@ -207,7 +207,7 @@ function ShareForm({
                     <button
                       type="button"
                       onClick={() => setPicked(person)}
-                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-pink-tint/60"
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-accent-tint/60"
                     >
                       <Avatar address={{ name: person.name, email: person.email }} size="sm" />
                       <span className="min-w-0">

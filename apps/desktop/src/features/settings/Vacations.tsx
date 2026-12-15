@@ -118,7 +118,7 @@ function VacationRow({
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => onOpen(!open)}
-        className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-pink-tint/40 focus-visible:shadow-focus focus-visible:outline-none"
+        className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-accent-tint/40 focus-visible:shadow-focus focus-visible:outline-none"
       >
         <AccountLabel account={account} />
         {entry.error ? (

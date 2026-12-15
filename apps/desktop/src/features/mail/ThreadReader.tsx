@@ -272,7 +272,7 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
             <button
               type="button"
               onClick={() => expand(ids)}
-              className="self-start rounded-full bg-pink-tint px-3 py-1 text-[12.5px] font-semibold text-pink-ink hover:bg-pink-tint-strong"
+              className="self-start rounded-full bg-accent-tint px-3 py-1 text-[12.5px] font-semibold text-accent-ink hover:bg-accent-tint-strong"
             >
               {t("reader.earlier", { count: hiddenCount })}
             </button>

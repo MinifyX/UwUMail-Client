@@ -186,8 +186,8 @@ export function ModelInput({
                 aria-selected={model.id === text.trim()}
                 onClick={() => pick(model.id)}
                 className={clsx(
-                  "rounded-xl px-3 py-1.5 text-left text-[13px] break-all hover:bg-pink-tint/60 focus:bg-pink-tint/60 focus:outline-none",
-                  model.id === text.trim() && "font-semibold text-pink-ink",
+                  "rounded-xl px-3 py-1.5 text-left text-[13px] break-all hover:bg-accent-tint/60 focus:bg-accent-tint/60 focus:outline-none",
+                  model.id === text.trim() && "font-semibold text-accent-ink",
                 )}
               >
                 {model.id}

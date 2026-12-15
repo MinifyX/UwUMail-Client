@@ -65,7 +65,7 @@ function SetupToggle({
   hint?: string;
 }) {
   return (
-    <div className="rounded-2xl px-2 py-2 hover:bg-pink-tint/60 [&_.text-muted]:text-plum-soft">
+    <div className="rounded-2xl px-2 py-2 hover:bg-accent-tint/60 [&_.text-muted]:text-plum-soft">
       <Toggle checked={checked} onChange={onChange} label={label} description={hint} />
     </div>
   );
@@ -295,7 +295,7 @@ export function App() {
         {showOptions && (
           <div className="setup-card setup-fade mt-1 w-full rounded-[22px] p-3">
             <div className="flex items-center gap-2 px-2 pb-1">
-              <Icon icon={ICONS.folder} className="text-pink" />
+              <Icon icon={ICONS.folder} className="text-accent" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[12px] font-bold text-plum-soft">{t.folder}</span>
                 <span className="block truncate text-[13px] font-semibold" title={options.dir}>
@@ -306,7 +306,7 @@ export function App() {
               {windows && (
                 <button
                   type="button"
-                  className="shrink-0 rounded-full px-3 py-1 text-[12.5px] font-bold text-pink-solid hover:bg-pink-tint"
+                  className="shrink-0 rounded-full px-3 py-1 text-[12.5px] font-bold text-accent-solid hover:bg-accent-tint"
                   onClick={async () => {
                     const dir = await api.pickFolder(options.dir);
                     if (dir) setOptions({ ...options, dir });
@@ -424,17 +424,17 @@ export function App() {
       <>
         <Stage scene={<DoneScene />} title={t.doneTitle} body={t.doneBody} />
         <div className="setup-card setup-fade mt-4 w-full rounded-[22px] px-4 py-3">
-          <p className="pb-1 text-[12px] font-extrabold tracking-wide text-pink-solid uppercase">{t.tipsTitle}</p>
+          <p className="pb-1 text-[12px] font-extrabold tracking-wide text-accent-solid uppercase">{t.tipsTitle}</p>
           <ul className="flex flex-col gap-1.5">
             {t.tips.map((tip) => (
               <li key={tip} className="flex gap-2 text-[13px] leading-snug">
-                <Icon icon={ICONS.done} size="xs" className="mt-0.5 text-pink" />
+                <Icon icon={ICONS.done} size="xs" className="mt-0.5 text-accent" />
                 {tip}
               </li>
             ))}
           </ul>
           {options.defaultMailApp && info.platform !== "linux" && (
-            <p className="mt-2 rounded-xl bg-pink-tint px-3 py-2 text-[12px] font-semibold">
+            <p className="mt-2 rounded-xl bg-accent-tint px-3 py-2 text-[12px] font-semibold">
               {windows ? t.defaultAppsHint : t.defaultAppsHintMac}
             </p>
           )}

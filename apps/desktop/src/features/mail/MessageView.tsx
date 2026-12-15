@@ -83,7 +83,7 @@ function AppearanceToggle({ message, appearance, autoDark }: AppearanceTogglePro
         rememberAppearance(message.from.email, isDark ? "light" : "dark");
         toast(t("reader.appearanceRemembered", { email: message.from.email }), "info");
       }}
-      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-line px-2.5 text-[12px] font-semibold text-muted transition-colors hover:border-pink hover:bg-pink-tint hover:text-pink-ink"
+      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-line px-2.5 text-[12px] font-semibold text-muted transition-colors hover:border-accent hover:bg-accent-tint hover:text-accent-ink"
     >
       <Icon icon={Glyph} size="xs" />
       {isDark ? t("reader.appearanceLight") : t("reader.appearanceDark")}
@@ -107,7 +107,7 @@ function RemoteImagesBanner({ email, onLoad }: { email: string; onLoad: () => vo
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-pink-tint/70 px-4 py-2.5 text-[13px] text-pink-ink">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-accent-tint/70 px-4 py-2.5 text-[13px] text-accent-ink">
       <Icon icon={ICONS.imagesBlocked} className="shrink-0" />
       <span className="min-w-[min(100%,14rem)] flex-1">{t("reader.remoteBlocked")}</span>
       <span className="ml-auto flex items-center gap-2">
@@ -159,7 +159,7 @@ function TrustedImagesNote({ entries, onUntrust }: { entries: string[]; onUntrus
           onUntrust();
           toast(t(`reader.remoteUntrusted${key}`, who), "info");
         }}
-        className="rounded font-semibold text-pink-ink hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+        className="rounded font-semibold text-accent-ink hover:underline focus-visible:shadow-focus focus-visible:outline-none"
       >
         {t("reader.remoteUntrust")}
       </button>
@@ -186,7 +186,7 @@ function TeamsMeetingBar({ message }: { message: Message }) {
       aria-label={t("reader.teamsMeeting")}
       className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-hairline bg-canvas px-4 py-2.5 text-[13px]"
     >
-      <Icon icon={ICONS.videoCall} className="shrink-0 text-pink" />
+      <Icon icon={ICONS.videoCall} className="shrink-0 text-accent" />
       <p className="min-w-0 flex-1 font-semibold">{t("reader.teamsMeeting")}</p>
       <Button size="sm" icon={ICONS.videoCall} onClick={() => requestOpenLink(link, link)}>
         {t("reader.teamsJoin")}
@@ -314,7 +314,7 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
                   aria-label={showDetails ? t("reader.hideAddresses") : t("reader.showAddresses")}
                   title={showDetails ? t("reader.hideAddresses") : t("reader.showAddresses")}
                   onClick={toggleDetails}
-                  className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-pink-tint hover:text-pink-ink focus-visible:shadow-focus focus-visible:outline-none"
+                  className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-tint hover:text-accent-ink focus-visible:shadow-focus focus-visible:outline-none"
                 >
                   <Icon
                     icon={ICONS.expand}
@@ -459,7 +459,7 @@ function AddressDetails({ id, message }: { id: string; message: Message }) {
                   aria-label={t("reader.copyAddress", { email: address.email })}
                   title={t("reader.copyAddress", { email: address.email })}
                   onClick={() => copy(address.email)}
-                  className="grid size-6 shrink-0 place-items-center rounded-full text-faint hover:bg-pink-tint hover:text-pink-ink focus-visible:shadow-focus focus-visible:outline-none"
+                  className="grid size-6 shrink-0 place-items-center rounded-full text-faint hover:bg-accent-tint hover:text-accent-ink focus-visible:shadow-focus focus-visible:outline-none"
                 >
                   <Icon icon={ICONS.copy} size="xs" />
                 </button>

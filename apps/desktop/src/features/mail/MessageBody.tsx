@@ -581,9 +581,9 @@ export function MessageBody({
           // a moment late, so pictures that come quickly don't flash it.
           className="pointer-events-none absolute inset-x-0 top-0 z-10 animate-fade [animation-delay:300ms] [animation-fill-mode:both]"
         >
-          <div className="h-[3px] overflow-hidden rounded-t-2xl bg-pink-tint">
+          <div className="h-[3px] overflow-hidden rounded-t-2xl bg-accent-tint">
             <div
-              className="h-full bg-pink-solid transition-[width] duration-200"
+              className="h-full bg-accent-solid transition-[width] duration-200"
               style={{ width: `${(loading.done / loading.total) * 100}%` }}
             />
           </div>

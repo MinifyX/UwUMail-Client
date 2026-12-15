@@ -35,7 +35,7 @@ export function LabelsSettings() {
   return (
     <div className="flex flex-col gap-5 py-4">
       <div className="flex gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-pink-tint text-pink">
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-accent-tint text-accent">
           <Icon icon={ICONS.labels} size="lg" />
         </span>
         <div>

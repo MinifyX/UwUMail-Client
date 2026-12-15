@@ -15,7 +15,7 @@ import { LabelDot } from "./LabelNav";
 import { useLabelDirectory } from "./useLabels";
 
 function PresenceMark({ state }: { state: LabelState }) {
-  if (state === "all") return <Icon icon={ICONS.done} size="xs" className="shrink-0 text-pink" />;
+  if (state === "all") return <Icon icon={ICONS.done} size="xs" className="shrink-0 text-accent" />;
   if (state === "some") return <Icon icon={ICONS.mixed} size="xs" className="shrink-0 text-muted" />;
   return <span className="size-3.5 shrink-0" aria-hidden />;
 }
@@ -165,7 +165,7 @@ function PickerBody({ request }: { request: LabelRequest }) {
               choose(current);
             }
           }}
-          className="h-10 w-full rounded-full border border-line bg-canvas pr-3 pl-9 text-[13.5px] placeholder:text-muted focus:border-pink focus:bg-surface focus:shadow-focus focus:outline-none"
+          className="h-10 w-full rounded-full border border-line bg-canvas pr-3 pl-9 text-[13.5px] placeholder:text-muted focus:border-accent focus:bg-surface focus:shadow-focus focus:outline-none"
         />
       </div>
       <ul
@@ -190,7 +190,7 @@ function PickerBody({ request }: { request: LabelRequest }) {
               onPointerMove={() => setActive(index)}
               className={clsx(
                 "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-3 text-[13.5px]",
-                index === current && "bg-pink-tint/60",
+                index === current && "bg-accent-tint/60",
                 busy && "opacity-60",
               )}
             >
@@ -209,8 +209,8 @@ function PickerBody({ request }: { request: LabelRequest }) {
             onClick={() => choose(shown.length)}
             onPointerMove={() => setActive(shown.length)}
             className={clsx(
-              "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-3 text-[13.5px] font-semibold text-pink-ink",
-              current === shown.length && "bg-pink-tint/60",
+              "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-3 text-[13.5px] font-semibold text-accent-ink",
+              current === shown.length && "bg-accent-tint/60",
               busy && "opacity-60",
             )}
           >

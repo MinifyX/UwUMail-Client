@@ -80,7 +80,7 @@ export function SignInAgainHint({
       role="note"
       className={
         compact
-          ? "flex flex-col gap-2 rounded-2xl border border-line bg-pink-tint/35 px-3.5 py-3"
+          ? "flex flex-col gap-2 rounded-2xl border border-line bg-accent-tint/35 px-3.5 py-3"
           : "flex flex-col items-start gap-2"
       }
     >
@@ -130,7 +130,7 @@ export function UwumailSignInAgainHint({ account }: { account: Account }) {
   return (
     <div
       role="note"
-      className="flex basis-full flex-col gap-3 rounded-2xl border border-line bg-pink-tint/35 px-3.5 py-3"
+      className="flex basis-full flex-col gap-3 rounded-2xl border border-line bg-accent-tint/35 px-3.5 py-3"
     >
       <p className="flex items-start gap-2 text-[12.5px] break-words text-muted">
         <Icon icon={ICONS.signIn} size="xs" className="mt-0.5 shrink-0" />

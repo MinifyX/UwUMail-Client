@@ -350,7 +350,7 @@ function EditorDialog({ request, onClose }: { request: EditorRequest | null; onC
                             }
                             className={clsx(
                               "grid size-9 place-items-center rounded-full text-[13px] font-bold transition-colors",
-                              on ? "bg-pink-solid text-on-pink" : "bg-canvas text-muted hover:text-ink",
+                              on ? "bg-accent-solid text-on-accent" : "bg-canvas text-muted hover:text-ink",
                             )}
                           >
                             {formatWeekdayNarrow(date)}

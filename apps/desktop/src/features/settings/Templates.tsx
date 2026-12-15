@@ -185,7 +185,7 @@ function TemplateEditor({
               key={placeholder}
               type="button"
               title={t(`templates.placeholder.${placeholder}`)}
-              className="rounded-full border border-line px-2 py-0.5 font-mono text-[12px] text-muted hover:border-pink"
+              className="rounded-full border border-line px-2 py-0.5 font-mono text-[12px] text-muted hover:border-accent"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 editor.current?.focus();
@@ -228,7 +228,7 @@ function TemplateEditor({
           onDrop={(event) => {
             if (!draggingInside.current) insertDroppedHtml(event, foreignHtml);
           }}
-          className="min-h-28 px-3 py-2 text-[14px] leading-relaxed outline-none empty:before:pointer-events-none empty:before:text-faint empty:before:content-[attr(data-placeholder)] [&_a]:text-pink-ink [&_a]:underline [&_p]:min-h-[1.4em] [&_ul]:list-disc [&_ul]:pl-6"
+          className="min-h-28 px-3 py-2 text-[14px] leading-relaxed outline-none empty:before:pointer-events-none empty:before:text-faint empty:before:content-[attr(data-placeholder)] [&_a]:text-accent-ink [&_a]:underline [&_p]:min-h-[1.4em] [&_ul]:list-disc [&_ul]:pl-6"
         />
       </div>
       <div className="flex justify-end gap-2">
