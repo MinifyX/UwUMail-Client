@@ -65,26 +65,43 @@ describe("recolorPixels", () => {
     expect(data).toEqual(before);
   });
 
+  it("leaves a product shot on a light studio background alone", () => {
+    // A light, textured dress in the middle of a nearly flat light gray backdrop: the backdrop
+    // reaches the edges like paper would, but the image is a photo and must not be touched.
+    const random = noise(11);
+    const data = image(160, 240, (x, y) => {
+      const inside = ((x - 80) / 50) ** 2 + ((y - 120) / 100) ** 2 < 1;
+      if (inside) return [170 + (random() % 85), 160 + (random() % 85), 165 + (random() % 85), 255];
+      const shade = 232 + (random() % 4);
+      return [shade, shade, shade, 255];
+    });
+    const before = data.slice();
+    expect(recolorPixels(data, 160, 240, DARK_SURFACE)).toBe("unchanged");
+    expect(data).toEqual(before);
+  });
+
   it("leaves dark images alone", () => {
     const data = image(128, 64, (_x, y) => (y % 8 < 2 ? WHITE : [30, 30, 40, 255]));
     expect(recolorPixels(data, 128, 64, DARK_SURFACE)).toBe("unchanged");
   });
 
-  it("keeps a photo inside a light layout as it is", () => {
+  it("leaves an image with a photo in it alone as a whole", () => {
+    // Text next to a photo in one image: recoloring around the photo leaves ragged edges.
     const random = noise(3);
     const photo = (x: number, y: number) => x >= 128 && x < 224 && y >= 32 && y < 128;
     const data = image(256, 160, (x, y) => (photo(x, y) ? [random(), random(), random(), 255] : text(x, y)));
     const before = data.slice();
-    expect(recolorPixels(data, 256, 160, DARK_SURFACE)).toBe("recolored");
-    // The text around it is flipped...
-    expect(contrast(pixel(data, 256, 60, 4), DARK_SURFACE)).toBeLessThan(1.2);
-    // ...the photo is untouched.
-    for (let y = 32; y < 128; y += 1) {
-      for (let x = 128; x < 224; x += 1) {
-        const i = (y * 256 + x) * 4;
-        expect([data[i], data[i + 1], data[i + 2]]).toEqual([before[i], before[i + 1], before[i + 2]]);
-      }
-    }
+    expect(recolorPixels(data, 256, 160, DARK_SURFACE)).toBe("unchanged");
+    expect(data).toEqual(before);
+  });
+
+  it("leaves a gray photo alone", () => {
+    // Few colors, but soft steps from pixel to pixel, unlike text with its hard edges.
+    const data = image(128, 128, (x, y) => {
+      const v = 120 + Math.round(60 * Math.sin(x / 9) * Math.cos(y / 13));
+      return x < 8 || x > 120 ? WHITE : [v, v, v, 255];
+    });
+    expect(recolorPixels(data, 128, 128, DARK_SURFACE)).toBe("unchanged");
   });
 
   it("keeps light ink on transparency and flips dark ink", () => {

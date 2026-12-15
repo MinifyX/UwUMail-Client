@@ -10,7 +10,7 @@
 // is small or thin (letters, lines, icons) or black/dark gray turns light.
 // Paper turns dark where it reaches the image's edge or surrounds such ink.
 // Large colored shapes, photos and light text on colored buttons stay as they
-// are. A few linear passes over the pixels, colors are cached: a typical
+// are. Images that are mostly photo are left alone as a whole. A few linear passes over the pixels, colors are cached: a typical
 // newsletter image takes milliseconds.
 
 import { darkenBackground, fromOklch, lightenText, toOklch } from "./darkMode";
@@ -23,6 +23,11 @@ export const MAX_PIXELS = 2_500_000;
 /** Photos are found in tiles of this size, by having more colors than `PHOTO_COLORS` (4 bits per channel). */
 const TILE = 16;
 const PHOTO_COLORS = 32;
+/** Images with this many colors (5 bits per channel) outside the paper are photos, left alone as a whole. */
+const PHOTO_COLORS_5BIT = 256;
+/** ...as are images where this share of neighbors differ by a small step (up to `SOFT_STEP`): gray photos. */
+const PHOTO_SOFT = 0.15;
+const SOFT_STEP = 24;
 /** Ink up to this share of the image (or `SMALL_INK_MIN` pixels) is small: a letter, an icon. */
 const SMALL_INK = 0.004;
 const SMALL_INK_MIN = 1500;
@@ -110,6 +115,38 @@ function photoTiles(data: Uint8ClampedArray, width: number, height: number): Uin
     photo[tile] = colors > PHOTO_COLORS ? 1 : 0;
   }
   return photo;
+}
+
+/**
+ * Whether the image is a photo, judged by what isn't paper. Graphics have flat colors and hard
+ * edges: few colors (a text banner has under 100 at 5 bits per channel) and neighbors that are
+ * equal or far apart. Photos have hundreds of colors even as a thumbnail, and gray ones change in
+ * small steps from pixel to pixel.
+ */
+export function looksLikePhoto(data: Uint8ClampedArray, width: number, height: number): boolean {
+  const seen = new Uint8Array(1 << 15);
+  let colors = 0;
+  let content = 0;
+  let soft = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0, i = y * width * 4; x < width; x += 1, i += 4) {
+      const r = data[i]!;
+      const g = data[i + 1]!;
+      const b = data[i + 2]!;
+      if (data[i + 3]! < 128 || isPaper(r, g, b, 255)) continue;
+      content += 1;
+      const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      if (!seen[key]) {
+        seen[key] = 1;
+        colors += 1;
+      }
+      if (x + 1 < width && data[i + 7]! >= 128) {
+        const step = Math.max(Math.abs(r - data[i + 4]!), Math.abs(g - data[i + 5]!), Math.abs(b - data[i + 6]!));
+        if (step >= 1 && step <= SOFT_STEP) soft += 1;
+      }
+    }
+  }
+  return colors >= PHOTO_COLORS_5BIT || (content >= MIN_PIXELS && soft >= content * PHOTO_SOFT);
 }
 
 /** Black or dark gray: what `recolor` flips to light ink. */
@@ -312,6 +349,10 @@ export function recolorPixels(data: Uint8ClampedArray, width: number, height: nu
     }
     if (edgePaper / edge < 0.5) return "unchanged";
   }
+
+  // Mostly photo: a product or person shot on a studio background. Turning that background dark
+  // leaves a ragged cut-out and flips light clothes; photos stay as the sender made them.
+  if (looksLikePhoto(data, width, height)) return "unchanged";
 
   const { flags, changed } = recolorMask(data, width, height);
   if (changed < total * 0.01) return "unchanged";
