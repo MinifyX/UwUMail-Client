@@ -50,3 +50,5 @@ Versions with a suffix (`-beta.1`) go to the Beta channel only; plain versions g
 
 - de: Konten verbinden sich sofort neu, wenn du das Fenster nach vorn holst (auch unter Windows, nicht nur nach dem Minimieren).
 - en: Accounts reconnect right away when you bring the window to the front (on Windows too, not only after minimizing).
+- de: Mails und Anhänge lassen sich in UwUDocs ablegen („In UwUDocs ablegen“ im Mail-Menü und in der Anhang-Ansicht). Verbinden mit dem Kopplungscode aus UwUDocs unter Einstellungen › Postfächer; erkannte Belege können automatisch abgelegt werden. Braucht einen UwUMail-Server, der das kann.
+- en: Mails and attachments can be filed in UwUDocs ("File in UwUDocs" in the mail menu and the attachment viewer). Connect with the pairing code from UwUDocs under Settings › Mailboxes; recognised receipts can be filed automatically. Needs a UwUMail server that supports it.

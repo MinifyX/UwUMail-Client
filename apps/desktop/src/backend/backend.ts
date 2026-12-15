@@ -87,6 +87,8 @@ import type {
   Person,
   ProfilePicture,
   ProfilePicturePatch,
+  UwuDocsPatch,
+  UwuDocsStatus,
   Protocol,
   QueuedSend,
   ScheduledReceipt,
@@ -493,6 +495,12 @@ export interface Backend {
   /** Stores a new picture (already cropped) or removes it with null; returns it after the change. */
   setProfilePicture(accountId: string, picture: Blob | null): Promise<ProfilePicture>;
   updateProfilePicture(accountId: string, patch: ProfilePicturePatch): Promise<void>;
+  /** The mailbox's link with UwUDocs (only where `ServerAccountFeatures.uwudocs`). */
+  uwudocsStatus(accountId: string): Promise<UwuDocsStatus>;
+  /** Links with a pairing code, changes the address or automatic receipts, or disconnects. */
+  setUwudocs(accountId: string, patch: UwuDocsPatch): Promise<UwuDocsStatus>;
+  /** Files the mail, or one of its attachments, in UwUDocs through its server. */
+  sendToUwudocs(messageId: string, attachmentId?: string): Promise<void>;
   /** The mailbox's own deleted mail in its server's backups, newest first (up to 200). */
   searchBackups(accountId: string, filter: BackupFilter): Promise<BackupSearch>;
   /** Up to 10 mails from the backups with their text. */

@@ -37,6 +37,8 @@ import type {
   MaskedAddressPatch,
   ProfilePicture,
   ProfilePicturePatch,
+  UwuDocsPatch,
+  UwuDocsStatus,
   ServerAccountFeatures,
   IgnoredSender,
   Shipment,
@@ -1060,6 +1062,14 @@ export class DemoBackend implements Backend {
   private masked = new DemoMasked(lang(), () => {});
   /** The demo's own profile picture, kept in memory; it starts without one. */
   private profile: ProfilePicture = { url: null, visibility: "server", sendFace: false, updated: null };
+  /** The demo's link with UwUDocs, in memory; it starts without one. */
+  private uwudocs: UwuDocsStatus = {
+    connected: false,
+    url: null,
+    autoReceipts: false,
+    lastError: null,
+    lastSentAt: null,
+  };
 
   private serverOnly(accountId: string) {
     if (accountId !== this.serverAccount || !this.accounts.some((account) => account.id === accountId)) {
@@ -1076,6 +1086,7 @@ export class DemoBackend implements Backend {
         masked: this.masked.options(),
         profile: { maxSize: 10 * 1024 * 1024, mayBePublic: true },
         backups: true,
+        uwudocs: true,
       },
     ];
   }
@@ -1592,6 +1603,40 @@ export class DemoBackend implements Backend {
     await wait(120);
     this.serverOnly(accountId);
     this.profile = { ...this.profile, ...patch };
+  }
+
+  async uwudocsStatus(accountId: string): Promise<UwuDocsStatus> {
+    await wait(80);
+    this.serverOnly(accountId);
+    return { ...this.uwudocs };
+  }
+
+  async setUwudocs(accountId: string, patch: UwuDocsPatch): Promise<UwuDocsStatus> {
+    await wait(200);
+    this.serverOnly(accountId);
+    if (patch.disconnect) {
+      this.uwudocs = { connected: false, url: null, autoReceipts: false, lastError: null, lastSentAt: null };
+    } else {
+      if (patch.code !== undefined) {
+        if (!patch.code.trim().startsWith("uwudocs1:")) {
+          throw new BackendError("invalid_input", "Das ist kein Kopplungscode von UwUDocs.");
+        }
+        this.uwudocs = { ...this.uwudocs, connected: true, url: "https://docs.example.com" };
+      }
+      if (patch.url) this.uwudocs.url = patch.url;
+      if (patch.autoReceipts !== undefined) this.uwudocs.autoReceipts = patch.autoReceipts;
+    }
+    return { ...this.uwudocs };
+  }
+
+  async sendToUwudocs(messageId: string): Promise<void> {
+    await wait(400);
+    const message = this.messages.find((m) => m.id === messageId);
+    if (!message) throw new BackendError("not_found", "This message no longer exists.");
+    this.serverOnly(message.accountId);
+    if (!this.uwudocs.connected)
+      throw new BackendError("invalid_input", "Dieses Postfach ist nicht mit UwUDocs verbunden.");
+    this.uwudocs.lastSentAt = new Date().toISOString();
   }
 
   async createFolder(input: { accountId?: string; name: string; parentId: string | null }) {

@@ -10,6 +10,7 @@ use crate::calendar::{Source as CalendarSource, jmap_cal};
 use crate::jmap_backups::{self, BackupFilter, BackupPreview, BackupSearch, RestoreOutcome};
 use crate::jmap_masked::{self, MaskedAddress, MaskedInput, MaskedOptions, MaskedPatch};
 use crate::jmap_profile::{self, ProfileOptions, ProfilePatch, ProfilePicture};
+use crate::jmap_uwudocs::{self, UwuDocsPatch, UwuDocsStatus};
 
 /// How long the settings wait for one server to tell what it offers.
 const FEATURES_WAIT: Duration = Duration::from_secs(4);
@@ -23,6 +24,8 @@ pub struct ServerAccountFeatures {
     pub profile: Option<ProfileOptions>,
     /// The person may search their own deleted mail in the server's backups.
     pub backups: bool,
+    /// The server files its mail in UwUDocs once linked (`jmap_uwudocs`).
+    pub uwudocs: bool,
     /// The domains its mail may go to, when the server lets it send only to addresses it hosts
     /// (`internal_only`); `None` when it may send anywhere.
     pub internal_domains: Option<Vec<String>>,
@@ -51,11 +54,13 @@ impl Engine {
                         masked: jmap_masked::options(&client),
                         profile: jmap_profile::options(&client),
                         backups: jmap_backups::available(&client),
+                        uwudocs: jmap_uwudocs::available(&client),
                         internal_domains: client.session.internal_domains.clone(),
                     };
                     (features.masked.is_some()
                         || features.profile.is_some()
                         || features.backups
+                        || features.uwudocs
                         || features.internal_domains.is_some())
                     .then_some(features)
                 }
@@ -110,6 +115,44 @@ impl Engine {
             self.sync_now(Some(account_id));
         }
         Ok(outcome)
+    }
+
+    pub async fn uwudocs_status(&self, account_id: &str) -> Result<UwuDocsStatus> {
+        jmap_uwudocs::get(&*self.server_client(account_id).await?).await
+    }
+
+    pub async fn set_uwudocs(&self, account_id: &str, patch: &UwuDocsPatch) -> Result<UwuDocsStatus> {
+        jmap_uwudocs::set(&*self.server_client(account_id).await?, patch).await
+    }
+
+    /// Files a mail (this device's message id) in UwUDocs, or one of its attachments (the app's
+    /// attachment id), through the mailbox's server.
+    pub async fn send_to_uwudocs(&self, message_id: &str, attachment_id: Option<&str>) -> Result<()> {
+        let gone = || Error::not_found("This message no longer exists.");
+        let location = self.inner.store.locations(&[message_id.to_string()])?.pop().ok_or_else(gone)?;
+        let email_id = location.remote_id.ok_or_else(gone)?;
+        let client = self.server_client(&location.account_id).await?;
+        let blob_id = match attachment_id {
+            None => None,
+            Some(attachment_id) => {
+                let message = self.inner.store.messages_by_ids(&[message_id.to_string()])?.pop().ok_or_else(gone)?;
+                let arguments = serde_json::json!({
+                    "accountId": client.account_id(),
+                    "ids": [email_id],
+                    "properties": ["attachments"],
+                    "bodyProperties": ["blobId", "cid", "name", "size"],
+                });
+                let responses = client.call(vec![("Email/get", arguments)]).await?;
+                let parts = crate::ocr::server_parts(responses.get(0, "Email/get")?);
+                // The same matching that names the server's parts by the app's ids, the other way round.
+                let part = parts.iter().find(|part| {
+                    crate::ocr::attachment_for_blob(&part.blob_id, &parts, &message.attachments).as_deref()
+                        == Some(attachment_id)
+                });
+                Some(part.ok_or_else(|| Error::not_found("The server doesn't know this attachment."))?.blob_id.clone())
+            }
+        };
+        jmap_uwudocs::send(&client, &email_id, blob_id.as_deref()).await
     }
 
     /// The people of a mailbox's server to share its calendars with.

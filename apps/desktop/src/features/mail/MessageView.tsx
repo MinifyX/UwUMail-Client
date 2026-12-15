@@ -46,6 +46,7 @@ import {
 import { useMailDates } from "../dates/useMailDates";
 import { ReceiptMailCard } from "../receipts/ReceiptMailCard";
 import { ShipmentChip } from "../shipments/ShipmentChip";
+import { sendToUwudocs, useUwudocsConnected } from "../uwudocs/useUwudocs";
 import { AiDraftChip } from "../approvals/AiDraftNote";
 
 interface AppearanceToggleProps {
@@ -392,6 +393,8 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
         <AttachmentTiles
           attachments={message.attachments.filter((attachment) => !inlineImages.shown.has(attachment.id))}
           sender={message.from}
+          accountId={message.accountId}
+          messageId={message.id}
         />
       </article>
     </AssistForAccount>
@@ -492,6 +495,7 @@ function MessageMenu({ message, accounts, onPrint }: { message: Message; account
   const grouped = email ? groupOf(groups, email) : null;
   const hasNews = useHasNews(message.accountId);
   const [newsSource, setNewsSource] = useState(false);
+  const uwudocs = useUwudocsConnected(message.accountId);
   const block = (entry: string) => {
     useUi.getState().selectThread(null);
     void blockSender(entry, message.accountId, [message.id], refresh);
@@ -508,6 +512,9 @@ function MessageMenu({ message, accounts, onPrint }: { message: Message; account
           .then((saved) => saved && toast(t("toast.messageSaved"), "success"))
           .catch((error: unknown) => toast(error instanceof Error ? error.message : String(error), "error")),
     },
+    ...(uwudocs
+      ? [{ icon: ICONS.document, label: t("uwudocs.file"), onSelect: () => void sendToUwudocs(message.id) }]
+      : []),
     ...(own
       ? []
       : [

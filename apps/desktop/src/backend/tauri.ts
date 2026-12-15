@@ -111,6 +111,8 @@ import type {
   Person,
   ProfilePicture,
   ProfilePicturePatch,
+  UwuDocsPatch,
+  UwuDocsStatus,
   ServerAccountFeatures,
   IgnoredSender,
   Shipment,
@@ -858,6 +860,18 @@ export class TauriBackend implements Backend {
 
   updateProfilePicture(accountId: string, patch: ProfilePicturePatch) {
     return call<void>("update_profile_picture", { accountId, patch });
+  }
+
+  uwudocsStatus(accountId: string) {
+    return call<UwuDocsStatus>("uwudocs_status", { accountId });
+  }
+
+  setUwudocs(accountId: string, patch: UwuDocsPatch) {
+    return call<UwuDocsStatus>("set_uwudocs", { accountId, patch });
+  }
+
+  sendToUwudocs(messageId: string, attachmentId?: string) {
+    return call<void>("send_to_uwudocs", { messageId, attachmentId: attachmentId ?? null });
   }
 
   searchBackups(accountId: string, filter: BackupFilter) {

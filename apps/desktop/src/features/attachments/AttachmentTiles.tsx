@@ -92,7 +92,18 @@ function Tile({ attachment, onOpen }: { attachment: Attachment; onOpen: () => vo
   );
 }
 
-export function AttachmentTiles({ attachments, sender }: { attachments: Attachment[]; sender: Address }) {
+export function AttachmentTiles({
+  attachments,
+  sender,
+  accountId,
+  messageId,
+}: {
+  attachments: Attachment[];
+  sender: Address;
+  /** The mail's, for "In UwUDocs ablegen" in the viewer. */
+  accountId?: string;
+  messageId?: string;
+}) {
   const { t } = useT();
   const [viewing, setViewing] = useState<number | null>(null);
   // Embedded images the body already shows are left out by the reader.
@@ -121,7 +132,14 @@ export function AttachmentTiles({ attachments, sender }: { attachments: Attachme
           </li>
         ))}
       </ul>
-      <AttachmentViewer attachments={visible} index={viewing} sender={sender} onIndexChange={setViewing} />
+      <AttachmentViewer
+        attachments={visible}
+        index={viewing}
+        sender={sender}
+        accountId={accountId}
+        messageId={messageId}
+        onIndexChange={setViewing}
+      />
     </footer>
   );
 }

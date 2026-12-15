@@ -71,6 +71,8 @@ pub const PRINCIPALS: &str = "urn:ietf:params:jmap:principals";
 /// AI assistants over MCP on a UwUMail server: the approvals they wait for (`McpApproval/*`), the
 /// `uwuAiDraft` property of drafts they wrote (UwUMail-Server docs/jmap-mcp.md).
 pub const MCP: &str = "urn:uwumail:jmap:mcp";
+/// Filing mail and attachments in UwUDocs (`UwUDocs/*`, UwUMail-Server docs/jmap-uwudocs.md).
+pub const UWUDOCS: &str = "urn:uwumail:jmap:uwudocs";
 /// Keywords with a `$` that the app keeps among a mail's own keywords: the "Not for AI" label
 /// (`$notforai`) and the mark of a draft an AI assistant wrote (`$aidraft`), both lower case.
 pub const NOT_FOR_AI: &str = "$notforai";
@@ -219,6 +221,8 @@ pub struct Session {
     pub profile: Option<Value>,
     /// The server lets the login search its own mail in the backups (only in its own account).
     pub backups: bool,
+    /// The server files the own account's mail in UwUDocs (`UWUDOCS` in its `accountCapabilities`).
+    pub uwudocs: bool,
     /// The server lists its people for sharing; `own_principal_id` is the login's own.
     pub principals: bool,
     pub own_principal_id: Option<String>,
@@ -390,6 +394,13 @@ impl Session {
                 .and_then(|account| account.get("accountCapabilities"))
                 .and_then(Value::as_object)
                 .is_some_and(|own| own.contains_key(BACKUPS));
+        let uwudocs = capabilities.contains_key(UWUDOCS)
+            && document
+                .get("accounts")
+                .and_then(|accounts| accounts.get(&account_id))
+                .and_then(|account| account.get("accountCapabilities"))
+                .and_then(Value::as_object)
+                .is_some_and(|own| own.contains_key(UWUDOCS));
         let shipments_offered = capabilities.contains_key(SHIPMENTS);
         let shipments = shipments_offered
             && document
@@ -497,6 +508,7 @@ impl Session {
             masked,
             profile,
             backups,
+            uwudocs,
             principals: principals.is_some(),
             own_principal_id,
             mcp,
@@ -549,6 +561,7 @@ impl Session {
             masked: None,
             profile: None,
             backups: false,
+            uwudocs: false,
             principals: false,
             own_principal_id: None,
             // Approvals and AI drafts are the login's own.
@@ -892,6 +905,9 @@ impl Client {
         }
         if self.session.backups {
             using.push(BACKUPS);
+        }
+        if self.session.uwudocs {
+            using.push(UWUDOCS);
         }
         if self.session.principals {
             using.push(PRINCIPALS);

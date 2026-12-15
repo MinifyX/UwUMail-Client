@@ -82,6 +82,8 @@ export const queryKeys = {
   reportOverview: (days: number) => ["reports", "overview", days] as const,
   maskedAddresses: (accountId: string) => ["maskedAddresses", accountId] as const,
   profilePicture: (accountId: string) => ["profilePicture", accountId] as const,
+  /** The mailbox's link with UwUDocs. */
+  uwudocs: (accountId: string) => ["uwudocs", accountId] as const,
   /** The people of a mailbox's server, to share calendars with. */
   calendarPeople: (accountId: string) => ["calendarPeople", accountId] as const,
   /** The photo Microsoft or Google keep for a contact. */
