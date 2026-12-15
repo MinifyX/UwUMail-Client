@@ -61,7 +61,7 @@ describe("recolorPixels", () => {
     const random = noise(7);
     const data = image(128, 64, () => [random(), random(), random(), 255]);
     const before = data.slice();
-    expect(recolorPixels(data, 128, 64, DARK_SURFACE)).toBe("unchanged");
+    expect(recolorPixels(data, 128, 64, DARK_SURFACE)).toBe("solid");
     expect(data).toEqual(before);
   });
 
@@ -76,13 +76,13 @@ describe("recolorPixels", () => {
       return [shade, shade, shade, 255];
     });
     const before = data.slice();
-    expect(recolorPixels(data, 160, 240, DARK_SURFACE)).toBe("unchanged");
+    expect(recolorPixels(data, 160, 240, DARK_SURFACE)).toBe("solid");
     expect(data).toEqual(before);
   });
 
   it("leaves dark images alone", () => {
     const data = image(128, 64, (_x, y) => (y % 8 < 2 ? WHITE : [30, 30, 40, 255]));
-    expect(recolorPixels(data, 128, 64, DARK_SURFACE)).toBe("unchanged");
+    expect(recolorPixels(data, 128, 64, DARK_SURFACE)).toBe("solid");
   });
 
   it("leaves an image with a photo in it alone as a whole", () => {
@@ -91,17 +91,8 @@ describe("recolorPixels", () => {
     const photo = (x: number, y: number) => x >= 128 && x < 224 && y >= 32 && y < 128;
     const data = image(256, 160, (x, y) => (photo(x, y) ? [random(), random(), random(), 255] : text(x, y)));
     const before = data.slice();
-    expect(recolorPixels(data, 256, 160, DARK_SURFACE)).toBe("unchanged");
+    expect(recolorPixels(data, 256, 160, DARK_SURFACE)).toBe("solid");
     expect(data).toEqual(before);
-  });
-
-  it("leaves a gray photo alone", () => {
-    // Few colors, but soft steps from pixel to pixel, unlike text with its hard edges.
-    const data = image(128, 128, (x, y) => {
-      const v = 120 + Math.round(60 * Math.sin(x / 9) * Math.cos(y / 13));
-      return x < 8 || x > 120 ? WHITE : [v, v, v, 255];
-    });
-    expect(recolorPixels(data, 128, 128, DARK_SURFACE)).toBe("unchanged");
   });
 
   it("keeps light ink on transparency and flips dark ink", () => {
@@ -150,6 +141,38 @@ describe("recolorPixels", () => {
     expect(recolorPixels(data, 240, 80, DARK_SURFACE)).toBe("recolored");
     expect(contrast(pixel(data, 240, 30, 40), DARK_SURFACE)).toBeGreaterThan(7);
     expect(Array.from(data.slice((40 * 240 + 100) * 4, (40 * 240 + 100) * 4 + 4))).toEqual(RED);
+  });
+
+  it("keeps a pale pink shape behind black letters", () => {
+    // Like a logo with a pink bow behind the name: the bow is a shape, not paper.
+    const PINK: [number, number, number, number] = [246, 196, 206, 255];
+    const paint: Paint = (x, y) => {
+      if (y >= 20 && y < 80 && y % 10 < 4 && x >= 10 && x < 230) return BLACK;
+      if (((x - 120) / 50) ** 2 + ((y - 50) / 40) ** 2 < 1) return PINK;
+      return [0, 0, 0, 0];
+    };
+    const data = image(240, 100, paint);
+    expect(recolorPixels(data, 240, 100, DARK_SURFACE)).toBe("recolored");
+    expect(Array.from(data.slice((56 * 240 + 120) * 4, (56 * 240 + 120) * 4 + 4))).toEqual(PINK);
+    expect(contrast(pixel(data, 240, 30, 41), DARK_SURFACE)).toBeGreaterThan(7);
+  });
+
+  it("flips a dark blue outline icon with a little noise", () => {
+    // Like a stopwatch icon: neighbors differ by one step, which is not a photo.
+    const paint: Paint = (x, y) => {
+      const d = Math.hypot(x - 32, y - 32);
+      return d > 22 && d < 26 ? [6, 57, 91 + ((x + y) % 2), 255] : [0, 0, 0, 0];
+    };
+    const data = image(64, 64, paint);
+    expect(recolorPixels(data, 64, 64, DARK_SURFACE)).toBe("recolored");
+    expect(contrast(pixel(data, 64, 32, 8), DARK_SURFACE)).toBeGreaterThan(4.5);
+  });
+
+  it("says when an opaque image it leaves alone needs no backing", () => {
+    // An orange button with see-through rounded corners: a light backing would show as white corners.
+    const ORANGE: [number, number, number, number] = [255, 128, 0, 255];
+    const data = image(200, 60, (x, y) => (Math.min(x, 199 - x) + Math.min(y, 59 - y) < 4 ? [0, 0, 0, 0] : ORANGE));
+    expect(recolorPixels(data, 200, 60, DARK_SURFACE)).toBe("solid");
   });
 
   it("skips tiny images", () => {

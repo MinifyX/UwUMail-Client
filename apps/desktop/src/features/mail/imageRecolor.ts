@@ -24,10 +24,7 @@ export const MAX_PIXELS = 2_500_000;
 const TILE = 16;
 const PHOTO_COLORS = 32;
 /** Images with this many colors (5 bits per channel) outside the paper are photos, left alone as a whole. */
-const PHOTO_COLORS_5BIT = 256;
-/** ...as are images where this share of neighbors differ by a small step (up to `SOFT_STEP`): gray photos. */
-const PHOTO_SOFT = 0.15;
-const SOFT_STEP = 24;
+const PHOTO_COLORS_5BIT = 512;
 /** Ink up to this share of the image (or `SMALL_INK_MIN` pixels) is small: a letter, an icon. */
 const SMALL_INK = 0.004;
 const SMALL_INK_MIN = 1500;
@@ -43,6 +40,8 @@ export type ImageVerdict =
   | "recolored"
   /** Light ink on transparency: made for dark backgrounds already. */
   | "light-ink"
+  /** Left as it is and needs no light backing: (almost) not see-through, or no dark ink on transparency. */
+  | "solid"
   | "unchanged";
 
 const luma = (r: number, g: number, b: number) => (54 * r + 183 * g + 19 * b) >> 8;
@@ -118,35 +117,25 @@ function photoTiles(data: Uint8ClampedArray, width: number, height: number): Uin
 }
 
 /**
- * Whether the image is a photo, judged by what isn't paper. Graphics have flat colors and hard
- * edges: few colors (a text banner has under 100 at 5 bits per channel) and neighbors that are
- * equal or far apart. Photos have hundreds of colors even as a thumbnail, and gray ones change in
- * small steps from pixel to pixel.
+ * Whether the image is a photo, judged by what isn't paper: graphics have flat colors and few of
+ * them even with smoothed edges (under 300 at 5 bits per channel here), photos have many more.
+ * Gray photos have few colors; they mostly come as JPEG and are caught by their format before.
  */
 export function looksLikePhoto(data: Uint8ClampedArray, width: number, height: number): boolean {
   const seen = new Uint8Array(1 << 15);
   let colors = 0;
-  let content = 0;
-  let soft = 0;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0, i = y * width * 4; x < width; x += 1, i += 4) {
-      const r = data[i]!;
-      const g = data[i + 1]!;
-      const b = data[i + 2]!;
-      if (data[i + 3]! < 128 || isPaper(r, g, b, 255)) continue;
-      content += 1;
-      const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-      if (!seen[key]) {
-        seen[key] = 1;
-        colors += 1;
-      }
-      if (x + 1 < width && data[i + 7]! >= 128) {
-        const step = Math.max(Math.abs(r - data[i + 4]!), Math.abs(g - data[i + 5]!), Math.abs(b - data[i + 6]!));
-        if (step >= 1 && step <= SOFT_STEP) soft += 1;
-      }
+  for (let i = 0; i < width * height * 4; i += 4) {
+    const r = data[i]!;
+    const g = data[i + 1]!;
+    const b = data[i + 2]!;
+    if (data[i + 3]! < 128 || isPaper(r, g, b, 255)) continue;
+    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+    if (!seen[key]) {
+      seen[key] = 1;
+      if (++colors >= PHOTO_COLORS_5BIT) return true;
     }
   }
-  return colors >= PHOTO_COLORS_5BIT || (content >= MIN_PIXELS && soft >= content * PHOTO_SOFT);
+  return false;
 }
 
 /** Black or dark gray: what `recolor` flips to light ink. */
@@ -157,6 +146,9 @@ function darkNeutral(r: number, g: number, b: number): boolean {
 
 const LIGHT = 1;
 const RECOLOR = 2;
+/** Light colors (a pale pink bow): a shape of their own, apart from paper and from letters on them. */
+const PASTEL = 4;
+const KIND = LIGHT | PASTEL;
 
 /**
  * Which pixels to recolor: flags with the `RECOLOR` bit (`LIGHT` marks paper), and how many.
@@ -181,7 +173,7 @@ export function recolorMask(data: Uint8ClampedArray, width: number, height: numb
       // Inside a photo only pure white counts as paper, so skies and shirts stay part of it.
       if (photo[tileRow + ((x / TILE) | 0)]) {
         if (l >= 245 && Math.max(r, g, b) - Math.min(r, g, b) <= 12) flags[p] = LIGHT;
-      } else if (l >= 200) flags[p] = LIGHT;
+      } else if (l >= 200) flags[p] = spread(r, g, b) <= 40 ? LIGHT : PASTEL;
     }
   }
 
@@ -190,7 +182,7 @@ export function recolorMask(data: Uint8ClampedArray, width: number, height: numb
   const labels = new Int32Array(total);
   const queue = new Int32Array(total);
   const fill = (start: number, label: number): number => {
-    const kind = flags[start]! & LIGHT;
+    const kind = flags[start]! & KIND;
     let head = 0;
     let tail = 1;
     queue[0] = start;
@@ -198,19 +190,19 @@ export function recolorMask(data: Uint8ClampedArray, width: number, height: numb
     while (head < tail) {
       const p = queue[head++]!;
       const x = p % width;
-      if (x > 0 && labels[p - 1] === 0 && (flags[p - 1]! & LIGHT) === kind) {
+      if (x > 0 && labels[p - 1] === 0 && (flags[p - 1]! & KIND) === kind) {
         labels[p - 1] = label;
         queue[tail++] = p - 1;
       }
-      if (x < width - 1 && labels[p + 1] === 0 && (flags[p + 1]! & LIGHT) === kind) {
+      if (x < width - 1 && labels[p + 1] === 0 && (flags[p + 1]! & KIND) === kind) {
         labels[p + 1] = label;
         queue[tail++] = p + 1;
       }
-      if (p >= width && labels[p - width] === 0 && (flags[p - width]! & LIGHT) === kind) {
+      if (p >= width && labels[p - width] === 0 && (flags[p - width]! & KIND) === kind) {
         labels[p - width] = label;
         queue[tail++] = p - width;
       }
-      if (p < total - width && labels[p + width] === 0 && (flags[p + width]! & LIGHT) === kind) {
+      if (p < total - width && labels[p + width] === 0 && (flags[p + width]! & KIND) === kind) {
         labels[p + width] = label;
         queue[tail++] = p + width;
       }
@@ -225,6 +217,11 @@ export function recolorMask(data: Uint8ClampedArray, width: number, height: numb
     if (flags[p]! & LIGHT || labels[p] !== 0) continue;
     const area = fill(p, inkTurns.length);
     let turns = area <= small;
+    // Light colors would only get darker, even where letters cut them into small pieces.
+    if (flags[p]! & PASTEL) {
+      inkTurns.push(false);
+      continue;
+    }
     if (!turns) {
       let left = width;
       let right = 0;
@@ -327,6 +324,10 @@ export function recolorPixels(data: Uint8ClampedArray, width: number, height: nu
       inkLuma += ((54 * data[i - 3]! + 183 * data[i - 2]! + 19 * data[i - 1]!) >> 8) * a;
     }
   }
+  // What is left alone needs the light backing only for dark ink on transparency; elsewhere it
+  // shows as white corners or a white box.
+  const keep: ImageVerdict =
+    clear / total < 0.1 || (inkWeight > 0 && inkLuma / inkWeight >= 100) ? "solid" : "unchanged";
   if (clear / total >= 0.1) {
     // A cut-out logo: light ink was made for dark backgrounds, dark ink needs flipping.
     if (inkWeight === 0 || inkLuma / inkWeight >= 150) return "light-ink";
@@ -347,15 +348,15 @@ export function recolorPixels(data: Uint8ClampedArray, width: number, height: nu
       check(0, y);
       check(width - 1, y);
     }
-    if (edgePaper / edge < 0.5) return "unchanged";
+    if (edgePaper / edge < 0.5) return keep;
   }
 
   // Mostly photo: a product or person shot on a studio background. Turning that background dark
   // leaves a ragged cut-out and flips light clothes; photos stay as the sender made them.
-  if (looksLikePhoto(data, width, height)) return "unchanged";
+  if (looksLikePhoto(data, width, height)) return keep;
 
   const { flags, changed } = recolorMask(data, width, height);
-  if (changed < total * 0.01) return "unchanged";
+  if (changed < total * 0.01) return keep;
   const colors = paletteFor(paper);
   for (let p = 0; p < total; p += 1) {
     if (!(flags[p]! & RECOLOR)) continue;
