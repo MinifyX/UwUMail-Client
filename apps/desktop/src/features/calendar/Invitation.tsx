@@ -124,8 +124,8 @@ function InvitationAnswer({ messageId, found }: { messageId: string; found: Mail
                 className={clsx(
                   "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-55",
                   chosen
-                    ? "border-pink-solid bg-pink-solid text-on-pink"
-                    : "border-line bg-surface text-ink hover:bg-pink-tint/60",
+                    ? "border-accent-solid bg-accent-solid text-on-accent"
+                    : "border-line bg-surface text-ink hover:bg-accent-tint/60",
                 )}
               >
                 <Icon icon={Glyph} size="xs" />
@@ -138,7 +138,7 @@ function InvitationAnswer({ messageId, found }: { messageId: string; found: Mail
           <button
             type="button"
             onClick={() => setCommenting(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold text-muted hover:bg-pink-tint/60 hover:text-ink"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold text-muted hover:bg-accent-tint/60 hover:text-ink"
           >
             <Icon icon={ICONS.comment} size="xs" />
             {t("invitation.commentAdd")}
@@ -158,7 +158,7 @@ function InvitationAnswer({ messageId, found }: { messageId: string; found: Mail
             disabled={busy !== null}
             placeholder={t("invitation.commentPlaceholder")}
             onChange={(event) => setComment(event.target.value)}
-            className="w-full resize-y rounded-xl border border-control bg-surface px-3 py-2 text-[13.5px] placeholder:text-muted focus:border-pink focus:shadow-focus focus:outline-none"
+            className="w-full resize-y rounded-xl border border-control bg-surface px-3 py-2 text-[13.5px] placeholder:text-muted focus:border-accent focus:shadow-focus focus:outline-none"
           />
         </div>
       )}
@@ -192,7 +192,7 @@ function RemoveCancelled({ messageId, found }: { messageId: string; found: MailS
       type="button"
       disabled={busy}
       onClick={() => void remove()}
-      className="inline-flex h-9 w-fit items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink transition-colors hover:bg-pink-tint/60 disabled:opacity-55"
+      className="inline-flex h-9 w-fit items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink transition-colors hover:bg-accent-tint/60 disabled:opacity-55"
     >
       <Icon icon={ICONS.removeEvent} size="xs" />
       {found.occurrence ? t("invitation.removeDate") : t("invitation.remove")}
@@ -303,7 +303,7 @@ export function MailInvitationCard({ message }: { message: Message }) {
         {person ? (
           <Avatar address={person} size="sm" />
         ) : (
-          <Icon icon={ICONS.invitation} size="lg" className="mt-0.5 shrink-0 text-pink" />
+          <Icon icon={ICONS.invitation} size="lg" className="mt-0.5 shrink-0 text-accent" />
         )}
         <div className="min-w-0">
           <p className="text-[12px] font-bold tracking-wide text-muted uppercase">{heading}</p>

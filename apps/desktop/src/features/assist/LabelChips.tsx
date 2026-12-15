@@ -139,7 +139,7 @@ export function MessageLabels({ message, canEdit }: MessageLabelsProps) {
               aria-controls={menu["aria-controls"]}
               title={t("assist.labels.add")}
               aria-label={t("assist.labels.add")}
-              className="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-line px-2 text-[11.5px] font-semibold text-muted hover:border-pink hover:text-pink-ink focus-visible:shadow-focus focus-visible:outline-none"
+              className="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-line px-2 text-[11.5px] font-semibold text-muted hover:border-accent hover:text-accent-ink focus-visible:shadow-focus focus-visible:outline-none"
             >
               {on.length === 0 ? <Icon icon={ICONS.label} size="xs" /> : <Icon icon={ICONS.add} size="xs" />}
               {on.length === 0 && t("assist.labels.addShort")}
@@ -226,14 +226,14 @@ function LabelChip({
             <Icon
               icon={ICONS.ai}
               size="xs"
-              className="-ml-1.5 shrink-0 text-pink"
+              className="-ml-1.5 shrink-0 text-accent"
               label={t("assist.labels.byAssistant")}
             />
           ) : (
             <Icon
               icon={ICONS.automatic}
               size="xs"
-              className="-ml-1.5 shrink-0 text-pink"
+              className="-ml-1.5 shrink-0 text-accent"
               label={t("labels.chip.automatic")}
             />
           ))}
@@ -251,15 +251,15 @@ function LabelChip({
               type="button"
               aria-label={t("assist.labels.closeWhy")}
               onClick={() => setOpen(false)}
-              className="ml-auto grid size-6 place-items-center rounded-full text-muted hover:bg-pink-tint hover:text-pink-ink"
+              className="ml-auto grid size-6 place-items-center rounded-full text-muted hover:bg-accent-tint hover:text-accent-ink"
             >
               <Icon icon={ICONS.close} size="xs" />
             </button>
           </div>
           {label.description && <p className="text-[12.5px] text-muted">{label.description}</p>}
           {entry ? (
-            <div className="flex flex-col gap-1 rounded-xl bg-pink-tint/40 px-3 py-2">
-              <p className="flex items-center gap-1.5 text-[12px] font-bold text-pink-ink">
+            <div className="flex flex-col gap-1 rounded-xl bg-accent-tint/40 px-3 py-2">
+              <p className="flex items-center gap-1.5 text-[12px] font-bold text-accent-ink">
                 {entry.source === "ai" ? <Icon icon={ICONS.ai} size="xs" /> : <Icon icon={ICONS.automatic} size="xs" />}
                 {entry.source === "ai"
                   ? t("assist.labels.byAssistant")

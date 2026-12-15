@@ -27,7 +27,7 @@ export function AiDraftChip({ message }: { message: Message }) {
   return (
     <span
       data-ai-draft
-      className="inline-flex items-center gap-1 rounded-full bg-pink-tint px-2 py-0.5 text-[12px] font-bold text-pink-ink"
+      className="inline-flex items-center gap-1 rounded-full bg-accent-tint px-2 py-0.5 text-[12px] font-bold text-accent-ink"
     >
       <Icon icon={ICONS.ai} size="xs" />
       <span dir="auto">{text(draft)}</span>
@@ -44,7 +44,7 @@ export function ComposeAiDraftNote({ draft }: { draft: AiDraft }) {
       data-testid="ai-draft-note"
       className="flex items-start gap-2 border-b border-hairline px-4 py-1.5 text-[12px] text-muted"
     >
-      <Icon icon={ICONS.ai} size="xs" className="mt-0.5 shrink-0 text-pink-ink" />
+      <Icon icon={ICONS.ai} size="xs" className="mt-0.5 shrink-0 text-accent-ink" />
       <span className="min-w-0">
         <span dir="auto" className="font-bold text-ink">
           {text(draft)}

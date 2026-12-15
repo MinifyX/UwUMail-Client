@@ -18,7 +18,7 @@ export function GroupsSettings() {
   return (
     <div className="flex flex-col gap-5 py-4">
       <div className="flex gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-pink-tint text-pink">
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-accent-tint text-accent">
           <Icon icon={ICONS.collection} size="lg" />
         </span>
         <div>
@@ -70,7 +70,7 @@ function GroupCard({ group }: { group: SenderGroup }) {
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-line p-3.5" aria-label={group.name}>
       <div className="flex items-center gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-pink-tint text-pink-ink">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-tint text-accent-ink">
           <Icon icon={groupIcon(group.icon)} />
         </span>
         <div className="min-w-0 flex-1">
@@ -133,7 +133,7 @@ function GroupCard({ group }: { group: SenderGroup }) {
           onChange={(event) => setRule(event.target.value)}
           placeholder={t("groups.addPlaceholder")}
           aria-label={t("groups.addSender")}
-          className="h-9 min-w-0 flex-1 rounded-full border border-line bg-surface px-3.5 text-[13px] placeholder:text-muted focus:border-pink focus:shadow-focus focus:outline-none"
+          className="h-9 min-w-0 flex-1 rounded-full border border-line bg-surface px-3.5 text-[13px] placeholder:text-muted focus:border-accent focus:shadow-focus focus:outline-none"
         />
         <Button size="sm" type="submit" icon={ICONS.add} disabled={!rule.trim()} busy={busy}>
           {t("groups.addSender")}

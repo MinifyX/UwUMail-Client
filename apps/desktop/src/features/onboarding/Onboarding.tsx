@@ -36,11 +36,11 @@ function ChoiceCard({
       onClick={onSelect}
       className={clsx(
         "relative flex flex-1 flex-col gap-3 rounded-[20px] border-2 bg-surface p-4 text-left transition-[border,transform] hover:-translate-y-0.5",
-        selected ? "border-pink" : "border-line hover:border-pink-tint-strong",
+        selected ? "border-accent" : "border-line hover:border-accent-tint-strong",
       )}
     >
       {selected && (
-        <span className="absolute top-3 right-3 grid size-6 animate-pop place-items-center rounded-full bg-pink-solid text-on-pink">
+        <span className="absolute top-3 right-3 grid size-6 animate-pop place-items-center rounded-full bg-accent-solid text-on-accent">
           <Icon icon={ICONS.done} size="xs" />
         </span>
       )}
@@ -62,12 +62,12 @@ function SimplePreview() {
     <div className="flex h-full gap-2">
       <div className="flex w-1/2 flex-col gap-1.5 rounded-lg bg-surface p-2">
         <div className="flex gap-1">
-          <span className="h-2 w-6 rounded-full bg-pink-tint-strong" />
+          <span className="h-2 w-6 rounded-full bg-accent-tint-strong" />
           <span className={clsx(bar, "h-2 w-6")} />
         </div>
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex items-center gap-1.5">
-            <span className={clsx("size-4 shrink-0 rounded-full", i === 0 ? "bg-pink-tint-strong" : "bg-line")} />
+            <span className={clsx("size-4 shrink-0 rounded-full", i === 0 ? "bg-accent-tint-strong" : "bg-line")} />
             <span className="flex flex-1 flex-col gap-1">
               <span className={clsx(bar, "h-1.5 w-3/4")} />
               <span className={clsx(bar, "h-1.5 w-1/2 opacity-60")} />
@@ -89,14 +89,14 @@ function ProPreview() {
   return (
     <div className="flex h-full gap-1.5">
       <div className="flex w-1/5 flex-col gap-1.5 rounded-lg bg-surface p-1.5">
-        <span className="h-2 rounded-full bg-pink" />
+        <span className="h-2 rounded-full bg-accent" />
         {[0, 1, 2, 3].map((i) => (
-          <span key={i} className={clsx("h-1.5 rounded-full", i === 0 ? "bg-pink-tint-strong" : "bg-line")} />
+          <span key={i} className={clsx("h-1.5 rounded-full", i === 0 ? "bg-accent-tint-strong" : "bg-line")} />
         ))}
       </div>
       <div className="flex w-2/5 flex-col gap-[5px] rounded-lg bg-surface p-1.5">
         {[0, 1, 2, 3, 4, 5].map((i) => (
-          <span key={i} className={clsx("h-1.5 rounded-full", i === 1 ? "bg-pink-tint-strong" : "bg-line")} />
+          <span key={i} className={clsx("h-1.5 rounded-full", i === 1 ? "bg-accent-tint-strong" : "bg-line")} />
         ))}
       </div>
       <div className="flex w-2/5 flex-col gap-1.5 rounded-lg bg-surface p-1.5">
@@ -132,11 +132,11 @@ export function Onboarding() {
     <main className="h-full overflow-y-auto bg-canvas">
       <div
         aria-hidden
-        className="pointer-events-none fixed -top-40 -right-40 size-[520px] rounded-full bg-pink-tint opacity-70 blur-3xl"
+        className="pointer-events-none fixed -top-40 -right-40 size-[520px] rounded-full bg-accent-tint opacity-70 blur-3xl"
       />
       <div
         aria-hidden
-        className="pointer-events-none fixed -bottom-48 -left-40 size-[460px] rounded-full bg-pink-tint-strong opacity-40 blur-3xl"
+        className="pointer-events-none fixed -bottom-48 -left-40 size-[460px] rounded-full bg-accent-tint-strong opacity-40 blur-3xl"
       />
 
       {/* min-h-full + centering on an inner wrapper keeps tall steps scrollable from the top. */}
@@ -160,7 +160,7 @@ export function Onboarding() {
                     key={i}
                     className={clsx(
                       "h-1.5 rounded-full transition-all",
-                      i === index ? "w-6 bg-pink" : i < index ? "w-1.5 bg-pink" : "w-1.5 bg-line",
+                      i === index ? "w-6 bg-accent" : i < index ? "w-1.5 bg-accent" : "w-1.5 bg-line",
                     )}
                   />
                 ))}

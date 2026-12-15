@@ -121,9 +121,9 @@ function LocalModels() {
   const offered = servers.filter((server) => !server.added);
   if (offered.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-pink/30 bg-pink-tint/20 px-3.5 py-3">
+    <div className="flex flex-col gap-2 rounded-2xl border border-accent/30 bg-accent-tint/20 px-3.5 py-3">
       <p className="flex items-center gap-2 text-[13px] font-bold">
-        <Icon icon={ICONS.localModel} className="shrink-0 text-pink" />
+        <Icon icon={ICONS.localModel} className="shrink-0 text-accent" />
         {t("assist.local.title")}
       </p>
       <p className="text-[12.5px] text-muted">{t("assist.local.description")}</p>
@@ -472,7 +472,7 @@ function ProviderEditor({
     <form
       onSubmit={submit}
       noValidate
-      className="flex flex-col gap-3 rounded-2xl border border-pink/30 bg-pink-tint/20 px-4 py-3.5"
+      className="flex flex-col gap-3 rounded-2xl border border-accent/30 bg-accent-tint/20 px-4 py-3.5"
     >
       <p className="text-[13.5px] font-bold">
         {provider ? t("assist.providers.editTitle", { name: provider.name }) : t("assist.providers.addTitle")}
@@ -563,7 +563,7 @@ function ProviderEditor({
             <button
               type="button"
               onClick={() => void openLinkNow(kind.keyUrl!)}
-              className="inline-flex items-center gap-1 rounded font-semibold text-pink-ink hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+              className="inline-flex items-center gap-1 rounded font-semibold text-accent-ink hover:underline focus-visible:shadow-focus focus-visible:outline-none"
             >
               <Icon icon={ICONS.openExternal} size="xs" />
               {t("assist.providers.getKey", { provider: kind.label })}

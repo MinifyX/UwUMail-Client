@@ -276,10 +276,10 @@ export function ComposeAssistPanel({
         }
         if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) event.stopPropagation();
       }}
-      className="mx-3 mb-2 flex max-h-[48%] min-h-0 shrink-0 animate-fade flex-col overflow-hidden rounded-2xl border border-pink/30 bg-pink-tint/35 shadow-[0_4px_18px_rgb(225_29_116/0.08)]"
+      className="mx-3 mb-2 flex max-h-[48%] min-h-0 shrink-0 animate-fade flex-col overflow-hidden rounded-2xl border border-accent/30 bg-accent-tint/35 shadow-[0_4px_18px_rgb(225_29_116/0.08)]"
     >
       <header className="flex items-center gap-2 px-3.5 pt-2.5 pb-1.5">
-        <Icon icon={ICONS.ai} className="shrink-0 text-pink" />
+        <Icon icon={ICONS.ai} className="shrink-0 text-accent" />
         <h3 className="min-w-0 truncate text-[13.5px] font-bold">{title}</h3>
         {used && (
           <span
@@ -324,7 +324,7 @@ export function ComposeAssistPanel({
                   id={inputId}
                   value={targetLanguage}
                   onChange={(event) => setTargetLanguage(event.target.value)}
-                  className="h-9 rounded-control border border-line bg-surface px-3 text-[13.5px] font-normal focus:border-pink focus:shadow-focus focus:outline-none"
+                  className="h-9 rounded-control border border-line bg-surface px-3 text-[13.5px] font-normal focus:border-accent focus:shadow-focus focus:outline-none"
                 >
                   {TARGET_LANGUAGES.map((tag) => (
                     <option key={tag} value={tag}>
@@ -362,7 +362,7 @@ export function ComposeAssistPanel({
                         : t("assist.compose.writePlaceholder")
                       : t("assist.compose.adjustPlaceholder")
                   }
-                  className="w-full resize-none rounded-xl border border-control bg-surface px-3 py-2 text-[13.5px] placeholder:text-muted focus:border-pink focus:shadow-focus focus:outline-none"
+                  className="w-full resize-none rounded-xl border border-control bg-surface px-3 py-2 text-[13.5px] placeholder:text-muted focus:border-accent focus:shadow-focus focus:outline-none"
                 />
               </>
             )}
@@ -509,7 +509,7 @@ export function Thinking() {
       {[0, 1, 2].map((dot) => (
         <span
           key={dot}
-          className="size-1.5 animate-pulse rounded-full bg-pink"
+          className="size-1.5 animate-pulse rounded-full bg-accent"
           style={{ animationDelay: `${dot * 180}ms` }}
         />
       ))}
@@ -526,6 +526,6 @@ export function Thinking() {
 /** Where the text grows while the model writes. */
 export function Caret() {
   return (
-    <span className="ml-0.5 inline-block h-[1.05em] w-[2px] animate-pulse bg-pink align-text-bottom" aria-hidden />
+    <span className="ml-0.5 inline-block h-[1.05em] w-[2px] animate-pulse bg-accent align-text-bottom" aria-hidden />
   );
 }

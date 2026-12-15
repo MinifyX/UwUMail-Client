@@ -33,7 +33,7 @@ export function ContactAvatar({ contact, size = "list" }: { contact: ContactReco
     return (
       <span
         aria-hidden
-        className={clsx("grid shrink-0 place-items-center rounded-full bg-pink-tint text-pink-ink", SIZES[size])}
+        className={clsx("grid shrink-0 place-items-center rounded-full bg-accent-tint text-accent-ink", SIZES[size])}
       >
         <Icon icon={ICONS.people} size={size === "lg" ? "xl" : "sm"} />
       </span>

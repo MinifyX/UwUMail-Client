@@ -88,7 +88,7 @@ export function RecipientInput({ label, value, onChange, autoFocus, isUndelivera
                 "inline-flex h-7 items-center gap-1.5 rounded-full pr-1 pl-1 text-[13px] font-medium",
                 undeliverable
                   ? "bg-danger-tint text-danger-ink ring-1 ring-danger ring-inset"
-                  : "bg-pink-tint text-pink-ink",
+                  : "bg-accent-tint text-accent-ink",
               )}
             >
               {undeliverable ? (
@@ -106,7 +106,7 @@ export function RecipientInput({ label, value, onChange, autoFocus, isUndelivera
                 onClick={() => onChange(value.filter((a) => a !== address))}
                 className={clsx(
                   "grid size-5 place-items-center rounded-full",
-                  undeliverable ? "hover:bg-current/10" : "hover:bg-pink-tint-strong",
+                  undeliverable ? "hover:bg-current/10" : "hover:bg-accent-tint-strong",
                 )}
               >
                 <Icon icon={ICONS.close} size="xs" />
@@ -163,7 +163,7 @@ export function RecipientInput({ label, value, onChange, autoFocus, isUndelivera
               }}
               className={clsx(
                 "flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2",
-                index === active ? "bg-pink-tint" : "hover:bg-elevated",
+                index === active ? "bg-accent-tint" : "hover:bg-elevated",
               )}
             >
               <Avatar address={contact} size="sm" />

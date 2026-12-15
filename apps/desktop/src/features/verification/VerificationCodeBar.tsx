@@ -84,7 +84,7 @@ function CodeIcon({ code, className }: { code: VerificationCode; className?: str
     <Icon
       icon={icon}
       size="sm"
-      className={clsx(guessed(code) ? "text-warning" : "text-pink-ink", "shrink-0", className)}
+      className={clsx(guessed(code) ? "text-warning" : "text-accent-ink", "shrink-0", className)}
     />
   );
 }
@@ -134,7 +134,7 @@ function CodeChip({
         opensLink(code) && (
           <OpenLinkButton
             code={code}
-            className="h-8 rounded-xl bg-pink-tint px-3 text-[12.5px] font-bold text-pink-ink hover:bg-pink-tint-strong focus-visible:shadow-focus focus-visible:outline-none"
+            className="h-8 rounded-xl bg-accent-tint px-3 text-[12.5px] font-bold text-accent-ink hover:bg-accent-tint-strong focus-visible:shadow-focus focus-visible:outline-none"
           />
         )
       ) : (
@@ -181,7 +181,7 @@ export function SubjectCodeChip({ code }: { code: VerificationCode }) {
     <span
       className={clsx(
         "inline-flex h-[18px] shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-bold",
-        guessed(code) ? "bg-warning-tint text-warning-ink" : "bg-pink-tint text-pink-ink",
+        guessed(code) ? "bg-warning-tint text-warning-ink" : "bg-accent-tint text-accent-ink",
       )}
     >
       <Icon icon={code.kind === "link" ? ICONS.link : ICONS.oneTimeCode} size="xs" />

@@ -1,5 +1,16 @@
 import clsx from "clsx";
-import { Button, Icon, IconButton, type IconProps, ICONS, Segmented, Select, Toggle, Wordmark } from "@uwusuite/design";
+import {
+  AccentPicker,
+  Button,
+  Icon,
+  IconButton,
+  type IconProps,
+  ICONS,
+  Segmented,
+  Select,
+  Toggle,
+  Wordmark,
+} from "@uwusuite/design";
 import { AssistantSettings } from "../assist/settings/AssistantSettings";
 import { GroupsSettings } from "../groups/GroupsSettings";
 import { LabelsSettings } from "../labels/LabelsSettings";
@@ -132,6 +143,13 @@ function Appearance() {
             { value: "normal", label: t("contrast.normal") },
             { value: "high", label: t("contrast.high") },
           ]}
+        />
+      </Row>
+      <Row label={t("settings.accent")}>
+        <AccentPicker
+          label={t("settings.accent")}
+          value={settings.accent}
+          onChange={(accent) => settings.update({ accent })}
         />
       </Row>
       <FontPicker />
@@ -628,7 +646,7 @@ function SharedMailboxesOf({ account, shared }: { account: Account; shared: Acco
       {shared.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {shared.map((mailbox) => (
-            <li key={mailbox.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-pink-tint/40 px-3 py-2">
+            <li key={mailbox.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-accent-tint/40 px-3 py-2">
               <span className="min-w-0 flex-1 basis-40">
                 <span className="block text-[13.5px] font-semibold break-all">{mailbox.email}</span>
                 {mailbox.displayName && <span className="block text-[12.5px] text-muted">{mailbox.displayName}</span>}
@@ -743,7 +761,7 @@ function About() {
       </div>
       <p className="max-w-[360px] text-[13px] text-muted">{t("settings.license")}</p>
       {backend().kind === "demo" && (
-        <p className="rounded-full bg-pink-tint px-3 py-1 text-[12.5px] font-semibold text-pink-ink">
+        <p className="rounded-full bg-accent-tint px-3 py-1 text-[12.5px] font-semibold text-accent-ink">
           {t("status.demo")}
         </p>
       )}
@@ -853,7 +871,9 @@ export function SettingsDialog() {
                 aria-current={section === id ? "page" : undefined}
                 className={clsx(
                   "flex h-10 shrink-0 items-center gap-3 rounded-xl px-3 text-left text-[13.5px] font-semibold transition-colors",
-                  section === id ? "bg-pink-tint text-pink-ink" : "text-muted hover:bg-pink-tint/50 hover:text-ink",
+                  section === id
+                    ? "bg-accent-tint text-accent-ink"
+                    : "text-muted hover:bg-accent-tint/50 hover:text-ink",
                 )}
               >
                 <Icon icon={Glyph} size="md" />

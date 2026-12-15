@@ -45,17 +45,17 @@ export function WorkspaceSwitch({ size = "md", onCanvas = false, className }: Wo
             className={clsx(
               "flex min-w-0 flex-1 items-center justify-center rounded-full px-2 font-semibold transition-colors",
               size === "lg" ? "h-10 gap-2.5 text-[14.5px]" : "h-8 gap-2 text-[13px]",
-              current ? "bg-surface text-pink-ink shadow-sm" : "text-muted hover:text-ink",
+              current ? "bg-surface text-accent-ink shadow-sm" : "text-muted hover:text-ink",
             )}
           >
             {/* The count sits on the icon like on an app icon, so the name keeps its room in the narrow sidebar. */}
             <span className="relative shrink-0">
-              <Icon icon={WORKSPACE_ICONS[workspace]} className={clsx(current && "text-pink")} />
+              <Icon icon={WORKSPACE_ICONS[workspace]} className={clsx(current && "text-accent")} />
               {count > 0 && (
                 <span
                   aria-hidden
                   className={clsx(
-                    "absolute -top-1.5 -right-2 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-pink-solid px-1 text-[10px] leading-none font-bold text-on-pink ring-2",
+                    "absolute -top-1.5 -right-2 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-accent-solid px-1 text-[10px] leading-none font-bold text-on-accent ring-2",
                     onCanvas ? "ring-hairline" : "ring-canvas",
                   )}
                 >

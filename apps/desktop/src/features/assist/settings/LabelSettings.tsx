@@ -511,10 +511,10 @@ function LabelEditor({
     <form
       onSubmit={submit}
       noValidate
-      className="flex flex-col gap-3 rounded-2xl border border-pink/30 bg-pink-tint/20 px-4 py-3.5"
+      className="flex flex-col gap-3 rounded-2xl border border-accent/30 bg-accent-tint/20 px-4 py-3.5"
     >
       <p className="flex items-center gap-1.5 text-[13.5px] font-bold">
-        <Icon icon={ICONS.labels} className="text-pink" />
+        <Icon icon={ICONS.labels} className="text-accent" />
         {label ? t("assist.labels.editTitle", { name: label.name }) : t("assist.labels.newTitle")}
       </p>
       <Field label={t("assist.labels.name")} error={problemText("name")}>

@@ -67,12 +67,12 @@ export function MiniMonth({ onPick }: { onPick?: () => void }) {
                     className={clsx(
                       "mx-auto grid size-7 place-items-center rounded-full font-semibold transition-colors",
                       day === today
-                        ? "bg-pink-solid text-on-pink"
+                        ? "bg-accent-solid text-on-accent"
                         : selected(day)
-                          ? "bg-pink-tint text-pink-ink"
+                          ? "bg-accent-tint text-accent-ink"
                           : day.slice(0, 7) === month.slice(0, 7)
-                            ? "text-ink hover:bg-pink-tint/60"
-                            : "text-muted hover:bg-pink-tint/60",
+                            ? "text-ink hover:bg-accent-tint/60"
+                            : "text-muted hover:bg-accent-tint/60",
                     )}
                   >
                     {Number(day.slice(8))}

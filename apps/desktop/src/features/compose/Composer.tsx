@@ -536,7 +536,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
     const names = [...draft.to, ...draft.cc, ...draft.bcc].map((a) => a.name || a.email).join(", ");
     return (
       <div className="fixed inset-x-3 bottom-[84px] z-30 flex animate-slide-up items-center gap-2 rounded-2xl bg-toast py-1.5 pr-1.5 pl-4 text-toast-ink shadow-float dark:bg-elevated dark:text-ink">
-        <Icon icon={ICONS.compose} className="shrink-0 text-toast-accent dark:text-pink" />
+        <Icon icon={ICONS.compose} className="shrink-0 text-toast-accent dark:text-accent" />
         <button type="button" onClick={() => setMinimized(false)} className="min-w-0 flex-1 py-1 text-left">
           <span className="block truncate text-[13.5px] font-bold">
             {names ? t("mobile.draft.to", { names }) : title}
@@ -564,7 +564,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
         onClick={() => setMinimized(false)}
         className="fixed right-6 bottom-0 z-40 flex h-12 w-80 items-center gap-3 rounded-t-2xl bg-toast px-4 text-left text-[13.5px] font-semibold text-toast-ink shadow-float dark:bg-elevated dark:text-ink"
       >
-        <Icon icon={ICONS.compose} className="text-toast-accent dark:text-pink" />
+        <Icon icon={ICONS.compose} className="text-toast-accent dark:text-accent" />
         <span className="min-w-0 flex-1 truncate">{title}</span>
         <Icon icon={ICONS.expand} className="rotate-180" />
       </button>
@@ -726,7 +726,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
           <button
             type="button"
             onClick={() => setShowCc(true)}
-            className="absolute top-2.5 right-4 rounded-full px-2 py-1 text-[12px] font-semibold text-muted hover:bg-pink-tint hover:text-pink-ink"
+            className="absolute top-2.5 right-4 rounded-full px-2 py-1 text-[12px] font-semibold text-muted hover:bg-accent-tint hover:text-accent-ink"
           >
             {t("compose.showCcBcc")}
           </button>
@@ -832,7 +832,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
             body.current = event.currentTarget.innerHTML;
             setEdits((count) => count + 1);
           }}
-          className="min-h-full px-5 py-4 text-[14.5px] leading-relaxed outline-none empty:before:pointer-events-none empty:before:text-faint empty:before:content-[attr(data-placeholder)] [&_a]:text-pink-ink [&_a]:underline [&_blockquote]:my-2 [&_blockquote]:border-l-[3px] [&_blockquote]:border-pink-tint-strong [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_p]:min-h-[1.4em] [&_ul]:list-disc [&_ul]:pl-6"
+          className="min-h-full px-5 py-4 text-[14.5px] leading-relaxed outline-none empty:before:pointer-events-none empty:before:text-faint empty:before:content-[attr(data-placeholder)] [&_a]:text-accent-ink [&_a]:underline [&_blockquote]:my-2 [&_blockquote]:border-l-[3px] [&_blockquote]:border-accent-tint-strong [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_p]:min-h-[1.4em] [&_ul]:list-disc [&_ul]:pl-6"
         />
       </div>
 
@@ -868,7 +868,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
                   changed();
                   setAttachments(attachments.filter((_, i) => i !== index));
                 }}
-                className="grid size-6 place-items-center rounded-full hover:bg-pink-tint"
+                className="grid size-6 place-items-center rounded-full hover:bg-accent-tint"
               >
                 <Icon icon={ICONS.close} size="xs" />
               </button>

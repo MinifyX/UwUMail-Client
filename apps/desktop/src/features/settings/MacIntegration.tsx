@@ -32,7 +32,7 @@ export function MacIntegration() {
     <>
       <Row label={t("settings.mac.defaultMail")} description={t("settings.mac.defaultMailDesc")}>
         {data.defaultMail ? (
-          <p className="text-[13px] font-semibold text-pink-ink">{t("settings.mac.isDefaultMail")}</p>
+          <p className="text-[13px] font-semibold text-accent-ink">{t("settings.mac.isDefaultMail")}</p>
         ) : (
           <Button
             size="sm"

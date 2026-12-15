@@ -65,7 +65,7 @@ export function SectionRail({ className }: { className?: string }) {
               }
               className={clsx(
                 "grid size-11 place-items-center rounded-[14px] transition-colors",
-                active ? "bg-pink-tint text-pink-ink" : "text-muted hover:bg-hairline hover:text-ink",
+                active ? "bg-accent-tint text-accent-ink" : "text-muted hover:bg-hairline hover:text-ink",
               )}
             >
               <Icon icon={icon} size="lg" />
@@ -87,7 +87,7 @@ export function SectionRail({ className }: { className?: string }) {
               onClick={() => openGroup(group.id)}
               className={clsx(
                 "relative grid size-11 place-items-center rounded-[14px] transition-colors",
-                active ? "bg-pink-tint text-pink-ink" : "text-muted hover:bg-hairline hover:text-ink",
+                active ? "bg-accent-tint text-accent-ink" : "text-muted hover:bg-hairline hover:text-ink",
               )}
             >
               <Icon icon={groupIcon(group.icon)} size="lg" />
@@ -133,7 +133,7 @@ export function SectionRail({ className }: { className?: string }) {
               onClick={() => openInbox(account.id)}
               className={clsx(
                 "grid size-11 place-items-center rounded-full transition-shadow",
-                active && "ring-2 ring-pink",
+                active && "ring-2 ring-accent",
               )}
             >
               <Avatar address={{ name: account.displayName || account.name, email: account.email }} size="sm" />

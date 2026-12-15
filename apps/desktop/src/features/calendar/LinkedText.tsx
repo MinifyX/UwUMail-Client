@@ -41,7 +41,7 @@ export function CheckedLink({ url }: { url: string }) {
         sheet();
       }}
       onDragStart={(event) => event.preventDefault()}
-      className="cursor-pointer break-all text-pink-ink underline decoration-pink/40 underline-offset-2 hover:decoration-pink focus-visible:rounded-sm focus-visible:shadow-focus focus-visible:outline-none"
+      className="cursor-pointer break-all text-accent-ink underline decoration-accent/40 underline-offset-2 hover:decoration-accent focus-visible:rounded-sm focus-visible:shadow-focus focus-visible:outline-none"
     >
       {url}
     </span>

@@ -18,7 +18,7 @@ export function ApprovalsBanner({ className }: { className?: string }) {
       onClick={() => openApprovals(only ? { accountId: only.accountId, approvalId: only.id } : null)}
       className={clsx(
         "flex min-h-11 w-full items-center gap-2.5 rounded-2xl border border-warning/60 bg-surface px-3 py-1.5 text-left",
-        "hover:bg-pink-tint/50 focus-visible:shadow-focus focus-visible:outline-none",
+        "hover:bg-accent-tint/50 focus-visible:shadow-focus focus-visible:outline-none",
         className,
       )}
     >
@@ -27,7 +27,7 @@ export function ApprovalsBanner({ className }: { className?: string }) {
         <span className="font-bold">{t("approvals.banner.title", { count: waiting.length })}</span>
         <span className="block truncate text-muted">{only ? only.summary : t("approvals.banner.many")}</span>
       </span>
-      <span className="shrink-0 text-[13px] font-bold text-pink-ink">{t("approvals.banner.open")}</span>
+      <span className="shrink-0 text-[13px] font-bold text-accent-ink">{t("approvals.banner.open")}</span>
     </button>
   );
 }

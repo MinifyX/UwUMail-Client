@@ -308,9 +308,9 @@ function ApprovalRow({ approval, onOpen }: { approval: McpApproval; onOpen: () =
         type="button"
         onClick={onOpen}
         data-approval={approval.id}
-        className="flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left hover:bg-pink-tint/50 focus-visible:shadow-focus focus-visible:outline-none"
+        className="flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left hover:bg-accent-tint/50 focus-visible:shadow-focus focus-visible:outline-none"
       >
-        <Icon icon={KIND_ICONS[approval.kind]} size="sm" className="mt-0.5 shrink-0 text-pink-ink" />
+        <Icon icon={KIND_ICONS[approval.kind]} size="sm" className="mt-0.5 shrink-0 text-accent-ink" />
         <span className="min-w-0 flex-1">
           <span dir="auto" className="block text-[13.5px] text-ink">
             {approval.summary || kindText(approval, t)}
@@ -343,7 +343,7 @@ function ApprovalDetail({
   return (
     <div className="grid gap-4" data-approval-detail={approval.id}>
       <div className="flex items-start gap-3">
-        <Icon icon={KIND_ICONS[approval.kind]} className="mt-0.5 shrink-0 text-pink-ink" />
+        <Icon icon={KIND_ICONS[approval.kind]} className="mt-0.5 shrink-0 text-accent-ink" />
         <div className="min-w-0 flex-1">
           <p dir="auto" className="text-[14px] font-bold text-ink">
             {approval.summary || kindText(approval, t)}

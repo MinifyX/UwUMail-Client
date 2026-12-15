@@ -3,15 +3,16 @@ import { QUERIES, type ResolvedAppearance, useAppearance } from "@uwusuite/desig
 import { useSettings } from "@/state/settings";
 
 /**
- * Settings → Darstellung → Design, Kontrast and Animationen, resolved against the system by
- * @uwusuite/design and mirrored onto <html data-theme data-contrast data-motion>, where the styles
+ * Settings → Darstellung → Design, Kontrast, Akzentfarbe and Animationen, resolved against the system by
+ * @uwusuite/design and mirrored onto <html data-theme data-contrast data-motion data-accent>, where the styles
  * switch. public/boot.js does the same before the first paint. Call it once, in App.
  */
 export function useApplyTheme(): ResolvedAppearance {
   const theme = useSettings((s) => s.theme);
   const contrast = useSettings((s) => s.contrast);
   const motion = useSettings((s) => s.motion);
-  return useAppearance({ theme, contrast, motion });
+  const accent = useSettings((s) => s.accent);
+  return useAppearance({ theme, contrast, motion, accent });
 }
 
 function useSystemDark() {

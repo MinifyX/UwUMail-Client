@@ -128,7 +128,7 @@ export function LabelSuggestCard({ message }: { message: Message }) {
       className="flex animate-fade flex-col gap-3 rounded-[18px] border border-line bg-canvas px-4 py-3"
     >
       <header className="flex items-center gap-2">
-        <Icon icon={ICONS.labels} className="shrink-0 text-pink" />
+        <Icon icon={ICONS.labels} className="shrink-0 text-accent" />
         <h3 className="min-w-0 flex-1 truncate text-[13.5px] font-bold">{t("assist.labelAgain.title")}</h3>
         {result && (
           <span className="hidden min-w-0 truncate text-[11.5px] font-semibold text-muted sm:inline">
@@ -177,7 +177,7 @@ export function LabelSuggestCard({ message }: { message: Message }) {
                 const checked = choice[verdict.labelId] ?? verdict.fits;
                 return (
                   <li key={verdict.labelId}>
-                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl px-2 py-1.5 hover:bg-pink-tint/40">
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl px-2 py-1.5 hover:bg-accent-tint/40">
                       <input
                         type="checkbox"
                         checked={checked}
@@ -203,7 +203,7 @@ export function LabelSuggestCard({ message }: { message: Message }) {
                           </span>
                           {on && <span className="text-[11px] text-muted">{t("assist.labelAgain.isSet")}</span>}
                           {entry && checked !== on && (
-                            <span className="text-[11px] font-semibold text-pink-ink">
+                            <span className="text-[11px] font-semibold text-accent-ink">
                               {checked ? t("assist.labelAgain.willAdd") : t("assist.labelAgain.willRemove")}
                             </span>
                           )}

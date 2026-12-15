@@ -397,7 +397,7 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
 
         {checked.length > 0 ? (
           <div
-            className="flex h-9 items-center gap-0.5 rounded-full bg-pink-tint pr-1 pl-1 text-pink-ink"
+            className="flex h-9 items-center gap-0.5 rounded-full bg-accent-tint pr-1 pl-1 text-accent-ink"
             role="toolbar"
             aria-label={t("list.selected", { count: checked.length })}
           >
@@ -491,7 +491,7 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
             {" · "}
             <button
               type="button"
-              className="font-semibold text-pink-ink hover:underline"
+              className="font-semibold text-accent-ink hover:underline"
               onClick={() => openSettings("groups")}
             >
               {t("groups.manage")}

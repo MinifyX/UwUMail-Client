@@ -28,7 +28,7 @@ export function FontPicker() {
             className={clsx(
               "flex flex-col items-start gap-0.5 rounded-control border px-3 py-2 text-left transition-colors",
               font === choice
-                ? "border-pink bg-pink-tint text-pink-ink"
+                ? "border-accent bg-accent-tint text-accent-ink"
                 : "border-hairline text-ink hover:border-line hover:bg-canvas",
             )}
           >

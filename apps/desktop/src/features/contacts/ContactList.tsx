@@ -86,7 +86,7 @@ export function ContactList({ className, header }: { className?: string; header?
             }}
             placeholder={t("contacts.search")}
             aria-label={t("contacts.search")}
-            className="h-10 w-full rounded-full border border-transparent bg-canvas pr-10 pl-10 text-[13.5px] placeholder:text-muted focus:border-pink focus:bg-surface focus:shadow-focus focus:outline-none"
+            className="h-10 w-full rounded-full border border-transparent bg-canvas pr-10 pl-10 text-[13.5px] placeholder:text-muted focus:border-accent focus:bg-surface focus:shadow-focus focus:outline-none"
           />
           {search && (
             <IconButton
@@ -152,7 +152,7 @@ export function ContactList({ className, header }: { className?: string; header?
                   {newLetter && lettered && (
                     <li
                       aria-hidden={!favorite}
-                      className="sticky top-0 z-[1] bg-surface/95 px-3 pt-3 pb-1 text-[12px] font-bold text-pink-ink backdrop-blur-sm"
+                      className="sticky top-0 z-[1] bg-surface/95 px-3 pt-3 pb-1 text-[12px] font-bold text-accent-ink backdrop-blur-sm"
                     >
                       {favorite ? t("prm.favorites") : letter}
                     </li>
@@ -164,7 +164,7 @@ export function ContactList({ className, header }: { className?: string; header?
                       aria-current={selectedId === contact.id ? "true" : undefined}
                       className={clsx(
                         "flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors",
-                        selectedId === contact.id ? "bg-pink-tint" : "hover:bg-pink-tint/50",
+                        selectedId === contact.id ? "bg-accent-tint" : "hover:bg-accent-tint/50",
                       )}
                     >
                       <ContactAvatar contact={contact} />
@@ -184,7 +184,7 @@ export function ContactList({ className, header }: { className?: string; header?
                         <span
                           className={clsx(
                             "flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold tabular-nums",
-                            birthdayToday ? "bg-pink-tint text-pink-ink" : "bg-canvas text-muted",
+                            birthdayToday ? "bg-accent-tint text-accent-ink" : "bg-canvas text-muted",
                           )}
                           title={age !== null ? t("contacts.yearsOld", { count: age }) : t("contacts.isToday")}
                         >

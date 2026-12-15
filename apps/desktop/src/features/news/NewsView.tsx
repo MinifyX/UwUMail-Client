@@ -198,7 +198,7 @@ function NavRow({
         onClick={onClick}
         className={clsx(
           "flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 text-left text-[13.5px] transition-colors",
-          active ? "bg-pink-tint font-semibold text-pink-ink" : "text-ink hover:bg-hairline",
+          active ? "bg-accent-tint font-semibold text-accent-ink" : "text-ink hover:bg-hairline",
         )}
       >
         <span className="flex size-5 shrink-0 items-center justify-center">{icon}</span>
@@ -481,18 +481,18 @@ function ItemRow({
       onClick={onOpen}
       className={clsx(
         "flex w-full gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors",
-        active ? "bg-pink-tint" : "hover:bg-hairline",
+        active ? "bg-accent-tint" : "hover:bg-hairline",
       )}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-1.5 text-[12px] text-muted">
-          {!item.isRead && <span className="size-2 shrink-0 rounded-full bg-pink" aria-hidden />}
+          {!item.isRead && <span className="size-2 shrink-0 rounded-full bg-accent" aria-hidden />}
           <span className="min-w-0 truncate">{source ? sourceName(source) : ""}</span>
           <span aria-hidden>·</span>
           <time dateTime={itemDate(item)} className="shrink-0">
             {date}
           </time>
-          {item.isStarred && <Icon icon={ICONS.favorite} size="sm" className="ml-auto shrink-0 text-pink-ink" />}
+          {item.isStarred && <Icon icon={ICONS.favorite} size="sm" className="ml-auto shrink-0 text-accent-ink" />}
         </span>
         <span className={clsx("line-clamp-2 text-[14px] leading-snug", item.isRead ? "font-medium" : "font-bold")}>
           {item.title}

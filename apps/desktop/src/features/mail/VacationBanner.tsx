@@ -29,18 +29,18 @@ export function VacationBanner({ className }: { className?: string }) {
       onClick={() => useUi.getState().openSettings("signaturesAway")}
       className={clsx(
         "flex min-h-11 w-full items-center gap-2.5 rounded-2xl border border-hairline bg-surface px-3 py-1.5 text-left",
-        "hover:bg-pink-tint/50 focus-visible:shadow-focus focus-visible:outline-none",
+        "hover:bg-accent-tint/50 focus-visible:shadow-focus focus-visible:outline-none",
         className,
       )}
     >
-      <Icon icon={ICONS.vacation} size="sm" className="shrink-0 text-pink-ink" />
+      <Icon icon={ICONS.vacation} size="sm" className="shrink-0 text-accent-ink" />
       <span className="min-w-0 flex-1 text-[13.5px] text-ink">
         <span className="font-bold">
           {only ? t("vacation.banner.one") : t("vacation.banner.other", { count: active.length })}
         </span>
         <span className="block truncate text-muted">{detail}</span>
       </span>
-      <span className="shrink-0 text-[13px] font-bold text-pink-ink">{t("vacation.banner.open")}</span>
+      <span className="shrink-0 text-[13px] font-bold text-accent-ink">{t("vacation.banner.open")}</span>
     </button>
   );
 }

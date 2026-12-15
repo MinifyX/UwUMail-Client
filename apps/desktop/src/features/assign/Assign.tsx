@@ -137,8 +137,8 @@ function Bar({ thread, account }: { thread: ThreadSummary; account: Account }) {
             className={clsx(
               chip,
               assignee
-                ? "border-pink/40 bg-pink-tint text-pink-ink"
-                : "border-dashed border-line text-muted hover:border-pink hover:text-pink-ink",
+                ? "border-accent/40 bg-accent-tint text-accent-ink"
+                : "border-dashed border-line text-muted hover:border-accent hover:text-accent-ink",
             )}
           >
             <Icon icon={ICONS.account} size="xs" />
@@ -155,7 +155,7 @@ function Bar({ thread, account }: { thread: ThreadSummary; account: Account }) {
           chip,
           done
             ? "border-success-ink/30 bg-success-tint text-success-ink"
-            : "border-dashed border-line text-muted hover:border-pink hover:text-pink-ink",
+            : "border-dashed border-line text-muted hover:border-accent hover:text-accent-ink",
         )}
       >
         <Icon icon={ICONS.done} size="xs" />
@@ -180,7 +180,7 @@ export function RowMarks({ keywords }: { keywords: string[] | undefined }) {
         </span>
       )}
       {assignee && (
-        <span className="max-w-[8rem] truncate rounded-full bg-pink-tint px-1.5 text-pink-ink">
+        <span className="max-w-[8rem] truncate rounded-full bg-accent-tint px-1.5 text-accent-ink">
           {t("assign.to", { name: assignee })}
         </span>
       )}

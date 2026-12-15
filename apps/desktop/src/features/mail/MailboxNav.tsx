@@ -65,10 +65,10 @@ function NavItem({ icon: Glyph, label, count, active, onClick, title, menu }: Na
       className={clsx(
         "group flex h-9 w-full min-w-0 items-center gap-3 rounded-xl px-3 text-left text-[13.5px] transition-colors",
         menu && "flex-1",
-        active ? "bg-pink-tint font-semibold text-pink-ink" : "text-ink/85 hover:bg-pink-tint/50",
+        active ? "bg-accent-tint font-semibold text-accent-ink" : "text-ink/85 hover:bg-accent-tint/50",
       )}
     >
-      <Icon icon={Glyph} size="md" className={clsx("shrink-0", active ? "text-pink" : "text-muted")} />
+      <Icon icon={Glyph} size="md" className={clsx("shrink-0", active ? "text-accent" : "text-muted")} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count !== undefined && count > 0 && <Badge count={count} />}
     </button>
@@ -182,7 +182,7 @@ function folderMenuItems(
 }
 
 function NavGlyph({ icon, active }: { icon: IconProps["icon"]; active: boolean }) {
-  return <Icon icon={icon} size="md" className={clsx("shrink-0", active ? "text-pink" : "text-muted")} />;
+  return <Icon icon={icon} size="md" className={clsx("shrink-0", active ? "text-accent" : "text-muted")} />;
 }
 
 function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
@@ -252,7 +252,7 @@ function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
         }}
         className={clsx(
           "group relative flex h-9 items-center rounded-xl transition-colors",
-          active ? "bg-pink-tint font-semibold text-pink-ink" : "text-ink/85 hover:bg-pink-tint/50",
+          active ? "bg-accent-tint font-semibold text-accent-ink" : "text-ink/85 hover:bg-accent-tint/50",
         )}
         style={{ paddingLeft: 6 + depth * INDENT }}
       >
@@ -262,7 +262,7 @@ function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
             onClick={() => toggleFolder(folder.id)}
             aria-label={t("nav.toggleFolder", { name: label })}
             title={t("nav.toggleFolder", { name: label })}
-            className="grid size-5 shrink-0 place-items-center rounded-md text-muted hover:bg-pink-tint-strong hover:text-ink"
+            className="grid size-5 shrink-0 place-items-center rounded-md text-muted hover:bg-accent-tint-strong hover:text-ink"
           >
             <Icon icon={ICONS.expand} size="xs" className={clsx("transition-transform", collapsed && "-rotate-90")} />
           </button>
@@ -358,7 +358,7 @@ function accountMenuItems(
 /** Syncing, offline or failing, next to a mailbox's name; nothing while all is well. */
 function AccountStatusIcon({ state, label }: { state: Account["status"]["state"]; label?: string }) {
   if (state === "syncing")
-    return <Icon icon={ICONS.loading} size="xs" className="animate-spin text-pink" label={label} />;
+    return <Icon icon={ICONS.loading} size="xs" className="animate-spin text-accent" label={label} />;
   if (state === "offline") return <Icon icon={ICONS.offline} size="xs" className="text-warning-ink" label={label} />;
   if (state === "error") return <Icon icon={ICONS.error} size="xs" className="text-danger-ink" label={label} />;
   return null;
@@ -383,7 +383,7 @@ function MoreFolders({ nodes, account }: { nodes: FolderNode[]; account: Account
         type="button"
         onClick={() => setOpen(!open)}
         title={t("folders.moreFoldersHint")}
-        className="flex h-9 w-full items-center gap-2.5 rounded-xl pr-3 text-left text-[13.5px] text-muted transition-colors hover:bg-pink-tint/50 hover:text-ink"
+        className="flex h-9 w-full items-center gap-2.5 rounded-xl pr-3 text-left text-[13.5px] text-muted transition-colors hover:bg-accent-tint/50 hover:text-ink"
         style={{ paddingLeft: 6 + depth * INDENT }}
       >
         <span className="grid size-5 shrink-0 place-items-center">
@@ -473,8 +473,8 @@ function AccountSection({
         className={clsx(
           "group flex items-center",
           nested ? "rounded-xl transition-colors" : "rounded-lg",
-          nested && (inboxActive ? "bg-pink-tint" : "hover:bg-pink-tint/50"),
-          dropping && "ring-2 ring-pink",
+          nested && (inboxActive ? "bg-accent-tint" : "hover:bg-accent-tint/50"),
+          dropping && "ring-2 ring-accent",
         )}
         {...heading}
         onContextMenu={(event) => {
@@ -511,7 +511,7 @@ function AccountSection({
               aria-expanded={open}
               aria-label={t("nav.toggleFolder", { name: sharedMailboxLabel(account) })}
               title={t("nav.toggleFolder", { name: sharedMailboxLabel(account) })}
-              className="ml-1.5 grid size-5 shrink-0 place-items-center rounded-md text-muted hover:bg-pink-tint-strong hover:text-ink"
+              className="ml-1.5 grid size-5 shrink-0 place-items-center rounded-md text-muted hover:bg-accent-tint-strong hover:text-ink"
             >
               <Icon icon={ICONS.expand} size="xs" className={clsx("transition-transform", !open && "-rotate-90")} />
             </button>
@@ -522,7 +522,7 @@ function AccountSection({
               title={statusLabel ?? t("shared.of", { email: account.email })}
               className={clsx(
                 "flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-xl pr-2 pl-1 text-left text-[13.5px]",
-                inboxActive ? "font-semibold text-pink-ink" : "text-ink/85",
+                inboxActive ? "font-semibold text-accent-ink" : "text-ink/85",
               )}
             >
               <NavGlyph icon={ICONS.people} active={inboxActive} />

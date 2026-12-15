@@ -87,7 +87,7 @@ export function SpamCheckCard({ message, inJunk }: SpamCheckCardProps) {
       className="flex animate-fade flex-col gap-3 rounded-[18px] border border-line bg-canvas px-4 py-3"
     >
       <header className="flex items-center gap-2">
-        <Icon icon={ICONS.spamCheck} className="shrink-0 text-pink" />
+        <Icon icon={ICONS.spamCheck} className="shrink-0 text-accent" />
         <h3 className="min-w-0 flex-1 truncate text-[13.5px] font-bold">{t("assist.spam.title")}</h3>
         {saved && !state.working && (
           <span className="hidden min-w-0 truncate text-[11.5px] font-semibold text-muted sm:inline">

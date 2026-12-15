@@ -102,13 +102,13 @@ function WorkspaceSetup({
                 onClick={() => toggle(account.id)}
                 className={clsx(
                   "flex w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left transition-colors",
-                  checked ? "border-pink bg-pink-tint/60" : "border-line hover:border-pink-tint-strong",
+                  checked ? "border-accent bg-accent-tint/60" : "border-line hover:border-accent-tint-strong",
                 )}
               >
                 <span
                   className={clsx(
                     "grid size-5 shrink-0 place-items-center rounded-md border-2 transition-colors",
-                    checked ? "border-pink-solid bg-pink-solid text-on-pink" : "border-line bg-surface",
+                    checked ? "border-accent-solid bg-accent-solid text-on-accent" : "border-line bg-surface",
                   )}
                   aria-hidden
                 >

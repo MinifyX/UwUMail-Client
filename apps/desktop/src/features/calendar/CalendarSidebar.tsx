@@ -24,7 +24,7 @@ function SidebarLink({ icon: Glyph, label, onClick }: { icon: IconProps["icon"];
     <button
       type="button"
       onClick={onClick}
-      className="flex h-9 w-full items-center gap-3 rounded-xl px-3 text-left text-[13.5px] text-ink/85 transition-colors hover:bg-pink-tint/50"
+      className="flex h-9 w-full items-center gap-3 rounded-xl px-3 text-left text-[13.5px] text-ink/85 transition-colors hover:bg-accent-tint/50"
     >
       <Icon icon={Glyph} size="md" className="shrink-0 text-muted" />
       <span className="min-w-0 flex-1 truncate">{label}</span>

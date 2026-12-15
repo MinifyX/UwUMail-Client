@@ -72,7 +72,7 @@ export function BirthdayHint({ accountId, onOpen }: { accountId: string; onOpen:
   return (
     <aside
       aria-label={t("calendar.birthdays.hintTitle", { count: open.length })}
-      className="relative flex flex-col gap-2 rounded-2xl border border-line bg-pink-tint/35 px-3.5 pt-3 pb-3"
+      className="relative flex flex-col gap-2 rounded-2xl border border-line bg-accent-tint/35 px-3.5 pt-3 pb-3"
     >
       <IconButton
         icon={ICONS.close}
@@ -85,7 +85,7 @@ export function BirthdayHint({ accountId, onOpen }: { accountId: string; onOpen:
         }}
       />
       <p className="flex items-center gap-2 pr-7 text-[13px] font-bold">
-        <Icon icon={ICONS.birthday} className="shrink-0 text-pink-ink" />
+        <Icon icon={ICONS.birthday} className="shrink-0 text-accent-ink" />
         {t("calendar.birthdays.hintTitle", { count: open.length })}
       </p>
       <p className="text-[12.5px] text-muted">{t("calendar.birthdays.hintBody")}</p>
@@ -403,7 +403,7 @@ function UnclearEntry({
             className={clsx(
               "h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors",
               plan.action === action
-                ? "bg-pink-tint font-semibold text-pink-ink"
+                ? "bg-accent-tint font-semibold text-accent-ink"
                 : "border border-line text-muted hover:border-faint/60 hover:text-ink",
             )}
           >
@@ -442,7 +442,9 @@ function UnclearEntry({
                     onClick={() => onPlan({ action: "assign", contactId: choice.id, include: true })}
                     className={clsx(
                       "flex h-8 w-full items-center rounded-lg px-2.5 text-left text-[13px]",
-                      assigned === choice.id ? "bg-pink-tint font-semibold text-pink-ink" : "hover:bg-pink-tint/50",
+                      assigned === choice.id
+                        ? "bg-accent-tint font-semibold text-accent-ink"
+                        : "hover:bg-accent-tint/50",
                     )}
                   >
                     <span className="min-w-0 truncate">{choice.name}</span>

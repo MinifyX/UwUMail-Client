@@ -65,7 +65,7 @@ export function SummaryCard({ kind, id, count }: SummaryCardProps) {
   return (
     <section
       aria-label={kind === "mail" ? t("assist.summary.mail") : t("assist.summary.thread")}
-      className="flex animate-fade flex-col rounded-[18px] border border-pink/25 bg-gradient-to-br from-pink-tint/60 to-surface px-4 py-3"
+      className="flex animate-fade flex-col rounded-[18px] border border-accent/25 bg-gradient-to-br from-accent-tint/60 to-surface px-4 py-3"
     >
       <header className="flex items-center gap-2">
         <button
@@ -75,7 +75,7 @@ export function SummaryCard({ kind, id, count }: SummaryCardProps) {
           onClick={() => setOpen(!open)}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left focus-visible:shadow-focus focus-visible:outline-none"
         >
-          <Icon icon={ICONS.ai} className="shrink-0 text-pink" />
+          <Icon icon={ICONS.ai} className="shrink-0 text-accent" />
           <span className="truncate text-[13.5px] font-bold">
             {kind === "mail" ? t("assist.summary.mail") : t("assist.summary.threadCount", { count: count ?? 0 })}
           </span>
@@ -104,7 +104,7 @@ export function SummaryCard({ kind, id, count }: SummaryCardProps) {
             <ul className="mt-1.5 flex flex-col gap-1 pl-1">
               {points.map((point, index) => (
                 <li key={index} className="flex gap-2 leading-snug">
-                  <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-pink" aria-hidden />
+                  <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
                   <span className="min-w-0">{point}</span>
                 </li>
               ))}
