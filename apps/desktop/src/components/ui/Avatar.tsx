@@ -105,7 +105,7 @@ function SenderAvatar({ address, size = "md", className, pictureAddress, message
             }}
             onError={() => (cors ? setWithoutCors(shown.url) : setFailed(shown.url))}
             className={clsx(
-              fill ? "size-full object-cover" : "object-contain",
+              fill ? "absolute inset-0 size-full object-cover" : "object-contain",
               !fill && (shown.kind === "logo" ? "size-[72%]" : "size-[62%]"),
             )}
           />
