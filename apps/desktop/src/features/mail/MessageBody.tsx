@@ -2,10 +2,10 @@ import { detectPlatform } from "@uwusuite/design";
 import DOMPurify from "dompurify";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ImageSizeProbe, Message } from "@/backend/types";
-import { useT } from "@/i18n";
+import { translate, useT } from "@/i18n";
 import { markMail, type Mark } from "@/lib/dates";
 import type { FontChoice, SenderFonts } from "@/lib/fonts";
-import { escapeHtml, textToHtml } from "@/lib/format";
+import { escapeHtml, plainToHtml } from "@/lib/format";
 import { replaceContentIds } from "@/lib/inlineImages";
 import { fontVariables, rewriteElementFonts } from "@/lib/mailFonts";
 import { blockPinchZoom, blocksZoom } from "@/lib/noZoom";
@@ -162,7 +162,10 @@ const readable = new WeakMap<Message, string>();
 export function readableBody(message: Message): string {
   let html = readable.get(message);
   if (html === undefined) {
-    html = message.bodyHtml !== null ? sanitize(message.bodyHtml) : linkify(textToHtml(message.bodyText ?? ""));
+    html =
+      message.bodyHtml !== null
+        ? sanitize(message.bodyHtml)
+        : linkify(plainToHtml(message.bodyText ?? "", (lines) => translate("reader.showQuote", { count: lines })));
     readable.set(message, html);
   }
   return html;
@@ -266,7 +269,10 @@ a{color:${dark ? "#ff9dbf" : "#c8165f"}}`;
 #${ROOT_ID}{overflow-wrap:anywhere;${dark ? "" : "padding:16px"}}
 a{color:${dark ? "#ff9dbf" : "#c8165f"}}
 p{margin:0 0 12px}
-blockquote{margin:8px 0;padding-left:12px;border-left:3px solid ${dark ? "#4d2338" : "#ffd0e2"};color:${dark ? "#b3a8b3" : "#716672"}}`;
+blockquote{margin:8px 0;padding-left:12px;border-left:3px solid ${dark ? "#4d2338" : "#ffd0e2"};color:${dark ? "#b3a8b3" : "#716672"}}
+blockquote p:last-child{margin-bottom:0}
+summary{cursor:pointer;width:fit-content;margin:8px 0;font-size:13px;color:${dark ? "#b3a8b3" : "#716672"}}
+details[open]>summary{margin-bottom:0}`;
   // The policy comes first, before anything else in the document: the frame may run scripts (see
   // MessageBody), so this is what keeps the mail from running any of its own.
   return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${csp}">
@@ -309,7 +315,7 @@ export function buildPrintDocument(
   const rendered =
     message.bodyHtml !== null
       ? replaceContentIds(pictures.html, inlineImages)
-      : `<div style="white-space:pre-wrap">${textToHtml(message.bodyText ?? "")}</div>`;
+      : `<div style="white-space:pre-wrap">${plainToHtml(message.bodyText ?? "")}</div>`;
   const body = `<section style="position:relative;isolation:isolate;contain:content">${rendered}</section>`;
   const imageSources = `data: blob:${pictures.remote}`;
   const rows = [

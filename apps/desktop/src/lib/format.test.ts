@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatListDate, formatSize, initials, isEmail, parseAddress, textToHtml } from "./format";
+import { formatListDate, formatSize, initials, isEmail, parseAddress, plainToHtml, textToHtml } from "./format";
 
 describe("formatListDate", () => {
   const now = new Date(2026, 8, 14, 15, 0);
@@ -73,5 +73,26 @@ describe("isEmail", () => {
     expect(isEmail(`a@${".".repeat(200_000)} `)).toBe(true);
     expect(isEmail(`a@${".".repeat(200_000)}x!`)).toBe(true);
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe("plainToHtml", () => {
+  it("makes text without quotes like textToHtml does", () => {
+    expect(plainToHtml("a <b>\nc\n\nd")).toBe(textToHtml("a <b>\nc\n\nd"));
+  });
+
+  it("turns quoted lines into nested blockquotes without empty quote lines", () => {
+    const mail = "Thanks\n\nOn Monday, A wrote:\n> Hi,\n>\n> > older\n>\n>";
+    expect(plainToHtml(mail)).toBe(
+      "<p>Thanks</p><p>On Monday, A wrote:</p><blockquote><p>Hi,</p><blockquote><p>older</p></blockquote></blockquote>",
+    );
+  });
+
+  it("folds long quotes behind a summary", () => {
+    const html = plainToHtml("Hi\n> 1\n> 2\n> 3\n> 4 <x>", (lines) => `${lines} lines`);
+    expect(html).toBe(
+      "<p>Hi</p><details><summary>4 lines</summary><blockquote><p>1<br>2<br>3<br>4 &lt;x&gt;</p></blockquote></details>",
+    );
+    expect(plainToHtml("Hi\n> short", () => "x")).toBe("<p>Hi</p><blockquote><p>short</p></blockquote>");
   });
 });
