@@ -60,6 +60,20 @@ describe("the stage", () => {
     expect(useNyuCameo.getState().current).toBeNull();
   });
 
+  it("swaps in the painted hat pose and keeps the cameo's own pose otherwise", async () => {
+    const { container } = render(<NyuStage />);
+    act(() => void playNyu("peek", { hat: "santa" }));
+    const stage = await vi.waitFor(() => {
+      const found = container.querySelector<HTMLElement>(".nyu-stage");
+      if (!found) throw new Error("no stage yet");
+      return found;
+    });
+    expect(stage.dataset.cameo).toBe("peek");
+    expect(stage.querySelector("[data-nyu-missing]")?.getAttribute("data-nyu-missing")).toBe("weihnacht");
+    act(() => void playNyu("sent"));
+    expect(container.querySelector("[data-nyu-missing]")?.getAttribute("data-nyu-missing")).toBe("verschickt");
+  });
+
   it("shows a still picture when motion is reduced", async () => {
     prefersReducedMotion(true);
     const { container } = render(<NyuStage />);

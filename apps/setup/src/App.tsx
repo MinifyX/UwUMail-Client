@@ -137,7 +137,14 @@ function Window({
 function Stage({ scene, title, body, compact }: { scene: ReactNode; title: string; body?: string; compact?: boolean }) {
   return (
     <div className="setup-fade flex w-full flex-col items-center">
-      <div className={clsx("pt-1 transition-[width] duration-300", compact ? "w-[168px]" : "w-[272px]")}>{scene}</div>
+      <div
+        className={clsx(
+          "flex justify-center pt-1 transition-[width] duration-300",
+          compact ? "w-[168px]" : "w-[272px]",
+        )}
+      >
+        {scene}
+      </div>
       <h1 className="pt-3 text-center text-[24px] leading-tight font-extrabold tracking-tight">{title}</h1>
       {body && !compact && (
         <p className="max-w-[340px] pt-1.5 text-center text-[14px] leading-relaxed text-plum-soft">{body}</p>

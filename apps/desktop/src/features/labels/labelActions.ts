@@ -1,3 +1,4 @@
+import { applyKeywords } from "@/lib/optimistic";
 import { useQueryClient } from "@tanstack/react-query";
 import { backend } from "@/backend/backend";
 import type { Message } from "@/backend/types";
@@ -53,6 +54,7 @@ export function useLabelActions() {
       .map((message) => message.id);
     if (ids.length === 0) return 0;
     try {
+      applyKeywords(client, ids, { [entry.label.keyword]: on });
       await backend().setKeywords(ids, { [entry.label.keyword]: on });
     } catch (error) {
       toast(assistErrorText(error), "error");
