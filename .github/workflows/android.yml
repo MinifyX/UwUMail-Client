@@ -21,8 +21,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: true
+  # A PR's newer push cancels the old run; every commit on main finishes, so its release can take it.
+  group: android-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

@@ -27,9 +27,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # A newer push to main cancels the run of the one before, so tag a release only once its run is through.
-  group: desktop-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  # A PR's newer push cancels the old run; every commit on main finishes, so its release can take it.
+  group: desktop-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

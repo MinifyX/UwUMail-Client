@@ -16,7 +16,7 @@ without it. The text appears under "What's new" in UwUMail's update hint and on 
    `apps/setup/src-tauri/tauri.conf.json` and the `package.json` files.
 2. Add `release-notes/<version>.json`.
 3. Push the release commit to `main` and wait for the desktop, Android and iOS workflows of that commit (the
-   release takes their setups, APK and IPA; a newer push to `main` would cancel them).
+   release takes their setups, APK and IPA; every commit on `main` builds to the end, also when more is merged).
 4. Tag `v<version>` and push the tag. The release workflow does the rest: it takes the setups for Windows
    (x64 and ARM) and macOS (universal) and the Linux packages (x64 and arm64) that the desktop workflow built
    and tested for that commit, signs what the updater downloads, and publishes them with the APK, the unsigned IPA and
