@@ -92,6 +92,13 @@ jobs:
           key: setup-${{ matrix.id }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: pnpm install --frozen-lockfile
+      # Nyu's painted poses (private repo); without the secret the app has no Nyu.
+      - uses: MinifyX/UwUSuite-Design/.github/actions/nyu-assets@v2.5.0
+        with:
+          token: ${{ secrets.NYU_TOKEN }}
+          path: apps/desktop/public/nyu
+      - run: mkdir -p apps/setup/public && cp -r apps/desktop/public/nyu apps/setup/public/
+        shell: bash
       - name: Xcode
         if: runner.os == 'macOS'
         run: bash scripts/apple-ci.sh xcode
@@ -249,6 +256,13 @@ jobs:
           key: setup-${{ matrix.target }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: pnpm install --frozen-lockfile
+      # Nyu's painted poses (private repo); without the secret the app has no Nyu.
+      - uses: MinifyX/UwUSuite-Design/.github/actions/nyu-assets@v2.5.0
+        with:
+          token: ${{ secrets.NYU_TOKEN }}
+          path: apps/desktop/public/nyu
+      - run: mkdir -p apps/setup/public && cp -r apps/desktop/public/nyu apps/setup/public/
+        shell: bash
       - id: version
         shell: bash
         run: echo "version=$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')" >> "$GITHUB_OUTPUT"

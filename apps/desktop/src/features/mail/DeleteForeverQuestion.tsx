@@ -15,7 +15,7 @@ export function DeleteForeverQuestion() {
     <Dialog open={pending !== null} onClose={cancel} width="sm">
       {pending && (
         <div className="flex flex-col items-center gap-3 px-6 pt-2 pb-6 text-center">
-          <NyuScene name="goodbye" className="w-40" />
+          <NyuScene name="goodbye" className="h-28 w-auto" />
           <h2 className="text-[18px] font-extrabold text-balance">
             {t("deleteForever.title", { count: pending.count })}
           </h2>

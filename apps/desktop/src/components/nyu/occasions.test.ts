@@ -6,7 +6,6 @@ import {
   localDay,
   openCameos,
   photoCount,
-  seasonalHat,
   type OccasionContact,
 } from "./occasions";
 
@@ -26,18 +25,6 @@ describe("late at night", () => {
     expect(isLateNight(at("2026-10-01T04:59:00"))).toBe(true);
     expect(isLateNight(at("2026-10-01T05:00:00"))).toBe(false);
     expect(isLateNight(at("2026-10-01T12:00:00"))).toBe(false);
-  });
-});
-
-describe("seasonal hats", () => {
-  it("puts on a Santa hat in December until Boxing Day and a party hat around New Year", () => {
-    expect(seasonalHat(at("2026-11-30T12:00:00"))).toBeNull();
-    expect(seasonalHat(at("2026-12-01T12:00:00"))).toBe("santa");
-    expect(seasonalHat(at("2026-12-26T12:00:00"))).toBe("santa");
-    expect(seasonalHat(at("2026-12-27T12:00:00"))).toBeNull();
-    expect(seasonalHat(at("2026-12-31T12:00:00"))).toBe("party");
-    expect(seasonalHat(at("2027-01-01T12:00:00"))).toBe("party");
-    expect(seasonalHat(at("2027-01-02T12:00:00"))).toBeNull();
   });
 });
 
@@ -109,8 +96,8 @@ describe("the scene for an opened mail", () => {
     ]);
   });
 
-  it("lets strangers and one's own mail only get a peek, with a seasonal hat", () => {
+  it("lets strangers and one's own mail only get a peek", () => {
     const december = openCameos({ from: "", unread: true, attachments: [] }, [leni], at("2026-12-10T10:00:00"));
-    expect(december).toEqual([{ name: "peek", key: "peek", hat: "santa" }]);
+    expect(december).toEqual([{ name: "peek", key: "peek" }]);
   });
 });

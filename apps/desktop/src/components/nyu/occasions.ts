@@ -5,10 +5,12 @@
 
 import { dayIn, parseDay } from "@/lib/birthdays";
 import type { CameoName } from "./cameo";
-import { isLateNight, seasonalHat, type Hat } from "./hats";
 
-// The time rules live with the hats (see hats.tsx); here they sit with the other rules too.
-export { isLateNight, seasonalHat };
+/** Late at night: from 23:00 until 04:59, local time. */
+export function isLateNight(now: Date): boolean {
+  const hour = now.getHours();
+  return hour >= 23 || hour < 5;
+}
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -68,13 +70,12 @@ export interface OpenedMail {
 export interface CameoChoice {
   name: CameoName;
   key: string;
-  hat?: Hat;
 }
 
 /**
  * The scenes that fit, best first. The caller plays the first one that is not cooling down, so a
  * birthday greets once a day and then the mail gets the next best scene:
- * a contact's birthday (party hat) → new mail from a contact → photos → late at night → a peek.
+ * a contact's birthday → new mail from a contact → photos → late at night → a peek.
  */
 export function openCameos(mail: OpenedMail, contacts: readonly OccasionContact[], now: Date): CameoChoice[] {
   const choices: CameoChoice[] = [];
@@ -87,7 +88,6 @@ export function openCameos(mail: OpenedMail, contacts: readonly OccasionContact[
   if (contact && mail.unread) choices.push({ name: "friend", key: `friend:${sender}` });
   if (photoCount(mail.attachments) > 0) choices.push({ name: "photos", key: "photos" });
   if (isLateNight(now)) choices.push({ name: "night", key: "night" });
-  const hat = seasonalHat(now);
-  choices.push({ name: "peek", key: "peek", ...(hat ? { hat } : {}) });
+  choices.push({ name: "peek", key: "peek" });
   return choices;
 }

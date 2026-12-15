@@ -40,3 +40,6 @@ pnpm-debug.log*
 
 # Private security-test notes (repro steps, PoCs) — never commit
 security-test-notes.local.md
+
+# Nyu poses, copied in by the release build only (private)
+apps/*/public/nyu/

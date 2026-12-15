@@ -102,7 +102,7 @@ function UnsubscribeQuestion({ message, onDone }: { message: Message; onDone: ()
     return (
       // Its own key: the answer button is new, and arms anew.
       <div key="failed" className="flex flex-col items-center gap-3 px-6 pt-2 pb-6 text-center">
-        <NyuScene name="loadError" className="w-40" />
+        <NyuScene name="loadError" className="h-28 w-auto" />
         <h2 className="text-[18px] font-extrabold text-balance">{t("unsubscribe.failedTitle")}</h2>
         <p className="text-[13px] text-muted">
           {failed.reason ? t("unsubscribe.failed", { reason: failed.reason }) : t("unsubscribe.failedNoReason")}
@@ -130,7 +130,7 @@ function UnsubscribeQuestion({ message, onDone }: { message: Message; onDone: ()
 
   return (
     <div className="flex flex-col items-center gap-3 px-6 pt-2 pb-6 text-center">
-      <NyuScene name="pick" className="w-40" />
+      <NyuScene name="pick" className="h-28 w-auto" />
       <h2 className="text-[18px] font-extrabold text-balance">{t("unsubscribe.title", { name })}</h2>
       <p className="text-[13px] text-muted">
         {oneClick ? t("unsubscribe.bodyOneClick") : pageOnly ? t("unsubscribe.bodyPage") : t("unsubscribe.body")}

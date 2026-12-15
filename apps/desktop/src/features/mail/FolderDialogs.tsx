@@ -198,7 +198,7 @@ function DeleteQuestion({ folder, onDone }: { folder: Folder; onDone: () => void
 
   return (
     <div className="flex flex-col items-center gap-3 px-6 pt-6 pb-6 text-center">
-      <NyuScene name="goodbye" className="w-36" />
+      <NyuScene name="goodbye" className="h-24 w-auto" />
       <h2 className="text-[18px] font-extrabold text-balance">{t("folders.deleteTitle", { name })}</h2>
       <p className="text-[13px] text-muted">
         {current.total > 0 ? t("folders.deleteBody", { count: current.total }) : t("folders.deleteBodyEmpty")}
@@ -243,7 +243,7 @@ function EmptyQuestion({ folder, onDone }: { folder: Folder; onDone: () => void 
 
   return (
     <div className="flex flex-col items-center gap-3 px-6 pt-6 pb-6 text-center">
-      <NyuScene name="goodbye" className="w-36" />
+      <NyuScene name="goodbye" className="h-24 w-auto" />
       <h2 className="text-[18px] font-extrabold text-balance">
         {junk ? t("folders.emptyJunkTitle") : t("folders.emptyTrashTitle")}
       </h2>

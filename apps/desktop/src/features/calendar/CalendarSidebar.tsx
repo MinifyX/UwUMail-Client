@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { LogoSymbol } from "@/components/ui/Logo";
 import { Button, Icon, type IconProps, ICONS, Wordmark } from "@uwusuite/design";
 import { useT } from "@/i18n";
 import { addMinutes, localWall, withClock } from "@/lib/calendarDates";
@@ -49,7 +50,7 @@ export function CalendarSidebar({
       {!inSheet && (
         <>
           <div className="flex items-center justify-between px-2">
-            <Wordmark product="Mail" shell="mail" className="text-[19px]" />
+            <Wordmark product="Mail" icon={<LogoSymbol className="h-[1.3em] w-auto" />} className="text-[19px]" />
           </div>
           <Button
             variant="primary"
