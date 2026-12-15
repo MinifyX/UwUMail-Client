@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { matchesSearch, parseSearch, withSearchTerm } from "./searchQuery";
+import {
+  matchesSearch,
+  parseSearch,
+  partTerm,
+  searchParts,
+  searchText,
+  togglePart,
+  withPart,
+  withoutPart,
+  withSearchTerm,
+} from "./searchQuery";
 
 describe("search operators", () => {
   it("reads operators, phrases and free text like the engine", () => {
@@ -52,5 +62,26 @@ describe("search operators", () => {
   it("adds a term at the end", () => {
     expect(withSearchTerm("", "is:unread")).toBe("is:unread");
     expect(withSearchTerm("leni  ", "is:unread")).toBe("leni is:unread");
+  });
+});
+
+describe("search parts", () => {
+  it("round-trip through text", () => {
+    const input =
+      'Rechnung from:"Leni Clip" to:x@x.example subject:"März 2026" has:attachment is:unread is:flagged before:2026-10-01 after:2026-09-01 "genau so" "foo:bar"';
+    const query = parseSearch(input);
+    expect(parseSearch(searchText(query))).toEqual(query);
+    expect(searchParts(query)).toHaveLength(11);
+    expect(partTerm({ kind: "from", value: 'Leni "Clip"' })).toBe('from:"Leni  Clip "');
+    expect(searchText(parseSearch('label:Rechnung "from:x"'))).toBe('label:Rechnung "from:x"');
+  });
+
+  it("toggle, add and remove", () => {
+    const text = togglePart("rechnung", { kind: "unread" });
+    expect(text).toBe("is:unread rechnung");
+    expect(togglePart(text, { kind: "unread" })).toBe("rechnung");
+    expect(withPart("after:2026-01-01", { kind: "after", day: "2026-12-01" })).toBe("after:2026-12-01");
+    expect(withoutPart("leni is:unread from:shop", 0)).toBe("from:shop leni");
+    expect(withoutPart("leni", 5)).toBe("leni");
   });
 });
