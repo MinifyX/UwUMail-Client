@@ -144,9 +144,15 @@ impl Auth {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct TrackerPolicy {
+    /// On unless the server says otherwise.
+    #[serde(default = "blocks_by_default")]
     pub block: bool,
     pub enforced: bool,
     pub extra: Vec<String>,
+}
+
+fn blocks_by_default() -> bool {
+    true
 }
 
 /// What the session resource tells us, with every URL made absolute.
@@ -1844,6 +1850,9 @@ mod tests {
             json!({ "block": true, "enforced": false, "extra": ["pixel.example.net"] });
         let policy = Session::parse(&trackers, &base).unwrap().trackers.unwrap();
         assert_eq!(policy, TrackerPolicy { block: true, enforced: false, extra: vec!["pixel.example.net".into()] });
+        trackers["capabilities"][REMOTE]["trackers"] = json!({ "enforced": true });
+        let policy = Session::parse(&trackers, &base).unwrap().trackers.unwrap();
+        assert!(policy.block && policy.enforced && policy.extra.is_empty(), "blocks unless told otherwise");
 
         let mut remote = document.clone();
         remote["capabilities"][REMOTE]["imageSizesUrl"] = json!("/jmap/image/{accountId}/sizes");

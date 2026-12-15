@@ -360,16 +360,18 @@ export function useSenderPicture(email: string, message?: string): SenderPicture
   return everywhere || data.kind === "photo" ? data : null;
 }
 
-/** What the mailbox's UwUMail server says about tracking pixels; null for others and while it loads. */
+/**
+ * What the mailbox's UwUMail server says about tracking pixels: null for other mailboxes (and when
+ * asking failed), undefined while it is not known yet.
+ */
 export function useTrackerPolicy(accountId: string | null) {
-  return (
-    useQuery({
-      queryKey: queryKeys.trackerPolicy(accountId ?? ""),
-      queryFn: () => backend().trackerPolicy(accountId!),
-      enabled: accountId !== null,
-      staleTime: Infinity,
-    }).data ?? null
-  );
+  const { data, isPending } = useQuery({
+    queryKey: queryKeys.trackerPolicy(accountId ?? ""),
+    queryFn: () => backend().trackerPolicy(accountId!),
+    enabled: accountId !== null,
+    staleTime: Infinity,
+  });
+  return isPending ? undefined : (data ?? null);
 }
 
 /** Main domain of a company address; null for people at mail providers. */

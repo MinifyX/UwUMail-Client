@@ -223,7 +223,7 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
   // Trackers by the mail's own account's server; the choice is the person's (it follows them).
   const trackerPolicy = useTrackerPolicy(message.accountId);
   const blockTrackersChoice = useSettings((s) => s.blockTrackers);
-  const blockTrackers = blocksTrackers(trackerPolicy, blockTrackersChoice);
+  const blockTrackers = blocksTrackers(trackerPolicy ?? null, blockTrackersChoice);
   const shown = useMemo(() => {
     if (!blockTrackers || message.bodyHtml === null) return { message, count: 0 };
     const { html, count } = stripTrackers(message.bodyHtml, trackerPolicy?.extra ?? []);
@@ -243,8 +243,10 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
   // "load images" click still works.
   const inJunk = folders.find((folder) => folder.id === message.folderId)?.role === "junk";
   const trustedBy = matchingEntries(message.from.email, trustedSenders);
-  const allowRemote = loadRemote || (!inJunk && (remoteSetting === "always" || trustedBy.length > 0));
-  const banner = message.hasRemoteContent && !allowRemote;
+  const wantsRemote = loadRemote || (!inJunk && (remoteSetting === "always" || trustedBy.length > 0));
+  // Nothing remote loads before the server's tracker rules are known (enforced, its extra patterns).
+  const allowRemote = wantsRemote && trackerPolicy !== undefined;
+  const banner = message.hasRemoteContent && !wantsRemote;
   const trustedNote = message.hasRemoteContent && remoteSetting !== "always" && trustedBy.length > 0 && !inJunk;
 
   // A remembered choice for this sender wins; plain text otherwise follows the app.

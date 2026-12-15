@@ -224,7 +224,10 @@ impl Engine {
         };
         let fresh = self.inner.jmap_client(account_id).await?;
         if let Some(old) = old {
-            if old.session.internal_domains != fresh.session.internal_domains {
+            // The reader asks for the tracker rules again on this too (admin enforcing them).
+            if old.session.internal_domains != fresh.session.internal_domains
+                || old.session.trackers != fresh.session.trackers
+            {
                 self.inner.emit(EngineEvent::AccountsChanged {});
             }
             if old.session.shipments_by() != fresh.session.shipments_by() {
