@@ -155,6 +155,7 @@ import type {
   UnsubscribeOutcome,
   UpdateInfo,
   NewsAccount,
+  SpamAccount,
   NewsInvocation,
 } from "./types";
 import type { ImageProxy } from "@/lib/remoteImages";
@@ -706,6 +707,14 @@ export class TauriBackend implements Backend {
 
   serverAccountFeatures() {
     return call<ServerAccountFeatures[]>("server_account_features");
+  }
+
+  spamAccounts() {
+    return call<SpamAccount[]>("spam_accounts");
+  }
+
+  spamCall(accountId: string, calls: NewsInvocation[]) {
+    return call<[string, Record<string, unknown>][]>("spam_call", { accountId, calls });
   }
 
   newsAccounts() {

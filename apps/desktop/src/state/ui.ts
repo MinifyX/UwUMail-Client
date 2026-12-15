@@ -95,7 +95,7 @@ export type SettingsSection =
 /** The two halves of the app. */
 export type AssignFilter = "open" | "mine" | "done";
 
-export type AppSection = "mail" | "calendar" | "contacts" | "shipments" | "receipts" | "news" | "reports";
+export type AppSection = "mail" | "calendar" | "contacts" | "shipments" | "receipts" | "news" | "reports" | "spam";
 
 interface UiState {
   section: AppSection;

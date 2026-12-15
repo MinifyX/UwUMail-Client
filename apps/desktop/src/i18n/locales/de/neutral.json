@@ -20,7 +20,8 @@
       "shipments": "Pakete",
       "receipts": "Belege",
       "reports": "Reports",
-      "news": "News"
+      "news": "News",
+      "spam": "Spamfilter"
     },
     "scheduled": "Geplant",
     "favorites": "Favoriten"
@@ -3752,6 +3753,133 @@
       "noPdf": "Zu diesem Beleg gibt es kein PDF.",
       "savePdf": "PDF sichern",
       "linked": "Verknüpft"
+    }
+  },
+  "spam": {
+    "none": "Kein Postfach hat einen Spamfilter, den du hier pflegen kannst.",
+    "account": "Postfach",
+    "tabs": "Bereiche des Spamfilters",
+    "tab": {
+      "own": "Meine Absender",
+      "server": "Server-Regeln",
+      "settings": "Einstellungen"
+    },
+    "portal": "Mehr im Portal",
+    "own": {
+      "title": "Erlaubte und blockierte Absender",
+      "intro": "Gilt nur für dein Postfach, auf allen Geräten und im Webmail."
+    },
+    "server": {
+      "title": "Regeln für Server und Domains",
+      "intro": "Gilt für alle Postfächer des Servers oder einer Domain."
+    },
+    "add": "Hinzufügen",
+    "search": "Regeln durchsuchen",
+    "listFilter": "Nach Art der Regel filtern",
+    "lists": {
+      "all": "Alle",
+      "allow": "Erlaubt",
+      "block": "Blockiert",
+      "points": "Wörter"
+    },
+    "kinds": {
+      "address": "Adresse",
+      "domain": "Domain",
+      "pattern": "Muster",
+      "ip": "IP / Netz",
+      "host": "Hostname",
+      "word": "Wort",
+      "regex": "Ausdruck"
+    },
+    "scope": {
+      "server": "ganzer Server",
+      "own": "eigene Liste"
+    },
+    "pointsValue": "{{points}} Punkte",
+    "loading": "Lädt …",
+    "empty": "Noch keine Regeln.",
+    "noMatch": "Keine Regel passt zur Suche.",
+    "removed": "{{value}} entfernt",
+    "edit": "{{value}} bearbeiten",
+    "remove": "{{value}} entfernen",
+    "dialog": {
+      "add": "Regel hinzufügen",
+      "edit": "Regel bearbeiten",
+      "type": "Art der Regel",
+      "sender": "Absender",
+      "word": "Wort",
+      "list": "Wirkung",
+      "value": "Absender",
+      "valueHint": "Adresse, Domain, IP-Netz, Hostname oder Muster mit *.",
+      "wordValue": "Wort oder Ausdruck",
+      "points": "Punkte pro Treffer",
+      "pointsHint": "Leer lassen für 2,5.",
+      "scope": "Gilt für",
+      "note": "Notiz"
+    },
+    "check": {
+      "filter": "Mit Hinweis",
+      "redundant": "steckt in {{other}}",
+      "duplicate": "doppelt: {{other}}",
+      "ineffective": "wirkungslos: {{other}} blockiert",
+      "ineffectivePartly": "teils wirkungslos: {{other}} blockiert einen Teil",
+      "conflictWins": "überschneidet sich mit {{other}}, diese Regel gewinnt",
+      "conflictLoses": "überschneidet sich mit {{other}}, {{other}} gewinnt",
+      "cleanup": "Aufräumen",
+      "cleanupTitle": "Überflüssige Regeln entfernen ({{count}})?",
+      "cleanupHint": "Diese Regeln ändern nichts: Jede steckt in einer anderen Regel mit derselben Wirkung oder steht doppelt da. Sie werden zusammen entfernt; die Meldung danach holt sie zurück.",
+      "cleanupConfirm": "Entfernen",
+      "cleanupNone": "Nichts aufzuräumen: Keine Regel ist überflüssig.",
+      "cleanupDone": "Überflüssige Regeln entfernt: {{count}}",
+      "undo": "Rückgängig",
+      "restored": "Die Regeln sind wieder da.",
+      "restoreFailed": "Regeln, die sich nicht wieder anlegen ließen: {{count}}",
+      "warning": "Diese Regel würde wenig oder nichts ändern:",
+      "saveAnyway": "Trotzdem speichern"
+    },
+    "error": {
+      "senderInvalid": "Das ist keine gültige Adresse, Domain, IP oder kein Muster mit mindestens drei Zeichen.",
+      "senderListed": "Dieser Absender steht schon auf der Liste.",
+      "senderListFull": "Die Liste ist voll.",
+      "wordInvalid": "Dieses Wort oder dieser Ausdruck lässt sich nicht verwenden.",
+      "wordListed": "Dieses Wort steht schon auf der Liste.",
+      "settingLocked": "Diese Einstellung legt die Konfigurationsdatei des Servers fest.",
+      "invalid": "Der Server nimmt diese Regel so nicht an.",
+      "other": "Hat nicht geklappt: {{reason}}"
+    },
+    "settings": {
+      "title": "Spamfilter",
+      "intro": "Bewertet Mails von anderen Servern und legt Verdächtiges in den Spam-Ordner. Mails aus deinem eigenen Netz werden nicht bewertet.",
+      "receiving": "Empfang",
+      "portalOnly": "Dieser Server lässt seine Einstellungen nur in der Konfigurationsdatei ändern.",
+      "saved": "Einstellungen gespeichert",
+      "invalid": "Die Werte passen so nicht: {{reason}}",
+      "locked": "Legt die Konfigurationsdatei des Servers fest.",
+      "never": "nie",
+      "spam_enabled": "Spamfilter",
+      "spam_enabled_hint": "Ausgeschaltet entscheidet nur noch DMARC, was in Spam landet.",
+      "spam_blocklists": "Blocklisten fragen",
+      "spam_blocklists_hint": "Fragt Spamhaus, SpamCop und Barracuda nach dem sendenden Server. Antwortet eine Liste nicht, zählt das nicht gegen den Absender.",
+      "spam_uri_blocklists": "Link-Blocklisten fragen (SURBL, URIBL)",
+      "spam_uri_blocklists_hint": "Fragt SURBL und URIBL nach den Domains, zu denen Links führen. Beide sind nur für kleine, nicht-kommerzielle Server kostenlos und antworten nicht über öffentliche Resolver – lies vor dem Einschalten ihre Nutzungsbedingungen.",
+      "spam_bayes": "Lernender Filter",
+      "spam_bayes_hint": "Lernt aus Markierungen und eindeutigen Fällen, wie Spam aussieht, und gibt dafür Punkte. Zählt erst, wenn genug gelernt ist.",
+      "spam_greylist_hold": "Zurückgestellte Nachrichten aufheben",
+      "spam_greylist_hold_hint": "Jeder sieht unter Spamfilter, was für ihn zurückgestellt wurde, und kann es sofort zustellen oder verwerfen. Aus heißt: Zurückgestellte Mail wird abgewiesen und vergessen.",
+      "spam_junk_score": "Spam ab Punktzahl",
+      "spam_junk_score_hint": "Ab hier landet eine Mail im Spam-Ordner.",
+      "spam_greylist_score": "Zurückstellen ab Punktzahl",
+      "spam_greylist_score_hint": "Verdächtige, unbekannte Absender müssen es etwas später noch einmal versuchen. Derselbe Wert wie bei Spam schaltet das aus.",
+      "spam_greylist_delay_secs": "Zurückstellen für (Minuten)",
+      "spam_greylist_delay_secs_hint": "So lange muss ein zurückgestellter Absender warten.",
+      "spam_reject_score": "Ablehnen ab Punktzahl",
+      "spam_reject_score_hint": "Leer lassen, um nie abzulehnen. Abgelehnte Mails sind weg, im Spam-Ordner kannst du dagegen nachsehen.",
+      "spam_traps": "Spam-Fallen",
+      "spam_traps_hint": "Adressen, die nur Spam einsammeln: Was dort ankommt, wird angenommen, dem lernenden Filter beigebracht und nirgends zugestellt. Eine pro Zeile.",
+      "smtp_verify_senders": "Absender prüfen (SPF, DKIM, DMARC)",
+      "smtp_verify_senders_hint": "Nur zum Testen ausschalten.",
+      "smtp_enforce_dmarc_reject": "DMARC „reject“ beachten",
+      "smtp_enforce_dmarc_reject_hint": "Mails, die die Richtlinie des Absenders verletzen, werden abgelehnt statt in Spam gelegt."
     }
   }
 }

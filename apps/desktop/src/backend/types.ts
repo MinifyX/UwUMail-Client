@@ -2512,3 +2512,59 @@ export interface UwuDocsPatch {
   autoReceipts?: boolean;
   disconnect?: boolean;
 }
+
+/** A mailbox whose UwUMail server has a spam filter the person looks after (`spam_accounts`). */
+export interface SpamAccount {
+  accountId: string;
+  /** An admin of the server: its and its domains' rules and the settings too. */
+  admin: boolean;
+  /** The server's portal, for everything the app leaves to it. */
+  portalUrl: string | null;
+}
+
+/**
+ * A rule of the spam filter: an own entry (`SenderList`, scope `own`) or one of the server's or a
+ * domain's (`SpamRule`, scope `server` or `domain:<name>`).
+ */
+export interface SpamRule {
+  id: string;
+  type: "sender" | "word";
+  list: "allow" | "block" | "points";
+  kind: string;
+  value: string;
+  note: string;
+  scope: string;
+  /** Words: points per match, null for the default. */
+  points?: number | null;
+  expiresAt?: number | null;
+  hits?: number;
+  lastHitAt?: number | null;
+  createdAt: number;
+}
+
+/** What the rule check says about a rule (UwUMail-Server docs/spam-filter.md#rule-check). */
+export interface SpamFinding {
+  kind: "redundant" | "ineffective" | "conflict" | "duplicate";
+  id: string | null;
+  other: {
+    id: string | null;
+    type: string | null;
+    list: string | null;
+    kind: string | null;
+    value: string;
+    /** `server`, `domain:<name>` or `account:<login>`. */
+    scope: string;
+  };
+  full: boolean | null;
+  wins: boolean | null;
+}
+
+export type SpamSettingValue = boolean | number | string[] | null;
+
+/** The settings of the portal's Spamfilter → Einstellungen tab (`SpamSettings/get`). */
+export interface SpamSettings {
+  values: Record<string, SpamSettingValue>;
+  /** Keys the server's config file sets: not changeable here. */
+  locked: string[];
+  specs: Record<string, { type: "bool" | "integer" | "decimal" | "list"; min?: number; max?: number }>;
+}

@@ -18,6 +18,7 @@ import { AccountSetup } from "../accounts/AccountSetup";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
 import { useReportsAvailable } from "../reports/useReports";
 import { useNewsAvailable } from "../news/useNews";
+import { useSpamAvailable } from "../spam/useSpam";
 import { useReceiptsAvailable } from "../receipts/useReceipts";
 import { useShipmentsAvailable } from "../shipments/useShipments";
 import { useContactsAvailable } from "../contacts/useContactsData";
@@ -44,6 +45,7 @@ import { LazyCalendar, LazyCalendarDialogs } from "./LazyCalendar";
 import { LazyContactDialogs, LazyContacts } from "./LazyContacts";
 import { LazyReports } from "./LazyReports";
 import { LazyNews } from "./LazyNews";
+import { LazySpam } from "./LazySpam";
 import { LazyReceipts, LazyShipments } from "./LazyShipments";
 import { useReportDigest } from "../reports/useReportDigest";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -224,6 +226,11 @@ export function MailShell() {
   useEffect(() => {
     if (newsAvailable === false && section === "news") useUi.getState().setSection("mail");
   }, [newsAvailable, section]);
+  const spamAvailable = useSpamAvailable();
+  // No mailbox with a spam filter left (signed out of the last UwUMail server).
+  useEffect(() => {
+    if (spamAvailable === false && section === "spam") useUi.getState().setSection("mail");
+  }, [spamAvailable, section]);
   const reportsAvailable = useReportsAvailable();
   // No mailbox collects its reports any more: no report overview either.
   useEffect(() => {
@@ -330,6 +337,8 @@ export function MailShell() {
               <LazyNews />
             ) : section === "reports" ? (
               <LazyReports />
+            ) : section === "spam" ? (
+              <LazySpam />
             ) : pro ? (
               <ProColumns />
             ) : (

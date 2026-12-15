@@ -160,6 +160,43 @@ fn blocks_by_default() -> bool {
     true
 }
 
+/// More method calls in one request than a page that speaks JMAP itself ever needs.
+const MAX_PAGE_CALLS: usize = 16;
+
+/// Whether a page that speaks JMAP itself (News, the spam filter) may call `method`: only the
+/// data types of `families` (`"NewsItem/"`, …), one plain method name.
+pub fn page_method_allowed(families: &[&str], method: &str) -> bool {
+    families.iter().any(|family| {
+        method
+            .strip_prefix(family)
+            .is_some_and(|name| !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphabetic()))
+    })
+}
+
+/// The calls of such a page, checked, with every `accountId` set to the login's own account.
+pub fn checked_page_calls(
+    calls: Vec<(String, Value)>,
+    account_id: &str,
+    families: &[&str],
+) -> Result<Vec<(String, Value)>> {
+    if calls.is_empty() || calls.len() > MAX_PAGE_CALLS {
+        return Err(Error::invalid("Between one and 16 calls at a time."));
+    }
+    calls
+        .into_iter()
+        .map(|(method, arguments)| {
+            if !page_method_allowed(families, &method) {
+                return Err(Error::invalid(format!("{method} can't be called from here.")));
+            }
+            let Value::Object(mut arguments) = arguments else {
+                return Err(Error::invalid("The arguments of a call have to be an object."));
+            };
+            arguments.insert("accountId".into(), Value::String(account_id.to_string()));
+            Ok((method, Value::Object(arguments)))
+        })
+        .collect()
+}
+
 /// What the session resource tells us, with every URL made absolute.
 #[derive(Debug, Clone)]
 pub struct Session {

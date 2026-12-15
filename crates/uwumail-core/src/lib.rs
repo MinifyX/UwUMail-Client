@@ -32,6 +32,7 @@ pub mod jmap_settings;
 pub mod jmap_shipments;
 pub mod jmap_sieve;
 pub mod jmap_signatures;
+pub mod jmap_spam;
 pub mod jmap_sync;
 pub mod jmap_uwudocs;
 pub mod jmap_verification;

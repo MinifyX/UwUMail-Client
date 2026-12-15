@@ -36,6 +36,7 @@ import { LazyReports } from "../shell/LazyReports";
 import { LazyNews } from "../shell/LazyNews";
 import { LazyReceipts, LazyShipments } from "../shell/LazyShipments";
 import { SECTIONS, useAvailableSections } from "../shell/AppSwitch";
+import { LazySpam } from "../shell/LazySpam";
 import { MobileList } from "./MobileList";
 import { MobileMailboxes } from "./MobileMailboxes";
 import { MobileReader } from "./MobileReader";
@@ -232,9 +233,13 @@ export function MobileShell() {
 
   const tabs: TabItem<Tab>[] = [
     // Calendar and contacts are always there, so the bar doesn't change under the thumb.
-    // Receipts have no tab of their own: they open from the parcels (three to five tabs).
+    // Receipts have no tab of their own: they open from the parcels (three to five tabs); the spam
+    // filter is a page of the settings.
     ...SECTIONS.filter(
-      ({ id }) => id !== "receipts" && (!["shipments", "news", "reports"].includes(id) || available.includes(id)),
+      ({ id }) =>
+        id !== "receipts" &&
+        id !== "spam" &&
+        (!["shipments", "news", "reports"].includes(id) || available.includes(id)),
     ).map(({ id, icon }) => ({
       id: id as Tab,
       icon,
@@ -301,6 +306,8 @@ export function MobileShell() {
         <LazyNews />
       ) : tab === "reports" ? (
         <LazyReports />
+      ) : tab === "spam" ? (
+        <LazySpam />
       ) : (
         <>
           {listOpen ? (

@@ -126,6 +126,7 @@ import type {
   UnsubscribeOutcome,
   UpdateInfo,
   NewsAccount,
+  SpamAccount,
   NewsInvocation,
 } from "./types";
 import type { DomainSignatureChange } from "@/lib/domainSignatures";
@@ -471,6 +472,13 @@ export interface Backend {
   receiptDocument(accountId: string, document: ReceiptDocument): Promise<AttachmentContent>;
   /** Makes the CSV or ZIP on the server and saves it where the user picks; false when cancelled. */
   exportReceipts(accountId: string, input: ReceiptExportInput): Promise<boolean>;
+  /** Mailboxes whose UwUMail server has a spam filter the person looks after (never shares). */
+  spamAccounts(): Promise<SpamAccount[]>;
+  /**
+   * Runs spam filter JMAP methods (`SenderList/`; `SpamRule/`, `SpamSettings/` for admins) in one
+   * request and hands back the raw responses, `["error", { type }]` included.
+   */
+  spamCall(accountId: string, calls: NewsInvocation[]): Promise<[string, Record<string, unknown>][]>;
   /** Mailboxes whose own UwUMail account has News (never shares). */
   newsAccounts(): Promise<NewsAccount[]>;
   /**

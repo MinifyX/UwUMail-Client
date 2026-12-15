@@ -23,8 +23,6 @@ pub const DEFAULT_RETENTION_DAYS: u64 = 90;
 pub const RETENTION_KEY: &str = "newsRetentionDays";
 /// An OPML file the server takes (UwUMail-Server docs/news.md, `NewsOpml/import`).
 pub const MAX_OPML: u64 = 2 * 1024 * 1024;
-/// More method calls in one request than the page ever needs.
-const MAX_CALLS: usize = 16;
 /// Ids are short; anything longer isn't one.
 const MAX_ID: usize = 255;
 /// Item ids a push names (the server sends at most a few, newest first).
@@ -37,31 +35,12 @@ pub fn is_id(id: &str) -> bool {
 
 /// Whether the page may call `method`: only News's own data types, one plain method name.
 pub fn allowed_method(method: &str) -> bool {
-    FAMILIES.iter().any(|family| {
-        method
-            .strip_prefix(family)
-            .is_some_and(|name| !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphabetic()))
-    })
+    crate::jmap::page_method_allowed(&FAMILIES, method)
 }
 
 /// The calls of the page, checked, with every `accountId` set to the login's own account.
 pub fn checked_calls(calls: Vec<(String, Value)>, account_id: &str) -> Result<Vec<(String, Value)>> {
-    if calls.is_empty() || calls.len() > MAX_CALLS {
-        return Err(Error::invalid("Between one and 16 News calls at a time."));
-    }
-    calls
-        .into_iter()
-        .map(|(method, arguments)| {
-            if !allowed_method(&method) {
-                return Err(Error::invalid(format!("{method} isn't a News method.")));
-            }
-            let Value::Object(mut arguments) = arguments else {
-                return Err(Error::invalid("The arguments of a News call have to be an object."));
-            };
-            arguments.insert("accountId".into(), Value::String(account_id.to_string()));
-            Ok((method, Value::Object(arguments)))
-        })
-        .collect()
+    crate::jmap::checked_page_calls(calls, account_id, &FAMILIES)
 }
 
 /// New items the server announced (`NewsNotification`), for a notification. `account_id` is the

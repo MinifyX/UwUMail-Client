@@ -11,6 +11,7 @@ use uwumail_core::jmap_news::{NewsAccount, NewsEmail};
 use uwumail_core::jmap_prm::PrmSettings;
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
 use uwumail_core::jmap_receipts::{ReceiptExport, ReceiptFilter, ReceiptPatch};
+use uwumail_core::jmap_spam::SpamAccount;
 use uwumail_core::jmap_uwudocs::{UwuDocsPatch, UwuDocsStatus};
 use uwumail_core::model::{Person, ReportAccount, ReportOverview, SenderGroup};
 use uwumail_core::shipments::{IgnoredSender, Shipment, ShipmentAccount};
@@ -517,6 +518,24 @@ pub async fn set_prm_settings(
     settings: PrmSettings,
 ) -> CommandResult<()> {
     engine.set_prm_settings(&account_id, settings).await
+}
+
+/// The mailboxes whose UwUMail server has a spam filter the person can look after (their own
+/// senders; rules and settings for admins); empty hides the spam filter area.
+#[tauri::command]
+pub async fn spam_accounts(engine: State<'_, Engine>) -> CommandResult<Vec<SpamAccount>> {
+    engine.spam_accounts().await
+}
+
+/// The spam filter's JMAP methods (`SenderList/*`; `SpamRule/*`, `SpamSettings/*` for admins) in
+/// the mailbox's own account, answered as they came, `error` answers included.
+#[tauri::command]
+pub async fn spam_call(
+    engine: State<'_, Engine>,
+    account_id: String,
+    calls: Vec<(String, Value)>,
+) -> CommandResult<Vec<(String, Value)>> {
+    engine.spam_call(&account_id, calls).await
 }
 
 /// The mailboxes with News (UwUMail-Server docs/news.md); empty hides the News area.

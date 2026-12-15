@@ -1618,6 +1618,8 @@ pub fn run() {
             account::save_receipt_document,
             account::receipt_document_file,
             account::export_receipts,
+            account::spam_accounts,
+            account::spam_call,
             account::news_accounts,
             account::news_call,
             account::news_image,
