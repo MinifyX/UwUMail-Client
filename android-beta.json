@@ -1,9 +1,9 @@
 {
-  "version": "0.13.0-beta.12",
-  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.13.0-beta.12/UwUMail-android.apk",
-  "sha256": "83b235bf1706032df3716f46f3869ff92bf0fbdeec59c4755eb9ec630ecefbb6",
+  "version": "0.13.0-beta.13",
+  "url": "https://github.com/MinifyX/UwUMail-Client/releases/download/v0.13.0-beta.13/UwUMail-android.apk",
+  "sha256": "0ca654bb8fd573e8528d4abf2d6211e6e7d3431a2773b28f01ef5acf76a1b91e",
   "notes": {
-    "de": "- Nyu ist wieder da: In 0.13.0-beta.11 durfte die App ihre eigenen Nyu-Bilder nicht laden",
-    "en": "- Nyu is back: in 0.13.0-beta.11 the app wasn't allowed to load its own Nyu pictures"
+    "de": "- Löschen, Archivieren, Verschieben, Spam, Gelesen, Markieren und Labels wirken sofort: Die Mail verschwindet bzw. ändert sich direkt, die Aktion läuft im Hintergrund und wird bei einem Fehler zurückgenommen\n- Nyu hat ihre eigenen Bilder für besondere Momente: Papierkorb, verschickt, Geburtstag, Mail von Freunden, Fotos, nachts und im Dezember mit Weihnachtsmütze\n- Pakete und Belege auf dem Desktop dreispaltig, beim Paket mit seinen Mails\n- UwUDocs: Mails und Anhänge in UwUDocs ablegen (Kontoeinstellungen → UwUDocs)\n- Dunkelmodus: Fotos werden nicht mehr umgefärbt, Zitate in Textmails sehen besser aus\n- Installer: Nyu steht wieder in der Mitte",
+    "en": "- Delete, archive, move, spam, read, flag and labels act at once: the mail disappears or changes right away, the action runs in the background and is undone if it fails\n- Nyu has her own pictures for special moments: trash, sent, birthdays, mail from friends, photos, late at night and a Santa hat in December\n- Parcels and receipts in three columns on desktop, a parcel with its mails\n- UwUDocs: file mails and attachments in UwUDocs (account settings → UwUDocs)\n- Dark mode: photos are no longer recoloured, quotes in plain-text mail look better\n- Installer: Nyu stands in the middle again"
   }
 }
