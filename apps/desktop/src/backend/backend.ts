@@ -466,6 +466,8 @@ export interface Backend {
   deleteReceipt(accountId: string, id: string): Promise<string | null>;
   /** Saves a receipt's PDF where the user picks; false when they cancelled. */
   saveReceiptDocument(accountId: string, document: ReceiptDocument): Promise<boolean>;
+  /** The receipt's PDF as a file the preview can show. */
+  receiptDocument(accountId: string, document: ReceiptDocument): Promise<AttachmentContent>;
   /** Makes the CSV or ZIP on the server and saves it where the user picks; false when cancelled. */
   exportReceipts(accountId: string, input: ReceiptExportInput): Promise<boolean>;
   /** Mailboxes whose own UwUMail account has News (never shares). */

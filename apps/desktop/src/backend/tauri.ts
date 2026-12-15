@@ -833,6 +833,14 @@ export class TauriBackend implements Backend {
     return call<boolean>("save_receipt_document", { accountId, blobId: document.blobId, name: document.name });
   }
 
+  async receiptDocument(accountId: string, document: ReceiptDocument): Promise<AttachmentContent> {
+    const file = await call<{ path: string; filename: string; mimeType: string; size: number; dangerous: boolean }>(
+      "receipt_document_file",
+      { accountId, blobId: document.blobId, name: document.name },
+    );
+    return { ...file, url: convertFileSrc(file.path) };
+  }
+
   exportReceipts(accountId: string, input: ReceiptExportInput) {
     return call<boolean>("export_receipts", { accountId, input });
   }

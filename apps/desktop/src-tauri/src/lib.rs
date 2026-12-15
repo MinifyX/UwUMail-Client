@@ -1607,6 +1607,7 @@ pub fn run() {
             account::update_receipt,
             account::delete_receipt,
             account::save_receipt_document,
+            account::receipt_document_file,
             account::export_receipts,
             account::news_accounts,
             account::news_call,

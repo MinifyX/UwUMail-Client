@@ -12,14 +12,17 @@ import {
   Tag,
   TextInput,
 } from "@uwusuite/design";
+import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useDeferredValue, useId, useState, type ReactNode } from "react";
-import type { Receipt, ReceiptKind } from "@/backend/types";
+import type { Receipt, ReceiptDocument, ReceiptKind } from "@/backend/types";
+import { backend } from "@/backend/backend";
 import { NyuScene } from "@/components/nyu/scenes";
 import { Avatar } from "@/components/ui/Avatar";
 import { useT } from "@/i18n";
 import { groupByMonth, invoiceOf, spanOf } from "@/lib/receipts";
 import { useUi } from "@/state/ui";
+import { AttachmentPreview } from "../attachments/previews";
 import { showShipment } from "../shipments/useShipments";
 import { ExportReceipts, MonthOptions, yearsBack } from "./ExportReceipts";
 import { LoadFailed, RowMenu, Trash } from "./ReceiptsView";
@@ -606,9 +609,7 @@ function Detail({
             <Icon icon={ICONS.file} size="sm" />
             <span className="min-w-0 flex-1 truncate">{pdf.name}</span>
           </p>
-          {/* shortcut: no inline preview in the app yet (the engine has no route to a receipt's blob for the
-              frame); "PDF sichern" opens it. Upgrade once the engine serves receipt documents like attachments. */}
-          <p className="px-4 py-6 text-center text-meta text-muted">{t("receipts.desk.pdfSaved")}</p>
+          <PdfFrame receipt={receipt} pdf={pdf} />
         </section>
       ) : (
         <p className="rounded-card border border-dashed border-hairline px-4 py-6 text-center text-meta text-muted">
@@ -649,5 +650,22 @@ function Detail({
         </section>
       )}
     </article>
+  );
+}
+
+/** The receipt's PDF, fetched once into the attachment cache and shown like an attachment. */
+function PdfFrame({ receipt, pdf }: { receipt: Receipt; pdf: ReceiptDocument }) {
+  const { t } = useT();
+  const { data, isError } = useQuery({
+    queryKey: ["receiptDocument", receipt.accountId, pdf.blobId],
+    queryFn: () => backend().receiptDocument(receipt.accountId, pdf),
+    staleTime: Infinity,
+  });
+  if (isError) return <p className="px-4 py-6 text-center text-meta text-muted">{t("receipts.loadFailed")}</p>;
+  if (!data) return <Spinner className="mx-auto my-6" />;
+  return (
+    <div className="h-[32rem]">
+      <AttachmentPreview kind="pdf" file={data} />
+    </div>
   );
 }

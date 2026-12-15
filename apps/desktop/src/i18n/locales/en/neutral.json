@@ -3744,8 +3744,7 @@
       "source": "Source",
       "noPdf": "This receipt has no PDF.",
       "savePdf": "Save PDF",
-      "linked": "Related",
-      "pdfSaved": "The PDF is kept with the receipt. “Save PDF” opens it."
+      "linked": "Related"
     }
   }
 }
