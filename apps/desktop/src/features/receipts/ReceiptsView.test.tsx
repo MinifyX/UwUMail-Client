@@ -149,7 +149,7 @@ describe("receipts view", () => {
     fake.uwudocsLibraries.mockResolvedValue([library({ state: "loggedOut", areas: [] })]);
     wrap(<ReceiptsView />);
     expect(await screen.findByText("Not logged in here")).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: "Log in to UwUDocs" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }));
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "mini" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "geheim" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Log in to UwUDocs" }).at(-1)!);

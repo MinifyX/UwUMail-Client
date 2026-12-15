@@ -142,9 +142,7 @@ impl Engine {
             library.state = "loggedOut";
             return Ok(Some(library));
         }
-        let listed = self
-            .uwudocs_call(account_id, |docs| Ok((docs.documents()?, docs.areas()?)))
-            .await;
+        let listed = self.uwudocs_call(account_id, |docs| Ok((docs.documents()?, docs.areas()?))).await;
         let (documents, areas) = match listed {
             Ok(listed) => listed,
             Err(error) => {

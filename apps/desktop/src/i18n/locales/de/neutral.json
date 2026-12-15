@@ -1579,7 +1579,8 @@
       "sideDoc": "In UwUDocs",
       "filed": "In UwUDocs abgelegt",
       "inArea": "Bereich {{area}}",
-      "showDoc": "Dokument ansehen"
+      "showDoc": "Dokument ansehen",
+      "loginShort": "Anmelden"
     },
     "kinds": {
       "invoice": "Rechnung",

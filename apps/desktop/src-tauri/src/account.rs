@@ -99,9 +99,7 @@ pub async fn send_to_uwudocs(
     blob_id: Option<String>,
     again: Option<bool>,
 ) -> CommandResult<()> {
-    engine
-        .send_to_uwudocs(&message_id, attachment_id.as_deref(), blob_id.as_deref(), again.unwrap_or(false))
-        .await
+    engine.send_to_uwudocs(&message_id, attachment_id.as_deref(), blob_id.as_deref(), again.unwrap_or(false)).await
 }
 
 /// Every mailbox linked with UwUDocs, with its documents where this device is logged in.

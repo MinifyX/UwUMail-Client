@@ -71,7 +71,8 @@ fn status_from(raw: &Value) -> UwuDocsStatus {
         auto_receipts: raw.get("autoReceipts").and_then(Value::as_bool) == Some(true),
         last_error: text(raw, "lastError", 1000),
         last_sent_at: text(raw, "lastSentAt", 64),
-        server_key: text(raw, "serverKey", 64).filter(|key| key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())),
+        server_key: text(raw, "serverKey", 64)
+            .filter(|key| key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())),
     }
 }
 
@@ -162,7 +163,8 @@ mod tests {
             refusal(MethodError { kind: "serverFail".into(), description: String::new() }).message,
             "UwUDocs: serverFail"
         );
-        let filed = refusal(MethodError { kind: "alreadyFiled".into(), description: "Das liegt schon in UwUDocs.".into() });
+        let filed =
+            refusal(MethodError { kind: "alreadyFiled".into(), description: "Das liegt schon in UwUDocs.".into() });
         assert_eq!(filed.code, ErrorCode::AlreadyFiled);
     }
 

@@ -1579,7 +1579,8 @@
       "sideDoc": "In UwUDocs",
       "filed": "Filed in UwUDocs",
       "inArea": "Area {{area}}",
-      "showDoc": "Show document"
+      "showDoc": "Show document",
+      "loginShort": "Log in"
     },
     "kinds": {
       "invoice": "Invoice",

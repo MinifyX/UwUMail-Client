@@ -472,7 +472,7 @@ function LibraryStatus({
         </Button>
       ) : library.state !== "failed" ? (
         <Button size="sm" icon={ICONS.signIn} className="self-start" onClick={onLogin}>
-          {t("uwudocs.docs.login")}
+          {t("uwudocs.docs.loginShort")}
         </Button>
       ) : null}
     </section>
@@ -827,15 +827,15 @@ function DocListRow({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-semibold">{docTitle(document)}</span>
-        <span className="block truncate text-meta text-muted">{sub || document.filename}</span>
+        <span className="block truncate text-meta text-muted">{sub || t("uwudocs.title")}</span>
       </span>
       <span className="shrink-0 text-right">
         <span className="block max-w-28 truncate text-meta font-semibold">
           {typeof document.fields?.total_cents === "number"
             ? formatAmount(document.fields.total_cents, "EUR", locale)
-            : document.fields?.kind
+            : document.fields?.kind && kindName(t, document.fields.kind) !== docTitle(document)
               ? kindName(t, document.fields.kind)
-              : t("uwudocs.title")}
+              : null}
         </span>
         <time dateTime={docDate(document)} className="block text-caption text-muted tabular-nums">
           {formatDay(docDate(document), locale, { day: "numeric", month: "short" })}

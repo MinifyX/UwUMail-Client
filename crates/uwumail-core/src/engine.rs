@@ -251,11 +251,11 @@ mod shared_ops;
 mod shipment_ops;
 mod snooze_ops;
 mod spam_ops;
-mod vacation_ops;
 mod uwudocs_ops;
+mod vacation_ops;
 mod verification_ops;
-pub use uwudocs_ops::UwuDocsLibrary;
 pub use snooze_ops::{SNOOZED_FOLDER, SnoozedMessage, UnsnoozeOutcome};
+pub use uwudocs_ops::UwuDocsLibrary;
 pub use vacation_ops::{AccountVacation, VacationSupport};
 
 impl Engine {
