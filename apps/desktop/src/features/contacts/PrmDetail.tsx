@@ -12,8 +12,11 @@ import { PlanTab } from "./PlanTab";
 import { PrmHeader } from "./PrmHeader";
 import { useContactsUi } from "./state";
 import { usePrmActions } from "./usePrmData";
+import { ChatsTab } from "./prm2/ChatsTab";
+import { ProfileExtras } from "./prm2/ProfileExtras";
+import { usePrm2Account } from "./prm2/usePrm2";
 
-type PrmTab = "overview" | "history" | "plan";
+type PrmTab = "overview" | "history" | "chats" | "plan";
 
 /** A contact with the PRM: the header, then Overview, History and Plan. */
 export function PrmDetail({
@@ -34,6 +37,9 @@ export function PrmDetail({
   const phone = useIsPhone();
   const tabsId = useTabsId();
   const [tab, setTab] = useState<PrmTab>("overview");
+  // Chats come from PRM 2, on the mailbox whose server keeps them.
+  const prm2Account = usePrm2Account();
+  const chats = prm2Account !== null && contact.id.startsWith(backend().prmContactPrefix(prm2Account));
   const { setPrivate } = usePrmActions();
   const { openEditor, askDelete } = useContactsUi.getState();
   const prm = contact.prm!;
@@ -93,6 +99,7 @@ export function PrmDetail({
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 sm:px-8">
         <PrmHeader contact={contact} />
+        {chats && <ProfileExtras contact={contact} />}
         <div className="mx-auto flex max-w-[640px] flex-col gap-4">
           <Tabs
             label={t("prm.tabs")}
@@ -105,12 +112,14 @@ export function PrmDetail({
             tabs={[
               { id: "overview", label: t("prm.tab.overview") },
               { id: "history", label: t("prm.tab.history") },
+              ...(chats ? [{ id: "chats" as const, label: t("prm2.chats.tab") }] : []),
               { id: "plan", label: t("prm.tab.plan") },
             ]}
           />
           <TabPanel idPrefix={tabsId} tab={tab}>
             {tab === "overview" && <OverviewTab contact={contact} />}
             {tab === "history" && <HistoryTab contact={contact} />}
+            {tab === "chats" && <ChatsTab contact={contact} />}
             {tab === "plan" && <PlanTab contact={contact} />}
           </TabPanel>
         </div>

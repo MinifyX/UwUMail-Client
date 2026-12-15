@@ -8,7 +8,12 @@ import { writeTo } from "./ContactDetail";
 import { daysOverdue, formatDayKey, relativeDay, STAY_IN_TOUCH } from "./prm";
 import { usePrmActions } from "./usePrmData";
 
-const SOURCE_ICONS = { mail: ICONS.mail, event: ICONS.calendar, activity: ICONS.people } as const;
+const SOURCE_ICONS = {
+  mail: ICONS.mail,
+  event: ICONS.calendar,
+  activity: ICONS.people,
+  channel: ICONS.comment,
+} as const;
 
 /** Picture, names, tags, the last contact and how often to get in touch. */
 export function PrmHeader({ contact }: { contact: ContactRecord }) {

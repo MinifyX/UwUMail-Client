@@ -878,7 +878,7 @@ export interface ContactPrivate {
 
 export interface ContactPrm extends ContactPrivate {
   /** Set by the server from mail, events and activities. */
-  lastContact: { date: string; source: "mail" | "event" | "activity" } | null;
+  lastContact: { date: string; source: "mail" | "event" | "activity" | "channel"; channelId?: string } | null;
   /** "YYYY-MM-DD" when the next contact is due; null without stay-in-touch. */
   stayInTouchDue: string | null;
   vcardBlobId: string | null;
@@ -1046,6 +1046,8 @@ export interface ContactsAccount {
   prm?: boolean;
   /** …and writes activities and reminders into calendars. */
   prmCalendars?: boolean;
+  /** …and keeps channels, chats and suggestions, with the PRM switch (`urn:uwumail:jmap:prmchannels`). */
+  prmChannels?: boolean;
 }
 
 export type BackendEvent =

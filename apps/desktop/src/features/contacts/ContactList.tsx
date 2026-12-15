@@ -12,7 +12,7 @@ import { daysOverdue, overdueContacts } from "./prm";
 import { PrmFilters } from "./PrmFilters";
 import { openEntry, startNewContact, useContactsUi } from "./state";
 import { useContacts } from "./useContactsData";
-import { usePrmAccounts } from "./usePrmData";
+import { usePrmOn } from "./prm2/usePrm2";
 
 export const CONTACT_SEARCH_ID = "uwu-contact-search";
 
@@ -48,7 +48,16 @@ export function useVisibleContacts(): { contacts: ContactRecord[]; loading: bool
 const isFavorite = (contact: ContactRecord) => contact.prm?.favorite === true;
 
 /** Search and the contacts by letter; a click opens one. */
-export function ContactList({ className, header }: { className?: string; header?: ReactNode }) {
+export function ContactList({
+  className,
+  header,
+  hideSearch = false,
+}: {
+  className?: string;
+  header?: ReactNode;
+  /** With PRM the search sits at the top of the sidebar (or the phone's screen) instead. */
+  hideSearch?: boolean;
+}) {
   const { t } = useT();
   const today = todayKey();
   const search = useContactsUi((s) => s.search);
@@ -57,7 +66,7 @@ export function ContactList({ className, header }: { className?: string; header?
   const select = useContactsUi((s) => s.select);
   const { contacts, loading, failed } = useVisibleContacts();
   const query = useContacts();
-  const prm = usePrmAccounts().length > 0;
+  const prm = usePrmOn() === true;
   const view = useContactsUi((s) => s.view);
   const favoritesFirst = useContactsUi((s) => s.favoritesFirst);
   const filtered = useContactsUi((s) => s.tags.length > 0 || s.onlyFavorites || s.archive || s.view !== "all");
@@ -68,7 +77,7 @@ export function ContactList({ className, header }: { className?: string; header?
     <section className={clsx("flex min-h-0 flex-col bg-surface", className)} aria-label={t("contacts.title")}>
       <div className="flex flex-col gap-3 px-4 pt-3 pb-3">
         {header}
-        <div className="relative">
+        <div className={clsx("relative", hideSearch && "hidden")}>
           <Icon
             icon={ICONS.search}
             className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"

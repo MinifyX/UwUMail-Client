@@ -701,6 +701,19 @@ export class TauriBackend implements Backend {
     return call<void>("set_prm_settings", { accountId, settings });
   }
 
+  prmCall(accountId: string, calls: NewsInvocation[]) {
+    return call<[string, Record<string, unknown>][]>("prm_call", { accountId, calls });
+  }
+
+  prmUpload(accountId: string, base64: string, mimeType: string) {
+    return call<string>("prm_upload", { accountId, data: base64, mimeType });
+  }
+
+  // The engine's app ids are `<account>:<server id>` (uwumail-core calendar::app_id).
+  prmContactPrefix(accountId: string) {
+    return `${accountId}:`;
+  }
+
   async companyLogo(email: string) {
     return companyLogoFrom(await this.getSenderPicture(email, { logo: true }));
   }

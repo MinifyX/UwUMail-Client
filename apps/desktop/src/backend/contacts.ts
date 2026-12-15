@@ -292,8 +292,12 @@ function prmOf(card: Json): ContactPrm {
     howMet: howMetOf(card.uwuHowMet),
     food: nullableText(card.uwuFood),
     lastContact:
-      isObject(last) && typeof last.date === "string" && ["mail", "event", "activity"].includes(source)
-        ? { date: last.date, source: source as "mail" | "event" | "activity" }
+      isObject(last) && typeof last.date === "string" && ["mail", "event", "activity", "channel"].includes(source)
+        ? {
+            date: last.date,
+            source: source as "mail" | "event" | "activity" | "channel",
+            ...(typeof last.channelId === "string" ? { channelId: last.channelId } : {}),
+          }
         : null,
     stayInTouchDue: nullableText(card.uwuStayInTouchDue),
     vcardBlobId: nullableText(card.uwuVcardBlobId),
