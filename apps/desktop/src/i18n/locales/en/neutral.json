@@ -20,7 +20,8 @@
       "shipments": "Parcels",
       "receipts": "Receipts",
       "reports": "Reports",
-      "news": "News"
+      "news": "News",
+      "spam": "Spam filter"
     },
     "scheduled": "Scheduled",
     "favorites": "Favorites"
@@ -3752,6 +3753,133 @@
       "noPdf": "This receipt has no PDF.",
       "savePdf": "Save PDF",
       "linked": "Related"
+    }
+  },
+  "spam": {
+    "none": "No mailbox has a spam filter you can look after here.",
+    "account": "Mailbox",
+    "tabs": "Parts of the spam filter",
+    "tab": {
+      "own": "My senders",
+      "server": "Server rules",
+      "settings": "Settings"
+    },
+    "portal": "More in the portal",
+    "own": {
+      "title": "Allowed and blocked senders",
+      "intro": "Applies to your mailbox only, on all devices and in webmail."
+    },
+    "server": {
+      "title": "Rules for the server and domains",
+      "intro": "Applies to every mailbox of the server or of a domain."
+    },
+    "add": "Add",
+    "search": "Search rules",
+    "listFilter": "Filter by what a rule does",
+    "lists": {
+      "all": "All",
+      "allow": "Allowed",
+      "block": "Blocked",
+      "points": "Words"
+    },
+    "kinds": {
+      "address": "Address",
+      "domain": "Domain",
+      "pattern": "Pattern",
+      "ip": "IP / network",
+      "host": "Host name",
+      "word": "Word",
+      "regex": "Expression"
+    },
+    "scope": {
+      "server": "whole server",
+      "own": "own list"
+    },
+    "pointsValue": "{{points}} points",
+    "loading": "Loading …",
+    "empty": "No rules yet.",
+    "noMatch": "No rule matches the search.",
+    "removed": "{{value}} removed",
+    "edit": "Edit {{value}}",
+    "remove": "Remove {{value}}",
+    "dialog": {
+      "add": "Add rule",
+      "edit": "Edit rule",
+      "type": "Kind of rule",
+      "sender": "Sender",
+      "word": "Word",
+      "list": "Effect",
+      "value": "Sender",
+      "valueHint": "Address, domain, IP network, host name or pattern with *.",
+      "wordValue": "Word or expression",
+      "points": "Points per match",
+      "pointsHint": "Leave empty for 2.5.",
+      "scope": "Applies to",
+      "note": "Note"
+    },
+    "check": {
+      "filter": "With hint",
+      "redundant": "inside {{other}}",
+      "duplicate": "duplicate of {{other}}",
+      "ineffective": "no effect: {{other}} blocks it",
+      "ineffectivePartly": "partly no effect: {{other}} blocks some of it",
+      "conflictWins": "overlaps with {{other}}, this rule wins",
+      "conflictLoses": "overlaps with {{other}}, {{other}} wins",
+      "cleanup": "Clean up",
+      "cleanupTitle": "Remove superfluous rules ({{count}})?",
+      "cleanupHint": "These rules change nothing: each is inside another rule with the same effect or listed twice. They are removed together; the message afterwards can bring them back.",
+      "cleanupConfirm": "Remove",
+      "cleanupNone": "Nothing to clean up: no rule is superfluous.",
+      "cleanupDone": "Superfluous rules removed: {{count}}",
+      "undo": "Undo",
+      "restored": "The rules are back.",
+      "restoreFailed": "Rules that could not be added again: {{count}}",
+      "warning": "This rule would change little or nothing:",
+      "saveAnyway": "Save anyway"
+    },
+    "error": {
+      "senderInvalid": "That is not a valid address, domain, IP or a pattern with at least three characters.",
+      "senderListed": "This sender is already listed.",
+      "senderListFull": "The list is full.",
+      "wordInvalid": "This word or expression can't be used.",
+      "wordListed": "This word is already listed.",
+      "settingLocked": "The server's config file sets this.",
+      "invalid": "The server doesn't take this rule as it is.",
+      "other": "That didn't work: {{reason}}"
+    },
+    "settings": {
+      "title": "Spam filter",
+      "intro": "Scores mail from other servers and puts suspicious mail into the spam folder. Mail from your own network is not scored.",
+      "receiving": "Receiving",
+      "portalOnly": "This server's settings can only be changed in its config file.",
+      "saved": "Settings saved",
+      "invalid": "These values don't fit: {{reason}}",
+      "locked": "Set by the server's config file.",
+      "never": "never",
+      "spam_enabled": "Spam filter",
+      "spam_enabled_hint": "Off, only DMARC decides what goes to spam.",
+      "spam_blocklists": "Ask blocklists",
+      "spam_blocklists_hint": "Asks Spamhaus, SpamCop and Barracuda about the sending server. A list that doesn't answer doesn't count against the sender.",
+      "spam_uri_blocklists": "Ask link blocklists (SURBL, URIBL)",
+      "spam_uri_blocklists_hint": "Asks SURBL and URIBL about the domains links lead to. Both are free only for small non-commercial servers and don't answer over public resolvers – read their terms before turning this on.",
+      "spam_bayes": "Learning filter",
+      "spam_bayes_hint": "Learns what spam looks like from markings and clear cases and gives points for it. Counts only once it has learned enough.",
+      "spam_greylist_hold": "Keep held-back messages",
+      "spam_greylist_hold_hint": "Everyone sees under Spam filter what was held back for them and can deliver or drop it right away. Off: held-back mail is refused and forgotten.",
+      "spam_junk_score": "Spam from score",
+      "spam_junk_score_hint": "From here on a mail goes into the spam folder.",
+      "spam_greylist_score": "Hold back from score",
+      "spam_greylist_score_hint": "Suspicious unknown senders have to try again a little later. The same value as for spam turns this off.",
+      "spam_greylist_delay_secs": "Hold back for (minutes)",
+      "spam_greylist_delay_secs_hint": "How long a held-back sender has to wait.",
+      "spam_reject_score": "Refuse from score",
+      "spam_reject_score_hint": "Leave empty to never refuse. Refused mail is gone; in the spam folder you can still look.",
+      "spam_traps": "Spam traps",
+      "spam_traps_hint": "Addresses that only collect spam: what arrives there is accepted, taught to the learning filter and delivered nowhere. One per line.",
+      "smtp_verify_senders": "Check senders (SPF, DKIM, DMARC)",
+      "smtp_verify_senders_hint": "Only turn off for testing.",
+      "smtp_enforce_dmarc_reject": "Honor DMARC \"reject\"",
+      "smtp_enforce_dmarc_reject_hint": "Mail that breaks the sender's policy is refused instead of going to spam."
     }
   }
 }

@@ -23,6 +23,7 @@ import { buildFolders, buildMessages, DEMO_ACCOUNTS, DEMO_IMAGE_TEXT, welcomeMes
 import { DEMO_PROFILE_PICTURES, DEMO_REMOTE_PICTURES, demoSenderPicture } from "./demo-pictures";
 import { demoRulesScript, demoValidateSieve } from "./demo-rules";
 import { DemoNews, demoNewsPicture } from "./demo-news";
+import { DemoSpam } from "./demo-spam";
 import { DEMO_GRACE_DAYS, DemoReceipts } from "./demo-receipts";
 import { demoShipments } from "./demo-shipments";
 import { demoReportOverview, isReportMail } from "./demo-reports";
@@ -1257,6 +1258,21 @@ export class DemoBackend implements Backend {
   private demoNews(accountId: string) {
     if (accountId !== this.news.accountId) throw new BackendError("not_found", "This mailbox has no News.");
     return this.news;
+  }
+
+  private spam = new DemoSpam();
+
+  async spamAccounts() {
+    await wait(30);
+    return this.accounts.some((a) => a.id === this.serverAccount)
+      ? [{ accountId: this.serverAccount, admin: true, portalUrl: "https://mail.example.com" }]
+      : [];
+  }
+
+  async spamCall(accountId: string, calls: NewsInvocation[]) {
+    await wait(60);
+    if (accountId !== this.serverAccount) throw new BackendError("not_found", "This mailbox has no spam filter.");
+    return this.spam.call(calls);
   }
 
   async newsAccounts() {

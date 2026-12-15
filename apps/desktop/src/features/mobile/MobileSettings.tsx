@@ -1,10 +1,12 @@
-import { GroupedList, ListRow, ListSection, NavButton, Screen, type MobilePlatform } from "@uwusuite/design";
+import { GroupedList, ICONS, ListRow, ListSection, NavButton, Screen, type MobilePlatform } from "@uwusuite/design";
 import { useState } from "react";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
 import { useT } from "@/i18n";
 import { useBackLayer } from "@/lib/backStack";
 import { useUi } from "@/state/ui";
 import { SettingsSectionBody, useSettingsSections } from "../settings/SettingsDialog";
+import { LazySpam } from "../shell/LazySpam";
+import { useSpamAvailable } from "../spam/useSpam";
 
 /**
  * The settings on phones (a tab on Android, from the account avatar on the iPhone): the sections as a grouped list, each one pushed as its own page. The
@@ -27,6 +29,10 @@ export function MobileSettings({
   const dirty = useUi((s) => s.settingsFormDirty);
   const setAddAccountOpen = useUi((s) => s.setAddAccountOpen);
   const [confirming, setConfirming] = useState(false);
+  // The spam filter is a page here, not a tab: the tab bar holds three to five.
+  const spamAvailable = useSpamAvailable();
+  const [spamOpen, setSpamOpen] = useState(false);
+  useBackLayer(spamOpen, () => setSpamOpen(false));
 
   const back = () => {
     if (dirty) setConfirming(true);
@@ -36,7 +42,18 @@ export function MobileSettings({
 
   return (
     <>
-      {open === null ? (
+      {spamOpen ? (
+        <Screen
+          title={t("nav.section.spam")}
+          onBack={() => setSpamOpen(false)}
+          platform={platform}
+          className="uwu-push-in"
+        >
+          <div className="pb-32">
+            <LazySpam embedded />
+          </div>
+        </Screen>
+      ) : open === null ? (
         <Screen
           title={t("settings.title")}
           largeTitle
@@ -55,6 +72,16 @@ export function MobileSettings({
                 />
               ))}
             </ListSection>
+            {spamAvailable && (
+              <ListSection>
+                <ListRow
+                  icon={ICONS.spamFilter}
+                  iconTone="pink"
+                  title={t("nav.section.spam")}
+                  onClick={() => setSpamOpen(true)}
+                />
+              </ListSection>
+            )}
             <ListSection>
               <ListRow tone="accent" title={t("nav.addAccount")} onClick={() => setAddAccountOpen(true)} />
             </ListSection>

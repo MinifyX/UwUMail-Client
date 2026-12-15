@@ -8,6 +8,7 @@ import { useReportsAvailable } from "../reports/useReports";
 import { useNewsAvailable } from "../news/useNews";
 import { useReceiptsAvailable } from "../receipts/useReceipts";
 import { useShipmentsAvailable } from "../shipments/useShipments";
+import { useSpamAvailable } from "../spam/useSpam";
 
 export const SECTIONS: { id: AppSection; icon: IconProps["icon"] }[] = [
   { id: "mail", icon: ICONS.mail },
@@ -17,11 +18,12 @@ export const SECTIONS: { id: AppSection; icon: IconProps["icon"] }[] = [
   { id: "receipts", icon: ICONS.receipt },
   { id: "news", icon: ICONS.feed },
   { id: "reports", icon: ICONS.securityCheck },
+  { id: "spam", icon: ICONS.spamFilter },
 ];
 
 /**
  * The sections some account offers besides mail; parcels unless every mailbox has them switched off,
- * reports once a mailbox collects them in the overview.
+ * reports once a mailbox collects them in the overview, the spam filter on a UwUMail server.
  */
 export function useAvailableSections(): AppSection[] {
   const { data: calendar = false } = useCalendarsAvailable();
@@ -30,6 +32,7 @@ export function useAvailableSections(): AppSection[] {
   const receipts = useReceiptsAvailable() ?? false;
   const reports = useReportsAvailable() ?? false;
   const news = useNewsAvailable() ?? false;
+  const spam = useSpamAvailable() ?? false;
   return SECTIONS.map((s) => s.id).filter(
     (id) =>
       id === "mail" ||
@@ -37,6 +40,7 @@ export function useAvailableSections(): AppSection[] {
       (id === "receipts" && receipts) ||
       (id === "news" && news) ||
       (id === "reports" && reports) ||
+      (id === "spam" && spam) ||
       (id === "calendar" && calendar) ||
       (id === "contacts" && contacts),
   );
