@@ -64,7 +64,15 @@ export function hideMessages(client: QueryClient, ids: string[]) {
 }
 
 /** Read and flagged show at once, on the lists' rows and in the open conversation. */
-export function applyFlags(client: QueryClient, ids: string[], change: FlagChange) {
+export function applyFlags(
+  client: QueryClient,
+  ids: string[],
+  change: FlagChange & { keywords?: Record<string, boolean> },
+) {
+  // The webmail's FlagChange carries keywords too (this file is the same in both apps).
+  const { keywords, ...flags } = change;
+  if (keywords) applyKeywords(client, ids, keywords);
+  if (flags.seen === undefined && flags.flagged === undefined) return;
   const changed = new Set(ids);
   const threads = threadsOf(client, ids);
   void client.cancelQueries({ queryKey: THREAD });
@@ -73,7 +81,7 @@ export function applyFlags(client: QueryClient, ids: string[], change: FlagChang
       ? {
           ...detail,
           messages: detail.messages.map((message) =>
-            changed.has(message.id) ? { ...message, flags: { ...message.flags, ...change } } : message,
+            changed.has(message.id) ? { ...message, flags: { ...message.flags, ...flags } } : message,
           ),
         }
       : detail,
@@ -83,12 +91,12 @@ export function applyFlags(client: QueryClient, ids: string[], change: FlagChang
     const count = threads.get(thread.id);
     if (!count) return thread;
     const unreadCount =
-      change.seen === true
+      flags.seen === true
         ? Math.max(0, thread.unreadCount - count)
-        : change.seen === false
+        : flags.seen === false
           ? Math.min(thread.messageCount, thread.unreadCount + count)
           : thread.unreadCount;
-    return { ...thread, unreadCount, flagged: change.flagged ?? thread.flagged };
+    return { ...thread, unreadCount, flagged: flags.flagged ?? thread.flagged };
   });
 }
 
