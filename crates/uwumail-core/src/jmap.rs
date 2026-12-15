@@ -52,6 +52,9 @@ pub const RECEIPTS: &str = "urn:uwumail:jmap:receipts";
 /// A UwUMail server that keeps notes, relationships and plans per contact for the login's own
 /// account (`ContactEntry/*`, private `uwu*` card properties; UwUMail-Server docs/plans/prm.md).
 pub const PRM: &str = "urn:uwumail:jmap:prm";
+/// Channels, handles, chats, signals and suggestions on top of `PRM` (UwUMail-Server
+/// docs/plans/prm-channels.md); the contacts page speaks them itself (`prm_call`).
+pub const PRM_CHANNELS: &str = "urn:uwumail:jmap:prmchannels";
 /// Our own: birthday events of other calendars moved into the contacts (`Birthdays/scan`,
 /// `Birthdays/import`), from UwUMail-Server 0.18 on. Its birthdays calendar comes with it.
 pub const BIRTHDAYS: &str = "urn:uwumail:jmap:birthdays";
@@ -261,6 +264,8 @@ pub struct Session {
     pub prm: bool,
     /// The server also writes activities and reminders into calendars (`calendars` of `PRM`).
     pub prm_calendars: bool,
+    /// …and keeps channels, chats and suggestions (`PRM_CHANNELS` in its `accountCapabilities`).
+    pub prm_channels: bool,
     /// The account whose signatures per domain this login manages (`urn:uwumail:jmap:signatures`).
     pub signatures_account_id: Option<String>,
     /// The out-of-office reply of `account_id` can be read and set (`VacationResponse`, RFC 8621 §8).
@@ -485,6 +490,7 @@ impl Session {
                 .and_then(|account| account.get("accountCapabilities"))
                 .and_then(Value::as_object)
                 .is_some_and(|own| own.contains_key(PRM));
+        let prm_channels = prm && own_capability(PRM_CHANNELS).is_some();
         let prm_calendars =
             prm && own_capability(PRM).and_then(|c| c.get("calendars").and_then(Value::as_bool)) == Some(true);
         let lookup_carriers = own_capability(SHIPMENTS)
@@ -563,6 +569,7 @@ impl Session {
             news,
             prm,
             prm_calendars,
+            prm_channels,
             signatures_account_id,
             vacation,
             state: text("state").map(String::from),
@@ -622,6 +629,7 @@ impl Session {
             news: false,
             prm: false,
             prm_calendars: false,
+            prm_channels: false,
             assist: None,
             masked: None,
             profile: None,
@@ -952,6 +960,9 @@ impl Client {
         }
         if self.session.prm {
             using.push(PRM);
+        }
+        if self.session.prm_channels {
+            using.push(PRM_CHANNELS);
         }
         if self.session.birthdays_account_id.is_some() {
             using.push(BIRTHDAYS);
@@ -2111,7 +2122,10 @@ mod tests {
             "apiUrl": "/jmap/api", "downloadUrl": "/jmap/download", "uploadUrl": "/jmap/upload",
         });
         let session = Session::parse(&document, &base).unwrap();
-        assert!(session.prm && session.prm_calendars);
+        assert!(session.prm && session.prm_calendars && !session.prm_channels);
+        document["capabilities"][PRM_CHANNELS] = json!({});
+        document["accounts"]["a1"]["accountCapabilities"][PRM_CHANNELS] = json!({ "enabled": true });
+        assert!(Session::parse(&document, &base).unwrap().prm_channels);
         document["accounts"]["a1"]["accountCapabilities"][PRM] = json!({ "calendars": false });
         let session = Session::parse(&document, &base).unwrap();
         assert!(session.prm && !session.prm_calendars);

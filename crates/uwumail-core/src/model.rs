@@ -947,6 +947,9 @@ pub struct ContactsAccount {
     /// Activities and reminders also become calendar events there.
     #[serde(default)]
     pub prm_calendars: bool,
+    /// …and channels, chats and suggestions (`urn:uwumail:jmap:prmchannels`), with the PRM switch.
+    #[serde(default)]
+    pub prm_channels: bool,
 }
 
 /// A blocked sender: on this device, or on the UwUMail server of one account.

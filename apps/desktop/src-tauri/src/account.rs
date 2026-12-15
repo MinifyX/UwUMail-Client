@@ -520,6 +520,28 @@ pub async fn set_prm_settings(
     engine.set_prm_settings(&account_id, settings).await
 }
 
+/// PRM 2's methods (channels, handles, chats, signals, photo libraries, suggestions, capture) in
+/// the mailbox's own account, answered as they came, `error` answers included.
+#[tauri::command]
+pub async fn prm_call(
+    engine: State<'_, Engine>,
+    account_id: String,
+    calls: Vec<(String, Value)>,
+) -> CommandResult<Vec<(String, Value)>> {
+    engine.prm_call(&account_id, calls).await
+}
+
+/// A chat export (base64, at most 50 MB) for `Prm/importChat`; returns the blob id.
+#[tauri::command]
+pub async fn prm_upload(
+    engine: State<'_, Engine>,
+    account_id: String,
+    data: String,
+    mime_type: String,
+) -> CommandResult<String> {
+    engine.prm_upload(&account_id, &data, &mime_type).await
+}
+
 /// The mailboxes whose UwUMail server has a spam filter the person can look after (their own
 /// senders; rules and settings for admins); empty hides the spam filter area.
 #[tauri::command]

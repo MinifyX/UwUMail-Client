@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::error::{Error, ErrorCode, Result};
-use crate::jmap::Client;
+use crate::jmap::{Client, checked_page_calls};
 
 const KINDS: [&str; 9] = ["note", "relationship", "pet", "lifeEvent", "activity", "reminder", "task", "gift", "debt"];
 const RELATIONS: [&str; 24] = [
@@ -62,6 +62,35 @@ const SERVER_ENTRY_PROPS: [&str; 7] =
 /// The settings keys of the calendars activities and reminders go to.
 pub const SETTING_ACTIVITIES: &str = "prm.activitiesCalendar";
 pub const SETTING_REMINDERS: &str = "prm.remindersCalendar";
+
+/// What the contacts page speaks itself on a server with PRM 2 (`urn:uwumail:jmap:prmchannels`,
+/// UwUMail-Server docs/plans/prm-channels.md §4): channels, handles, chats, signals, photo
+/// libraries, suggestions, `Prm/capture`, `Prm/checkIn`, `Prm/importChat`. Entries keep going
+/// through the engine (`prm_ops`).
+const PAGE: [&str; 8] = [
+    "PrmChannel/",
+    "PrmHandle/",
+    "PrmMessage/",
+    "PrmSignal/",
+    "PrmPhotoSource/",
+    "PrmPhotoPerson/",
+    "PrmSuggestion/",
+    "Prm/",
+];
+
+/// A chat export may be this big (§13).
+pub const MAX_CHAT_EXPORT: usize = 50 * 1024 * 1024;
+
+/// The page's calls in the login's own account, every answer as it came (`error` answers included).
+pub async fn page_call(client: &Client, calls: Vec<(String, Value)>) -> Result<Vec<(String, Value)>> {
+    if !client.session.prm_channels {
+        return Err(Error::not_supported("This server keeps no channels for contacts."));
+    }
+    let calls = checked_page_calls(calls, &client.session.account_id, &PAGE)?;
+    let responses =
+        client.call(calls.iter().map(|(method, arguments)| (method.as_str(), arguments.clone())).collect()).await?;
+    Ok(responses.into_list())
+}
 
 fn require(client: &Client) -> Result<()> {
     if client.session.prm { Ok(()) } else { Err(Error::not_supported("This server keeps no notes on contacts.")) }
@@ -515,6 +544,17 @@ pub fn parse_settings(values: &Map<String, Value>) -> PrmSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_page_reaches_prm_2_and_entries_only() {
+        use crate::jmap::page_method_allowed;
+        for method in ["PrmChannel/set", "PrmMessage/query", "Prm/capture", "Prm/checkIn"] {
+            assert!(page_method_allowed(&PAGE, method), "{method}");
+        }
+        for method in ["Email/get", "UserSettings/set", "ContactCard/set", "ContactEntry/set", "Prm/", "PrmChannel/get/x"] {
+            assert!(!page_method_allowed(&PAGE, method), "{method}");
+        }
+    }
 
     #[test]
     fn reads_entries_with_bounds() {

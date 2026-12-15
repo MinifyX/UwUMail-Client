@@ -1591,6 +1591,8 @@ pub fn run() {
             account::export_contact_vcard,
             account::prm_settings,
             account::set_prm_settings,
+            account::prm_call,
+            account::prm_upload,
             account::masked_addresses,
             account::create_masked_address,
             account::shipment_accounts,
