@@ -720,7 +720,10 @@ impl SenderPictures {
 
     /// A company's logo for the address's domain, looked up from here (`offline`: only the cache).
     async fn of_domain(&self, address: &str, offline: bool) -> Result<Option<SenderPicture>> {
-        let Some(domain) = picture_domain(address) else { return Ok(None) };
+        // A sending service's own logo never stands for the shops it sends for: the app shows a parcel.
+        let Some(domain) = picture_domain(address).filter(|domain| !is_sending_service(domain)) else {
+            return Ok(None);
+        };
         let lock = self.locks.lock().unwrap().entry(domain.clone()).or_default().clone();
         let _guard = lock.lock().await;
 
