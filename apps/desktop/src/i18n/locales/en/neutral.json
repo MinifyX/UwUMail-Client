@@ -4153,6 +4153,32 @@
       "copy": "Copy",
       "title": "Token for “{{channel}}”",
       "warning": "A new token makes the old one stop working at once."
+    },
+    "native": {
+      "howWas": "How was it with {{name}}?",
+      "howWasBody": "Jot it down while it's fresh.",
+      "good": "It was nice",
+      "note": "Note",
+      "voice": "Voice note",
+      "missed": "Didn't happen",
+      "notePlaceholder": "What happened?",
+      "importTitle": "Import a chat",
+      "importPick": "Which channel does the chat belong to?",
+      "importNoChannel": "Make a channel first, then share the chat again.",
+      "callLogDenied": "Without access to the call log this stays off.",
+      "callLogMissing": "This version of UwUMail may not read the call log.",
+      "shortcuts": {
+        "title": "Shortcuts & widget",
+        "hint": "iOS doesn't let apps set this up themselves. Everything stays on your iPhone until UwUMail is open next time.",
+        "automation": "Record after every message",
+        "automationSteps": "Shortcuts → Automation → New Automation → “Message” → pick the sender → “Run Immediately” → action “Record contact with …” (UwUMail) → pick contact and channel.",
+        "widget": "“Just talked” widget",
+        "widgetSteps": "Long-press the Home Screen → Edit → Add Widget → UwUMail. Tapping a name records the contact for today.",
+        "control": "Control Center & Action button",
+        "controlSteps": "Edit Control Center, or Settings → Action Button → Shortcut → “Just talked”. iOS then asks with whom.",
+        "share": "Share a chat export",
+        "shareSteps": "In the chat choose “Export” → Share → UwUMail. UwUMail asks for the channel the next time it opens."
+      }
     }
   }
 }

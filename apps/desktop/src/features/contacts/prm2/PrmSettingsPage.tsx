@@ -24,8 +24,10 @@ import {
   type PrmApi,
   type PrmOptionKey,
 } from "@/backend/prmChannels";
+import { mobile, nativeAndroid, nativeIos } from "@/backend/mobile";
 import { useT } from "@/i18n";
 import { useIsPhone } from "@/lib/device";
+import { toast } from "@/state/toasts";
 import { useContactsUi } from "../state";
 import { useContacts } from "../useContactsData";
 import { ContactPicker } from "./parts";
@@ -52,11 +54,23 @@ export function PrmSettingsPage({ className, header }: { className?: string; hea
   const preset = currentPreset(values);
   const custom = customChannels(channels);
 
+  // The call log is only read once Android said yes, asked the moment it is switched on (§7).
+  const allow = async (key: PrmOptionKey) => {
+    if (key !== "prm.callLog" || !nativeAndroid) return true;
+    const allowed = await mobile.prm.callLogAllowed(true);
+    if (allowed !== true)
+      toast(t(allowed === null ? "prm2.native.callLogMissing" : "prm2.native.callLogDenied"), "error");
+    return allowed === true;
+  };
+  const switchOption = async (key: PrmOptionKey, checked: boolean) => {
+    if (checked && !(await allow(key))) return;
+    await save({ [key]: checked });
+  };
   const toggle = (key: PrmOptionKey, icon: IconProps["icon"]) => (
     <OptionRow icon={icon}>
       <Toggle
         checked={optionValue(values, key) === true}
-        onChange={(checked) => void save({ [key]: checked })}
+        onChange={(checked) => void switchOption(key, checked)}
         label={t(`prm2.option.${key.slice(4)}`)}
         description={t(`prm2.option.${key.slice(4)}Hint`)}
       />
@@ -173,12 +187,29 @@ export function PrmSettingsPage({ className, header }: { className?: string; hea
               {toggle("prm.cheatSheet", ICONS.note)}
             </Group>
 
+            {nativeIos && <ShortcutsHelp />}
             {api && optionValue(values, "prm.photos") === true && <PhotoLibraries api={api} />}
             <p className="px-1 text-meta text-muted">{t("prm2.settings.bridgesNote")}</p>
           </>
         )}
       </div>
     </section>
+  );
+}
+
+/** iOS: how the shortcuts, the widget and the control are set up; iOS has no way to do it for the person. */
+function ShortcutsHelp() {
+  const { t } = useT();
+  const steps = ["automation", "widget", "control", "share"] as const;
+  return (
+    <Group title={t("prm2.native.shortcuts.title")} hint={t("prm2.native.shortcuts.hint")}>
+      {steps.map((step) => (
+        <li key={step} className="flex flex-col gap-1 px-4 py-3">
+          <span className="text-body font-semibold">{t(`prm2.native.shortcuts.${step}`)}</span>
+          <span className="text-meta text-muted">{t(`prm2.native.shortcuts.${step}Steps`)}</span>
+        </li>
+      ))}
+    </Group>
   );
 }
 

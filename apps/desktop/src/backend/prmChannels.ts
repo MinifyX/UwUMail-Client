@@ -418,11 +418,17 @@ export class PrmApi {
   }
 
   /** "Hab mich gemeldet": a `manual` signal for today (or a channel's). */
-  async checkIn(contactIds: string[], channelId?: string) {
+  async checkIn(contactIds: string[], channelId?: string | null, date?: string) {
     await one(this.accountId, "Prm/checkIn", {
       contactIds: contactIds.map(this.ids.toRemote),
       ...(channelId ? { channelId } : {}),
+      ...(date ? { date } : {}),
     });
+  }
+
+  /** Android's call log (§7): only calls with a known number; the server keeps those it can match. */
+  async callLog(calls: { number: string; direction: "in" | "out"; startedAt: string; durationSeconds: number }[]) {
+    await one(this.accountId, "Prm/callLog", { calls });
   }
 
   /**

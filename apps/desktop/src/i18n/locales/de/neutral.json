@@ -4153,6 +4153,32 @@
       "copy": "Kopieren",
       "title": "Token für „{{channel}}“",
       "warning": "Ein neues Token macht das alte sofort ungültig."
+    },
+    "native": {
+      "howWas": "Wie war's mit {{name}}?",
+      "howWasBody": "Kurz festhalten, solange es frisch ist.",
+      "good": "War schön",
+      "note": "Notiz",
+      "voice": "Sprachnotiz",
+      "missed": "Hat nicht stattgefunden",
+      "notePlaceholder": "Was war los?",
+      "importTitle": "Chat importieren",
+      "importPick": "In welchen Kanal gehört der Chat?",
+      "importNoChannel": "Leg zuerst einen Kanal an, dann teil den Chat noch einmal.",
+      "callLogDenied": "Ohne Zugriff auf die Anrufliste bleibt das aus.",
+      "callLogMissing": "Diese Version von UwUMail darf die Anrufliste nicht lesen.",
+      "shortcuts": {
+        "title": "Kurzbefehle & Widget",
+        "hint": "iOS lässt Apps das nicht selbst einrichten. Alles bleibt auf deinem iPhone, bis UwUMail das nächste Mal offen ist.",
+        "automation": "Nach jeder Nachricht festhalten",
+        "automationSteps": "Kurzbefehle → Automation → Neue Automation → „Nachricht“ → Absender wählen → „Sofort ausführen“ → Aktion „Kontakt mit … festhalten“ (UwUMail) → Kontakt und Kanal wählen.",
+        "widget": "Widget „Gerade gesprochen“",
+        "widgetSteps": "Auf dem Home-Bildschirm lange drücken → Bearbeiten → Widget hinzufügen → UwUMail. Ein Tipp auf einen Namen hält den Kontakt für heute fest.",
+        "control": "Kontrollzentrum & Aktionstaste",
+        "controlSteps": "Kontrollzentrum bearbeiten oder Einstellungen → Aktionstaste → Kurzbefehl → „Gerade gesprochen“. iOS fragt dann, mit wem.",
+        "share": "Chat-Export teilen",
+        "shareSteps": "Im Chat „Exportieren“ wählen → Teilen → UwUMail. Beim nächsten Öffnen fragt UwUMail nach dem Kanal."
+      }
     }
   }
 }

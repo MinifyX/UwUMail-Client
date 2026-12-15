@@ -61,6 +61,8 @@ interface ContactsUiState {
   capture: { contactIds: string[] } | null;
   /** What was typed into a capture field before the sheet opened. */
   captureText: string | null;
+  /** A chat export shared to UwUMail, waiting for its channel (base64). */
+  pendingImport: { filename: string; data: string } | null;
   setPage: (page: ContactsPage) => void;
   setBook: (bookId: string | null) => void;
   setSearch: (search: string) => void;
@@ -86,6 +88,7 @@ export const useContactsUi = create<ContactsUiState>((set) => ({
   chat: null,
   capture: null,
   captureText: null,
+  pendingImport: null,
   setPage: (page) => set({ page }),
   setBook: (bookId) => set({ bookId, selectedId: null, page: "all" }),
   // Typing a name shows the matching contacts at once, from every page.

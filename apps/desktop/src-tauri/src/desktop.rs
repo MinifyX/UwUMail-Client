@@ -332,6 +332,22 @@ pub fn take_launch_action() -> Option<serde_json::Value> {
     None
 }
 
+pub fn prm_native_sync(_app: &AppHandle, _snapshot: Option<serde_json::Value>) -> Result<(), Error> {
+    Ok(())
+}
+
+pub fn prm_native_take() -> Result<Vec<serde_json::Value>, Error> {
+    Ok(Vec::new())
+}
+
+pub async fn prm_call_log_allowed(_request: bool) -> Result<Option<bool>, Error> {
+    Ok(None)
+}
+
+pub fn prm_call_log(_since: i64) -> Result<Vec<serde_json::Value>, Error> {
+    Ok(Vec::new())
+}
+
 pub fn set_notification_prefs(prefs: notify::NotifyPrefs) -> Result<(), Error> {
     crate::notify_prefs::set(prefs);
     Ok(())

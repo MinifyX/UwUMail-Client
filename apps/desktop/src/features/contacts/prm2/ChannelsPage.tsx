@@ -9,7 +9,7 @@ import { ArmedButton } from "@/components/ui/ArmedButton";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
 import { useIsPhone } from "@/lib/device";
-import { startNewContact } from "../state";
+import { startNewContact, useContactsUi } from "../state";
 import { useContacts } from "../useContactsData";
 import { ChannelGlyph, ContactPicker, shortTime } from "./parts";
 import { Card } from "./TodayPage";
@@ -32,6 +32,8 @@ export function ChannelsPage({ className, header }: { className?: string; header
   const [editing, setEditing] = useState<PrmChannel | "new" | null>(null);
   const [token, setToken] = useState<{ channel: string; token: string } | null>(null);
   const [importing, setImporting] = useState<PrmChannel | null>(null);
+  const shared = useContactsUi((s) => s.pendingImport);
+  const dropShared = () => useContactsUi.setState({ pendingImport: null });
 
   return (
     <section
@@ -98,7 +100,46 @@ export function ChannelsPage({ className, header }: { className?: string; header
         )}
       </Dialog>
       <TokenDialog token={token} onClose={() => setToken(null)} />
-      {api && <ImportDialog api={api} channel={importing} onClose={() => setImporting(null)} />}
+      {api && (
+        <ImportDialog
+          api={api}
+          channel={importing}
+          shared={shared}
+          onClose={() => {
+            setImporting(null);
+            dropShared();
+          }}
+        />
+      )}
+      <Dialog
+        open={shared !== null && importing === null}
+        onClose={dropShared}
+        width="sm"
+        title={t("prm2.native.importTitle")}
+      >
+        <div className="flex flex-col gap-3">
+          <p className="truncate text-body font-semibold">{shared?.filename}</p>
+          {channels.length === 0 ? (
+            <p className="text-body text-muted">{t("prm2.native.importNoChannel")}</p>
+          ) : (
+            <>
+              <p className="text-body text-muted">{t("prm2.native.importPick")}</p>
+              <div className="flex flex-wrap gap-2">
+                {channels.map((channel) => (
+                  <Button key={channel.id} onClick={() => setImporting(channel)}>
+                    {channel.name}
+                  </Button>
+                ))}
+              </div>
+            </>
+          )}
+          <div className="flex justify-end">
+            <Button variant="ghost" onClick={dropShared}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </section>
   );
 }
@@ -360,7 +401,18 @@ function TokenDialog({ token, onClose }: { token: { channel: string; token: stri
 }
 
 /** A chat export (text or zip) into a channel; the server reads it and asks which name is yours. */
-function ImportDialog({ api, channel, onClose }: { api: PrmApi; channel: PrmChannel | null; onClose: () => void }) {
+function ImportDialog({
+  api,
+  channel,
+  shared,
+  onClose,
+}: {
+  api: PrmApi;
+  channel: PrmChannel | null;
+  /** A file from the share sheet, uploaded on start instead of picked here. */
+  shared?: { filename: string; data: string } | null;
+  onClose: () => void;
+}) {
   const { t } = useT();
   const run = usePrm2Run();
   const fileId = useId();
@@ -373,9 +425,17 @@ function ImportDialog({ api, channel, onClose }: { api: PrmApi; channel: PrmChan
     onClose();
   };
   const finish = async (ownName?: string) => {
-    if (!channel || !blobId) return;
+    if (!channel) return;
+    let id = blobId;
+    if (!id && shared) {
+      setBusy(true);
+      id = (await run(() => backend().prmUpload(api.accountId, shared.data, mimeOf(shared.filename)))) ?? null;
+      setBusy(false);
+      setBlobId(id);
+    }
+    if (!id) return;
     setBusy(true);
-    const result = await run(() => api.importChat(blobId, channel.id, ownName));
+    const result = await run(() => api.importChat(id, channel.id, ownName));
     setBusy(false);
     if (!result) return;
     if (result.imported) {
@@ -393,7 +453,19 @@ function ImportDialog({ api, channel, onClose }: { api: PrmApi; channel: PrmChan
     >
       <div className="flex flex-col gap-3">
         <p className="text-body text-muted">{t("prm2.import.body")}</p>
-        {names === null ? (
+        {names === null && shared ? (
+          <>
+            <p className="truncate text-body font-semibold">{shared.filename}</p>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={close}>
+                {t("common.cancel")}
+              </Button>
+              <Button variant="primary" busy={busy} onClick={() => void finish()}>
+                {t("prm2.import.start")}
+              </Button>
+            </div>
+          </>
+        ) : names === null ? (
           <>
             <label htmlFor={fileId} className="text-meta font-semibold">
               {t("prm2.import.file")}
@@ -412,11 +484,7 @@ function ImportDialog({ api, channel, onClose }: { api: PrmApi; channel: PrmChan
                 }
                 setBusy(true);
                 const id = await run(async () =>
-                  backend().prmUpload(
-                    api.accountId,
-                    await toBase64(file),
-                    file.name.toLowerCase().endsWith(".zip") ? "application/zip" : "text/plain",
-                  ),
+                  backend().prmUpload(api.accountId, await toBase64(file), mimeOf(file.name)),
                 );
                 setBusy(false);
                 if (id) setBlobId(id);
@@ -448,6 +516,8 @@ function ImportDialog({ api, channel, onClose }: { api: PrmApi; channel: PrmChan
     </Dialog>
   );
 }
+
+const mimeOf = (name: string) => (name.toLowerCase().endsWith(".zip") ? "application/zip" : "text/plain");
 
 async function toBase64(file: Blob): Promise<string> {
   const url = await new Promise<string>((resolve, reject) => {

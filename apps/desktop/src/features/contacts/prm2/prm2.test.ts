@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { channelLink, currentPreset, entryInput, presetWrites, prmEnabled } from "@/backend/prmChannels";
-import type { ContactEntry } from "@/backend/types";
+import type { CalendarOccurrence, ContactEntry, ContactRecord } from "@/backend/types";
 import { channelDays, groupSignals } from "./ChatsTab";
+import { matchingCalls, nativeContacts, phoneKey, upcomingMeetings, validQueued } from "./native";
 import { matchDebt, restAfter, type PaymentPayload } from "./suggestions";
 
 const debt = (id: string, amount: string, date: string, direction = "owesMe") =>
@@ -93,5 +94,97 @@ describe("PRM 2 helpers", () => {
       { day: "2026-12-01", channelId: "pc1", count: 3 },
     ]);
     expect(channelDays([s("2026-12-01", "pc1", "in", 9), s("2026-12-02", "pc1", "in", 1)]).get("pc1")).toBe(2);
+  });
+});
+
+describe("PRM 2 on the phone", () => {
+  const contact = (id: string, name: string, extra: Partial<ContactRecord> = {}) =>
+    ({
+      id,
+      accountId: "a1",
+      displayName: name,
+      isGroup: false,
+      emails: [],
+      phones: [],
+      prm: { favorite: false, archived: false, stayInTouchDays: null, lastContact: null },
+      ...extra,
+    }) as unknown as ContactRecord;
+  const prm = (favorite: boolean, last: string | null, archived = false) =>
+    ({ favorite, archived, stayInTouchDays: null, lastContact: last ? { date: last, source: "mail" } : null }) as never;
+
+  it("offers favorites and recent contacts first, never archived ones or other accounts", () => {
+    const list = [
+      contact("1", "Ada", { prm: prm(false, "2026-12-01") }),
+      contact("2", "Bo", { prm: prm(true, "2026-01-01") }),
+      contact("3", "Cy", { prm: prm(false, "2026-12-10") }),
+      contact("4", "Di", { prm: prm(false, null, true) }),
+      contact("5", "Ed", { accountId: "a2" }),
+    ];
+    const { contacts, top } = nativeContacts(list, "a1");
+    expect(contacts.map((c) => c.name)).toEqual(["Ada", "Bo", "Cy"]);
+    expect(top.map((c) => c.id)).toEqual(["2", "3", "1"]);
+  });
+
+  it("finds meetings with a contact and asks 15 minutes after they end", () => {
+    const now = new Date("2026-12-16T10:00:00");
+    const occurrence = (id: string, end: string, extra: Partial<CalendarOccurrence>) =>
+      ({
+        id,
+        accountId: "a1",
+        title: " Kaffee ",
+        start: end.slice(0, 10) + "T09:00:00",
+        end,
+        allDay: false,
+        ...extra,
+      }) as CalendarOccurrence;
+    const list = [
+      contact("1", "Ada", { emails: [{ id: "e", address: "Ada@Mail.example", kind: "home" }] }),
+      contact("2", "Bo"),
+    ];
+    const meetings = upcomingMeetings(
+      [
+        occurrence("o1", "2026-12-16T12:00:00", {
+          participants: [{ name: "", email: "ada@mail.example", status: "accepted", organizer: false }],
+        }),
+        occurrence("o2", "2026-12-17T12:00:00", { prm: { kind: "activity", contactId: "2" } }),
+        occurrence("o3", "2026-12-16T09:00:00", { prm: { kind: "activity", contactId: "2" } }),
+        occurrence("o4", "2026-12-30T12:00:00", { prm: { kind: "activity", contactId: "2" } }),
+        occurrence("o5", "2026-12-16T12:00:00", {
+          participants: [{ name: "", email: "x@mail.example", status: "accepted", organizer: false }],
+        }),
+      ],
+      list,
+      "a1",
+      now,
+      (name, title) => ({ heading: `Wie war ${title} mit ${name}?`, body: "" }),
+    );
+    expect(meetings.map((m) => [m.key, m.contactId, m.fromEntry, m.title])).toEqual([
+      ["a1:o1", "1", false, "Kaffee"],
+      ["a1:o2", "2", true, "Kaffee"],
+    ]);
+    expect(meetings[0]!.at).toBe(new Date("2026-12-16T12:15:00").toISOString());
+    expect(meetings[0]!.heading).toBe("Wie war Kaffee mit Ada?");
+  });
+
+  it("lets only calls with a known number leave the phone", () => {
+    const call = (number: string) => ({
+      number,
+      direction: "in" as const,
+      startedAt: "2026-12-16T09:00:00Z",
+      durationSeconds: 60,
+    });
+    const calls = [call("+49 151 2345 6789"), call("015123456789"), call("+49 30 999999"), call("**21#")];
+    expect(matchingCalls(calls, ["0151 23456789"]).map((c) => c.number)).toEqual(["+49 151 2345 6789", "015123456789"]);
+    expect(phoneKey("12")).toBeNull();
+  });
+
+  it("takes only well-formed items from the phone's queue", () => {
+    expect(validQueued({ kind: "checkIn", accountId: "a1", contactId: "c", date: "2026-12-16" })).toBe(true);
+    expect(validQueued({ kind: "checkIn", accountId: "a1", contactId: "c", date: "morgen" })).toBe(false);
+    expect(validQueued({ kind: "meeting", accountId: "a1", contactId: "c", date: "2026-12-16", result: "maybe" })).toBe(
+      false,
+    );
+    expect(validQueued({ kind: "import", filename: "chat.txt", data: "" })).toBe(true);
+    expect(validQueued(null)).toBe(false);
   });
 });
