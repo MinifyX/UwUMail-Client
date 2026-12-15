@@ -18,6 +18,9 @@ pub const MAIL: &str = "urn:ietf:params:jmap:mail";
 pub const SUBMISSION: &str = "urn:ietf:params:jmap:submission";
 /// A UwUMail server's allowed and blocked senders (UwUMail-Server docs/jmap-senders.md).
 pub const SENDERS: &str = "urn:uwumail:jmap:senders";
+/// A UwUMail server's spam rules and settings, only in an admin's session (UwUMail-Server
+/// docs/jmap-spam-admin.md).
+pub const SPAMADMIN: &str = "urn:uwumail:jmap:spamadmin";
 /// A UwUMail server's settings document shared by the webmail and the apps (UwUMail-Server docs/jmap-settings.md).
 pub const SETTINGS: &str = "urn:uwumail:jmap:settings";
 /// What the UwUMail webmail needs on top of JMAP; for the app, whether the server wrote a mail
@@ -171,6 +174,8 @@ pub struct Session {
     pub username: String,
     /// The server keeps a list of blocked senders for this login (a UwUMail server).
     pub sender_lists: bool,
+    /// The login is an admin of its UwUMail server: the server's spam rules and settings (`SPAMADMIN`).
+    pub spam_admin: bool,
     /// The server keeps this login's settings for all its devices (a UwUMail server).
     pub user_settings: bool,
     /// The account whose Sieve scripts (mail rules) this login may manage, if the server has them.
@@ -494,6 +499,7 @@ impl Session {
             max_calls_in_request: limit("maxCallsInRequest", 16),
             username: text("username").unwrap_or_default().to_string(),
             sender_lists: capabilities.contains_key(SENDERS),
+            spam_admin: capabilities.contains_key(SPAMADMIN),
             user_settings: capabilities.contains_key(SETTINGS),
             sieve_account_id,
             calendar_account_id,
@@ -561,6 +567,7 @@ impl Session {
             submission_account_id: None,
             max_delayed_send: 0,
             sender_lists: false,
+            spam_admin: false,
             user_settings: false,
             sieve_account_id: None,
             calendar_account_id: None,
@@ -875,6 +882,9 @@ impl Client {
         // Servers refuse capabilities they don't know, so ours only goes to servers that offer it.
         if self.session.sender_lists {
             using.push(SENDERS);
+        }
+        if self.session.spam_admin {
+            using.push(SPAMADMIN);
         }
         if self.session.user_settings {
             using.push(SETTINGS);
