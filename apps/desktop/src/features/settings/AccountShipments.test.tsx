@@ -27,6 +27,7 @@ const fake = {
     entries = entries.map((e) => (e.accountId === accountId ? { ...e, on: patch.shipments === "on" } : e));
     return { ok: true as const };
   }),
+  loadUserSettings: vi.fn(async () => ({ state: "1", values: {} })),
   shipmentIgnored: vi.fn(async (_accountId: string, remove: string[] = []) => {
     ignored = ignored.filter((row) => !remove.includes(row.id));
     return ignored;
@@ -74,7 +75,7 @@ describe("a mailbox's parcel detection", () => {
     await waitFor(() => expect(document.activeElement).toBe(cancel));
     fireEvent.click(cancel);
     expect(fake.saveUserSettings).not.toHaveBeenCalled();
-    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("switch", { name: /Parcels & receipts/ }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("switches off on the server after the confirmation", async () => {
@@ -82,7 +83,17 @@ describe("a mailbox's parcel detection", () => {
     fireEvent.click(await screen.findByRole("switch", { name: /Parcels & receipts/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Turn off and delete" }));
     await waitFor(() => expect(fake.saveUserSettings).toHaveBeenCalledWith("uwu", { shipments: "off" }));
-    await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"));
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: /Parcels & receipts/ }).getAttribute("aria-checked")).toBe("false"),
+    );
+  });
+
+  it("keeps tracking mail in the archive unless switched off", async () => {
+    renderBlock("uwu");
+    const archive = await screen.findByRole("switch", { name: /Archive shipping mail/ });
+    expect(archive.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(archive);
+    await waitFor(() => expect(fake.saveUserSettings).toHaveBeenCalledWith("uwu", { shipmentArchive: "off" }));
   });
 
   it("lists the ignored senders and takes one off", async () => {

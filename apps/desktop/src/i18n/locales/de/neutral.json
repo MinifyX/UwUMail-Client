@@ -1490,6 +1490,8 @@
     "failed": "Paketerkennung ließ sich nicht umstellen: {{reason}}",
     "offTitle": "Paketerkennung ausschalten?",
     "offAction": "Ausschalten und löschen",
+    "archiveTitle": "Versand-Mails archivieren",
+    "archiveDescription": "Versand-Mails stehen nicht im Posteingang, sondern beim Paket. 30 Tage nach der Zustellung bleiben sie im Archiv unter „Pakete“. Aus: Sie kommen dann in den Papierkorb. Rechnungen bleiben immer.",
     "ignoredTitle": "Ignorierte Absender",
     "ignoredHint": "Mails von diesen Absendern werden nicht als Paket erkannt.",
     "ignoredRemove": "{{sender}} wieder als Paket erkennen",
