@@ -62,7 +62,42 @@ export function AccountShipments({ account }: { account: Account }) {
       >
         <p className="text-[13px] text-muted">{t("accountShipments.offConfirm", { email: account.email })}</p>
       </Dialog>
+      {entry.on && <ArchiveSwitch account={account} />}
       {entry.on && <IgnoredSenders account={account} />}
+    </div>
+  );
+}
+
+/** Tracking mail is kept in Archive/Pakete once its parcel is gone, unless switched off (then the Trash). Server default on. */
+function ArchiveSwitch({ account }: { account: Account }) {
+  const { t } = useT();
+  const client = useQueryClient();
+  const key = ["shipmentArchive", account.id];
+  const { data: on = true } = useQuery({
+    queryKey: key,
+    queryFn: async () => (await backend().loadUserSettings(account.id)).values.shipmentArchive !== "off",
+    retry: false,
+  });
+
+  const change = async (next: boolean) => {
+    try {
+      const saved = await backend().saveUserSettings(account.id, { shipmentArchive: next ? "on" : "off" });
+      if (!saved.ok) throw new Error(saved.type);
+    } catch (error) {
+      toast(t("accountShipments.failed", { reason: error instanceof Error ? error.message : String(error) }), "error");
+    } finally {
+      void client.invalidateQueries({ queryKey: key });
+    }
+  };
+
+  return (
+    <div className="mt-2.5">
+      <Toggle
+        checked={on}
+        onChange={(next) => void change(next)}
+        label={t("accountShipments.archiveTitle")}
+        description={t("accountShipments.archiveDescription")}
+      />
     </div>
   );
 }

@@ -1490,6 +1490,8 @@
     "failed": "Couldn't change parcel detection: {{reason}}",
     "offTitle": "Turn off parcel detection?",
     "offAction": "Turn off and delete",
+    "archiveTitle": "Archive shipping mail",
+    "archiveDescription": "Shipping mail stays out of the inbox and shows with its parcel. 30 days after delivery it stays in the Archive under “Pakete”. Off: it goes to the Trash then. Invoices always stay.",
     "ignoredTitle": "Ignored senders",
     "ignoredHint": "Mail from these senders isn't recognized as a parcel.",
     "ignoredRemove": "Recognize parcels from {{sender}} again",
