@@ -12,7 +12,7 @@ import {
   TextInput,
 } from "@uwusuite/design";
 import clsx from "clsx";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CARRIERS, type Shipment, type ShipmentCarrier, type ShipmentEvent } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
 import { Dialog } from "@/components/ui/Dialog";
@@ -37,6 +37,7 @@ import {
 } from "@/lib/shipments";
 import { requestOpenLink } from "@/state/links";
 import { useUi } from "@/state/ui";
+import { ThreadReader } from "../mail/ThreadReader";
 import { ShipmentReceipts } from "../receipts/ShipmentReceipts";
 import { useReceiptsAvailable } from "../receipts/useReceipts";
 import {
@@ -87,9 +88,13 @@ function sourceText(event: ShipmentEvent, t: T): string {
     : t("shipments.source.client");
 }
 
+/** Wide windows show the mail next to the parcel (the reading column, from 80rem); else Mail opens. */
+let readerBeside = false;
+const WIDE = "(min-width: 80rem)";
+
 function openMail(id: string) {
   const ui = useUi.getState();
-  ui.setSection("mail");
+  if (!(readerBeside && window.matchMedia(WIDE).matches)) ui.setSection("mail");
   ui.selectThread(`m:${id}`);
 }
 
@@ -108,6 +113,26 @@ export function ShipmentsView() {
   const receipts = (useReceiptsAvailable() ?? false) && phone;
   const groups = groupShipments(shipments ?? []);
   const empty = !isLoading && groups.today.length + groups.onTheWay.length + groups.delivered.length === 0;
+
+  if (!phone)
+    return (
+      <Columns
+        header={
+          <header className="flex items-center gap-2">
+            <h1 className="min-w-0 flex-1 truncate text-large leading-tight font-extrabold tracking-[-0.02em]">
+              {t("nav.section.shipments")}
+            </h1>
+            <Button icon={ICONS.add} size="sm" onClick={() => setAdding(true)}>
+              {t("shipments.add")}
+            </Button>
+          </header>
+        }
+        groups={groups}
+        hidden={hidden}
+        empty={empty}
+        adding={<AddShipment open={adding} onClose={() => setAdding(false)} />}
+      />
+    );
 
   const body = (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-4 pb-8 sm:px-6">
@@ -162,19 +187,221 @@ export function ShipmentsView() {
     </div>
   );
 
-  return phone ? (
+  return (
     <section aria-label={t("nav.section.shipments")} className="h-full overflow-y-auto bg-surface">
       {body}
     </section>
-  ) : (
+  );
+}
+
+type Groups = ReturnType<typeof groupShipments>;
+
+/**
+ * Desktop: the parcels as a list, the chosen one with its history, buttons and mails, and on wide
+ * windows the mail beside it, like the inbox.
+ */
+function Columns({
+  header,
+  groups,
+  hidden,
+  empty,
+  adding,
+}: {
+  header: ReactNode;
+  groups: Groups;
+  hidden: Shipment[];
+  empty: boolean;
+  adding: ReactNode;
+}) {
+  const { t } = useT();
+  const all = [...groups.today, ...groups.onTheWay, ...groups.delivered, ...hidden];
+  const [chosen, setChosen] = useState<string | null>(null);
+  const focusKey = useShipmentFocus((s) => s.key);
+  // A parcel chip in a mail picks one; the card clears the focus once shown, so keep the pick.
+  if (focusKey && focusKey !== chosen) setChosen(focusKey);
+  const shipment = all.find((each) => shipmentKey(each) === (focusKey ?? chosen)) ?? all[0];
+  const [showHidden, setShowHidden] = useState(false);
+
+  useEffect(() => {
+    readerBeside = true;
+    return () => {
+      readerBeside = false;
+    };
+  }, []);
+  const choose = (next: Shipment) => {
+    useShipmentFocus.getState().set(null);
+    setChosen(shipmentKey(next));
+  };
+  // The shown parcel's newest mail beside it, where there is room.
+  const newest = shipment?.emailIds.at(-1);
+  useEffect(() => {
+    if (newest && window.matchMedia(WIDE).matches) useUi.getState().selectThread(`m:${newest}`);
+  }, [newest]);
+
+  return (
     <div className="flex min-h-0 flex-1 py-2 pr-3 pb-3">
       <section
         aria-label={t("nav.section.shipments")}
-        className="min-w-0 flex-1 overflow-y-auto rounded-[22px] border border-hairline bg-surface"
+        className="flex min-w-0 flex-1 overflow-hidden rounded-[22px] border border-hairline bg-surface"
       >
-        {body}
+        <div className="flex w-[22rem] shrink-0 flex-col gap-4 overflow-y-auto border-r border-hairline px-4 pt-4 pb-6">
+          {header}
+          {empty ? (
+            <EmptyState
+              art={<NyuScene name="emptyFolder" />}
+              title={t("shipments.empty.title")}
+              body={t("shipments.empty.body")}
+            />
+          ) : (
+            <>
+              <RowGroup title={t("shipments.group.today")} items={groups.today} chosen={shipment} onChoose={choose} />
+              <RowGroup
+                title={t("shipments.group.onTheWay")}
+                items={groups.onTheWay}
+                chosen={shipment}
+                onChoose={choose}
+              />
+              <RowGroup
+                title={t("shipments.group.delivered")}
+                items={groups.delivered}
+                chosen={shipment}
+                onChoose={choose}
+              />
+            </>
+          )}
+          {hidden.length > 0 && (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={showHidden ? ICONS.hide : ICONS.show}
+                className="self-center"
+                aria-expanded={showHidden}
+                onClick={() => setShowHidden((v) => !v)}
+              >
+                {t(showHidden ? "shipments.hiddenHide" : "shipments.hiddenShow", { n: hidden.length })}
+              </Button>
+              {showHidden && (
+                <RowGroup title={t("shipments.group.hidden")} items={hidden} chosen={shipment} onChoose={choose} />
+              )}
+            </>
+          )}
+        </div>
+        <div className="min-w-0 flex-1 overflow-y-auto p-4 xl:max-w-xl xl:border-r xl:border-hairline">
+          {shipment && <ShipmentCard key={shipmentKey(shipment)} shipment={shipment} detail />}
+        </div>
+        <ThreadReader variant="simple" className="hidden min-w-0 flex-1 overflow-hidden xl:flex" />
       </section>
+      {adding}
     </div>
+  );
+}
+
+/** One group of the desktop list: a compact row per parcel. */
+function RowGroup({
+  title,
+  items,
+  chosen,
+  onChoose,
+}: {
+  title: string;
+  items: Shipment[];
+  chosen: Shipment | undefined;
+  onChoose: (shipment: Shipment) => void;
+}) {
+  const { t, i18n } = useT();
+  const id = useId();
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-1">
+      <h2 id={id} className="px-2 text-meta font-semibold text-muted">
+        {title} <span className="font-normal">({items.length})</span>
+      </h2>
+      <ul className="flex flex-col gap-1">
+        {items.map((shipment) => {
+          const active = isActive(shipment);
+          const current = chosen != null && shipmentKey(chosen) === shipmentKey(shipment);
+          const when =
+            active && shipment.expected?.from
+              ? whenText({ ...shipment.expected, from: shipment.expected.from }, t, i18n.language)
+              : !active
+                ? t(`shipments.finished.${shipment.status}`, { date: dayText(finishedAt(shipment), t, i18n.language) })
+                : null;
+          return (
+            <li key={shipmentKey(shipment)}>
+              <button
+                type="button"
+                aria-current={current ? "true" : undefined}
+                onClick={() => onChoose(shipment)}
+                className={clsx(
+                  "flex w-full items-start gap-3 rounded-control px-2 py-2 text-left hover:bg-accent-tint/50 focus-visible:shadow-focus focus-visible:outline-hidden",
+                  current && "bg-accent-tint",
+                )}
+              >
+                <span
+                  aria-hidden
+                  className="grid size-9 shrink-0 place-items-center rounded-control bg-canvas text-muted"
+                >
+                  <Icon icon={ICONS.parcel} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-body font-semibold">{cardTitle(shipment, t)}</span>
+                  <span className="mt-1 flex min-w-0 items-center gap-2">
+                    <StatusTag shipment={shipment} />
+                    <span className="truncate text-meta text-muted">
+                      {when ?? t(`shipments.carrier.${shipment.carrier}`)}
+                    </span>
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The mails of a parcel, newest first, like a small inbox; the open one is marked. */
+function ShipmentMails({ shipment }: { shipment: Shipment }) {
+  const { t, i18n } = useT();
+  const id = useId();
+  const open = useUi((s) => s.selectedThreadId);
+  const mails = new Map<string, ShipmentEvent>();
+  for (const event of shipment.events) if (event.emailId) mails.set(event.emailId, event);
+  if (mails.size === 0) return null;
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-1">
+      <h4 id={id} className="text-meta font-semibold text-muted">
+        {t("shipments.mails", { n: mails.size })}
+      </h4>
+      <ul className="flex flex-col overflow-hidden rounded-control border border-hairline">
+        {[...mails].reverse().map(([emailId, event]) => {
+          const current = open === `m:${emailId}`;
+          return (
+            <li key={emailId} className="border-hairline not-last:border-b">
+              <button
+                type="button"
+                aria-current={current ? "true" : undefined}
+                onClick={() => openMail(emailId)}
+                className={clsx(
+                  "flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent-tint/50 focus-visible:shadow-focus focus-visible:outline-hidden",
+                  current && "bg-accent-tint",
+                )}
+              >
+                <Icon icon={ICONS.mail} size="sm" className="shrink-0 text-muted" />
+                <span className="min-w-0 flex-1 truncate text-reading">
+                  {event.text || (event.status ? t(`shipments.status.${event.status}`) : t("shipments.toMail"))}
+                </span>
+                <time dateTime={event.at} className="shrink-0 text-caption text-muted">
+                  {new Date(event.at).toLocaleDateString(i18n.language, { day: "numeric", month: "short" })}
+                </time>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -246,7 +473,7 @@ function Progress({ shipment }: { shipment: Shipment }) {
   );
 }
 
-function ShipmentCard({ shipment }: { shipment: Shipment }) {
+function ShipmentCard({ shipment, detail = false }: { shipment: Shipment; detail?: boolean }) {
   const { t, i18n } = useT();
   const locale = i18n.language;
   const actions = useShipmentActions();
@@ -275,7 +502,6 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
     useShipmentFocus.getState().set(null);
   }, [focusKey, key]);
 
-  const mail = shipment.emailIds.at(-1);
   const sub = [
     t(`shipments.carrier.${shipment.carrier}`),
     shipment.title && shipment.merchant,
@@ -400,10 +626,56 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
         </p>
       )}
 
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        {shipment.trackingUrl && (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={ICONS.openExternal}
+            onClick={() => void openExternal(shipment.trackingUrl!)}
+          >
+            {t("shipments.track")}
+            <span className="sr-only">{t("shipments.inBrowser")}</span>
+          </Button>
+        )}
+        {shipment.shopTrackingUrl && (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={ICONS.openExternal}
+            // The shop's link comes from a mail: the reader's link check applies.
+            onClick={() => requestOpenLink(shipment.shopTrackingUrl!, shipment.shopTrackingUrl!)}
+          >
+            {t("shipments.trackAtShop")}
+            <span className="sr-only">{t("shipments.inBrowser")}</span>
+          </Button>
+        )}
+        {shipment.refreshable && (
+          <Button
+            size="sm"
+            icon={ICONS.refresh}
+            busy={lookingUp}
+            onClick={() => {
+              setLookingUp(true);
+              void actions.lookUp(shipment).finally(() => setLookingUp(false));
+            }}
+          >
+            {t("shipments.lookUp")}
+          </Button>
+        )}
+        {shipment.hidden && (
+          <Button size="sm" icon={ICONS.show} onClick={() => void actions.unhide(shipment)}>
+            {t("shipments.unhide")}
+          </Button>
+        )}
+      </div>
+
       <ShipmentReceipts receipts={shipment.receipts} />
 
+      <ShipmentMails shipment={shipment} />
+
       {shipment.events.length > 0 && (
-        <details className="group text-meta">
+        <details className="group text-meta" open={detail || undefined}>
           <summary className="flex cursor-pointer list-none items-center gap-2 rounded-control font-semibold text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
             <Icon icon={ICONS.next} size="sm" className="shrink-0 transition-transform group-open:rotate-90" />
             {t("shipments.history", { n: shipment.events.length })}
@@ -483,56 +755,6 @@ function ShipmentCard({ shipment }: { shipment: Shipment }) {
           </ul>
         </section>
       )}
-
-      <div className="-mb-1 flex flex-wrap items-center gap-2 empty:hidden">
-        {shipment.trackingUrl && (
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={ICONS.openExternal}
-            onClick={() => void openExternal(shipment.trackingUrl!)}
-          >
-            {t("shipments.track")}
-            <span className="sr-only">{t("shipments.inBrowser")}</span>
-          </Button>
-        )}
-        {shipment.shopTrackingUrl && (
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={ICONS.openExternal}
-            // The shop's link comes from a mail: the reader's link check applies.
-            onClick={() => requestOpenLink(shipment.shopTrackingUrl!, shipment.shopTrackingUrl!)}
-          >
-            {t("shipments.trackAtShop")}
-            <span className="sr-only">{t("shipments.inBrowser")}</span>
-          </Button>
-        )}
-        {shipment.refreshable && (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={ICONS.refresh}
-            busy={lookingUp}
-            onClick={() => {
-              setLookingUp(true);
-              void actions.lookUp(shipment).finally(() => setLookingUp(false));
-            }}
-          >
-            {t("shipments.lookUp")}
-          </Button>
-        )}
-        {mail && (
-          <Button size="sm" variant="ghost" icon={ICONS.mail} onClick={() => openMail(mail)}>
-            {t("shipments.toMail")}
-          </Button>
-        )}
-        {shipment.hidden && (
-          <Button size="sm" variant="ghost" icon={ICONS.show} onClick={() => void actions.unhide(shipment)}>
-            {t("shipments.unhide")}
-          </Button>
-        )}
-      </div>
 
       {renaming && <RenameShipment shipment={shipment} onClose={() => setRenaming(false)} />}
       <Dialog

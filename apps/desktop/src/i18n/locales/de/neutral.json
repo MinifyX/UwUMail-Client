@@ -2748,6 +2748,7 @@
     "number": "Sendungsnummer",
     "numberMissing": "Bitte gib die Sendungsnummer ein.",
     "history": "Verlauf ({{n}})",
+    "mails": "Mails zu diesem Paket ({{n}})",
     "track": "Sendung verfolgen",
     "toMail": "Zur Mail",
     "mark": "Status setzen",

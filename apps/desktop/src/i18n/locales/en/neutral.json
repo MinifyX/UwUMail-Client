@@ -2748,6 +2748,7 @@
     "number": "Tracking number",
     "numberMissing": "Please enter the tracking number.",
     "history": "History ({{n}})",
+    "mails": "Mails for this parcel ({{n}})",
     "track": "Track shipment",
     "toMail": "Go to mail",
     "mark": "Set status",
