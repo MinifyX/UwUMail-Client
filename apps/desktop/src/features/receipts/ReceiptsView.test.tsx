@@ -72,7 +72,7 @@ describe("receipts view", () => {
     expect(screen.queryByText("No receipts yet")).toBeNull();
     fake.receipts.mockResolvedValueOnce({ receipts: [receipt()], complete: true });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Beispielhandel-Nord")).toBeTruthy();
+    expect((await screen.findAllByText("Beispielhandel-Nord")).length).toBeGreaterThan(0);
   });
 
   it("shows a failed load of the trash, too", async () => {

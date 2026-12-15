@@ -3689,6 +3689,39 @@
     "markBusiness": "Mark as business",
     "unmarkBusiness": "Not business",
     "forget": "Forget this merchant",
-    "toParcels": "Back to parcels"
+    "toParcels": "Back to parcels",
+    "desk": {
+      "view": "View",
+      "views": {
+        "all": "All receipts",
+        "business": "Business",
+        "noPdf": "Without PDF"
+      },
+      "kind": "Type",
+      "kinds": {
+        "payment": "Payment",
+        "invoice": "Invoice",
+        "refund": "Refund"
+      },
+      "span": "Period",
+      "count_one": "{{count}} receipt",
+      "count_other": "{{count}} receipts",
+      "forTax": "for taxes",
+      "yearSpend": "Spending {{year}}",
+      "average": "{{amount}} a month on average",
+      "choose": "Pick a receipt on the left.",
+      "unknownPayee": "Unknown payee",
+      "date": "Date",
+      "method": "Payment method",
+      "number": "No. {{ref}}",
+      "order": "Order",
+      "transaction": "Transaction",
+      "tags": "Tags",
+      "source": "Source",
+      "noPdf": "This receipt has no PDF.",
+      "savePdf": "Save PDF",
+      "linked": "Related",
+      "pdfSaved": "The PDF is kept with the receipt. “Save PDF” opens it."
+    }
   }
 }
