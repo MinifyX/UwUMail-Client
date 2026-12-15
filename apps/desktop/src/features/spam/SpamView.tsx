@@ -163,7 +163,8 @@ const LIST_ICON = { allow: ICONS.done, block: ICONS.block, points: ICONS.filter 
 function RulesPanel({ accountId, scope, email }: { accountId: string; scope: SpamScope; email?: string }) {
   const { t } = useT();
   const rules = useSpamRules(accountId, scope);
-  const { data: findings = [] } = useSpamFindings(accountId, scope);
+  const checked = useSpamFindings(accountId, scope);
+  const findings = checked.data ?? [];
   const actions = useSpamActions(accountId, scope);
   const [filter, setFilter] = useState<RuleFilter>({ text: "", list: "all", withFinding: false });
   const [editing, setEditing] = useState<SpamRule | "new" | null>(null);
@@ -232,6 +233,11 @@ function RulesPanel({ accountId, scope, email }: { accountId: string; scope: Spa
         </Button>
       </search>
 
+      {checked.isError && (
+        <Hint tone="danger" role="alert" className="mt-3">
+          {spamErrorText(checked.error)}
+        </Hint>
+      )}
       {rules.isError ? (
         <Hint tone="danger" role="alert" className="mt-3">
           {spamErrorText(rules.error)}
@@ -354,7 +360,8 @@ function RuleDialog({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const change = (patch: Partial<SpamRule>) => {
-    setDraft({ ...draft, ...patch });
+    // A new value is the server's to classify again (`kind` stays only while the value does).
+    setDraft({ ...draft, ...patch, ...(patch.value !== undefined && { kind: "" }) });
     setWarnings(null);
     setError(null);
   };

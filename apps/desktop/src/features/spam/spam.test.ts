@@ -58,8 +58,21 @@ describe("spam filter view logic", () => {
     );
   });
 
-  it("sends own entries without scope and words without list", () => {
-    expect(ruleObject(rule("a", { note: "x" }))).toEqual({ list: "block", value: "a.example.com", note: "x" });
+  it("sends own entries without scope, words without list or kind, senders with their kind", () => {
+    expect(ruleObject(rule("a", { note: "x" }))).toEqual({
+      list: "block",
+      kind: "domain",
+      value: "a.example.com",
+      note: "x",
+    });
+    // A new value goes without its old kind: the server guesses it again.
+    expect(ruleObject(rule("a", { kind: "", scope: "server" }))).toEqual({
+      type: "sender",
+      list: "block",
+      value: "a.example.com",
+      note: "",
+      scope: "server",
+    });
     expect(
       ruleObject(rule("o1", { type: "word", list: "points", value: "casino", scope: "server", points: 3 })),
     ).toEqual({ type: "word", value: "casino", note: "", scope: "server", points: 3 });

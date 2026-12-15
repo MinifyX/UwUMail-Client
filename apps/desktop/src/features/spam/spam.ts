@@ -111,12 +111,17 @@ export function knownDomains(rules: SpamRule[], email: string | undefined): stri
   return [...domains].sort();
 }
 
-/** What a rule is created as: an own entry has no scope, words no list. */
-export function ruleObject(rule: Pick<SpamRule, "type" | "list" | "value" | "note" | "scope" | "points">) {
-  if (rule.scope === "own") return { list: rule.list, value: rule.value, note: rule.note };
+/**
+ * What a rule is created or saved as: an own entry has no scope, words no list and no kind (server-set).
+ * A sender's kind goes along when known, else the server guesses it from the value, which would turn
+ * e.g. a host the portal listed without `*.` into a domain on every edit or undo.
+ */
+export function ruleObject(rule: Pick<SpamRule, "type" | "list" | "kind" | "value" | "note" | "scope" | "points">) {
+  const kind = rule.kind ? { kind: rule.kind } : {};
+  if (rule.scope === "own") return { list: rule.list, ...kind, value: rule.value, note: rule.note };
   if (rule.type === "word")
     return { type: "word", value: rule.value, note: rule.note, scope: rule.scope, points: rule.points ?? null };
-  return { type: "sender", list: rule.list, value: rule.value, note: rule.note, scope: rule.scope };
+  return { type: "sender", list: rule.list, ...kind, value: rule.value, note: rule.note, scope: rule.scope };
 }
 
 /** The keys whose values changed, for `SpamSettings/set`. */
