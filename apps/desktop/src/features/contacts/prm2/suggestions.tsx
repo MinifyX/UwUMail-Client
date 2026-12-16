@@ -110,7 +110,7 @@ export function SuggestionRow({
   );
 
   let title: string;
-  let detail: string | null = null;
+  let detail: string | null;
   let actions: ReactNode;
   if (suggestion.kind === "payment" && contact) {
     return <PaymentRow api={api} suggestion={suggestion} contact={contact} />;
