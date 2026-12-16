@@ -6472,6 +6472,7 @@ dependencies = [
  "url",
  "uuid",
  "uwudocs-core",
+ "uwudocs-crypto",
  "uwumail-labels",
  "uwumail-tnef",
  "webpki-roots 1.0.11",

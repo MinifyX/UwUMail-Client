@@ -59,3 +59,5 @@ rcgen.workspace = true
 # Its TNEF writer, for winmail.dat fixtures.
 uwumail-tnef = { workspace = true, features = ["builder"] }
 tempfile.workspace = true
+# Its transport keys, for a fake UwUDocs.
+uwudocs-crypto = { path = "../uwudocs-crypto" }

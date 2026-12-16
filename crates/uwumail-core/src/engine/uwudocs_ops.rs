@@ -1,8 +1,9 @@
 //! The person's UwUDocs documents in the Dokumente view. The app talks to UwUDocs itself, over its
 //! sealed API (`uwudocs_core`), at the address and with the transport key the mailbox's UwUMail
 //! server names (`UwUDocs/get`); the server never sees the password or a document. One login per
-//! linked mailbox: the session token lives in the keychain (`uwudocs:<account id>`), the password
-//! nowhere. `uwudocs_core` blocks (ureq), so every call runs on a blocking thread.
+//! linked mailbox: the session token lives in the keychain (`uwudocs:<account id>`) together with
+//! the address and key it was made for, and is used only while the server still names those; the
+//! password lives nowhere. `uwudocs_core` blocks (ureq), so every call runs on a blocking thread.
 
 use serde::Serialize;
 use serde_json::Value;
@@ -39,12 +40,44 @@ pub struct UwuDocsDocument {
     pub created_at: i64,
     /// `pending`, `done` or `unreadable`.
     pub status: String,
-    /// What UwUDocs recognised (`title`, `sender`, `date`, `total_cents`, …), as it sent it.
-    pub fields: Option<Value>,
+    /// What UwUDocs recognised, the fields the view shows; anything else it sent is dropped.
+    pub fields: Option<UwuDocsFields>,
     pub areas: Vec<String>,
     pub area_by_hand: bool,
     /// The mail (or attachment) it was filed from, when it came from this mailbox.
     pub source: Option<MailPart>,
+}
+
+/// UwUDocs' `fields`, checked: bounded strings without control characters, the total in cents.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UwuDocsFields {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sender: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub invoice_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_cents: Option<i64>,
+}
+
+fn fields_from(raw: &Value) -> Option<UwuDocsFields> {
+    let text = |key: &str| {
+        let text: String = raw.get(key)?.as_str()?.chars().filter(|c| !c.is_control()).take(500).collect();
+        Some(text).filter(|t| !t.trim().is_empty())
+    };
+    raw.is_object().then(|| UwuDocsFields {
+        title: text("title"),
+        sender: text("sender"),
+        date: text("date"),
+        kind: text("kind"),
+        invoice_number: text("invoice_number"),
+        total_cents: raw.get("total_cents").and_then(Value::as_i64),
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -119,8 +152,8 @@ impl Engine {
         if !jmap_uwudocs::available(&server) {
             return Ok(None);
         }
-        let status = jmap_uwudocs::get(&server).await?;
-        let Some(url) = status.url.clone().filter(|_| status.connected) else { return Ok(None) };
+        // Without the pinned key (servers before it) no login could work: nothing to show then.
+        let Some((url, key)) = address(jmap_uwudocs::get(&server).await?) else { return Ok(None) };
         // Older servers don't remember what they filed: then nothing is marked.
         let filed = jmap_uwudocs::filed(&server).await.unwrap_or_default();
         let local = |remote: Vec<String>| self.inner.store.ids_by_remote(account_id, &remote).unwrap_or_default();
@@ -131,18 +164,18 @@ impl Engine {
             .collect();
         let mut library = UwuDocsLibrary {
             account_id: account_id.to_owned(),
-            url,
+            url: url.clone(),
             state: "ok",
             error: None,
             documents: Vec::new(),
             areas: Vec::new(),
             filed,
         };
-        if self.inner.secrets.get(&entry(account_id)).is_err() {
+        if self.uwudocs_token(account_id, &url, &key).is_none() {
             library.state = "loggedOut";
             return Ok(Some(library));
         }
-        let listed = self.uwudocs_call(account_id, |docs| Ok((docs.documents()?, docs.areas()?))).await;
+        let listed = self.uwudocs_call_at(account_id, (url, key), |docs| Ok((docs.documents()?, docs.areas()?))).await;
         let (documents, areas) = match listed {
             Ok(listed) => listed,
             Err(error) => {
@@ -163,7 +196,7 @@ impl Engine {
                 content_type: document.content_type,
                 created_at: document.created_at,
                 status: document.status,
-                fields: document.fields,
+                fields: document.fields.as_ref().and_then(fields_from),
                 areas: document.areas,
                 area_by_hand: document.area_by_hand,
                 source: source.map(|(mail, blob_id)| MailPart { email_id: source_local.get(&mail).cloned(), blob_id }),
@@ -177,6 +210,7 @@ impl Engine {
     pub async fn uwudocs_login(&self, account_id: &str, name: &str, password: &str) -> Result<()> {
         let (url, key) = self.uwudocs_address(account_id).await?;
         let (name, password) = (name.trim().to_owned(), password.to_owned());
+        let (url_kept, key_kept) = (url.clone(), key.clone());
         let docs = blocking(move || {
             let docs = DocsClient::connect(&url, Some(&key))?;
             docs.login(&name, &password)?;
@@ -187,7 +221,8 @@ impl Engine {
             if error.code == ErrorCode::SignInAgain { Error::auth("Name oder Passwort stimmt nicht.") } else { error }
         })?;
         let token = docs.token().ok_or_else(|| Error::internal("UwUDocs gave no session."))?;
-        self.inner.secrets.set(&entry(account_id), &Secret::ApiKey { api_key: token.to_string() })?;
+        let secret = Secret::UwuDocs { token: token.to_string(), url: url_kept, server_key: key_kept };
+        self.inner.secrets.set(&entry(account_id), &secret)?;
         self.inner.uwudocs.lock().unwrap().insert(account_id.to_owned(), docs);
         Ok(())
     }
@@ -219,8 +254,10 @@ impl Engine {
 
     /// Deletes a document in UwUDocs, for good.
     pub async fn delete_uwudocs_document(&self, account_id: &str, id: &str) -> Result<()> {
-        let id = id.to_owned();
-        self.uwudocs_call(account_id, move |docs| docs.delete(&id)).await
+        let id_owned = id.to_owned();
+        self.uwudocs_call(account_id, move |docs| docs.delete(&id_owned)).await?;
+        self.inner.attachments.remove_message(&format!("uwudocs-{account_id}-{id}"));
+        Ok(())
     }
 
     /// Puts a document into these areas by hand; `None` sorts it automatically again.
@@ -232,26 +269,54 @@ impl Engine {
     /// Where the mailbox's UwUDocs is and its pinned key, as its server says.
     async fn uwudocs_address(&self, account_id: &str) -> Result<(String, String)> {
         let status = jmap_uwudocs::get(&*self.server_client(account_id).await?).await?;
-        match (status.connected, status.url, status.server_key) {
-            (true, Some(url), Some(key)) => Ok((url, key)),
-            _ => Err(Error::not_supported("Dieses Postfach ist nicht mit UwUDocs verbunden.")),
+        address(status).ok_or_else(|| Error::not_supported("Dieses Postfach ist nicht mit UwUDocs verbunden."))
+    }
+
+    /// The kept session, only for the UwUDocs it was made with; one for another address or key
+    /// (relinked, or a server that says otherwise now) is forgotten instead of sent there.
+    fn uwudocs_token(&self, account_id: &str, url: &str, key: &str) -> Option<String> {
+        match self.inner.secrets.get(&entry(account_id)) {
+            Ok(Secret::UwuDocs { token, url: kept_url, server_key: kept_key })
+                if kept_url == url && kept_key.eq_ignore_ascii_case(key) =>
+            {
+                Some(token)
+            }
+            Ok(_) => {
+                let _ = self.forget_uwudocs(account_id);
+                None
+            }
+            Err(_) => None,
         }
     }
 
-    /// Runs `call` with the logged-in UwUDocs of the mailbox. A session that ended is forgotten.
+    /// Runs `call` with the logged-in UwUDocs of the mailbox, where its server says it is now.
     async fn uwudocs_call<T: Send + 'static>(
         &self,
         account_id: &str,
         call: impl FnOnce(&DocsClient) -> std::result::Result<T, uwudocs_core::Error> + Send + 'static,
     ) -> Result<T> {
-        let cached = self.inner.uwudocs.lock().unwrap().get(account_id).cloned();
+        let address = self.uwudocs_address(account_id).await?;
+        self.uwudocs_call_at(account_id, address, call).await
+    }
+
+    /// `uwudocs_call` at a known address. A session that ended is forgotten; after any other
+    /// failure (a changed key, a reply that didn't open) the next call connects afresh.
+    async fn uwudocs_call_at<T: Send + 'static>(
+        &self,
+        account_id: &str,
+        (url, key): (String, String),
+        call: impl FnOnce(&DocsClient) -> std::result::Result<T, uwudocs_core::Error> + Send + 'static,
+    ) -> Result<T> {
+        let base = url.trim().trim_end_matches('/');
+        let cached = (self.inner.uwudocs.lock().unwrap().get(account_id))
+            .filter(|docs| docs.base_url() == base && docs.server_key().eq_ignore_ascii_case(&key))
+            .cloned();
         let docs = match cached {
             Some(docs) => docs,
             None => {
-                let Ok(Secret::ApiKey { api_key: token }) = self.inner.secrets.get(&entry(account_id)) else {
+                let Some(token) = self.uwudocs_token(account_id, &url, &key) else {
                     return Err(Error::sign_in_again("Bei UwUDocs anmelden."));
                 };
-                let (url, key) = self.uwudocs_address(account_id).await?;
                 let docs = blocking(move || DocsClient::connect(&url, Some(&key))).await?;
                 docs.set_token(&token);
                 self.inner.uwudocs.lock().unwrap().insert(account_id.to_owned(), docs.clone());
@@ -259,20 +324,32 @@ impl Engine {
             }
         };
         let result = blocking(move || call(&docs)).await;
-        if result.as_ref().is_err_and(|error| error.code == ErrorCode::SignInAgain) {
-            self.forget_uwudocs(account_id)?;
+        match &result {
+            Err(error) if error.code == ErrorCode::SignInAgain => self.forget_uwudocs(account_id)?,
+            Err(_) => drop(self.inner.uwudocs.lock().unwrap().remove(account_id)),
+            Ok(_) => {}
         }
         result
     }
 
+    /// Drops the session, its cached client and the documents opened with it on this device.
     fn forget_uwudocs(&self, account_id: &str) -> Result<()> {
         self.inner.uwudocs.lock().unwrap().remove(account_id);
+        self.inner.attachments.remove_prefixed(&format!("uwudocs-{account_id}-"));
         self.inner.secrets.delete(&entry(account_id))
     }
 
-    /// When a mailbox goes: its UwUDocs session too.
+    /// When a mailbox goes or its UwUDocs is unlinked or relinked: its UwUDocs session too.
     pub(super) fn forget_uwudocs_quietly(&self, account_id: &str) {
         let _ = self.forget_uwudocs(account_id);
+    }
+}
+
+/// Address and pinned key of a linked UwUDocs, when the server names both.
+fn address(status: jmap_uwudocs::UwuDocsStatus) -> Option<(String, String)> {
+    match (status.connected, status.url, status.server_key) {
+        (true, Some(url), Some(key)) => Some((url, key)),
+        _ => None,
     }
 }
 
@@ -310,6 +387,17 @@ mod tests {
         assert_eq!(mime_of("Scan.jpeg"), "image/jpeg");
         assert_eq!(mime_of("mail.eml"), "message/rfc822");
         assert_eq!(mime_of("noext"), "application/octet-stream");
+    }
+
+    #[test]
+    fn keeps_only_the_fields_the_view_shows() {
+        let raw = serde_json::json!({ "title": 5, "sender": { "x": 1 }, "date": "2026-12-01", "kind": "invoice\u{7}",
+            "invoice_number": " ", "total_cents": 1249, "extra": "x" });
+        let fields = fields_from(&raw).unwrap();
+        assert_eq!((fields.title, fields.sender, fields.invoice_number), (None, None, None));
+        assert_eq!((fields.date.as_deref(), fields.kind.as_deref()), (Some("2026-12-01"), Some("invoice")));
+        assert_eq!(fields.total_cents, Some(1249));
+        assert_eq!(fields_from(&Value::Null), None);
     }
 
     #[test]

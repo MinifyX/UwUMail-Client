@@ -122,7 +122,11 @@ impl Engine {
     }
 
     pub async fn set_uwudocs(&self, account_id: &str, patch: &UwuDocsPatch) -> Result<UwuDocsStatus> {
-        jmap_uwudocs::set(&*self.server_client(account_id).await?, patch).await
+        let status = jmap_uwudocs::set(&*self.server_client(account_id).await?, patch).await?;
+        if patch.disconnect || patch.code.is_some() || patch.url.is_some() {
+            self.forget_uwudocs_quietly(account_id);
+        }
+        Ok(status)
     }
 
     /// Files a mail (this device's message id) in UwUDocs, or one of its attachments (the app's

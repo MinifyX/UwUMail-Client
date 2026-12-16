@@ -2059,7 +2059,7 @@ impl Inner {
                 }
                 Ok(Credential::Token(fresh.access_token))
             }
-            Secret::ApiKey { .. } => Err(Error::auth("No saved password for this mailbox.")),
+            Secret::ApiKey { .. } | Secret::UwuDocs { .. } => Err(Error::auth("No saved password for this mailbox.")),
         }
     }
 

@@ -21,7 +21,8 @@ uwumail-labels = { path = "crates/uwumail-labels" }
 # UwUDocs' client core (sealed API, login, documents) and its crypto, copied as they are from
 # UwUDocs at rev 0fdc71ff5717a55b2fbad626d6b16184c8cc37d33d8a8dc0d00f21ddbb88c92d (crates/uwudocs-core
 # and crates/uwudocs-crypto there). Not a git dependency: UwUDocs is a SHA-256 repository, which
-# Cargo cannot fetch. Change them in UwUDocs and copy them again.
+# Cargo cannot fetch. Change them in UwUDocs and copy them again. Their AGPL-3.0-only becomes this workspace's
+# GPL-3.0-only on purpose: the owner holds all rights to both; don't relicense other copies this way.
 uwudocs-core = { path = "crates/uwudocs-core" }
 
 ammonia = "4"
