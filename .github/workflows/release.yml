@@ -98,7 +98,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for attempt in $(seq 1 180); do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
               --jq '.workflow_runs | sort_by(.created_at) | last // {} | "\(.id) \(.status) \(.conclusion)"')
             read -r id status conclusion <<< "$run"
             if [ "$id" = "null" ]; then
@@ -253,12 +253,13 @@ jobs:
     steps:
       # Like the APK: the iOS workflow builds and tries every push to main in the simulator; the
       # release takes that unsigned IPA. Sideloading tools sign it with the user's own Apple ID.
+      # Only the run on main counts: the tag's own iOS run also uploads to TestFlight and may fail there.
       - name: Wait for the tested IPA of this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           for attempt in $(seq 1 120); do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
               --jq '.workflow_runs | sort_by(.created_at) | last // {} | "\(.id) \(.status) \(.conclusion)"')
             read -r id status conclusion <<< "$run"
             if [ "$id" = "null" ]; then
@@ -318,7 +319,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for attempt in $(seq 1 120); do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
               | jq -r --arg tag "$GITHUB_REF_NAME" \
                 '[.workflow_runs[] | select(.head_branch == $tag)] | sort_by(.created_at) | last // {} | "\(.id) \(.status) \(.conclusion)"')
             read -r id status conclusion <<< "$run"
