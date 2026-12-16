@@ -30,41 +30,55 @@ export function useUwudocsConnected(accountId: string): boolean {
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** One thing to file: a mail, or one attachment of it (the app's id, or the server's `blobId`). */
+type FilePart = { messageId: string; attachmentId?: string; blobId?: string };
+
+const alreadyFiled = (result?: PromiseSettledResult<void>) =>
+  result?.status === "rejected" && result.reason instanceof BackendError && result.reason.code === "already_filed";
+
 /**
- * Files the mail, or one attachment of it (the app's id, or the server's `blobId`), and says how it
- * went. What is there already is offered once more ("Trotzdem erneut ablegen"). True when filed.
+ * Files the parts and says how it went, in one toast. What is there already is offered once more
+ * ("Trotzdem erneut ablegen"). True when anything was filed.
  */
-export async function sendToUwudocs(
+async function fileParts(parts: FilePart[], onFiled?: () => void): Promise<boolean> {
+  const send = (list: FilePart[], again: boolean) =>
+    Promise.allSettled(
+      list.map(async (p) => {
+        await backend().sendToUwudocs(p.messageId, p.attachmentId, { blobId: p.blobId, again });
+        onFiled?.();
+      }),
+    );
+  const results = await send(parts, false);
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected" && !alreadyFiled(r));
+  const there = parts.filter((_, i) => alreadyFiled(results[i]));
+  if (failed) {
+    toast(translate("uwudocs.sendFailed", { reason: reason(failed.reason) }), "error");
+  } else if (there.length > 0) {
+    toast(translate("uwudocs.alreadyFiled"), "info", undefined, {
+      duration: 8000,
+      action: {
+        label: translate("uwudocs.fileAgain"),
+        run: () =>
+          void send(there, true).then((again) => {
+            const failedAgain = again.find((r): r is PromiseRejectedResult => r.status === "rejected");
+            if (failedAgain) toast(translate("uwudocs.sendFailed", { reason: reason(failedAgain.reason) }), "error");
+            else toast(translate("uwudocs.sent"), "success");
+          }),
+      },
+    });
+  } else {
+    toast(translate("uwudocs.sent"), "success");
+  }
+  return results.some((r) => r.status === "fulfilled");
+}
+
+/** Files the mail, or one attachment of it, and says how it went. True when filed. */
+export function sendToUwudocs(
   messageId: string,
   attachmentId?: string,
   options: { blobId?: string; onFiled?: () => void } = {},
 ): Promise<boolean> {
-  const send = async (again: boolean) => {
-    await backend().sendToUwudocs(messageId, attachmentId, { blobId: options.blobId, again });
-    options.onFiled?.();
-  };
-  try {
-    await send(false);
-    toast(translate("uwudocs.sent"), "success");
-    return true;
-  } catch (error) {
-    if (error instanceof BackendError && error.code === "already_filed") {
-      toast(translate("uwudocs.alreadyFiled"), "info", undefined, {
-        duration: 8000,
-        action: {
-          label: translate("uwudocs.fileAgain"),
-          run: () =>
-            void send(true).then(
-              () => toast(translate("uwudocs.sent"), "success"),
-              (again) => toast(translate("uwudocs.sendFailed", { reason: reason(again) }), "error"),
-            ),
-        },
-      });
-    } else {
-      toast(translate("uwudocs.sendFailed", { reason: reason(error) }), "error");
-    }
-    return false;
-  }
+  return fileParts([{ messageId, attachmentId, blobId: options.blobId }], options.onFiled);
 }
 
 /** Whether a mail part (one the server filed, or a document's source) belongs to the receipt. */
@@ -80,17 +94,14 @@ function receiptParts(receipt: Receipt): { messageId: string; blobId?: string }[
   return mail ? [{ messageId: mail }] : [];
 }
 
-/** Files one receipt, with a toast per part (and "again" where it is there already). */
+/** Files one receipt, with one toast for all its parts (and "again" where it is there already). */
 export async function fileReceipt(receipt: Receipt, onFiled: () => void): Promise<boolean> {
   const parts = receiptParts(receipt);
   if (parts.length === 0) {
     toast(translate("uwudocs.noMail"), "error");
     return false;
   }
-  const done = await Promise.all(
-    parts.map((p) => sendToUwudocs(p.messageId, undefined, { blobId: p.blobId, onFiled })),
-  );
-  return done.some(Boolean);
+  return fileParts(parts, onFiled);
 }
 
 /** Files several receipts, one after the other, skipping what is there already; one toast at the end. */
