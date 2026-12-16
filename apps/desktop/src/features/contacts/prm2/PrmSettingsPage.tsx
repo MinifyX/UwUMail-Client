@@ -390,7 +390,13 @@ function SourceForm({
   onSave,
   onCancel,
 }: {
-  onSave: (input: { kind: PhotoSourceKind; baseUrl: string; secret: string; user?: string }) => Promise<void>;
+  onSave: (input: {
+    kind: PhotoSourceKind;
+    name: string;
+    baseUrl: string;
+    secret: string;
+    username?: string;
+  }) => Promise<void>;
   onCancel: () => void;
 }) {
   const { t } = useT();
@@ -410,7 +416,14 @@ function SourceForm({
         setTried(true);
         if (urlProblem || secretProblem) return;
         setBusy(true);
-        await onSave({ kind, baseUrl: baseUrl.trim(), secret, ...(kind === "synology" ? { user: user.trim() } : {}) });
+        await onSave({
+          kind,
+          // The library's kind names it; one of each is the usual case.
+          name: t(`prm2.photos.kind.${kind}`),
+          baseUrl: baseUrl.trim(),
+          secret,
+          ...(kind === "synology" ? { username: user.trim() } : {}),
+        });
         setBusy(false);
       }}
     >

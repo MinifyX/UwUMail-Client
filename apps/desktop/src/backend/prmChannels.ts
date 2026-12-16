@@ -75,17 +75,16 @@ export interface PrmSignal {
 }
 
 export type SuggestionKind =
-  | "assignHandle"
-  | "assignPhotoPerson"
-  | "payment"
-  | "rhythm"
-  | "fact"
-  | "lifeEvent"
-  | "task"
-  | "gift"
-  | "askAbout"
-  | "chatImported"
-  | "cheatSheet";
+  "payment" | "rhythm" | "fact" | "lifeEvent" | "task" | "gift" | "askAbout" | "cheatSheet" | "howWas" | "digest";
+
+/**
+ * How accepting goes; the server applies it (`PrmSuggestion/set` `accept`), the app never does it
+ * a second time. Ids are the app's.
+ */
+export type SuggestionAccept =
+  | { action: "settle" | "subtract"; debtId: string }
+  | { action: "create"; contactId?: string; title?: string }
+  | { text?: string };
 
 export interface PrmSuggestion {
   id: string;
@@ -103,8 +102,11 @@ export const PHOTO_SOURCE_KINDS: readonly PhotoSourceKind[] = ["immich", "photop
 export interface PrmPhotoSource {
   id: string;
   kind: PhotoSourceKind;
+  name: string;
   baseUrl: string;
+  /** `new`, `ok` or `error`; `detail` says why. */
   status: string | null;
+  detail: string | null;
   syncedAt: string | null;
 }
 
@@ -465,8 +467,18 @@ export class PrmApi {
       .filter((s): s is PrmSuggestion => s !== null && s.state === "open");
   }
 
-  async decide(id: string, state: "accepted" | "dismissed" | "never") {
-    checkSet(await one(this.accountId, "PrmSuggestion/set", { update: { [id]: { state } } }));
+  async decide(id: string, state: "accepted" | "dismissed" | "never", accept?: SuggestionAccept) {
+    const how: Json | undefined =
+      accept && state === "accepted"
+        ? {
+            ...accept,
+            ...("debtId" in accept ? { debtId: this.ids.toRemote(accept.debtId) } : {}),
+            ...("contactId" in accept && accept.contactId ? { contactId: this.ids.toRemote(accept.contactId) } : {}),
+          }
+        : undefined;
+    checkSet(
+      await one(this.accountId, "PrmSuggestion/set", { update: { [id]: { state, ...(how ? { accept: how } : {}) } } }),
+    );
   }
 
   // Capture
@@ -496,14 +508,22 @@ export class PrmApi {
       .map((s) => ({
         id: String(s.id),
         kind: s.kind as PhotoSourceKind,
+        name: str(s.name, 100) ?? "",
         baseUrl: str(s.baseUrl, 500) ?? "",
-        status: str(s.status, 300),
+        status: str(s.status, 20),
+        detail: str(s.detail, 300),
         syncedAt: str(s.syncedAt, 40),
       }));
   }
 
   /** Secrets are write-only: they go out, never come back. */
-  async addPhotoSource(input: { kind: PhotoSourceKind; baseUrl: string; secret: string; user?: string }) {
+  async addPhotoSource(input: {
+    kind: PhotoSourceKind;
+    name: string;
+    baseUrl: string;
+    secret: string;
+    username?: string;
+  }) {
     checkSet(await one(this.accountId, "PrmPhotoSource/set", { create: { s: input } }));
   }
 
@@ -513,8 +533,8 @@ export class PrmApi {
 
   /** Whether the server reaches the library with these details; the answer's words, or null when fine. */
   async testPhotoSource(id: string): Promise<string | null> {
-    const answer = await one(this.accountId, "PrmPhotoSource/test", { id });
-    return answer.ok === true ? null : (str(answer.problem, 300) ?? "?");
+    const answer = await one(this.accountId, "PrmPhotoSource/test", { sourceId: id });
+    return answer.ok === true ? null : (str(answer.error, 300) ?? "?");
   }
 
   async photoPeople(): Promise<PrmPhotoPerson[]> {

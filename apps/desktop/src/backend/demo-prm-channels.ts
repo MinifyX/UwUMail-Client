@@ -80,7 +80,16 @@ export class DemoPrmChannels {
   private messages: Message[];
   private manual: { contactId: string; day: string }[] = [];
   private suggestions: Suggestion[];
-  private sources: { id: string; kind: string; baseUrl: string; status: string | null; syncedAt: string | null }[] = [];
+  private sources: {
+    id: string;
+    kind: string;
+    name: string;
+    baseUrl: string;
+    username: string | null;
+    status: string | null;
+    detail: string | null;
+    syncedAt: string | null;
+  }[] = [];
   private people: { id: string; sourceId: string; name: string; contactId: string | null; ignored: boolean }[] = [];
 
   constructor(
@@ -90,6 +99,8 @@ export class DemoPrmChannels {
     /** "Hab mich gemeldet" and assigned chats count as contact (prm.md §6). */
     private touched: (contactId: string, day: string) => void,
     private onChange: () => void,
+    /** What accepting a suggestion does on the server (debts, rhythm, entries); throws when it can't. */
+    private apply: (suggestion: { kind: string; contactId: string | null; payload: Json }, accept: Json) => void,
   ) {
     const de = lang === "de";
     const builtin = (kind: string, name: string, icon: string): Channel => ({
@@ -105,7 +116,7 @@ export class DemoPrmChannels {
     });
     this.channels = [
       builtin("mail", de ? "Mail" : "Mail", "mail"),
-      builtin("calendar", de ? "Kalender" : "Calendar", "home"),
+      builtin("calendar", de ? "Kalender" : "Calendar", "users"),
       builtin("call", de ? "Anrufe" : "Calls", "phone"),
       builtin("manual", de ? "Gemeldet" : "Checked in", "heart"),
       {
@@ -239,9 +250,9 @@ export class DemoPrmChannels {
         kind: "payment",
         contactId: "contact-leni",
         payload: {
-          direction: "received",
+          direction: "in",
           amount: { amount: "35.00", currency: "EUR" },
-          counterparty: "Leni Wanders",
+          counterparty: { name: "Leni Wanders", email: null },
           note: de ? "Konzertkarte" : "Concert ticket",
         },
         source: "rule",
@@ -523,7 +534,9 @@ export class DemoPrmChannels {
         case "PrmSuggestion/set":
           for (const [id, patch] of Object.entries((args.update ?? {}) as Record<string, Json>)) {
             const suggestion = this.suggestions.find((s) => s.id === id);
-            if (suggestion) suggestion.state = String(patch.state);
+            if (!suggestion) continue;
+            if (patch.state === "accepted") this.apply(suggestion, (patch.accept ?? {}) as Json);
+            suggestion.state = String(patch.state);
           }
           changed = true;
           results.push([name, { updated: args.update ?? {} }]);
@@ -543,8 +556,11 @@ export class DemoPrmChannels {
             this.sources.push({
               id,
               kind: String(input.kind),
+              name: String(input.name ?? input.kind),
               baseUrl: String(input.baseUrl),
+              username: typeof input.username === "string" ? input.username : null,
               status: "ok",
+              detail: null,
               syncedAt: new Date().toISOString(),
             });
             const de = this.lang === "de";
@@ -568,7 +584,7 @@ export class DemoPrmChannels {
           break;
         }
         case "PrmPhotoSource/test":
-          results.push([name, { ok: true }]);
+          results.push([name, { ok: true, people: 2 }]);
           break;
         case "PrmPhotoPerson/query":
           results.push([name, { ids: this.people.map((p) => p.id) }]);

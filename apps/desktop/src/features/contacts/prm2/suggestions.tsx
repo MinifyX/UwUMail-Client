@@ -1,14 +1,14 @@
 import { Button, Icon, ICONS, type IconProps } from "@uwusuite/design";
 import type { ReactNode } from "react";
-import { backend } from "@/backend/backend";
-import { entryInput, type PrmApi, type PrmSuggestion } from "@/backend/prmChannels";
-import type { ContactEntry, ContactEntryInput, ContactRecord, Money } from "@/backend/types";
+import { entryInput, type PrmApi, type PrmSuggestion, type SuggestionAccept } from "@/backend/prmChannels";
+import type { ContactEntry, ContactRecord, Money } from "@/backend/types";
 import { useT } from "@/i18n";
 import { formatMoney } from "../prm";
 import { useContactEntries } from "../usePrmData";
 import { usePrm2Run } from "./usePrm2";
 
 type Debt = Extract<ContactEntry, { kind: "debt" }>;
+type Json = Record<string, unknown>;
 
 /** Amounts as ten-thousandths, so the rest after a part payment has no float errors. */
 const units = (amount: string) => {
@@ -33,9 +33,13 @@ export function paymentOf(suggestion: PrmSuggestion): PaymentPayload | null {
   const amount = p.amount as Money | undefined;
   if (!amount || typeof amount.amount !== "string" || typeof amount.currency !== "string") return null;
   return {
-    direction: p.direction === "sent" ? "sent" : "received",
+    // The server says `out` for money the person sent, `in` for money received.
+    direction: p.direction === "out" ? "sent" : "received",
     amount,
-    counterparty: typeof p.counterparty === "string" ? p.counterparty : null,
+    counterparty:
+      typeof p.counterparty === "object" && p.counterparty !== null && typeof (p.counterparty as Json).name === "string"
+        ? ((p.counterparty as Json).name as string)
+        : null,
     note: typeof p.note === "string" ? p.note : null,
     debtIds: Array.isArray(p.debtIds) ? p.debtIds.filter((id): id is string => typeof id === "string") : [],
   };
@@ -76,24 +80,14 @@ const KIND_ICONS: Partial<Record<string, IconProps["icon"]>> = {
   task: ICONS.done,
   gift: ICONS.celebration,
   askAbout: ICONS.help,
-  chatImported: ICONS.import,
 };
 
 /** The kinds Heute and the profile show as a row; the others have their own place. */
-export const ROW_KINDS = new Set([
-  "payment",
-  "rhythm",
-  "fact",
-  "lifeEvent",
-  "task",
-  "gift",
-  "askAbout",
-  "chatImported",
-]);
+export const ROW_KINDS = new Set(["payment", "rhythm", "fact", "lifeEvent", "task", "gift", "askAbout"]);
 
 /**
- * One suggestion with its buttons. Nothing happens on its own: the person accepts (the app does
- * what it says, then marks it accepted), dismisses it, or says "don't suggest again".
+ * One suggestion with its buttons. Nothing happens on its own: the person accepts (the server
+ * does what it says), dismisses it, or says "don't suggest again".
  */
 export function SuggestionRow({
   api,
@@ -107,11 +101,8 @@ export function SuggestionRow({
   const { t } = useT();
   const run = usePrm2Run();
   const name = contact?.displayName || t("contacts.nameless");
-  const decide = (state: "accepted" | "dismissed" | "never", work?: () => Promise<unknown>, done?: string) =>
-    run(async () => {
-      await work?.();
-      await api.decide(suggestion.id, state);
-    }, done);
+  const decide = (state: "accepted" | "dismissed" | "never", done?: string) =>
+    run(() => api.decide(suggestion.id, state), done);
   const dismiss = (
     <Button size="sm" variant="ghost" onClick={() => void decide("dismissed")}>
       {t("prm2.suggest.dismiss")}
@@ -134,13 +125,7 @@ export function SuggestionRow({
           size="sm"
           variant="primary"
           disabled={!contact || !(days > 0)}
-          onClick={() =>
-            void decide(
-              "accepted",
-              () => backend().updateContactPrivate(contact!.id, { stayInTouchDays: days }),
-              "prm2.toast.rhythm",
-            )
-          }
+          onClick={() => void decide("accepted", "prm2.toast.rhythm")}
         >
           {t("prm2.suggest.yes")}
         </Button>
@@ -148,32 +133,6 @@ export function SuggestionRow({
         <Button size="sm" variant="ghost" onClick={() => void decide("never")}>
           {t("prm2.suggest.never")}
         </Button>
-      </>
-    );
-  } else if (suggestion.kind === "chatImported") {
-    const entries = (Array.isArray(suggestion.payload.entries) ? suggestion.payload.entries : [])
-      .map(entryOf)
-      .filter((entry): entry is ContactEntryInput => entry !== null);
-    title = t("prm2.suggest.imported", { count: entries.length });
-    actions = (
-      <>
-        <Button
-          size="sm"
-          variant="primary"
-          disabled={entries.length === 0}
-          onClick={() =>
-            void decide(
-              "accepted",
-              async () => {
-                for (const entry of entries) await backend().createContactEntry(entry);
-              },
-              "prm.toast.saved",
-            )
-          }
-        >
-          {t("prm2.suggest.takeAll")}
-        </Button>
-        {dismiss}
       </>
     );
   } else {
@@ -188,7 +147,7 @@ export function SuggestionRow({
           size="sm"
           variant="primary"
           disabled={!entry}
-          onClick={() => void decide("accepted", () => backend().createContactEntry(entry!), "prm.toast.saved")}
+          onClick={() => void decide("accepted", "prm.toast.saved")}
         >
           {t("prm2.suggest.take")}
         </Button>
@@ -249,13 +208,10 @@ function PaymentRow({ api, suggestion, contact }: { api: PrmApi; suggestion: Prm
   const name = contact.displayName || t("contacts.nameless");
   const amount = formatMoney(payment.amount, i18n.language);
   const rest = debt ? restAfter(debt, payment.amount) : null;
-  const decide = (work: () => Promise<unknown>, state: "accepted" | "dismissed" = "accepted") =>
+  const decide = (accept: SuggestionAccept | null) =>
     run(
-      async () => {
-        await work();
-        await api.decide(suggestion.id, state);
-      },
-      state === "accepted" ? "prm.toast.saved" : undefined,
+      () => api.decide(suggestion.id, accept ? "accepted" : "dismissed", accept ?? undefined),
+      accept ? "prm.toast.saved" : undefined,
     );
 
   const detail = [
@@ -284,28 +240,12 @@ function PaymentRow({ api, suggestion, contact }: { api: PrmApi; suggestion: Prm
       ai={false}
     >
       {debt && !rest && (
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={() => void decide(() => backend().updateContactEntry(debt, { ...debt, settled: true }))}
-        >
+        <Button size="sm" variant="primary" onClick={() => void decide({ action: "settle", debtId: debt.id })}>
           {t("prm2.suggest.settle")}
         </Button>
       )}
       {debt && rest && (
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={() =>
-            void decide(() =>
-              backend().updateContactEntry(debt, {
-                ...debt,
-                amount: rest,
-                text: [debt.text, t("prm2.suggest.partNote", { amount })].filter(Boolean).join("\n"),
-              }),
-            )
-          }
-        >
+        <Button size="sm" variant="primary" onClick={() => void decide({ action: "subtract", debtId: debt.id })}>
           {t("prm2.suggest.subtract")}
         </Button>
       )}
@@ -314,25 +254,13 @@ function PaymentRow({ api, suggestion, contact }: { api: PrmApi; suggestion: Prm
           size="sm"
           variant="primary"
           onClick={() =>
-            void decide(() =>
-              backend().createContactEntry({
-                kind: "debt",
-                contactIds: [contact.id],
-                title: payment.note,
-                text: null,
-                date: suggestion.createdAt.slice(0, 10) || null,
-                // Money I sent without a debt is a loan: now they owe me; money I got, I owe.
-                direction: payment.direction === "sent" ? "owesMe" : "iOwe",
-                amount: payment.amount,
-                settled: false,
-              }),
-            )
+            void decide({ action: "create", contactId: contact.id, ...(payment.note ? { title: payment.note } : {}) })
           }
         >
           {t("prm2.suggest.newDebt")}
         </Button>
       )}
-      <Button size="sm" variant="ghost" onClick={() => void decide(async () => {}, "dismissed")}>
+      <Button size="sm" variant="ghost" onClick={() => void decide(null)}>
         {t("prm2.suggest.dismiss")}
       </Button>
     </Row>
