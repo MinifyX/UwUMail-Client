@@ -140,7 +140,8 @@ pub fn take() -> Result<Vec<Value>, Error> {
         items.extend(text.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok()));
         let _ = std::fs::remove_file(taking);
     }
-    for entry in std::fs::read_dir(dir.join("inbox"))?.flatten() {
+    // One per call: the page asks for its channel; the next comes when the page opens again.
+    for entry in std::fs::read_dir(dir.join("inbox"))?.flatten().take(1) {
         let path = entry.path();
         let size = entry.metadata().map(|m| m.len()).unwrap_or(u64::MAX);
         let read = if size <= MAX_EXPORT_BYTES { std::fs::read(&path).ok() } else { None };
