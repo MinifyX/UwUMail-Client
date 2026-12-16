@@ -222,6 +222,16 @@ impl PictureServer for crate::jmap::Client {
 /// logo, a person's picture still (security-audit-0.51.0 SL-4, UwUMail-Server).
 pub const UNCHECKED_MESSAGE: &str = "none";
 
+/// Whether a mail's own provider vouched for the company of `email`: the From address it vouched
+/// for (DKIM/DMARC in its `Authentication-Results`) is of the same company domain, or `email` is
+/// the mail's brand address, which is only kept with the brand's own DKIM signature.
+pub fn vouched_for(email: &str, vouched_from: Option<&str>, brand: Option<&str>) -> bool {
+    let from_company = vouched_from
+        .and_then(picture_domain)
+        .is_some_and(|domain| picture_domain(email).as_deref() == Some(domain.as_str()));
+    from_company || brand.and_then(picture_address).is_some_and(|brand| picture_address(email) == Some(brand))
+}
+
 /// What a server's answer is kept under: address, local only, logo only, the mail.
 type AddressKey = (String, bool, bool, Option<String>);
 
@@ -664,6 +674,23 @@ impl SenderPictures {
             Some(server) => self.of_address(&address, server.as_ref(), lookup, message).await,
             None => self.of_domain(&address, lookup.local).await,
         }
+    }
+
+    /// [`SenderPictures::get_for`] for a mail no UwUMail server can check (another provider, IMAP):
+    /// the server still answers for a person's picture, and a company's logo is looked up from
+    /// here, only when the mail's own provider vouched for that company (see [`vouched_for`]).
+    pub async fn get_unchecked(
+        &self,
+        email: &str,
+        server: Arc<dyn PictureServer>,
+        lookup: PictureLookup,
+        vouched: bool,
+    ) -> Result<Option<SenderPicture>> {
+        let found = self.get_for(email, Some(server), lookup, Some(UNCHECKED_MESSAGE)).await?;
+        if found.is_some() || !vouched {
+            return Ok(found);
+        }
+        self.get_for(email, None, lookup, None).await
     }
 
     /// A server's picture for an address, remembered for a while.
@@ -1151,6 +1178,35 @@ mod tests {
         }
         let messages = fake.messages.lock().unwrap().clone();
         assert_eq!(messages, [Some("e1".to_owned()), Some("e2".to_owned()), None], "e1 a second time is known");
+    }
+
+    /// A mail of another provider: its logo comes from here only when that provider vouched for it.
+    #[tokio::test]
+    async fn unchecked_mail_gets_a_logo_only_when_its_provider_vouched() {
+        let dir = tempfile::tempdir().unwrap();
+        let pictures = SenderPictures::new(dir.path()).unwrap();
+        let svg = Found { kind: PictureKind::Logo, format: "svg", bytes: b"<svg/>".to_vec() };
+        pictures.store("example.com", Some(svg)).unwrap();
+        let fake = FakeServer::with(&[("kai@example.net", PictureKind::Photo, png(64, 64))]);
+        let local = PictureLookup { local: true, ..PictureLookup::default() };
+        let server = || fake.clone() as Arc<dyn PictureServer>;
+        assert!(pictures.get_unchecked("news@example.com", server(), local, false).await.unwrap().is_none());
+        let logo = pictures.get_unchecked("news@example.com", server(), local, true).await.unwrap().unwrap();
+        assert_eq!(logo.kind, PictureKind::Logo);
+        // A person's picture still comes from the server, asked without the mail.
+        let kai = pictures.get_unchecked("kai@example.net", server(), local, false).await.unwrap().unwrap();
+        assert_eq!(kai.kind, PictureKind::Photo);
+        assert!(fake.messages.lock().unwrap().iter().all(|m| m.as_deref() == Some(UNCHECKED_MESSAGE)));
+    }
+
+    #[test]
+    fn vouching_covers_the_senders_company_or_the_signed_brand() {
+        assert!(vouched_for("news@example.com", Some("info@mail.example.com"), None));
+        assert!(!vouched_for("news@example.com", None, None), "nothing vouched");
+        assert!(!vouched_for("news@example.com", Some("info@example.org"), None), "another company");
+        assert!(!vouched_for("someone@gmail.com", Some("someone@gmail.com"), None), "no logo for providers");
+        assert!(vouched_for("Help@Shop.Example.org", None, Some("help@shop.example.org")));
+        assert!(!vouched_for("other@shop.example.org", None, Some("help@shop.example.org")));
     }
 
     #[test]

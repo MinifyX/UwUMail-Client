@@ -1739,6 +1739,7 @@ impl Engine {
     /// only as far as that mail authenticated: asked through the server the mail is on, by its id
     /// there. A mail no UwUMail server can check (IMAP, another provider) gets no company logo from
     /// the server (UwUMail-Server security-audit-0.51.0 SL-4).
+    /// Its logo then comes from here, only when the mail's own provider vouched for the sender.
     pub async fn sender_picture(
         &self,
         email: &str,
@@ -1751,7 +1752,15 @@ impl Engine {
         let (server, message) = match message {
             Some(message) => match self.inner.picture_server_of_message(message).await {
                 Some((server, remote_id)) => (Some(server), Some(remote_id)),
-                None => (self.inner.picture_server().await, Some(crate::pictures::UNCHECKED_MESSAGE.to_owned())),
+                None => match self.inner.picture_server().await {
+                    // No UwUMail server can check this mail: its own provider's word decides the logo.
+                    Some(server) => {
+                        let (from, brand) = self.inner.store.picture_vouching(message).unwrap_or_default();
+                        let vouched = crate::pictures::vouched_for(email, from.as_deref(), brand.as_deref());
+                        return self.inner.pictures.get_unchecked(email, server, lookup, vouched).await;
+                    }
+                    None => (None, None),
+                },
             },
             None => (self.inner.picture_server().await, None),
         };
