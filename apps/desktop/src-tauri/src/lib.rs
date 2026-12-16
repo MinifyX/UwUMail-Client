@@ -14,6 +14,8 @@ mod background;
 #[cfg(target_os = "ios")]
 mod ios_notifications;
 #[cfg(target_os = "ios")]
+mod ios_prm;
+#[cfg(target_os = "ios")]
 mod ios_refresh;
 #[cfg(target_os = "macos")]
 mod macos_system;
@@ -1279,6 +1281,32 @@ fn take_launch_action() -> Option<serde_json::Value> {
     platform::take_launch_action()
 }
 
+/// Phones: what the PRM widget, shortcuts and "Wie war …?" notifications need (plan
+/// prm-channels §7); `None` switches them off. Nothing elsewhere.
+#[tauri::command]
+fn prm_native_sync(app: AppHandle, snapshot: Option<serde_json::Value>) -> CommandResult<()> {
+    platform::prm_native_sync(&app, snapshot)
+}
+
+/// Phones: check-ins, meeting answers and shared chat exports collected while the page wasn't
+/// running, handed out once.
+#[tauri::command]
+fn prm_native_take() -> CommandResult<Vec<serde_json::Value>> {
+    platform::prm_native_take()
+}
+
+/// Android: whether the call log may be read; `request` asks the person. `None` where it can't be.
+#[tauri::command]
+async fn prm_call_log_allowed(request: bool) -> CommandResult<Option<bool>> {
+    platform::prm_call_log_allowed(request).await
+}
+
+/// Android: the calls since `since` (ms since 1970). Empty elsewhere.
+#[tauri::command]
+fn prm_call_log(since: i64) -> CommandResult<Vec<serde_json::Value>> {
+    platform::prm_call_log(since)
+}
+
 /// Android: language and tone for notifications shown while no window is open,
 /// and whether the app lock is on (notifications without content, no Recents preview).
 #[tauri::command]
@@ -1591,6 +1619,8 @@ pub fn run() {
             account::export_contact_vcard,
             account::prm_settings,
             account::set_prm_settings,
+            account::prm_call,
+            account::prm_upload,
             account::masked_addresses,
             account::create_masked_address,
             account::shipment_accounts,
@@ -1763,6 +1793,10 @@ pub fn run() {
             set_run_in_background,
             take_mailto,
             take_launch_action,
+            prm_native_sync,
+            prm_native_take,
+            prm_call_log_allowed,
+            prm_call_log,
             set_mobile_prefs,
             set_notification_prefs,
             set_system_bars,

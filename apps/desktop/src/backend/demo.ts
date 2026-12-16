@@ -13,7 +13,8 @@ import type { TrackerPolicy } from "@/features/mail/trackers";
 import { demoAttachmentBlob } from "./demo-attachments";
 import { DemoCalendar } from "./demo-calendar";
 import { DemoContacts } from "./demo-contacts";
-import { DemoEntries } from "./demo-prm";
+import { DemoEntries, demoDay } from "./demo-prm";
+import { DemoPrmChannels } from "./demo-prm-channels";
 import { DemoMasked } from "./demo-masked";
 import { blobToDataUrl, companyLogoFrom } from "./pictureBlobs";
 import { DemoInvites } from "./demo-invites";
@@ -92,6 +93,7 @@ import type {
   Contact,
   ContactEntry,
   ContactEntryInput,
+  Money,
   ContactInput,
   ContactsAccount,
   PrmSettings,
@@ -417,7 +419,10 @@ export class DemoBackend implements Backend {
   }
 
   /** The JMAP demo mailbox plays a UwUMail server with the settings extension, in memory. */
-  private userSettings = new Map<string, { state: number; values: Record<string, unknown> }>();
+  // The demo shows the contacts with PRM on (`prm.enabled`, off by default on a real server).
+  private userSettings = new Map<string, { state: number; values: Record<string, unknown> }>([
+    [DEMO_ACCOUNTS[0]!.id, { state: 0, values: { "prm.enabled": true } }],
+  ]);
 
   async settingsSyncAccounts() {
     await wait(120);
@@ -915,6 +920,7 @@ export class DemoBackend implements Backend {
             checked: true,
             prm: true,
             prmCalendars: true,
+            prmChannels: true,
           }
         : {
             accountId: account.id,
@@ -984,6 +990,77 @@ export class DemoBackend implements Backend {
   }
 
   private entries = new DemoEntries(lang(), this.addressBook, () => this.emit({ type: "contacts:changed" }));
+  private prm2 = new DemoPrmChannels(
+    lang(),
+    () => this.addressBook.contacts(),
+    (id, day) => this.addressBook.touched(id, day, "channel"),
+    () => this.emit({ type: "contacts:changed" }),
+    (suggestion, accept) => this.applySuggestion(suggestion, accept),
+  );
+
+  /** What the server does when a suggestion is accepted (docs/jmap-prm-channels.md, PrmSuggestion/set). */
+  private applySuggestion(
+    { kind, contactId, payload }: { kind: string; contactId: string | null; payload: Record<string, unknown> },
+    accept: Record<string, unknown>,
+  ) {
+    const paid = payload.amount as Money;
+    const debtOf = (id: unknown) => {
+      const found = contactId ? this.entries.of(contactId).find((e) => e.id === id) : undefined;
+      if (!found || found.kind !== "debt") throw new BackendError("invalid_input", "That debt is gone.");
+      return found;
+    };
+    if (kind === "payment") {
+      if (accept.action === "settle") {
+        const debt = debtOf(accept.debtId);
+        this.entries.update(debt, { ...debt, settled: true });
+      } else if (accept.action === "subtract") {
+        const debt = debtOf(accept.debtId);
+        const units = (a: string) => Math.round(Number(a) * 100);
+        const rest = units(debt.amount.amount) - units(paid.amount);
+        if (rest <= 0) this.entries.update(debt, { ...debt, settled: true });
+        else {
+          this.entries.update(debt, { ...debt, amount: { ...debt.amount, amount: (rest / 100).toFixed(2) } });
+          this.entries.create({ ...debt, amount: paid, settled: true, date: demoDay() });
+        }
+      } else if (accept.action === "create") {
+        const card = typeof accept.contactId === "string" ? accept.contactId : contactId;
+        if (!card) throw new BackendError("invalid_input", "Pick a contact.");
+        this.entries.create({
+          kind: "debt",
+          contactIds: [card],
+          title:
+            typeof accept.title === "string" ? accept.title : typeof payload.note === "string" ? payload.note : "–",
+          text: null,
+          date: demoDay(),
+          direction: payload.direction === "out" ? "owesMe" : "iOwe",
+          amount: paid,
+          settled: false,
+        });
+      } else throw new BackendError("invalid_input", "accept: action must be settle, subtract or create");
+    } else if (kind === "rhythm" && contactId && typeof payload.days === "number") {
+      this.addressBook.updatePrivate(contactId, { stayInTouchDays: payload.days });
+    } else if (typeof payload.entry === "object" && payload.entry !== null) {
+      this.entries.create(payload.entry as ContactEntryInput);
+    }
+  }
+
+  async prmCall(accountId: string, calls: NewsInvocation[]) {
+    await wait(60);
+    if (accountId !== DEMO_ACCOUNTS[0]!.id) throw new BackendError("not_found", "This mailbox keeps no channels.");
+    return this.prm2.call(calls);
+  }
+
+  async prmUpload(accountId: string, base64: string) {
+    await wait(100);
+    if (accountId !== DEMO_ACCOUNTS[0]!.id) throw new BackendError("not_found", "This mailbox keeps no channels.");
+    if (base64.length === 0) throw new BackendError("invalid_input", "That file is empty.");
+    return "blob-chat-export";
+  }
+
+  // The demo's contacts carry the server's ids as they are.
+  prmContactPrefix() {
+    return "";
+  }
   private prmChoices: PrmSettings = { activitiesCalendar: "auto", remindersCalendar: "auto" };
 
   async updateContactPrivate(id: string, patch: Parameters<Backend["updateContactPrivate"]>[1]) {

@@ -88,6 +88,28 @@ impl Engine {
         Ok(client)
     }
 
+    /// PRM 2's methods (`jmap_prm::page_call`), answered as they came.
+    pub async fn prm_call(&self, account_id: &str, calls: Vec<(String, Value)>) -> Result<Vec<(String, Value)>> {
+        jmap_prm::page_call(&*self.prm_client(account_id).await?, calls).await
+    }
+
+    /// Uploads a chat export (base64) for `Prm/importChat` and returns its blob id.
+    pub async fn prm_upload(&self, account_id: &str, base64: &str, mime_type: &str) -> Result<String> {
+        use base64::Engine as _;
+        if base64.len() > jmap_prm::MAX_CHAT_EXPORT / 3 * 4 + 4 {
+            return Err(Error::invalid("A chat export may be at most 50 MB."));
+        }
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(base64)
+            .map_err(|_| Error::invalid("That file could not be read."))?;
+        let mime_type = if matches!(mime_type, "text/plain" | "application/zip") { mime_type } else { "text/plain" };
+        let client = self.prm_client(account_id).await?;
+        if !client.session.prm_channels {
+            return Err(Error::not_supported("This server keeps no channels for contacts."));
+        }
+        client.upload(bytes, mime_type).await
+    }
+
     /// Every entry of a contact, newest first.
     pub async fn contact_entries(&self, card_id: &str) -> Result<Vec<Value>> {
         let (account_id, remote) = split_id(card_id)?;

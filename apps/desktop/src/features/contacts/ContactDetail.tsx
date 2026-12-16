@@ -9,6 +9,7 @@ import { ContactAvatar } from "./ContactAvatar";
 import { describeDay, reminderLabel } from "./DateFields";
 import { addressLines, formatBirthday } from "./format";
 import { PrmDetail } from "./PrmDetail";
+import { usePrmOn } from "./prm2/usePrm2";
 import { useContactsUi } from "./state";
 import { useAddressBooks, useContacts } from "./useContactsData";
 
@@ -189,6 +190,8 @@ export function ContactDetail({
   const { data: books = [] } = useAddressBooks();
   const contact = contacts.find((entry) => entry.id === selectedId) ?? null;
   const book = books.find((entry) => entry.id === contact?.addressBookId);
+  // PRM off: the plain card, as an address book shows it (§11.1).
+  const prmOn = usePrmOn() === true;
 
   if (!contact) {
     return (
@@ -200,7 +203,7 @@ export function ContactDetail({
 
   // Address books shared read-only (over CardDAV) are only shown.
   const writable = book?.mayWrite !== false;
-  if (contact.prm && !contact.isGroup) {
+  if (contact.prm && !contact.isGroup && prmOn) {
     return (
       <PrmDetail
         key={contact.id}

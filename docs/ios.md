@@ -87,6 +87,30 @@ Not there:
   `.shortcut` and `.wf` can only be saved, never opened — a configuration
   profile can add certificates, a VPN or device management to a phone.
 
+## PRM: widget, shortcuts, share sheet, "Wie war …?"
+
+With PRM on in the contacts (UwUMail-Server `docs/plans/prm-channels.md` §7):
+
+- **Shortcuts:** "Kontakt mit … festhalten" (contact + channel) for the automation "When I get
+  a message from …", and "Gerade gesprochen" (iOS asks with whom). App Intents in the app itself
+  (`src-tauri/apple/Prm`, `apple/PrmApp`; `scripts/ios-build.sh` adds both folders to the
+  generated Xcode project). The person sets the automation up; the contacts' settings explain how.
+- **Widget and control:** "Gerade gesprochen" with the four people offered first, and from iOS 18
+  a control for Control Center and the Action button. Extension `app.uwumail.widgets`.
+- **Share sheet:** "Chat importieren" copies one chat export (text or zip, ≤ 50 MB) into the app
+  group; the page asks for the channel the next time UwUMail is open. Extension `app.uwumail.share`.
+- **"Wie war …?"**: a local notification 15 minutes after a meeting with a contact, with "War
+  schön", "Notiz" (typed in the notification), "Sprachnotiz" (opens the capture sheet) and "Hat
+  nicht stattgefunden" (`src-tauri/src/ios_prm.rs`).
+
+None of them talks to a server: the page writes `prm/snapshot.json` into the app group, the
+extensions and the notification answers append to `prm/queue.jsonl`, and the page sends that
+with `Prm/checkIn` when it runs. The two extensions are an Xcode project of their own
+(`apple/Extensions/project.yml`, built by `scripts/apple-extensions.sh`), because App Intents
+need Xcode's metadata step. Both need the app group like the notification extension:
+Identifiers → `app.uwumail.widgets` and `app.uwumail.share` → App Groups → `group.app.uwumail`
+([apple-push.md](apple-push.md)); without it TestFlight refuses the upload.
+
 ## Building it yourself
 
 You need a Mac with Xcode:

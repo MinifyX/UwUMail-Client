@@ -12,6 +12,9 @@ use uwumail_core::{Error, Result};
 /// Shared files bigger than this don't fit a mail anyway and stay out of the draft.
 const MAX_SHARED_BYTES: u64 = 25 * 1024 * 1024;
 
+/// A chat export for PRM's import may be this big (plan prm-channels §13).
+const MAX_CHAT_EXPORT_BYTES: u64 = 50 * 1024 * 1024;
+
 /// A file another app shared, copied into UwUMail's cache by Kotlin.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -62,6 +65,12 @@ pub enum LaunchAction {
         #[serde(skip_serializing_if = "Option::is_none")]
         collection_id: Option<String>,
     },
+    /// "Sprachnotiz" on a "Wie war …?" notification: the capture sheet for the contact.
+    #[serde(rename_all = "camelCase")]
+    PrmCapture { contact_id: String },
+    /// A chat export shared to "Chat importieren": the page asks for its channel.
+    #[serde(rename_all = "camelCase")]
+    PrmImport { filename: String, data: String },
 }
 
 #[derive(Deserialize)]
@@ -97,6 +106,13 @@ enum Reported {
         source_id: Option<String>,
         #[serde(default)]
         collection_id: Option<String>,
+    },
+    #[serde(rename_all = "camelCase")]
+    PrmCapture {
+        contact_id: String,
+    },
+    PrmImport {
+        file: SharedFile,
     },
 }
 
@@ -155,6 +171,22 @@ fn news(
     })
 }
 
+/// A shared chat export, read in whole for the page and removed from the cache.
+fn chat_export(file: SharedFile) -> Result<LaunchAction> {
+    let path = Path::new(&file.path);
+    let read = if file.size > MAX_CHAT_EXPORT_BYTES { None } else { std::fs::read(path).ok() };
+    if let Some(folder) = path.parent() {
+        let _ = std::fs::remove_dir_all(folder);
+    }
+    let bytes = read
+        .filter(|bytes| bytes.len() as u64 <= MAX_CHAT_EXPORT_BYTES)
+        .ok_or_else(|| Error::invalid("The chat export is too big or can't be read."))?;
+    Ok(LaunchAction::PrmImport {
+        filename: file.filename,
+        data: base64::engine::general_purpose::STANDARD.encode(bytes),
+    })
+}
+
 pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
     let action = match serde_json::from_value::<Reported>(payload)? {
         Reported::Mailto { url } => LaunchAction::Compose {
@@ -189,6 +221,13 @@ pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
         Reported::News { account_id, item_id, source_id, collection_id } => {
             news(account_id, item_id, source_id, collection_id)?
         }
+        Reported::PrmCapture { contact_id } => {
+            if contact_id.is_empty() || contact_id.len() > 255 || contact_id.chars().any(char::is_control) {
+                return Err(Error::invalid("That isn't a contact."));
+            }
+            LaunchAction::PrmCapture { contact_id }
+        }
+        Reported::PrmImport { file } => chat_export(file)?,
     };
     *PENDING.lock().unwrap() = Some(action);
     if let Some(listener) = LISTENER.get() {
@@ -224,6 +263,24 @@ mod tests {
             json!({ "kind": "news", "accountId": "a1", "sourceId": "ns4" })
         );
         assert!(news(String::new(), None, Some("ns1".into()), None).is_err());
+    }
+
+    #[test]
+    fn prm_actions_open_the_capture_or_the_import() {
+        deliver(json!({ "kind": "prmCapture", "contactId": "c7" })).unwrap();
+        let action = serde_json::to_value(take().unwrap()).unwrap();
+        assert_eq!(action, json!({ "kind": "prmCapture", "contactId": "c7" }));
+        assert!(deliver(json!({ "kind": "prmCapture", "contactId": "" })).is_err());
+
+        let folder = std::env::temp_dir().join(format!("uwumail-chat-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("chat.txt");
+        std::fs::write(&file, "nyu").unwrap();
+        deliver(json!({ "kind": "prmImport", "file": { "path": file, "filename": "chat.txt", "mimeType": "text/plain", "size": 3 } }))
+            .unwrap();
+        let action = serde_json::to_value(take().unwrap()).unwrap();
+        assert_eq!(action, json!({ "kind": "prmImport", "filename": "chat.txt", "data": "bnl1" }));
+        assert!(!folder.exists(), "the shared copy is cleaned up");
     }
 
     #[test]

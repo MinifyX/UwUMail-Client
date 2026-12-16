@@ -22,6 +22,7 @@ import { useContactsUi, type ContactEditorRequest } from "./state";
 import { allTags } from "./prm";
 import { useAddressBooks, useContactActions, useContacts } from "./useContactsData";
 import { usePrmAccounts } from "./usePrmData";
+import { usePrmOn } from "./prm2/usePrm2";
 import { useContactPhoto } from "./useContactPhoto";
 
 const NO_PROFILE: ContactProfile = {
@@ -75,6 +76,7 @@ function EditorDialog({ request, onClose }: { request: ContactEditorRequest | nu
   const actions = useContactActions();
   const storedPhoto = useContactPhoto(request?.contact ?? null, true);
   const prmAccounts = usePrmAccounts();
+  const prmOn = usePrmOn() === true;
   if (!request || !form)
     return (
       <Dialog open={false} onClose={onClose}>
@@ -202,7 +204,7 @@ function EditorDialog({ request, onClose }: { request: ContactEditorRequest | nu
               )}
             </Field>
           </div>
-          {prmAccounts.some((account) => account.accountId === accountId) && (
+          {prmOn && prmAccounts.some((account) => account.accountId === accountId) && (
             <PrmFields
               contactId={contact?.id ?? null}
               accountId={accountId}

@@ -415,15 +415,13 @@ impl Engine {
                 None => (None, None),
             };
             // A JMAP source means its client is there already: nothing connects for this.
-            let (prm, prm_calendars) = match source {
-                Some(ContactsSource::Jmap) => self
-                    .inner
-                    .jmap
-                    .lock()
-                    .await
-                    .get(&account.id)
-                    .map_or((false, false), |client| (client.session.prm, client.session.prm_calendars)),
-                _ => (false, false),
+            let (prm, prm_calendars, prm_channels) = match source {
+                Some(ContactsSource::Jmap) => {
+                    self.inner.jmap.lock().await.get(&account.id).map_or((false, false, false), |client| {
+                        (client.session.prm, client.session.prm_calendars, client.session.prm_channels)
+                    })
+                }
+                _ => (false, false, false),
             };
             found.push(ContactsAccount {
                 account_id: account.id.clone(),
@@ -434,6 +432,7 @@ impl Engine {
                 needs_sign_in,
                 prm,
                 prm_calendars,
+                prm_channels,
             });
         }
         Ok(found)

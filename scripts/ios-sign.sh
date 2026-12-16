@@ -11,8 +11,9 @@
 # and the privacy manifest is put in if the build left it out.
 #
 # Usage: scripts/ios-sign.sh <unsigned.ipa> <profiles folder> <signed.ipa>
-#   The profiles folder holds app.uwumail.mobileprovision and, for the notification
-#   service extension, app.uwumail.notify.mobileprovision (node scripts/asc.mjs profiles ios …).
+#   The profiles folder holds app.uwumail.mobileprovision and, for the extensions,
+#   app.uwumail.notify, app.uwumail.widgets and app.uwumail.share .mobileprovision
+#   (node scripts/asc.mjs profiles ios …).
 # Environment: APPLE_TEAM_ID, APPLE_SIGNING_IDENTITY (the "Apple Distribution"
 # certificate, in a keychain codesign can reach), BUILD_NUMBER.
 set -euo pipefail
@@ -75,6 +76,21 @@ PLIST
 plutil -lint "$work/ext.plist" >/dev/null
 cp "$profiles/$id.notify.mobileprovision" "$ext/embedded.mobileprovision"
 
+# PRM's widget and share extensions (scripts/apple-extensions.sh): the app group only, where they
+# read the page's snapshot and leave check-ins and chat exports for it.
+extras=()
+for pair in "UwUMailWidgets:widgets" "UwUMailShare:share"; do
+  name="${pair%%:*}"
+  suffix="${pair#*:}"
+  appex="$app/PlugIns/$name.appex"
+  test -d "$appex" || { echo "::error::$name.appex is missing"; exit 1; }
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build" "$appex/Info.plist"
+  sed -e "s/\.notify</.$suffix</" "$work/ext.plist" >"$work/$suffix.plist"
+  plutil -lint "$work/$suffix.plist" >/dev/null
+  cp "$profiles/$id.$suffix.mobileprovision" "$appex/embedded.mobileprovision"
+  extras+=("$suffix:$appex")
+done
+
 cp "$profiles/$id.mobileprovision" "$app/embedded.mobileprovision"
 
 # Inside out: whatever code the app carries besides its own program, then the app, whose
@@ -83,6 +99,7 @@ sign() { codesign --force --timestamp=none --generate-entitlement-der --sign "$i
 find "$app" \( -name '*.framework' -o -name '*.dylib' \) -print0 |
   while IFS= read -r -d '' nested; do sign "$nested"; done
 sign --entitlements "$work/ext.plist" "$ext"
+for extra in "${extras[@]}"; do sign --entitlements "$work/${extra%%:*}.plist" "${extra#*:}"; done
 sign --entitlements "$work/app.plist" "$app"
 
 codesign --verify --deep --strict --verbose=2 "$app"

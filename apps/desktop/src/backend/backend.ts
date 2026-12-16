@@ -420,6 +420,16 @@ export interface Backend {
   /** The calendars an account's activities and reminders go to (with `prmCalendars`). */
   prmSettings(accountId: string): Promise<PrmSettings>;
   setPrmSettings(accountId: string, settings: PrmSettings): Promise<void>;
+  /**
+   * PRM 2's methods (`PrmChannel/*`, `PrmHandle/*`, `PrmMessage/*`, `PrmSignal/*`,
+   * `PrmPhotoSource/*`, `PrmPhotoPerson/*`, `PrmSuggestion/*`, `Prm/*`) in an
+   * account with `prmChannels`; call ids are the positions. See prmChannels.ts.
+   */
+  prmCall(accountId: string, calls: NewsInvocation[]): Promise<[string, Record<string, unknown>][]>;
+  /** A chat export (base64) for `Prm/importChat`; returns the blob id. */
+  prmUpload(accountId: string, base64: string, mimeType: string): Promise<string>;
+  /** What turns a card or entry id of the server into the app's (prepended) for an account. */
+  prmContactPrefix(accountId: string): string;
 
   /**
    * Per mailbox on a UwUMail server, whether it makes masked addresses and keeps a profile

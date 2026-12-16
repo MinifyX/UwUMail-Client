@@ -159,6 +159,34 @@ pub fn take_launch_action() -> Option<serde_json::Value> {
     uwumail_android::launch::take().and_then(|action| serde_json::to_value(action).ok())
 }
 
+/// Kotlin keeps it (Prm.kt): the meeting notifications are alarms there, and the
+/// "Chat importieren" share target is switched on or off with it.
+pub fn prm_native_sync(_app: &AppHandle, snapshot: Option<serde_json::Value>) -> Result<(), Error> {
+    call("prmSync", json!({ "snapshot": snapshot }))?;
+    Ok(())
+}
+
+/// What the notification actions wrote while no page was running (Prm.kt).
+pub fn prm_native_take() -> Result<Vec<serde_json::Value>, Error> {
+    Ok(uwumail_android::call_json("prmTake", &json!({}))?.unwrap_or_default())
+}
+
+/// Kotlin waits for the person's answer, so off the async threads.
+pub async fn prm_call_log_allowed(request: bool) -> Result<Option<bool>, Error> {
+    let answer = tauri::async_runtime::spawn_blocking(move || call("prmCallLogAllowed", json!({ "request": request })))
+        .await
+        .map_err(|e| Error::internal(format!("The question failed: {e}")))??;
+    Ok(match answer.as_deref() {
+        Some("true") => Some(true),
+        Some("false") => Some(false),
+        _ => None,
+    })
+}
+
+pub fn prm_call_log(since: i64) -> Result<Vec<serde_json::Value>, Error> {
+    Ok(uwumail_android::call_json("prmCallLog", &json!({ "since": since }))?.unwrap_or_default())
+}
+
 /// Kotlin builds the notifications, also while no window is open, so it keeps the choice; its
 /// texts come from the app's own resources. Muted accounts and quiet hours go along, so mail the
 /// background watch finds keeps quiet too. The texts of sign-in code notifications stay with the

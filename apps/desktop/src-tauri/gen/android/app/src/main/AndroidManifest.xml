@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Staying awake for the sync a UnifiedPush message asks for. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- PRM: calls with known numbers count as contact. Asked for only when switched on in the
+         contacts' settings; not in the Google Play build (src/play/AndroidManifest.xml). -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
 
     <application
         android:name=".UwuApplication"
@@ -64,6 +67,22 @@
             </intent-filter>
         </activity>
 
+        <!-- "Chat importieren": a chat export for PRM's channels instead of a mail. Off until PRM
+             with chat import is on (Prm.kt sync). -->
+        <activity-alias
+            android:name=".ImportChat"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/share_import_chat"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/zip" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".RelaunchActivity"
             android:excludeFromRecents="true"
@@ -100,6 +119,14 @@
 
         <receiver
             android:name=".NotificationActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".PrmMeetingReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".PrmActionReceiver"
             android:exported="false" />
 
         <receiver

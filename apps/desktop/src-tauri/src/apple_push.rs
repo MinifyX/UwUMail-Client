@@ -169,7 +169,7 @@ fn resync() {
 }
 
 /// The app group's folder, shared with the extension.
-fn shared_dir() -> Option<PathBuf> {
+pub(crate) fn shared_dir() -> Option<PathBuf> {
     // SAFETY: plain Foundation calls; every object is checked for nil.
     unsafe {
         let class = AnyClass::get(c"NSFileManager")?;

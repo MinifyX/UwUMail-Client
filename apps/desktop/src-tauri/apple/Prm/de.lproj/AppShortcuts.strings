@@ -1,0 +1,3 @@
+"Just talked in ${applicationName}" = "Gerade gesprochen in ${applicationName}";
+"I just talked with ${contact} in ${applicationName}" = "Ich habe gerade mit ${contact} gesprochen in ${applicationName}";
+"Record contact in ${applicationName}" = "Kontakt festhalten in ${applicationName}";

@@ -346,6 +346,24 @@ pub fn take_launch_action() -> Option<serde_json::Value> {
     crate::ios_notifications::take()
 }
 
+/// The widget, the shortcuts and "Wie war …?" (ios_prm.rs).
+pub fn prm_native_sync(app: &AppHandle, snapshot: Option<serde_json::Value>) -> Result<(), Error> {
+    crate::ios_prm::sync(app, snapshot)
+}
+
+pub fn prm_native_take() -> Result<Vec<serde_json::Value>, Error> {
+    crate::ios_prm::take()
+}
+
+/// iOS lets no app read the call log.
+pub async fn prm_call_log_allowed(_request: bool) -> Result<Option<bool>, Error> {
+    Ok(None)
+}
+
+pub fn prm_call_log(_since: i64) -> Result<Vec<serde_json::Value>, Error> {
+    Ok(Vec::new())
+}
+
 /// Notifications only go out while UwUMail itself runs, so iOS needs no copy
 /// of the language, the tone or the app lock.
 pub fn set_notification_prefs(prefs: notify::NotifyPrefs) -> Result<(), Error> {

@@ -62,8 +62,10 @@ define_class!(
         ) {
             // SAFETY: an extern static of UserNotifications, set for as long as the app runs.
             let tapped = &*response.actionIdentifier() == unsafe { UNNotificationDefaultActionIdentifier };
-            if tapped {
-                let info = response.notification().request().content().userInfo();
+            let info = response.notification().request().content().userInfo();
+            if let Some(meeting) = extra(&info, crate::ios_prm::MEETING) {
+                meeting_answer(response, &meeting, tapped);
+            } else if tapped {
                 if let (Some(thread_id), Some(message_id)) = (extra(&info, THREAD_ID), extra(&info, MESSAGE_ID)) {
                     deliver(serde_json::json!({ "kind": "open", "threadId": thread_id, "messageId": message_id }));
                 } else if let Some(account_id) = extra(&info, NEWS_ACCOUNT_ID) {
@@ -80,6 +82,32 @@ define_class!(
         }
     }
 );
+
+/// "Wie war …?": the answer is written down for the page (ios_prm.rs); "Sprachnotiz" and a tap
+/// open the capture sheet for the contact.
+fn meeting_answer(response: &UNNotificationResponse, meeting: &str, tapped: bool) {
+    let action = response.actionIdentifier().to_string();
+    if !tapped {
+        let note = (action == crate::ios_prm::NOTE).then(|| {
+            // SAFETY: a note action's response is a UNTextInputNotificationResponse, whose
+            // `userText` is an NSString; checked before the call.
+            let text: Option<Retained<NSString>> = unsafe {
+                let responds: bool = msg_send![response, respondsToSelector: objc2::sel!(userText)];
+                if responds { msg_send![response, userText] } else { None }
+            };
+            text.map(|text| text.to_string())
+        });
+        crate::ios_prm::answered(meeting, &action, note.flatten());
+    }
+    if tapped || action == crate::ios_prm::VOICE {
+        let contact = serde_json::from_str::<serde_json::Value>(meeting)
+            .ok()
+            .and_then(|m| m["contactId"].as_str().map(str::to_string));
+        if let Some(contact_id) = contact {
+            deliver(serde_json::json!({ "kind": "prmCapture", "contactId": contact_id }));
+        }
+    }
+}
 
 /// Becomes the notification center's delegate. Call it in `didFinishLaunching`, after the plugins.
 pub fn register(app: &AppHandle) {

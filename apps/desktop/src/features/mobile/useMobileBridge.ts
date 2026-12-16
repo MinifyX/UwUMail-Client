@@ -7,6 +7,7 @@ import { useAccounts } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
+import { openNativeCapture, openSharedImport } from "../contacts/prm2/usePrmNative";
 import { openNewsTarget } from "../news/useNews";
 import { revealWorkspaceOf } from "../workspaces/workspaces";
 
@@ -80,6 +81,16 @@ export function useMobileBridge() {
       if (action.kind === "approval") {
         ui.setFolderDrawerOpen(false);
         ui.openApprovals({ accountId: action.accountId, approvalId: action.approvalId });
+        return;
+      }
+      if (action.kind === "prmCapture") {
+        ui.closeSettings();
+        openNativeCapture(action.contactId);
+        return;
+      }
+      if (action.kind === "prmImport") {
+        ui.closeSettings();
+        openSharedImport(action.filename, action.data);
         return;
       }
       if (action.kind === "open") {

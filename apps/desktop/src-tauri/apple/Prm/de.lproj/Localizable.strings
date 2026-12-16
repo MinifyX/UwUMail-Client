@@ -1,0 +1,16 @@
+/* PRM 2: shortcuts and widget (PrmIntents.swift, Extensions/Widgets). */
+"Open UwUMail and switch on Contacts with PRM first." = "Öffne zuerst UwUMail und schalte bei den Kontakten PRM ein.";
+"Contact" = "Kontakt";
+"Channel" = "Kanal";
+"Record contact with …" = "Kontakt mit … festhalten";
+"Counts today as contact with this person, in UwUMail's Contacts." = "Zählt heute als Kontakt mit dieser Person, in den Kontakten von UwUMail.";
+"Record contact with %@ in %@" = "Kontakt mit %1$@ in %2$@ festhalten";
+"Just talked" = "Gerade gesprochen";
+"Records that you just talked with someone." = "Hält fest, dass du gerade mit jemandem gesprochen hast.";
+"With whom?" = "Mit wem?";
+"Recorded: %@" = "Festgehalten: %@";
+"Just talked with" = "Gerade gesprochen mit";
+"Contact ID" = "Kontakt-ID";
+"Record contact" = "Kontakt festhalten";
+"Tap who you just talked to." = "Tipp an, mit wem du gerade gesprochen hast.";
+"Open UwUMail to set this up." = "Öffne UwUMail, um das einzurichten.";

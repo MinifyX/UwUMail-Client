@@ -17,6 +17,7 @@ import { LinkSheet, LinkStatus } from "@/features/mail/LinkPreview";
 import { LinkWarning } from "@/features/mail/LinkWarning";
 import { AppLock, BehindLock } from "@/features/mobile/AppLock";
 import { useMobileBridge } from "@/features/mobile/useMobileBridge";
+import { usePrmNative } from "@/features/contacts/prm2/usePrmNative";
 import { UpdateHint } from "@/features/updates/UpdateHint";
 import { i18n, resolveLanguage } from "@/i18n";
 import { useUpdateSettings } from "@/lib/queries";
@@ -30,6 +31,7 @@ export function App() {
   useApplyTheme();
   useApplyNyuLevel();
   useMobileBridge();
+  usePrmNative();
   useUpdateSettings();
   useMacLifecycle();
   useReconnectWhenBack();

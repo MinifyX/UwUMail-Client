@@ -11,6 +11,8 @@
     <string name="action_read">Mark as read</string>
     <string name="action_archive">Archive</string>
     <string name="action_hide">Hide</string>
+    <string name="channel_prm">After meetings</string>
+    <string name="share_import_chat">Import chat</string>
     <string name="no_subject">(no subject)</string>
     <string name="hidden_mail_title">New mail</string>
     <string name="hidden_mail_text">Open UwUMail to read it</string>
