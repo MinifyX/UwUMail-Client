@@ -319,7 +319,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for attempt in $(seq 1 120); do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?head_sha=$GITHUB_SHA&event=push" \
               | jq -r --arg tag "$GITHUB_REF_NAME" \
                 '[.workflow_runs[] | select(.head_branch == $tag)] | sort_by(.created_at) | last // {} | "\(.id) \(.status) \(.conclusion)"')
             read -r id status conclusion <<< "$run"
