@@ -37,6 +37,8 @@ pub enum ErrorCode {
     /// The AI assistant would send personal data (a mail's content) to a provider or server the
     /// person hasn't agreed to yet. Nothing was sent; `assist.consent` names the destination.
     ConsentRequired,
+    /// UwUDocs has this already (UwUMail-Server's `alreadyFiled`); sending it again is a choice.
+    AlreadyFiled,
 }
 
 /// Error type crossing the boundary to the UI. The message is shown to users,

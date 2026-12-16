@@ -1528,7 +1528,72 @@
     "failed": "UwUDocs ließ sich nicht einstellen: {{reason}}",
     "file": "In UwUDocs ablegen",
     "sent": "In UwUDocs abgelegt",
-    "sendFailed": "Ablegen in UwUDocs hat nicht geklappt: {{reason}}"
+    "sendFailed": "Ablegen in UwUDocs hat nicht geklappt: {{reason}}",
+    "alreadyFiled": "Das liegt schon in UwUDocs.",
+    "fileAgain": "Trotzdem erneut ablegen",
+    "noMail": "Die Mail zu diesem Beleg ist nicht auf diesem Gerät.",
+    "batchFiled_one": "{{count}} Datei in UwUDocs abgelegt",
+    "batchFiled_other": "{{count}} Dateien in UwUDocs abgelegt",
+    "batchFailed_one": "{{count}} Datei ließ sich nicht ablegen ({{filed}} abgelegt): {{reason}}",
+    "batchFailed_other": "{{count}} Dateien ließen sich nicht ablegen ({{filed}} abgelegt): {{reason}}",
+    "docs": {
+      "failed": "UwUDocs: {{reason}}",
+      "loggedOut": "Hier nicht angemeldet",
+      "expired": "Sitzung abgelaufen, bitte neu anmelden",
+      "unreachable": "UwUDocs ist gerade nicht erreichbar.",
+      "count_one": "Angemeldet · {{count}} Dokument",
+      "count_other": "Angemeldet · {{count}} Dokumente",
+      "login": "Bei UwUDocs anmelden",
+      "loginAgain": "Neu bei UwUDocs anmelden",
+      "loginToSee": "Bei UwUDocs anmelden",
+      "loginTitle": "Bei UwUDocs anmelden",
+      "loginHint": "Mit deinem Konto bei {{url}}. Das Passwort wird nicht gespeichert, nur die Sitzung im Schlüsselbund dieses Geräts. Dein Mailserver sieht weder Passwort noch Dokumente.",
+      "name": "Name",
+      "password": "Passwort",
+      "logout": "Abmelden",
+      "logoutDone": "Bei UwUDocs abgemeldet",
+      "deleted": "In UwUDocs gelöscht",
+      "sender": "Absender",
+      "total": "Betrag",
+      "number": "Nummer",
+      "area": "Bereich",
+      "areas": "Bereiche",
+      "areaAuto": "Automatisch",
+      "areaAutoNow": "Automatisch ({{areas}})",
+      "areaNone": "Kein Bereich",
+      "status": "Stand",
+      "pending": "Wird noch gelesen",
+      "unreadable": "Nicht lesbar",
+      "noPreview": "Für diese Datei gibt es keine Vorschau. Lade sie herunter oder öffne sie in UwUDocs.",
+      "download": "Herunterladen",
+      "open": "In UwUDocs öffnen",
+      "delete": "Löschen",
+      "deleteTitle": "In UwUDocs löschen?",
+      "deleteBody": "„{{title}}“ wird in UwUDocs gelöscht. Das lässt sich nicht rückgängig machen.",
+      "selectAll": "Alle auswählen",
+      "selected_one": "{{count}} ausgewählt",
+      "selected_other": "{{count}} ausgewählt",
+      "select": "{{name}} auswählen",
+      "sides": "Ansicht",
+      "sideMail": "Beleg",
+      "sideDoc": "In UwUDocs",
+      "filed": "In UwUDocs abgelegt",
+      "inArea": "Bereich {{area}}",
+      "showDoc": "Dokument ansehen",
+      "loginShort": "Anmelden"
+    },
+    "kinds": {
+      "invoice": "Rechnung",
+      "receipt": "Beleg",
+      "payslip": "Lohnabrechnung",
+      "medical": "Arztbericht",
+      "tax": "Steuer",
+      "insurance": "Versicherung",
+      "contract": "Vertrag",
+      "certificate": "Bescheinigung",
+      "letter": "Brief",
+      "bank": "Kontoauszug"
+    }
   },
   "cloudSignIn": {
     "hint": "Melde dich erneut an, um Kalender und Kontakte zu sehen. E-Mails funktionieren so oder so weiter.",
@@ -3725,9 +3790,10 @@
     "desk": {
       "view": "Ansicht",
       "views": {
-        "all": "Alle Belege",
+        "all": "Alle Dokumente",
         "business": "Geschäftlich",
-        "noPdf": "Ohne PDF"
+        "noPdf": "Ohne PDF",
+        "notFiled": "Nicht in UwUDocs"
       },
       "kind": "Art",
       "kinds": {
@@ -3752,7 +3818,9 @@
       "source": "Quelle",
       "noPdf": "Zu diesem Beleg gibt es kein PDF.",
       "savePdf": "PDF sichern",
-      "linked": "Verknüpft"
+      "linked": "Verknüpft",
+      "title": "Dokumente",
+      "subtitle": "Belege aus der Mail und alles aus UwUDocs an einem Ort"
     }
   },
   "spam": {

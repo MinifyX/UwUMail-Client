@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorCode, Result};
 use crate::jmap::{Client, MethodError};
 
 /// The server may take up to 120 seconds to hand a file to UwUDocs.
@@ -23,6 +23,8 @@ pub struct UwuDocsStatus {
     pub last_error: Option<String>,
     /// When it last filed something (RFC 3339, as the server writes it).
     pub last_sent_at: Option<String>,
+    /// UwUDocs' transport key (hex), to pin when this app talks to UwUDocs itself.
+    pub server_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -51,7 +53,8 @@ fn require(client: &Client) -> Result<()> {
 /// The server's own words (German), bounded; never a sign-in problem, whatever its `type`.
 fn refusal(error: MethodError) -> Error {
     let text: String = error.description.chars().filter(|c| !c.is_control()).take(300).collect();
-    Error::invalid(if text.is_empty() { format!("UwUDocs: {}", error.kind) } else { text })
+    let text = if text.is_empty() { format!("UwUDocs: {}", error.kind) } else { text };
+    if error.kind == "alreadyFiled" { Error::new(ErrorCode::AlreadyFiled, text) } else { Error::invalid(text) }
 }
 
 fn text(raw: &Value, key: &str, max: usize) -> Option<String> {
@@ -68,6 +71,8 @@ fn status_from(raw: &Value) -> UwuDocsStatus {
         auto_receipts: raw.get("autoReceipts").and_then(Value::as_bool) == Some(true),
         last_error: text(raw, "lastError", 1000),
         last_sent_at: text(raw, "lastSentAt", 64),
+        server_key: text(raw, "serverKey", 64)
+            .filter(|key| key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())),
     }
 }
 
@@ -100,15 +105,32 @@ pub async fn set(client: &Client, patch: &UwuDocsPatch) -> Result<UwuDocsStatus>
 }
 
 /// Files a mail (`email_id` as the server knows it) as `.eml`, or one attachment of it by `blob_id`.
-pub async fn send(client: &Client, email_id: &str, blob_id: Option<&str>) -> Result<()> {
+/// What went there already is refused (`ErrorCode::AlreadyFiled`) unless `again`.
+pub async fn send(client: &Client, email_id: &str, blob_id: Option<&str>, again: bool) -> Result<()> {
     require(client)?;
     let mut arguments = json!({ "accountId": client.account_id(), "emailId": email_id });
     if let Some(blob_id) = blob_id {
         arguments["blobId"] = json!(blob_id);
     }
+    if again {
+        arguments["again"] = json!(true);
+    }
     let responses = client.call_within(vec![("UwUDocs/send", arguments)], SEND_WAIT).await?;
     responses.get(0, "UwUDocs/send").map_err(refusal)?;
     Ok(())
+}
+
+/// What of the account's mail went to UwUDocs, as `(emailId, blobId)` the server's ids; `blobId`
+/// is `None` for a whole mail.
+pub async fn filed(client: &Client) -> Result<Vec<(String, Option<String>)>> {
+    require(client)?;
+    let responses = client.call(vec![("UwUDocs/filed", json!({ "accountId": client.account_id() }))]).await?;
+    Ok(filed_from(responses.get(0, "UwUDocs/filed").map_err(refusal)?))
+}
+
+fn filed_from(raw: &Value) -> Vec<(String, Option<String>)> {
+    let list = raw.get("list").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    list.iter().filter_map(|entry| Some((text(entry, "emailId", 255)?, text(entry, "blobId", 255)))).collect()
 }
 
 #[cfg(test)]
@@ -125,6 +147,10 @@ mod tests {
         assert_eq!(status.url.as_deref(), Some("https://docs.example.com"));
         assert_eq!(status.last_error.as_deref(), Some("Zeitüberschreitung"));
         assert_eq!(status.last_sent_at.as_deref(), Some("2026-12-15T08:00:00Z"));
+        assert_eq!(status.server_key, None);
+        let key = "ab".repeat(32);
+        assert_eq!(status_from(&json!({ "serverKey": key })).server_key, Some(key));
+        assert_eq!(status_from(&json!({ "serverKey": "zz".repeat(32) })).server_key, None);
         assert_eq!(status_from(&json!({ "url": "" })), UwuDocsStatus::default());
     }
 
@@ -137,5 +163,19 @@ mod tests {
             refusal(MethodError { kind: "serverFail".into(), description: String::new() }).message,
             "UwUDocs: serverFail"
         );
+        let filed =
+            refusal(MethodError { kind: "alreadyFiled".into(), description: "Das liegt schon in UwUDocs.".into() });
+        assert_eq!(filed.code, ErrorCode::AlreadyFiled);
+    }
+
+    #[test]
+    fn reads_what_was_filed() {
+        let list = filed_from(&json!({ "list": [
+            { "emailId": "e1", "blobId": null, "filedAt": "2026-12-15T08:00:00Z" },
+            { "emailId": "e2", "blobId": "pab_2" },
+            { "blobId": "pab_3" },
+        ] }));
+        assert_eq!(list, [("e1".to_string(), None), ("e2".to_string(), Some("pab_2".to_string()))]);
+        assert!(filed_from(&json!({})).is_empty());
     }
 }

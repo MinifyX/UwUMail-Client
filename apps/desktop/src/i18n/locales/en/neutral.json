@@ -1528,7 +1528,72 @@
     "failed": "UwUDocs couldn't be set up: {{reason}}",
     "file": "File in UwUDocs",
     "sent": "Filed in UwUDocs",
-    "sendFailed": "Filing in UwUDocs didn't work: {{reason}}"
+    "sendFailed": "Filing in UwUDocs didn't work: {{reason}}",
+    "alreadyFiled": "This is in UwUDocs already.",
+    "fileAgain": "File it again anyway",
+    "noMail": "The mail of this receipt isn't on this device.",
+    "batchFiled_one": "Filed {{count}} file in UwUDocs",
+    "batchFiled_other": "Filed {{count}} files in UwUDocs",
+    "batchFailed_one": "{{count}} file couldn't be filed ({{filed}} filed): {{reason}}",
+    "batchFailed_other": "{{count}} files couldn't be filed ({{filed}} filed): {{reason}}",
+    "docs": {
+      "failed": "UwUDocs: {{reason}}",
+      "loggedOut": "Not logged in here",
+      "expired": "Session ended, please log in again",
+      "unreachable": "UwUDocs can't be reached right now.",
+      "count_one": "Logged in · {{count}} document",
+      "count_other": "Logged in · {{count}} documents",
+      "login": "Log in to UwUDocs",
+      "loginAgain": "Log in to UwUDocs again",
+      "loginToSee": "Log in to UwUDocs",
+      "loginTitle": "Log in to UwUDocs",
+      "loginHint": "With your account at {{url}}. The password isn't stored, only the session, in this device's keychain. Your mail server sees neither the password nor the documents.",
+      "name": "Name",
+      "password": "Password",
+      "logout": "Log out",
+      "logoutDone": "Logged out of UwUDocs",
+      "deleted": "Deleted in UwUDocs",
+      "sender": "Sender",
+      "total": "Amount",
+      "number": "Number",
+      "area": "Area",
+      "areas": "Areas",
+      "areaAuto": "Automatic",
+      "areaAutoNow": "Automatic ({{areas}})",
+      "areaNone": "No area",
+      "status": "State",
+      "pending": "Still being read",
+      "unreadable": "Unreadable",
+      "noPreview": "There's no preview for this file. Download it or open it in UwUDocs.",
+      "download": "Download",
+      "open": "Open in UwUDocs",
+      "delete": "Delete",
+      "deleteTitle": "Delete in UwUDocs?",
+      "deleteBody": "“{{title}}” will be deleted in UwUDocs. This can't be undone.",
+      "selectAll": "Select all",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "select": "Select {{name}}",
+      "sides": "View",
+      "sideMail": "Receipt",
+      "sideDoc": "In UwUDocs",
+      "filed": "Filed in UwUDocs",
+      "inArea": "Area {{area}}",
+      "showDoc": "Show document",
+      "loginShort": "Log in"
+    },
+    "kinds": {
+      "invoice": "Invoice",
+      "receipt": "Receipt",
+      "payslip": "Payslip",
+      "medical": "Medical report",
+      "tax": "Tax",
+      "insurance": "Insurance",
+      "contract": "Contract",
+      "certificate": "Certificate",
+      "letter": "Letter",
+      "bank": "Bank statement"
+    }
   },
   "cloudSignIn": {
     "hint": "Sign in again to see calendar and contacts. Mail keeps working either way.",
@@ -3725,9 +3790,10 @@
     "desk": {
       "view": "View",
       "views": {
-        "all": "All receipts",
+        "all": "All documents",
         "business": "Business",
-        "noPdf": "Without PDF"
+        "noPdf": "Without PDF",
+        "notFiled": "Not in UwUDocs"
       },
       "kind": "Type",
       "kinds": {
@@ -3752,7 +3818,9 @@
       "source": "Source",
       "noPdf": "This receipt has no PDF.",
       "savePdf": "Save PDF",
-      "linked": "Related"
+      "linked": "Related",
+      "title": "Documents",
+      "subtitle": "Receipts from your mail and everything in UwUDocs in one place"
     }
   },
   "spam": {
