@@ -722,6 +722,23 @@ impl Store {
         Ok(conn.execute("DELETE FROM assist_labels WHERE id = ?1", [id])? > 0)
     }
 
+    /// What a stored mail's own provider vouched for, for its sender's company logo: its From
+    /// address when the provider vouched for it, and its brand address (see
+    /// [`crate::pictures::vouched_for`]). Nothing for a mail not stored here.
+    pub fn picture_vouching(&self, message_id: &str) -> Result<(Option<String>, Option<String>)> {
+        let found: Option<(String, bool, Option<String>)> = self
+            .conn()
+            .query_row(
+                "SELECT from_json, from_trusted, brand_address FROM messages WHERE id = ?1",
+                [message_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()?;
+        let Some((from, trusted, brand)) = found else { return Ok((None, None)) };
+        let from = serde_json::from_str::<crate::model::Address>(&from).ok().filter(|_| trusted).map(|from| from.email);
+        Ok((from, brand))
+    }
+
     /// What labels without a model read of a stored mail besides its text.
     pub fn label_headers(&self, message_id: &str) -> Result<LabelHeaders> {
         let found: Option<(Option<String>, bool, bool)> = self
