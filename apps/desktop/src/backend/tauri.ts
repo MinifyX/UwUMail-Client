@@ -111,6 +111,8 @@ import type {
   Person,
   ProfilePicture,
   ProfilePicturePatch,
+  UwuDocsDocument,
+  UwuDocsLibrary,
   UwuDocsPatch,
   UwuDocsStatus,
   ServerAccountFeatures,
@@ -901,8 +903,45 @@ export class TauriBackend implements Backend {
     return call<UwuDocsStatus>("set_uwudocs", { accountId, patch });
   }
 
-  sendToUwudocs(messageId: string, attachmentId?: string) {
-    return call<void>("send_to_uwudocs", { messageId, attachmentId: attachmentId ?? null });
+  sendToUwudocs(messageId: string, attachmentId?: string, options: { blobId?: string; again?: boolean } = {}) {
+    return call<void>("send_to_uwudocs", {
+      messageId,
+      attachmentId: attachmentId ?? null,
+      blobId: options.blobId ?? null,
+      again: options.again ?? false,
+    });
+  }
+
+  uwudocsLibraries() {
+    return call<UwuDocsLibrary[]>("uwudocs_libraries");
+  }
+
+  uwudocsLogin(accountId: string, name: string, password: string) {
+    return call<void>("uwudocs_login", { accountId, name, password });
+  }
+
+  uwudocsLogout(accountId: string) {
+    return call<void>("uwudocs_logout", { accountId });
+  }
+
+  async uwudocsDocument(accountId: string, document: UwuDocsDocument): Promise<AttachmentContent> {
+    const file = await call<{ path: string; filename: string; mimeType: string; size: number; dangerous: boolean }>(
+      "uwudocs_document_file",
+      { accountId, id: document.id, name: document.filename },
+    );
+    return { ...file, url: convertFileSrc(file.path) };
+  }
+
+  saveUwudocsDocument(accountId: string, document: UwuDocsDocument) {
+    return call<boolean>("save_uwudocs_document", { accountId, id: document.id, name: document.filename });
+  }
+
+  deleteUwudocsDocument(accountId: string, id: string) {
+    return call<void>("delete_uwudocs_document", { accountId, id });
+  }
+
+  setUwudocsArea(accountId: string, id: string, areas: string[] | null) {
+    return call<void>("set_uwudocs_area", { accountId, id, areas });
   }
 
   searchBackups(accountId: string, filter: BackupFilter) {

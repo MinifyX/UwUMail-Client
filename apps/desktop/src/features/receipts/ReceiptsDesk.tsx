@@ -7,6 +7,7 @@ import {
   Hint,
   Icon,
   ICONS,
+  Segmented,
   Select,
   Spinner,
   Tag,
@@ -15,23 +16,50 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useDeferredValue, useId, useState, type ReactNode } from "react";
-import type { Receipt, ReceiptDocument, ReceiptKind } from "@/backend/types";
+import type { Receipt, ReceiptDocument, ReceiptKind, UwuDocsDocument, UwuDocsLibrary } from "@/backend/types";
 import { backend } from "@/backend/backend";
 import { NyuScene } from "@/components/nyu/scenes";
 import { Avatar } from "@/components/ui/Avatar";
 import { useT } from "@/i18n";
-import { groupByMonth, invoiceOf, spanOf } from "@/lib/receipts";
+import { invoiceOf, spanOf } from "@/lib/receipts";
 import { useUi } from "@/state/ui";
 import { AttachmentPreview } from "../attachments/previews";
 import { showShipment } from "../shipments/useShipments";
 import { ExportReceipts, MonthOptions, yearsBack } from "./ExportReceipts";
 import { LoadFailed, RowMenu, Trash } from "./ReceiptsView";
+import {
+  docDate,
+  docTitle,
+  fileReceipt,
+  fileReceipts,
+  partOfReceipt,
+  useUwudocsActions,
+  useUwudocsLibraries,
+} from "../uwudocs/useUwudocs";
 import { saveDocument, useReceiptAccount, useReceiptActions, useReceiptLabels, useReceipts } from "./useReceipts";
+import { DocDetail, kindName, UwudocsLogin } from "./UwudocsParts";
 
 const keyOf = (receipt: Receipt) => `${receipt.accountId}:${receipt.id}`;
 
-type View = "all" | "business" | "noPdf";
+type View = "all" | "business" | "noPdf" | "notFiled";
 const KINDS: ReceiptKind[] = ["payment", "invoice", "refund"];
+
+/** A UwUDocs document with the mailbox it came through. */
+interface Doc {
+  library: UwuDocsLibrary;
+  document: UwuDocsDocument;
+}
+
+/** One line of the list: a receipt (with its UwUDocs document when it was filed), or a document alone. */
+interface Row {
+  key: string;
+  /** `YYYY-MM-DD`. */
+  date: string;
+  receipt?: Receipt;
+  doc?: Doc;
+  /** The server filed (part of) the receipt in UwUDocs. */
+  filed: boolean;
+}
 
 function openMail(emailId: string) {
   const ui = useUi.getState();
@@ -56,9 +84,55 @@ function sumOf(receipts: Receipt[], locale: string) {
   };
 }
 
+/** Receipts and UwUDocs documents as one list: a document filed from a receipt's mail joins its row. */
+export function rowsOf(receipts: Receipt[], libraries: UwuDocsLibrary[]): Row[] {
+  const joined = new Map<string, Doc>();
+  const alone: Row[] = [];
+  for (const library of libraries) {
+    for (const document of library.documents) {
+      const source = document.source;
+      const receipt =
+        source &&
+        receipts.find((r) => r.accountId === library.accountId && !joined.has(keyOf(r)) && partOfReceipt(r, source));
+      if (receipt) joined.set(keyOf(receipt), { library, document });
+      else
+        alone.push({
+          key: `doc:${library.accountId}:${document.id}`,
+          date: docDate(document),
+          doc: { library, document },
+          filed: true,
+        });
+    }
+  }
+  const rows = receipts.map((receipt) => {
+    const library = libraries.find((l) => l.accountId === receipt.accountId);
+    const doc = joined.get(keyOf(receipt));
+    const filed = doc !== undefined || (library?.filed.some((part) => partOfReceipt(receipt, part)) ?? false);
+    return { key: keyOf(receipt), date: receipt.date, receipt, doc, filed };
+  });
+  return [...rows, ...alone];
+}
+
+/** By month, newest first. */
+function groupRows(rows: Row[]): { month: string; rows: Row[] }[] {
+  const months = new Map<string, Row[]>();
+  for (const row of [...rows].sort((a, b) => b.date.localeCompare(a.date))) {
+    const month = row.date.slice(0, 7);
+    months.set(month, [...(months.get(month) ?? []), row]);
+  }
+  return [...months].map(([month, items]) => ({ month, rows: items }));
+}
+
+const docMatches = (document: UwuDocsDocument, query: string) =>
+  [docTitle(document), document.filename, document.fields?.sender ?? "", document.fields?.invoice_number ?? ""]
+    .join(" ")
+    .toLowerCase()
+    .includes(query.toLowerCase());
+
 /**
- * Desktop receipts in three columns: filters, the list by month, the chosen receipt with its PDF.
- * Sum tiles on top. Built so documents from UwUDocs can join the list later (UwUDocs slot below).
+ * Desktop "Dokumente" in three columns: filters, the list by month, the chosen receipt or UwUDocs
+ * document with its file. Sum tiles (receipts only) on top. UwUDocs documents join once this device
+ * is logged in there; a receipt filed in UwUDocs is one row with both.
  */
 export function ReceiptsDesk() {
   const { t, i18n } = useT();
@@ -69,33 +143,73 @@ export function ReceiptsDesk() {
   const [month, setMonth] = useState(0);
   const [view, setView] = useState<View>("all");
   const [kind, setKind] = useState<ReceiptKind | null>(null);
+  const [area, setArea] = useState<string | null>(null);
   const [trash, setTrash] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [text, setText] = useState("");
   const [chosenId, setChosenId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [filing, setFiling] = useState(false);
+  const [loginFor, setLoginFor] = useState<UwuDocsLibrary | null>(null);
   const query = useDeferredValue(text.trim());
   const { data, isLoading, isError, refetch } = useReceipts({ ...spanOf(year), ...(query && { text: query }) });
+  const { data: libraries = [] } = useUwudocsLibraries();
+  const docsActions = useUwudocsActions();
 
   const yearReceipts = data?.receipts ?? [];
-  const inMonth = (r: Receipt, m: number) => Number(r.date.slice(5, 7)) === m;
-  const period = month ? yearReceipts.filter((r) => inMonth(r, month)) : yearReceipts;
-  const matchesView = (r: Receipt) =>
-    view === "business" ? r.business : view === "noPdf" ? invoiceOf(r) === null : true;
-  const shown = period.filter((r) => matchesView(r) && (kind === null || r.kind === kind));
-  const months = groupByMonth(shown);
-  const chosen = shown.find((r) => keyOf(r) === chosenId) ?? months[0]?.receipts[0];
-  const filtered = month !== 0 || view !== "all" || kind !== null || query !== "";
+  const inYear = (date: string) => Number(date.slice(0, 4)) === year;
+  const all = rowsOf(
+    yearReceipts,
+    libraries.map((l) => ({
+      ...l,
+      documents: l.documents.filter((d) => inYear(docDate(d)) && (!query || docMatches(d, query))),
+    })),
+  );
+  const inMonth = (row: Row, m: number) => Number(row.date.slice(5, 7)) === m;
+  const period = month ? all.filter((r) => inMonth(r, month)) : all;
+  const periodReceipts = period.flatMap((r) => (r.receipt ? [r.receipt] : []));
+  const matchesView = (row: Row, value: View) =>
+    value === "all"
+      ? true
+      : !row.receipt
+        ? false
+        : value === "business"
+          ? row.receipt.business
+          : value === "noPdf"
+            ? invoiceOf(row.receipt) === null
+            : !row.filed;
+  const areas = libraries.flatMap((l) =>
+    l.areas.map((a) => ({ ...a, key: `${l.accountId}:${a.id}`, accountId: l.accountId })),
+  );
+  const inArea = (row: Row) =>
+    area === null ||
+    (row.doc !== undefined && row.doc.document.areas.some((a) => `${row.doc!.library.accountId}:${a}` === area));
+  const shown = period.filter((r) => matchesView(r, view) && (kind === null || r.receipt?.kind === kind) && inArea(r));
+  const months = groupRows(shown);
+  const chosen = shown.find((r) => r.key === chosenId) ?? months[0]?.rows[0];
+  const filtered = month !== 0 || view !== "all" || kind !== null || area !== null || query !== "";
+  const selecting = view === "notFiled";
+  const selectable = shown.filter((r) => r.receipt && !r.filed);
+  const chosenRows = selectable.filter((r) => selected.has(r.key));
+  const fileSelected = async () => {
+    setFiling(true);
+    await fileReceipts(chosenRows.map((r) => r.receipt!));
+    setSelected(new Set());
+    setFiling(false);
+    await docsActions.refresh();
+  };
 
   return (
     <div className="flex min-h-0 flex-1 py-2 pr-3 pb-3">
       <section
-        aria-label={t("nav.section.receipts")}
+        aria-label={t("receipts.desk.title")}
         className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-hairline bg-surface"
       >
         <header className="flex flex-wrap items-center gap-3 border-b border-hairline px-5 pt-4 pb-4">
-          <h1 className="min-w-0 flex-1 basis-40 text-large leading-tight font-extrabold tracking-[-0.02em]">
-            {t("nav.section.receipts")}
-          </h1>
+          <div className="min-w-0 flex-1 basis-40">
+            <h1 className="text-large leading-tight font-extrabold tracking-[-0.02em]">{t("receipts.desk.title")}</h1>
+            {libraries.length > 0 && <p className="truncate text-caption text-muted">{t("receipts.desk.subtitle")}</p>}
+          </div>
           <TextInput
             type="search"
             value={text}
@@ -119,15 +233,23 @@ export function ReceiptsDesk() {
             className="flex w-56 shrink-0 flex-col gap-5 overflow-y-auto border-r border-hairline px-3 py-4"
           >
             <FilterGroup title={t("receipts.desk.view")}>
-              {(["all", "business", "noPdf"] as const).map((value) => (
+              {(libraries.length > 0
+                ? (["all", "business", "noPdf", "notFiled"] as const)
+                : (["all", "business", "noPdf"] as const)
+              ).map((value) => (
                 <FilterItem
                   key={value}
-                  icon={value === "all" ? ICONS.receipt : value === "business" ? ICONS.work : ICONS.file}
-                  label={t(`receipts.desk.views.${value}`)}
-                  count={
-                    period.filter((r) => (value === "all" ? true : value === "business" ? r.business : !invoiceOf(r)))
-                      .length
+                  icon={
+                    value === "all"
+                      ? ICONS.receipt
+                      : value === "business"
+                        ? ICONS.work
+                        : value === "notFiled"
+                          ? ICONS.document
+                          : ICONS.file
                   }
+                  label={t(`receipts.desk.views.${value}`)}
+                  count={period.filter((r) => matchesView(r, value)).length}
                   current={!trash && view === value}
                   onClick={() => {
                     setTrash(false);
@@ -142,7 +264,7 @@ export function ReceiptsDesk() {
                   key={value}
                   icon={ICONS.file}
                   label={t(`receipts.desk.kinds.${value}`)}
-                  count={period.filter((r) => r.kind === value).length}
+                  count={periodReceipts.filter((r) => r.kind === value).length}
                   current={!trash && kind === value}
                   onClick={() => {
                     setTrash(false);
@@ -151,6 +273,27 @@ export function ReceiptsDesk() {
                 />
               ))}
             </FilterGroup>
+            {areas.length > 0 && (
+              <FilterGroup title={t("uwudocs.docs.areas")}>
+                {areas.map((value) => (
+                  <FilterItem
+                    key={value.key}
+                    icon={ICONS.folder}
+                    label={value.name}
+                    count={
+                      period.filter(
+                        (r) => r.doc?.library.accountId === value.accountId && r.doc.document.areas.includes(value.id),
+                      ).length
+                    }
+                    current={!trash && area === value.key}
+                    onClick={() => {
+                      setTrash(false);
+                      setArea(area === value.key ? null : value.key);
+                    }}
+                  />
+                ))}
+              </FilterGroup>
+            )}
             <FilterGroup title={t("receipts.desk.span")}>
               <Field label={t("receipts.filter.year")}>
                 {(id) => (
@@ -172,7 +315,16 @@ export function ReceiptsDesk() {
                 )}
               </Field>
             </FilterGroup>
-            <div className="mt-auto">
+            <div className="mt-auto flex flex-col gap-3">
+              {libraries.map((library) => (
+                <LibraryStatus
+                  key={library.accountId}
+                  library={library}
+                  several={libraries.length > 1}
+                  onLogin={() => setLoginFor(library)}
+                  onLogout={() => void docsActions.logout(library.accountId)}
+                />
+              ))}
               <FilterItem
                 icon={ICONS.delete}
                 label={t("receipts.trash")}
@@ -194,6 +346,37 @@ export function ReceiptsDesk() {
                     {t("receipts.incomplete")}
                   </Hint>
                 )}
+                {selecting && selectable.length > 0 && (
+                  <div className="flex items-center gap-2 rounded-control border border-hairline px-2 py-1.5">
+                    <input
+                      type="checkbox"
+                      className="size-4 shrink-0"
+                      aria-label={t("uwudocs.docs.selectAll")}
+                      checked={chosenRows.length === selectable.length}
+                      ref={(box) => {
+                        if (box) box.indeterminate = chosenRows.length > 0 && chosenRows.length < selectable.length;
+                      }}
+                      onChange={(event) =>
+                        setSelected(new Set(event.target.checked ? selectable.map((r) => r.key) : []))
+                      }
+                    />
+                    <span className="min-w-0 flex-1 truncate text-meta text-muted">
+                      {chosenRows.length > 0
+                        ? t("uwudocs.docs.selected", { count: chosenRows.length })
+                        : t("uwudocs.docs.selectAll")}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon={ICONS.upload}
+                      busy={filing}
+                      disabled={chosenRows.length === 0}
+                      onClick={() => void fileSelected()}
+                    >
+                      {t("uwudocs.file")}
+                    </Button>
+                  </div>
+                )}
                 {isLoading ? (
                   <Spinner className="self-center" />
                 ) : isError ? (
@@ -209,13 +392,20 @@ export function ReceiptsDesk() {
                     />
                   )
                 ) : (
-                  months.map(({ month: key, receipts: items }) => (
+                  months.map(({ month: key, rows }) => (
                     <MonthGroup
                       key={key}
                       month={key}
-                      items={items}
+                      rows={rows}
                       chosen={chosen}
-                      onChoose={(r) => setChosenId(keyOf(r))}
+                      onChoose={(r) => setChosenId(r.key)}
+                      selected={selecting ? selected : null}
+                      onSelect={(r, on) => {
+                        const next = new Set(selected);
+                        if (on) next.add(r.key);
+                        else next.delete(r.key);
+                        setSelected(next);
+                      }}
                       locale={locale}
                     />
                   ))
@@ -223,11 +413,13 @@ export function ReceiptsDesk() {
               </div>
               <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
                 {chosen ? (
-                  <Detail
-                    key={chosen.id}
-                    receipt={chosen}
-                    related={shown}
+                  <ChosenDetail
+                    key={chosen.key}
+                    row={chosen}
+                    related={shown.flatMap((r) => (r.receipt ? [r.receipt] : []))}
                     onChoose={(r) => setChosenId(keyOf(r))}
+                    onLogin={setLoginFor}
+                    libraries={libraries}
                     locale={locale}
                   />
                 ) : (
@@ -239,6 +431,160 @@ export function ReceiptsDesk() {
         </div>
       </section>
       {exporting && <ExportReceipts onClose={() => setExporting(false)} />}
+      {loginFor && <UwudocsLogin library={loginFor} onClose={() => setLoginFor(null)} />}
+    </div>
+  );
+}
+
+/** Whether this device is logged in at the mailbox's UwUDocs, and the way in or out. */
+function LibraryStatus({
+  library,
+  several,
+  onLogin,
+  onLogout,
+}: {
+  library: UwuDocsLibrary;
+  several: boolean;
+  onLogin: () => void;
+  onLogout: () => void;
+}) {
+  const { t } = useT();
+  const host = library.url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  return (
+    <section
+      aria-label={t("uwudocs.title")}
+      className="flex flex-col gap-1.5 rounded-control border border-hairline px-2.5 py-2 text-meta"
+    >
+      <p className="flex items-center gap-2 font-semibold">
+        <Icon icon={ICONS.document} size="sm" className="shrink-0 text-muted" />
+        <span className="min-w-0 flex-1 truncate">{several ? host : t("uwudocs.title")}</span>
+      </p>
+      <p className={clsx("text-caption", library.state === "failed" ? "text-danger" : "text-muted")} role="status">
+        {library.state === "ok"
+          ? t("uwudocs.docs.count", { count: library.documents.length })
+          : library.state === "failed"
+            ? (library.error ?? t("uwudocs.docs.unreachable"))
+            : t(`uwudocs.docs.${library.state}`)}
+      </p>
+      {library.state === "ok" ? (
+        <Button size="sm" variant="ghost" icon={ICONS.signOut} className="self-start" onClick={onLogout}>
+          {t("uwudocs.docs.logout")}
+        </Button>
+      ) : library.state !== "failed" ? (
+        <Button size="sm" icon={ICONS.signIn} className="self-start" onClick={onLogin}>
+          {t("uwudocs.docs.loginShort")}
+        </Button>
+      ) : null}
+    </section>
+  );
+}
+
+/** The chosen row: a receipt (with a switch to its UwUDocs document), or a document alone. */
+function ChosenDetail({
+  row,
+  related,
+  onChoose,
+  onLogin,
+  libraries,
+  locale,
+}: {
+  row: Row;
+  related: Receipt[];
+  onChoose: (receipt: Receipt) => void;
+  onLogin: (library: UwuDocsLibrary) => void;
+  libraries: UwuDocsLibrary[];
+  locale: string;
+}) {
+  const { t } = useT();
+  const [side, setSide] = useState<"receipt" | "doc">("receipt");
+  const sides =
+    row.receipt && row.doc ? (
+      <Segmented
+        label={t("uwudocs.docs.sides")}
+        value={side}
+        onChange={setSide}
+        options={[
+          { value: "receipt", label: t("uwudocs.docs.sideMail") },
+          { value: "doc", label: t("uwudocs.docs.sideDoc") },
+        ]}
+        className="self-start"
+      />
+    ) : undefined;
+  if (row.doc && (!row.receipt || side === "doc"))
+    return <DocDetail library={row.doc.library} document={row.doc.document} locale={locale} aside={sides} />;
+  const receipt = row.receipt!;
+  return (
+    <Detail
+      receipt={receipt}
+      related={related}
+      onChoose={onChoose}
+      locale={locale}
+      aside={sides}
+      slot={
+        <UwudocsSlot
+          row={row}
+          library={libraries.find((l) => l.accountId === receipt.accountId)}
+          onLogin={onLogin}
+          onShowDoc={() => setSide("doc")}
+        />
+      }
+    />
+  );
+}
+
+/** Under a receipt: whether it is in UwUDocs, filing it, and the login to see the documents here. */
+function UwudocsSlot({
+  row,
+  library,
+  onLogin,
+  onShowDoc,
+}: {
+  row: Row;
+  library: UwuDocsLibrary | undefined;
+  onLogin: (library: UwuDocsLibrary) => void;
+  onShowDoc: () => void;
+}) {
+  const { t } = useT();
+  const { refresh } = useUwudocsActions();
+  const [busy, setBusy] = useState(false);
+  if (!library) return null;
+  const doc = row.doc?.document;
+  const areaNames = (doc?.areas ?? []).map((id) => library.areas.find((a) => a.id === id)?.name).filter(Boolean);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {row.filed ? (
+        <p className="flex items-center gap-1.5 text-meta font-semibold text-success-ink">
+          <Icon icon={ICONS.done} size="sm" />
+          {[
+            t("uwudocs.docs.filed"),
+            ...(areaNames.length ? [t("uwudocs.docs.inArea", { area: areaNames.join(", ") })] : []),
+          ].join(" · ")}
+        </p>
+      ) : (
+        <Button
+          size="sm"
+          icon={ICONS.upload}
+          busy={busy}
+          onClick={() => {
+            setBusy(true);
+            void fileReceipt(row.receipt!, () => void refresh()).finally(() => setBusy(false));
+          }}
+        >
+          {t("uwudocs.file")}
+        </Button>
+      )}
+      {doc ? (
+        <Button size="sm" variant="ghost" icon={ICONS.document} onClick={onShowDoc}>
+          {t("uwudocs.docs.showDoc")}
+        </Button>
+      ) : (
+        library.state !== "ok" &&
+        library.state !== "failed" && (
+          <Button size="sm" variant="ghost" icon={ICONS.signIn} onClick={() => onLogin(library)}>
+            {t(library.state === "expired" ? "uwudocs.docs.loginAgain" : "uwudocs.docs.loginToSee")}
+          </Button>
+        )
+      )}
     </div>
   );
 }
@@ -381,19 +727,28 @@ function FilterItem({
 
 function MonthGroup({
   month,
-  items,
+  rows,
   chosen,
   onChoose,
+  selected,
+  onSelect,
   locale,
 }: {
   month: string;
-  items: Receipt[];
-  chosen: Receipt | undefined;
-  onChoose: (receipt: Receipt) => void;
+  rows: Row[];
+  chosen: Row | undefined;
+  onChoose: (row: Row) => void;
+  /** While choosing receipts to file: the chosen ones. */
+  selected: ReadonlySet<string> | null;
+  onSelect: (row: Row, on: boolean) => void;
   locale: string;
 }) {
+  const { t } = useT();
   const id = useId();
-  const sum = sumOf(items, locale);
+  const sum = sumOf(
+    rows.flatMap((r) => (r.receipt ? [r.receipt] : [])),
+    locale,
+  );
   const [y, m] = month.split("-").map(Number);
   return (
     <section aria-labelledby={id} className="flex flex-col gap-1">
@@ -406,18 +761,87 @@ function MonthGroup({
         </span>
       </h2>
       <ul className="flex flex-col gap-0.5">
-        {items.map((receipt) => (
-          <li key={keyOf(receipt)}>
-            <ReceiptListRow
-              receipt={receipt}
-              current={chosen !== undefined && keyOf(chosen) === keyOf(receipt)}
-              onClick={() => onChoose(receipt)}
-              locale={locale}
-            />
+        {rows.map((row) => (
+          <li key={row.key} className="flex items-center gap-1">
+            {selected && row.receipt && !row.filed && (
+              <input
+                type="checkbox"
+                className="ml-1 size-4 shrink-0"
+                aria-label={t("uwudocs.docs.select", { name: row.receipt.payee || t("receipts.desk.unknownPayee") })}
+                checked={selected.has(row.key)}
+                onChange={(event) => onSelect(row, event.target.checked)}
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              {row.receipt ? (
+                <ReceiptListRow
+                  receipt={row.receipt}
+                  inDocs={row.filed}
+                  current={chosen?.key === row.key}
+                  onClick={() => onChoose(row)}
+                  locale={locale}
+                />
+              ) : (
+                <DocListRow
+                  doc={row.doc!}
+                  current={chosen?.key === row.key}
+                  onClick={() => onChoose(row)}
+                  locale={locale}
+                />
+              )}
+            </div>
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+function DocListRow({
+  doc,
+  current,
+  onClick,
+  locale,
+}: {
+  doc: Doc;
+  current: boolean;
+  onClick: () => void;
+  locale: string;
+}) {
+  const { t } = useT();
+  const { document, library } = doc;
+  const areaNames = document.areas.map((id) => library.areas.find((a) => a.id === id)?.name).filter(Boolean);
+  const sub = [document.fields?.sender, ...areaNames].filter(Boolean).join(" · ");
+  return (
+    <button
+      type="button"
+      aria-current={current ? "true" : undefined}
+      onClick={onClick}
+      className={clsx(
+        "flex w-full items-center gap-3 rounded-control px-2 py-2 text-left hover:bg-accent-tint/50 focus-visible:shadow-focus focus-visible:outline-hidden",
+        current && "bg-accent-tint",
+      )}
+    >
+      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-tint text-accent-ink">
+        <Icon icon={ICONS.document} size="sm" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body font-semibold">{docTitle(document)}</span>
+        <span className="block truncate text-meta text-muted">{sub || t("uwudocs.title")}</span>
+      </span>
+      <span className="shrink-0 text-right">
+        <span className="block max-w-28 truncate text-meta font-semibold">
+          {typeof document.fields?.total_cents === "number"
+            ? formatAmount(document.fields.total_cents, "EUR", locale)
+            : document.fields?.kind && kindName(t, document.fields.kind) !== docTitle(document)
+              ? kindName(t, document.fields.kind)
+              : null}
+        </span>
+        <time dateTime={docDate(document)} className="block text-caption text-muted tabular-nums">
+          {formatDay(docDate(document), locale, { day: "numeric", month: "short" })}
+        </time>
+      </span>
+    </button>
   );
 }
 
@@ -445,11 +869,14 @@ function PayeePicture({ receipt, size }: { receipt: Receipt; size: "list" | "lg"
 
 function ReceiptListRow({
   receipt,
+  inDocs,
   current,
   onClick,
   locale,
 }: {
   receipt: Receipt;
+  /** Filed in UwUDocs. */
+  inDocs: boolean;
   current: boolean;
   onClick: () => void;
   locale: string;
@@ -471,6 +898,11 @@ function ReceiptListRow({
         <span className="flex items-center gap-1.5">
           <span className="truncate text-body font-semibold">{receipt.payee || t("receipts.desk.unknownPayee")}</span>
           {invoiceOf(receipt) && <Icon icon={ICONS.file} size="sm" className="shrink-0 text-muted" />}
+          {inDocs && (
+            <Tag tone="success" className="shrink-0">
+              {t("uwudocs.title")}
+            </Tag>
+          )}
         </span>
         <span className="block truncate text-meta text-muted">{sub || t(`receipts.desk.kinds.${receipt.kind}`)}</span>
       </span>
@@ -491,11 +923,17 @@ function Detail({
   related,
   onChoose,
   locale,
+  aside,
+  slot,
 }: {
   receipt: Receipt;
   related: Receipt[];
   onChoose: (receipt: Receipt) => void;
   locale: string;
+  /** Above the title: the switch to its UwUDocs document. */
+  aside?: ReactNode;
+  /** Its UwUDocs mark and "In UwUDocs ablegen". */
+  slot?: ReactNode;
 }) {
   const { t } = useT();
   const labels = useReceiptLabels();
@@ -539,6 +977,7 @@ function Detail({
 
   return (
     <article aria-labelledby={`receipt-${receipt.id}`} className="flex flex-col gap-5">
+      {aside}
       <div className="flex items-start gap-3">
         <PayeePicture receipt={receipt} size="lg" />
         <div className="min-w-0 flex-1">
@@ -618,8 +1057,9 @@ function Detail({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        {/* Room for UwUDocs: its status and "In UwUDocs ablegen" go here once that coupling lands. */}
-        <div data-slot="uwudocs" className="min-w-0 flex-1" />
+        <div data-slot="uwudocs" className="min-w-0 flex-1">
+          {slot}
+        </div>
         {pdf && (
           <Button size="sm" icon={ICONS.download} onClick={() => void saveDocument(receipt, pdf)}>
             {t("receipts.desk.savePdf")}

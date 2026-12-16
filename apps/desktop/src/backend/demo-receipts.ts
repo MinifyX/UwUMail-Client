@@ -398,7 +398,7 @@ export function exportName(after: string, before: string): string {
 }
 
 /** A one-page PDF with one line of text, so the demo's "Rechnung (PDF)" opens something real. */
-function demoPdf(line: string): string {
+export function demoPdf(line: string): string {
   const safe = line.replace(/[^\x20-\x7E]/g, "?").replace(/[()\\]/g, "\\$&");
   const stream = `BT /F1 18 Tf 72 760 Td (${safe}) Tj ET`;
   const objects = [

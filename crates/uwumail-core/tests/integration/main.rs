@@ -22,6 +22,7 @@ mod news;
 mod pictures_live;
 mod stalwart;
 mod system_notice;
+mod uwudocs;
 mod uwumail_login;
 mod uwumail_server;
 mod uwumail_server_caldav;

@@ -89,14 +89,80 @@ pub async fn set_uwudocs(
     engine.set_uwudocs(&account_id, &patch).await
 }
 
-/// Files the mail, or one attachment of it, in UwUDocs.
+/// Files the mail, or one attachment of it (the app's attachment id or the server's blob id), in
+/// UwUDocs; `again` sends what went there already once more.
 #[tauri::command]
 pub async fn send_to_uwudocs(
     engine: State<'_, Engine>,
     message_id: String,
     attachment_id: Option<String>,
+    blob_id: Option<String>,
+    again: Option<bool>,
 ) -> CommandResult<()> {
-    engine.send_to_uwudocs(&message_id, attachment_id.as_deref()).await
+    engine.send_to_uwudocs(&message_id, attachment_id.as_deref(), blob_id.as_deref(), again.unwrap_or(false)).await
+}
+
+/// Every mailbox linked with UwUDocs, with its documents where this device is logged in.
+#[tauri::command]
+pub async fn uwudocs_libraries(engine: State<'_, Engine>) -> CommandResult<Vec<uwumail_core::engine::UwuDocsLibrary>> {
+    engine.uwudocs_libraries().await
+}
+
+/// Logs in at the mailbox's UwUDocs; only the session is kept, in the keychain.
+#[tauri::command]
+pub async fn uwudocs_login(
+    engine: State<'_, Engine>,
+    account_id: String,
+    name: String,
+    password: String,
+) -> CommandResult<()> {
+    engine.uwudocs_login(&account_id, &name, &password).await
+}
+
+#[tauri::command]
+pub async fn uwudocs_logout(engine: State<'_, Engine>, account_id: String) -> CommandResult<()> {
+    engine.uwudocs_logout(&account_id).await
+}
+
+/// A UwUDocs document in the attachment cache, for the preview.
+#[tauri::command]
+pub async fn uwudocs_document_file(
+    engine: State<'_, Engine>,
+    account_id: String,
+    id: String,
+    name: String,
+) -> CommandResult<uwumail_core::attachments::AttachmentFile> {
+    engine.uwudocs_document(&account_id, &id, &name).await
+}
+
+/// Saves a UwUDocs document where the person picks; false when cancelled.
+#[tauri::command]
+pub async fn save_uwudocs_document(
+    app: AppHandle,
+    engine: State<'_, Engine>,
+    account_id: String,
+    id: String,
+    name: String,
+) -> CommandResult<bool> {
+    let file = engine.uwudocs_document(&account_id, &id, &name).await?;
+    crate::platform::save_file(&app, &file).await
+}
+
+/// Deletes a document in UwUDocs, for good.
+#[tauri::command]
+pub async fn delete_uwudocs_document(engine: State<'_, Engine>, account_id: String, id: String) -> CommandResult<()> {
+    engine.delete_uwudocs_document(&account_id, &id).await
+}
+
+/// Puts a document into these areas by hand; null sorts it automatically again.
+#[tauri::command]
+pub async fn set_uwudocs_area(
+    engine: State<'_, Engine>,
+    account_id: String,
+    id: String,
+    areas: Option<Vec<String>>,
+) -> CommandResult<()> {
+    engine.set_uwudocs_area(&account_id, &id, areas).await
 }
 
 /// The mailbox's own deleted mail in its server's backups.
