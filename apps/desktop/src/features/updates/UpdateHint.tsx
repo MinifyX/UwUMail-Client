@@ -1,20 +1,22 @@
 import { Button, Icon, ICONS } from "@uwusuite/design";
 import clsx from "clsx";
 import { useState } from "react";
-import { backend } from "@/backend/backend";
 import { nativeAndroid } from "@/backend/mobile";
 import { LogoSymbol } from "@/components/ui/Logo";
 import { useT } from "@/i18n";
-import { toast } from "@/state/toasts";
+import { useUi } from "@/state/ui";
 import { notesFor, useUpdates } from "@/state/updates";
+import { useRestartIntoUpdate } from "./useRestartIntoUpdate";
 
 /** Nyu's quiet note that a new version is downloaded and ready. */
 export function UpdateHint() {
   const { t, i18n } = useT();
   const { ready, dismissed, dismiss } = useUpdates();
   const [showNotes, setShowNotes] = useState(false);
-  const [restarting, setRestarting] = useState(false);
-  if (!ready || dismissed) return null;
+  const { restarting, restart } = useRestartIntoUpdate();
+  // Open settings show the update themselves, with their own button to install it.
+  const settingsOpen = useUi((s) => s.settingsOpen !== null);
+  if (!ready || dismissed || settingsOpen) return null;
 
   const notes = notesFor(ready.notes, i18n.language);
   return (
@@ -58,20 +60,7 @@ export function UpdateHint() {
         <Button size="sm" variant="ghost" onClick={dismiss}>
           {t("update.later")}
         </Button>
-        <Button
-          size="sm"
-          variant="primary"
-          busy={restarting}
-          onClick={async () => {
-            setRestarting(true);
-            try {
-              await backend().installUpdate();
-            } catch (reason) {
-              setRestarting(false);
-              toast(reason instanceof Error ? reason.message : String(reason), "error");
-            }
-          }}
-        >
+        <Button size="sm" variant="primary" busy={restarting} onClick={() => void restart()}>
           {t(nativeAndroid ? "update.install" : "update.restart")}
         </Button>
       </div>

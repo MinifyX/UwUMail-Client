@@ -35,6 +35,7 @@ import { accountLabel } from "@/lib/accountLabel";
 import { PrivacyProxy } from "./PrivacyProxy";
 import { MacIntegration } from "./MacIntegration";
 import { NotificationSettings } from "./NotificationSettings";
+import { UpdateSettings } from "./UpdateSettings";
 import { useUpdatesInApp } from "@/lib/distribution";
 import { confirmIdentity } from "@/state/lock";
 import {
@@ -717,56 +718,6 @@ function SharedMailboxesOf({ account, shared }: { account: Account; shared: Acco
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-function UpdateSettings() {
-  const { t } = useT();
-  const channel = useSettings((s) => s.updateChannel);
-  const checks = useSettings((s) => s.updateChecks);
-  const update = useSettings((s) => s.update);
-  const [checking, setChecking] = useState(false);
-
-  return (
-    <div className="flex w-full max-w-[420px] flex-col items-center gap-2.5 rounded-2xl border border-hairline px-4 py-3">
-      <p className="text-[13px] text-muted">{t("settings.updatesDesc")}</p>
-      <Toggle
-        checked={checks}
-        onChange={(updateChecks) => update({ updateChecks })}
-        label={t("settings.updateChecks")}
-        description={t("settings.updateChecksDesc")}
-      />
-      <Segmented
-        label={t("settings.updates")}
-        value={channel}
-        onChange={(updateChannel) => update({ updateChannel })}
-        options={[
-          { value: "stable", label: t("settings.channelStable") },
-          { value: "beta", label: t("settings.channelBeta") },
-        ]}
-      />
-      {channel === "beta" && <p className="text-[12px] text-muted">{t("settings.channelBetaDesc")}</p>}
-      <Button
-        size="sm"
-        busy={checking}
-        onClick={async () => {
-          setChecking(true);
-          try {
-            const found = await backend().checkForUpdates();
-            toast(found ? t("settings.updateFound", { version: found.version }) : t("settings.upToDate"), "success");
-          } catch (reason) {
-            toast(
-              t("settings.updateCheckFailed", { reason: reason instanceof Error ? reason.message : String(reason) }),
-              "error",
-            );
-          } finally {
-            setChecking(false);
-          }
-        }}
-      >
-        {t("settings.checkUpdates")}
-      </Button>
     </div>
   );
 }
