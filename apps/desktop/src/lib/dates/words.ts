@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/mail_dates/words.rs
 /**
  * The words the date finder knows, German and English, and the pieces of pattern built from them.
  * Everything is matched case-insensitively and with Unicode word edges: `\b` knows no umlauts.

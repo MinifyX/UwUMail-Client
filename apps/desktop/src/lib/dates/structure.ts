@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/mail_dates/structure.rs
 /**
  * The parts of a mail's text that are not the mail itself: quoted replies, the header block of a
  * forwarded or replied-to mail, the signature and the legal footer. Dates there are history or

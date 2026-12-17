@@ -34,9 +34,14 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 chrono-tz = "0.10"
 # Text in Windows code pages (uwumail-tnef).
 encoding_rs = "0.8"
+# Regexes with look-around, for the date finder in mail (uwumail-core mail_dates), whose patterns
+# come from the app as they are.
+fancy-regex = "0.21"
 flate2 = "1"
 futures = "0.3"
 hickory-resolver = "0.26"
+# The HTML parser ammonia already builds on, for reading a mail's text the way a browser does.
+html5ever = "0.40"
 keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native-async-persistent", "tokio", "crypto-rust"] }
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "pool", "tokio1-rustls", "aws-lc-rs"] }
 mail-builder = "1"
@@ -65,6 +70,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time",
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "logging", "tls12"] }
 tracing = "0.1"
 idna = "1"
+# Unicode general categories and scripts (uwumail-core links), as `\p{…}` reads them in the web
+# view. Already built for idna and url, so this adds no code to the build.
+icu_properties = "2"
 memchr = "2"
 url = "2"
 uuid = { version = "1", features = ["v4"] }

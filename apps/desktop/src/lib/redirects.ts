@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/links/redirects.rs
 // Where a wrapped link goes, read from the link alone. Nothing is ever fetched: link scanners,
 // click trackers and redirect services often carry their destination in the address itself, and
 // where they don't, the reader at least learns that the link passes through such a service.
