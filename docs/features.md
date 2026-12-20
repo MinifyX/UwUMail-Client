@@ -135,6 +135,20 @@ for. What is planned but not there yet is on the [roadmap](roadmap.md).
   sent without a click; invitations or cancellations that don't come from the
   organizer get a warning and no buttons.
 
+## Space
+
+Mailboxes on a UwUMail server with CalDAV get *Space*: notes, tasks, a planner
+and a journal in one place (UwUMail-Server docs/jmap-space.md). *Quick note*
+saves a thought to the Space inbox from anywhere: the global shortcut
+(Ctrl/⌘+Shift+Space by default, changeable in the settings), the tray menu or
+the button in Space. Without a connection it waits on the device and goes out
+later. From the inbox a note becomes a task (today, soon, tomorrow, someday),
+a note or a line in today's journal. Tasks are VTODOs in the server's "Space"
+calendar, so Apple Reminders and Thunderbird see them too. The planner shows
+a week with events, due tasks and journal entries; journal entries can be
+marked private, which the AI never reads. Sorting by AI, reminders and phone
+widgets come later.
+
 ## Appointments in mail
 
 Dates in a mail's text are underlined, a bar above the mail lists what it

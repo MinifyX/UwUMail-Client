@@ -9,8 +9,8 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent, Wry};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
-use uwumail_core::{Engine, Error};
 use uwumail_core::mailto::{self, MailtoDraft};
+use uwumail_core::{Engine, Error};
 
 /// Started by Windows at sign-in: stay in the tray until someone asks.
 pub const AUTOSTART_FLAG: &str = "--autostart";
@@ -199,7 +199,12 @@ struct Labels {
 fn labels() -> Labels {
     let german = sys_locale::get_locale().is_some_and(|locale| locale.to_ascii_lowercase().starts_with("de"));
     if german {
-        Labels { open: "UwUMail öffnen", capture: "Schnell notieren", sync: "Nach neuen Mails sehen", quit: "UwUMail beenden" }
+        Labels {
+            open: "UwUMail öffnen",
+            capture: "Schnell notieren",
+            sync: "Nach neuen Mails sehen",
+            quit: "UwUMail beenden",
+        }
     } else {
         Labels { open: "Open UwUMail", capture: "Quick note", sync: "Check for new mail", quit: "Quit UwUMail" }
     }

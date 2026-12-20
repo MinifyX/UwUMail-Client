@@ -1,8 +1,10 @@
 import { Button, TextArea } from "@uwusuite/design";
 import clsx from "clsx";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
+import { queryKeys } from "@/lib/queries";
 import { useUi } from "@/state/ui";
 import { MAX_TEXT } from "./space";
 import { captureText, useSpaceAccount, useSpaceCaptureBridge } from "./useSpace";
@@ -39,11 +41,13 @@ export function CaptureForm({
   const { t } = useT();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const client = useQueryClient();
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!text.trim() || busy) return;
     setBusy(true);
     if (await captureText(accountId, text)) {
+      void client.invalidateQueries({ queryKey: queryKeys.space });
       setText("");
       onDone?.();
     }
@@ -65,7 +69,7 @@ export function CaptureForm({
         }}
       />
       <div className="flex items-center justify-end gap-2">
-        <span className="mr-auto text-[12px] text-muted">{t("space.capture.hint")}</span>
+        <span className="mr-auto text-[12px] text-muted max-sm:invisible">{t("space.capture.hint")}</span>
         <Button variant="primary" type="submit" busy={busy} disabled={!text.trim()}>
           {t("space.capture.save")}
         </Button>

@@ -59,13 +59,12 @@ function DesktopSpace() {
 function PhoneSpace() {
   const { t } = useT();
   const accountId = useSpaceAccount();
-  const area = useSpaceUi((s) => s.area);
   const [picking, setPicking] = useState(false);
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-surface">
       <AreaPane
         accountId={accountId}
-        leading={<PickerButton label={t(`space.area.${area}`)} onClick={() => setPicking(true)} />}
+        leading={<PickerButton label={t("nav.section.space")} onClick={() => setPicking(true)} />}
       />
       <PickerSheet open={picking} onClose={() => setPicking(false)} title={t("nav.section.space")}>
         <SpaceSidebar accountId={accountId} onNavigate={() => setPicking(false)} />

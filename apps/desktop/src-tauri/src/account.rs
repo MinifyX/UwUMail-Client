@@ -8,10 +8,10 @@ use uwumail_core::engine::{ContactMails, ReceiptAccount, ReceiptList, ServerAcco
 use uwumail_core::jmap_backups::{BackupFilter, BackupPreview, BackupSearch, RestoreOutcome};
 use uwumail_core::jmap_masked::{MaskedAddress, MaskedInput, MaskedPatch};
 use uwumail_core::jmap_news::{NewsAccount, NewsEmail};
-use uwumail_core::jmap_space::SpaceAccount;
 use uwumail_core::jmap_prm::PrmSettings;
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
 use uwumail_core::jmap_receipts::{ReceiptExport, ReceiptFilter, ReceiptPatch};
+use uwumail_core::jmap_space::SpaceAccount;
 use uwumail_core::jmap_spam::SpamAccount;
 use uwumail_core::jmap_uwudocs::{UwuDocsPatch, UwuDocsStatus};
 use uwumail_core::model::{Person, ReportAccount, ReportOverview, SenderGroup};
