@@ -215,7 +215,8 @@ export function useSpaceCaptureBridge() {
     if (!desktopPlatform || available === undefined) return;
     backend()
       .setCaptureShortcut(available ? shortcut : null)
-      .catch(() => toast(translate("space.shortcut.taken", { shortcut }), "error"));
+      // Not every desktop gives global shortcuts (Wayland): no toast on every start, the settings say it.
+      .catch((error) => console.warn("No quick capture shortcut", error));
   }, [available, shortcut]);
   useEffect(() => {
     if (!available) return;

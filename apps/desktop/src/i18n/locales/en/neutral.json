@@ -4352,7 +4352,7 @@
     "shortcut": {
       "label": "Shortcut for quick notes",
       "desc": "Opens the quick note field into Space from anywhere. Leave empty to use only the tray entry.",
-      "taken": "The shortcut {{shortcut}} is already taken. Pick another one in the settings."
+      "taken": "The shortcut {{shortcut}} doesn't work here: it is taken, or the system allows no global shortcuts."
     },
     "error": {
       "generic": "That didn't work. Please try again.",

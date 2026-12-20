@@ -1,8 +1,10 @@
 import { Field, TextInput } from "@uwusuite/design";
 import { useState } from "react";
+import { backend } from "@/backend/backend";
 import { useT } from "@/i18n";
 import { desktopPlatform } from "@/lib/platform";
 import { useSettings } from "@/state/settings";
+import { toast } from "@/state/toasts";
 import { useSpaceAvailable } from "./useSpace";
 
 /** Desktop, with Space: the global shortcut for quick capture, in Tauri's form (`CommandOrControl+Shift+Space`). */
@@ -22,7 +24,13 @@ export function ShortcutSetting() {
             value={value}
             spellCheck={false}
             onChange={(event) => setValue(event.target.value)}
-            onBlur={() => useSettings.getState().update({ captureShortcut: value.trim() })}
+            onBlur={() => {
+              const shortcut = value.trim();
+              useSettings.getState().update({ captureShortcut: shortcut });
+              backend()
+                .setCaptureShortcut(shortcut)
+                .catch(() => toast(t("space.shortcut.taken", { shortcut }), "error"));
+            }}
           />
         )}
       </Field>
