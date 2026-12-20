@@ -146,6 +146,11 @@ pub fn remember_offline_days(days: Option<u32>) -> Result<(), Error> {
     Ok(())
 }
 
+/// Quick capture on phones comes with widgets and share sheets (Space phase 4).
+pub fn set_capture_shortcut(_app: &AppHandle, _shortcut: Option<&str>) -> Result<(), Error> {
+    Ok(())
+}
+
 pub fn set_run_in_background(enabled: bool) -> Result<(), Error> {
     call("setPrefs", json!({ "backgroundPush": enabled }))?;
     Ok(())

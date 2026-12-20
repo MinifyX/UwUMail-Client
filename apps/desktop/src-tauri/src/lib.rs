@@ -1269,6 +1269,13 @@ fn set_run_in_background(enabled: bool) -> CommandResult<()> {
     platform::set_run_in_background(enabled)
 }
 
+/// Desktop: the global shortcut and the tray entry that open quick capture into Space; `None`
+/// (no mailbox has Space) takes both away. A shortcut the system won't give is an error.
+#[tauri::command]
+fn set_capture_shortcut(app: AppHandle, shortcut: Option<String>) -> CommandResult<()> {
+    platform::set_capture_shortcut(&app, shortcut.as_deref())
+}
+
 /// The `mailto:` link UwUMail was opened with, once.
 #[tauri::command]
 fn take_mailto(app: AppHandle) -> Option<MailtoDraft> {
@@ -1658,6 +1665,8 @@ pub fn run() {
             account::news_retention,
             account::set_news_retention,
             account::news_email,
+            account::space_accounts,
+            account::space_call,
             account::update_masked_address,
             account::profile_picture,
             account::set_profile_picture,
@@ -1791,6 +1800,7 @@ pub fn run() {
             get_company_domain,
             open_link,
             set_run_in_background,
+            set_capture_shortcut,
             take_mailto,
             take_launch_action,
             prm_native_sync,
