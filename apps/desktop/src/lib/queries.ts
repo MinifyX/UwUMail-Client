@@ -68,6 +68,8 @@ export const queryKeys = {
   shipments: ["shipments"] as const,
   /** Everything News; sources, collections, items and lists below it. */
   news: ["news"] as const,
+  /** Everything Space: the mailboxes, notes, journal and tasks below it. */
+  space: ["space"] as const,
   hiddenShipments: ["shipments", "hidden"] as const,
   /** Per mailbox whether it has parcels; under "shipments", so a change of those refreshes it too. */
   shipmentAccounts: ["shipments", "accounts"] as const,
@@ -773,6 +775,12 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.receipts });
           // The parcels list their receipts in short.
           void client.invalidateQueries({ queryKey: queryKeys.shipments });
+          break;
+        case "space:changed":
+          void client.invalidateQueries({ queryKey: queryKeys.space });
+          break;
+        case "space:capture":
+          useUi.getState().setCaptureOpen(true);
           break;
         case "news:changed":
           // Not the pictures: they never change under their address.

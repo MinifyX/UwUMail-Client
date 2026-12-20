@@ -95,7 +95,8 @@ export type SettingsSection =
 /** The two halves of the app. */
 export type AssignFilter = "open" | "mine" | "done";
 
-export type AppSection = "mail" | "calendar" | "contacts" | "shipments" | "receipts" | "news" | "reports" | "spam";
+export type AppSection =
+  "mail" | "calendar" | "contacts" | "shipments" | "receipts" | "news" | "space" | "reports" | "spam";
 
 interface UiState {
   section: AppSection;
@@ -136,7 +137,10 @@ interface UiState {
   approvalFocus: ApprovalRef | null;
   /** The list also shows the DMARC/TLS reports that otherwise only the report overview shows. */
   showReports: boolean;
+  /** The quick capture field into Space is open (shortcut, tray, or the Space view). */
+  captureOpen: boolean;
 
+  setCaptureOpen: (open: boolean) => void;
   setSection: (section: AppSection) => void;
   /** Also switches back to the mail. */
   setView: (view: MailboxView) => void;
@@ -197,6 +201,8 @@ export const useUi = create<UiState>()((set, get) => ({
   addAccountOpen: false,
   paletteOpen: false,
   shortcutsOpen: false,
+  captureOpen: false,
+  setCaptureOpen: (captureOpen) => set({ captureOpen }),
   checkedThreadIds: [],
   hiddenThreadIds: [],
   selectionAnchor: null,

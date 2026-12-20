@@ -310,6 +310,8 @@ const EVENT_NAMES = [
   "assist:changed",
   "shipments:changed",
   "news:changed",
+  "space:changed",
+  "space:capture",
   "receipts:changed",
   "approvals:changed",
 ] as const;
@@ -1400,6 +1402,18 @@ export class TauriBackend implements Backend {
 
   searchContacts(query: string) {
     return call<Contact[]>("search_contacts", { query });
+  }
+
+  spaceAccounts() {
+    return call<NewsAccount[]>("space_accounts");
+  }
+
+  spaceCall(accountId: string, calls: NewsInvocation[]) {
+    return call<[string, Record<string, unknown>][]>("space_call", { accountId, calls });
+  }
+
+  setCaptureShortcut(shortcut: string | null) {
+    return call<void>("set_capture_shortcut", { shortcut });
   }
 
   setRunInBackground(enabled: boolean) {

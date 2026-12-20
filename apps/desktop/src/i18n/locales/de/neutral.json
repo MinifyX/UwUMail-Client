@@ -21,7 +21,8 @@
       "receipts": "Belege",
       "reports": "Reports",
       "news": "News",
-      "spam": "Spamfilter"
+      "spam": "Spamfilter",
+      "space": "Space"
     },
     "scheduled": "Geplant",
     "favorites": "Favoriten"
@@ -4247,6 +4248,120 @@
         "share": "Chat-Export teilen",
         "shareSteps": "Im Chat „Exportieren“ wählen → Teilen → UwUMail. Beim nächsten Öffnen fragt UwUMail nach dem Kanal."
       }
+    }
+  },
+  "space": {
+    "back": "Zurück",
+    "account": "Postfach",
+    "delete": "Löschen",
+    "undo": "Rückgängig",
+    "tasks": "Aufgaben",
+    "area": {
+      "inbox": "Eingang",
+      "today": "Heute",
+      "soon": "Bald",
+      "planned": "Geplant",
+      "someday": "Irgendwann",
+      "planner": "Planer",
+      "journal": "Journal",
+      "notes": "Notizen"
+    },
+    "bucket": {
+      "inbox": "Nach Datum",
+      "today": "Heute",
+      "soon": "Bald",
+      "someday": "Irgendwann"
+    },
+    "capture": {
+      "open": "Schnell notieren",
+      "title": "Schnell notieren",
+      "label": "Notiz",
+      "placeholder": "Was ist dir eingefallen?",
+      "hint": "Strg/⌘ + Enter speichert",
+      "save": "Speichern",
+      "saved": "Im Eingang gespeichert",
+      "waiting": "Gespeichert, geht raus, sobald der Server erreichbar ist"
+    },
+    "inbox": {
+      "notes": "Erfasste Notizen",
+      "empty": "Alles einsortiert"
+    },
+    "sort": {
+      "open": "Einsortieren",
+      "today": "Aufgabe für heute",
+      "soon": "Aufgabe für bald",
+      "planned": "Aufgabe für morgen",
+      "someday": "Aufgabe für irgendwann",
+      "note": "Als Notiz behalten",
+      "journal": "Ins heutige Journal"
+    },
+    "empty": {
+      "today": "Heute ist nichts mehr offen",
+      "soon": "Für die nächsten Tage ist nichts offen",
+      "planned": "Nichts mit Datum geplant",
+      "someday": "Hier ist noch nichts für irgendwann"
+    },
+    "task": {
+      "new": "Neue Aufgabe",
+      "newPlaceholder": "Neue Aufgabe",
+      "add": "Hinzufügen",
+      "done": "„{{title}}“ erledigt",
+      "doneToast": "„{{title}}“ erledigt",
+      "untitled": "Ohne Titel",
+      "edit": "„{{title}}“ bearbeiten",
+      "title": "Aufgabe",
+      "name": "Titel",
+      "notes": "Notizen",
+      "due": "Fällig am",
+      "time": "Uhrzeit",
+      "bucket": "Bereich"
+    },
+    "planner": {
+      "previous": "Woche davor",
+      "next": "Woche danach",
+      "thisWeek": "Diese Woche",
+      "today": "Heute",
+      "free": "Nichts geplant",
+      "events": "Termine",
+      "allDay": "Ganztags"
+    },
+    "journal": {
+      "previous": "Tag davor",
+      "next": "Tag danach",
+      "days": "Einträge",
+      "text": "Journal-Eintrag",
+      "placeholder": "Wie war dein Tag?",
+      "private": "Privat",
+      "privateLabel": "Privat",
+      "privateDesc": "Die KI liest private Einträge nie, auch nicht für den Rückblick."
+    },
+    "notes": {
+      "search": "Notizen durchsuchen",
+      "noMatch": "Keine Notiz passt",
+      "empty": "Noch keine Notizen",
+      "untitled": "Leere Notiz",
+      "new": "Neue Notiz",
+      "pick": "Wähle eine Notiz",
+      "text": "Notiz",
+      "placeholder": "Schreib los …",
+      "tags": "Tags",
+      "tagsPlaceholder": "Tags, mit Komma getrennt",
+      "pin": "Anheften",
+      "unpin": "Lösen"
+    },
+    "shortcut": {
+      "label": "Tastenkürzel für Schnell notieren",
+      "desc": "Öffnet von überall das Feld für eine schnelle Notiz in Space. Leer lassen, um nur den Eintrag im Infobereich zu nutzen.",
+      "taken": "Das Tastenkürzel {{shortcut}} ist schon belegt. Wähle in den Einstellungen ein anderes."
+    },
+    "error": {
+      "generic": "Das hat nicht geklappt. Versuch es noch einmal.",
+      "overQuota": "Space ist voll. Lösche alte Notizen, um Platz zu schaffen.",
+      "invalidProperties": "Der Server hat das nicht angenommen.",
+      "alreadyExists": "Für diesen Tag gibt es schon einen Eintrag.",
+      "connection_failed": "Der Server ist gerade nicht erreichbar.",
+      "notFound": "Das gibt es nicht mehr.",
+      "forbidden": "Das darf hier nicht geändert werden."
     }
   }
 }

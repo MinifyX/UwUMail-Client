@@ -34,6 +34,7 @@ import { LazyCalendar } from "../shell/LazyCalendar";
 import { LazyContacts } from "../shell/LazyContacts";
 import { LazyReports } from "../shell/LazyReports";
 import { LazyNews } from "../shell/LazyNews";
+import { LazySpace } from "../shell/LazySpace";
 import { LazyReceipts, LazyShipments } from "../shell/LazyShipments";
 import { SECTIONS, useAvailableSections } from "../shell/AppSwitch";
 import { LazySpam } from "../shell/LazySpam";
@@ -239,7 +240,7 @@ export function MobileShell() {
       ({ id }) =>
         id !== "receipts" &&
         id !== "spam" &&
-        (!["shipments", "news", "reports"].includes(id) || available.includes(id)),
+        (!["shipments", "news", "space", "reports"].includes(id) || available.includes(id)),
     ).map(({ id, icon }) => ({
       id: id as Tab,
       icon,
@@ -304,6 +305,8 @@ export function MobileShell() {
         <LazyReceipts />
       ) : tab === "news" ? (
         <LazyNews />
+      ) : tab === "space" ? (
+        <LazySpace />
       ) : tab === "reports" ? (
         <LazyReports />
       ) : tab === "spam" ? (
