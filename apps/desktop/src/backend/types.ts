@@ -2411,6 +2411,11 @@ export interface NewsAccount {
   accountId: string;
 }
 
+/** A mailbox with Space; `offline` when its server couldn't be asked (the page knows whether it had Space). */
+export interface SpaceAccount extends NewsAccount {
+  offline?: boolean;
+}
+
 /** One JMAP method call without its call id: `[name, args]`; `accountId` is filled in by the app. */
 export type NewsInvocation = [string, Record<string, unknown>];
 

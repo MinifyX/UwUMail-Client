@@ -28,6 +28,9 @@ pub fn writes(calls: &[(String, Value)]) -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct SpaceAccount {
     pub account_id: String,
+    /// Its server couldn't be asked right now; the page keeps it only if it had Space last time.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub offline: bool,
 }
 
 /// Calls Space methods in the login's own account and hands back every answer as it came

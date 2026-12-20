@@ -173,12 +173,13 @@ export class DemoSpace {
   private set(type: string, args: Record<string, unknown>): Record<string, unknown> {
     const now = new Date().toISOString();
     const created: Record<string, { id: string }> = {};
-    const notCreated: Record<string, { type: string }> = {};
+    const notCreated: Record<string, { type: string; existingId?: string }> = {};
     const updated: Record<string, null> = {};
     const notUpdated: Record<string, { type: string }> = {};
     for (const [key, fields] of Object.entries((args.create ?? {}) as Record<string, Record<string, unknown>>)) {
-      if (type === "Journal" && this.journal.some((e) => e.date === fields.date)) {
-        notCreated[key] = { type: "alreadyExists" };
+      const existing = type === "Journal" ? this.journal.find((e) => e.date === fields.date) : undefined;
+      if (existing) {
+        notCreated[key] = { type: "alreadyExists", existingId: existing.id };
         continue;
       }
       const id = `${type === "SpaceNote" ? "sn" : type === "Journal" ? "sj" : "st"}${this.next++}`;

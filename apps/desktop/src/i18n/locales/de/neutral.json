@@ -4351,7 +4351,7 @@
     },
     "shortcut": {
       "label": "Tastenkürzel für Schnell notieren",
-      "desc": "Öffnet von überall das Feld für eine schnelle Notiz in Space. Leer lassen, um nur den Eintrag im Infobereich zu nutzen.",
+      "desc": "Öffnet von überall das Feld für eine schnelle Notiz in Space, zum Beispiel CommandOrControl+Alt+N. Leer (so ist es anfangs) bleibt nur der Eintrag im Infobereich.",
       "taken": "Das Tastenkürzel {{shortcut}} geht hier nicht: Es ist schon belegt oder das System erlaubt keine globalen Kürzel."
     },
     "error": {

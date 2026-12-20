@@ -157,6 +157,7 @@ import type {
   UnsubscribeOutcome,
   UpdateInfo,
   NewsAccount,
+  SpaceAccount,
   SpamAccount,
   NewsInvocation,
 } from "./types";
@@ -1405,7 +1406,7 @@ export class TauriBackend implements Backend {
   }
 
   spaceAccounts() {
-    return call<NewsAccount[]>("space_accounts");
+    return call<SpaceAccount[]>("space_accounts");
   }
 
   spaceCall(accountId: string, calls: NewsInvocation[]) {

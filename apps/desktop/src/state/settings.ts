@@ -261,7 +261,7 @@ export const DEFAULT_SETTINGS: Settings = {
   senderPictures: true,
   privacyProxy: "",
   runInBackground: true,
-  captureShortcut: "CommandOrControl+Shift+Space",
+  captureShortcut: "",
   notifyShowContent: true,
   notifyCodeOnLockScreen: false,
   notifyShipments: true,

@@ -6,7 +6,7 @@ import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { useIsPhone } from "@/lib/device";
 import { PaneHeader } from "./SpaceView";
-import { MAX_TEXT, splitTags } from "./space";
+import { draftOf, MAX_TEXT, setDraft, splitTags } from "./space";
 import { useSpaceActions, useSpaceNotes, useSpaceUi } from "./useSpace";
 
 /** Free notes: search, pinned ones first; the open one beside the list (instead of it on phones). */
@@ -86,35 +86,51 @@ export function NotesPane({ accountId, title, leading }: { accountId: string; ti
   );
 }
 
-/** A note's text, tags and pin; saves like the journal, a second after typing stops. */
+/** A note's text, tags and pin; saves like the journal, a second after typing stops, with a draft when it can't. */
 function NoteEditor({ accountId, note }: { accountId: string; note?: SpaceNote }) {
   const { t } = useT();
   const actions = useSpaceActions(accountId);
-  const [text, setText] = useState(note?.text ?? "");
-  const [tags, setTags] = useState(note?.tags.join(", ") ?? "");
+  const draftKey = (id: string | undefined) => `${accountId}:note:${id ?? "new"}`;
+  const [draft] = useState(() => {
+    const stored = draftOf(draftKey(note?.id));
+    return stored ? (JSON.parse(stored) as { text: string; tags: string }) : null;
+  });
+  const [text, setText] = useState(draft?.text ?? note?.text ?? "");
+  const [tags, setTags] = useState(draft?.tags ?? note?.tags.join(", ") ?? "");
   const noteId = useRef(note?.id);
-  const saved = useRef({ text: note?.text ?? "", tags: note?.tags.join(", ") ?? "" });
+  // What the server has; null after a failed write, so the next save tries again.
+  const saved = useRef<{ text: string; tags: string } | null>({
+    text: note?.text ?? "",
+    tags: note?.tags.join(", ") ?? "",
+  });
   const latest = useRef({ text, tags });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const timer = useRef<number | undefined>(undefined);
   const write = (patch: Partial<SpaceNote>) => {
-    queue.current = queue.current.then(async () => {
-      if (noteId.current) await actions.updateNote(noteId.current, patch);
-      else {
-        const id = await actions.createNote({ state: "note", ...patch });
-        // Not opened by id: that would remount this editor while the person types.
-        if (id) noteId.current = id;
-      }
+    const done = queue.current.then(async () => {
+      const before = noteId.current;
+      if (before) return !!(await actions.updateNote(before, patch));
+      const id = await actions.createNote({ state: "note", ...patch });
+      // Not opened by id: that would remount this editor while the person types.
+      if (id) noteId.current = id;
+      return !!id;
     });
+    queue.current = done;
+    return done;
   };
   const save = () => {
     window.clearTimeout(timer.current);
     const now = latest.current;
-    if (now.text === saved.current.text && now.tags === saved.current.tags) return;
+    if (now.text === saved.current?.text && now.tags === saved.current.tags) return;
     // A new note is only made once it has text.
     if (!noteId.current && !now.text.trim()) return;
+    const key = draftKey(noteId.current);
     saved.current = now;
-    write({ text: now.text, tags: splitTags(now.tags) });
+    void write({ text: now.text, tags: splitTags(now.tags) }).then((ok) => {
+      if (ok) return setDraft(key, null);
+      if (saved.current === now) saved.current = null;
+      setDraft(draftKey(noteId.current), JSON.stringify(latest.current));
+    });
   };
   const later = () => {
     window.clearTimeout(timer.current);
@@ -170,6 +186,7 @@ function NoteEditor({ accountId, note }: { accountId: string; note?: SpaceNote }
               window.clearTimeout(timer.current);
               noteId.current = undefined;
               saved.current = latest.current;
+              setDraft(draftKey(note.id), null);
               useSpaceUi.getState().openNote(null);
               void actions.deleteNote(note.id);
             }}

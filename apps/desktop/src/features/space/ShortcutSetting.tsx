@@ -7,7 +7,7 @@ import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
 import { useSpaceAvailable } from "./useSpace";
 
-/** Desktop, with Space: the global shortcut for quick capture, in Tauri's form (`CommandOrControl+Shift+Space`). */
+/** Desktop, with Space: the global shortcut for quick capture, in Tauri's form (`CommandOrControl+Alt+N`); none by default. */
 export function ShortcutSetting() {
   const { t } = useT();
   const available = useSpaceAvailable();

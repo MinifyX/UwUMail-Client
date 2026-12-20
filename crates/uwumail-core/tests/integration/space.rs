@@ -4,6 +4,7 @@
 
 use crate::support;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -11,6 +12,7 @@ use serde_json::{Value, json};
 use support::{Request, Response, http_stub};
 use uwumail_core::error::ErrorCode;
 use uwumail_core::jmap::{CORE, MAIL, SPACE};
+use uwumail_core::jmap_space::SpaceAccount;
 use uwumail_core::model::*;
 use uwumail_core::secrets::MemorySecrets;
 use uwumail_core::{Engine, EngineOptions};
@@ -59,11 +61,20 @@ fn answer(methods: &Mutex<Vec<String>>, request: &Request) -> Response {
 async fn space_calls_stay_in_the_own_account() {
     let methods = Arc::new(Mutex::new(Vec::new()));
     let handler = Arc::clone(&methods);
-    let stub = http_stub(move |request| answer(&handler, request)).await;
+    let down = Arc::new(AtomicBool::new(false));
+    let is_down = Arc::clone(&down);
+    let stub = http_stub(move |request| {
+        if is_down.load(Ordering::SeqCst) {
+            return Response::new(503, "down");
+        }
+        answer(&handler, request)
+    })
+    .await;
     let data = tempfile::tempdir().unwrap();
+    let secrets = Arc::new(MemorySecrets::default());
     let engine = Engine::new(EngineOptions {
         data_dir: data.path().to_path_buf(),
-        secrets: Arc::new(MemorySecrets::default()),
+        secrets: secrets.clone(),
         open_url: Arc::new(|_| {}),
         recognizer: None,
     })
@@ -91,7 +102,7 @@ async fn space_calls_stay_in_the_own_account() {
     let id = account.id.clone();
 
     let accounts = engine.space_accounts().await.unwrap();
-    assert_eq!(accounts.iter().map(|a| a.account_id.as_str()).collect::<Vec<_>>(), [id.as_str()]);
+    assert_eq!(accounts, [SpaceAccount { account_id: id.clone(), offline: false }]);
 
     // The page's account id never reaches the server, and a capture says space:changed.
     let answers = engine
@@ -111,5 +122,17 @@ async fn space_calls_stay_in_the_own_account() {
         ErrorCode::InvalidInput
     );
     assert!(!methods.lock().unwrap().iter().any(|m| m == "Email/set"));
+
+    // Started while the server is down: the mailbox comes back offline (the page knows it had Space).
+    down.store(true, Ordering::SeqCst);
+    drop(engine);
+    let engine = Engine::new(EngineOptions {
+        data_dir: data.path().to_path_buf(),
+        secrets,
+        open_url: Arc::new(|_| {}),
+        recognizer: None,
+    })
+    .unwrap();
+    assert_eq!(engine.space_accounts().await.unwrap(), [SpaceAccount { account_id: id, offline: true }]);
     drop(stub);
 }

@@ -18,6 +18,8 @@ import {
   queryAll,
   spaceErrorType,
   spaceOne,
+  withKnownSpace,
+  writeJournal,
   type SpaceArea,
 } from "./space";
 
@@ -25,7 +27,8 @@ import {
 const PAGE = 500;
 
 const keys = {
-  accounts: [...queryKeys.space, "accounts"] as const,
+  // Outside `queryKeys.space`: every Space write refreshes that, and this asks every server.
+  accounts: ["spaceAccounts"] as const,
   tasks: (accountId: string) => [...queryKeys.space, accountId, "tasks"] as const,
   notes: (accountId: string, state: SpaceNote["state"], text: string) =>
     [...queryKeys.space, accountId, "notes", state, text] as const,
@@ -56,7 +59,7 @@ export const useSpaceUi = create<{
 }));
 
 export function useSpaceAccounts() {
-  return useQuery({ queryKey: keys.accounts, queryFn: () => backend().spaceAccounts() });
+  return useQuery({ queryKey: keys.accounts, queryFn: async () => withKnownSpace(await backend().spaceAccounts()) });
 }
 
 /** Whether a mailbox has Space; undefined until known. */
@@ -113,10 +116,8 @@ export function spaceErrorText(error: unknown): string {
   return translate(known.includes(type) ? `space.error.${type}` : "space.error.generic");
 }
 
-/** Creating, changing and deleting notes, journal entries and tasks, each refreshing Space. */
+/** Creating, changing and deleting notes, journal entries and tasks; a write refreshes Space by `space:changed`. */
 export function useSpaceActions(accountId: string | null) {
-  const client = useQueryClient();
-  const refresh = () => client.invalidateQueries({ queryKey: queryKeys.space });
   const run = async <T>(work: (account: string) => Promise<T>): Promise<T | null> => {
     if (!accountId) return null;
     try {
@@ -124,8 +125,6 @@ export function useSpaceActions(accountId: string | null) {
     } catch (error) {
       toast(spaceErrorText(error), "error");
       return null;
-    } finally {
-      void refresh();
     }
   };
   const set = (type: string, args: Record<string, unknown>) =>
@@ -155,11 +154,9 @@ export function useSpaceActions(accountId: string | null) {
         },
       });
     },
-    /** Writes the day's entry: a new one, a change, or none while it stays empty. */
-    saveJournal: async (date: string, entryId: string | undefined, patch: Partial<JournalEntry>) => {
-      if (entryId) return (await set("Journal", { update: { [entryId]: patch } })) ? entryId : null;
-      return create("Journal", { date, text: "", private: false, ...patch });
-    },
+    /** Writes the day's entry, a new one or a change (`writeJournal`); null when it failed. */
+    saveJournal: (date: string, entryId: string | undefined, patch: Partial<JournalEntry>) =>
+      run((account) => writeJournal(account, date, entryId, patch)),
     /**
      * Turns an inbox note into a task, a note or a journal line, then deletes or keeps it: what the
      * AI does in phase 2, by hand.
@@ -172,9 +169,7 @@ export function useSpaceActions(accountId: string | null) {
       if (into === "note") return set("SpaceNote", { update: { [note.id]: { state: "note" } } });
       if (into === "journal" && journal) {
         const text = journal.entry?.text ? `${journal.entry.text}\n\n${note.text}` : note.text;
-        const done = journal.entry
-          ? await set("Journal", { update: { [journal.entry.id]: { text } } })
-          : await create("Journal", { date: journal.date, text, private: false });
+        const done = await run((account) => writeJournal(account, journal.date, journal.entry?.id, { text }));
         return done ? set("SpaceNote", { destroy: [note.id] }) : null;
       }
       const [first = "", ...rest] = note.text.trim().split("\n");
@@ -209,15 +204,15 @@ export async function captureText(accountId: string, text: string): Promise<bool
  */
 export function useSpaceCaptureBridge() {
   const available = useSpaceAvailable();
-  const shortcut = useSettings((s) => s.captureShortcut);
   const client = useQueryClient();
   useEffect(() => {
     if (!desktopPlatform || available === undefined) return;
+    // A changed shortcut is set by the settings (ShortcutSetting), which say when it is taken.
     backend()
-      .setCaptureShortcut(available ? shortcut : null)
+      .setCaptureShortcut(available ? useSettings.getState().captureShortcut : null)
       // Not every desktop gives global shortcuts (Wayland): no toast on every start, the settings say it.
       .catch((error) => console.warn("No quick capture shortcut", error));
-  }, [available, shortcut]);
+  }, [available]);
   useEffect(() => {
     if (!available) return;
     const flush = () => {

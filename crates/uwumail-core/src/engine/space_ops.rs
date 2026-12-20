@@ -11,8 +11,8 @@ use crate::jmap_space::{self, SpaceAccount};
 const ASK_WAIT: Duration = Duration::from_secs(8);
 
 impl Engine {
-    /// The JMAP mailboxes whose own account has Space; shared mailboxes never do, and servers that
-    /// can't be asked right now are left out.
+    /// The JMAP mailboxes whose own account has Space; shared mailboxes never do. Servers that can't
+    /// be asked right now come back `offline` (the page knows whether they had Space).
     pub async fn space_accounts(&self) -> Result<Vec<SpaceAccount>> {
         let accounts = self.inner.store.accounts()?;
         let asks =
@@ -20,8 +20,12 @@ impl Engine {
                 if self.inner.jmap_share_of(&account.id).is_some() {
                     return None;
                 }
-                let client = tokio::time::timeout(ASK_WAIT, self.inner.jmap_client(&account.id)).await.ok()?.ok()?;
-                client.session.space.then_some(SpaceAccount { account_id: account.id })
+                match tokio::time::timeout(ASK_WAIT, self.inner.jmap_client(&account.id)).await {
+                    Ok(Ok(client)) => {
+                        client.session.space.then_some(SpaceAccount { account_id: account.id, offline: false })
+                    }
+                    _ => Some(SpaceAccount { account_id: account.id, offline: true }),
+                }
             });
         Ok(futures::future::join_all(asks).await.into_iter().flatten().collect())
     }

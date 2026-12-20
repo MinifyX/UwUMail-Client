@@ -2,7 +2,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "@/backend/backend";
 import { DemoSpace, readBucket } from "@/backend/demo-space";
 import type { SpaceTask } from "@/backend/types";
-import { capture, flushCaptures, pendingCaptures, splitTags, tasksOf, weekDays } from "./space";
+import {
+  bucketToSend,
+  capture,
+  flushCaptures,
+  forgetSpace,
+  knownSpaceAccounts,
+  pendingCaptures,
+  splitTags,
+  tasksOf,
+  weekDays,
+  withKnownSpace,
+  writeJournal,
+} from "./space";
 
 const spaceCall = vi.fn();
 vi.mock("@/backend/backend", async (original) => ({
@@ -87,5 +99,60 @@ describe("Space helpers", () => {
     server.call([["SpaceTask/set", { create: { t: { title: "x", bucket: "soon" } } }]]);
     const q = server.call([["SpaceTask/query", { filter: { bucket: "soon" } }]])[0]![1] as { ids: string[] };
     expect(q.ids.length).toBeGreaterThan(1);
+  });
+
+  it("drops a waiting capture only when the server refuses it for good", async () => {
+    for (const text of ["a", "b", "c", "d"]) {
+      spaceCall.mockRejectedValueOnce(new BackendError("connection_failed", "offline"));
+      await capture("acc", text);
+    }
+    spaceCall
+      .mockRejectedValueOnce(new BackendError("auth_failed", "password changed"))
+      .mockResolvedValueOnce([["error", { type: "accountNotSupportedByMethod" }]])
+      .mockResolvedValueOnce([["error", { type: "invalidProperties" }]])
+      .mockRejectedValueOnce(new BackendError("connection_failed", "offline"));
+    expect(await flushCaptures()).toBe(0);
+    expect(pendingCaptures().map((p) => p.text)).toEqual(["a", "b", "d"]);
+    forgetSpace(["acc"]);
+    expect(pendingCaptures()).toEqual([]);
+  });
+
+  it("sends the bucket only where the server can't read it from the due day", () => {
+    const today = "2026-12-20";
+    const cases: [SpaceTask["due"], SpaceTask["bucket"], string | null, SpaceTask["bucket"]][] = [
+      ["2026-12-24", "planned", "2026-12-24", "soon"],
+      ["2026-12-24", "soon", "2026-12-24", "inbox"],
+      [null, "someday", null, "inbox"],
+      [null, "inbox", "2026-12-28", "inbox"],
+      ["2026-12-24", "planned", "2026-12-19", "soon"],
+      [null, "today", "2026-12-24", "today"],
+      [null, "today", null, "inbox"],
+    ];
+    for (const [was, bucket, due, chosen] of cases) {
+      const kept = bucket === "today" || bucket === "soon" || bucket === "someday" ? bucket : null;
+      const sent = bucketToSend({ due: was, bucket }, due, chosen, today);
+      // The server: today, soon and someday are kept, inbox and planned take a kept one away.
+      const after = sent === undefined ? kept : sent === "inbox" || sent === "planned" ? null : sent;
+      const reads = readBucket(due, after, today);
+      if (sent) expect(reads, `${was} ${bucket} → ${due} ${chosen}`).toBe(sent);
+      const wanted = due && due <= today ? "today" : chosen === "inbox" ? (due ? "planned" : "inbox") : chosen;
+      expect(reads, `${was} ${bucket} → ${due} ${chosen}`).toBe(wanted);
+    }
+  });
+
+  it("adds the journal text below the entry another device made first", async () => {
+    const server = new DemoSpace("acc");
+    spaceCall.mockImplementation(async (_id: string, calls: [string, Record<string, unknown>][]) => server.call(calls));
+    const first = await writeJournal("acc", "2020-01-01", undefined, { text: "Erster" });
+    const second = await writeJournal("acc", "2020-01-01", undefined, { text: "Zweiter" });
+    expect(second).toEqual({ id: first.id, before: "Erster\n\n" });
+    const got = server.call([["Journal/get", { ids: [first.id] }]])[0]![1] as { list: { text: string }[] };
+    expect(got.list[0]!.text).toBe("Erster\n\nZweiter");
+  });
+
+  it("keeps a mailbox that had Space while its server can't be asked", () => {
+    expect(withKnownSpace([{ accountId: "a" }, { accountId: "b", offline: true }])).toEqual([{ accountId: "a" }]);
+    expect(withKnownSpace([{ accountId: "a", offline: true }])).toEqual([{ accountId: "a", offline: true }]);
+    expect(knownSpaceAccounts()).toEqual(["a"]);
   });
 });

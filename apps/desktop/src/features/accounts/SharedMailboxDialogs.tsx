@@ -13,6 +13,7 @@ import { sharedOf, useSharedMailboxes } from "@/state/sharedMailboxes";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
 import { clearLocalDraft, loadLocalDraft } from "../compose/localDraft";
+import { forgetSpace } from "../space/space";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -145,6 +146,7 @@ function RemoveQuestion({ account, onDone }: { account: Account; onDone: () => v
       const settings = useSettings.getState();
       const gone = [account, ...(keepShared ? shared.filter((mailbox) => mailbox.serverShared) : shared)];
       for (const removed of gone) settings.setAccountWorkspace(removed.id, "private");
+      forgetSpace(gone.map((removed) => removed.id));
       await client.invalidateQueries();
       const goneIds = new Set(gone.map((removed) => removed.id));
       const ui = useUi.getState();

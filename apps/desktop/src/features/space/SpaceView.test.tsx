@@ -6,16 +6,24 @@ import { DemoSpace } from "@/backend/demo-space";
 import type { NewsInvocation } from "@/backend/types";
 import { i18n } from "@/i18n";
 import { todayKey } from "@/lib/calendarDates";
+import { queryKeys } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
 import { SpaceView } from "./SpaceView";
 import { useSpaceUi } from "./useSpace";
 
 let server = new DemoSpace("acc");
+let client = new QueryClient();
 const fake = {
   kind: "tauri",
   listAccounts: vi.fn(async () => []),
   spaceAccounts: vi.fn(async () => [{ accountId: "acc" }]),
-  spaceCall: vi.fn(async (_accountId: string, calls: NewsInvocation[]) => server.call(calls)),
+  // Writes refresh Space like the engine's `space:changed` does in the app.
+  spaceCall: vi.fn(async (_accountId: string, calls: NewsInvocation[]) => {
+    const answers = server.call(calls);
+    if (calls.some(([name]) => name.endsWith("/set") || name === "Space/capture"))
+      void client.invalidateQueries({ queryKey: queryKeys.space });
+    return answers;
+  }),
   calendarEvents: vi.fn(async () => []),
 };
 
@@ -24,12 +32,14 @@ vi.mock("@/backend/backend", async (original) => ({
   backend: () => fake,
 }));
 
-const wrap = () =>
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+const wrap = () => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
       <SpaceView />
     </QueryClientProvider>,
   );
+};
 
 describe("Space view", () => {
   beforeAll(async () => {

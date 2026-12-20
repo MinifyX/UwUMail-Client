@@ -139,9 +139,9 @@ for. What is planned but not there yet is on the [roadmap](roadmap.md).
 
 Mailboxes on a UwUMail server with CalDAV get *Space*: notes, tasks, a planner
 and a journal in one place (UwUMail-Server docs/jmap-space.md). *Quick note*
-saves a thought to the Space inbox from anywhere: the global shortcut
-(Ctrl/⌘+Shift+Space by default, changeable in the settings), the tray menu or
-the button in Space. Without a connection it waits on the device and goes out
+saves a thought to the Space inbox from anywhere: a global shortcut (none by
+default, so it takes no key from other apps; set one in the settings), the tray
+menu or the button in Space. Without a connection it waits on the device and goes out
 later. From the inbox a note becomes a task (today, soon, tomorrow, someday),
 a note or a line in today's journal. Tasks are VTODOs in the server's "Space"
 calendar, so Apple Reminders and Thunderbird see them too. The planner shows

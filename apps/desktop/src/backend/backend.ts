@@ -128,6 +128,7 @@ import type {
   UnsubscribeOutcome,
   UpdateInfo,
   NewsAccount,
+  SpaceAccount,
   SpamAccount,
   NewsInvocation,
 } from "./types";
@@ -502,8 +503,8 @@ export interface Backend {
   newsCall(accountId: string, calls: NewsInvocation[]): Promise<[string, Record<string, unknown>][]>;
   /** A News picture (`/jmap/image/…` of its server) as a `data:` URL. */
   newsImage(accountId: string, url: string): Promise<string>;
-  /** Mailboxes whose own UwUMail account has Space (never shares). */
-  spaceAccounts(): Promise<NewsAccount[]>;
+  /** Mailboxes whose own UwUMail account has Space (never shares), and the ones that can't be asked now. */
+  spaceAccounts(): Promise<SpaceAccount[]>;
   /**
    * Runs Space JMAP methods (`SpaceNote/`, `Journal/`, `SpaceTask/`, `Space/capture` only) in one
    * request and hands back the raw responses, `["error", { type }]` included.

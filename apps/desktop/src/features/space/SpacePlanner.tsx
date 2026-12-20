@@ -7,7 +7,7 @@ import { addDays, clockOf, todayKey, type DateKey } from "@/lib/calendarDates";
 import { useUi } from "@/state/ui";
 import { useOccurrences } from "../calendar/useCalendarData";
 import { PaneHeader, TaskList } from "./SpaceView";
-import { dueDay, MAX_TEXT, weekDays } from "./space";
+import { draftOf, dueDay, MAX_TEXT, setDraft, weekDays } from "./space";
 import { useJournal, useSpaceActions, useSpaceTasks, useSpaceUi } from "./useSpace";
 
 const dayLabel = (day: DateKey, language: string, options: Intl.DateTimeFormatOptions) =>
@@ -164,28 +164,50 @@ export function JournalPane({ accountId, title, leading }: { accountId: string; 
   );
 }
 
-/** Saves a second after typing stops and when the field is left; nothing is written for an empty new day. */
+/**
+ * Saves a second after typing stops and when the field is left; nothing is written for an empty new
+ * day. Text that couldn't be written stays as a draft on this device and comes back here.
+ */
 function JournalEditor({ accountId, date, entry }: { accountId: string; date: DateKey; entry?: JournalEntry }) {
   const { t } = useT();
   const actions = useSpaceActions(accountId);
-  const [text, setText] = useState(entry?.text ?? "");
-  const saved = useRef(entry?.text ?? "");
+  const draftKey = `${accountId}:journal:${date}`;
+  const [text, setText] = useState(() => draftOf(draftKey) ?? entry?.text ?? "");
+  // What the server has; null after a failed write, so the next save tries again.
+  const saved = useRef<string | null>(entry?.text ?? "");
   // The entry's id, also right after this editor made it; saves wait for each other, so a day gets one.
   const entryId = useRef(entry?.id);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const timer = useRef<number | undefined>(undefined);
   const write = (patch: Partial<JournalEntry>) => {
-    queue.current = queue.current.then(async () => {
-      const id = await actions.saveJournal(date, entryId.current ?? entry?.id, patch);
-      if (id) entryId.current = id;
+    const done = queue.current.then(async () => {
+      const result = await actions.saveJournal(date, entryId.current ?? entry?.id, patch);
+      if (result) entryId.current = result.id;
+      return result;
     });
+    queue.current = done;
+    return done;
   };
   const latest = useRef(text);
   const save = () => {
     window.clearTimeout(timer.current);
-    if (latest.current === saved.current) return;
-    saved.current = latest.current;
-    write({ text: latest.current });
+    const now = latest.current;
+    if (now === saved.current) return;
+    saved.current = now;
+    void write({ text: now }).then((result) => {
+      if (!result) {
+        if (saved.current === now) saved.current = null;
+        setDraft(draftKey, latest.current);
+        return;
+      }
+      setDraft(draftKey, null);
+      // Another device had made the day: its text is now above this one's.
+      if (result.before) {
+        saved.current = result.before + now;
+        latest.current = result.before + latest.current;
+        setText(latest.current);
+      }
+    });
   };
   // Leaving the day (or Space) saves what is still waiting.
   const saveOnLeave = useRef(save);
@@ -212,7 +234,7 @@ function JournalEditor({ accountId, date, entry }: { accountId: string; date: Da
       <Toggle
         checked={entry?.private ?? false}
         disabled={!entry}
-        onChange={(value) => write({ private: value })}
+        onChange={(value) => void write({ private: value })}
         label={t("space.journal.privateLabel")}
         description={t("space.journal.privateDesc")}
       />

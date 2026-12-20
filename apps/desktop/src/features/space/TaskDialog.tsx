@@ -3,8 +3,7 @@ import { useId, useState, type FormEvent } from "react";
 import type { SpaceBucket, SpaceTask } from "@/backend/types";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
-import { todayKey } from "@/lib/calendarDates";
-import { MAX_TEXT, MAX_TITLE } from "./space";
+import { bucketToSend, MAX_TEXT, MAX_TITLE } from "./space";
 import { useSpaceActions } from "./useSpace";
 
 /** Where the person can put a task; "planned" comes from a date, the others are kept as chosen. */
@@ -12,8 +11,8 @@ const CHOICES: SpaceBucket[] = ["inbox", "today", "soon", "someday"];
 
 /**
  * A task's title, notes, due day (and time) and bucket. A due day by today makes it a today task, a
- * later one a planned task unless soon or someday is chosen (UwUMail-Server docs/jmap-space.md). Mount it
- * keyed by the task, while it is open.
+ * later one a planned task unless soon or someday is chosen (UwUMail-Server docs/jmap-space.md,
+ * `bucketToSend`). Mount it keyed by the task, while it is open.
  */
 export function TaskDialog({ accountId, task, onClose }: { accountId: string; task: SpaceTask; onClose: () => void }) {
   const { t } = useT();
@@ -22,27 +21,28 @@ export function TaskDialog({ accountId, task, onClose }: { accountId: string; ta
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes);
   const [day, setDay] = useState(task.due?.slice(0, 10) ?? "");
-  const [time, setTime] = useState(task.due && task.due.length > 10 ? task.due.slice(11, 16) : "");
+  const initialTime = task.due && task.due.length > 10 ? task.due.slice(11, 16) : "";
+  const [time, setTime] = useState(initialTime);
   const [bucket, setBucket] = useState<SpaceBucket>(task.bucket);
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const due = day ? (time ? `${day}T${time}:00` : day) : null;
-    // The server reads the bucket from the day: by today is today, later without a kept bucket is planned.
-    const reads: SpaceBucket =
-      due && day <= todayKey()
-        ? "today"
-        : bucket === "planned" || bucket === "inbox"
-          ? due
-            ? "planned"
-            : "inbox"
-          : bucket;
+    // Unchanged inputs keep the due as it was (a CalDAV client may have set seconds).
+    const due =
+      day === (task.due?.slice(0, 10) ?? "") && time === initialTime
+        ? task.due
+        : day
+          ? time
+            ? `${day}T${time}:00`
+            : day
+          : null;
+    const sendBucket = bucketToSend(task, due, bucket);
     const patch: Partial<SpaceTask> = {};
     if (title.trim() !== task.title) patch.title = title.trim();
     if (notes !== task.notes) patch.notes = notes;
     if (due !== task.due) patch.due = due;
-    if (reads !== task.bucket) patch.bucket = reads;
+    if (sendBucket) patch.bucket = sendBucket;
     setBusy(true);
     const saved = Object.keys(patch).length === 0 || (await actions.updateTask(task.id, patch));
     setBusy(false);
