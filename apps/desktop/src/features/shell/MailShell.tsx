@@ -45,6 +45,9 @@ import { LazyCalendar, LazyCalendarDialogs } from "./LazyCalendar";
 import { LazyContactDialogs, LazyContacts } from "./LazyContacts";
 import { LazyReports } from "./LazyReports";
 import { LazyNews } from "./LazyNews";
+import { LazySpace } from "./LazySpace";
+import { CaptureDialog } from "../space/CaptureDialog";
+import { useSpaceAvailable } from "../space/useSpace";
 import { LazySpam } from "./LazySpam";
 import { LazyReceipts, LazyShipments } from "./LazyShipments";
 import { useReportDigest } from "../reports/useReportDigest";
@@ -221,6 +224,11 @@ export function MailShell() {
   useEffect(() => {
     if (receiptsAvailable === false && section === "receipts") useUi.getState().setSection("mail");
   }, [receiptsAvailable, section]);
+  const spaceAvailable = useSpaceAvailable();
+  // No mailbox has Space (any more): no Space view.
+  useEffect(() => {
+    if (spaceAvailable === false && section === "space") useUi.getState().setSection("mail");
+  }, [spaceAvailable, section]);
   const newsAvailable = useNewsAvailable();
   // The server switched News off: no News view any more.
   useEffect(() => {
@@ -335,6 +343,8 @@ export function MailShell() {
               <LazyReceipts />
             ) : section === "news" ? (
               <LazyNews />
+            ) : section === "space" ? (
+              <LazySpace />
             ) : section === "reports" ? (
               <LazyReports />
             ) : section === "spam" ? (
@@ -387,6 +397,7 @@ export function MailShell() {
       <AddAccountDialog />
       <CommandPalette commands={commands} />
       <ShortcutsDialog />
+      <CaptureDialog />
       <MoveDialog />
       <SnoozeDialog />
       <LabelPicker />

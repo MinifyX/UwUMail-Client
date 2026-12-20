@@ -1081,6 +1081,10 @@ export type BackendEvent =
   | { type: "shipments:changed"; notices?: ShipmentNotice[] }
   /** News sources, collections or items changed on the server. */
   | { type: "news:changed" }
+  /** Space notes, journal entries or tasks changed, here or on the server. */
+  | { type: "space:changed" }
+  /** The quick capture shortcut or the tray entry asks for the capture field. */
+  | { type: "space:capture" }
   /** Receipts changed: a payment mail arrived, or they were edited here or elsewhere. */
   | { type: "receipts:changed" }
   /** Approvals AI assistants wait for changed; `notices` already rang where the shell rings. */
@@ -2407,8 +2411,51 @@ export interface NewsAccount {
   accountId: string;
 }
 
+/** A mailbox with Space; `offline` when its server couldn't be asked (the page knows whether it had Space). */
+export interface SpaceAccount extends NewsAccount {
+  offline?: boolean;
+}
+
 /** One JMAP method call without its call id: `[name, args]`; `accountId` is filled in by the app. */
 export type NewsInvocation = [string, Record<string, unknown>];
+
+/** Where a task sits (UwUMail-Server docs/jmap-space.md); the server reads it from due and the kept bucket. */
+export type SpaceBucket = "inbox" | "today" | "soon" | "planned" | "someday";
+
+/** A note of Space: captured ones wait in the inbox (`state: "inbox"`). */
+export interface SpaceNote {
+  id: string;
+  state: "inbox" | "note";
+  text: string;
+  tags: string[];
+  pinned: boolean;
+  sourceNoteId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One journal entry per day (`date` is `YYYY-MM-DD`). */
+export interface JournalEntry {
+  id: string;
+  date: string;
+  text: string;
+  private: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A task of Space: a VTODO in the "Space" calendar. `due` is `YYYY-MM-DD` or a local `YYYY-MM-DDTHH:MM:SS`. */
+export interface SpaceTask {
+  id: string;
+  title: string;
+  notes: string;
+  due: string | null;
+  bucket: SpaceBucket;
+  done: boolean;
+  order: number | null;
+  parentId: string | null;
+  updatedAt: string;
+}
 
 export type NewsMatcherType = "sender" | "domain" | "listId";
 

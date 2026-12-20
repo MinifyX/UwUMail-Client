@@ -331,6 +331,11 @@ pub fn remember_offline_days(_days: Option<u32>) -> Result<(), Error> {
     Ok(())
 }
 
+/// Quick capture on phones comes with widgets and share sheets (Space phase 4).
+pub fn set_capture_shortcut(_app: &AppHandle, _shortcut: Option<&str>) -> Result<(), Error> {
+    Ok(())
+}
+
 /// iOS decides by itself when a resting app may look for mail (ios_refresh.rs, switched off under
 /// Settings → General → Background App Refresh); nothing to switch here. The setting stays hidden.
 pub fn set_run_in_background(_enabled: bool) -> Result<(), Error> {

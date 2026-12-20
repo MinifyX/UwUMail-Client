@@ -24,6 +24,7 @@ import { buildFolders, buildMessages, DEMO_ACCOUNTS, DEMO_IMAGE_TEXT, welcomeMes
 import { DEMO_PROFILE_PICTURES, DEMO_REMOTE_PICTURES, demoSenderPicture } from "./demo-pictures";
 import { demoRulesScript, demoValidateSieve } from "./demo-rules";
 import { DemoNews, demoNewsPicture } from "./demo-news";
+import { DemoSpace } from "./demo-space";
 import { DemoSpam } from "./demo-spam";
 import { DEMO_GRACE_DAYS, DemoReceipts } from "./demo-receipts";
 import { DemoUwudocs } from "./demo-uwudocs";
@@ -1348,6 +1349,26 @@ export class DemoBackend implements Backend {
   }
 
   private spam = new DemoSpam();
+
+  /** The demo's UwUMail server keeps Space for its own mailbox. */
+  private space = new DemoSpace(this.serverAccount);
+
+  async spaceAccounts() {
+    await wait(30);
+    return this.accounts.some((a) => a.id === this.space.accountId) ? [{ accountId: this.space.accountId }] : [];
+  }
+
+  async spaceCall(accountId: string, calls: NewsInvocation[]) {
+    await wait(60);
+    if (accountId !== this.space.accountId) throw new BackendError("not_found", "This mailbox has no Space.");
+    if (calls.some(([name]) => !/^(SpaceNote|Journal|SpaceTask|Space)\/[a-zA-Z]+$/.test(name)))
+      throw new BackendError("invalid_input", "Only Space methods.");
+    const responses = this.space.call(calls);
+    if (calls.some(([name]) => name.endsWith("/set") || name === "Space/capture")) this.emit({ type: "space:changed" });
+    return responses;
+  }
+
+  async setCaptureShortcut() {}
 
   async spamAccounts() {
     await wait(30);

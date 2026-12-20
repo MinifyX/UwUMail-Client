@@ -8,6 +8,7 @@ import { useReportsAvailable } from "../reports/useReports";
 import { useNewsAvailable } from "../news/useNews";
 import { useReceiptsAvailable } from "../receipts/useReceipts";
 import { useShipmentsAvailable } from "../shipments/useShipments";
+import { useSpaceAvailable } from "../space/useSpace";
 import { useSpamAvailable } from "../spam/useSpam";
 
 export const SECTIONS: { id: AppSection; icon: IconProps["icon"] }[] = [
@@ -17,6 +18,7 @@ export const SECTIONS: { id: AppSection; icon: IconProps["icon"] }[] = [
   { id: "shipments", icon: ICONS.parcel },
   { id: "receipts", icon: ICONS.receipt },
   { id: "news", icon: ICONS.feed },
+  { id: "space", icon: ICONS.notebook },
   { id: "reports", icon: ICONS.securityCheck },
   { id: "spam", icon: ICONS.spamFilter },
 ];
@@ -33,12 +35,14 @@ export function useAvailableSections(): AppSection[] {
   const reports = useReportsAvailable() ?? false;
   const news = useNewsAvailable() ?? false;
   const spam = useSpamAvailable() ?? false;
+  const space = useSpaceAvailable() ?? false;
   return SECTIONS.map((s) => s.id).filter(
     (id) =>
       id === "mail" ||
       (id === "shipments" && shipments) ||
       (id === "receipts" && receipts) ||
       (id === "news" && news) ||
+      (id === "space" && space) ||
       (id === "reports" && reports) ||
       (id === "spam" && spam) ||
       (id === "calendar" && calendar) ||

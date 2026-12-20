@@ -21,7 +21,8 @@
       "receipts": "Receipts",
       "reports": "Reports",
       "news": "News",
-      "spam": "Spam filter"
+      "spam": "Spam filter",
+      "space": "Space"
     },
     "scheduled": "Scheduled",
     "favorites": "Favorites"
@@ -4247,6 +4248,120 @@
         "share": "Share a chat export",
         "shareSteps": "In the chat choose “Export” → Share → UwUMail. UwUMail asks for the channel the next time it opens."
       }
+    }
+  },
+  "space": {
+    "back": "Back",
+    "account": "Mailbox",
+    "delete": "Delete",
+    "undo": "Undo",
+    "tasks": "Tasks",
+    "area": {
+      "inbox": "Inbox",
+      "today": "Today",
+      "soon": "Soon",
+      "planned": "Planned",
+      "someday": "Someday",
+      "planner": "Planner",
+      "journal": "Journal",
+      "notes": "Notes"
+    },
+    "bucket": {
+      "inbox": "By date",
+      "today": "Today",
+      "soon": "Soon",
+      "someday": "Someday"
+    },
+    "capture": {
+      "open": "Quick note",
+      "title": "Quick note",
+      "label": "Note",
+      "placeholder": "What's on your mind?",
+      "hint": "Ctrl/⌘ + Enter saves",
+      "save": "Save",
+      "saved": "Saved to the inbox",
+      "waiting": "Saved, goes out once the server can be reached"
+    },
+    "inbox": {
+      "notes": "Captured notes",
+      "empty": "Everything is sorted"
+    },
+    "sort": {
+      "open": "Sort",
+      "today": "Task for today",
+      "soon": "Task for soon",
+      "planned": "Task for tomorrow",
+      "someday": "Task for someday",
+      "note": "Keep as a note",
+      "journal": "Into today's journal"
+    },
+    "empty": {
+      "today": "Nothing left for today",
+      "soon": "Nothing open for the next few days",
+      "planned": "Nothing planned with a date",
+      "someday": "Nothing here for someday yet"
+    },
+    "task": {
+      "new": "New task",
+      "newPlaceholder": "New task",
+      "add": "Add",
+      "done": "“{{title}}” done",
+      "doneToast": "“{{title}}” done",
+      "untitled": "Untitled",
+      "edit": "Edit “{{title}}”",
+      "title": "Task",
+      "name": "Title",
+      "notes": "Notes",
+      "due": "Due",
+      "time": "Time",
+      "bucket": "List"
+    },
+    "planner": {
+      "previous": "Previous week",
+      "next": "Next week",
+      "thisWeek": "This week",
+      "today": "Today",
+      "free": "Nothing planned",
+      "events": "Events",
+      "allDay": "All day"
+    },
+    "journal": {
+      "previous": "Previous day",
+      "next": "Next day",
+      "days": "Entries",
+      "text": "Journal entry",
+      "placeholder": "How was your day?",
+      "private": "Private",
+      "privateLabel": "Private",
+      "privateDesc": "The AI never reads private entries, not even for the year in review."
+    },
+    "notes": {
+      "search": "Search notes",
+      "noMatch": "No note matches",
+      "empty": "No notes yet",
+      "untitled": "Empty note",
+      "new": "New note",
+      "pick": "Pick a note",
+      "text": "Note",
+      "placeholder": "Start writing …",
+      "tags": "Tags",
+      "tagsPlaceholder": "Tags, separated by commas",
+      "pin": "Pin",
+      "unpin": "Unpin"
+    },
+    "shortcut": {
+      "label": "Shortcut for quick notes",
+      "desc": "Opens the quick note field into Space from anywhere, for example CommandOrControl+Alt+N. Empty (the default) leaves only the tray entry.",
+      "taken": "The shortcut {{shortcut}} doesn't work here: it is taken, or the system allows no global shortcuts."
+    },
+    "error": {
+      "generic": "That didn't work. Please try again.",
+      "overQuota": "Space is full. Delete old notes to make room.",
+      "invalidProperties": "The server didn't take that.",
+      "alreadyExists": "This day already has an entry.",
+      "connection_failed": "The server can't be reached right now.",
+      "notFound": "That doesn't exist any more.",
+      "forbidden": "That can't be changed here."
     }
   }
 }

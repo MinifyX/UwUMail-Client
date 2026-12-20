@@ -66,7 +66,10 @@ pub fn plugins(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
         builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| background::on_second_instance(app, args)));
     #[cfg(target_os = "macos")]
     let builder = builder.plugin(background::single_instance::init());
-    let builder = builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_notification::init());
+    let builder = builder
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(background::capture_shortcut_plugin());
     #[cfg(self_update)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
@@ -317,6 +320,10 @@ pub async fn save_file(app: &AppHandle, file: &AttachmentFile) -> Result<bool, E
 /// The engine keeps the setting while it runs; desktop starts with everything.
 pub fn remember_offline_days(_days: Option<u32>) -> Result<(), Error> {
     Ok(())
+}
+
+pub fn set_capture_shortcut(app: &AppHandle, shortcut: Option<&str>) -> Result<(), Error> {
+    background::set_capture(app, shortcut)
 }
 
 pub fn set_run_in_background(enabled: bool) -> Result<(), Error> {

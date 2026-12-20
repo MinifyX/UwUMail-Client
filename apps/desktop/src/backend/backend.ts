@@ -128,6 +128,7 @@ import type {
   UnsubscribeOutcome,
   UpdateInfo,
   NewsAccount,
+  SpaceAccount,
   SpamAccount,
   NewsInvocation,
 } from "./types";
@@ -502,6 +503,18 @@ export interface Backend {
   newsCall(accountId: string, calls: NewsInvocation[]): Promise<[string, Record<string, unknown>][]>;
   /** A News picture (`/jmap/image/…` of its server) as a `data:` URL. */
   newsImage(accountId: string, url: string): Promise<string>;
+  /** Mailboxes whose own UwUMail account has Space (never shares), and the ones that can't be asked now. */
+  spaceAccounts(): Promise<SpaceAccount[]>;
+  /**
+   * Runs Space JMAP methods (`SpaceNote/`, `Journal/`, `SpaceTask/`, `Space/capture` only) in one
+   * request and hands back the raw responses, `["error", { type }]` included.
+   */
+  spaceCall(accountId: string, calls: NewsInvocation[]): Promise<[string, Record<string, unknown>][]>;
+  /**
+   * The global shortcut and the tray entry for quick capture (desktop only); null takes both away,
+   * "" keeps only the tray entry. Throws when the system won't give the shortcut.
+   */
+  setCaptureShortcut(shortcut: string | null): Promise<void>;
   /** Subscribes to the feeds of an OPML file (at most 2 MB), its bytes as base64 (`data`). */
   newsOpmlImport(accountId: string, data: string): Promise<{ created: number; failed: number }>;
   /** Saves the sources as OPML where the person picks; false when they cancelled. */

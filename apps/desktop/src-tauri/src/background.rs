@@ -7,9 +7,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, WindowEvent};
-use uwumail_core::Engine;
+use tauri::{AppHandle, Emitter, Manager, WindowEvent, Wry};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use uwumail_core::mailto::{self, MailtoDraft};
+use uwumail_core::{Engine, Error};
 
 /// Started by Windows at sign-in: stay in the tray until someone asks.
 pub const AUTOSTART_FLAG: &str = "--autostart";
@@ -35,6 +36,42 @@ pub fn show_main_window(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+    }
+}
+
+/// The tray's "capture" entry, enabled while some mailbox has Space (`set_capture`).
+struct CaptureItem(MenuItem<Wry>);
+
+/// Brings the window with the quick capture field open (`space:capture` in the page).
+fn open_capture(app: &AppHandle) {
+    show_main_window(app);
+    let _ = app.emit("space:capture", ());
+}
+
+/// Global shortcuts; only the one `set_capture` registers exists, and it opens quick capture.
+pub fn capture_shortcut_plugin() -> tauri::plugin::TauriPlugin<Wry> {
+    tauri_plugin_global_shortcut::Builder::new()
+        .with_handler(|app, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                open_capture(app);
+            }
+        })
+        .build()
+}
+
+/// Sets the quick capture shortcut (`CommandOrControl+Shift+Space` and the like) and enables the
+/// tray entry; `None` takes both away. An empty shortcut keeps only the tray entry.
+pub fn set_capture(app: &AppHandle, shortcut: Option<&str>) -> Result<(), Error> {
+    if let Some(item) = app.try_state::<CaptureItem>() {
+        let _ = item.0.set_enabled(shortcut.is_some());
+    }
+    let shortcuts = app.global_shortcut();
+    shortcuts.unregister_all().map_err(|error| Error::internal(error.to_string()))?;
+    match shortcut.map(str::trim).filter(|shortcut| !shortcut.is_empty()) {
+        Some(shortcut) => shortcuts
+            .register(shortcut)
+            .map_err(|error| Error::invalid(format!("The shortcut {shortcut} isn't available: {error}"))),
+        None => Ok(()),
     }
 }
 
@@ -154,6 +191,7 @@ pub mod single_instance {
 
 struct Labels {
     open: &'static str,
+    capture: &'static str,
     sync: &'static str,
     quit: &'static str,
 }
@@ -161,9 +199,14 @@ struct Labels {
 fn labels() -> Labels {
     let german = sys_locale::get_locale().is_some_and(|locale| locale.to_ascii_lowercase().starts_with("de"));
     if german {
-        Labels { open: "UwUMail öffnen", sync: "Nach neuen Mails sehen", quit: "UwUMail beenden" }
+        Labels {
+            open: "UwUMail öffnen",
+            capture: "Schnell notieren",
+            sync: "Nach neuen Mails sehen",
+            quit: "UwUMail beenden",
+        }
     } else {
-        Labels { open: "Open UwUMail", sync: "Check for new mail", quit: "Quit UwUMail" }
+        Labels { open: "Open UwUMail", capture: "Quick note", sync: "Check for new mail", quit: "Quit UwUMail" }
     }
 }
 
@@ -183,13 +226,16 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     let labels = labels();
     let open = MenuItem::with_id(app, "open", labels.open, true, None::<&str>)?;
     let sync = MenuItem::with_id(app, "sync", labels.sync, true, None::<&str>)?;
+    // Enabled by the page once a mailbox has Space (`set_capture`).
+    let capture = MenuItem::with_id(app, "capture", labels.capture, false, None::<&str>)?;
+    app.manage(CaptureItem(capture.clone()));
     // On macOS this is AppKit's own Quit: it goes through `terminate:` like ⌘Q and the Dock, so the
     // quit guard (desktop.rs) lets the page save the open draft first. `app.exit` would skip that.
     #[cfg(target_os = "macos")]
     let quit = PredefinedMenuItem::quit(app, Some(labels.quit))?;
     #[cfg(not(target_os = "macos"))]
     let quit = MenuItem::with_id(app, "quit", labels.quit, true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &sync, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &capture, &sync, &PredefinedMenuItem::separator(app)?, &quit])?;
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("UwUMail")
         .menu(&menu)
@@ -198,6 +244,7 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_main_window(app),
+            "capture" => open_capture(app),
             "sync" => app.state::<Engine>().sync_now(None),
             "quit" => app.exit(0),
             _ => {}

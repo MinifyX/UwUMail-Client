@@ -11,6 +11,7 @@ use uwumail_core::jmap_news::{NewsAccount, NewsEmail};
 use uwumail_core::jmap_prm::PrmSettings;
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
 use uwumail_core::jmap_receipts::{ReceiptExport, ReceiptFilter, ReceiptPatch};
+use uwumail_core::jmap_space::SpaceAccount;
 use uwumail_core::jmap_spam::SpamAccount;
 use uwumail_core::jmap_uwudocs::{UwuDocsPatch, UwuDocsStatus};
 use uwumail_core::model::{Person, ReportAccount, ReportOverview, SenderGroup};
@@ -684,6 +685,23 @@ pub async fn news_retention(engine: State<'_, Engine>, account_id: String) -> Co
 #[tauri::command]
 pub async fn set_news_retention(engine: State<'_, Engine>, account_id: String, days: u64) -> CommandResult<()> {
     engine.set_news_retention(&account_id, days).await
+}
+
+/// The mailboxes with Space (UwUMail-Server docs/jmap-space.md); empty hides the Space area.
+#[tauri::command]
+pub async fn space_accounts(engine: State<'_, Engine>) -> CommandResult<Vec<SpaceAccount>> {
+    engine.space_accounts().await
+}
+
+/// Space's JMAP methods (`SpaceNote/*`, `Journal/*`, `SpaceTask/*`, `Space/capture` only) in the
+/// mailbox's own account; answers come back as they came, `error` answers included.
+#[tauri::command]
+pub async fn space_call(
+    engine: State<'_, Engine>,
+    account_id: String,
+    calls: Vec<(String, Value)>,
+) -> CommandResult<Vec<(String, Value)>> {
+    engine.space_call(&account_id, calls).await
 }
 
 /// A newsletter item's mail as this device's thread and message, or null while it isn't here.

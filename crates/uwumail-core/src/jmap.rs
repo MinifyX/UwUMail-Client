@@ -46,6 +46,9 @@ pub const SHIPMENTS: &str = "urn:uwumail:jmap:shipments";
 /// A UwUMail server that reads feeds for the login's own account (`NewsSource/*`, `NewsItem/*`,
 /// UwUMail-Server docs/news.md).
 pub const NEWS: &str = "urn:uwumail:jmap:news";
+/// A UwUMail server that keeps notes, journal entries and tasks of the login's own account
+/// (`SpaceNote/*`, `Journal/*`, `SpaceTask/*`, `Space/capture`; UwUMail-Server docs/jmap-space.md).
+pub const SPACE: &str = "urn:uwumail:jmap:space";
 /// A UwUMail server that reads payments, invoices and refunds from the mail of the login's own
 /// account (`Receipt/*`, UwUMail-Server docs/jmap-receipts.md).
 pub const RECEIPTS: &str = "urn:uwumail:jmap:receipts";
@@ -260,6 +263,9 @@ pub struct Session {
     /// The server reads feeds for the own account (`NEWS` in its `accountCapabilities`, only
     /// while the admin has News on).
     pub news: bool,
+    /// The server keeps Space for the own account (`SPACE` in its `accountCapabilities`, only
+    /// while CalDAV is allowed for the login).
+    pub space: bool,
     /// The server keeps the people data of the own account (`PRM` in its `accountCapabilities`).
     pub prm: bool,
     /// The server also writes activities and reminders into calendars (`calendars` of `PRM`).
@@ -483,6 +489,13 @@ impl Session {
                 .and_then(|account| account.get("accountCapabilities"))
                 .and_then(Value::as_object)
                 .is_some_and(|own| own.contains_key(NEWS));
+        let space = capabilities.contains_key(SPACE)
+            && document
+                .get("accounts")
+                .and_then(|accounts| accounts.get(&account_id))
+                .and_then(|account| account.get("accountCapabilities"))
+                .and_then(Value::as_object)
+                .is_some_and(|own| own.contains_key(SPACE));
         let prm = capabilities.contains_key(PRM)
             && document
                 .get("accounts")
@@ -567,6 +580,7 @@ impl Session {
             lookup_carriers,
             receipts,
             news,
+            space,
             prm,
             prm_calendars,
             prm_channels,
@@ -627,6 +641,7 @@ impl Session {
             lookup_carriers: Vec::new(),
             receipts: None,
             news: false,
+            space: false,
             prm: false,
             prm_calendars: false,
             prm_channels: false,
@@ -954,6 +969,9 @@ impl Client {
         }
         if self.session.news {
             using.push(NEWS);
+        }
+        if self.session.space {
+            using.push(SPACE);
         }
         if self.session.receipts.is_some() {
             using.push(RECEIPTS);
@@ -2191,6 +2209,25 @@ mod tests {
         document["capabilities"][NEWS] = json!({});
         document["accounts"]["a1"]["accountCapabilities"].as_object_mut().unwrap().remove(NEWS);
         assert!(!Session::parse(&document, &base).unwrap().news);
+    }
+
+    #[test]
+    fn space_only_in_the_own_account_of_a_session_that_names_it() {
+        let base = Url::parse("https://mail.uwumail.test/jmap/session").unwrap();
+        let mut document = json!({
+            "capabilities": { CORE: {}, MAIL: {}, SPACE: {} },
+            "accounts": {
+                "a1": { "accountCapabilities": { MAIL: {}, SPACE: { "maxTextChars": 100000 } } },
+                "a2": { "isPersonal": false, "accountCapabilities": { MAIL: {} } },
+            },
+            "primaryAccounts": { MAIL: "a1", SPACE: "a1" },
+            "apiUrl": "/jmap/api", "downloadUrl": "/jmap/download", "uploadUrl": "/jmap/upload",
+        });
+        let session = Session::parse(&document, &base).unwrap();
+        assert!(session.space);
+        assert!(session.shared_view("a2").is_none_or(|shared| !shared.space), "shared accounts never have it");
+        document["accounts"]["a1"]["accountCapabilities"].as_object_mut().unwrap().remove(SPACE);
+        assert!(!Session::parse(&document, &base).unwrap().space, "CalDAV is off for the login");
     }
 
     #[test]

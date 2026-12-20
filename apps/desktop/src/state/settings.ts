@@ -140,6 +140,8 @@ export interface Settings {
   privacyProxy: string;
   /** Closing the window keeps UwUMail running in the tray. */
   runInBackground: boolean;
+  /** Desktop: the global shortcut that opens quick capture into Space (Tauri's accelerator form); "" is none. */
+  captureShortcut: string;
   /** New-mail notifications name sender and subject; off, they only say that new mail came. */
   notifyShowContent: boolean;
   /** Notifications of mails with a sign-in code show the code on the lock screen too. */
@@ -259,6 +261,7 @@ export const DEFAULT_SETTINGS: Settings = {
   senderPictures: true,
   privacyProxy: "",
   runInBackground: true,
+  captureShortcut: "",
   notifyShowContent: true,
   notifyCodeOnLockScreen: false,
   notifyShipments: true,
