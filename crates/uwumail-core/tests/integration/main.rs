@@ -20,6 +20,7 @@ mod jmap_scheduled;
 mod mcp_approvals;
 mod news;
 mod pictures_live;
+mod space;
 mod stalwart;
 mod system_notice;
 mod uwudocs;

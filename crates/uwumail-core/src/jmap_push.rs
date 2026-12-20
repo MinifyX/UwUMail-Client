@@ -196,6 +196,9 @@ pub struct Extras {
     pub approvals: bool,
     /// News and its announcements of new items (`NewsNotification`, UwUMail-Server docs/news.md).
     pub news: bool,
+    /// Notes, journal and tasks of Space (UwUMail-Server docs/jmap-space.md); named only for a
+    /// full subscription, they are nothing to notify about.
+    pub space: bool,
     /// Only the types worth a notification (the endpoint's `alerts_only`).
     pub alerts_only: bool,
 }
@@ -207,6 +210,7 @@ impl Extras {
             codes: client.session.verification,
             approvals: client.session.mcp.is_some(),
             news: client.session.news,
+            space: client.session.space,
             alerts_only: false,
         }
     }
@@ -247,6 +251,9 @@ pub fn types(extras: Extras) -> Value {
     }
     if extras.news {
         named.extend_from_slice(&crate::jmap_news::PUSH_TYPES);
+    }
+    if extras.space {
+        named.extend_from_slice(&crate::jmap_space::TYPES);
     }
     json!(named)
 }
@@ -496,7 +503,7 @@ mod tests {
             Some(&json!(TYPES_WITH_CODES))
         );
         // Approvals are named like the codes, the request and the changes both.
-        let both = Extras { codes: true, approvals: true, news: false, alerts_only: false };
+        let both = Extras { codes: true, approvals: true, news: false, space: false, alerts_only: false };
         let named = renew_arguments("P43", "2026-10-11T00:00:00Z", both);
         let types = named.pointer("/update/P43/types").and_then(Value::as_array).unwrap();
         assert!(types.contains(&json!("McpApprovalRequest")) && types.contains(&json!("McpApproval")));
@@ -595,7 +602,7 @@ mod tests {
     fn alerts_only_asks_for_what_rings_and_keeps_asking() {
         let alerts = Extras { alerts_only: true, ..Extras::default() };
         assert_eq!(types(alerts), json!(["EmailDelivery", "EmailPreview", "CalendarAlert"]));
-        let all = Extras { alerts_only: true, codes: true, approvals: true, news: true };
+        let all = Extras { alerts_only: true, codes: true, approvals: true, news: true, space: false };
         assert_eq!(
             types(all),
             json!([
@@ -631,6 +638,14 @@ mod tests {
         let named = named.as_array().unwrap();
         assert!(named.contains(&json!("NewsNotification")) && named.contains(&json!("NewsItem")));
         assert!(!types(Extras { codes: true, ..Extras::default() }).as_array().unwrap().contains(&json!("NewsItem")));
+        let space = types(Extras { codes: true, space: true, ..Extras::default() });
+        assert!(space.as_array().unwrap().contains(&json!("SpaceTask")));
+        assert!(
+            !types(Extras { alerts_only: true, space: true, ..Extras::default() })
+                .as_array()
+                .unwrap()
+                .contains(&json!("SpaceNote"))
+        );
     }
 
     #[test]
