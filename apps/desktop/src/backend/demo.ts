@@ -1384,8 +1384,9 @@ export class DemoBackend implements Backend {
     return this.space.upload(`data:${mimeType};base64,${base64}`);
   }
 
-  async spacePhoto(_accountId: string, blobId: string) {
+  async spacePhoto(accountId: string, blobId: string) {
     await wait(40);
+    if (accountId !== this.space.accountId) throw new BackendError("not_found", "This mailbox has no Space.");
     const photo = this.space.photo(blobId);
     if (!photo) throw new BackendError("not_found", "The photo isn't there.");
     return photo;

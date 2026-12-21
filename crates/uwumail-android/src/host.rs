@@ -185,8 +185,10 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
                         }
                     }
                     // The evening review, on the reminders' channel; a tap opens it (no `taskId`).
-                    if let Some((title, body)) = review.as_ref().and_then(|r| notify::review_notification(&prefs, r)) {
-                        let args = json!({ "accountId": review.as_ref().map(|r| &r.account_id), "title": title, "body": body });
+                    if let Some(review) = &review
+                        && let Some((title, body)) = notify::review_notification(&prefs, review)
+                    {
+                        let args = json!({ "accountId": review.account_id, "title": title, "body": body });
                         if let Err(error) = bridge::call("notifySpaceReminder", &args) {
                             tracing::warn!("Couldn't show the evening review: {error}");
                         }

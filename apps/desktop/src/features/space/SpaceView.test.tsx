@@ -5,9 +5,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { DemoSpace } from "@/backend/demo-space";
 import { ARMING_MS } from "@/components/ui/armed";
 import { useCalendarUi } from "../calendar/state";
-import type { NewsInvocation } from "@/backend/types";
+import type { JournalEntry, NewsInvocation } from "@/backend/types";
 import { i18n } from "@/i18n";
-import { todayKey } from "@/lib/calendarDates";
+import { addDays, todayKey } from "@/lib/calendarDates";
 import { queryKeys } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
 import { useToasts } from "@/state/toasts";
@@ -48,6 +48,10 @@ const fake = {
     { id: "contact-noah", accountId: "acc", displayName: "Noah", emails: [] },
   ]),
   uwudocsLibraries: vi.fn(async () => []),
+  spaceUpload: vi.fn(async (_accountId: string, data: string, mime: string) =>
+    server.upload(`data:${mime};base64,${data}`),
+  ),
+  spacePhoto: vi.fn(async (_accountId: string, blobId: string) => server.photo(blobId) ?? ""),
 };
 
 vi.mock("@/backend/backend", async (original) => ({
@@ -235,6 +239,26 @@ describe("Space view", () => {
     await screen.findByRole("button", { name: "Remove link to Noah" });
   });
 
+  it("adds photos one after another without losing the first", async () => {
+    useSpaceUi.setState({ area: "journal" });
+    const { container } = wrap();
+    await screen.findByRole("textbox", { name: "Journal entry" });
+    const photos = () => {
+      const ids = (server.call([["Journal/query", {}]])[0]![1] as { ids: string[] }).ids;
+      const got = server.call([["Journal/get", { ids }]])[0]![1] as { list: JournalEntry[] };
+      return got.list[0]?.photos ?? [];
+    };
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const add = (name: string) =>
+      fireEvent.change(input, { target: { files: [new File(["GIF89a"], name, { type: "image/gif" })] } });
+    add("a.gif");
+    await waitFor(() => expect(photos()).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add photo" }).hasAttribute("disabled")).toBe(false));
+    add("b.gif");
+    await waitFor(() => expect(photos()).toHaveLength(2));
+    expect(photos().every((id) => id.startsWith("J"))).toBe(true);
+  });
+
   it("reviews the day and moves what is left to tomorrow", async () => {
     useSpaceUi.setState({ area: "today", review: {} });
     wrap();
@@ -247,5 +271,17 @@ describe("Space view", () => {
       ids: string[];
     };
     expect(open.ids).toEqual([]);
+  });
+
+  it("shows a review from yesterday without moving today's tasks", async () => {
+    useSpaceUi.setState({
+      area: "today",
+      review: { pushed: { accountId: "acc", date: addDays(todayKey(), -1), done: [], doneCount: 0, left: 0 } },
+    });
+    wrap();
+    const dialog = await screen.findByRole("dialog", { name: "What did you get done today?" });
+    await within(dialog).findByText(/Done \(/);
+    expect(within(dialog).queryByText("Abwasch")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /to tomorrow/ })).toBeNull();
   });
 });

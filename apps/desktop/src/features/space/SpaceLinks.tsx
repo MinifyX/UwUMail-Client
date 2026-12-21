@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button, Icon, ICONS, type IconProps, TextInput } from "@uwusuite/design";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useId, useState } from "react";
 import { backend } from "@/backend/backend";
 import type { SpaceLink } from "@/backend/types";
 import { Dialog } from "@/components/ui/Dialog";
@@ -71,7 +71,8 @@ function useLinkTarget(accountId: string, link: SpaceLink) {
       return { name: event?.title ?? null, open: event ? () => useUi.getState().setSection("calendar") : null };
     }
     case "document": {
-      for (const library of libraries) {
+      // shortcut: the id has no library, so two libraries of one mailbox could share a docId; add it if that shows up.
+      for (const library of libraries.filter((l) => l.accountId === accountId)) {
         const document = library.documents.find((d) => documentLinkId(d.id) === link.id);
         if (document) return { name: docTitle(document), open: () => void openLinkNow(docLink(library.url, document)) };
       }
@@ -307,13 +308,12 @@ const ITEM_ICONS = { SpaceNote: ICONS.note, Journal: ICONS.notebook, SpaceTask: 
 export function InSpace({ accountId, link }: { accountId: string | null; link: SpaceLink | null }) {
   const { t, i18n } = useT();
   const { data: items = [] } = useLinkedItems(accountId, link);
+  // A thread shows this once per message.
+  const headingId = useId();
   if (!accountId || items.length === 0) return null;
   return (
-    <section aria-labelledby="uwu-in-space" className="flex flex-col gap-1">
-      <h3
-        id="uwu-in-space"
-        className="flex items-center gap-1.5 text-meta font-bold tracking-wide text-muted uppercase"
-      >
+    <section aria-labelledby={headingId} className="flex flex-col gap-1">
+      <h3 id={headingId} className="flex items-center gap-1.5 text-meta font-bold tracking-wide text-muted uppercase">
         <Icon icon={ICONS.notebook} size="sm" />
         {t("space.links.inSpace")}
       </h3>

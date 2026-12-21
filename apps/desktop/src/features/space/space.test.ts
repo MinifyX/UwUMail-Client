@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "@/backend/backend";
 import { DemoSpace, readBucket } from "@/backend/demo-space";
-import type { SpaceNote, SpaceResult, SpaceTask } from "@/backend/types";
+import type { JournalEntry, SpaceNote, SpaceResult, SpaceTask } from "@/backend/types";
 import {
   resultLabels,
   bucketToSend,
@@ -157,6 +157,29 @@ describe("Space helpers", () => {
     expect(second).toEqual({ id: first.id, before: "Erster\n\n" });
     const got = server.call([["Journal/get", { ids: [first.id] }]])[0]![1] as { list: { text: string }[] };
     expect(got.list[0]!.text).toBe("Erster\n\nZweiter");
+  });
+
+  it("joins photos and links of a day another device made, keeping its mood and prompt", async () => {
+    const server = new DemoSpace("acc");
+    spaceCall.mockImplementation(async (_id: string, calls: [string, Record<string, unknown>][]) => server.call(calls));
+    const leni = { type: "contact" as const, id: "k1" };
+    const first = await writeJournal("acc", "2020-01-02", undefined, {
+      photos: ["P1"],
+      links: [leni],
+      mood: 4,
+      prompt: "Was war schön?",
+    });
+    const noah = { type: "contact" as const, id: "k2" };
+    await writeJournal("acc", "2020-01-02", undefined, { photos: ["P2"], links: [noah], mood: null });
+    await writeJournal("acc", "2020-01-02", undefined, { text: "Hallo", prompt: "Anderer Prompt" });
+    const got = server.call([["Journal/get", { ids: [first.id] }]])[0]![1] as { list: JournalEntry[] };
+    expect(got.list[0]).toMatchObject({
+      photos: ["P1", "P2"],
+      links: [leni, noah],
+      mood: 4,
+      prompt: "Was war schön?",
+      text: "Hallo",
+    });
   });
 
   it("keeps a mailbox that had Space while its server can't be asked", () => {

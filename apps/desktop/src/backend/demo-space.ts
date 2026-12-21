@@ -336,9 +336,22 @@ export class DemoSpace {
 
   /** Keeps a photo the page uploaded; returns its blob id. */
   upload(dataUrl: string): string {
-    const id = `P${this.next++}`;
+    const id = `U${this.next++}`;
     this.photos.set(id, dataUrl);
     return id;
+  }
+
+  /** Like the server: uploads (`U…`) named in a journal's `photos` become its own photos (`J…`). */
+  private sealPhotos(fields: Record<string, unknown>) {
+    if (!Array.isArray(fields.photos)) return undefined;
+    fields.photos = (fields.photos as string[]).map((id) => {
+      const data = id.startsWith("U") ? this.photos.get(id) : undefined;
+      if (data === undefined) return id;
+      const sealed = `J${this.next++}`;
+      this.photos.set(sealed, data);
+      return sealed;
+    });
+    return { photos: fields.photos as string[] };
   }
 
   photo(blobId: string): string | undefined {
@@ -347,9 +360,9 @@ export class DemoSpace {
 
   private set(type: string, args: Record<string, unknown>): Record<string, unknown> {
     const now = new Date().toISOString();
-    const created: Record<string, { id: string }> = {};
+    const created: Record<string, { id: string; photos?: string[] }> = {};
     const notCreated: Record<string, { type: string; existingId?: string }> = {};
-    const updated: Record<string, null> = {};
+    const updated: Record<string, { photos: string[] } | null> = {};
     const notUpdated: Record<string, { type: string }> = {};
     for (const [key, fields] of Object.entries((args.create ?? {}) as Record<string, Record<string, unknown>>)) {
       const existing = type === "Journal" ? this.journal.find((e) => e.date === fields.date) : undefined;
@@ -357,6 +370,7 @@ export class DemoSpace {
         notCreated[key] = { type: "alreadyExists", existingId: existing.id };
         continue;
       }
+      const sealed = type === "Journal" ? this.sealPhotos(fields) : undefined;
       const id = `${type === "SpaceNote" ? "sn" : type === "Journal" ? "sj" : "st"}${this.next++}`;
       if (type === "SpaceNote")
         this.notes.unshift({
@@ -393,7 +407,7 @@ export class DemoSpace {
           updatedAt: now,
         });
       }
-      created[key] = { id };
+      created[key] = { id, ...sealed };
     }
     for (const [id, patch] of Object.entries((args.update ?? {}) as Record<string, Record<string, unknown>>)) {
       const item = (type === "SpaceNote" ? this.notes : type === "Journal" ? this.journal : this.tasks).find(
@@ -410,7 +424,9 @@ export class DemoSpace {
         const completedAt = "done" in patch ? (patch.done ? now : null) : task.completedAt;
         Object.assign(task, patch, { due, kept, completedAt, bucket: readBucket(due, kept), updatedAt: now });
       } else Object.assign(item, patch, { updatedAt: now });
-      updated[id] = null;
+      updated[id] =
+        (type === "Journal" && "photos" in patch && this.sealPhotos(item as unknown as Record<string, unknown>)) ||
+        null;
     }
     const destroyed: string[] = [];
     for (const id of (args.destroy ?? []) as string[]) {

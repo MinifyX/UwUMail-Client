@@ -179,7 +179,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
             let place = format!("space:{}:{}", reminder.account_id, reminder.task_id);
             crate::mail_notifications::show(app, &place, title, body);
         }
-        // The evening review: the page shows it when UwUMail comes to the front (useSpaceReview).
+        // The evening review: the page offers it in a toast when UwUMail comes to the front (useSpaceReminders).
         if let Some(review) = review.as_ref().filter(|review| !crate::apple_push::covers(&review.account_id))
             && let Some((title, body)) = notify::review_notification(&prefs, review)
         {

@@ -16,7 +16,10 @@ export function ReviewDialog({ accountId }: { accountId: string | null }) {
   const { t } = useT();
   const review = useSpaceUi((s) => s.review);
   const open = review !== null && !!accountId;
-  const date = review?.pushed?.date ?? todayKey();
+  const today = todayKey();
+  const date = review?.pushed?.date ?? today;
+  // A review opened after midnight looks back only: today's open tasks are not that day's.
+  const past = date !== today;
   const { data: done = [], isSuccess } = useDoneTasks(accountId, open);
   const { data: tasks = [] } = useSpaceTasks(accountId);
   const actions = useSpaceActions(accountId);
@@ -27,10 +30,11 @@ export function ReviewDialog({ accountId }: { accountId: string | null }) {
   const close = () => useSpaceUi.getState().setReview(null);
   const move = async () => {
     setMoving(true);
-    const moved = await actions.moveToTomorrow(lists.left.map((task) => task.id));
+    const result = await actions.moveToTomorrow(lists.left.map((task) => task.id));
     setMoving(false);
-    if (moved === null) return;
-    toast(t("space.review.moved", { count: moved }), "success");
+    if (result === null) return;
+    if (result.moved > 0) toast(t("space.review.moved", { count: result.moved }), "success");
+    if (result.notMoved > 0) toast(t("space.review.notMoved", { count: result.notMoved }), "info");
     close();
   };
   return (
@@ -44,7 +48,7 @@ export function ReviewDialog({ accountId }: { accountId: string | null }) {
           <Button variant="ghost" onClick={close}>
             {t("space.review.close")}
           </Button>
-          {lists.left.length > 0 && (
+          {!past && lists.left.length > 0 && (
             <Button variant="primary" busy={moving} onClick={() => void move()}>
               <Icon icon={ICONS.next} size="sm" />
               {t("space.review.move", { count: lists.left.length })}
@@ -71,23 +75,25 @@ export function ReviewDialog({ accountId }: { accountId: string | null }) {
             <p className="text-[13px] text-muted">{t("space.review.noneDone")}</p>
           )}
         </section>
-        <section aria-labelledby="uwu-review-left">
-          <h3 id="uwu-review-left" className="pb-1 text-meta font-bold tracking-wide text-muted uppercase">
-            {t("space.review.left", { count: lists.left.length })}
-          </h3>
-          {lists.left.length > 0 ? (
-            <ul className="flex flex-col gap-1">
-              {lists.left.map((task) => (
-                <li key={task.id} className="flex items-center gap-2 text-[14px]">
-                  <Icon icon={ICONS.pending} size="sm" className="shrink-0 text-muted" />
-                  <span className="min-w-0 truncate">{task.title || t("space.task.untitled")}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-[13px] text-muted">{t("space.review.noneLeft")}</p>
-          )}
-        </section>
+        {!past && (
+          <section aria-labelledby="uwu-review-left">
+            <h3 id="uwu-review-left" className="pb-1 text-meta font-bold tracking-wide text-muted uppercase">
+              {t("space.review.left", { count: lists.left.length })}
+            </h3>
+            {lists.left.length > 0 ? (
+              <ul className="flex flex-col gap-1">
+                {lists.left.map((task) => (
+                  <li key={task.id} className="flex items-center gap-2 text-[14px]">
+                    <Icon icon={ICONS.pending} size="sm" className="shrink-0 text-muted" />
+                    <span className="min-w-0 truncate">{task.title || t("space.task.untitled")}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-muted">{t("space.review.noneLeft")}</p>
+            )}
+          </section>
+        )}
       </div>
     </Dialog>
   );

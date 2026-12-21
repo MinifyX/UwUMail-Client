@@ -66,8 +66,8 @@ async function toBase64(file: Blob): Promise<string> {
 }
 
 /**
- * An entry's photos: thumbnails that open big, and a button to add more. `onChange` gets the new
- * list of blob ids (the uploads' ids for new ones; the server answers with its own).
+ * An entry's photos: thumbnails that open big, and a button to add more. `onChange` changes the
+ * newest list of blob ids (the uploads' ids for new ones; the server answers with its own).
  */
 export function JournalPhotos({
   accountId,
@@ -76,7 +76,7 @@ export function JournalPhotos({
 }: {
   accountId: string;
   photos: string[];
-  onChange: (photos: string[]) => Promise<unknown>;
+  onChange: (update: (photos: string[]) => string[]) => Promise<unknown>;
 }) {
   const { t } = useT();
   const chooser = useRef<HTMLInputElement>(null);
@@ -94,7 +94,7 @@ export function JournalPhotos({
       const ids: string[] = [];
       for (const file of fitting)
         ids.push(await backend().spaceUpload(accountId, await toBase64(file), file.type || "image/jpeg"));
-      await onChange([...photos, ...ids]);
+      await onChange((now) => [...now, ...ids]);
     } catch (error) {
       toast(spaceErrorText(error), "error");
     } finally {
@@ -151,7 +151,7 @@ export function JournalPhotos({
               onClick={() => {
                 const id = open;
                 setOpen(null);
-                void onChange(photos.filter((p) => p !== id));
+                void onChange((now) => now.filter((p) => p !== id));
               }}
             >
               <Icon icon={ICONS.delete} size="sm" />

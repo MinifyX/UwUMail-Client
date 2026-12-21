@@ -89,30 +89,43 @@ export function checkSet(response: Record<string, unknown>) {
 
 /**
  * Writes a day's journal entry: a change, or a new one. When another device made the day first
- * (`alreadyExists`), this text goes below its text; `before` is that text plus the blank line.
+ * (`alreadyExists`), this text goes below its text (`before` is that text plus the blank line), and
+ * photos and links join its own: a list sent alone would delete the other device's photos.
+ * `photos` is the server's list after the write (it answers uploads with its own blob ids).
  */
 export async function writeJournal(
   accountId: string,
   date: string,
   entryId: string | undefined,
   patch: Partial<JournalEntry>,
-): Promise<{ id: string; before?: string }> {
-  const update = async (id: string, fields: Partial<JournalEntry>) =>
-    checkSet(await spaceOne(accountId, "Journal/set", { update: { [id]: fields } }));
-  if (entryId) {
-    await update(entryId, patch);
-    return { id: entryId };
-  }
+): Promise<{ id: string; before?: string; photos?: string[] }> {
+  const photosOf = (response: Record<string, unknown>, key: string) =>
+    (response[key] as Record<string, Partial<JournalEntry> | null> | undefined)?.[key === "created" ? "c" : id]?.photos;
+  let id = entryId ?? "";
+  const update = async (fields: Partial<JournalEntry>) => {
+    const response = await spaceOne(accountId, "Journal/set", { update: { [id]: fields } });
+    checkSet(response);
+    return photosOf(response, "updated");
+  };
+  if (entryId) return { id, photos: await update(patch) };
   try {
     const fields = { date, text: "", private: false, ...patch };
-    return { id: createdId(await spaceOne(accountId, "Journal/set", { create: { c: fields } }), "c") };
+    const response = await spaceOne(accountId, "Journal/set", { create: { c: fields } });
+    id = createdId(response, "c");
+    return { id, photos: photosOf(response, "created") };
   } catch (error) {
     const existing = error instanceof SpaceError && error.type === "alreadyExists" ? error.details.existingId : null;
     if (typeof existing !== "string") throw error;
-    const got = (await spaceOne(accountId, "Journal/get", { ids: [existing] })).list as JournalEntry[];
-    const before = got[0]?.text ? `${got[0].text}\n\n` : "";
-    await update(existing, patch.text === undefined ? patch : { ...patch, text: before + patch.text });
-    return { id: existing, before };
+    id = existing;
+    const have = ((await spaceOne(accountId, "Journal/get", { ids: [existing] })).list as JournalEntry[])[0];
+    const before = have?.text ? `${have.text}\n\n` : "";
+    const merged: Partial<JournalEntry> = { ...patch };
+    if (patch.text !== undefined) merged.text = before + patch.text;
+    if (patch.photos) merged.photos = [...new Set([...(have?.photos ?? []), ...patch.photos])];
+    if (patch.links) merged.links = patch.links.reduce(withLink, have?.links ?? []);
+    if (have?.mood != null && patch.mood == null) delete merged.mood;
+    if (have?.prompt) delete merged.prompt;
+    return { id, before, photos: await update(merged) };
   }
 }
 

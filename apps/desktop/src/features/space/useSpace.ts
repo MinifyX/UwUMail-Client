@@ -223,11 +223,16 @@ export function useSpacePrompt(accountId: string | null, date: string, enabled: 
   });
 }
 
-/** A journal photo as a data: URL; photos never change. */
+/**
+ * A journal photo as a data: URL; photos never change. Whole photos are big, so they leave memory
+ * a minute after no thumbnail shows them.
+ * shortcut: thumbnails load the full photo, upgrade to a scaled copy (Rust or an asset URL) if journals get heavy.
+ */
 export function useSpacePhoto(accountId: string, blobId: string) {
   return useQuery({
     queryKey: ["spacePhoto", accountId, blobId],
     staleTime: Infinity,
+    gcTime: 60_000,
     queryFn: () => backend().spacePhoto(accountId, blobId),
   });
 }
@@ -263,6 +268,8 @@ export function useLinkedItems(accountId: string | null, link: SpaceLink | null)
   return useQuery({
     queryKey: [...queryKeys.space, accountId ?? "", "linksFor", link?.type, link?.id],
     enabled: !!accountId && !!link,
+    // A Space change refetches it (space:changed); opening a mail again needn't.
+    staleTime: 5 * 60_000,
     queryFn: async (): Promise<LinkedItem[]> => {
       const key = { contact: "contactId", email: "emailId", event: "eventId", document: "documentId" }[link!.type];
       const found = (await spaceOne(accountId!, "Space/linksFor", { [key]: link!.id })).items as {
@@ -344,7 +351,9 @@ export function useSpaceActions(accountId: string | null) {
     moveToTomorrow: (ids?: string[]) =>
       run(async (account) => {
         const response = await spaceOne(account, "SpaceTask/moveToTomorrow", { ids: ids ?? null });
-        return Object.keys((response.moved as Record<string, unknown> | undefined) ?? {}).length;
+        const count = (key: string) => Object.keys((response[key] as Record<string, unknown> | undefined) ?? {}).length;
+        // Repeating tasks stay (`notMoved`): the page can't tell them apart.
+        return { moved: count("moved"), notMoved: count("notMoved") };
       }),
     deleteNote: (id: string) => set("SpaceNote", { destroy: [id] }),
     createTask: (fields: Partial<Pick<SpaceTask, "title" | "notes" | "due" | "bucket">>) => create("SpaceTask", fields),
@@ -520,6 +529,14 @@ function announceSorted(accountId: string, note: SpaceNote, tasks: SpaceTask[]) 
   });
 }
 
+/** "What did you get done today?" with "Open", for 15 seconds. */
+function reviewToast(review: SpaceReview) {
+  toast(translate("space.review.title"), "info", undefined, {
+    duration: 15_000,
+    action: { label: translate("space.reminder.open"), run: () => openSpaceReview(review.accountId, review) },
+  });
+}
+
 /** "Reminder: …" with "Open", for 15 seconds. */
 function reminderToast(reminder: SpaceReminder) {
   const message = reminder.title
@@ -532,8 +549,8 @@ function reminderToast(reminder: SpaceReminder) {
 }
 
 /**
- * Mount once: a reminder that rings while UwUMail is in front shows a toast that opens the task,
- * the evening review opens its dialog.
+ * Mount once: a reminder or the evening review that comes while UwUMail is in front shows a toast
+ * that opens the task or the review; nothing takes over what is open.
  * On the desktop the system notification has no click handler and the window may come to the
  * front for any reason, so reminders that rang in the background show their toasts then instead
  * of opening anything; phones open the task from the tap (launch action `space`).
@@ -549,14 +566,13 @@ function useSpaceReminders() {
         if (away) pending.push(reminder);
         else reminderToast(reminder);
       }
-      // The evening review opens over whatever is open, now or when UwUMail comes to the front.
       if (event.review && away) review = event.review;
-      else if (event.review) openSpaceReview(event.review.accountId, event.review);
+      else if (event.review) reviewToast(event.review);
     });
     const focused = () => {
       pending.forEach(reminderToast);
       pending = [];
-      if (review) openSpaceReview(review.accountId, review);
+      if (review) reviewToast(review);
       review = null;
     };
     window.addEventListener("focus", focused);

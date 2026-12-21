@@ -4458,6 +4458,8 @@
       "move_other": "Move {{count}} to tomorrow",
       "moved_one": "One task is now for tomorrow",
       "moved_other": "{{count}} tasks are now for tomorrow",
+      "notMoved_one": "One repeating task stays: it moves with its schedule",
+      "notMoved_other": "{{count}} repeating tasks stay: they move with their schedule",
       "notification": "{{done}} done, {{left}} left"
     },
     "settings": {
@@ -4471,7 +4473,7 @@
       "mood": "Mood in the journal",
       "moodDesc": "A mood for each day, from bad to great.",
       "photos": "Photos in the journal",
-      "photosDesc": "Photos for an entry, stored encrypted on the server.",
+      "photosDesc": "Photos for an entry, stored encrypted with the entry on the server. The upload itself stays on the server unencrypted until uploads expire.",
       "prompts": "Writing prompts",
       "promptsDesc": "A question above today’s entry, in case nothing comes to mind. By the AI only while “AI sorts Space notes” is on; it reads your last three entries that aren’t private for it.",
       "prompt": {
@@ -4481,7 +4483,7 @@
       },
       "review": "Evening review",
       "reviewDesc": "A notification in the evening: what you got done today, and the rest moves to tomorrow with one tap.",
-      "reviewTime": "Time of the review"
+      "reviewTime": "Time of the review (in the mailbox's time zone)"
     }
   }
 }
