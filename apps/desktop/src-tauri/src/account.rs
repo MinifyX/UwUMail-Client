@@ -704,6 +704,34 @@ pub async fn space_call(
     engine.space_call(&account_id, calls).await
 }
 
+/// Uploads a journal photo (base64 from the page's file picker) into the mailbox's own account;
+/// returns the blob id for `Journal/set` `photos`.
+#[tauri::command]
+pub async fn space_upload(
+    engine: State<'_, Engine>,
+    account_id: String,
+    data: String,
+    mime_type: String,
+) -> CommandResult<String> {
+    engine.space_upload(&account_id, &data, &mime_type).await
+}
+
+/// A journal photo of the mailbox as a `data:` URL.
+#[tauri::command]
+pub async fn space_photo(engine: State<'_, Engine>, account_id: String, blob_id: String) -> CommandResult<String> {
+    engine.space_photo(&account_id, &blob_id).await
+}
+
+/// The server's id of a mail of the mailbox, for a Space link; null for mail it doesn't have (yet).
+#[tauri::command]
+pub fn space_email_id(
+    engine: State<'_, Engine>,
+    account_id: String,
+    message_id: String,
+) -> CommandResult<Option<String>> {
+    engine.space_email_id(&account_id, &message_id)
+}
+
 /// A newsletter item's mail as this device's thread and message, or null while it isn't here.
 #[tauri::command]
 pub async fn news_email(

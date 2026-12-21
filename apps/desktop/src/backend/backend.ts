@@ -510,6 +510,12 @@ export interface Backend {
    * request and hands back the raw responses, `["error", { type }]` included.
    */
   spaceCall(accountId: string, calls: NewsInvocation[]): Promise<[string, Record<string, unknown>][]>;
+  /** Uploads a journal photo (base64, at most 15 MB) into the mailbox's account; returns its blob id. */
+  spaceUpload(accountId: string, base64: string, mimeType: string): Promise<string>;
+  /** A journal photo (its blob id from `photos`) as a `data:` URL. */
+  spacePhoto(accountId: string, blobId: string): Promise<string>;
+  /** The server's id of a mail of the mailbox (the app's message id) for a Space link; null when it has none. */
+  spaceEmailId(accountId: string, messageId: string): Promise<string | null>;
   /**
    * The global shortcut and the tray entry for quick capture (desktop only); null takes both away,
    * "" keeps only the tray entry. Throws when the system won't give the shortcut.
@@ -864,6 +870,9 @@ export interface Backend {
     approvalReject?: string;
     /** The title of a Space task's reminder. */
     reminderTitle?: string;
+    /** The evening review: its title, and its text with `{done}` and `{left}`. */
+    reviewTitle?: string;
+    reviewBody?: string;
   }): Promise<void>;
   /** The mailto: link UwUMail was opened with, handed out once. */
   takeMailto(): Promise<MailtoDraft | null>;

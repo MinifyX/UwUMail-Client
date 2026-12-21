@@ -241,14 +241,18 @@ pub fn types(extras: Extras) -> Value {
             named.push("NewsNotification");
         }
         if extras.space {
-            named.push(crate::jmap_space::REMINDER_TYPE);
+            named.extend([crate::jmap_space::REMINDER_TYPE, crate::jmap_space::REVIEW_TYPE]);
         }
         return json!(named);
     }
-    if !extras.codes {
+    // `null` would leave out the evening review, which only comes when named.
+    if !extras.codes && !extras.space {
         return Value::Null;
     }
     let mut named: Vec<&str> = TYPES_WITH_CODES.to_vec();
+    if !extras.codes {
+        named.retain(|kind| *kind != "VerificationCode");
+    }
     if extras.approvals {
         named.extend_from_slice(APPROVAL_TYPES);
     }
@@ -257,7 +261,7 @@ pub fn types(extras: Extras) -> Value {
     }
     if extras.space {
         named.extend_from_slice(&crate::jmap_space::TYPES);
-        named.push(crate::jmap_space::REMINDER_TYPE);
+        named.extend([crate::jmap_space::REMINDER_TYPE, crate::jmap_space::REVIEW_TYPE]);
     }
     json!(named)
 }
@@ -318,6 +322,8 @@ pub enum Message {
     /// A Space task's reminder rang (UwUMail-Server docs/jmap-space.md); its `account_id` is the
     /// server's.
     SpaceReminder(crate::jmap_space::SpaceReminder),
+    /// The evening review of Space (UwUMail-Server docs/jmap-space.md); its `account_id` is the server's.
+    SpaceReview(crate::jmap_space::SpaceReview),
 }
 
 /// Reads a decrypted push message.
@@ -365,6 +371,9 @@ pub fn parse_message(body: &[u8]) -> Result<Message> {
         Some(crate::jmap_space::REMINDER_TYPE) => {
             crate::jmap_space::parse_reminder(&document).map(Message::SpaceReminder).ok_or_else(unreadable)
         }
+        Some(crate::jmap_space::REVIEW_TYPE) => {
+            crate::jmap_space::parse_review(&document).map(Message::SpaceReview).ok_or_else(unreadable)
+        }
         _ => Err(unreadable()),
     }
 }
@@ -383,7 +392,7 @@ pub fn state_change_for(
             types.extend(states.iter().map(|(kind, state)| (kind.clone(), state.clone())));
         }
     }
-    named.then_some(StateChange { types: Some(types), reminders: Vec::new() })
+    named.then_some(StateChange { types: Some(types), reminders: Vec::new(), review: None })
 }
 
 /// The ids of the subscriptions made under `device_client_id` by this login.
@@ -654,6 +663,11 @@ mod tests {
         let rings = types(Extras { alerts_only: true, space: true, ..Extras::default() });
         assert!(!rings.as_array().unwrap().contains(&json!("SpaceNote")));
         assert!(rings.as_array().unwrap().contains(&json!("SpaceReminder")), "reminders ring");
+        assert!(rings.as_array().unwrap().contains(&json!("SpaceReview")));
+        // Without sign-in codes Space still names its types: `null` doesn't bring the review.
+        let no_codes = types(Extras { space: true, ..Extras::default() });
+        assert!(no_codes.as_array().unwrap().contains(&json!("SpaceReview")));
+        assert!(!no_codes.as_array().unwrap().contains(&json!("VerificationCode")));
     }
 
     #[test]

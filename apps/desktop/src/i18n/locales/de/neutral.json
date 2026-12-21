@@ -4354,7 +4354,23 @@
       "placeholder": "Wie war dein Tag?",
       "private": "Privat",
       "privateLabel": "Privat",
-      "privateDesc": "Die KI liest private Einträge nie, auch nicht für den Rückblick."
+      "privateDesc": "Die KI liest private Einträge nie, auch nicht für den Rückblick.",
+      "mood": "Stimmung",
+      "moods": {
+        "1": "Schlecht",
+        "2": "Eher schlecht",
+        "3": "Geht so",
+        "4": "Gut",
+        "5": "Super"
+      },
+      "prompt": "Impuls des Tages",
+      "photos": "Fotos",
+      "photo": "Foto im Journal",
+      "photosFull": "Ein Eintrag hat höchstens {{count}} Fotos.",
+      "photoTooBig": "Ein Foto darf höchstens 15 MB groß sein.",
+      "photoOpen": "Foto groß ansehen",
+      "photoAdd": "Foto hinzufügen",
+      "photoRemove": "Foto entfernen"
     },
     "notes": {
       "search": "Notizen durchsuchen",
@@ -4406,6 +4422,68 @@
       "label": "KI sortiert Space-Notizen",
       "desc": "Schnell notierte Notizen schickt der Server an den KI-Anbieter deiner KI-Einstellungen, der daraus Aufgaben, Erinnerungen, Termine, Notizen oder Journal-Einträge macht. Aus bleibt alles im Eingang, bis du es selbst sortierst.",
       "labelFor": "KI sortiert Space-Notizen von {{account}}"
+    },
+    "links": {
+      "title": "Verknüpft mit",
+      "add": "Verknüpfen",
+      "search": "Kontakte, Mails, Termine, Dokumente suchen",
+      "hint": "Tippe mindestens zwei Buchstaben, um auch Mails zu finden.",
+      "none": "Nichts gefunden",
+      "noSubject": "(Kein Betreff)",
+      "remove": "Verknüpfung mit {{name}} entfernen",
+      "inSpace": "Im Space",
+      "suggested": "{{name}} mit „{{title}}“ verknüpfen",
+      "type": {
+        "contact": "Kontakt",
+        "email": "Mail",
+        "event": "Termin",
+        "document": "Dokument"
+      },
+      "types": {
+        "contact": "Kontakte",
+        "email": "Mails",
+        "event": "Termine",
+        "document": "Dokumente"
+      }
+    },
+    "review": {
+      "title": "Was hast du heute geschafft?",
+      "open": "Tagesrückblick",
+      "close": "Fertig",
+      "done": "Erledigt ({{count}})",
+      "noneDone": "Heute ist noch nichts abgehakt. Auch okay.",
+      "left": "Noch offen ({{count}})",
+      "noneLeft": "Nichts mehr offen für heute.",
+      "move_one": "Auf morgen schieben",
+      "move_other": "{{count}} auf morgen schieben",
+      "moved_one": "Eine Aufgabe ist jetzt für morgen",
+      "moved_other": "{{count}} Aufgaben sind jetzt für morgen",
+      "notMoved_one": "Eine wiederkehrende Aufgabe bleibt: Sie wandert mit ihrem Rhythmus",
+      "notMoved_other": "{{count}} wiederkehrende Aufgaben bleiben: Sie wandern mit ihrem Rhythmus",
+      "notification": "{{done}} erledigt, {{left}} offen"
+    },
+    "settings": {
+      "title": "Space",
+      "titleFor": "Space von {{account}}",
+      "preset": "Voreinstellung für Space",
+      "presetOff": "Nur das Nötigste: keine KI, keine Stimmung, keine Fotos, keine Impulse.",
+      "presetBalanced": "KI sortiert, Stimmung, Fotos und Impulse aus der Liste. Kein Abend-Rückblick.",
+      "presetOn": "Alles an: Impulse von der KI und jeden Abend der Rückblick.",
+      "presetCustom": "Du hast einzelne Schalter selbst gesetzt.",
+      "mood": "Stimmung im Journal",
+      "moodDesc": "Zu jedem Tag eine Stimmung von schlecht bis super.",
+      "photos": "Fotos im Journal",
+      "photosDesc": "Fotos zu einem Eintrag, mit dem Eintrag verschlüsselt auf dem Server gespeichert. Der Upload selbst bleibt unverschlüsselt auf dem Server, bis Uploads ablaufen.",
+      "prompts": "Schreibimpulse",
+      "promptsDesc": "Eine Frage über dem heutigen Eintrag, falls dir nichts einfällt. Von der KI nur, wenn „KI sortiert Space-Notizen“ an ist; sie liest dafür deine letzten drei nicht privaten Einträge.",
+      "prompt": {
+        "off": "Aus",
+        "list": "Aus der Liste",
+        "ai": "Von der KI"
+      },
+      "review": "Abend-Rückblick",
+      "reviewDesc": "Eine Mitteilung am Abend: was du heute geschafft hast, und der Rest geht mit einem Tipp auf morgen.",
+      "reviewTime": "Uhrzeit des Rückblicks (in der Zeitzone des Postfachs)"
     }
   }
 }

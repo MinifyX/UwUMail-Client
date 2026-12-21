@@ -1,5 +1,5 @@
 import { backend, BackendError } from "@/backend/backend";
-import type { JournalEntry, NewsInvocation, SpaceBucket, SpaceResult, SpaceTask } from "@/backend/types";
+import type { JournalEntry, NewsInvocation, SpaceBucket, SpaceLink, SpaceResult, SpaceTask } from "@/backend/types";
 import { addDays, todayKey, type DateKey } from "@/lib/calendarDates";
 
 /** What the Space view shows: the inbox, a task bucket, the planner, the journal or the notes. */
@@ -89,30 +89,43 @@ export function checkSet(response: Record<string, unknown>) {
 
 /**
  * Writes a day's journal entry: a change, or a new one. When another device made the day first
- * (`alreadyExists`), this text goes below its text; `before` is that text plus the blank line.
+ * (`alreadyExists`), this text goes below its text (`before` is that text plus the blank line), and
+ * photos and links join its own: a list sent alone would delete the other device's photos.
+ * `photos` is the server's list after the write (it answers uploads with its own blob ids).
  */
 export async function writeJournal(
   accountId: string,
   date: string,
   entryId: string | undefined,
   patch: Partial<JournalEntry>,
-): Promise<{ id: string; before?: string }> {
-  const update = async (id: string, fields: Partial<JournalEntry>) =>
-    checkSet(await spaceOne(accountId, "Journal/set", { update: { [id]: fields } }));
-  if (entryId) {
-    await update(entryId, patch);
-    return { id: entryId };
-  }
+): Promise<{ id: string; before?: string; photos?: string[] }> {
+  const photosOf = (response: Record<string, unknown>, key: string) =>
+    (response[key] as Record<string, Partial<JournalEntry> | null> | undefined)?.[key === "created" ? "c" : id]?.photos;
+  let id = entryId ?? "";
+  const update = async (fields: Partial<JournalEntry>) => {
+    const response = await spaceOne(accountId, "Journal/set", { update: { [id]: fields } });
+    checkSet(response);
+    return photosOf(response, "updated");
+  };
+  if (entryId) return { id, photos: await update(patch) };
   try {
     const fields = { date, text: "", private: false, ...patch };
-    return { id: createdId(await spaceOne(accountId, "Journal/set", { create: { c: fields } }), "c") };
+    const response = await spaceOne(accountId, "Journal/set", { create: { c: fields } });
+    id = createdId(response, "c");
+    return { id, photos: photosOf(response, "created") };
   } catch (error) {
     const existing = error instanceof SpaceError && error.type === "alreadyExists" ? error.details.existingId : null;
     if (typeof existing !== "string") throw error;
-    const got = (await spaceOne(accountId, "Journal/get", { ids: [existing] })).list as JournalEntry[];
-    const before = got[0]?.text ? `${got[0].text}\n\n` : "";
-    await update(existing, patch.text === undefined ? patch : { ...patch, text: before + patch.text });
-    return { id: existing, before };
+    id = existing;
+    const have = ((await spaceOne(accountId, "Journal/get", { ids: [existing] })).list as JournalEntry[])[0];
+    const before = have?.text ? `${have.text}\n\n` : "";
+    const merged: Partial<JournalEntry> = { ...patch };
+    if (patch.text !== undefined) merged.text = before + patch.text;
+    if (patch.photos) merged.photos = [...new Set([...(have?.photos ?? []), ...patch.photos])];
+    if (patch.links) merged.links = patch.links.reduce(withLink, have?.links ?? []);
+    if (have?.mood != null && patch.mood == null) delete merged.mood;
+    if (have?.prompt) delete merged.prompt;
+    return { id, before, photos: await update(merged) };
   }
 }
 
@@ -356,4 +369,71 @@ export function resultLabels(
         return null;
     }
   });
+}
+
+// ------------------------------------------------------------------ settings and presets
+
+export type SpaceSettingKey =
+  "space.ai" | "space.journal.mood" | "space.journal.photos" | "space.journal.prompts" | "space.journal.review";
+export const REVIEW_TIME = "space.journal.reviewTime";
+
+/**
+ * Space's area presets `off`, `balanced`, `on`, as the server's table has them (UwUMail-Server
+ * docs/jmap-settings.md); unset keys read as `balanced`. The review time is in no preset.
+ */
+export const SPACE_PRESETS: readonly (readonly [SpaceSettingKey, readonly [unknown, unknown, unknown]])[] = [
+  ["space.ai", [false, true, true]],
+  ["space.journal.mood", [false, true, true]],
+  ["space.journal.photos", [false, true, true]],
+  ["space.journal.prompts", ["off", "list", "ai"]],
+  ["space.journal.review", [false, false, true]],
+];
+const PRESETS = ["off", "balanced", "on"] as const;
+export type SpacePreset = (typeof PRESETS)[number];
+
+/** A Space setting's value, its balanced default when unset. */
+export function spaceSetting(values: Record<string, unknown>, key: SpaceSettingKey): unknown {
+  const row = SPACE_PRESETS.find(([name]) => name === key)!;
+  return key in values && values[key] !== null ? values[key] : row[1][1];
+}
+
+/** The preset these settings match, or `custom`. */
+export function spacePreset(values: Record<string, unknown>): SpacePreset | "custom" {
+  const index = PRESETS.findIndex((_, i) => SPACE_PRESETS.every(([key, row]) => spaceSetting(values, key) === row[i]));
+  return index < 0 ? "custom" : PRESETS[index]!;
+}
+
+/** What choosing a preset writes, in one call. */
+export function spacePresetWrites(preset: SpacePreset): Record<string, unknown> {
+  const index = PRESETS.indexOf(preset);
+  return Object.fromEntries(SPACE_PRESETS.map(([key, row]) => [key, row[index]]));
+}
+
+// ------------------------------------------------------------------ links
+
+/** The moods of the journal, 1 (bad) to 5 (great). */
+export const MOODS = ["😞", "🙁", "😐", "🙂", "😄"] as const;
+
+/** A UwUDocs document as Space links it (`document` links name `source/docId`). */
+export const documentLinkId = (docId: string) => `uwudocs/${docId}`;
+
+/** The server's id of an app id `<prefix><server id>` (contacts, events), or null for another mailbox's. */
+export const serverIdOf = (appId: string, prefix: string) =>
+  appId.startsWith(prefix) && appId.length > prefix.length ? appId.slice(prefix.length) : null;
+
+/** `links` with one more (a doubled one stays once, as the server keeps them). */
+export const withLink = (links: SpaceLink[] | undefined, link: SpaceLink): SpaceLink[] => [
+  ...(links ?? []).filter((l) => l.type !== link.type || l.id !== link.id),
+  link,
+];
+
+export const withoutLink = (links: SpaceLink[] | undefined, link: SpaceLink): SpaceLink[] =>
+  (links ?? []).filter((l) => l.type !== link.type || l.id !== link.id);
+
+/** The tasks of a review: done on `date` (by `completedAt` in this device's day) and still open in today. */
+export function reviewOf(done: SpaceTask[], open: SpaceTask[], date: DateKey) {
+  return {
+    done: done.filter((task) => task.done && task.completedAt && todayKey(new Date(task.completedAt)) === date),
+    left: tasksOf(open, "today"),
+  };
 }

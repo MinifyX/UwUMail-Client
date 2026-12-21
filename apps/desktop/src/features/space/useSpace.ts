@@ -3,8 +3,16 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { backend } from "@/backend/backend";
 import { nativeMobile } from "@/backend/mobile";
-import type { JournalEntry, SpaceBucket, SpaceNote, SpaceReminder, SpaceTask } from "@/backend/types";
-import { translate } from "@/i18n";
+import type {
+  JournalEntry,
+  SpaceBucket,
+  SpaceLink,
+  SpaceNote,
+  SpaceReminder,
+  SpaceReview,
+  SpaceTask,
+} from "@/backend/types";
+import { i18n, translate } from "@/i18n";
 import { desktopPlatform } from "@/lib/platform";
 import { queryKeys } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
@@ -19,6 +27,7 @@ import {
   flushCaptures,
   pendingCaptures,
   queryAll,
+  spaceCall,
   spaceErrorType,
   spaceOne,
   withKnownSpace,
@@ -60,6 +69,9 @@ export const useSpaceUi = create<{
   journalDate: string | null;
   /** Notes the AI is sorting, by id. */
   sorting: Record<string, Sorting>;
+  /** The evening review is open (`ReviewDialog`), with what the push said, if it came by push. */
+  review: { pushed?: SpaceReview } | null;
+  setReview: (review: { pushed?: SpaceReview } | null) => void;
   setAccount: (accountId: string) => void;
   setArea: (area: SpaceArea) => void;
   openNote: (noteId: string | null) => void;
@@ -74,6 +86,8 @@ export const useSpaceUi = create<{
   taskId: null,
   journalDate: null,
   sorting: {},
+  review: null,
+  setReview: (review) => set({ review }),
   setAccount: (accountId) => set({ accountId, noteId: null }),
   setArea: (area) => set({ area, noteId: null }),
   openNote: (noteId) => set({ noteId }),
@@ -98,6 +112,14 @@ export function openSpaceTask(accountId: string, taskId: string) {
   ui.closeSettings();
   ui.setSection("space");
   useSpaceUi.setState({ accountId, taskId, noteId: null });
+}
+
+/** Opens Space at the evening review, e.g. from its notification. */
+export function openSpaceReview(accountId: string, pushed?: SpaceReview) {
+  const ui = useUi.getState();
+  ui.closeSettings();
+  ui.setSection("space");
+  useSpaceUi.setState({ accountId, review: { pushed } });
 }
 
 export function useSpaceAccounts() {
@@ -159,13 +181,144 @@ export function spaceErrorText(error: unknown): string {
   return translate(known.includes(type) ? `space.error.${type}` : "space.error.generic");
 }
 
+/** The account's user settings (Space reads `space.*` from them). */
+export function useSpaceSettings(accountId: string | null) {
+  return useQuery({
+    queryKey: [...queryKeys.space, accountId ?? "", "settings"],
+    enabled: !!accountId,
+    queryFn: async () => (await backend().loadUserSettings(accountId!)).values,
+  });
+}
+
 /** Whether the AI sorts new captures by itself (`space.ai`, on unless switched off). */
 export function useSpaceAi(accountId: string | null) {
+  const { data } = useSpaceSettings(accountId);
+  return { data: data ? data["space.ai"] !== false : undefined };
+}
+
+/** Writes Space settings; a failure toasts. */
+export function useSaveSpaceSettings(accountId: string | null) {
+  const client = useQueryClient();
+  return async (values: Record<string, unknown>) => {
+    if (!accountId) return;
+    try {
+      const saved = await backend().saveUserSettings(accountId, values);
+      if (!saved.ok) throw new Error(saved.type);
+    } catch {
+      toast(translate("space.error.generic"), "error");
+    }
+    await client.invalidateQueries({ queryKey: queryKeys.space });
+  };
+}
+
+/** The writing prompt of a day (`Space/prompt`), in the app's language; null when prompts are off. */
+export function useSpacePrompt(accountId: string | null, date: string, enabled: boolean) {
+  const language = i18n.language;
   return useQuery({
-    queryKey: [...queryKeys.space, accountId ?? "", "ai"],
-    enabled: !!accountId,
-    queryFn: async () => (await backend().loadUserSettings(accountId!)).values["space.ai"] !== false,
+    queryKey: [...queryKeys.space, accountId ?? "", "prompt", date, language],
+    enabled: !!accountId && enabled,
+    staleTime: Infinity,
+    queryFn: async () =>
+      ((await spaceOne(accountId!, "Space/prompt", { date, language })).prompt as string | null) ?? null,
   });
+}
+
+/**
+ * A journal photo as a data: URL; photos never change. Whole photos are big, so they leave memory
+ * a minute after no thumbnail shows them.
+ * shortcut: thumbnails load the full photo, upgrade to a scaled copy (Rust or an asset URL) if journals get heavy.
+ */
+export function useSpacePhoto(accountId: string, blobId: string) {
+  return useQuery({
+    queryKey: ["spacePhoto", accountId, blobId],
+    staleTime: Infinity,
+    gcTime: 60_000,
+    queryFn: () => backend().spacePhoto(accountId, blobId),
+  });
+}
+
+/** Tasks done lately (for the evening review), newest first. */
+export function useDoneTasks(accountId: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: [...queryKeys.space, accountId ?? "", "done"],
+    enabled: !!accountId && enabled,
+    queryFn: () =>
+      queryAll<SpaceTask>(accountId!, "SpaceTask", {
+        filter: { done: true },
+        sort: [{ property: "updatedAt", isAscending: false }],
+        limit: 200,
+      }),
+  });
+}
+
+/** A Space item linked to something, with a line to show it by. */
+export interface LinkedItem {
+  type: "SpaceNote" | "Journal" | "SpaceTask";
+  id: string;
+  label: string;
+  /** A journal entry's day. */
+  date?: string;
+}
+
+/**
+ * What in Space is linked to a contact, mail, event or document (`Space/linksFor`, server ids);
+ * items `/get` no longer finds are left out. Private journal entries show only their day.
+ */
+export function useLinkedItems(accountId: string | null, link: SpaceLink | null) {
+  return useQuery({
+    queryKey: [...queryKeys.space, accountId ?? "", "linksFor", link?.type, link?.id],
+    enabled: !!accountId && !!link,
+    // A Space change refetches it (space:changed); opening a mail again needn't.
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<LinkedItem[]> => {
+      const key = { contact: "contactId", email: "emailId", event: "eventId", document: "documentId" }[link!.type];
+      const found = (await spaceOne(accountId!, "Space/linksFor", { [key]: link!.id })).items as {
+        type: LinkedItem["type"];
+        id: string;
+      }[];
+      if (found.length === 0) return [];
+      const types = ["SpaceNote", "Journal", "SpaceTask"] as const;
+      const answers = await spaceCall(
+        accountId!,
+        types.map((type) => [`${type}/get`, { ids: found.filter((i) => i.type === type).map((i) => i.id) }]),
+      );
+      const items: LinkedItem[] = [];
+      answers.forEach((answer, index) => {
+        for (const item of answer.list as Record<string, unknown>[]) {
+          const type = types[index]!;
+          const label =
+            type === "SpaceTask"
+              ? String(item.title || translate("space.task.untitled"))
+              : type === "SpaceNote"
+                ? String(item.text ?? "")
+                    .split("\n")[0]!
+                    .slice(0, 120)
+                : item.private
+                  ? translate("space.journal.private")
+                  : String(item.text ?? "")
+                      .split("\n")[0]!
+                      .slice(0, 120);
+          items.push({ type, id: String(item.id), label, date: type === "Journal" ? String(item.date) : undefined });
+        }
+      });
+      return items;
+    },
+  });
+}
+
+/** Opens a linked item in Space. */
+export function openLinkedItem(accountId: string, item: Pick<LinkedItem, "type" | "id" | "date">) {
+  const ui = useUi.getState();
+  ui.closeSettings();
+  ui.setSection("space");
+  const space = useSpaceUi.getState();
+  space.setAccount(accountId);
+  if (item.type === "SpaceTask") space.openTask(item.id);
+  else if (item.type === "Journal") space.openJournal(item.date ?? null);
+  else {
+    space.setArea("notes");
+    space.openNote(item.id);
+  }
 }
 
 /** Creating, changing and deleting notes, journal entries and tasks; a write refreshes Space by `space:changed`. */
@@ -189,13 +342,24 @@ export function useSpaceActions(accountId: string | null) {
     run(async (account) => createdId(await spaceOne(account, `${type}/set`, { create: { c: fields } }), "c"));
   return {
     createNote: (fields: Partial<Pick<SpaceNote, "text" | "tags" | "pinned" | "state">>) => create("SpaceNote", fields),
-    updateNote: (id: string, patch: Partial<Pick<SpaceNote, "text" | "tags" | "pinned" | "state">>) =>
+    updateNote: (id: string, patch: Partial<Pick<SpaceNote, "text" | "tags" | "pinned" | "state" | "links">>) =>
       set("SpaceNote", { update: { [id]: patch } }),
+    /** Replaces the links of a note, entry or task. */
+    setLinks: (type: "SpaceNote" | "Journal" | "SpaceTask", id: string, links: SpaceLink[]) =>
+      set(type, { update: { [id]: { links } } }),
+    /** Moves open tasks to tomorrow (all of today without `ids`); how many moved, null when it failed. */
+    moveToTomorrow: (ids?: string[]) =>
+      run(async (account) => {
+        const response = await spaceOne(account, "SpaceTask/moveToTomorrow", { ids: ids ?? null });
+        const count = (key: string) => Object.keys((response[key] as Record<string, unknown> | undefined) ?? {}).length;
+        // Repeating tasks stay (`notMoved`): the page can't tell them apart.
+        return { moved: count("moved"), notMoved: count("notMoved") };
+      }),
     deleteNote: (id: string) => set("SpaceNote", { destroy: [id] }),
     createTask: (fields: Partial<Pick<SpaceTask, "title" | "notes" | "due" | "bucket">>) => create("SpaceTask", fields),
     updateTask: (
       id: string,
-      patch: Partial<Pick<SpaceTask, "title" | "notes" | "due" | "bucket" | "done" | "alert">>,
+      patch: Partial<Pick<SpaceTask, "title" | "notes" | "due" | "bucket" | "done" | "alert" | "links">>,
     ) => set("SpaceTask", { update: { [id]: patch } }),
     deleteTask: (id: string) => set("SpaceTask", { destroy: [id] }),
     /** Ticks a task off; the toast takes it back. */
@@ -365,6 +529,14 @@ function announceSorted(accountId: string, note: SpaceNote, tasks: SpaceTask[]) 
   });
 }
 
+/** "What did you get done today?" with "Open", for 15 seconds. */
+function reviewToast(review: SpaceReview) {
+  toast(translate("space.review.title"), "info", undefined, {
+    duration: 15_000,
+    action: { label: translate("space.reminder.open"), run: () => openSpaceReview(review.accountId, review) },
+  });
+}
+
 /** "Reminder: …" with "Open", for 15 seconds. */
 function reminderToast(reminder: SpaceReminder) {
   const message = reminder.title
@@ -377,7 +549,8 @@ function reminderToast(reminder: SpaceReminder) {
 }
 
 /**
- * Mount once: a reminder that rings while UwUMail is in front shows a toast that opens the task.
+ * Mount once: a reminder or the evening review that comes while UwUMail is in front shows a toast
+ * that opens the task or the review; nothing takes over what is open.
  * On the desktop the system notification has no click handler and the window may come to the
  * front for any reason, so reminders that rang in the background show their toasts then instead
  * of opening anything; phones open the task from the tap (launch action `space`).
@@ -385,16 +558,22 @@ function reminderToast(reminder: SpaceReminder) {
 function useSpaceReminders() {
   useEffect(() => {
     let pending: SpaceReminder[] = [];
+    let review: SpaceReview | null = null;
     const stop = backend().subscribe((event) => {
       if (event.type !== "space:changed") return;
+      const away = !nativeMobile && !document.hasFocus();
       for (const reminder of event.reminders ?? []) {
-        if (!nativeMobile && !document.hasFocus()) pending.push(reminder);
+        if (away) pending.push(reminder);
         else reminderToast(reminder);
       }
+      if (event.review && away) review = event.review;
+      else if (event.review) reviewToast(event.review);
     });
     const focused = () => {
       pending.forEach(reminderToast);
       pending = [];
+      if (review) reviewToast(review);
+      review = null;
     };
     window.addEventListener("focus", focused);
     return () => {

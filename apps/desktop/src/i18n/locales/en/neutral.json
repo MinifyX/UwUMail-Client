@@ -4354,7 +4354,23 @@
       "placeholder": "How was your day?",
       "private": "Private",
       "privateLabel": "Private",
-      "privateDesc": "The AI never reads private entries, not even for the year in review."
+      "privateDesc": "The AI never reads private entries, not even for the year in review.",
+      "mood": "Mood",
+      "moods": {
+        "1": "Bad",
+        "2": "Not great",
+        "3": "Okay",
+        "4": "Good",
+        "5": "Great"
+      },
+      "prompt": "Prompt of the day",
+      "photos": "Photos",
+      "photo": "Journal photo",
+      "photosFull": "An entry holds at most {{count}} photos.",
+      "photoTooBig": "A photo may be at most 15 MB.",
+      "photoOpen": "View photo",
+      "photoAdd": "Add photo",
+      "photoRemove": "Remove photo"
     },
     "notes": {
       "search": "Search notes",
@@ -4406,6 +4422,68 @@
       "label": "AI sorts Space notes",
       "desc": "The server sends quick notes to the AI provider of your AI settings, which turns them into tasks, reminders, events, notes or journal entries. Off, everything stays in the inbox until you sort it yourself.",
       "labelFor": "AI sorts Space notes of {{account}}"
+    },
+    "links": {
+      "title": "Linked to",
+      "add": "Link",
+      "search": "Search contacts, mails, events, documents",
+      "hint": "Type at least two letters to find mails too.",
+      "none": "Nothing found",
+      "noSubject": "(No subject)",
+      "remove": "Remove link to {{name}}",
+      "inSpace": "In Space",
+      "suggested": "Link {{name}} to “{{title}}”",
+      "type": {
+        "contact": "Contact",
+        "email": "Mail",
+        "event": "Event",
+        "document": "Document"
+      },
+      "types": {
+        "contact": "Contacts",
+        "email": "Mails",
+        "event": "Events",
+        "document": "Documents"
+      }
+    },
+    "review": {
+      "title": "What did you get done today?",
+      "open": "Daily review",
+      "close": "Done",
+      "done": "Done ({{count}})",
+      "noneDone": "Nothing ticked off yet today. That’s okay too.",
+      "left": "Still open ({{count}})",
+      "noneLeft": "Nothing left for today.",
+      "move_one": "Move to tomorrow",
+      "move_other": "Move {{count}} to tomorrow",
+      "moved_one": "One task is now for tomorrow",
+      "moved_other": "{{count}} tasks are now for tomorrow",
+      "notMoved_one": "One repeating task stays: it moves with its schedule",
+      "notMoved_other": "{{count}} repeating tasks stay: they move with their schedule",
+      "notification": "{{done}} done, {{left}} left"
+    },
+    "settings": {
+      "title": "Space",
+      "titleFor": "Space of {{account}}",
+      "preset": "Preset for Space",
+      "presetOff": "Just the basics: no AI, no mood, no photos, no prompts.",
+      "presetBalanced": "AI sorts, mood, photos and prompts from the list. No evening review.",
+      "presetOn": "Everything on: prompts by the AI and the review every evening.",
+      "presetCustom": "You set some switches yourself.",
+      "mood": "Mood in the journal",
+      "moodDesc": "A mood for each day, from bad to great.",
+      "photos": "Photos in the journal",
+      "photosDesc": "Photos for an entry, stored encrypted with the entry on the server. The upload itself stays on the server unencrypted until uploads expire.",
+      "prompts": "Writing prompts",
+      "promptsDesc": "A question above today’s entry, in case nothing comes to mind. By the AI only while “AI sorts Space notes” is on; it reads your last three entries that aren’t private for it.",
+      "prompt": {
+        "off": "Off",
+        "list": "From the list",
+        "ai": "By the AI"
+      },
+      "review": "Evening review",
+      "reviewDesc": "A notification in the evening: what you got done today, and the rest moves to tomorrow with one tap.",
+      "reviewTime": "Time of the review (in the mailbox's time zone)"
     }
   }
 }

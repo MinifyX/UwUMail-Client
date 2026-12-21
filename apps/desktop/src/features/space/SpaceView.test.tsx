@@ -5,9 +5,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { DemoSpace } from "@/backend/demo-space";
 import { ARMING_MS } from "@/components/ui/armed";
 import { useCalendarUi } from "../calendar/state";
-import type { NewsInvocation } from "@/backend/types";
+import type { JournalEntry, NewsInvocation } from "@/backend/types";
 import { i18n } from "@/i18n";
-import { todayKey } from "@/lib/calendarDates";
+import { addDays, todayKey } from "@/lib/calendarDates";
 import { queryKeys } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
 import { useToasts } from "@/state/toasts";
@@ -29,13 +29,29 @@ const fake = {
   // Writes refresh Space like the engine's `space:changed` does in the app.
   spaceCall: vi.fn(async (_accountId: string, calls: NewsInvocation[]) => {
     const answers = server.call(calls);
-    if (calls.some(([name]) => name.endsWith("/set") || /^(Space\/capture|SpaceNote\/(process|undo))$/.test(name)))
+    if (
+      calls.some(
+        ([name]) =>
+          name.endsWith("/set") || /^(Space\/capture|SpaceNote\/(process|undo)|SpaceTask\/moveToTomorrow)$/.test(name),
+      )
+    )
       void client.invalidateQueries({ queryKey: queryKeys.space });
     return answers;
   }),
   calendarEvents: vi.fn(async () => []),
   loadUserSettings: vi.fn(async () => ({ state: "1", values: { "space.ai": false } })),
   subscribe: vi.fn(() => () => {}),
+  prmContactPrefix: () => "",
+  contactsAvailable: vi.fn(async () => true),
+  contacts: vi.fn(async () => [
+    { id: "contact-leni", accountId: "acc", displayName: "Leni", emails: [] },
+    { id: "contact-noah", accountId: "acc", displayName: "Noah", emails: [] },
+  ]),
+  uwudocsLibraries: vi.fn(async () => []),
+  spaceUpload: vi.fn(async (_accountId: string, data: string, mime: string) =>
+    server.upload(`data:${mime};base64,${data}`),
+  ),
+  spacePhoto: vi.fn(async (_accountId: string, blobId: string) => server.photo(blobId) ?? ""),
 };
 
 vi.mock("@/backend/backend", async (original) => ({
@@ -60,7 +76,15 @@ describe("Space view", () => {
   });
   beforeEach(() => {
     server = new DemoSpace("acc");
-    useSpaceUi.setState({ accountId: null, area: "inbox", noteId: null, taskId: null, journalDate: null, sorting: {} });
+    useSpaceUi.setState({
+      accountId: null,
+      area: "inbox",
+      noteId: null,
+      taskId: null,
+      journalDate: null,
+      sorting: {},
+      review: null,
+    });
   });
   afterEach(cleanup);
 
@@ -194,5 +218,70 @@ describe("Space view", () => {
     wrap();
     await screen.findByText("Geschenke einpacken");
     expect(await screen.findByText("Snow all day")).toBeTruthy();
+  });
+
+  it("keeps a mood, shows the prompt and links a contact in the journal", async () => {
+    useSpaceUi.setState({ area: "journal" });
+    wrap();
+    await screen.findByRole("textbox", { name: "Journal entry" });
+    fireEvent.click(await screen.findByRole("button", { name: "Good" }));
+    await waitFor(() => {
+      const entry = (server.call([["Journal/query", {}]])[0]![1] as { ids: string[] }).ids[0]!;
+      const got = server.call([["Journal/get", { ids: [entry] }]])[0]![1] as { list: { date: string; mood: number }[] };
+      expect(got.list[0]).toMatchObject({ date: todayKey(), mood: 4 });
+    });
+    expect(screen.getByRole("button", { name: "Good" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/Prompt of the day/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "noa" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Noah/ }));
+    await screen.findByRole("button", { name: "Remove link to Noah" });
+  });
+
+  it("adds photos one after another without losing the first", async () => {
+    useSpaceUi.setState({ area: "journal" });
+    const { container } = wrap();
+    await screen.findByRole("textbox", { name: "Journal entry" });
+    const photos = () => {
+      const ids = (server.call([["Journal/query", {}]])[0]![1] as { ids: string[] }).ids;
+      const got = server.call([["Journal/get", { ids }]])[0]![1] as { list: JournalEntry[] };
+      return got.list[0]?.photos ?? [];
+    };
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const add = (name: string) =>
+      fireEvent.change(input, { target: { files: [new File(["GIF89a"], name, { type: "image/gif" })] } });
+    add("a.gif");
+    await waitFor(() => expect(photos()).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add photo" }).hasAttribute("disabled")).toBe(false));
+    add("b.gif");
+    await waitFor(() => expect(photos()).toHaveLength(2));
+    expect(photos().every((id) => id.startsWith("J"))).toBe(true);
+  });
+
+  it("reviews the day and moves what is left to tomorrow", async () => {
+    useSpaceUi.setState({ area: "today", review: {} });
+    wrap();
+    const dialog = await screen.findByRole("dialog", { name: "What did you get done today?" });
+    await within(dialog).findByText("Abwasch");
+    await within(dialog).findByText("Geschenke einpacken");
+    fireEvent.click(within(dialog).getByRole("button", { name: /to tomorrow/ }));
+    await waitFor(() => expect(useSpaceUi.getState().review).toBeNull());
+    const open = server.call([["SpaceTask/query", { filter: { bucket: "today", done: false } }]])[0]![1] as {
+      ids: string[];
+    };
+    expect(open.ids).toEqual([]);
+  });
+
+  it("shows a review from yesterday without moving today's tasks", async () => {
+    useSpaceUi.setState({
+      area: "today",
+      review: { pushed: { accountId: "acc", date: addDays(todayKey(), -1), done: [], doneCount: 0, left: 0 } },
+    });
+    wrap();
+    const dialog = await screen.findByRole("dialog", { name: "What did you get done today?" });
+    await within(dialog).findByText(/Done \(/);
+    expect(within(dialog).queryByText("Abwasch")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /to tomorrow/ })).toBeNull();
   });
 });

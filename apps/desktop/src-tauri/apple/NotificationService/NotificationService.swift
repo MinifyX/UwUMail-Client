@@ -55,6 +55,9 @@ final class NotificationService: UNNotificationServiceExtension {
         if message["@type"] as? String == "SpaceReminder", let task = message["spaceTaskId"] as? String {
             content.userInfo["__EXTRA__"] = ["spaceAccountId": account.id, "spaceTaskId": task]
         }
+        if message["@type"] as? String == "SpaceReview" {
+            content.userInfo["__EXTRA__"] = ["spaceReviewAccountId": account.id]
+        }
         let shown = store.shown(message, for: account)
         if shown.keep {
             // The app answers it the next time it runs; the server waits a day.

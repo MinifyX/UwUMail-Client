@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "@/backend/backend";
 import { DemoSpace, readBucket } from "@/backend/demo-space";
-import type { SpaceNote, SpaceResult, SpaceTask } from "@/backend/types";
+import type { JournalEntry, SpaceNote, SpaceResult, SpaceTask } from "@/backend/types";
 import {
   resultLabels,
   bucketToSend,
@@ -10,12 +10,20 @@ import {
   forgetSpace,
   knownSpaceAccounts,
   pendingCaptures,
+  reviewOf,
+  serverIdOf,
+  spacePreset,
+  spacePresetWrites,
+  spaceSetting,
   splitTags,
   tasksOf,
   weekDays,
   withKnownSpace,
+  withLink,
+  withoutLink,
   writeJournal,
 } from "./space";
+import { addDays, todayKey } from "@/lib/calendarDates";
 
 const spaceCall = vi.fn();
 vi.mock("@/backend/backend", async (original) => ({
@@ -151,6 +159,29 @@ describe("Space helpers", () => {
     expect(got.list[0]!.text).toBe("Erster\n\nZweiter");
   });
 
+  it("joins photos and links of a day another device made, keeping its mood and prompt", async () => {
+    const server = new DemoSpace("acc");
+    spaceCall.mockImplementation(async (_id: string, calls: [string, Record<string, unknown>][]) => server.call(calls));
+    const leni = { type: "contact" as const, id: "k1" };
+    const first = await writeJournal("acc", "2020-01-02", undefined, {
+      photos: ["P1"],
+      links: [leni],
+      mood: 4,
+      prompt: "Was war schön?",
+    });
+    const noah = { type: "contact" as const, id: "k2" };
+    await writeJournal("acc", "2020-01-02", undefined, { photos: ["P2"], links: [noah], mood: null });
+    await writeJournal("acc", "2020-01-02", undefined, { text: "Hallo", prompt: "Anderer Prompt" });
+    const got = server.call([["Journal/get", { ids: [first.id] }]])[0]![1] as { list: JournalEntry[] };
+    expect(got.list[0]).toMatchObject({
+      photos: ["P1", "P2"],
+      links: [leni, noah],
+      mood: 4,
+      prompt: "Was war schön?",
+      text: "Hallo",
+    });
+  });
+
   it("keeps a mailbox that had Space while its server can't be asked", () => {
     expect(withKnownSpace([{ accountId: "a" }, { accountId: "b", offline: true }])).toEqual([{ accountId: "a" }]);
     expect(withKnownSpace([{ accountId: "a", offline: true }])).toEqual([{ accountId: "a", offline: true }]);
@@ -190,5 +221,57 @@ describe("Space helpers", () => {
     expect(task.alert).toMatch(/T09:00:00$/);
     expect(server.call([["SpaceNote/undo", { id: "sn1" }]])[0]![0]).toBe("SpaceNote/undo");
     expect(server.call([["SpaceTask/get", { ids: [made.id] }]])[0]![1]).toMatchObject({ notFound: [made.id] });
+  });
+
+  it("reads Space's presets like the server's table", () => {
+    expect(spacePreset({})).toBe("balanced");
+    expect(spacePreset(spacePresetWrites("off"))).toBe("off");
+    expect(spacePreset(spacePresetWrites("on"))).toBe("on");
+    expect(spacePreset({ "space.journal.review": true })).toBe("custom");
+    expect(spaceSetting({ "space.journal.prompts": null }, "space.journal.prompts")).toBe("list");
+    expect(spacePresetWrites("on")).toMatchObject({ "space.journal.prompts": "ai", "space.journal.review": true });
+  });
+
+  it("keeps links once and maps app ids to the server's", () => {
+    const a = { type: "contact" as const, id: "k1" };
+    expect(withLink([a], a)).toEqual([a]);
+    expect(withLink(undefined, a)).toEqual([a]);
+    expect(withoutLink([a, { type: "email", id: "k1" }], a)).toEqual([{ type: "email", id: "k1" }]);
+    expect(serverIdOf("acc:k12", "acc:")).toBe("k12");
+    expect(serverIdOf("other:k12", "acc:")).toBeNull();
+    expect(serverIdOf("acc:", "acc:")).toBeNull();
+  });
+
+  it("reviews the day: done that day, open in today", () => {
+    const task = (id: string, extra: Partial<SpaceTask>): SpaceTask => ({
+      id,
+      title: id,
+      notes: "",
+      due: null,
+      bucket: "today",
+      done: false,
+      order: null,
+      parentId: null,
+      updatedAt: "",
+      ...extra,
+    });
+    const today = todayKey();
+    const done = [
+      task("a", { done: true, completedAt: new Date().toISOString() }),
+      task("b", { done: true, completedAt: "2001-01-01T12:00:00Z" }),
+    ];
+    const review = reviewOf(done, [task("c", {}), task("d", { bucket: "soon" })], today);
+    expect(review.done.map((t) => t.id)).toEqual(["a"]);
+    expect(review.left.map((t) => t.id)).toEqual(["c"]);
+  });
+
+  it("moves today's open tasks to tomorrow in the demo, keeping their time", () => {
+    const server = new DemoSpace("acc");
+    server.call([["SpaceTask/set", { update: { st1: { due: `${todayKey()}T18:30:00` } } }]]);
+    const [[, answer]] = server.call([["SpaceTask/moveToTomorrow", { ids: null }]]) as [
+      [string, { moved: Record<string, SpaceTask> }],
+    ];
+    expect(answer.moved.st1!.due).toBe(`${addDays(todayKey(), 1)}T18:30:00`);
+    expect(answer.moved.st1!.bucket).toBe("planned");
   });
 });

@@ -239,7 +239,7 @@ impl Engine {
             }
             // The Space section shows only while some mailbox has it.
             if old.session.space != fresh.session.space {
-                self.inner.emit(EngineEvent::SpaceChanged { reminders: Vec::new() });
+                self.inner.emit(EngineEvent::SpaceChanged { reminders: Vec::new(), review: None });
             }
         }
         Ok(fresh)

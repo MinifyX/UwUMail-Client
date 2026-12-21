@@ -1362,7 +1362,8 @@ fn show_report_digest(app: AppHandle, title: String, body: String) -> bool {
 /// `shipments` (on unless switched off) lets parcels notify, with the three titles for that.
 /// `news` (on unless switched off) lets new news items notify; `news_title` (`{n}`, `{title}`)
 /// and `news_count` (`{n}`) are its titles with and without the source's name. `reminder_title`
-/// heads the reminders of Space tasks.
+/// heads the reminders of Space tasks, `review_title` and `review_body` (`{done}`, `{left}`) the
+/// evening review.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 fn set_notification_prefs(
@@ -1388,6 +1389,8 @@ fn set_notification_prefs(
     news_title: Option<String>,
     news_count: Option<String>,
     reminder_title: Option<String>,
+    review_title: Option<String>,
+    review_body: Option<String>,
 ) -> CommandResult<()> {
     let quiet = quiet_hours.as_ref().and_then(uwumail_core::notify::QuietHours::from_value);
     let prefs = uwumail_core::notify::NotifyPrefs::new(show_content, &new_mail, &hidden, &many)
@@ -1415,7 +1418,8 @@ fn set_notification_prefs(
             news_title.as_deref().unwrap_or_default(),
             news_count.as_deref().unwrap_or_default(),
         )
-        .with_reminders(reminder_title.as_deref().unwrap_or_default());
+        .with_reminders(reminder_title.as_deref().unwrap_or_default())
+        .with_review(review_title.as_deref().unwrap_or_default(), review_body.as_deref().unwrap_or_default());
     platform::set_notification_prefs(prefs)
 }
 
@@ -1670,6 +1674,9 @@ pub fn run() {
             account::news_email,
             account::space_accounts,
             account::space_call,
+            account::space_upload,
+            account::space_photo,
+            account::space_email_id,
             account::update_masked_address,
             account::profile_picture,
             account::set_profile_picture,

@@ -1082,7 +1082,7 @@ export type BackendEvent =
   /** News sources, collections or items changed on the server. */
   | { type: "news:changed" }
   /** Space notes, journal entries or tasks changed, here or on the server. */
-  | { type: "space:changed"; reminders?: SpaceReminder[] }
+  | { type: "space:changed"; reminders?: SpaceReminder[]; review?: SpaceReview }
   /** The quick capture shortcut or the tray entry asks for the capture field. */
   | { type: "space:capture" }
   /** Receipts changed: a payment mail arrived, or they were edited here or elsewhere. */
@@ -2435,17 +2435,33 @@ export interface SpaceNote {
   results?: SpaceResult[];
   /** Why the last sort made nothing: `nothingFound`, `overQuota`, `unavailable` or `failed`. */
   sortError?: string | null;
+  links?: SpaceLink[];
   createdAt: string;
   updatedAt: string;
 }
 
 /** One thing the AI made of a note; an event with other people is only a suggestion. */
 export type SpaceResult =
-  | { type: "SpaceTask"; id: string; person?: string | null }
+  | { type: "SpaceTask"; id: string; person?: string | null; suggestedLinks?: SpaceLink[] }
   | { type: "CalendarEvent"; id: string }
   | { type: "EventSuggestion"; title: string; notes?: string; start: string; end?: string | null; people?: string[] }
   | { type: "SpaceNote"; id: string }
   | { type: "Journal"; id: string; created?: boolean };
+
+/** What a note, journal entry or task is linked to (UwUMail-Server docs/jmap-space.md, Links): server ids. */
+export interface SpaceLink {
+  type: "contact" | "email" | "event" | "document";
+  id: string;
+}
+
+/** The evening review came (`SpaceReview`): titles of the tasks done on `date` (where the push may carry them). */
+export interface SpaceReview {
+  accountId: string;
+  date: string;
+  done: string[];
+  doneCount: number;
+  left: number;
+}
 
 /** A Space task's reminder rang on the server (`SpaceReminder`); `title` only where the push may carry it. */
 export interface SpaceReminder {
@@ -2460,6 +2476,14 @@ export interface JournalEntry {
   date: string;
   text: string;
   private: boolean;
+  /** 1 (bad) to 5 (great), or none. */
+  mood?: number | null;
+  moodLabel?: string | null;
+  /** The writing prompt the entry answers. */
+  prompt?: string | null;
+  /** Blob ids of its photos (`spacePhoto`). */
+  photos?: string[];
+  links?: SpaceLink[];
   createdAt: string;
   updatedAt: string;
 }
@@ -2476,6 +2500,9 @@ export interface SpaceTask {
   /** The note the AI made it from. */
   sourceNoteId?: string | null;
   done: boolean;
+  /** When it was ticked off (UTC). */
+  completedAt?: string | null;
+  links?: SpaceLink[];
   order: number | null;
   parentId: string | null;
   updatedAt: string;

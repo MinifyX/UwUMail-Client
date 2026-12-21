@@ -1,14 +1,16 @@
 import { Button, IconButton, ICONS, TextArea, Toggle } from "@uwusuite/design";
 import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { JournalEntry } from "@/backend/types";
+import type { JournalEntry, SpaceLink } from "@/backend/types";
 import { useT } from "@/i18n";
 import { addDays, clockOf, todayKey, type DateKey } from "@/lib/calendarDates";
 import { useUi } from "@/state/ui";
 import { useOccurrences } from "../calendar/useCalendarData";
 import { PaneHeader, TaskList } from "./SpaceView";
-import { draftOf, dueDay, MAX_TEXT, setDraft, weekDays } from "./space";
-import { useJournal, useSpaceActions, useSpaceTasks, useSpaceUi } from "./useSpace";
+import { JournalPhotos, MoodPicker, PromptCard } from "./SpaceJournalExtras";
+import { SpaceLinks } from "./SpaceLinks";
+import { draftOf, dueDay, MAX_TEXT, setDraft, spaceSetting, weekDays } from "./space";
+import { useJournal, useSpaceActions, useSpacePrompt, useSpaceSettings, useSpaceTasks, useSpaceUi } from "./useSpace";
 
 const dayLabel = (day: DateKey, language: string, options: Intl.DateTimeFormatOptions) =>
   new Date(`${day}T12:00:00`).toLocaleDateString(language, options);
@@ -171,6 +173,25 @@ export function JournalPane({ accountId, title, leading }: { accountId: string; 
 function JournalEditor({ accountId, date, entry }: { accountId: string; date: DateKey; entry?: JournalEntry }) {
   const { t } = useT();
   const actions = useSpaceActions(accountId);
+  const { data: settings = {} } = useSpaceSettings(accountId);
+  const today = todayKey();
+  const prompts = spaceSetting(settings, "space.journal.prompts") !== "off";
+  // Today's prompt; an entry keeps the one it answers.
+  const { data: dayPrompt } = useSpacePrompt(accountId, date, prompts && !entry?.prompt && date === today);
+  const prompt = entry?.prompt ?? (prompts && date === today ? dayPrompt : null) ?? null;
+  const [mood, setMood] = useState(entry?.mood ?? null);
+  // Photos and links as this editor last wrote them: the query only follows after a refetch, and a
+  // list built on an older one would delete the photos added since.
+  const [lists, setLists] = useState({ photos: entry?.photos ?? [], links: entry?.links ?? [] });
+  const listsNow = useRef(lists);
+  const waiting = useRef(0);
+  // A newer entry (another device, a refetch) wins while nothing of this editor waits.
+  useEffect(() => {
+    if (waiting.current > 0) return;
+    setMood(entry?.mood ?? null);
+    listsNow.current = { photos: entry?.photos ?? [], links: entry?.links ?? [] };
+    setLists(listsNow.current);
+  }, [entry?.mood, entry?.photos, entry?.links]);
   const draftKey = `${accountId}:journal:${date}`;
   const [text, setText] = useState(() => draftOf(draftKey) ?? entry?.text ?? "");
   // What the server has; null after a failed write, so the next save tries again.
@@ -179,14 +200,35 @@ function JournalEditor({ accountId, date, entry }: { accountId: string; date: Da
   const entryId = useRef(entry?.id);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const timer = useRef<number | undefined>(undefined);
-  const write = (patch: Partial<JournalEntry>) => {
+  // `patch` as a function is read when the write's turn comes, so it sends the newest lists.
+  const write = (patch: Partial<JournalEntry> | (() => Partial<JournalEntry>)) => {
+    waiting.current += 1;
     const done = queue.current.then(async () => {
-      const result = await actions.saveJournal(date, entryId.current ?? entry?.id, patch);
-      if (result) entryId.current = result.id;
+      const fields = typeof patch === "function" ? patch() : patch;
+      const result = await actions.saveJournal(date, entryId.current ?? entry?.id, fields);
+      waiting.current -= 1;
+      if (!result) return result;
+      entryId.current = result.id;
+      const sent = fields.photos;
+      if (sent && result.photos) {
+        // The server's ids for the uploads just sent; a merged day (other length) takes its list.
+        const ids = new Map(sent.map((id, index) => [id, result.photos![index]!]));
+        const photos =
+          sent.length === result.photos.length ? listsNow.current.photos.map((id) => ids.get(id) ?? id) : result.photos;
+        changeLists({ ...listsNow.current, photos });
+      }
       return result;
     });
     queue.current = done;
     return done;
+  };
+  const changeLists = (next: { photos: string[]; links: SpaceLink[] }) => {
+    listsNow.current = next;
+    setLists(next);
+  };
+  const writeList = <K extends "photos" | "links">(key: K, update: (now: (typeof lists)[K]) => (typeof lists)[K]) => {
+    changeLists({ ...listsNow.current, [key]: update(listsNow.current[key]) });
+    return write(() => ({ [key]: listsNow.current[key] }));
   };
   const latest = useRef(text);
   const save = () => {
@@ -194,7 +236,9 @@ function JournalEditor({ accountId, date, entry }: { accountId: string; date: Da
     const now = latest.current;
     if (now === saved.current) return;
     saved.current = now;
-    void write({ text: now }).then((result) => {
+    // The first text of the day remembers the prompt it was written to.
+    const answered = prompt && !entry?.prompt && now.trim() ? { prompt } : {};
+    void write({ text: now, ...answered }).then((result) => {
       if (!result) {
         if (saved.current === now) saved.current = null;
         setDraft(draftKey, latest.current);
@@ -217,6 +261,16 @@ function JournalEditor({ accountId, date, entry }: { accountId: string; date: Da
   useEffect(() => () => saveOnLeave.current(), []);
   return (
     <>
+      {spaceSetting(settings, "space.journal.mood") !== false && (
+        <MoodPicker
+          mood={mood}
+          onChange={(value) => {
+            setMood(value);
+            void write({ mood: value });
+          }}
+        />
+      )}
+      {prompt && <PromptCard prompt={prompt} />}
       <TextArea
         aria-label={t("space.journal.text")}
         placeholder={t("space.journal.placeholder")}
@@ -237,6 +291,14 @@ function JournalEditor({ accountId, date, entry }: { accountId: string; date: Da
         onChange={(value) => void write({ private: value })}
         label={t("space.journal.privateLabel")}
         description={t("space.journal.privateDesc")}
+      />
+      {spaceSetting(settings, "space.journal.photos") !== false && (
+        <JournalPhotos accountId={accountId} photos={lists.photos} onChange={(update) => writeList("photos", update)} />
+      )}
+      <SpaceLinks
+        accountId={accountId}
+        links={lists.links}
+        onChange={(links) => void writeList("links", () => links)}
       />
     </>
   );

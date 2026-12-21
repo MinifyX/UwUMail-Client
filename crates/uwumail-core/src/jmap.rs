@@ -1496,6 +1496,8 @@ pub struct StateChange {
     /// Space reminders that rang (the EventSource's `spaceReminder` events), with the app's
     /// account id once the engine took them. They change no data.
     pub reminders: Vec<crate::jmap_space::SpaceReminder>,
+    /// The evening review (the EventSource's `spaceReview` event), like `reminders`.
+    pub review: Option<crate::jmap_space::SpaceReview>,
 }
 
 impl StateChange {
@@ -1525,7 +1527,14 @@ impl Push {
                     return Ok(state_change(&event, &self.account_id));
                 }
                 if let Some(reminder) = space_reminder(&event, &self.account_id) {
-                    return Ok(StateChange { types: Some(HashMap::new()), reminders: vec![reminder] });
+                    return Ok(StateChange { types: Some(HashMap::new()), reminders: vec![reminder], review: None });
+                }
+                if let Some(review) = space_review(&event, &self.account_id) {
+                    return Ok(StateChange {
+                        types: Some(HashMap::new()),
+                        reminders: Vec::new(),
+                        review: Some(review),
+                    });
                 }
             }
             let chunk = timeout(PUSH_SILENCE, self.response.chunk())
@@ -1553,18 +1562,29 @@ pub fn state_change(event: &str, account_id: &str) -> StateChange {
             types.iter().filter_map(|(kind, state)| Some((kind.clone(), state.as_str()?.to_string()))).collect()
         })
         .unwrap_or_default();
-    StateChange { types: Some(types), reminders: Vec::new() }
+    StateChange { types: Some(types), reminders: Vec::new(), review: None }
 }
 
 /// A `spaceReminder` event block of the account (UwUMail-Server docs/jmap-space.md), or `None`.
 pub fn space_reminder(event: &str, account_id: &str) -> Option<crate::jmap_space::SpaceReminder> {
-    if !event.lines().any(|line| line.strip_prefix("event:").is_some_and(|name| name.trim() == "spaceReminder")) {
+    crate::jmap_space::parse_reminder(&named_event(event, "spaceReminder")?)
+        .filter(|reminder| reminder.account_id == account_id)
+}
+
+/// A `spaceReview` event block of the account, or `None`.
+pub fn space_review(event: &str, account_id: &str) -> Option<crate::jmap_space::SpaceReview> {
+    crate::jmap_space::parse_review(&named_event(event, "spaceReview")?)
+        .filter(|review| review.account_id == account_id)
+}
+
+/// The JSON data of an event block named `name`.
+fn named_event(event: &str, name: &str) -> Option<Map<String, Value>> {
+    if !event.lines().any(|line| line.strip_prefix("event:").is_some_and(|named| named.trim() == name)) {
         return None;
     }
     let data: String =
         event.lines().filter_map(|line| line.strip_prefix("data:")).map(str::trim_start).collect::<Vec<_>>().join("\n");
-    let document: Map<String, Value> = serde_json::from_str(&data).ok()?;
-    crate::jmap_space::parse_reminder(&document).filter(|reminder| reminder.account_id == account_id)
+    serde_json::from_str(&data).ok()
 }
 
 /// Whether one server-sent event block is a JMAP `StateChange`.
@@ -2068,6 +2088,10 @@ mod tests {
         let reminder = "event: spaceReminder\ndata: {\"@type\":\"SpaceReminder\",\"accountId\":\"a1\",\"spaceTaskId\":\"st4\",\"title\":\"Tee\"}\n\n";
         assert_eq!(space_reminder(reminder, "a1").map(|r| r.task_id), Some("st4".into()));
         assert_eq!(space_reminder(reminder, "a3"), None, "another account's");
+        let review = "event: spaceReview\ndata: {\"@type\":\"SpaceReview\",\"accountId\":\"a1\",\"date\":\"2026-12-21\",\"done\":[\"Tee\"],\"doneCount\":1,\"left\":0}\n\n";
+        assert_eq!(space_review(review, "a1").map(|r| r.done), Some(vec!["Tee".to_string()]));
+        assert_eq!(space_review(review, "a3"), None, "another account's");
+        assert_eq!(space_review(reminder, "a1"), None);
         assert_eq!(space_reminder("event: state\ndata: {}\n\n", "a1"), None);
         let unreadable = state_change("data: {\"@type\":\"StateChange\"\n\n", "a1");
         assert!(unreadable.may_have_changed("Email") && !unreadable.only(&["UserSettings"]));

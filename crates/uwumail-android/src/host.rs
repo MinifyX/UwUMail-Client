@@ -170,7 +170,7 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
                 }
                 // A Space task's reminder: Kotlin shows it unless UwUMail is on screen (where the
                 // page shows it); a tap opens the task.
-                Ok(EngineEvent::SpaceChanged { reminders }) => {
+                Ok(EngineEvent::SpaceChanged { reminders, review }) => {
                     let prefs = notify_prefs();
                     for reminder in &reminders {
                         let (title, body) = notify::reminder_notification(&prefs, reminder);
@@ -182,6 +182,15 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
                         });
                         if let Err(error) = bridge::call("notifySpaceReminder", &args) {
                             tracing::warn!("Couldn't show the reminder: {error}");
+                        }
+                    }
+                    // The evening review, on the reminders' channel; a tap opens it (no `taskId`).
+                    if let Some(review) = &review
+                        && let Some((title, body)) = notify::review_notification(&prefs, review)
+                    {
+                        let args = json!({ "accountId": review.account_id, "title": title, "body": body });
+                        if let Err(error) = bridge::call("notifySpaceReminder", &args) {
+                            tracing::warn!("Couldn't show the evening review: {error}");
                         }
                     }
                 }

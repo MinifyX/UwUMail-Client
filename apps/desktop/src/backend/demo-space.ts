@@ -20,6 +20,8 @@ export class DemoSpace {
   /** Tasks with the bucket they keep (`X-UWUMAIL-SPACE-BUCKET`); `bucket` is read from it. */
   private tasks: (SpaceTask & { kept: SpaceBucket | null })[];
   private next = 100;
+  /** Journal photos by blob id, as data: URLs. */
+  private photos = new Map<string, string>();
 
   constructor(
     readonly accountId: string,
@@ -75,6 +77,11 @@ export class DemoSpace {
         date: addDays(today, -1),
         text: "Langer Spaziergang am Fluss, danach Waffeln. Guter Tag.",
         private: false,
+        mood: 4,
+        moodLabel: null,
+        prompt: null,
+        photos: [],
+        links: [{ type: "contact", id: "contact-leni" }],
         createdAt: at(30),
         updatedAt: at(30),
       },
@@ -102,13 +109,17 @@ export class DemoSpace {
       ...extra,
     });
     this.tasks = [
-      task("st1", "Geschenke einpacken", today, null, { notes: "Papier ist im Keller" }),
+      task("st1", "Geschenke einpacken", today, null, {
+        notes: "Papier ist im Keller",
+        links: [{ type: "contact", id: "contact-leni" }],
+      }),
       task("st2", "Zahnarzt anrufen", null, "today", { sourceNoteId: "sn5" }),
       task("st3", "Steuerunterlagen sortieren", null, "soon"),
       task("st4", "Reifenwechsel", `${addDays(today, 4)}T09:30:00`, null, { alert: `${addDays(today, 4)}T08:30:00` }),
       task("st5", "Spanisch lernen", null, "someday"),
       task("st6", "Kassenbon für den Mixer suchen", null, null),
       task("st7", "Tesafilm kaufen", today, null, { parentId: "st1" }),
+      task("st8", "Abwasch", today, null, { done: true, completedAt: at(2) }),
     ];
   }
 
@@ -153,6 +164,61 @@ export class DemoSpace {
           ids.filter((id) => !inbox.includes(id)).map((id) => [id, { type: "notFound" }]),
         ),
       };
+    }
+    if (name === "Space/prompt") {
+      const date = typeof args.date === "string" ? args.date : todayKey();
+      const list = String(args.language ?? "de").startsWith("de") ? PROMPTS_DE : PROMPTS_EN;
+      const day = Math.floor(new Date(`${date}T12:00:00Z`).getTime() / 86_400_000);
+      return { date, prompt: list[day % list.length], source: "list" };
+    }
+    if (name === "Space/linksFor") {
+      const [type, id] =
+        (
+          [
+            ["contact", args.contactId],
+            ["email", args.emailId],
+            ["event", args.eventId],
+            ["document", args.documentId],
+          ] as const
+        ).find(([, value]) => typeof value === "string") ?? [];
+      if (!type) throw new Error("invalidArguments");
+      const linked = (links?: { type: string; id: string }[]) => links?.some((l) => l.type === type && l.id === id);
+      return {
+        type,
+        id,
+        items: [
+          ...this.notes.filter((n) => linked(n.links)).map((n) => ({ type: "SpaceNote", id: n.id })),
+          ...this.journal.filter((e) => linked(e.links)).map((e) => ({ type: "Journal", id: e.id })),
+          ...this.tasks.filter((t) => linked(t.links)).map((t) => ({ type: "SpaceTask", id: t.id })),
+        ],
+      };
+    }
+    if (name === "SpaceTask/moveToTomorrow") {
+      const today = todayKey();
+      const tomorrow = addDays(today, 1);
+      const ids =
+        (args.ids as string[] | null | undefined) ??
+        this.tasks.filter((t) => !t.done && t.bucket === "today").map((t) => t.id);
+      const moved: Record<string, SpaceTask> = {};
+      const notMoved: Record<string, { type: string }> = {};
+      for (const id of ids) {
+        const task = this.tasks.find((t) => t.id === id);
+        if (!task) notMoved[id] = { type: "notFound" };
+        else if (task.done) notMoved[id] = { type: "invalidProperties" };
+        else {
+          const due = !task.due || task.due.slice(0, 10) <= today ? tomorrow + (task.due?.slice(10) ?? "") : task.due;
+          const alert = task.alert && task.alert.slice(0, 10) <= today ? tomorrow + task.alert.slice(10) : task.alert;
+          Object.assign(task, {
+            due,
+            alert,
+            kept: null,
+            bucket: readBucket(due, null),
+            updatedAt: new Date().toISOString(),
+          });
+          moved[id] = structuredClone(task);
+        }
+      }
+      return { moved, notMoved };
     }
     if (name === "SpaceNote/undo") {
       const note = this.notes.find((n) => n.id === args.id);
@@ -261,16 +327,42 @@ export class DemoSpace {
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     }
     if (type === "Journal") return [...this.journal].sort((a, b) => b.date.localeCompare(a.date));
-    return this.tasks.filter(
-      (t) => (filter.done === undefined || t.done === filter.done) && (!filter.bucket || t.bucket === filter.bucket),
-    );
+    return this.tasks
+      .filter(
+        (t) => (filter.done === undefined || t.done === filter.done) && (!filter.bucket || t.bucket === filter.bucket),
+      )
+      .sort((a, b) => (filter.done ? b.updatedAt.localeCompare(a.updatedAt) : 0));
+  }
+
+  /** Keeps a photo the page uploaded; returns its blob id. */
+  upload(dataUrl: string): string {
+    const id = `U${this.next++}`;
+    this.photos.set(id, dataUrl);
+    return id;
+  }
+
+  /** Like the server: uploads (`U…`) named in a journal's `photos` become its own photos (`J…`). */
+  private sealPhotos(fields: Record<string, unknown>) {
+    if (!Array.isArray(fields.photos)) return undefined;
+    fields.photos = (fields.photos as string[]).map((id) => {
+      const data = id.startsWith("U") ? this.photos.get(id) : undefined;
+      if (data === undefined) return id;
+      const sealed = `J${this.next++}`;
+      this.photos.set(sealed, data);
+      return sealed;
+    });
+    return { photos: fields.photos as string[] };
+  }
+
+  photo(blobId: string): string | undefined {
+    return this.photos.get(blobId);
   }
 
   private set(type: string, args: Record<string, unknown>): Record<string, unknown> {
     const now = new Date().toISOString();
-    const created: Record<string, { id: string }> = {};
+    const created: Record<string, { id: string; photos?: string[] }> = {};
     const notCreated: Record<string, { type: string; existingId?: string }> = {};
-    const updated: Record<string, null> = {};
+    const updated: Record<string, { photos: string[] } | null> = {};
     const notUpdated: Record<string, { type: string }> = {};
     for (const [key, fields] of Object.entries((args.create ?? {}) as Record<string, Record<string, unknown>>)) {
       const existing = type === "Journal" ? this.journal.find((e) => e.date === fields.date) : undefined;
@@ -278,6 +370,7 @@ export class DemoSpace {
         notCreated[key] = { type: "alreadyExists", existingId: existing.id };
         continue;
       }
+      const sealed = type === "Journal" ? this.sealPhotos(fields) : undefined;
       const id = `${type === "SpaceNote" ? "sn" : type === "Journal" ? "sj" : "st"}${this.next++}`;
       if (type === "SpaceNote")
         this.notes.unshift({
@@ -314,7 +407,7 @@ export class DemoSpace {
           updatedAt: now,
         });
       }
-      created[key] = { id };
+      created[key] = { id, ...sealed };
     }
     for (const [id, patch] of Object.entries((args.update ?? {}) as Record<string, Record<string, unknown>>)) {
       const item = (type === "SpaceNote" ? this.notes : type === "Journal" ? this.journal : this.tasks).find(
@@ -328,9 +421,12 @@ export class DemoSpace {
         const task = item as SpaceTask & { kept: SpaceBucket | null };
         const due = "due" in patch ? ((patch.due as string | null) ?? null) : task.due;
         const kept = "bucket" in patch ? keptOf(patch.bucket as SpaceBucket) : "due" in patch ? null : task.kept;
-        Object.assign(task, patch, { due, kept, bucket: readBucket(due, kept), updatedAt: now });
+        const completedAt = "done" in patch ? (patch.done ? now : null) : task.completedAt;
+        Object.assign(task, patch, { due, kept, completedAt, bucket: readBucket(due, kept), updatedAt: now });
       } else Object.assign(item, patch, { updatedAt: now });
-      updated[id] = null;
+      updated[id] =
+        (type === "Journal" && "photos" in patch && this.sealPhotos(item as unknown as Record<string, unknown>)) ||
+        null;
     }
     const destroyed: string[] = [];
     for (const id of (args.destroy ?? []) as string[]) {
@@ -346,3 +442,19 @@ export class DemoSpace {
 /** The bucket a write keeps: today, soon and someday; inbox and planned come from the due day. */
 const keptOf = (bucket: SpaceBucket | undefined | null): SpaceBucket | null =>
   bucket === "today" || bucket === "soon" || bucket === "someday" ? bucket : null;
+
+/** The demo's writing prompts (the server has 30 per language). */
+const PROMPTS_DE = [
+  "Worüber hast du heute gelacht?",
+  "Was hat dir heute Kraft gegeben?",
+  "Wofür bist du heute dankbar?",
+  "Was möchtest du morgen anders machen?",
+  "Wer hat dir heute gutgetan?",
+];
+const PROMPTS_EN = [
+  "What made you laugh today?",
+  "What gave you energy today?",
+  "What are you grateful for today?",
+  "What would you do differently tomorrow?",
+  "Who was good for you today?",
+];
