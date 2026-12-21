@@ -1210,9 +1210,13 @@ pub enum EngineEvent {
         #[serde(skip_serializing_if = "Vec::is_empty")]
         notices: Vec<crate::jmap_news::NewsNotice>,
     },
-    /// Notes, journal entries or tasks of Space changed on the server (JMAP push), or were changed here.
+    /// Notes, journal entries or tasks of Space changed on the server (JMAP push), or were changed
+    /// here; `reminders` are tasks whose reminder rang (`SpaceReminder`), to notify.
     #[serde(rename = "space:changed")]
-    SpaceChanged {},
+    SpaceChanged {
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        reminders: Vec<crate::jmap_space::SpaceReminder>,
+    },
     /// A round of looking for mail of an account went through to the end (`Engine::refresh_all`).
     #[serde(rename = "sync:finished", rename_all = "camelCase")]
     SyncFinished { account_id: String },
@@ -1244,7 +1248,7 @@ impl EngineEvent {
             Self::ShipmentsChanged { .. } => "shipments:changed",
             Self::ReceiptsChanged {} => "receipts:changed",
             Self::NewsChanged { .. } => "news:changed",
-            Self::SpaceChanged {} => "space:changed",
+            Self::SpaceChanged { .. } => "space:changed",
             Self::SyncFinished { .. } => "sync:finished",
             Self::ApprovalsChanged { .. } => "approvals:changed",
         }

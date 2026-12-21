@@ -2458,8 +2458,16 @@ impl Inner {
         if client.session.news && crate::jmap_news::TYPES.iter().any(|kind| change.state_of(kind).is_some()) {
             self.emit(EngineEvent::NewsChanged { notices: Vec::new() });
         }
-        if client.session.space && crate::jmap_space::TYPES.iter().any(|kind| change.state_of(kind).is_some()) {
-            self.emit(EngineEvent::SpaceChanged {});
+        if client.session.space {
+            // Reminders rang on the server: the account's own (the EventSource only reads those).
+            let reminders: Vec<_> = change
+                .reminders
+                .iter()
+                .map(|reminder| crate::jmap_space::SpaceReminder { account_id: account_id.to_string(), ..reminder.clone() })
+                .collect();
+            if !reminders.is_empty() || crate::jmap_space::TYPES.iter().any(|kind| change.state_of(kind).is_some()) {
+                self.emit(EngineEvent::SpaceChanged { reminders });
+            }
         }
         if client.session.mcp.is_some() && change.state_of("McpApproval").is_some() {
             // The next sync (this one, as "McpApproval" isn't in NOT_MAIL) looks at them again.
