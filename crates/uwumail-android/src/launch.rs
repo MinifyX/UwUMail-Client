@@ -65,6 +65,9 @@ pub enum LaunchAction {
         #[serde(skip_serializing_if = "Option::is_none")]
         collection_id: Option<String>,
     },
+    /// Show a Space task, after tapping its reminder.
+    #[serde(rename_all = "camelCase")]
+    Space { account_id: String, task_id: String },
     /// "Sprachnotiz" on a "Wie war …?" notification: the capture sheet for the contact.
     #[serde(rename_all = "camelCase")]
     PrmCapture { contact_id: String },
@@ -106,6 +109,11 @@ enum Reported {
         source_id: Option<String>,
         #[serde(default)]
         collection_id: Option<String>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Space {
+        account_id: String,
+        task_id: String,
     },
     #[serde(rename_all = "camelCase")]
     PrmCapture {
@@ -221,6 +229,17 @@ pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
         Reported::News { account_id, item_id, source_id, collection_id } => {
             news(account_id, item_id, source_id, collection_id)?
         }
+        Reported::Space { account_id, task_id } => {
+            // Ids only, as the server and the store make them.
+            if !uwumail_core::jmap_news::is_id(&task_id)
+                || account_id.is_empty()
+                || account_id.len() > 255
+                || account_id.chars().any(char::is_control)
+            {
+                return Err(Error::invalid("That isn't a task."));
+            }
+            LaunchAction::Space { account_id, task_id }
+        }
         Reported::PrmCapture { contact_id } => {
             if contact_id.is_empty() || contact_id.len() > 255 || contact_id.chars().any(char::is_control) {
                 return Err(Error::invalid("That isn't a contact."));
@@ -249,6 +268,14 @@ mod tests {
         let reported: Reported =
             serde_json::from_value(json!({ "kind": "approval", "accountId": "a1", "approvalId": "q17" })).unwrap();
         assert!(matches!(reported, Reported::Approval { ref approval_id, .. } if approval_id == "q17"));
+    }
+
+    #[test]
+    fn a_tapped_reminder_opens_its_task() {
+        let action = serde_json::to_value(LaunchAction::Space { account_id: "a1".into(), task_id: "st4".into() });
+        assert_eq!(action.unwrap(), json!({ "kind": "space", "accountId": "a1", "taskId": "st4" }));
+        assert!(deliver(json!({ "kind": "space", "accountId": "a1", "taskId": "st/../4" })).is_err());
+        assert!(deliver(json!({ "kind": "space", "accountId": "", "taskId": "st4" })).is_err());
     }
 
     #[test]

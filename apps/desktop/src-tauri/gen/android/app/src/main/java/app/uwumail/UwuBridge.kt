@@ -47,6 +47,10 @@ object UwuBridge {
                 Notifications.showNews(app, args)
                 null
             }
+            "notifySpaceReminder" -> {
+                Notifications.showReminder(app, args)
+                null
+            }
             "notifyApproval" -> {
                 Notifications.showApproval(app, args)
                 null

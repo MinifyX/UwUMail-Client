@@ -50,6 +50,11 @@ final class NotificationService: UNNotificationServiceExtension {
         content.title = account.name
         content.threadIdentifier = account.id
         content.userInfo["uwumailAccount"] = account.id
+        // A reminder's tap opens its task: the app reads these as the notification plugin's
+        // `extra` (src/ios_notifications.rs, `space_extras`).
+        if message["@type"] as? String == "SpaceReminder", let task = message["spaceTaskId"] as? String {
+            content.userInfo["__EXTRA__"] = ["spaceAccountId": account.id, "spaceTaskId": task]
+        }
         let shown = store.shown(message, for: account)
         if shown.keep {
             // The app answers it the next time it runs; the server waits a day.

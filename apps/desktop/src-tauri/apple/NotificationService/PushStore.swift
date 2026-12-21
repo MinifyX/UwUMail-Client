@@ -130,6 +130,10 @@ struct PushStore {
                 subject += " · +\(count - 1)"
             }
             return Shown(key: "%@", argument: subject, title: sender, quiet: quiet)
+        case "SpaceReminder":
+            // The person set the time themselves: it rings in quiet hours and for a muted account too.
+            let title = content(message["title"])
+            return Shown(key: title == nil ? "PUSH_REMINDER" : "PUSH_REMINDER_IS", argument: title)
         case "McpApprovalRequest":
             let summary = content(message["summary"])
             return Shown(key: summary == nil ? "PUSH_APPROVAL" : "PUSH_APPROVAL_IS", argument: summary, quiet: quiet)

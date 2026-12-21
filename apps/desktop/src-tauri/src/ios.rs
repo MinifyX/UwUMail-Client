@@ -166,6 +166,22 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         }
         return;
     }
+    // A Space task's reminder: a tap opens the task (ios_notifications.rs).
+    if let EngineEvent::SpaceChanged { reminders } = event {
+        let prefs = crate::notify_prefs::get();
+        for reminder in reminders {
+            if crate::apple_push::covers(&reminder.account_id) {
+                continue; // the push brings it (apple_push.rs)
+            }
+            let (title, body) = notify::reminder_notification(&prefs, reminder);
+            let mut builder = app.notification().builder().title(title).body(body);
+            for (key, value) in crate::ios_notifications::space_extras(reminder) {
+                builder = builder.extra(key, value);
+            }
+            let _ = builder.show();
+        }
+        return;
+    }
     // An AI assistant waits for a yes. No "Look" and "Reject" buttons (the notification plugin
     // registers no action types); a tap opens UwUMail, whose banner leads to the approval.
     if let EngineEvent::ApprovalsChanged { notices, .. } = event {

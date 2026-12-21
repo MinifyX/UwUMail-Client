@@ -1361,7 +1361,8 @@ fn show_report_digest(app: AppHandle, title: String, body: String) -> bool {
 /// code itself where the system may show it locked (off unless the person switched it on).
 /// `shipments` (on unless switched off) lets parcels notify, with the three titles for that.
 /// `news` (on unless switched off) lets new news items notify; `news_title` (`{n}`, `{title}`)
-/// and `news_count` (`{n}`) are its titles with and without the source's name.
+/// and `news_count` (`{n}`) are its titles with and without the source's name. `reminder_title`
+/// heads the reminders of Space tasks.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 fn set_notification_prefs(
@@ -1386,6 +1387,7 @@ fn set_notification_prefs(
     news: Option<bool>,
     news_title: Option<String>,
     news_count: Option<String>,
+    reminder_title: Option<String>,
 ) -> CommandResult<()> {
     let quiet = quiet_hours.as_ref().and_then(uwumail_core::notify::QuietHours::from_value);
     let prefs = uwumail_core::notify::NotifyPrefs::new(show_content, &new_mail, &hidden, &many)
@@ -1412,7 +1414,8 @@ fn set_notification_prefs(
             news.unwrap_or(true),
             news_title.as_deref().unwrap_or_default(),
             news_count.as_deref().unwrap_or_default(),
-        );
+        )
+        .with_reminders(reminder_title.as_deref().unwrap_or_default());
     platform::set_notification_prefs(prefs)
 }
 

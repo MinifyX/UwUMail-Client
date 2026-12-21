@@ -164,6 +164,23 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         }
         return;
     }
+    // A Space task's reminder: one notification per task. A click opens UwUMail (the notification
+    // plugin has no click handler on the desktop); the page opens the task when it comes to the
+    // front (useSpaceReminders).
+    if let EngineEvent::SpaceChanged { reminders } = event {
+        let prefs = crate::notify_prefs::get();
+        for reminder in reminders {
+            if crate::apple_push::covers(&reminder.account_id) {
+                continue; // the push brings it (apple_push.rs)
+            }
+            let (title, body) = notify::reminder_notification(&prefs, reminder);
+            #[cfg(target_os = "linux")]
+            let body = notify::markup_escape(&body);
+            let place = format!("space:{}:{}", reminder.account_id, reminder.task_id);
+            crate::mail_notifications::show(app, &place, title, body);
+        }
+        return;
+    }
     // An AI assistant waits for a yes: one notification per approval. The desktop systems have no
     // "Look" and "Reject" buttons here (the notification plugin has no desktop actions); a click
     // opens UwUMail, whose banner leads to the approval.

@@ -36,6 +36,9 @@ precondition(hidden.shown(code, for: account) == .init(key: "PUSH_CODE"))
 let news: [String: Any] = ["@type": "NewsNotification", "title": "Feed\u{202E}\nName"]
 precondition(store.shown(news, for: account) == .init(key: "PUSH_NEWS_FROM", argument: "Feed Name"))
 precondition(hidden.shown(news, for: account) == .init(key: "PUSH_NEWS"))
+let reminder: [String: Any] = ["@type": "SpaceReminder", "spaceTaskId": "st4", "title": "Zahnarzt"]
+precondition(store.shown(reminder, for: account) == .init(key: "PUSH_REMINDER_IS", argument: "Zahnarzt"))
+precondition(hidden.shown(reminder, for: account) == .init(key: "PUSH_REMINDER"))
 let approval: [String: Any] = ["@type": "McpApprovalRequest", "summary": String(repeating: "x", count: 500)]
 precondition(store.shown(approval, for: account).argument?.count == 120)
 precondition(hidden.shown(approval, for: account) == .init(key: "PUSH_APPROVAL"))
@@ -57,4 +60,5 @@ night.prefs.quiet = (from: 22 * 60, to: 7 * 60, days: 0b1111111)
 let late = Calendar.current.date(bySettingHour: 23, minute: 0, second: 0, of: Date())!
 let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
 precondition(night.shown(mail, for: account, at: late).quiet && !night.shown(mail, for: account, at: noon).quiet)
+precondition(!night.shown(reminder, for: account, at: late).quiet, "a reminder rings in quiet hours")
 print("ok")

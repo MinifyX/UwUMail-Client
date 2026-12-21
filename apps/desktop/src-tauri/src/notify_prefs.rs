@@ -80,7 +80,8 @@ fn read(file: &Path) -> Option<NotifyPrefs> {
                 &text("approvalHidden"),
                 &text("approvalLook"),
                 &text("approvalReject"),
-            ),
+            )
+            .with_reminders(&text("reminderTitle")),
     )
 }
 
@@ -108,6 +109,7 @@ fn write(file: &Path, prefs: &NotifyPrefs) -> std::io::Result<()> {
         "approvalHidden": prefs.approval_hidden,
         "approvalLook": prefs.approval_look,
         "approvalReject": prefs.approval_reject,
+        "reminderTitle": prefs.reminder_title,
     });
     let temporary = file.with_extension("json.tmp");
     std::fs::write(&temporary, serde_json::to_vec(&body)?)?;
