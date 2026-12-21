@@ -167,7 +167,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     // A Space task's reminder: one notification per task. A click opens UwUMail (the notification
     // plugin has no click handler on the desktop); the page opens the task when it comes to the
     // front (useSpaceReminders).
-    if let EngineEvent::SpaceChanged { reminders, review } = event {
+    if let EngineEvent::SpaceChanged { reminders, review, year_review } = event {
         let prefs = crate::notify_prefs::get();
         for reminder in reminders {
             if crate::apple_push::covers(&reminder.account_id) {
@@ -186,6 +186,14 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
             #[cfg(target_os = "linux")]
             let body = notify::markup_escape(&body);
             crate::mail_notifications::show(app, &format!("space-review:{}", review.account_id), title, body);
+        }
+        // December's year review offer: the page offers it the same way.
+        if let Some(review) = year_review.as_ref().filter(|review| !crate::apple_push::covers(&review.account_id))
+            && let Some((title, body)) = notify::year_review_notification(&prefs, review)
+        {
+            #[cfg(target_os = "linux")]
+            let body = notify::markup_escape(&body);
+            crate::mail_notifications::show(app, &format!("space-year-review:{}", review.account_id), title, body);
         }
         return;
     }

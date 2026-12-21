@@ -46,6 +46,9 @@ const SPACE_ACCOUNT_ID: &str = "spaceAccountId";
 const SPACE_TASK_ID: &str = "spaceTaskId";
 /// The `extra` key of the evening review; the notification service extension sets the same one.
 pub const SPACE_REVIEW_ACCOUNT_ID: &str = "spaceReviewAccountId";
+/// The `extra` keys of December's year review offer; the notification service extension sets the same ones.
+pub const SPACE_YEAR_REVIEW_ACCOUNT_ID: &str = "spaceYearReviewAccountId";
+pub const SPACE_YEAR_REVIEW_YEAR: &str = "spaceYearReviewYear";
 
 /// The `extra` of a Space reminder: the task its tap opens.
 pub fn space_extras(reminder: &uwumail_core::jmap_space::SpaceReminder) -> Vec<(&'static str, String)> {
@@ -93,6 +96,11 @@ define_class!(
                     deliver(serde_json::json!({ "kind": "space", "accountId": account_id, "taskId": task_id }));
                 } else if let Some(account_id) = extra(&info, SPACE_REVIEW_ACCOUNT_ID) {
                     deliver(serde_json::json!({ "kind": "spaceReview", "accountId": account_id }));
+                } else if let (Some(account_id), Some(year)) = (
+                    extra(&info, SPACE_YEAR_REVIEW_ACCOUNT_ID),
+                    extra(&info, SPACE_YEAR_REVIEW_YEAR).and_then(|year| year.parse::<i32>().ok()),
+                ) {
+                    deliver(serde_json::json!({ "kind": "spaceYearReview", "accountId": account_id, "year": year }));
                 }
             }
             completion.call(());

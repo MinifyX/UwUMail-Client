@@ -21,6 +21,8 @@ export type LaunchAction =
   | { kind: "space"; accountId: string; taskId: string }
   /** A tap on Space's evening review. */
   | { kind: "spaceReview"; accountId: string }
+  /** A tap on December's year review offer: the review with that year chosen. */
+  | { kind: "spaceYearReview"; accountId: string; year: number }
   /** The Space widget or Quick Settings tile: the capture field, with text shared to "In Space" (Android). */
   | { kind: "spaceCapture"; text?: string }
   /** "Sprachnotiz" on a "Wie war …?" notification: the capture sheet for the contact. */

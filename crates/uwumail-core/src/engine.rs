@@ -2472,11 +2472,16 @@ impl Inner {
                 .review
                 .clone()
                 .map(|review| crate::jmap_space::SpaceReview { account_id: account_id.to_string(), ..review });
+            let year_review = change
+                .year_review
+                .clone()
+                .map(|review| crate::jmap_space::SpaceYearReview { account_id: account_id.to_string(), ..review });
             if !reminders.is_empty()
                 || review.is_some()
+                || year_review.is_some()
                 || crate::jmap_space::TYPES.iter().any(|kind| change.state_of(kind).is_some())
             {
-                self.emit(EngineEvent::SpaceChanged { reminders, review });
+                self.emit(EngineEvent::SpaceChanged { reminders, review, year_review });
             }
         }
         if client.session.mcp.is_some() && change.state_of("McpApproval").is_some() {

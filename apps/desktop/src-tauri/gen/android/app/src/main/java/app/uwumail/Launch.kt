@@ -62,7 +62,9 @@ object Launch {
                 // A tap on a Space reminder; only UwUMail's own carry the token.
                 if (intent.getStringExtra(MainActivity.EXTRA_TOKEN) != Prefs.launchToken(context)) return
                 val accountId = intent.getStringExtra(MainActivity.EXTRA_ACCOUNT_ID) ?: return
-                // Without a task: the evening review.
+                // With a year: December's year review offer; without a task: the evening review.
+                val year = intent.getIntExtra(MainActivity.EXTRA_YEAR, 0)
+                if (year > 0) return report(JSONObject().put("kind", "spaceYearReview").put("accountId", accountId).put("year", year))
                 val taskId = intent.getStringExtra(MainActivity.EXTRA_TASK_ID)
                     ?: return report(JSONObject().put("kind", "spaceReview").put("accountId", accountId))
                 report(JSONObject().put("kind", "space").put("accountId", accountId).put("taskId", taskId))

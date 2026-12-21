@@ -1371,7 +1371,8 @@ export class DemoBackend implements Backend {
     if (
       calls.some(
         ([name]) =>
-          name.endsWith("/set") || /^(Space\/capture|SpaceNote\/(process|undo)|SpaceTask\/moveToTomorrow)$/.test(name),
+          name.endsWith("/set") ||
+          /^(Space\/(capture|review)|SpaceNote\/(process|undo)|SpaceTask\/moveToTomorrow)$/.test(name),
       )
     )
       this.emit({ type: "space:changed" });

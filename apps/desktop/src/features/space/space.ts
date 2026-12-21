@@ -2,9 +2,9 @@ import { backend, BackendError } from "@/backend/backend";
 import type { JournalEntry, NewsInvocation, SpaceBucket, SpaceLink, SpaceResult, SpaceTask } from "@/backend/types";
 import { addDays, todayKey, type DateKey } from "@/lib/calendarDates";
 
-/** What the Space view shows: the inbox, a task bucket, the planner, the journal or the notes. */
+/** What the Space view shows: the inbox, a task bucket, the planner, the journal, the year review or the notes. */
 export type SpaceArea =
-  "inbox" | "today" | "soon" | "planned" | "someday" | "planner" | "journal" | "notes" | "processed";
+  "inbox" | "today" | "soon" | "planned" | "someday" | "planner" | "journal" | "review" | "notes" | "processed";
 export const TASK_BUCKETS: SpaceBucket[] = ["today", "soon", "planned", "someday"];
 export const AREAS: SpaceArea[] = [
   "inbox",
@@ -14,6 +14,7 @@ export const AREAS: SpaceArea[] = [
   "someday",
   "planner",
   "journal",
+  "review",
   "notes",
   "processed",
 ];
@@ -389,7 +390,12 @@ export function resultLabels(
 // ------------------------------------------------------------------ settings and presets
 
 export type SpaceSettingKey =
-  "space.ai" | "space.journal.mood" | "space.journal.photos" | "space.journal.prompts" | "space.journal.review";
+  | "space.ai"
+  | "space.journal.mood"
+  | "space.journal.photos"
+  | "space.journal.prompts"
+  | "space.journal.review"
+  | "space.review.december";
 export const REVIEW_TIME = "space.journal.reviewTime";
 
 /**
@@ -402,6 +408,7 @@ export const SPACE_PRESETS: readonly (readonly [SpaceSettingKey, readonly [unkno
   ["space.journal.photos", [false, true, true]],
   ["space.journal.prompts", ["off", "list", "ai"]],
   ["space.journal.review", [false, false, true]],
+  ["space.review.december", [false, true, true]],
 ];
 const PRESETS = ["off", "balanced", "on"] as const;
 export type SpacePreset = (typeof PRESETS)[number];
@@ -444,6 +451,15 @@ export const withLink = (links: SpaceLink[] | undefined, link: SpaceLink): Space
 
 export const withoutLink = (links: SpaceLink[] | undefined, link: SpaceLink): SpaceLink[] =>
   (links ?? []).filter((l) => l.type !== link.type || l.id !== link.id);
+
+/** The years a year review may look back on: this one and the four before (the server takes 1 to 5). */
+export const reviewYears = (now = new Date()) => Array.from({ length: 5 }, (_, i) => now.getFullYear() - i);
+
+/** The years of a year review in order, for "Rückblick 2025, 2026". */
+export const yearsLabel = (years: number[]) => [...years].sort((a, b) => a - b).join(", ");
+
+/** The journal's own entries, without year reviews (which may share a day with one). */
+export const daysOnly = (journal: JournalEntry[]) => journal.filter((entry) => !entry.review);
 
 /** The tasks of a review: done on `date` (by `completedAt` in this device's day) and still open in today. */
 export function reviewOf(done: SpaceTask[], open: SpaceTask[], date: DateKey) {

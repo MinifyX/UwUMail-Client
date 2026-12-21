@@ -4264,6 +4264,7 @@
       "someday": "Irgendwann",
       "planner": "Planer",
       "journal": "Journal",
+      "review": "Rückblick",
       "notes": "Notizen",
       "processed": "Sortiert"
     },
@@ -4472,8 +4473,8 @@
       "title": "Space",
       "titleFor": "Space von {{account}}",
       "preset": "Voreinstellung für Space",
-      "presetOff": "Nur das Nötigste: keine KI, keine Stimmung, keine Fotos, keine Impulse.",
-      "presetBalanced": "KI sortiert, Stimmung, Fotos und Impulse aus der Liste. Kein Abend-Rückblick.",
+      "presetOff": "Nur das Nötigste: keine KI, keine Stimmung, keine Fotos, keine Impulse, kein Jahresrückblick.",
+      "presetBalanced": "KI sortiert, Stimmung, Fotos und Impulse aus der Liste, im Dezember der Jahresrückblick. Kein Abend-Rückblick.",
       "presetOn": "Alles an: Impulse von der KI und jeden Abend der Rückblick.",
       "presetCustom": "Du hast einzelne Schalter selbst gesetzt.",
       "mood": "Stimmung im Journal",
@@ -4489,7 +4490,53 @@
       },
       "review": "Abend-Rückblick",
       "reviewDesc": "Eine Mitteilung am Abend: was du heute geschafft hast, und der Rest geht mit einem Tipp auf morgen.",
-      "reviewTime": "Uhrzeit des Rückblicks (in der Zeitzone des Postfachs)"
+      "reviewTime": "Uhrzeit des Rückblicks (in der Zeitzone des Postfachs)",
+      "december": "Jahresrückblick im Dezember",
+      "decemberDesc": "Anfang Dezember fragt dich eine Mitteilung, ob du einen Rückblick aufs Jahr möchtest. Die KI liest erst etwas, wenn du ihn startest."
+    },
+    "yearReview": {
+      "badge": "Rückblick",
+      "title": "Rückblick {{years}}",
+      "offer": "Dein Jahr im Rückblick?",
+      "notification": "Space fasst dein Jahr {{year}} für dich zusammen, wenn du magst.",
+      "new": "Neuer Rückblick",
+      "earlier": "Frühere Rückblicke",
+      "gone": "Diesen Rückblick gibt es nicht mehr.",
+      "startTitle": "Wie war dein Jahr?",
+      "startBody": "Die KI liest, was du erledigt, notiert und ins Journal geschrieben hast, und schreibt dir einen ruhigen Rückblick: Themen, Menschen, schöne Momente.",
+      "years": "Welche Jahre?",
+      "privacy": "Private Journal-Einträge und das, was sie verlinken, liest die KI nie. Der Rückblick landet als eigener Eintrag in deinem Journal.",
+      "start": {
+        "button": "Rückblick schreiben lassen",
+        "assistUnavailable": "Für den Rückblick braucht es einen KI-Anbieter. Richte einen in den KI-Einstellungen ein.",
+        "nothingFound": "In diesen Jahren gibt es noch nichts, auf das du zurückblicken könntest.",
+        "providerFailed": "Gerade wird schon ein Rückblick geschrieben. Versuch es gleich noch mal.",
+        "invalidArguments": "Auf dieses Jahr kannst du noch nicht zurückblicken. Wähl ein früheres.",
+        "unknownMethod": "Dein Server kann noch keine Rückblicke. Sobald er aktualisiert ist, kannst du hier einen starten."
+      },
+      "pending": "Dein Rückblick wird geschrieben …",
+      "pendingHint": "Das dauert meist eine Minute. Du kannst Space solange weiter benutzen, der Rückblick erscheint hier von selbst.",
+      "pendingShort": "Wird geschrieben …",
+      "failedShort": "Hat nicht geklappt",
+      "error": {
+        "nothingFound": "Die KI hat in diesen Jahren nichts gefunden, woraus sie einen Rückblick machen könnte.",
+        "overQuota": "Das Tageslimit deines KI-Anbieters ist erreicht. Versuch es morgen noch mal.",
+        "unavailable": "Dein KI-Anbieter war gerade nicht erreichbar.",
+        "failed": "Der Rückblick ist leider nicht fertig geworden."
+      },
+      "retry": "Noch mal versuchen",
+      "counts": "Dein Jahr in Zahlen",
+      "done_one": "eine Aufgabe erledigt",
+      "done_other": "{{count}} Aufgaben erledigt",
+      "notes_one": "eine Notiz",
+      "notes_other": "{{count}} Notizen",
+      "entries_one": "ein Journal-Eintrag",
+      "entries_other": "{{count}} Journal-Einträge",
+      "themes": "Themen",
+      "people": "Menschen",
+      "openContact": "{{name}} in den Kontakten öffnen",
+      "highlights": "Schöne Momente",
+      "comparison": "Im Vergleich"
     }
   }
 }

@@ -11,6 +11,7 @@ import type {
   SpaceReminder,
   SpaceReview,
   SpaceTask,
+  SpaceYearReviewOffer,
 } from "@/backend/types";
 import { i18n, translate } from "@/i18n";
 import { todayKey } from "@/lib/calendarDates";
@@ -75,6 +76,9 @@ export const useSpaceUi = create<{
   /** The evening review is open (`ReviewDialog`), with what the push said, if it came by push. */
   review: { pushed?: SpaceReview } | null;
   setReview: (review: { pushed?: SpaceReview } | null) => void;
+  /** The year review area: the review open (a journal entry's id), else the start with these years chosen. */
+  yearReview: { id: string | null; years?: number[] };
+  openYearReview: (yearReview: { id: string | null; years?: number[] }) => void;
   setAccount: (accountId: string) => void;
   setArea: (area: SpaceArea) => void;
   openNote: (noteId: string | null) => void;
@@ -91,7 +95,9 @@ export const useSpaceUi = create<{
   sorting: {},
   review: null,
   setReview: (review) => set({ review }),
-  setAccount: (accountId) => set({ accountId, noteId: null }),
+  yearReview: { id: null },
+  openYearReview: (yearReview) => set({ yearReview, area: "review", noteId: null }),
+  setAccount: (accountId) => set({ accountId, noteId: null, yearReview: { id: null } }),
   setArea: (area) => set({ area, noteId: null }),
   openNote: (noteId) => set({ noteId }),
   openTask: (taskId) => set({ taskId }),
@@ -123,6 +129,39 @@ export function openSpaceReview(accountId: string, pushed?: SpaceReview) {
   ui.closeSettings();
   ui.setSection("space");
   useSpaceUi.setState({ accountId, review: { pushed } });
+}
+
+/** Opens Space's year review with `year` chosen, e.g. from December's offer. */
+export function openSpaceYearReview(accountId: string, year: number) {
+  const ui = useUi.getState();
+  ui.closeSettings();
+  ui.setSection("space");
+  useSpaceUi.setState({ accountId });
+  useSpaceUi.getState().openYearReview({ id: null, years: [year] });
+}
+
+/**
+ * Lets the AI write a year review (`Space/review`) and opens its entry, which shows "being
+ * written" until the answer comes; null when the server said no (the toast says why).
+ */
+export async function startYearReview(accountId: string, years: number[]): Promise<string | null> {
+  try {
+    const { jobId } = await spaceOne(accountId, "Space/review", { years, language: i18n.language });
+    useSpaceUi.getState().openYearReview({ id: String(jobId) });
+    return String(jobId);
+  } catch (error) {
+    const type = spaceErrorType(error);
+    toast(
+      translate(
+        // unknownMethod: a server from before year reviews.
+        ["assistUnavailable", "nothingFound", "providerFailed", "invalidArguments", "unknownMethod"].includes(type)
+          ? `space.yearReview.start.${type}`
+          : "space.error.generic",
+      ),
+      "error",
+    );
+    return null;
+  }
 }
 
 export function useSpaceAccounts() {
@@ -169,11 +208,28 @@ export function useSpaceNotes(accountId: string | null, state: SpaceNote["state"
 }
 
 export function useJournal(accountId: string | null) {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const journal = useQuery({
     queryKey: keys.journal(accountId ?? ""),
     enabled: !!accountId,
     queryFn: () => queryAll<JournalEntry>(accountId!, "Journal", { limit: PAGE }),
   });
+  const pending = (journal.data ?? []).filter((entry) => entry.review?.pending).map((entry) => entry.id);
+  // A fallback for a missed push while the AI writes a year review: asks only for the pending
+  // reviews and reloads the journal once one of them is done (or gone).
+  useQuery({
+    queryKey: [...queryKeys.space, accountId ?? "", "pendingReviews", pending],
+    enabled: !!accountId && pending.length > 0,
+    refetchInterval: 20_000,
+    queryFn: async () => {
+      const list = (await spaceOne(accountId!, "Journal/get", { ids: pending })).list as JournalEntry[];
+      if (list.length < pending.length || list.some((entry) => !entry.review?.pending)) {
+        await queryClient.invalidateQueries({ queryKey: keys.journal(accountId!) });
+      }
+      return list.length;
+    },
+  });
+  return journal;
 }
 
 /** How a failed Space action reads. */
@@ -261,6 +317,8 @@ export interface LinkedItem {
   label: string;
   /** A journal entry's day. */
   date?: string;
+  /** A journal entry that is a year review. */
+  review?: boolean;
 }
 
 /**
@@ -301,7 +359,13 @@ export function useLinkedItems(accountId: string | null, link: SpaceLink | null)
                   : String(item.text ?? "")
                       .split("\n")[0]!
                       .slice(0, 120);
-          items.push({ type, id: String(item.id), label, date: type === "Journal" ? String(item.date) : undefined });
+          items.push({
+            type,
+            id: String(item.id),
+            label,
+            date: type === "Journal" ? String(item.date) : undefined,
+            review: type === "Journal" && !!item.review,
+          });
         }
       });
       return items;
@@ -310,13 +374,14 @@ export function useLinkedItems(accountId: string | null, link: SpaceLink | null)
 }
 
 /** Opens a linked item in Space. */
-export function openLinkedItem(accountId: string, item: Pick<LinkedItem, "type" | "id" | "date">) {
+export function openLinkedItem(accountId: string, item: Pick<LinkedItem, "type" | "id" | "date" | "review">) {
   const ui = useUi.getState();
   ui.closeSettings();
   ui.setSection("space");
   const space = useSpaceUi.getState();
   space.setAccount(accountId);
   if (item.type === "SpaceTask") space.openTask(item.id);
+  else if (item.review) space.openYearReview({ id: item.id });
   else if (item.type === "Journal") space.openJournal(item.date ?? null);
   else {
     space.setArea("notes");
@@ -359,6 +424,7 @@ export function useSpaceActions(accountId: string | null) {
         return { moved: count("moved"), notMoved: count("notMoved") };
       }),
     deleteNote: (id: string) => set("SpaceNote", { destroy: [id] }),
+    deleteJournal: (id: string) => set("Journal", { destroy: [id] }),
     createTask: (fields: Partial<Pick<SpaceTask, "title" | "notes" | "due" | "bucket">>) => create("SpaceTask", fields),
     updateTask: (
       id: string,
@@ -540,6 +606,14 @@ function reviewToast(review: SpaceReview) {
   });
 }
 
+/** "Your year in review?" with "Open", for 15 seconds. */
+function yearReviewToast(offer: SpaceYearReviewOffer) {
+  toast(translate("space.yearReview.offer"), "info", undefined, {
+    duration: 15_000,
+    action: { label: translate("space.reminder.open"), run: () => openSpaceYearReview(offer.accountId, offer.year) },
+  });
+}
+
 /** "Reminder: …" with "Open", for 15 seconds. */
 function reminderToast(reminder: SpaceReminder) {
   const message = reminder.title
@@ -562,6 +636,7 @@ function useSpaceReminders() {
   useEffect(() => {
     let pending: SpaceReminder[] = [];
     let review: SpaceReview | null = null;
+    let yearReview: SpaceYearReviewOffer | null = null;
     const stop = backend().subscribe((event) => {
       if (event.type !== "space:changed") return;
       const away = !nativeMobile && !document.hasFocus();
@@ -571,12 +646,16 @@ function useSpaceReminders() {
       }
       if (event.review && away) review = event.review;
       else if (event.review) reviewToast(event.review);
+      if (event.yearReview && away) yearReview = event.yearReview;
+      else if (event.yearReview) yearReviewToast(event.yearReview);
     });
     const focused = () => {
       pending.forEach(reminderToast);
       pending = [];
       if (review) reviewToast(review);
       review = null;
+      if (yearReview) yearReviewToast(yearReview);
+      yearReview = null;
     };
     window.addEventListener("focus", focused);
     return () => {

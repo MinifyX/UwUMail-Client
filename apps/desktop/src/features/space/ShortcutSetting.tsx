@@ -126,6 +126,7 @@ function SpaceSettings({ accountId, name }: { accountId: string; name: string | 
           )}
         </Field>
       )}
+      {toggle("space.review.december", t("space.settings.december"), t("space.settings.decemberDesc"))}
     </div>
   );
 }

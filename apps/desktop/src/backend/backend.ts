@@ -873,6 +873,9 @@ export interface Backend {
     /** The evening review: its title, and its text with `{done}` and `{left}`. */
     reviewTitle?: string;
     reviewBody?: string;
+    /** December's year review offer: its title, and its text with `{year}`. */
+    yearReviewTitle?: string;
+    yearReviewBody?: string;
   }): Promise<void>;
   /** The mailto: link UwUMail was opened with, handed out once. */
   takeMailto(): Promise<MailtoDraft | null>;

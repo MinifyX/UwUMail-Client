@@ -241,7 +241,7 @@ pub fn types(extras: Extras) -> Value {
             named.push("NewsNotification");
         }
         if extras.space {
-            named.extend([crate::jmap_space::REMINDER_TYPE, crate::jmap_space::REVIEW_TYPE]);
+            named.extend(crate::jmap_space::PUSHED_TYPES);
         }
         return json!(named);
     }
@@ -261,7 +261,7 @@ pub fn types(extras: Extras) -> Value {
     }
     if extras.space {
         named.extend_from_slice(&crate::jmap_space::TYPES);
-        named.extend([crate::jmap_space::REMINDER_TYPE, crate::jmap_space::REVIEW_TYPE]);
+        named.extend(crate::jmap_space::PUSHED_TYPES);
     }
     json!(named)
 }
@@ -324,6 +324,8 @@ pub enum Message {
     SpaceReminder(crate::jmap_space::SpaceReminder),
     /// The evening review of Space (UwUMail-Server docs/jmap-space.md); its `account_id` is the server's.
     SpaceReview(crate::jmap_space::SpaceReview),
+    /// December's offer of a year review; its `account_id` is the server's.
+    SpaceYearReview(crate::jmap_space::SpaceYearReview),
 }
 
 /// Reads a decrypted push message.
@@ -374,6 +376,9 @@ pub fn parse_message(body: &[u8]) -> Result<Message> {
         Some(crate::jmap_space::REVIEW_TYPE) => {
             crate::jmap_space::parse_review(&document).map(Message::SpaceReview).ok_or_else(unreadable)
         }
+        Some(crate::jmap_space::YEAR_REVIEW_TYPE) => {
+            crate::jmap_space::parse_year_review(&document).map(Message::SpaceYearReview).ok_or_else(unreadable)
+        }
         _ => Err(unreadable()),
     }
 }
@@ -392,7 +397,7 @@ pub fn state_change_for(
             types.extend(states.iter().map(|(kind, state)| (kind.clone(), state.clone())));
         }
     }
-    named.then_some(StateChange { types: Some(types), reminders: Vec::new(), review: None })
+    named.then_some(StateChange { types: Some(types), ..StateChange::default() })
 }
 
 /// The ids of the subscriptions made under `device_client_id` by this login.
@@ -667,6 +672,8 @@ mod tests {
         // Without sign-in codes Space still names its types: `null` doesn't bring the review.
         let no_codes = types(Extras { space: true, ..Extras::default() });
         assert!(no_codes.as_array().unwrap().contains(&json!("SpaceReview")));
+        assert!(no_codes.as_array().unwrap().contains(&json!("SpaceYearReview")));
+        assert!(rings.as_array().unwrap().contains(&json!("SpaceYearReview")));
         assert!(!no_codes.as_array().unwrap().contains(&json!("VerificationCode")));
     }
 
@@ -677,6 +684,8 @@ mod tests {
         let Message::SpaceReminder(reminder) = parse_message(body).unwrap() else { panic!("expected a reminder") };
         assert_eq!((reminder.account_id.as_str(), reminder.task_id.as_str()), ("a1", "st4"));
         assert!(parse_message(br#"{ "@type": "SpaceReminder", "accountId": "a1" }"#).is_err());
+        let year = parse_message(br#"{ "@type": "SpaceYearReview", "accountId": "a1", "year": 2026 }"#);
+        assert!(matches!(year, Ok(Message::SpaceYearReview(review)) if review.year == 2026));
     }
 
     #[test]

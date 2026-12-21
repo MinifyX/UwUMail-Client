@@ -1082,7 +1082,7 @@ export type BackendEvent =
   /** News sources, collections or items changed on the server. */
   | { type: "news:changed" }
   /** Space notes, journal entries or tasks changed, here or on the server. */
-  | { type: "space:changed"; reminders?: SpaceReminder[]; review?: SpaceReview }
+  | { type: "space:changed"; reminders?: SpaceReminder[]; review?: SpaceReview; yearReview?: SpaceYearReviewOffer }
   /** The quick capture shortcut or the tray entry asks for the capture field. */
   | { type: "space:capture" }
   /** Receipts changed: a payment mail arrived, or they were edited here or elsewhere. */
@@ -2463,6 +2463,28 @@ export interface SpaceReview {
   left: number;
 }
 
+/** December's offer of a year review came (`SpaceYearReview`); nothing went to the AI yet. */
+export interface SpaceYearReviewOffer {
+  accountId: string;
+  year: number;
+}
+
+/**
+ * A year review written into a journal entry (`Journal.review`, UwUMail-Server docs/jmap-space.md
+ * #year-review). While `pending` the AI is still writing; `error` says why nothing came.
+ */
+export interface YearReview {
+  years: number[];
+  pending: boolean;
+  error: "nothingFound" | "overQuota" | "unavailable" | "failed" | null;
+  counts: { year: number; done: number; notes: number; entries: number }[];
+  summary: string;
+  themes: string[];
+  people: string[];
+  highlights: string[];
+  comparison: string | null;
+}
+
 /** A Space task's reminder rang on the server (`SpaceReminder`); `title` only where the push may carry it. */
 export interface SpaceReminder {
   accountId: string;
@@ -2484,6 +2506,8 @@ export interface JournalEntry {
   /** Blob ids of its photos (`spacePhoto`). */
   photos?: string[];
   links?: SpaceLink[];
+  /** Set by the server on a year review's entry; null (or missing on older servers) on every other. */
+  review?: YearReview | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -214,7 +214,8 @@ object Notifications {
     }
 
     /**
-     * A Space task's reminder (or the evening review, without `taskId`); a tap opens the task. It rings in quiet hours and for a muted
+     * A Space task's reminder (or the evening review without `taskId`, December's year review offer
+     * with `year`); a tap opens the task or the review. It rings in quiet hours and for a muted
      * mailbox too: the person set the time themselves (uwumail_core::notify::reminder_notification).
      */
     fun showReminder(context: Context, args: JSONObject) {
@@ -222,12 +223,18 @@ object Notifications {
         val accountId = args.getString("accountId")
         // No task: the evening review, whose tap opens the review.
         val taskId = args.optString("taskId").takeIf { it.isNotEmpty() }
-        val tag = if (taskId == null) "space-review:$accountId" else "space:$accountId:$taskId"
+        val year = args.optInt("year").takeIf { it > 0 }
+        val tag = when {
+            taskId != null -> "space:$accountId:$taskId"
+            year != null -> "space-year-review:$accountId"
+            else -> "space-review:$accountId"
+        }
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             action = MainActivity.ACTION_OPEN_SPACE_TASK
             putExtra(MainActivity.EXTRA_ACCOUNT_ID, accountId)
             taskId?.let { putExtra(MainActivity.EXTRA_TASK_ID, it) }
+            year?.let { putExtra(MainActivity.EXTRA_YEAR, it) }
             putExtra(MainActivity.EXTRA_TOKEN, Prefs.launchToken(context))
         }
         val open = PendingIntent.getActivity(context, tag.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

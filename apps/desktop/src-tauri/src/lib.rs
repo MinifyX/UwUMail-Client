@@ -1404,7 +1404,7 @@ fn show_report_digest(app: AppHandle, title: String, body: String) -> bool {
 /// `news` (on unless switched off) lets new news items notify; `news_title` (`{n}`, `{title}`)
 /// and `news_count` (`{n}`) are its titles with and without the source's name. `reminder_title`
 /// heads the reminders of Space tasks, `review_title` and `review_body` (`{done}`, `{left}`) the
-/// evening review.
+/// evening review, `year_review_title` and `year_review_body` (`{year}`) December's year review offer.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 fn set_notification_prefs(
@@ -1432,6 +1432,8 @@ fn set_notification_prefs(
     reminder_title: Option<String>,
     review_title: Option<String>,
     review_body: Option<String>,
+    year_review_title: Option<String>,
+    year_review_body: Option<String>,
 ) -> CommandResult<()> {
     let quiet = quiet_hours.as_ref().and_then(uwumail_core::notify::QuietHours::from_value);
     let prefs = uwumail_core::notify::NotifyPrefs::new(show_content, &new_mail, &hidden, &many)
@@ -1460,7 +1462,11 @@ fn set_notification_prefs(
             news_count.as_deref().unwrap_or_default(),
         )
         .with_reminders(reminder_title.as_deref().unwrap_or_default())
-        .with_review(review_title.as_deref().unwrap_or_default(), review_body.as_deref().unwrap_or_default());
+        .with_review(review_title.as_deref().unwrap_or_default(), review_body.as_deref().unwrap_or_default())
+        .with_year_review(
+            year_review_title.as_deref().unwrap_or_default(),
+            year_review_body.as_deref().unwrap_or_default(),
+        );
     platform::set_notification_prefs(prefs)
 }
 

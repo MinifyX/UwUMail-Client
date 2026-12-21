@@ -1457,6 +1457,8 @@ export class TauriBackend implements Backend {
     reminderTitle?: string;
     reviewTitle?: string;
     reviewBody?: string;
+    yearReviewTitle?: string;
+    yearReviewBody?: string;
   }) {
     return call<void>("set_notification_prefs", prefs);
   }

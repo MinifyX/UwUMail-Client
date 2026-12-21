@@ -229,7 +229,11 @@ impl Engine {
             Message::SpaceReminder(mut reminder) => {
                 if client.session.space && reminder.account_id == client.session.account_id {
                     reminder.account_id = account_id.to_string();
-                    inner.emit(EngineEvent::SpaceChanged { reminders: vec![reminder], review: None });
+                    inner.emit(EngineEvent::SpaceChanged {
+                        reminders: vec![reminder],
+                        review: None,
+                        year_review: None,
+                    });
                 }
                 Ok(())
             }
@@ -237,7 +241,23 @@ impl Engine {
             Message::SpaceReview(mut review) => {
                 if client.session.space && review.account_id == client.session.account_id {
                     review.account_id = account_id.to_string();
-                    inner.emit(EngineEvent::SpaceChanged { reminders: Vec::new(), review: Some(review) });
+                    inner.emit(EngineEvent::SpaceChanged {
+                        reminders: Vec::new(),
+                        review: Some(review),
+                        year_review: None,
+                    });
+                }
+                Ok(())
+            }
+            // December's offer of a year review: notify right away, no sync.
+            Message::SpaceYearReview(mut review) => {
+                if client.session.space && review.account_id == client.session.account_id {
+                    review.account_id = account_id.to_string();
+                    inner.emit(EngineEvent::SpaceChanged {
+                        reminders: Vec::new(),
+                        review: None,
+                        year_review: Some(review),
+                    });
                 }
                 Ok(())
             }

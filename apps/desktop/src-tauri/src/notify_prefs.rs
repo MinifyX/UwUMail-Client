@@ -82,7 +82,8 @@ fn read(file: &Path) -> Option<NotifyPrefs> {
                 &text("approvalReject"),
             )
             .with_reminders(&text("reminderTitle"))
-            .with_review(&text("reviewTitle"), &text("reviewBody")),
+            .with_review(&text("reviewTitle"), &text("reviewBody"))
+            .with_year_review(&text("yearReviewTitle"), &text("yearReviewBody")),
     )
 }
 
@@ -113,6 +114,8 @@ fn write(file: &Path, prefs: &NotifyPrefs) -> std::io::Result<()> {
         "reminderTitle": prefs.reminder_title,
         "reviewTitle": prefs.review_title,
         "reviewBody": prefs.review_body,
+        "yearReviewTitle": prefs.year_review_title,
+        "yearReviewBody": prefs.year_review_body,
     });
     let temporary = file.with_extension("json.tmp");
     std::fs::write(&temporary, serde_json::to_vec(&body)?)?;

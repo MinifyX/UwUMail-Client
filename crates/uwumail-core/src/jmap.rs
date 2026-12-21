@@ -1498,6 +1498,8 @@ pub struct StateChange {
     pub reminders: Vec<crate::jmap_space::SpaceReminder>,
     /// The evening review (the EventSource's `spaceReview` event), like `reminders`.
     pub review: Option<crate::jmap_space::SpaceReview>,
+    /// December's offer of a year review (the EventSource's `spaceYearReview` event), like `review`.
+    pub year_review: Option<crate::jmap_space::SpaceYearReview>,
 }
 
 impl StateChange {
@@ -1527,13 +1529,24 @@ impl Push {
                     return Ok(state_change(&event, &self.account_id));
                 }
                 if let Some(reminder) = space_reminder(&event, &self.account_id) {
-                    return Ok(StateChange { types: Some(HashMap::new()), reminders: vec![reminder], review: None });
+                    return Ok(StateChange {
+                        types: Some(HashMap::new()),
+                        reminders: vec![reminder],
+                        ..StateChange::default()
+                    });
                 }
                 if let Some(review) = space_review(&event, &self.account_id) {
                     return Ok(StateChange {
                         types: Some(HashMap::new()),
-                        reminders: Vec::new(),
                         review: Some(review),
+                        ..StateChange::default()
+                    });
+                }
+                if let Some(year_review) = space_year_review(&event, &self.account_id) {
+                    return Ok(StateChange {
+                        types: Some(HashMap::new()),
+                        year_review: Some(year_review),
+                        ..StateChange::default()
                     });
                 }
             }
@@ -1562,7 +1575,7 @@ pub fn state_change(event: &str, account_id: &str) -> StateChange {
             types.iter().filter_map(|(kind, state)| Some((kind.clone(), state.as_str()?.to_string()))).collect()
         })
         .unwrap_or_default();
-    StateChange { types: Some(types), reminders: Vec::new(), review: None }
+    StateChange { types: Some(types), ..StateChange::default() }
 }
 
 /// A `spaceReminder` event block of the account (UwUMail-Server docs/jmap-space.md), or `None`.
@@ -1574,6 +1587,12 @@ pub fn space_reminder(event: &str, account_id: &str) -> Option<crate::jmap_space
 /// A `spaceReview` event block of the account, or `None`.
 pub fn space_review(event: &str, account_id: &str) -> Option<crate::jmap_space::SpaceReview> {
     crate::jmap_space::parse_review(&named_event(event, "spaceReview")?)
+        .filter(|review| review.account_id == account_id)
+}
+
+/// A `spaceYearReview` event block of the account, or `None`.
+pub fn space_year_review(event: &str, account_id: &str) -> Option<crate::jmap_space::SpaceYearReview> {
+    crate::jmap_space::parse_year_review(&named_event(event, "spaceYearReview")?)
         .filter(|review| review.account_id == account_id)
 }
 
@@ -2092,6 +2111,11 @@ mod tests {
         assert_eq!(space_review(review, "a1").map(|r| r.done), Some(vec!["Tee".to_string()]));
         assert_eq!(space_review(review, "a3"), None, "another account's");
         assert_eq!(space_review(reminder, "a1"), None);
+        let year =
+            "event: spaceYearReview\ndata: {\"@type\":\"SpaceYearReview\",\"accountId\":\"a1\",\"year\":2026}\n\n";
+        assert_eq!(space_year_review(year, "a1").map(|r| r.year), Some(2026));
+        assert_eq!(space_year_review(year, "a3"), None, "another account's");
+        assert_eq!(space_year_review(review, "a1"), None);
         assert_eq!(space_reminder("event: state\ndata: {}\n\n", "a1"), None);
         let unreadable = state_change("data: {\"@type\":\"StateChange\"\n\n", "a1");
         assert!(unreadable.may_have_changed("Email") && !unreadable.only(&["UserSettings"]));

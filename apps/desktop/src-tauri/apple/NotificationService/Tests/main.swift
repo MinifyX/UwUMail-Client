@@ -41,6 +41,8 @@ precondition(store.shown(reminder, for: account) == .init(key: "PUSH_REMINDER_IS
 precondition(hidden.shown(reminder, for: account) == .init(key: "PUSH_REMINDER"))
 let review: [String: Any] = ["@type": "SpaceReview", "date": "2026-12-21", "done": ["Steuer"], "doneCount": 1, "left": 2]
 precondition(store.shown(review, for: account) == .init(key: "PUSH_REVIEW"))
+let yearReview: [String: Any] = ["@type": "SpaceYearReview", "year": 2026]
+precondition(store.shown(yearReview, for: account) == .init(key: "PUSH_YEAR_REVIEW"))
 let approval: [String: Any] = ["@type": "McpApprovalRequest", "summary": String(repeating: "x", count: 500)]
 precondition(store.shown(approval, for: account).argument?.count == 120)
 precondition(hidden.shown(approval, for: account) == .init(key: "PUSH_APPROVAL"))

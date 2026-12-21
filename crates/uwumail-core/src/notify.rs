@@ -113,6 +113,9 @@ pub struct NotifyPrefs {
     /// The evening review of Space: its title, and its text with `{done}` and `{left}`.
     pub review_title: String,
     pub review_body: String,
+    /// December's offer of a year review: its title, and its text with `{year}`.
+    pub year_review_title: String,
+    pub year_review_body: String,
 }
 
 /// The longest list of muted accounts the prefs keep.
@@ -216,6 +219,8 @@ impl Default for NotifyPrefs {
             reminder_title: "Reminder".into(),
             review_title: "What did you get done today?".into(),
             review_body: "{done} done, {left} left".into(),
+            year_review_title: "Your year in review?".into(),
+            year_review_body: "Space can sum up {year} for you.".into(),
         }
     }
 }
@@ -311,6 +316,18 @@ impl NotifyPrefs {
         self.review_body = Some(notification_text(body, MAX_LINE))
             .filter(|text| text.contains("{done}") && text.contains("{left}"))
             .unwrap_or(fallback.review_body);
+        self
+    }
+
+    /// The same prefs with the texts of December's year review offer (an empty title, or a text
+    /// without `{year}`, keeps the default).
+    pub fn with_year_review(mut self, title: &str, body: &str) -> Self {
+        let fallback = Self::default();
+        let title = notification_text(title, MAX_LINE);
+        self.year_review_title = if title.is_empty() { fallback.year_review_title } else { title };
+        self.year_review_body = Some(notification_text(body, MAX_LINE))
+            .filter(|text| text.contains("{year}"))
+            .unwrap_or(fallback.year_review_body);
         self
     }
 
@@ -489,6 +506,19 @@ pub fn review_notification(prefs: &NotifyPrefs, review: &crate::jmap_space::Spac
     let body =
         prefs.review_body.replace("{done}", &review.done_count.to_string()).replace("{left}", &review.left.to_string());
     Some((prefs.review_title.clone(), body))
+}
+
+/// The notification of December's year review offer, as title and text; `None` in quiet hours. It
+/// comes once a year and the person can switch it off (`space.review.december`), so a muted mailbox
+/// doesn't silence it either.
+pub fn year_review_notification(
+    prefs: &NotifyPrefs,
+    review: &crate::jmap_space::SpaceYearReview,
+) -> Option<(String, String)> {
+    if prefs.quiet_now() {
+        return None;
+    }
+    Some((prefs.year_review_title.clone(), prefs.year_review_body.replace("{year}", &review.year.to_string())))
 }
 
 /// The notification of an AI assistant's approval request, as title and text; `None` in quiet
@@ -955,6 +985,12 @@ mod tests {
         assert_eq!(review_notification(&prefs, &review), Some(("Geschafft?".into(), "3 erledigt, 1 offen".into())));
         let broken = NotifyPrefs::default().with_review("", "kein Platzhalter");
         assert_eq!(review_notification(&broken, &review).unwrap().1, "3 done, 1 left");
+        let year = crate::jmap_space::SpaceYearReview { account_id: "a1".into(), year: 2026 };
+        let prefs = NotifyPrefs::default().with_year_review("Dein Jahr im Rückblick?", "Dein {year} zusammenfassen");
+        let shown = Some(("Dein Jahr im Rückblick?".into(), "Dein 2026 zusammenfassen".into()));
+        assert_eq!(year_review_notification(&prefs, &year), shown);
+        let broken = NotifyPrefs::default().with_year_review("", "ohne Jahr");
+        assert_eq!(year_review_notification(&broken, &year).unwrap().1, "Space can sum up 2026 for you.");
 
         let notice = crate::shipments::ShipmentNotice {
             account_id: "a1".into(),
