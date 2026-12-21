@@ -20,6 +20,10 @@
 #                                  following steps) and stops when it is older than XCODE_MIN.
 #                                  App Store Connect takes only builds made with the current
 #                                  SDK (ITMS-90725; Xcode 27 / iOS 27 SDK from April 2027).
+#   scripts/apple-ci.sh xcode simulator
+#                                  The same, but the newest Xcode whose iOS SDK an installed
+#                                  simulator runtime covers: the image may ship a newer Xcode
+#                                  than its runtimes, and tauri then refuses to build.
 set -euo pipefail
 
 : "${RUNNER_TEMP:?runs on a GitHub runner}"
@@ -89,8 +93,22 @@ cleanup)
 xcode)
   min="${XCODE_MIN:-27}"
   # Only released ones (Xcode_27.2.app, not Xcode_27_beta_3.app); the symlinks name the same apps.
-  app="$(find "${XCODE_APPS:-/Applications}" -maxdepth 1 -name 'Xcode_*.app' | grep -E '/Xcode_[0-9.]+\.app$' | sort -V | tail -1)"
-  [ -n "$app" ] || { echo "No Xcode in ${XCODE_APPS:-/Applications}" >&2; exit 1; }
+  apps="$(find "${XCODE_APPS:-/Applications}" -maxdepth 1 -name 'Xcode_*.app' | grep -E '/Xcode_[0-9.]+\.app$' | sort -V)"
+  app="$(echo "$apps" | tail -1)"
+  if [ "${2:-}" = simulator ]; then
+    runtime="$(xcrun simctl list runtimes --json |
+      jq -r '[.runtimes[] | select(.isAvailable and .platform == "iOS") | .version] | .[]' | sort -V | tail -1)"
+    echo "Newest installed iOS simulator runtime: ${runtime:-none}"
+    app=""
+    for candidate in $(echo "$apps" | sort -rV); do
+      sdk="$(DEVELOPER_DIR="$candidate/Contents/Developer" xcrun --sdk iphonesimulator --show-sdk-version 2>/dev/null || true)"
+      if [ -n "$sdk" ] && [ -n "$runtime" ] && [ "$(printf '%s\n' "$sdk" "$runtime" | sort -V | tail -1)" = "$runtime" ]; then
+        app="$candidate"
+        break
+      fi
+    done
+  fi
+  [ -n "$app" ] || { echo "No (fitting) Xcode in ${XCODE_APPS:-/Applications}" >&2; exit 1; }
   echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
   export DEVELOPER_DIR="$app/Contents/Developer"
   xcodebuild -version
