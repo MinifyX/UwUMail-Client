@@ -39,6 +39,8 @@ precondition(hidden.shown(news, for: account) == .init(key: "PUSH_NEWS"))
 let reminder: [String: Any] = ["@type": "SpaceReminder", "spaceTaskId": "st4", "title": "Zahnarzt"]
 precondition(store.shown(reminder, for: account) == .init(key: "PUSH_REMINDER_IS", argument: "Zahnarzt"))
 precondition(hidden.shown(reminder, for: account) == .init(key: "PUSH_REMINDER"))
+let review: [String: Any] = ["@type": "SpaceReview", "date": "2026-12-21", "done": ["Steuer"], "doneCount": 1, "left": 2]
+precondition(store.shown(review, for: account) == .init(key: "PUSH_REVIEW"))
 let approval: [String: Any] = ["@type": "McpApprovalRequest", "summary": String(repeating: "x", count: 500)]
 precondition(store.shown(approval, for: account).argument?.count == 120)
 precondition(hidden.shown(approval, for: account) == .init(key: "PUSH_APPROVAL"))

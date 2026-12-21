@@ -1413,6 +1413,18 @@ export class TauriBackend implements Backend {
     return call<[string, Record<string, unknown>][]>("space_call", { accountId, calls });
   }
 
+  spaceUpload(accountId: string, base64: string, mimeType: string) {
+    return call<string>("space_upload", { accountId, data: base64, mimeType });
+  }
+
+  spacePhoto(accountId: string, blobId: string) {
+    return call<string>("space_photo", { accountId, blobId });
+  }
+
+  spaceEmailId(accountId: string, messageId: string) {
+    return call<string | null>("space_email_id", { accountId, messageId });
+  }
+
   setCaptureShortcut(shortcut: string | null) {
     return call<void>("set_capture_shortcut", { shortcut });
   }
@@ -1443,6 +1455,8 @@ export class TauriBackend implements Backend {
     approvalLook?: string;
     approvalReject?: string;
     reminderTitle?: string;
+    reviewTitle?: string;
+    reviewBody?: string;
   }) {
     return call<void>("set_notification_prefs", prefs);
   }

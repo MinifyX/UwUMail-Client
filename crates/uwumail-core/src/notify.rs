@@ -110,6 +110,9 @@ pub struct NotifyPrefs {
     pub approval_reject: String,
     /// The title of a Space task's reminder: "Reminder".
     pub reminder_title: String,
+    /// The evening review of Space: its title, and its text with `{done}` and `{left}`.
+    pub review_title: String,
+    pub review_body: String,
 }
 
 /// The longest list of muted accounts the prefs keep.
@@ -211,6 +214,8 @@ impl Default for NotifyPrefs {
             approval_look: "Look".into(),
             approval_reject: "Reject".into(),
             reminder_title: "Reminder".into(),
+            review_title: "What did you get done today?".into(),
+            review_body: "{done} done, {left} left".into(),
         }
     }
 }
@@ -294,6 +299,18 @@ impl NotifyPrefs {
     pub fn with_reminders(mut self, title: &str) -> Self {
         let plain = notification_text(title, MAX_LINE);
         self.reminder_title = if plain.is_empty() { Self::default().reminder_title } else { plain };
+        self
+    }
+
+    /// The same prefs with the texts of the evening review (an empty title, or a text without
+    /// `{done}` and `{left}`, keeps the default).
+    pub fn with_review(mut self, title: &str, body: &str) -> Self {
+        let fallback = Self::default();
+        let title = notification_text(title, MAX_LINE);
+        self.review_title = if title.is_empty() { fallback.review_title } else { title };
+        self.review_body = Some(notification_text(body, MAX_LINE))
+            .filter(|text| text.contains("{done}") && text.contains("{left}"))
+            .unwrap_or(fallback.review_body);
         self
     }
 
@@ -461,6 +478,17 @@ pub fn reminder_notification(prefs: &NotifyPrefs, reminder: &crate::jmap_space::
         _ => prefs.hidden.clone(),
     };
     (prefs.reminder_title.clone(), body)
+}
+
+/// The notification of the evening review, as title and text; `None` in quiet hours. A muted
+/// mailbox doesn't silence it: the person switched it on and set its time themselves.
+pub fn review_notification(prefs: &NotifyPrefs, review: &crate::jmap_space::SpaceReview) -> Option<(String, String)> {
+    if prefs.quiet_now() {
+        return None;
+    }
+    let body =
+        prefs.review_body.replace("{done}", &review.done_count.to_string()).replace("{left}", &review.left.to_string());
+    Some((prefs.review_title.clone(), body))
 }
 
 /// The notification of an AI assistant's approval request, as title and text; `None` in quiet
@@ -916,6 +944,17 @@ mod tests {
         assert_eq!(reminder_notification(&prefs, &reminder), ("Erinnerung".into(), "Zahnarzt anrufen".into()));
         let hidden = NotifyPrefs::new(false, "", "Öffne UwUMail", "").with_reminders("");
         assert_eq!(reminder_notification(&hidden, &reminder), ("Reminder".into(), "Öffne UwUMail".into()));
+        let review = crate::jmap_space::SpaceReview {
+            account_id: "a1".into(),
+            date: "2026-12-21".into(),
+            done: vec!["Steuer".into()],
+            done_count: 3,
+            left: 1,
+        };
+        let prefs = NotifyPrefs::default().with_review("Geschafft?", "{done} erledigt, {left} offen");
+        assert_eq!(review_notification(&prefs, &review), Some(("Geschafft?".into(), "3 erledigt, 1 offen".into())));
+        let broken = NotifyPrefs::default().with_review("", "kein Platzhalter");
+        assert_eq!(review_notification(&broken, &review).unwrap().1, "3 done, 1 left");
 
         let notice = crate::shipments::ShipmentNotice {
             account_id: "a1".into(),

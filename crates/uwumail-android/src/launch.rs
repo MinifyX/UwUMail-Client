@@ -68,6 +68,9 @@ pub enum LaunchAction {
     /// Show a Space task, after tapping its reminder.
     #[serde(rename_all = "camelCase")]
     Space { account_id: String, task_id: String },
+    /// Show Space's evening review, after tapping its notification.
+    #[serde(rename_all = "camelCase")]
+    SpaceReview { account_id: String },
     /// "Sprachnotiz" on a "Wie war …?" notification: the capture sheet for the contact.
     #[serde(rename_all = "camelCase")]
     PrmCapture { contact_id: String },
@@ -114,6 +117,10 @@ enum Reported {
     Space {
         account_id: String,
         task_id: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    SpaceReview {
+        account_id: String,
     },
     #[serde(rename_all = "camelCase")]
     PrmCapture {
@@ -240,6 +247,12 @@ pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
             }
             LaunchAction::Space { account_id, task_id }
         }
+        Reported::SpaceReview { account_id } => {
+            if account_id.is_empty() || account_id.len() > 255 || account_id.chars().any(char::is_control) {
+                return Err(Error::invalid("That isn't a mailbox."));
+            }
+            LaunchAction::SpaceReview { account_id }
+        }
         Reported::PrmCapture { contact_id } => {
             if contact_id.is_empty() || contact_id.len() > 255 || contact_id.chars().any(char::is_control) {
                 return Err(Error::invalid("That isn't a contact."));
@@ -276,6 +289,9 @@ mod tests {
         assert_eq!(action.unwrap(), json!({ "kind": "space", "accountId": "a1", "taskId": "st4" }));
         assert!(deliver(json!({ "kind": "space", "accountId": "a1", "taskId": "st/../4" })).is_err());
         assert!(deliver(json!({ "kind": "space", "accountId": "", "taskId": "st4" })).is_err());
+        let review = serde_json::to_value(LaunchAction::SpaceReview { account_id: "a1".into() });
+        assert_eq!(review.unwrap(), json!({ "kind": "spaceReview", "accountId": "a1" }));
+        assert!(deliver(json!({ "kind": "spaceReview", "accountId": "" })).is_err());
     }
 
     #[test]

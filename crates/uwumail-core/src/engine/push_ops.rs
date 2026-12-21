@@ -229,7 +229,15 @@ impl Engine {
             Message::SpaceReminder(mut reminder) => {
                 if client.session.space && reminder.account_id == client.session.account_id {
                     reminder.account_id = account_id.to_string();
-                    inner.emit(EngineEvent::SpaceChanged { reminders: vec![reminder] });
+                    inner.emit(EngineEvent::SpaceChanged { reminders: vec![reminder], review: None });
+                }
+                Ok(())
+            }
+            // The evening review: notify right away, no sync.
+            Message::SpaceReview(mut review) => {
+                if client.session.space && review.account_id == client.session.account_id {
+                    review.account_id = account_id.to_string();
+                    inner.emit(EngineEvent::SpaceChanged { reminders: Vec::new(), review: Some(review) });
                 }
                 Ok(())
             }

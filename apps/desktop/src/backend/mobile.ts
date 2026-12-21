@@ -19,6 +19,8 @@ export type LaunchAction =
   | { kind: "news"; accountId: string; itemId?: string; sourceId?: string; collectionId?: string }
   /** A tap on a Space task's reminder: the task. */
   | { kind: "space"; accountId: string; taskId: string }
+  /** A tap on Space's evening review. */
+  | { kind: "spaceReview"; accountId: string }
   /** "Sprachnotiz" on a "Wie war …?" notification: the capture sheet for the contact. */
   | { kind: "prmCapture"; contactId: string }
   /** A chat export shared to UwUMail (Android's "Chat importieren" target). */

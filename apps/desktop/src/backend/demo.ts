@@ -1368,9 +1368,32 @@ export class DemoBackend implements Backend {
     if (calls.some(([name]) => !/^(SpaceNote|Journal|SpaceTask|Space)\/[a-zA-Z]+$/.test(name)))
       throw new BackendError("invalid_input", "Only Space methods.");
     const responses = this.space.call(calls);
-    if (calls.some(([name]) => name.endsWith("/set") || /^(Space\/capture|SpaceNote\/(process|undo))$/.test(name)))
+    if (
+      calls.some(
+        ([name]) =>
+          name.endsWith("/set") || /^(Space\/capture|SpaceNote\/(process|undo)|SpaceTask\/moveToTomorrow)$/.test(name),
+      )
+    )
       this.emit({ type: "space:changed" });
     return responses;
+  }
+
+  async spaceUpload(accountId: string, base64: string, mimeType: string) {
+    await wait(120);
+    if (accountId !== this.space.accountId) throw new BackendError("not_found", "This mailbox has no Space.");
+    return this.space.upload(`data:${mimeType};base64,${base64}`);
+  }
+
+  async spacePhoto(_accountId: string, blobId: string) {
+    await wait(40);
+    const photo = this.space.photo(blobId);
+    if (!photo) throw new BackendError("not_found", "The photo isn't there.");
+    return photo;
+  }
+
+  async spaceEmailId(accountId: string, messageId: string) {
+    // The demo's mail ids are the server's.
+    return accountId === this.space.accountId ? messageId : null;
   }
 
   async setCaptureShortcut() {}

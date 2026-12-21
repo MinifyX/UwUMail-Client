@@ -167,7 +167,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         return;
     }
     // A Space task's reminder: a tap opens the task (ios_notifications.rs).
-    if let EngineEvent::SpaceChanged { reminders } = event {
+    if let EngineEvent::SpaceChanged { reminders, review } = event {
         let prefs = crate::notify_prefs::get();
         for reminder in reminders {
             if crate::apple_push::covers(&reminder.account_id) {
@@ -179,6 +179,13 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
                 builder = builder.extra(key, value);
             }
             let _ = builder.show();
+        }
+        // The evening review: a tap opens it.
+        if let Some(review) = review.as_ref().filter(|review| !crate::apple_push::covers(&review.account_id))
+            && let Some((title, body)) = notify::review_notification(&prefs, review)
+        {
+            let builder = app.notification().builder().title(title).body(body);
+            let _ = builder.extra(crate::ios_notifications::SPACE_REVIEW_ACCOUNT_ID, review.account_id.clone()).show();
         }
         return;
     }

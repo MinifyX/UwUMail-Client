@@ -123,7 +123,7 @@ async fn space_calls_stay_in_the_own_account() {
     engine.push_received(&id, push).await.unwrap();
     let reminders = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            if let Ok(EngineEvent::SpaceChanged { reminders }) = events.recv().await
+            if let Ok(EngineEvent::SpaceChanged { reminders, .. }) = events.recv().await
                 && !reminders.is_empty()
             {
                 return reminders;
@@ -134,6 +134,20 @@ async fn space_calls_stay_in_the_own_account() {
     .expect("a reminder");
     assert_eq!(reminders.len(), 1);
     assert_eq!((reminders[0].account_id.as_str(), reminders[0].task_id.as_str()), (id.as_str(), "st4"));
+
+    // So does the evening review.
+    let push = br#"{ "@type": "SpaceReview", "accountId": "a1", "date": "2026-12-21", "done": ["Tee"], "doneCount": 1, "left": 2 }"#;
+    engine.push_received(&id, push).await.unwrap();
+    let review = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if let Ok(EngineEvent::SpaceChanged { review: Some(review), .. }) = events.recv().await {
+                return review;
+            }
+        }
+    })
+    .await
+    .expect("a review");
+    assert_eq!((review.account_id.as_str(), review.left), (id.as_str(), 2));
 
     // Other methods never leave the app.
     assert_eq!(
