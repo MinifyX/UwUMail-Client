@@ -4510,7 +4510,9 @@
         "button": "Write my review",
         "assistUnavailable": "A review needs an AI provider. Set one up in the AI settings.",
         "nothingFound": "There's nothing to look back on in these years yet.",
-        "providerFailed": "A review is already being written. Try again in a moment."
+        "providerFailed": "A review is already being written. Try again in a moment.",
+        "invalidArguments": "That year can't be looked back on yet. Pick an earlier one.",
+        "unknownMethod": "Your server doesn't offer year reviews yet. Once it's updated, you can start one here."
       },
       "pending": "Your review is being written …",
       "pendingHint": "This usually takes a minute. Keep using Space meanwhile; the review shows up here by itself.",

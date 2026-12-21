@@ -4510,7 +4510,9 @@
         "button": "Rückblick schreiben lassen",
         "assistUnavailable": "Für den Rückblick braucht es einen KI-Anbieter. Richte einen in den KI-Einstellungen ein.",
         "nothingFound": "In diesen Jahren gibt es noch nichts, auf das du zurückblicken könntest.",
-        "providerFailed": "Gerade wird schon ein Rückblick geschrieben. Versuch es gleich noch mal."
+        "providerFailed": "Gerade wird schon ein Rückblick geschrieben. Versuch es gleich noch mal.",
+        "invalidArguments": "Auf dieses Jahr kannst du noch nicht zurückblicken. Wähl ein früheres.",
+        "unknownMethod": "Dein Server kann noch keine Rückblicke. Sobald er aktualisiert ist, kannst du hier einen starten."
       },
       "pending": "Dein Rückblick wird geschrieben …",
       "pendingHint": "Das dauert meist eine Minute. Du kannst Space solange weiter benutzen, der Rückblick erscheint hier von selbst.",

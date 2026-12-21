@@ -149,7 +149,9 @@ async fn space_calls_stay_in_the_own_account() {
     .expect("a review");
     assert_eq!((review.account_id.as_str(), review.left), (id.as_str(), 2));
 
-    // And December's year review offer.
+    // And December's year review offer; another account's (sent first) emits nothing.
+    let other = br#"{ "@type": "SpaceYearReview", "accountId": "a7", "year": 2025 }"#;
+    engine.push_received(&id, other).await.unwrap();
     let push = br#"{ "@type": "SpaceYearReview", "accountId": "a1", "year": 2026 }"#;
     engine.push_received(&id, push).await.unwrap();
     let offer = tokio::time::timeout(Duration::from_secs(10), async {

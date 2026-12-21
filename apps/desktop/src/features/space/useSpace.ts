@@ -97,7 +97,7 @@ export const useSpaceUi = create<{
   setReview: (review) => set({ review }),
   yearReview: { id: null },
   openYearReview: (yearReview) => set({ yearReview, area: "review", noteId: null }),
-  setAccount: (accountId) => set({ accountId, noteId: null }),
+  setAccount: (accountId) => set({ accountId, noteId: null, yearReview: { id: null } }),
   setArea: (area) => set({ area, noteId: null }),
   openNote: (noteId) => set({ noteId }),
   openTask: (taskId) => set({ taskId }),
@@ -153,7 +153,8 @@ export async function startYearReview(accountId: string, years: number[]): Promi
     const type = spaceErrorType(error);
     toast(
       translate(
-        ["assistUnavailable", "nothingFound", "providerFailed"].includes(type)
+        // unknownMethod: a server from before year reviews.
+        ["assistUnavailable", "nothingFound", "providerFailed", "invalidArguments", "unknownMethod"].includes(type)
           ? `space.yearReview.start.${type}`
           : "space.error.generic",
       ),
@@ -207,13 +208,28 @@ export function useSpaceNotes(accountId: string | null, state: SpaceNote["state"
 }
 
 export function useJournal(accountId: string | null) {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const journal = useQuery({
     queryKey: keys.journal(accountId ?? ""),
     enabled: !!accountId,
     queryFn: () => queryAll<JournalEntry>(accountId!, "Journal", { limit: PAGE }),
-    // A fallback for a missed push while the AI writes a year review.
-    refetchInterval: (query) => (query.state.data?.some((entry) => entry.review?.pending) ? 20_000 : false),
   });
+  const pending = (journal.data ?? []).filter((entry) => entry.review?.pending).map((entry) => entry.id);
+  // A fallback for a missed push while the AI writes a year review: asks only for the pending
+  // reviews and reloads the journal once one of them is done (or gone).
+  useQuery({
+    queryKey: [...queryKeys.space, accountId ?? "", "pendingReviews", pending],
+    enabled: !!accountId && pending.length > 0,
+    refetchInterval: 20_000,
+    queryFn: async () => {
+      const list = (await spaceOne(accountId!, "Journal/get", { ids: pending })).list as JournalEntry[];
+      if (list.length < pending.length || list.some((entry) => !entry.review?.pending)) {
+        await queryClient.invalidateQueries({ queryKey: keys.journal(accountId!) });
+      }
+      return list.length;
+    },
+  });
+  return journal;
 }
 
 /** How a failed Space action reads. */
@@ -301,6 +317,8 @@ export interface LinkedItem {
   label: string;
   /** A journal entry's day. */
   date?: string;
+  /** A journal entry that is a year review. */
+  review?: boolean;
 }
 
 /**
@@ -341,7 +359,13 @@ export function useLinkedItems(accountId: string | null, link: SpaceLink | null)
                   : String(item.text ?? "")
                       .split("\n")[0]!
                       .slice(0, 120);
-          items.push({ type, id: String(item.id), label, date: type === "Journal" ? String(item.date) : undefined });
+          items.push({
+            type,
+            id: String(item.id),
+            label,
+            date: type === "Journal" ? String(item.date) : undefined,
+            review: type === "Journal" && !!item.review,
+          });
         }
       });
       return items;
@@ -350,13 +374,14 @@ export function useLinkedItems(accountId: string | null, link: SpaceLink | null)
 }
 
 /** Opens a linked item in Space. */
-export function openLinkedItem(accountId: string, item: Pick<LinkedItem, "type" | "id" | "date">) {
+export function openLinkedItem(accountId: string, item: Pick<LinkedItem, "type" | "id" | "date" | "review">) {
   const ui = useUi.getState();
   ui.closeSettings();
   ui.setSection("space");
   const space = useSpaceUi.getState();
   space.setAccount(accountId);
   if (item.type === "SpaceTask") space.openTask(item.id);
+  else if (item.review) space.openYearReview({ id: item.id });
   else if (item.type === "Journal") space.openJournal(item.date ?? null);
   else {
     space.setArea("notes");

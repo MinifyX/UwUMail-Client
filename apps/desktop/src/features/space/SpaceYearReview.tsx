@@ -232,8 +232,8 @@ function ReviewView({ accountId, entry, review }: { accountId: string; entry: Jo
             {t("space.yearReview.themes")}
           </h3>
           <ul className="flex flex-wrap gap-1.5">
-            {review.themes.map((theme) => (
-              <li key={theme}>
+            {review.themes.map((theme, i) => (
+              <li key={i}>
                 <Tag tone="pink">{theme}</Tag>
               </li>
             ))}
@@ -282,11 +282,12 @@ function People({ accountId, people }: { accountId: string; people: string[] }) 
         {t("space.yearReview.people")}
       </h3>
       <ul className="flex flex-wrap gap-1.5">
-        {people.map((name) => {
+        {people.map((name, i) => {
           const named = contacts.filter((c) => c.displayName.trim().toLowerCase() === name.trim().toLowerCase());
-          const contact = named.find((c) => c.id.startsWith(prefix)) ?? named[0];
+          const contact = named.find((c) => c.id.startsWith(prefix));
           return (
-            <li key={name}>
+            // AI output may repeat a name, so key by position.
+            <li key={i}>
               {contact ? (
                 <button
                   type="button"
