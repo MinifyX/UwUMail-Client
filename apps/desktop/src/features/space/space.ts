@@ -1,12 +1,5 @@
 import { backend, BackendError } from "@/backend/backend";
-import type {
-  JournalEntry,
-  NewsInvocation,
-  SpaceBucket,
-  SpaceLink,
-  SpaceResult,
-  SpaceTask,
-} from "@/backend/types";
+import type { JournalEntry, NewsInvocation, SpaceBucket, SpaceLink, SpaceResult, SpaceTask } from "@/backend/types";
 import { addDays, todayKey, type DateKey } from "@/lib/calendarDates";
 
 /** What the Space view shows: the inbox, a task bucket, the planner, the journal or the notes. */
@@ -368,11 +361,7 @@ export function resultLabels(
 // ------------------------------------------------------------------ settings and presets
 
 export type SpaceSettingKey =
-  | "space.ai"
-  | "space.journal.mood"
-  | "space.journal.photos"
-  | "space.journal.prompts"
-  | "space.journal.review";
+  "space.ai" | "space.journal.mood" | "space.journal.photos" | "space.journal.prompts" | "space.journal.review";
 export const REVIEW_TIME = "space.journal.reviewTime";
 
 /**
