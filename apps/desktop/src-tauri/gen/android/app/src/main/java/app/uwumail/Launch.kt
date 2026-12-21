@@ -67,6 +67,16 @@ object Launch {
                     ?: return report(JSONObject().put("kind", "spaceReview").put("accountId", accountId))
                 report(JSONObject().put("kind", "space").put("accountId", accountId).put("taskId", taskId))
             }
+            // The Space tile or widget: the empty capture field.
+            action == MainActivity.ACTION_SPACE_CAPTURE -> report(JSONObject().put("kind", "spaceCapture"))
+            action == Intent.ACTION_SEND && intent.component?.className == Space.SHARE_ALIAS -> {
+                // "In Space": the text waits in a file; the page takes it when it shows (useSpace.ts).
+                val text = listOfNotNull(
+                    intent.getStringExtra(Intent.EXTRA_SUBJECT),
+                    intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+                ).filter { it.isNotBlank() }.distinct().joinToString("\n")
+                Space.save(context, text)
+            }
             action == MainActivity.ACTION_PRM_CAPTURE -> {
                 // "Sprachnotiz" or a tap on "Wie war …?"; only UwUMail's own carry the token.
                 if (intent.getStringExtra(MainActivity.EXTRA_TOKEN) != Prefs.launchToken(context)) return

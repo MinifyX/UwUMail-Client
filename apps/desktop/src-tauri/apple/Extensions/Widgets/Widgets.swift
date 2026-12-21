@@ -1,3 +1,6 @@
+// Space (plan space, phase 4): a widget for the Home and Lock Screen whose tap opens the capture
+// field, with today's open tasks where there is room; the store is apple/Prm/SpaceStore.swift.
+//
 // "Gerade gesprochen" (plan prm-channels §7): a Home Screen widget with the four people offered
 // first, a tap checks one in for today; and from iOS 18 a control for Control Center and the
 // Action button, where iOS asks with whom. The intents and the store are in apple/Prm.
@@ -10,6 +13,7 @@ import WidgetKit
 struct UwUMailWidgets: WidgetBundle {
     var body: some Widget {
         JustTalkedWidget()
+        SpaceWidget()
         if #available(iOSApplicationExtension 18.0, *) {
             JustTalkedControl()
         }
@@ -116,5 +120,94 @@ struct JustTalkedControl: ControlWidget {
             }
         }
         .displayName("Just talked")
+    }
+}
+
+struct SpaceEntry: TimelineEntry {
+    let date: Date
+    /// Nil before UwUMail handed any over (no Space, or not opened yet).
+    let today: [String]?
+}
+
+struct SpaceProvider: TimelineProvider {
+    func placeholder(in context: Context) -> SpaceEntry {
+        SpaceEntry(date: Date(), today: [])
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (SpaceEntry) -> Void) {
+        completion(SpaceEntry(date: Date(), today: SpaceStore.today()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SpaceEntry>) -> Void) {
+        // The app reloads it when the tasks change; this only clears yesterday's after midnight.
+        let next = Calendar.current.nextDate(
+            after: Date(), matching: DateComponents(hour: 0, minute: 1), matchingPolicy: .nextTime
+        ) ?? Date().addingTimeInterval(3600)
+        completion(Timeline(entries: [SpaceEntry(date: Date(), today: SpaceStore.today())], policy: .after(next)))
+    }
+}
+
+struct SpaceView: View {
+    let entry: SpaceEntry
+    @Environment(\.widgetFamily) private var family
+
+    private let pink = Color(red: 1, green: 0.30, blue: 0.55)
+
+    var body: some View {
+        content
+            .widgetURL(URL(string: "app.uwumail://space/capture"))
+            .containerBackground(.background, for: .widget)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                Image(systemName: "square.and.pencil").font(.title3)
+            }
+            .accessibilityLabel(Text("Capture in Space"))
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Capture in Space", systemImage: "square.and.pencil").font(.headline)
+                if let first = entry.today?.first {
+                    Text(first).font(.caption).lineLimit(1)
+                } else {
+                    Text("Tap to capture.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        default:
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Today").font(.headline)
+                    Spacer()
+                    Image(systemName: "square.and.pencil")
+                        .font(.headline)
+                        .foregroundStyle(pink)
+                        .accessibilityLabel(Text("Capture in Space"))
+                }
+                let tasks = entry.today ?? []
+                if tasks.isEmpty {
+                    Text(entry.today == nil ? "Tap to capture." : "Nothing left for today.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(tasks.prefix(family == .systemSmall ? 3 : 4).enumerated()), id: \.offset) { _, task in
+                        Label(task, systemImage: "circle").font(.caption).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
+
+struct SpaceWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "app.uwumail.space", provider: SpaceProvider()) { entry in
+            SpaceView(entry: entry)
+        }
+        .configurationDisplayName("Space: capture")
+        .description("A field for a quick note, and what's left for today.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }
 }

@@ -12,6 +12,13 @@
 	<key>NSCameraUsageDescription</key>
 	<string>UwUMail uses the camera only when you take a photo for a contact or your profile picture.</string>
 
+	<!-- Dictation into Space's capture field (apple/PrmApp/SpaceCapture.swift): only the phone's
+	     own speech recognition, never Apple's servers; the audio is not kept. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>UwUMail listens only while you dictate a note, and the audio stays on your iPhone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>UwUMail writes down what you dictate on your iPhone itself; nothing is sent to a server.</string>
+
 	<!-- Saved attachments land in UwUMail's own folder in the Files app. -->
 	<key>UIFileSharingEnabled</key>
 	<true/>

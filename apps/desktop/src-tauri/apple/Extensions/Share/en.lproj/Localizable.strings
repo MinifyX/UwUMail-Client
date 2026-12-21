@@ -1,3 +1,10 @@
 "SHARE_SAVING" = "Taking the chat …";
 "SHARE_DONE" = "Saved. Open UwUMail to put the chat into a channel.";
 "SHARE_FAILED" = "That didn't work. Share a chat export as a text or zip file (up to 50 MB).";
+"SHARE_CHOOSE" = "Where should it go?";
+"SHARE_SPACE" = "Into Space";
+"SHARE_CHAT" = "Import chat";
+"SHARE_CANCEL" = "Cancel";
+"SHARE_SAVING_SPACE" = "Saving …";
+"SHARE_SPACE_DONE" = "Saved in Space. UwUMail sends it once it is open.";
+"SHARE_SPACE_FAILED" = "That didn't work. Share text or a link.";

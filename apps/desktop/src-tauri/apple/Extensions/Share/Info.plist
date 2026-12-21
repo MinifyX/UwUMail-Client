@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Import chat</string>
+	<string>UwUMail</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -33,9 +33,9 @@
 		<string>ShareViewController</string>
 		<key>NSExtensionAttributes</key>
 		<dict>
-			<!-- One chat export: a text file or a zip. -->
+			<!-- Text or links for Space, or one chat export (a text file or a zip). -->
 			<key>NSExtensionActivationRule</key>
-			<string>SUBQUERY (extensionItems, $item, SUBQUERY ($item.attachments, $file, ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.zip-archive" OR ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text").@count == 1).@count == 1</string>
+			<string>SUBQUERY (extensionItems, $item, SUBQUERY ($item.attachments, $file, ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.zip-archive" OR ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text" OR ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url").@count >= 1).@count == 1</string>
 		</dict>
 	</dict>
 </dict>

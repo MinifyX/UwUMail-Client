@@ -21,4 +21,11 @@
         <item quantity="one">%d new mail</item>
         <item quantity="other">%d new mails</item>
     </plurals>
+    <string name="share_space">Into Space</string>
+    <string name="space_tile">Capture in Space</string>
+    <string name="space_widget">Space</string>
+    <string name="space_widget_description">A button for a quick note, and what\'s left for today.</string>
+    <string name="space_widget_today">Today</string>
+    <string name="space_widget_done">Nothing left for today.</string>
+    <string name="space_widget_setup">Open UwUMail to set up Space.</string>
 </resources>

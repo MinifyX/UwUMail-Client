@@ -14,3 +14,14 @@
 "Record contact" = "Kontakt festhalten";
 "Tap who you just talked to." = "Tipp an, mit wem du gerade gesprochen hast.";
 "Open UwUMail to set this up." = "Öffne UwUMail, um das einzurichten.";
+/* Space: shortcut, widget (PrmApp/SpaceCapture.swift, Extensions/Widgets). */
+"Capture in Space" = "In Space erfassen";
+"Saves a note in UwUMail's Space inbox." = "Speichert eine Notiz im Eingang von Space in UwUMail.";
+"Text" = "Text";
+"What do you want to capture?" = "Was möchtest du festhalten?";
+"Saved in Space." = "In Space gespeichert.";
+"Today" = "Heute";
+"Nothing left for today." = "Für heute ist nichts mehr offen.";
+"Tap to capture." = "Tippen zum Erfassen.";
+"Space: capture" = "Space: erfassen";
+"A field for a quick note, and what's left for today." = "Ein Feld für eine schnelle Notiz und was heute noch offen ist.";

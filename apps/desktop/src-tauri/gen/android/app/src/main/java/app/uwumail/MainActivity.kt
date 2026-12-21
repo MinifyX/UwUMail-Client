@@ -28,8 +28,9 @@ class MainActivity : TauriActivity() {
         const val ACTION_OPEN_NEWS = "app.uwumail.OPEN_NEWS"
         const val ACTION_OPEN_SPACE_TASK = "app.uwumail.OPEN_SPACE_TASK"
         const val ACTION_PRM_CAPTURE = "app.uwumail.PRM_CAPTURE"
+        const val ACTION_SPACE_CAPTURE = "app.uwumail.SPACE_CAPTURE"
         const val EXTRA_CONTACT_ID = "contactId"
-        private const val REQUEST_CALL_LOG = 2
+        private const val REQUEST_PERMISSION = 2
         const val EXTRA_ITEM_ID = "itemId"
         const val EXTRA_SOURCE_ID = "sourceId"
         const val EXTRA_COLLECTION_ID = "collectionId"
@@ -163,22 +164,25 @@ class MainActivity : TauriActivity() {
         runOnUiThread { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1) }
     }
 
-    private var callLogAnswer: CountDownLatch? = null
+    private var permissionAnswer: CountDownLatch? = null
 
     /** Asks for the call log (switching it on in PRM's settings). Blocks the calling (background) thread. */
-    fun requestCallLog(): Boolean {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) return true
+    fun requestCallLog(): Boolean = requestPermissionBlocking(Manifest.permission.READ_CALL_LOG)
+
+    /** Asks for a permission unless it is granted. Blocks the calling (background) thread. */
+    fun requestPermissionBlocking(permission: String): Boolean {
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) return true
         val done = CountDownLatch(1)
-        callLogAnswer = done
-        runOnUiThread { requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG), REQUEST_CALL_LOG) }
+        permissionAnswer = done
+        runOnUiThread { requestPermissions(arrayOf(permission), REQUEST_PERMISSION) }
         // Android may never answer (window gone); after a while it counts as "no".
         done.await(2, java.util.concurrent.TimeUnit.MINUTES)
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
+        return ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CALL_LOG) callLogAnswer?.countDown()
+        if (requestCode == REQUEST_PERMISSION) permissionAnswer?.countDown()
     }
 
     /** A native yes/no dialog. Blocks the calling (background) thread until it's answered. */
