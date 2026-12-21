@@ -305,7 +305,7 @@ const ITEM_ICONS = { SpaceNote: ICONS.note, Journal: ICONS.notebook, SpaceTask: 
  * Nothing shows while nothing is linked.
  */
 export function InSpace({ accountId, link }: { accountId: string | null; link: SpaceLink | null }) {
-  const { t } = useT();
+  const { t, i18n } = useT();
   const { data: items = [] } = useLinkedItems(accountId, link);
   if (!accountId || items.length === 0) return null;
   return (
@@ -328,7 +328,7 @@ export function InSpace({ accountId, link }: { accountId: string | null; link: S
               <Icon icon={ITEM_ICONS[item.type]} size="sm" className="shrink-0 text-muted" />
               <span className="min-w-0 flex-1 truncate">
                 {item.type === "Journal" && item.date
-                  ? `${new Date(`${item.date}T12:00:00`).toLocaleDateString()} · ${item.label}`
+                  ? `${new Date(`${item.date}T12:00:00`).toLocaleDateString(i18n.language)} · ${item.label}`
                   : item.label || t("space.notes.untitled")}
               </span>
             </button>

@@ -219,9 +219,7 @@ describe("Space view", () => {
   it("keeps a mood, shows the prompt and links a contact in the journal", async () => {
     useSpaceUi.setState({ area: "journal" });
     wrap();
-    await screen
-      .findByText("What made you laugh today?", { exact: false })
-      .catch(() => screen.findByRole("textbox", { name: "Journal entry" }));
+    await screen.findByRole("textbox", { name: "Journal entry" });
     fireEvent.click(await screen.findByRole("button", { name: "Good" }));
     await waitFor(() => {
       const entry = (server.call([["Journal/query", {}]])[0]![1] as { ids: string[] }).ids[0]!;
