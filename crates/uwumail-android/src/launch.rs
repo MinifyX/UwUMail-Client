@@ -71,6 +71,8 @@ pub enum LaunchAction {
     /// Show Space's evening review, after tapping its notification.
     #[serde(rename_all = "camelCase")]
     SpaceReview { account_id: String },
+    /// The quick capture into Space: its Quick Settings tile or widget.
+    SpaceCapture,
     /// "Sprachnotiz" on a "Wie war …?" notification: the capture sheet for the contact.
     #[serde(rename_all = "camelCase")]
     PrmCapture { contact_id: String },
@@ -122,6 +124,7 @@ enum Reported {
     SpaceReview {
         account_id: String,
     },
+    SpaceCapture,
     #[serde(rename_all = "camelCase")]
     PrmCapture {
         contact_id: String,
@@ -253,6 +256,7 @@ pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
             }
             LaunchAction::SpaceReview { account_id }
         }
+        Reported::SpaceCapture => LaunchAction::SpaceCapture,
         Reported::PrmCapture { contact_id } => {
             if contact_id.is_empty() || contact_id.len() > 255 || contact_id.chars().any(char::is_control) {
                 return Err(Error::invalid("That isn't a contact."));
@@ -292,6 +296,9 @@ mod tests {
         let review = serde_json::to_value(LaunchAction::SpaceReview { account_id: "a1".into() });
         assert_eq!(review.unwrap(), json!({ "kind": "spaceReview", "accountId": "a1" }));
         assert!(deliver(json!({ "kind": "spaceReview", "accountId": "" })).is_err());
+        assert_eq!(serde_json::to_value(LaunchAction::SpaceCapture).unwrap(), json!({ "kind": "spaceCapture" }));
+        let capture: Reported = serde_json::from_value(json!({ "kind": "spaceCapture" })).unwrap();
+        assert!(matches!(capture, Reported::SpaceCapture));
     }
 
     #[test]

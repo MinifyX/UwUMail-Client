@@ -4281,7 +4281,12 @@
       "hint": "Strg/⌘ + Enter speichert",
       "save": "Speichern",
       "saved": "Im Eingang gespeichert",
-      "waiting": "Gespeichert, geht raus, sobald der Server erreichbar ist"
+      "waiting": "Gespeichert, geht raus, sobald der Server erreichbar ist",
+      "fromPhone_one": "Vom Handy in Space übernommen",
+      "fromPhone_other": "{{count}} Notizen vom Handy in Space übernommen",
+      "dictate": "Diktieren",
+      "dictateStop": "Diktat beenden",
+      "dictateFailed": "Das Diktat hat nicht geklappt. Es läuft nur auf dem Gerät, nichts geht an einen Server."
     },
     "inbox": {
       "notes": "Erfasste Notizen",

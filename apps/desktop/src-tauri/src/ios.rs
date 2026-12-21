@@ -263,13 +263,21 @@ fn opening(app: &AppHandle, thread_id: &str, message_id: &str) -> tauri_plugin_n
         .extra(crate::ios_notifications::MESSAGE_ID, message_id)
 }
 
-/// Links UwUMail was opened with. Only the sign-in link counts: the engine hands it to the sign-in
-/// that is waiting, which checks `state` and its PKCE verifier, so a link from anywhere else changes
-/// nothing. The link itself is never logged, it carries the authorization code.
+/// The Space widget's link (apple/Extensions/Widgets).
+const SPACE_CAPTURE_LINK: &str = "app.uwumail://space/capture";
+
+/// Links UwUMail was opened with. Besides the Space widget's, only the sign-in link counts: the
+/// engine hands it to the sign-in that is waiting, which checks `state` and its PKCE verifier,
+/// so a link from anywhere else changes nothing. The link itself is never logged, it carries the authorization code.
 pub fn on_run_event<R: Runtime>(app: &AppHandle<R>, event: RunEvent) {
     let RunEvent::Opened { urls } = event else { return };
-    let Some(engine) = app.try_state::<Engine>() else { return };
     for url in urls {
+        // The Space widget's tap: only opens the empty capture field.
+        if url.as_str() == SPACE_CAPTURE_LINK {
+            crate::ios_notifications::deliver(serde_json::json!({ "kind": "spaceCapture" }));
+            continue;
+        }
+        let Some(engine) = app.try_state::<Engine>() else { return };
         let accepted = engine.finish_sign_in(url.as_str());
         println!("UwUMail: {}", if accepted { "sign-in link handed over" } else { "link ignored" });
     }
@@ -381,6 +389,27 @@ pub fn prm_native_sync(app: &AppHandle, snapshot: Option<serde_json::Value>) -> 
 
 pub fn prm_native_take() -> Result<Vec<serde_json::Value>, Error> {
     crate::ios_prm::take()
+}
+
+/// Space's widget, shortcut and share sheet, and dictation (ios_space.rs).
+pub fn space_native_take() -> Result<Vec<String>, Error> {
+    crate::ios_space::take()
+}
+
+pub fn space_native_sync(today: Option<serde_json::Value>) -> Result<(), Error> {
+    crate::ios_space::sync(today)
+}
+
+pub fn dictation_available(language: &str) -> bool {
+    crate::ios_space::dictation_available(language)
+}
+
+pub async fn dictate(language: String) -> Result<Option<String>, Error> {
+    crate::ios_space::dictate(language).await
+}
+
+pub fn dictate_stop() {
+    crate::ios_space::dictate_stop();
 }
 
 /// iOS lets no app read the call log.

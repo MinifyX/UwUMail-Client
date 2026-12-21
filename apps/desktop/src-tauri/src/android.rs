@@ -176,6 +176,32 @@ pub fn prm_native_take() -> Result<Vec<serde_json::Value>, Error> {
     Ok(uwumail_android::call_json("prmTake", &json!({}))?.unwrap_or_default())
 }
 
+/// Kotlin keeps them (Space.kt): the share target, tile and widget work while no page runs.
+pub fn space_native_take() -> Result<Vec<String>, Error> {
+    Ok(uwumail_android::call_json("spaceTake", &json!({}))?.unwrap_or_default())
+}
+
+pub fn space_native_sync(today: Option<serde_json::Value>) -> Result<(), Error> {
+    call("spaceSync", json!({ "today": today }))?;
+    Ok(())
+}
+
+/// Only Android's on-device recognizer (Android 12+), never one that sends the audio away.
+pub fn dictation_available(language: &str) -> bool {
+    call("dictationAvailable", json!({ "language": language })).ok().flatten().as_deref() == Some("true")
+}
+
+/// Kotlin waits for the recognizer, so off the async threads.
+pub async fn dictate(language: String) -> Result<Option<String>, Error> {
+    tauri::async_runtime::spawn_blocking(move || call("dictate", json!({ "language": language })))
+        .await
+        .map_err(|e| Error::internal(format!("Dictation failed: {e}")))?
+}
+
+pub fn dictate_stop() {
+    let _ = call("dictateStop", json!({}));
+}
+
 /// Kotlin waits for the person's answer, so off the async threads.
 pub async fn prm_call_log_allowed(request: bool) -> Result<Option<bool>, Error> {
     let answer = tauri::async_runtime::spawn_blocking(move || call("prmCallLogAllowed", json!({ "request": request })))

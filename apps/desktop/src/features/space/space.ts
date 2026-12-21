@@ -204,9 +204,14 @@ export async function capture(accountId: string, text: string): Promise<string |
     return String((await spaceOne(accountId, "Space/capture", { text })).id ?? "") || null;
   } catch (error) {
     if (!unreachable(error)) throw error;
-    savePending([...pendingCaptures(), { accountId, text, at: new Date().toISOString() }]);
+    keepCapture(accountId, text);
     return null;
   }
+}
+
+/** Keeps a capture on this device; it goes out with the next `flushCaptures`. */
+export function keepCapture(accountId: string, text: string) {
+  savePending([...pendingCaptures(), { accountId, text, at: new Date().toISOString() }]);
 }
 
 let flushing: Promise<number> | null = null;

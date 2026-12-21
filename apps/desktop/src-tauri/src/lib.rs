@@ -16,6 +16,8 @@ mod ios_notifications;
 #[cfg(target_os = "ios")]
 mod ios_prm;
 #[cfg(target_os = "ios")]
+mod ios_space;
+#[cfg(target_os = "ios")]
 mod ios_refresh;
 #[cfg(target_os = "macos")]
 mod macos_system;
@@ -1302,6 +1304,36 @@ fn prm_native_take() -> CommandResult<Vec<serde_json::Value>> {
     platform::prm_native_take()
 }
 
+/// Phones: texts the share sheet, widget or shortcut saved for Space while the page wasn't
+/// running, handed out once; the page keeps them until the server has them.
+#[tauri::command]
+fn space_native_take() -> CommandResult<Vec<String>> {
+    platform::space_native_take()
+}
+
+/// Phones: today's tasks for the Space widget; `None` (no Space) clears them.
+#[tauri::command]
+fn space_native_sync(today: Option<serde_json::Value>) -> CommandResult<()> {
+    platform::space_native_sync(today)
+}
+
+/// Phones: whether the phone's own speech recognition can write in `language` without a server.
+#[tauri::command]
+fn dictation_available(language: String) -> bool {
+    platform::dictation_available(&language)
+}
+
+/// Phones: listens until `dictate_stop` or a pause, on the phone only; the text, if any.
+#[tauri::command]
+async fn dictate(language: String) -> CommandResult<Option<String>> {
+    platform::dictate(language).await
+}
+
+#[tauri::command]
+fn dictate_stop() {
+    platform::dictate_stop();
+}
+
 /// Android: whether the call log may be read; `request` asks the person. `None` where it can't be.
 #[tauri::command]
 async fn prm_call_log_allowed(request: bool) -> CommandResult<Option<bool>> {
@@ -1817,6 +1849,11 @@ pub fn run() {
             prm_native_take,
             prm_call_log_allowed,
             prm_call_log,
+            space_native_take,
+            space_native_sync,
+            dictation_available,
+            dictate,
+            dictate_stop,
             set_mobile_prefs,
             set_notification_prefs,
             set_system_bars,

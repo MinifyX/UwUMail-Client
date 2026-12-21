@@ -95,6 +95,11 @@ export function useMobileBridge() {
         openSpaceReview(action.accountId);
         return;
       }
+      if (action.kind === "spaceCapture") {
+        ui.setFolderDrawerOpen(false);
+        ui.setCaptureOpen(true);
+        return;
+      }
       if (action.kind === "prmCapture") {
         ui.closeSettings();
         openNativeCapture(action.contactId);

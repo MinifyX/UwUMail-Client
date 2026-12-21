@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { backend } from "@/backend/backend";
-import { nativeMobile } from "@/backend/mobile";
+import { mobile, nativeMobile } from "@/backend/mobile";
 import type {
   JournalEntry,
   SpaceBucket,
@@ -13,6 +13,7 @@ import type {
   SpaceTask,
 } from "@/backend/types";
 import { i18n, translate } from "@/i18n";
+import { todayKey } from "@/lib/calendarDates";
 import { desktopPlatform } from "@/lib/platform";
 import { queryKeys } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
@@ -23,8 +24,10 @@ import {
   resultLabels,
   dayFromToday,
   checkSet,
+  tasksOf,
   createdId,
   flushCaptures,
+  keepCapture,
   pendingCaptures,
   queryAll,
   spaceCall,
@@ -601,20 +604,46 @@ export function useSpaceCaptureBridge() {
       // Not every desktop gives global shortcuts (Wayland): no toast on every start, the settings say it.
       .catch((error) => console.warn("No quick capture shortcut", error));
   }, [available]);
+  const accountId = useSpaceAccount();
   useEffect(() => {
     if (!available) return;
-    const flush = () => {
+    const flush = async () => {
+      // What the phone's share sheet, widget or shortcut saved joins the captures waiting here
+      // first, so it isn't lost when sending fails; it goes to the mailbox Space shows.
+      const shared = nativeMobile && accountId ? await mobile.space.take().catch(() => []) : [];
+      for (const text of shared) keepCapture(accountId!, text);
+      if (shared.length > 0) toast(translate("space.capture.fromPhone", { count: shared.length }), "success");
       if (pendingCaptures().length === 0) return;
-      void flushCaptures().then((sent) => {
-        if (sent > 0) void client.invalidateQueries({ queryKey: queryKeys.space });
-      });
+      const sent = await flushCaptures();
+      if (sent > 0) void client.invalidateQueries({ queryKey: queryKeys.space });
     };
-    flush();
-    const timer = window.setInterval(flush, 60_000);
-    window.addEventListener("online", flush);
+    const run = () => void flush();
+    run();
+    const timer = window.setInterval(run, 60_000);
+    window.addEventListener("online", run);
+    // Phones: back from the share sheet, widget or shortcut.
+    document.addEventListener("visibilitychange", run);
+    const stop = mobile.onLaunchAction(run);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("online", flush);
+      window.removeEventListener("online", run);
+      document.removeEventListener("visibilitychange", run);
+      stop();
     };
-  }, [available, client]);
+  }, [available, accountId, client]);
+  useTodayWidget(nativeMobile ? accountId : null);
+}
+
+/** Phones: hands today's open tasks to the Space widget whenever they change. */
+function useTodayWidget(accountId: string | null) {
+  const { data: tasks } = useSpaceTasks(accountId);
+  useEffect(() => {
+    if (!nativeMobile || (accountId && !tasks)) return;
+    const today = tasks
+      ? tasksOf(tasks, "today")
+          .slice(0, 8)
+          .map((task) => task.title)
+      : null;
+    void mobile.space.sync(accountId && today ? { date: todayKey(), tasks: today } : null).catch(() => undefined);
+  }, [accountId, tasks]);
 }
