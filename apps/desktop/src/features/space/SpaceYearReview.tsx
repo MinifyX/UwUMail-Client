@@ -111,7 +111,7 @@ function StartReview({ accountId, preset }: { accountId: string; preset?: number
     setBusy(false);
   };
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-4 py-2">
+    <div className="mx-auto flex max-w-2xl flex-col gap-4 py-2">
       <div className="flex flex-col gap-1">
         <h2 className="text-[18px] font-extrabold text-balance">{t("space.yearReview.startTitle")}</h2>
         <p className="text-[14px] text-muted">{t("space.yearReview.startBody")}</p>

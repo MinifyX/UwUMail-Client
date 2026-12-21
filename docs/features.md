@@ -146,8 +146,13 @@ later. From the inbox a note becomes a task (today, soon, tomorrow, someday),
 a note or a line in today's journal. Tasks are VTODOs in the server's "Space"
 calendar, so Apple Reminders and Thunderbird see them too. The planner shows
 a week with events, due tasks and journal entries; journal entries can be
-marked private, which the AI never reads. Sorting by AI, reminders and phone
-widgets come later.
+marked private, which the AI never reads. *Rückblick* (year review) lets the
+person's AI provider look back on one to five years: a summary, what was done
+per year, themes, people (a contact opens with a click), highlights and, for
+several years, a comparison. It lands in the journal as an entry of its own,
+marked there, and can be retried or deleted. In December a notification
+"Dein Jahr im Rückblick?" offers it (switch in the Space settings); nothing goes
+to the AI until the person starts it.
 
 ## Appointments in mail
 
