@@ -3,7 +3,7 @@
 //! (`space_call`); this module keeps it to Space's own methods in the login's own account.
 
 use serde::Serialize;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
 use crate::jmap::Client;
@@ -39,13 +39,6 @@ pub struct SpaceReminder {
     /// The task's title, plain and short; only in encrypted pushes and on the EventSource.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-}
-
-impl SpaceReminder {
-    /// What a tap opens (the page's launch action `{ kind: "space", … }`).
-    pub fn action(&self) -> Value {
-        json!({ "kind": "space", "accountId": self.account_id, "taskId": self.task_id })
-    }
 }
 
 /// Reads a `SpaceReminder`; `account_id` is the server's. `None` when it isn't one.
@@ -107,7 +100,7 @@ mod tests {
             "uid": "x@uwumail", "alertId": "due", "title": "Zahnarzt\u{202E}\nanrufen" });
         let reminder = parse_reminder(document.as_object().unwrap()).unwrap();
         assert_eq!(reminder.title.as_deref(), Some("Zahnarzt anrufen"));
-        assert_eq!(reminder.action(), json!({ "kind": "space", "accountId": "a1", "taskId": "st4" }));
+        assert_eq!((reminder.account_id.as_str(), reminder.task_id.as_str()), ("a1", "st4"));
         let bare = json!({ "accountId": "a1", "spaceTaskId": "st4", "title": " " });
         assert_eq!(parse_reminder(bare.as_object().unwrap()).unwrap().title, None);
         for bad in [json!({ "accountId": "a1" }), json!({ "accountId": "a/1", "spaceTaskId": "st4" })] {

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="channel_mail">Neue Mails</string>
+    <string name="channel_reminder">Space-Erinnerungen</string>
     <string name="channel_watch">Warten auf neue Mails</string>
     <string name="channel_watch_description">Hält UwUMail verbunden, damit neue Mails sofort ankommen. Du kannst diese Mitteilung ausblenden.</string>
     <string name="watch_title_playful">Nyu passt auf dein Postfach auf ♡</string>

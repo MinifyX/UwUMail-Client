@@ -3,6 +3,7 @@
     <string name="app_name">UwUMail</string>
     <string name="main_activity_title">UwUMail</string>
     <string name="channel_mail">New mail</string>
+    <string name="channel_reminder">Space reminders</string>
     <string name="channel_watch">Waiting for new mail</string>
     <string name="channel_watch_description">Keeps UwUMail connected so new mail arrives right away. You can hide this notification.</string>
     <string name="watch_title_playful">Nyu is watching your mailbox ♡</string>

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "@/backend/backend";
 import { DemoSpace, readBucket } from "@/backend/demo-space";
-import type { SpaceNote, SpaceTask } from "@/backend/types";
+import type { SpaceNote, SpaceResult, SpaceTask } from "@/backend/types";
 import {
   resultLabels,
   bucketToSend,
@@ -167,6 +167,7 @@ describe("Space helpers", () => {
           { type: "CalendarEvent", id: "v1" },
           { type: "EventSuggestion", title: "Kino", start: "2026-12-23T20:00:00" },
           { type: "Journal", id: "sj1" },
+          { type: "Later", id: "x1" } as unknown as SpaceResult,
         ],
         [{ id: "st1", title: "Tee" }],
         t,
@@ -177,6 +178,7 @@ describe("Space helpers", () => {
       "space.result.event",
       "space.result.suggestion:Kino",
       "space.result.journal",
+      null,
     ]);
     const server = new DemoSpace("acc");
     server.call([["SpaceNote/set", { update: { sn1: { text: "Mama anrufen um 9" } } }]]);

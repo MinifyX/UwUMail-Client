@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from "react";
 import type { SpaceBucket, SpaceTask } from "@/backend/types";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
+import { deviceTimeZone, localWall } from "@/lib/calendarDates";
 import { bucketToSend, MAX_TEXT, MAX_TITLE } from "./space";
 import { useSpaceActions } from "./useSpace";
 
@@ -94,12 +95,14 @@ export function TaskDialog({ accountId, task, onClose }: { accountId: string; ta
             )}
           </Field>
         </div>
-        <Field label={t("space.task.alert")} hint={t("space.task.alertHint")}>
+        <Field label={t("space.task.alert")} hint={t("space.task.alertHint", { zone: deviceTimeZone() })}>
           {(id, describedBy) => (
             <TextInput
               id={id}
               aria-describedby={describedBy}
               type="datetime-local"
+              // A new time can't be in the past; an unchanged one (that may have rung) still saves.
+              min={alert !== initialAlert ? localWall().slice(0, 16) : undefined}
               value={alert}
               onChange={(e) => setAlert(e.target.value)}
             />

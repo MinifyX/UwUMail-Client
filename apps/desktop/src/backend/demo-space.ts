@@ -62,6 +62,12 @@ export class DemoSpace {
         results: [{ type: "SpaceTask", id: "st2", person: null }],
         sortError: null,
       }),
+      note("sn6", "processed", "Mittwoch 20 Uhr Kino mit Nyu", 3, {
+        results: [
+          { type: "EventSuggestion", title: "Kino mit Nyu", start: `${addDays(today, 2)}T20:00:00`, people: ["Nyu"] },
+        ],
+        sortError: null,
+      }),
     ];
     this.journal = [
       {

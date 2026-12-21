@@ -2443,7 +2443,7 @@ export interface SpaceNote {
 export type SpaceResult =
   | { type: "SpaceTask"; id: string; person?: string | null }
   | { type: "CalendarEvent"; id: string }
-  | { type: "EventSuggestion"; title: string; start: string; end?: string | null; people?: string[] }
+  | { type: "EventSuggestion"; title: string; notes?: string; start: string; end?: string | null; people?: string[] }
   | { type: "SpaceNote"; id: string }
   | { type: "Journal"; id: string; created?: boolean };
 

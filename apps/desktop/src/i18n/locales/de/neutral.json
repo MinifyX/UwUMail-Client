@@ -4307,7 +4307,12 @@
         "failed": "Die KI hat nicht richtig geantwortet."
       },
       "made": "Daraus wurde: {{list}}",
-      "undone": "Wieder im Eingang"
+      "undone": "Wieder im Eingang",
+      "refused_one": "Diese Notiz ist nicht mehr im Eingang und wurde nicht sortiert",
+      "refused_other": "{{count}} Notizen sind nicht mehr im Eingang und wurden nicht sortiert",
+      "aiNote": "Schickt die Notiz an den KI-Anbieter deiner KI-Einstellungen, auch wenn „KI sortiert Space-Notizen“ aus ist.",
+      "undoTitle": "Sortierung zurücknehmen?",
+      "undoBody": "Was die KI daraus gemacht hat, wird gelöscht: Aufgaben, Termine und Journal-Text. Die Notiz kommt zurück in den Eingang."
     },
     "empty": {
       "today": "Heute ist nichts mehr offen",
@@ -4330,8 +4335,7 @@
       "time": "Uhrzeit",
       "bucket": "Bereich",
       "alert": "Erinnerung",
-      "alertHint": "Zu dieser Zeit kommt eine Mitteilung auf deine Geräte.",
-      "alertSet": "Erinnerung {{time}}"
+      "alertHint": "Zu dieser Zeit kommt eine Mitteilung auf deine Geräte. Die Uhrzeit gilt in der Zeitzone deines Standardkalenders (ohne einen: Europe/Berlin), dieses Gerät ist auf {{zone}}."
     },
     "planner": {
       "previous": "Woche davor",
@@ -4390,7 +4394,8 @@
       "event": "Termin",
       "suggestion": "Terminvorschlag „{{title}}“",
       "note": "Notiz",
-      "journal": "Journal"
+      "journal": "Journal",
+      "addEvent": "Als Termin eintragen"
     },
     "reminder": {
       "title": "Erinnerung",
@@ -4399,7 +4404,8 @@
     },
     "ai": {
       "label": "KI sortiert Space-Notizen",
-      "desc": "Schnell notierte Notizen schickt der Server an den KI-Anbieter deiner KI-Einstellungen, der daraus Aufgaben, Erinnerungen, Termine, Notizen oder Journal-Einträge macht. Aus bleibt alles im Eingang, bis du es selbst sortierst."
+      "desc": "Schnell notierte Notizen schickt der Server an den KI-Anbieter deiner KI-Einstellungen, der daraus Aufgaben, Erinnerungen, Termine, Notizen oder Journal-Einträge macht. Aus bleibt alles im Eingang, bis du es selbst sortierst.",
+      "labelFor": "KI sortiert Space-Notizen von {{account}}"
     }
   }
 }

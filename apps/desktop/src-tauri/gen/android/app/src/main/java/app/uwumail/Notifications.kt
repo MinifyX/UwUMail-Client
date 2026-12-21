@@ -22,6 +22,8 @@ import java.util.concurrent.ConcurrentHashMap
 object Notifications {
     const val CHANNEL_MAIL = "mail"
     const val CHANNEL_WATCH = "watch"
+    /** Space reminders: their own channel, so silencing mail doesn't silence them. */
+    const val CHANNEL_REMINDER = "reminder"
     const val WATCH_ID = 1
     private const val TAG_MAIL = "mail"
     private const val PINK = 0xFFFF4D8D.toInt()
@@ -45,6 +47,9 @@ object Notifications {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_MAIL, text.getString(R.string.channel_mail), NotificationManager.IMPORTANCE_HIGH),
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_REMINDER, text.getString(R.string.channel_reminder), NotificationManager.IMPORTANCE_HIGH),
         )
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_WATCH, text.getString(R.string.channel_watch), NotificationManager.IMPORTANCE_MIN).apply {
@@ -225,7 +230,7 @@ object Notifications {
             putExtra(MainActivity.EXTRA_TOKEN, Prefs.launchToken(context))
         }
         val open = PendingIntent.getActivity(context, tag.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val builder = NotificationCompat.Builder(context, CHANNEL_MAIL)
+        val builder = NotificationCompat.Builder(context, CHANNEL_REMINDER)
             .setSmallIcon(R.drawable.ic_stat_nyu)
             .setColor(PINK)
             .setContentTitle(args.getString("title"))

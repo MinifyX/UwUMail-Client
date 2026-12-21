@@ -4307,7 +4307,12 @@
         "failed": "The AI didn’t answer properly."
       },
       "made": "Made from it: {{list}}",
-      "undone": "Back in the inbox"
+      "undone": "Back in the inbox",
+      "refused_one": "This note is no longer in the inbox and wasn't sorted",
+      "refused_other": "{{count}} notes are no longer in the inbox and weren't sorted",
+      "aiNote": "Sends the note to the AI provider in your AI settings, even with “AI sorts Space notes” off.",
+      "undoTitle": "Undo the sorting?",
+      "undoBody": "What the AI made of it is deleted: tasks, events and journal text. The note goes back to the inbox."
     },
     "empty": {
       "today": "Nothing left for today",
@@ -4330,8 +4335,7 @@
       "time": "Time",
       "bucket": "List",
       "alert": "Reminder",
-      "alertHint": "A notification comes to your devices at this time.",
-      "alertSet": "Reminder {{time}}"
+      "alertHint": "A notification comes to your devices at this time. The time counts in your default calendar's time zone (without one: Europe/Berlin); this device is on {{zone}}."
     },
     "planner": {
       "previous": "Previous week",
@@ -4390,7 +4394,8 @@
       "event": "Event",
       "suggestion": "Suggested event “{{title}}”",
       "note": "Note",
-      "journal": "Journal"
+      "journal": "Journal",
+      "addEvent": "Add as event"
     },
     "reminder": {
       "title": "Reminder",
@@ -4399,7 +4404,8 @@
     },
     "ai": {
       "label": "AI sorts Space notes",
-      "desc": "The server sends quick notes to the AI provider of your AI settings, which turns them into tasks, reminders, events, notes or journal entries. Off, everything stays in the inbox until you sort it yourself."
+      "desc": "The server sends quick notes to the AI provider of your AI settings, which turns them into tasks, reminders, events, notes or journal entries. Off, everything stays in the inbox until you sort it yourself.",
+      "labelFor": "AI sorts Space notes of {{account}}"
     }
   }
 }

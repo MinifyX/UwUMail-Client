@@ -213,8 +213,11 @@ export function useSpaceActions(accountId: string | null) {
       run(async (account) => {
         const response = await spaceOne(account, "SpaceNote/process", { ids });
         const processing = (response.processing as string[] | undefined) ?? [];
+        const refused = Object.keys((response.notProcessing as Record<string, unknown> | undefined) ?? {}).length;
         useSpaceUi.getState().watchSort(account, processing, true);
         if (processing.length > 1) toast(translate("space.sort.started", { count: processing.length }), "info");
+        // Gone or no longer in the inbox (sorted elsewhere meanwhile).
+        if (refused > 0) toast(translate("space.sort.refused", { count: refused }), "info");
         return processing;
       }),
     /** Takes back what the AI made of a note; the note goes back into the inbox. */
@@ -321,10 +324,21 @@ function useSortWatch() {
         }
       }
     }
-    const now = Date.now();
-    done.push(...Object.entries(ui.sorting).flatMap(([id, w]) => (now - w.since > SORT_WAIT ? [id] : [])));
     if (done.length > 0) ui.unwatchSort(done);
   }, [data]);
+  // On a timer of its own: an unchanged answer (no provider leaves the note as it was) or a failing
+  // query never runs the effect above again.
+  const watching = ids.length > 0;
+  useEffect(() => {
+    if (!watching) return;
+    const timer = setInterval(() => {
+      const ui = useSpaceUi.getState();
+      const now = Date.now();
+      const old = Object.entries(ui.sorting).flatMap(([id, w]) => (now - w.since > SORT_WAIT ? [id] : []));
+      if (old.length > 0) ui.unwatchSort(old);
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [watching]);
 }
 
 /** Why the AI made nothing of a note. */
@@ -337,7 +351,7 @@ export const sortErrorText = (error: string) =>
 
 /** "Made from it: task …, event" with "Undo". */
 function announceSorted(accountId: string, note: SpaceNote, tasks: SpaceTask[]) {
-  const labels = resultLabels(note.results ?? [], tasks, translate);
+  const labels = resultLabels(note.results ?? [], tasks, translate).filter((label) => label !== null);
   if (labels.length === 0) return;
   toast(translate("space.sort.made", { list: labels.join(", ") }), "success", undefined, {
     duration: 10_000,
@@ -351,41 +365,36 @@ function announceSorted(accountId: string, note: SpaceNote, tasks: SpaceTask[]) 
   });
 }
 
-/** How long after a reminder rang a desktop window coming to the front opens its task (a click on it). */
-const REMINDER_CLICK = 10 * 60_000;
+/** "Reminder: …" with "Open", for 15 seconds. */
+function reminderToast(reminder: SpaceReminder) {
+  const message = reminder.title
+    ? translate("space.reminder.toast", { title: reminder.title })
+    : translate("space.reminder.title");
+  toast(message, "info", undefined, {
+    duration: 15_000,
+    action: { label: translate("space.reminder.open"), run: () => openSpaceTask(reminder.accountId, reminder.taskId) },
+  });
+}
 
 /**
  * Mount once: a reminder that rings while UwUMail is in front shows a toast that opens the task.
- * On the desktop the system notification has no click handler, so a window that comes to the
- * front soon after a reminder rang in the background opens the task; phones open it from the tap
- * (launch action `space`).
+ * On the desktop the system notification has no click handler and the window may come to the
+ * front for any reason, so reminders that rang in the background show their toasts then instead
+ * of opening anything; phones open the task from the tap (launch action `space`).
  */
 function useSpaceReminders() {
   useEffect(() => {
-    let pending: { reminder: SpaceReminder; at: number } | null = null;
+    let pending: SpaceReminder[] = [];
     const stop = backend().subscribe((event) => {
       if (event.type !== "space:changed") return;
       for (const reminder of event.reminders ?? []) {
-        if (!nativeMobile && !document.hasFocus()) {
-          pending = { reminder, at: Date.now() };
-          continue;
-        }
-        const message = reminder.title
-          ? translate("space.reminder.toast", { title: reminder.title })
-          : translate("space.reminder.title");
-        toast(message, "info", undefined, {
-          duration: 15_000,
-          action: {
-            label: translate("space.reminder.open"),
-            run: () => openSpaceTask(reminder.accountId, reminder.taskId),
-          },
-        });
+        if (!nativeMobile && !document.hasFocus()) pending.push(reminder);
+        else reminderToast(reminder);
       }
     });
     const focused = () => {
-      if (pending && Date.now() - pending.at < REMINDER_CLICK)
-        openSpaceTask(pending.reminder.accountId, pending.reminder.taskId);
-      pending = null;
+      pending.forEach(reminderToast);
+      pending = [];
     };
     window.addEventListener("focus", focused);
     return () => {

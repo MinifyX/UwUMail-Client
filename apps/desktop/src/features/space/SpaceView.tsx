@@ -1,14 +1,17 @@
 import { Button, EmptyState, Icon, IconButton, ICONS, Menu, Select, TextInput } from "@uwusuite/design";
 import clsx from "clsx";
-import { useState, type FormEvent, type ReactNode } from "react";
-import type { SpaceBucket, SpaceNote, SpaceTask } from "@/backend/types";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import type { SpaceBucket, SpaceNote, SpaceResult, SpaceTask } from "@/backend/types";
+import { ArmedButton } from "@/components/ui/ArmedButton";
+import { Dialog } from "@/components/ui/Dialog";
 import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { accountLabel } from "@/lib/accountLabel";
-import { todayKey } from "@/lib/calendarDates";
+import { addDays, addMinutes, todayKey, withClock } from "@/lib/calendarDates";
 import { useIsPhone } from "@/lib/device";
 import { useAccounts } from "@/lib/queries";
 import { useUi } from "@/state/ui";
+import { useCalendarUi, type EditorRequest } from "../calendar/state";
 import { PickerButton, PickerSheet } from "../mobile/PickerSheet";
 import { CaptureForm } from "./CaptureDialog";
 import { JournalPane, PlannerPane } from "./SpacePlanner";
@@ -48,6 +51,10 @@ function OpenTask({ accountId }: { accountId: string | null }) {
   const taskId = useSpaceUi((s) => s.taskId);
   const { data: tasks } = useSpaceTasks(accountId);
   const task = tasks?.find((t) => t.id === taskId);
+  // Done or deleted meanwhile: forget it, so it doesn't pop up later.
+  useEffect(() => {
+    if (taskId && tasks && !task) useSpaceUi.getState().openTask(null);
+  }, [taskId, tasks, task]);
   if (!accountId || !task) return null;
   return (
     <TaskDialog key={task.id} accountId={accountId} task={task} onClose={() => useSpaceUi.getState().openTask(null)} />
@@ -212,7 +219,12 @@ function InboxPane({ accountId, title, leading }: { accountId: string; title: st
               onClick={() => void actions.process(unsorted)}
             />
           ) : (
-            <Button variant="secondary" size="sm" onClick={() => void actions.process(unsorted)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              title={t("space.sort.aiNote")}
+              onClick={() => void actions.process(unsorted)}
+            >
               <Icon icon={ICONS.ai} size="sm" />
               {t("space.inbox.sortAll")}
             </Button>
@@ -271,6 +283,7 @@ function InboxNote({ accountId, note }: { accountId: string; note: SpaceNote }) 
             icon: ICONS.ai,
             onSelect: () => void actions.process([note.id]),
           },
+          { note: t("space.sort.aiNote") },
           { label: t("space.sort.today"), icon: ICONS.time, onSelect: () => into("today") },
           { label: t("space.sort.soon"), icon: ICONS.agenda, onSelect: () => into("soon") },
           { label: t("space.sort.planned"), icon: ICONS.calendar, onSelect: () => into("planned") },
@@ -431,6 +444,9 @@ function TaskRow({
               <span className="flex shrink-0 items-center gap-0.5" title={t("space.task.alert")}>
                 <Icon icon={ICONS.reminder} size="sm" />
                 <span className="sr-only">{t("space.task.alert")}</span>
+                {task.alert.slice(0, 10) !== (day ?? todayKey())
+                  ? `${new Date(`${task.alert.slice(0, 10)}T12:00:00`).toLocaleDateString(i18n.language, { day: "numeric", month: "short" })} `
+                  : ""}
                 {task.alert.slice(11, 16)}
               </span>
             )}
@@ -449,9 +465,33 @@ function ProcessedPane({ accountId, title, leading }: { accountId: string; title
   const { data: notes = [], isLoading } = useSpaceNotes(accountId, "processed");
   const { data: tasks = [] } = useSpaceTasks(accountId);
   const actions = useSpaceActions(accountId);
+  const [undoing, setUndoing] = useState<string | null>(null);
   return (
     <>
       <PaneHeader title={title} leading={leading} />
+      <Dialog open={undoing !== null} onClose={() => setUndoing(null)} width="sm">
+        {undoing && (
+          <div className="flex flex-col items-center gap-3 px-6 pt-2 pb-6 text-center">
+            <h2 className="text-[18px] font-extrabold text-balance">{t("space.sort.undoTitle")}</h2>
+            <p className="text-[13px] text-muted">{t("space.sort.undoBody")}</p>
+            <div className="flex flex-wrap justify-center gap-2 pt-1">
+              <ArmedButton
+                variant="danger"
+                autoFocus
+                onClick={() => {
+                  setUndoing(null);
+                  void actions.undo(undoing);
+                }}
+              >
+                {t("space.undo")}
+              </ArmedButton>
+              <Button variant="ghost" onClick={() => setUndoing(null)}>
+                {t("common.cancel")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {notes.length > 0 ? (
           <ul aria-label={title} className="flex flex-col">
@@ -466,9 +506,9 @@ function ProcessedPane({ accountId, title, leading }: { accountId: string; title
                       timeStyle: "short",
                     })}
                   </p>
-                  <ResultList note={note} tasks={tasks} />
+                  <ResultList accountId={accountId} note={note} tasks={tasks} />
                 </div>
-                <Button variant="secondary" size="sm" onClick={() => void actions.undo(note.id)}>
+                <Button variant="secondary" size="sm" onClick={() => setUndoing(note.id)}>
                   <Icon icon={ICONS.undo} size="sm" />
                   {t("space.undo")}
                 </Button>
@@ -487,34 +527,60 @@ function ProcessedPane({ accountId, title, leading }: { accountId: string; title
   );
 }
 
-/** What the AI made of a note; an open task opens on a click. */
-function ResultList({ note, tasks }: { note: SpaceNote; tasks: SpaceTask[] }) {
+/**
+ * What the AI made of a note; an open task opens on a click, a suggested event opens the calendar's
+ * editor filled in (it has no participants, so nobody gets invited).
+ */
+function ResultList({ accountId, note, tasks }: { accountId: string; note: SpaceNote; tasks: SpaceTask[] }) {
   const { t } = useT();
   const results = note.results ?? [];
   const labels = resultLabels(results, tasks, t);
-  if (results.length === 0) return null;
+  if (!labels.some((label) => label !== null)) return null;
+  const chip =
+    "inline-flex min-h-7 items-center gap-1 rounded-full bg-accent-tint px-2.5 py-1 text-left text-[12px] font-semibold text-accent-ink";
   return (
     <ul aria-label={t("space.processed.results")} className="mt-1.5 flex flex-wrap gap-1.5">
       {results.map((result, index) => {
-        const open = result.type === "SpaceTask" && tasks.some((task) => task.id === result.id);
-        const chip =
-          "inline-flex min-h-7 items-center rounded-full bg-accent-tint px-2.5 py-1 text-left text-[12px] font-semibold text-accent-ink";
+        const label = labels[index];
+        if (label === null || label === undefined) return null;
+        const open =
+          result.type === "SpaceTask" && tasks.some((task) => task.id === result.id)
+            ? () => useSpaceUi.getState().openTask(result.id)
+            : result.type === "EventSuggestion"
+              ? () =>
+                  useCalendarUi.getState().openEditor({ occurrence: null, draft: suggestionDraft(result, accountId) })
+              : null;
         return (
           <li key={index}>
             {open ? (
               <button
                 type="button"
                 className={clsx(chip, "hover:underline")}
-                onClick={() => useSpaceUi.getState().openTask(result.id)}
+                title={result.type === "EventSuggestion" ? t("space.result.addEvent") : undefined}
+                onClick={open}
               >
-                {labels[index]}
+                {result.type === "EventSuggestion" && <Icon icon={ICONS.add} size="sm" />}
+                {label}
               </button>
             ) : (
-              <span className={chip}>{labels[index]}</span>
+              <span className={chip}>{label}</span>
             )}
           </li>
         );
       })}
     </ul>
   );
+}
+
+/** A suggested event as a new event's first values; a day alone is all-day, no end is an hour. */
+function suggestionDraft(
+  result: Extract<SpaceResult, { type: "EventSuggestion" }>,
+  accountId: string,
+): NonNullable<EditorRequest["draft"]> {
+  const allDay = result.start.length === 10;
+  const start = allDay ? withClock(result.start, "00:00") : result.start;
+  const end = allDay
+    ? withClock(addDays(result.end?.slice(0, 10) ?? result.start, 1), "00:00")
+    : (result.end ?? addMinutes(start, 60));
+  return { start, end, allDay, title: result.title, description: result.notes ?? "", accountId };
 }

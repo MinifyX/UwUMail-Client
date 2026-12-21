@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoSpace } from "@/backend/demo-space";
+import { ARMING_MS } from "@/components/ui/armed";
+import { useCalendarUi } from "../calendar/state";
 import type { NewsInvocation } from "@/backend/types";
 import { i18n } from "@/i18n";
 import { todayKey } from "@/lib/calendarDates";
@@ -58,7 +60,7 @@ describe("Space view", () => {
   });
   beforeEach(() => {
     server = new DemoSpace("acc");
-    useSpaceUi.setState({ accountId: null, area: "inbox", noteId: null, journalDate: null });
+    useSpaceUi.setState({ accountId: null, area: "inbox", noteId: null, taskId: null, journalDate: null, sorting: {} });
   });
   afterEach(cleanup);
 
@@ -101,10 +103,67 @@ describe("Space view", () => {
     const item = within(sorted).getByText("Mama zurückrufen wegen Weihnachten").closest("li")!;
     expect(within(item).getByRole("button", { name: "Task “Mama zurückrufen wegen Weihnachten”" })).toBeTruthy();
     fireEvent.click(within(item).getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Undo the sorting?")).toBeTruthy();
+    // An armed button: it waits a moment before a click counts.
+    const now = vi.spyOn(performance, "now").mockReturnValue(performance.now() + ARMING_MS + 10);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Undo" }));
+    now.mockRestore();
     await waitFor(() => expect(within(sorted).queryByText("Mama zurückrufen wegen Weihnachten")).toBeNull());
     expect(fake.spaceCall.mock.calls.flatMap(([, calls]) => calls).some(([name]) => name === "SpaceNote/undo")).toBe(
       true,
     );
+  });
+
+  it("opens a suggested event in the calendar editor, without anyone invited", async () => {
+    useSpaceUi.setState({ area: "processed" });
+    wrap();
+    const chip = await screen.findByRole("button", { name: /Suggested event “Kino mit Nyu”/ });
+    fireEvent.click(chip);
+    const draft = useCalendarUi.getState().editor?.draft;
+    expect(draft).toMatchObject({ title: "Kino mit Nyu", allDay: false, accountId: "acc" });
+    expect(draft?.end.slice(11, 16)).toBe("21:00");
+    useCalendarUi.setState({ editor: null });
+  });
+
+  it("stops showing “sorting” after a while when no answer comes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      wrap();
+      await screen.findByRole("list", { name: "Captured notes" });
+      useSpaceUi.getState().watchSort("acc", ["sn1"], true);
+      expect(await screen.findByText("The AI is sorting …")).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(4 * 60_000);
+      await waitFor(() => expect(screen.queryByText("The AI is sorting …")).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows a reminder as a toast, or keeps it for when the window comes to the front", async () => {
+    let listener: (event: unknown) => void = () => {};
+    fake.subscribe.mockImplementation(((fn: (event: unknown) => void) => {
+      listener = fn;
+      return () => {};
+    }) as never);
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    try {
+      wrap();
+      await screen.findByRole("list", { name: "Captured notes" });
+      useToasts.setState({ toasts: [] });
+      const reminder = { accountId: "acc", taskId: "st3", title: "Tee" };
+      listener({ type: "space:changed", reminders: [reminder] });
+      expect(useToasts.getState().toasts).toHaveLength(0);
+      window.dispatchEvent(new Event("focus"));
+      expect(useToasts.getState().toasts.map((t) => t.message)).toEqual(["Reminder: Tee"]);
+      // Nothing opens by itself.
+      expect(useSpaceUi.getState().taskId ?? null).toBeNull();
+      focus.mockReturnValue(true);
+      listener({ type: "space:changed", reminders: [{ ...reminder, title: "Brot" }] });
+      expect(useToasts.getState().toasts.map((t) => t.message)).toContain("Reminder: Brot");
+    } finally {
+      focus.mockRestore();
+      fake.subscribe.mockImplementation(() => () => {});
+    }
   });
 
   it("sets a reminder on a task", async () => {

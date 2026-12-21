@@ -330,14 +330,14 @@ export const dayFromToday = (days: number) => addDays(todayKey(), days);
 // ------------------------------------------------------------------ what the AI made
 
 /**
- * What the AI made of a note, one short line each ("Task “…”", "Event"). Tasks are named by their
- * title where `tasks` has them.
+ * What the AI made of a note, one short line each ("Task “…”", "Event"); null for a kind this app
+ * doesn't know yet. Tasks are named by their title where `tasks` has them.
  */
 export function resultLabels(
   results: SpaceResult[],
   tasks: Pick<SpaceTask, "id" | "title">[],
   t: (key: string, options?: Record<string, unknown>) => string,
-): string[] {
+): (string | null)[] {
   return results.map((result) => {
     switch (result.type) {
       case "SpaceTask": {
@@ -350,8 +350,10 @@ export function resultLabels(
         return t("space.result.suggestion", { title: result.title });
       case "SpaceNote":
         return t("space.result.note");
-      default:
+      case "Journal":
         return t("space.result.journal");
+      default:
+        return null;
     }
   });
 }

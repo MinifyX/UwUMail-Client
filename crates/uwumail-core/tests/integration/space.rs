@@ -133,7 +133,7 @@ async fn space_calls_stay_in_the_own_account() {
     .await
     .expect("a reminder");
     assert_eq!(reminders.len(), 1);
-    assert_eq!(reminders[0].action(), json!({ "kind": "space", "accountId": id, "taskId": "st4" }));
+    assert_eq!((reminders[0].account_id.as_str(), reminders[0].task_id.as_str()), (id.as_str(), "st4"));
 
     // Other methods never leave the app.
     assert_eq!(
