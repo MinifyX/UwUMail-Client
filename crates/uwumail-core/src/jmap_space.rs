@@ -16,6 +16,10 @@ pub const TYPES: [&str; 3] = ["SpaceNote", "Journal", "SpaceTask"];
 pub const REMINDER_TYPE: &str = "SpaceReminder";
 /// What a push subscription names to get the evening review; `null` doesn't bring it.
 pub const REVIEW_TYPE: &str = "SpaceReview";
+/// What a push subscription names to get December's offer of a year review; `null` doesn't bring it.
+pub const YEAR_REVIEW_TYPE: &str = "SpaceYearReview";
+/// What Space only pushes (no data types): a subscription names them all.
+pub const PUSHED_TYPES: [&str; 3] = [REMINDER_TYPE, REVIEW_TYPE, YEAR_REVIEW_TYPE];
 /// The largest journal photo a server takes (`maxPhotoBytes`).
 pub const MAX_PHOTO: usize = 15 * 1024 * 1024;
 /// Titles of done tasks a review keeps at most (the server sends 20).
@@ -34,7 +38,7 @@ pub fn writes(calls: &[(String, Value)]) -> bool {
         method.ends_with("/set")
             || matches!(
                 method.as_str(),
-                "Space/capture" | "SpaceNote/process" | "SpaceNote/undo" | "SpaceTask/moveToTomorrow"
+                "Space/capture" | "Space/review" | "SpaceNote/process" | "SpaceNote/undo" | "SpaceTask/moveToTomorrow"
             )
     })
 }
@@ -93,6 +97,22 @@ pub fn parse_review(document: &Map<String, Value>) -> Option<SpaceReview> {
     // Servers before `doneCount` sent the titles alone.
     let done_count = count("doneCount").unwrap_or(done.len() as u64).max(done.len() as u64);
     Some(SpaceReview { account_id, date, done, done_count, left: count("left").unwrap_or(0) })
+}
+
+/// December's offer of a year review (`SpaceYearReview`, UwUMail-Server docs/jmap-space.md): nothing
+/// went to the AI yet, the app asks. `account_id` is the app's mailbox id once the engine took it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpaceYearReview {
+    pub account_id: String,
+    pub year: i32,
+}
+
+/// Reads a `SpaceYearReview`; `account_id` is the server's. `None` when it isn't one.
+pub fn parse_year_review(document: &Map<String, Value>) -> Option<SpaceYearReview> {
+    let account_id = document.get("accountId").and_then(Value::as_str).filter(|id| is_id(id))?.to_string();
+    let year = document.get("year").and_then(Value::as_i64).filter(|year| (1970..=9999).contains(year))?;
+    Some(SpaceYearReview { account_id, year: year as i32 })
 }
 
 fn is_day(date: &str) -> bool {
@@ -166,6 +186,7 @@ mod tests {
         assert!(writes(&[("SpaceNote/process".into(), json!({}))]));
         assert!(writes(&[("SpaceNote/undo".into(), json!({}))]));
         assert!(writes(&[("SpaceTask/moveToTomorrow".into(), json!({}))]));
+        assert!(writes(&[("Space/review".into(), json!({}))]));
         assert!(!writes(&[("Space/prompt".into(), json!({}))]));
         assert!(!writes(&[("SpaceNote/get".into(), json!({}))]));
     }
@@ -195,6 +216,22 @@ mod tests {
         assert_eq!(parse_review(old.as_object().unwrap()).unwrap().done_count, 2);
         for bad in [json!({ "accountId": "a1", "date": "21.12.2026" }), json!({ "date": "2026-12-21" })] {
             assert_eq!(parse_review(bad.as_object().unwrap()), None);
+        }
+    }
+
+    #[test]
+    fn reads_a_year_review() {
+        let document = json!({ "@type": "SpaceYearReview", "accountId": "a1", "year": 2026 });
+        assert_eq!(
+            parse_year_review(document.as_object().unwrap()),
+            Some(SpaceYearReview { account_id: "a1".into(), year: 2026 })
+        );
+        for bad in [
+            json!({ "accountId": "a1", "year": "2026" }),
+            json!({ "accountId": "a1", "year": 12 }),
+            json!({ "year": 2026 }),
+        ] {
+            assert_eq!(parse_year_review(bad.as_object().unwrap()), None);
         }
     }
 }

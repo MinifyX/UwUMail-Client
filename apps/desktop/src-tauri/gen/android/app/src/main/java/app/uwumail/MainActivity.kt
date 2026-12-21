@@ -37,6 +37,7 @@ class MainActivity : TauriActivity() {
         const val EXTRA_ACCOUNT_ID = "accountId"
         const val EXTRA_APPROVAL_ID = "approvalId"
         const val EXTRA_TASK_ID = "taskId"
+        const val EXTRA_YEAR = "year"
         const val EXTRA_THREAD_ID = "threadId"
         const val EXTRA_MESSAGE_ID = "messageId"
         const val EXTRA_TOKEN = "token"

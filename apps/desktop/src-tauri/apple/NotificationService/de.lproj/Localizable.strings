@@ -9,6 +9,7 @@
 "PUSH_REMINDER" = "Erinnerung";
 "PUSH_REMINDER_IS" = "Erinnerung: %@";
 "PUSH_REVIEW" = "Was hast du heute geschafft?";
+"PUSH_YEAR_REVIEW" = "Dein Jahr im Rückblick?";
 "PUSH_APPROVAL" = "Ein KI-Assistent wartet auf dein Ja";
 "PUSH_APPROVAL_IS" = "KI-Assistent: %@";
 "PUSH_NO_SUBJECT" = "(Kein Betreff)";

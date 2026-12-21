@@ -167,7 +167,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         return;
     }
     // A Space task's reminder: a tap opens the task (ios_notifications.rs).
-    if let EngineEvent::SpaceChanged { reminders, review } = event {
+    if let EngineEvent::SpaceChanged { reminders, review, year_review } = event {
         let prefs = crate::notify_prefs::get();
         for reminder in reminders {
             if crate::apple_push::covers(&reminder.account_id) {
@@ -186,6 +186,16 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         {
             let builder = app.notification().builder().title(title).body(body);
             let _ = builder.extra(crate::ios_notifications::SPACE_REVIEW_ACCOUNT_ID, review.account_id.clone()).show();
+        }
+        // December's year review offer: a tap opens the review with that year chosen.
+        if let Some(review) = year_review.as_ref().filter(|review| !crate::apple_push::covers(&review.account_id))
+            && let Some((title, body)) = notify::year_review_notification(&prefs, review)
+        {
+            let builder = app.notification().builder().title(title).body(body);
+            let _ = builder
+                .extra(crate::ios_notifications::SPACE_YEAR_REVIEW_ACCOUNT_ID, review.account_id.clone())
+                .extra(crate::ios_notifications::SPACE_YEAR_REVIEW_YEAR, review.year.to_string())
+                .show();
         }
         return;
     }

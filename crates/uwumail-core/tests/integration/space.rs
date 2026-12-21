@@ -149,6 +149,20 @@ async fn space_calls_stay_in_the_own_account() {
     .expect("a review");
     assert_eq!((review.account_id.as_str(), review.left), (id.as_str(), 2));
 
+    // And December's year review offer.
+    let push = br#"{ "@type": "SpaceYearReview", "accountId": "a1", "year": 2026 }"#;
+    engine.push_received(&id, push).await.unwrap();
+    let offer = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if let Ok(EngineEvent::SpaceChanged { year_review: Some(offer), .. }) = events.recv().await {
+                return offer;
+            }
+        }
+    })
+    .await
+    .expect("a year review offer");
+    assert_eq!((offer.account_id.as_str(), offer.year), (id.as_str(), 2026));
+
     // Other methods never leave the app.
     assert_eq!(
         engine.space_call(&id, vec![("Email/set".into(), json!({ "destroy": ["e1"] }))]).await.unwrap_err().code,

@@ -36,7 +36,7 @@ impl Engine {
         let writes = jmap_space::writes(&calls);
         let answers = jmap_space::call(&client, calls).await?;
         if writes {
-            self.inner.emit(EngineEvent::SpaceChanged { reminders: Vec::new(), review: None });
+            self.inner.emit(EngineEvent::SpaceChanged { reminders: Vec::new(), review: None, year_review: None });
         }
         Ok(answers)
     }

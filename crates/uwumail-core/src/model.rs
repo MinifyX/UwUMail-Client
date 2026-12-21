@@ -1212,13 +1212,16 @@ pub enum EngineEvent {
     },
     /// Notes, journal entries or tasks of Space changed on the server (JMAP push), or were changed
     /// here; `reminders` are tasks whose reminder rang (`SpaceReminder`), `review` the evening
-    /// review that came (`SpaceReview`), to notify.
-    #[serde(rename = "space:changed")]
+    /// review that came (`SpaceReview`), `year_review` December's offer of a year review
+    /// (`SpaceYearReview`), to notify.
+    #[serde(rename = "space:changed", rename_all = "camelCase")]
     SpaceChanged {
         #[serde(skip_serializing_if = "Vec::is_empty")]
         reminders: Vec<crate::jmap_space::SpaceReminder>,
         #[serde(skip_serializing_if = "Option::is_none")]
         review: Option<crate::jmap_space::SpaceReview>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        year_review: Option<crate::jmap_space::SpaceYearReview>,
     },
     /// A round of looking for mail of an account went through to the end (`Engine::refresh_all`).
     #[serde(rename = "sync:finished", rename_all = "camelCase")]

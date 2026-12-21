@@ -71,6 +71,9 @@ pub enum LaunchAction {
     /// Show Space's evening review, after tapping its notification.
     #[serde(rename_all = "camelCase")]
     SpaceReview { account_id: String },
+    /// Show Space's year review with `year` chosen, after tapping December's offer.
+    #[serde(rename_all = "camelCase")]
+    SpaceYearReview { account_id: String, year: i32 },
     /// The quick capture into Space: its Quick Settings tile or widget, or text shared to "In
     /// Space", which the field shows to be saved.
     SpaceCapture {
@@ -127,6 +130,11 @@ enum Reported {
     #[serde(rename_all = "camelCase")]
     SpaceReview {
         account_id: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    SpaceYearReview {
+        account_id: String,
+        year: i32,
     },
     SpaceCapture {
         #[serde(default)]
@@ -263,6 +271,16 @@ pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
             }
             LaunchAction::SpaceReview { account_id }
         }
+        Reported::SpaceYearReview { account_id, year } => {
+            if account_id.is_empty()
+                || account_id.len() > 255
+                || account_id.chars().any(char::is_control)
+                || !(1970..=9999).contains(&year)
+            {
+                return Err(Error::invalid("That isn't a year review."));
+            }
+            LaunchAction::SpaceYearReview { account_id, year }
+        }
         Reported::SpaceCapture { text } => LaunchAction::SpaceCapture {
             // As long as `Space/capture` takes.
             text: text.map(|text| text.chars().take(100_000).collect()).filter(|text: &String| !text.trim().is_empty()),
@@ -306,6 +324,9 @@ mod tests {
         let review = serde_json::to_value(LaunchAction::SpaceReview { account_id: "a1".into() });
         assert_eq!(review.unwrap(), json!({ "kind": "spaceReview", "accountId": "a1" }));
         assert!(deliver(json!({ "kind": "spaceReview", "accountId": "" })).is_err());
+        let year = serde_json::to_value(LaunchAction::SpaceYearReview { account_id: "a1".into(), year: 2026 });
+        assert_eq!(year.unwrap(), json!({ "kind": "spaceYearReview", "accountId": "a1", "year": 2026 }));
+        assert!(deliver(json!({ "kind": "spaceYearReview", "accountId": "a1", "year": 12 })).is_err());
         let capture = serde_json::to_value(LaunchAction::SpaceCapture { text: None });
         assert_eq!(capture.unwrap(), json!({ "kind": "spaceCapture" }));
         let capture: Reported = serde_json::from_value(json!({ "kind": "spaceCapture" })).unwrap();
