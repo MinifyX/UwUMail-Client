@@ -24,6 +24,8 @@ export function TaskDialog({ accountId, task, onClose }: { accountId: string; ta
   const initialTime = task.due && task.due.length > 10 ? task.due.slice(11, 16) : "";
   const [time, setTime] = useState(initialTime);
   const [bucket, setBucket] = useState<SpaceBucket>(task.bucket);
+  const initialAlert = task.alert?.slice(0, 16) ?? "";
+  const [alert, setAlert] = useState(initialAlert);
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: FormEvent) => {
@@ -43,6 +45,7 @@ export function TaskDialog({ accountId, task, onClose }: { accountId: string; ta
     if (notes !== task.notes) patch.notes = notes;
     if (due !== task.due) patch.due = due;
     if (sendBucket) patch.bucket = sendBucket;
+    if (alert !== initialAlert) patch.alert = alert ? `${alert}:00` : null;
     setBusy(true);
     const saved = Object.keys(patch).length === 0 || (await actions.updateTask(task.id, patch));
     setBusy(false);
@@ -91,6 +94,17 @@ export function TaskDialog({ accountId, task, onClose }: { accountId: string; ta
             )}
           </Field>
         </div>
+        <Field label={t("space.task.alert")} hint={t("space.task.alertHint")}>
+          {(id, describedBy) => (
+            <TextInput
+              id={id}
+              aria-describedby={describedBy}
+              type="datetime-local"
+              value={alert}
+              onChange={(e) => setAlert(e.target.value)}
+            />
+          )}
+        </Field>
         <Segmented
           label={t("space.task.bucket")}
           value={bucket === "planned" ? "inbox" : bucket}

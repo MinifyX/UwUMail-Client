@@ -34,7 +34,7 @@ import { workspaceOf } from "@/lib/workspaces";
 import { accountLabel } from "@/lib/accountLabel";
 import { PrivacyProxy } from "./PrivacyProxy";
 import { MacIntegration } from "./MacIntegration";
-import { ShortcutSetting } from "../space/ShortcutSetting";
+import { ShortcutSetting, SpaceAiSetting } from "../space/ShortcutSetting";
 import { NotificationSettings } from "./NotificationSettings";
 import { useUpdatesInApp } from "@/lib/distribution";
 import { confirmIdentity } from "@/state/lock";
@@ -470,6 +470,7 @@ function Reading() {
       )}
       <MacIntegration />
       <ShortcutSetting />
+      <SpaceAiSetting />
       {/* iOS has nothing to switch here: it decides by itself when a resting app may look for mail. */}
       {!nativeIos && (
         <div className="flex flex-col gap-2 border-b border-hairline py-4">

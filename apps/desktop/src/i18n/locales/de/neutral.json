@@ -4264,7 +4264,8 @@
       "someday": "Irgendwann",
       "planner": "Planer",
       "journal": "Journal",
-      "notes": "Notizen"
+      "notes": "Notizen",
+      "processed": "Sortiert"
     },
     "bucket": {
       "inbox": "Nach Datum",
@@ -4284,7 +4285,8 @@
     },
     "inbox": {
       "notes": "Erfasste Notizen",
-      "empty": "Alles einsortiert"
+      "empty": "Alles einsortiert",
+      "sortAll": "Alle mit KI sortieren"
     },
     "sort": {
       "open": "Einsortieren",
@@ -4293,7 +4295,19 @@
       "planned": "Aufgabe für morgen",
       "someday": "Aufgabe für irgendwann",
       "note": "Als Notiz behalten",
-      "journal": "Ins heutige Journal"
+      "journal": "Ins heutige Journal",
+      "ai": "Mit KI sortieren",
+      "again": "Neu sortieren",
+      "sorting": "Die KI sortiert …",
+      "started": "Die KI sortiert {{count}} Notizen",
+      "error": {
+        "nothingFound": "Die KI hat hier nichts zum Eintragen gefunden.",
+        "overQuota": "Das KI-Limit für heute ist erreicht.",
+        "unavailable": "Für Space ist keine KI eingerichtet.",
+        "failed": "Die KI hat nicht richtig geantwortet."
+      },
+      "made": "Daraus wurde: {{list}}",
+      "undone": "Wieder im Eingang"
     },
     "empty": {
       "today": "Heute ist nichts mehr offen",
@@ -4314,7 +4328,10 @@
       "notes": "Notizen",
       "due": "Fällig am",
       "time": "Uhrzeit",
-      "bucket": "Bereich"
+      "bucket": "Bereich",
+      "alert": "Erinnerung",
+      "alertHint": "Zu dieser Zeit kommt eine Mitteilung auf deine Geräte.",
+      "alertSet": "Erinnerung {{time}}"
     },
     "planner": {
       "previous": "Woche davor",
@@ -4362,6 +4379,27 @@
       "connection_failed": "Der Server ist gerade nicht erreichbar.",
       "notFound": "Das gibt es nicht mehr.",
       "forbidden": "Das darf hier nicht geändert werden."
+    },
+    "processed": {
+      "empty": "Die KI hat noch nichts sortiert",
+      "results": "Daraus wurde"
+    },
+    "result": {
+      "task": "Aufgabe „{{title}}“",
+      "taskUntitled": "Aufgabe",
+      "event": "Termin",
+      "suggestion": "Terminvorschlag „{{title}}“",
+      "note": "Notiz",
+      "journal": "Journal"
+    },
+    "reminder": {
+      "title": "Erinnerung",
+      "toast": "Erinnerung: {{title}}",
+      "open": "Öffnen"
+    },
+    "ai": {
+      "label": "KI sortiert Space-Notizen",
+      "desc": "Schnell notierte Notizen schickt der Server an den KI-Anbieter deiner KI-Einstellungen, der daraus Aufgaben, Erinnerungen, Termine, Notizen oder Journal-Einträge macht. Aus bleibt alles im Eingang, bis du es selbst sortierst."
     }
   }
 }

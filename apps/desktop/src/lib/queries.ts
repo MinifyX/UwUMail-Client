@@ -657,6 +657,7 @@ export function useBackendEvents() {
         approvalHidden: t("approvals.notification.hidden"),
         approvalLook: t("approvals.notification.look"),
         approvalReject: t("approvals.notification.reject"),
+        reminderTitle: t("space.reminder.title"),
       })
       .catch(() => {});
   }, [notifyShowContent, t, mutedKey, quietHours, codeOnLockScreen, notifyShipments, notifyNews]);

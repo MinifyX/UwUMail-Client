@@ -24,6 +24,12 @@ export class DemoSpace {
   constructor(
     readonly accountId: string,
     now: Date = new Date(),
+    /** Whether the "AI" sorts new captures by itself (`space.ai`), and what to call once it did. */
+    private readonly ai: { on: () => boolean; changed: () => void; delay: number } = {
+      on: () => false,
+      changed: () => {},
+      delay: 0,
+    },
   ) {
     const today = todayKey(now);
     const at = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
@@ -52,6 +58,10 @@ export class DemoSpace {
         tags: ["zuhause"],
       }),
       note("sn4", "note", "Buchtipps\n- Der Report der Magd\n- Klara und die Sonne", 24 * 3, { tags: ["lesen"] }),
+      note("sn5", "processed", "Zahnarzt anrufen, Termin fürs neue Jahr", 6, {
+        results: [{ type: "SpaceTask", id: "st2", person: null }],
+        sortError: null,
+      }),
     ];
     this.journal = [
       {
@@ -77,6 +87,8 @@ export class DemoSpace {
       due,
       kept,
       bucket: readBucket(due, kept, today),
+      alert: null,
+      sourceNoteId: null,
       done: false,
       order: null,
       parentId: null,
@@ -85,9 +97,9 @@ export class DemoSpace {
     });
     this.tasks = [
       task("st1", "Geschenke einpacken", today, null, { notes: "Papier ist im Keller" }),
-      task("st2", "Zahnarzt anrufen", null, "today"),
+      task("st2", "Zahnarzt anrufen", null, "today", { sourceNoteId: "sn5" }),
       task("st3", "Steuerunterlagen sortieren", null, "soon"),
-      task("st4", "Reifenwechsel", `${addDays(today, 4)}T09:30:00`, null),
+      task("st4", "Reifenwechsel", `${addDays(today, 4)}T09:30:00`, null, { alert: `${addDays(today, 4)}T08:30:00` }),
       task("st5", "Spanisch lernen", null, "someday"),
       task("st6", "Kassenbon für den Mixer suchen", null, null),
       task("st7", "Tesafilm kaufen", today, null, { parentId: "st1" }),
@@ -122,7 +134,29 @@ export class DemoSpace {
         createdAt: now,
         updatedAt: now,
       });
+      if (this.ai.on()) this.sortSoon([id]);
       return { id };
+    }
+    if (name === "SpaceNote/process") {
+      const ids = (args.ids as string[]).filter((id, i, all) => all.indexOf(id) === i);
+      const inbox = ids.filter((id) => this.notes.some((n) => n.id === id && n.state === "inbox"));
+      this.sortSoon(inbox);
+      return {
+        processing: inbox,
+        notProcessing: Object.fromEntries(
+          ids.filter((id) => !inbox.includes(id)).map((id) => [id, { type: "notFound" }]),
+        ),
+      };
+    }
+    if (name === "SpaceNote/undo") {
+      const note = this.notes.find((n) => n.id === args.id);
+      if (!note || note.state !== "processed") throw new Error("invalidArguments");
+      for (const result of note.results ?? []) {
+        if (result.type === "SpaceTask") this.tasks = this.tasks.filter((t) => t.id !== result.id);
+        if (result.type === "SpaceNote") this.notes = this.notes.filter((n) => n.id !== result.id);
+      }
+      Object.assign(note, { state: "inbox", results: [], updatedAt: new Date().toISOString() });
+      return { id: note.id };
     }
     const list: { id: string }[] | undefined =
       type === "SpaceNote"
@@ -155,6 +189,62 @@ export class DemoSpace {
       default:
         throw new Error("unknownMethod");
     }
+  }
+
+  /** The demo's "AI": a time ("um 9", "14:30 Uhr") makes a reminder, "Idee" a note, anything else a task for today. */
+  private sortSoon(ids: string[]) {
+    if (ids.length === 0) return;
+    setTimeout(() => {
+      for (const id of ids) this.sort(id);
+      this.ai.changed();
+    }, this.ai.delay);
+  }
+
+  sort(id: string) {
+    const note = this.notes.find((n) => n.id === id && n.state === "inbox");
+    if (!note) return;
+    const now = new Date().toISOString();
+    const text = note.text.trim();
+    const title = (text.split("\n")[0] ?? "").slice(0, 200);
+    const made = `${/^(idee|idea)\b/i.test(text) ? "sn" : "st"}${this.next++}`;
+    if (made.startsWith("sn")) {
+      this.notes.unshift({
+        ...note,
+        id: made,
+        state: "note",
+        sourceNoteId: id,
+        results: undefined,
+        createdAt: now,
+        updatedAt: now,
+      });
+    } else {
+      const time = /(?:\bum\s+|\bat\s+)(\d{1,2})(?::(\d{2}))?|(\d{1,2}):(\d{2})\s*uhr/i.exec(text);
+      const day = /\b(morgen|tomorrow)\b/i.test(text) ? addDays(todayKey(), 1) : todayKey();
+      const hour = time ? Number(time[1] ?? time[3]) : null;
+      const at =
+        hour !== null && hour < 24
+          ? `${day}T${String(hour).padStart(2, "0")}:${time![2] ?? time![4] ?? "00"}:00`
+          : null;
+      const due = at ?? day;
+      this.tasks.push({
+        ...{ notes: "", done: false, order: null, parentId: null, kept: null },
+        id: made,
+        title,
+        due,
+        alert: at,
+        bucket: readBucket(due, null),
+        updatedAt: now,
+        sourceNoteId: id,
+      });
+    }
+    Object.assign(note, {
+      state: "processed",
+      results: [
+        made.startsWith("sn") ? { type: "SpaceNote", id: made } : { type: "SpaceTask", id: made, person: null },
+      ],
+      sortError: null,
+      updatedAt: now,
+    });
   }
 
   private query(type: string, filter: Record<string, unknown>): { id: string }[] {
@@ -209,7 +299,7 @@ export class DemoSpace {
         const due = (fields.due as string | null | undefined) ?? null;
         const kept = keptOf(fields.bucket as SpaceBucket | undefined);
         this.tasks.push({
-          ...{ title: "", notes: "", done: false, order: null, parentId: null },
+          ...{ title: "", notes: "", done: false, order: null, parentId: null, alert: null, sourceNoteId: null },
           ...(fields as Partial<SpaceTask>),
           id,
           due,

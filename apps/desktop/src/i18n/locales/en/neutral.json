@@ -4264,7 +4264,8 @@
       "someday": "Someday",
       "planner": "Planner",
       "journal": "Journal",
-      "notes": "Notes"
+      "notes": "Notes",
+      "processed": "Sorted"
     },
     "bucket": {
       "inbox": "By date",
@@ -4284,7 +4285,8 @@
     },
     "inbox": {
       "notes": "Captured notes",
-      "empty": "Everything is sorted"
+      "empty": "Everything is sorted",
+      "sortAll": "Sort all with AI"
     },
     "sort": {
       "open": "Sort",
@@ -4293,7 +4295,19 @@
       "planned": "Task for tomorrow",
       "someday": "Task for someday",
       "note": "Keep as a note",
-      "journal": "Into today's journal"
+      "journal": "Into today's journal",
+      "ai": "Sort with AI",
+      "again": "Sort again",
+      "sorting": "The AI is sorting …",
+      "started": "The AI is sorting {{count}} notes",
+      "error": {
+        "nothingFound": "The AI found nothing to add here.",
+        "overQuota": "Today’s AI limit is reached.",
+        "unavailable": "No AI is set up for Space.",
+        "failed": "The AI didn’t answer properly."
+      },
+      "made": "Made from it: {{list}}",
+      "undone": "Back in the inbox"
     },
     "empty": {
       "today": "Nothing left for today",
@@ -4314,7 +4328,10 @@
       "notes": "Notes",
       "due": "Due",
       "time": "Time",
-      "bucket": "List"
+      "bucket": "List",
+      "alert": "Reminder",
+      "alertHint": "A notification comes to your devices at this time.",
+      "alertSet": "Reminder {{time}}"
     },
     "planner": {
       "previous": "Previous week",
@@ -4362,6 +4379,27 @@
       "connection_failed": "The server can't be reached right now.",
       "notFound": "That doesn't exist any more.",
       "forbidden": "That can't be changed here."
+    },
+    "processed": {
+      "empty": "The AI hasn’t sorted anything yet",
+      "results": "Made from it"
+    },
+    "result": {
+      "task": "Task “{{title}}”",
+      "taskUntitled": "Task",
+      "event": "Event",
+      "suggestion": "Suggested event “{{title}}”",
+      "note": "Note",
+      "journal": "Journal"
+    },
+    "reminder": {
+      "title": "Reminder",
+      "toast": "Reminder: {{title}}",
+      "open": "Open"
+    },
+    "ai": {
+      "label": "AI sorts Space notes",
+      "desc": "The server sends quick notes to the AI provider of your AI settings, which turns them into tasks, reminders, events, notes or journal entries. Off, everything stays in the inbox until you sort it yourself."
     }
   }
 }

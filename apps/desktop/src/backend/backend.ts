@@ -862,6 +862,8 @@ export interface Backend {
     approvalHidden?: string;
     approvalLook?: string;
     approvalReject?: string;
+    /** The title of a Space task's reminder. */
+    reminderTitle?: string;
   }): Promise<void>;
   /** The mailto: link UwUMail was opened with, handed out once. */
   takeMailto(): Promise<MailtoDraft | null>;
