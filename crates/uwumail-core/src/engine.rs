@@ -2463,7 +2463,10 @@ impl Inner {
             let reminders: Vec<_> = change
                 .reminders
                 .iter()
-                .map(|reminder| crate::jmap_space::SpaceReminder { account_id: account_id.to_string(), ..reminder.clone() })
+                .map(|reminder| crate::jmap_space::SpaceReminder {
+                    account_id: account_id.to_string(),
+                    ..reminder.clone()
+                })
                 .collect();
             if !reminders.is_empty() || crate::jmap_space::TYPES.iter().any(|kind| change.state_of(kind).is_some()) {
                 self.emit(EngineEvent::SpaceChanged { reminders });

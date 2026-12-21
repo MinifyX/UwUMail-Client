@@ -198,17 +198,25 @@ function InboxPane({ accountId, title, leading }: { accountId: string; title: st
   const { data: tasks = [] } = useSpaceTasks(accountId);
   const actions = useSpaceActions(accountId);
   const sorting = useSpaceUi((s) => s.sorting);
+  const phone = useIsPhone();
   const open = tasksOf(tasks, "inbox");
   const unsorted = notes.filter((note) => !sorting[note.id]).map((note) => note.id);
   return (
     <>
       <PaneHeader title={title} leading={leading}>
-        {unsorted.length > 1 && (
-          <Button variant="secondary" size="sm" onClick={() => void actions.process(unsorted)}>
-            <Icon icon={ICONS.ai} size="sm" />
-            {t("space.inbox.sortAll")}
-          </Button>
-        )}
+        {unsorted.length > 1 &&
+          (phone ? (
+            <IconButton
+              icon={ICONS.ai}
+              label={t("space.inbox.sortAll")}
+              onClick={() => void actions.process(unsorted)}
+            />
+          ) : (
+            <Button variant="secondary" size="sm" onClick={() => void actions.process(unsorted)}>
+              <Icon icon={ICONS.ai} size="sm" />
+              {t("space.inbox.sortAll")}
+            </Button>
+          ))}
       </PaneHeader>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <CaptureForm accountId={accountId} className="border-b border-hairline p-4" />
@@ -490,7 +498,7 @@ function ResultList({ note, tasks }: { note: SpaceNote; tasks: SpaceTask[] }) {
       {results.map((result, index) => {
         const open = result.type === "SpaceTask" && tasks.some((task) => task.id === result.id);
         const chip =
-          "inline-flex min-h-7 items-center rounded-full bg-accent-tint px-2.5 text-[12px] font-semibold text-accent-ink";
+          "inline-flex min-h-7 items-center rounded-full bg-accent-tint px-2.5 py-1 text-left text-[12px] font-semibold text-accent-ink";
         return (
           <li key={index}>
             {open ? (
