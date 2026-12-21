@@ -22,6 +22,8 @@ import java.util.concurrent.ConcurrentHashMap
 object Notifications {
     const val CHANNEL_MAIL = "mail"
     const val CHANNEL_WATCH = "watch"
+    /** Space reminders: their own channel, so silencing mail doesn't silence them. */
+    const val CHANNEL_REMINDER = "reminder"
     const val WATCH_ID = 1
     private const val TAG_MAIL = "mail"
     private const val PINK = 0xFFFF4D8D.toInt()
@@ -45,6 +47,9 @@ object Notifications {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_MAIL, text.getString(R.string.channel_mail), NotificationManager.IMPORTANCE_HIGH),
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_REMINDER, text.getString(R.string.channel_reminder), NotificationManager.IMPORTANCE_HIGH),
         )
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_WATCH, text.getString(R.string.channel_watch), NotificationManager.IMPORTANCE_MIN).apply {
@@ -200,6 +205,36 @@ object Notifications {
             .setColor(PINK)
             .setContentTitle(args.getString("title"))
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(lockScreenVersion(context, Prefs.localized(context)))
+            .setAutoCancel(true)
+            .setContentIntent(open)
+        args.optString("body").takeIf { it.isNotEmpty() }?.let { builder.setContentText(it) }
+        NotificationManagerCompat.from(context).notify(tag, 0, builder.build())
+    }
+
+    /**
+     * A Space task's reminder; a tap opens the task. It rings in quiet hours and for a muted
+     * mailbox too: the person set the time themselves (uwumail_core::notify::reminder_notification).
+     */
+    fun showReminder(context: Context, args: JSONObject) {
+        if (MainActivity.visible || !allowed(context)) return
+        val accountId = args.getString("accountId")
+        val taskId = args.getString("taskId")
+        val tag = "space:$accountId:$taskId"
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            action = MainActivity.ACTION_OPEN_SPACE_TASK
+            putExtra(MainActivity.EXTRA_ACCOUNT_ID, accountId)
+            putExtra(MainActivity.EXTRA_TASK_ID, taskId)
+            putExtra(MainActivity.EXTRA_TOKEN, Prefs.launchToken(context))
+        }
+        val open = PendingIntent.getActivity(context, tag.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val builder = NotificationCompat.Builder(context, CHANNEL_REMINDER)
+            .setSmallIcon(R.drawable.ic_stat_nyu)
+            .setColor(PINK)
+            .setContentTitle(args.getString("title"))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(lockScreenVersion(context, Prefs.localized(context)))
             .setAutoCancel(true)

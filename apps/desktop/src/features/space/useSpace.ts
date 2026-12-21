@@ -2,14 +2,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { backend } from "@/backend/backend";
-import type { JournalEntry, SpaceBucket, SpaceNote, SpaceTask } from "@/backend/types";
+import { nativeMobile } from "@/backend/mobile";
+import type { JournalEntry, SpaceBucket, SpaceNote, SpaceReminder, SpaceTask } from "@/backend/types";
 import { translate } from "@/i18n";
 import { desktopPlatform } from "@/lib/platform";
 import { queryKeys } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
+import { useUi } from "@/state/ui";
 import {
   capture,
+  resultLabels,
   dayFromToday,
   checkSet,
   createdId,
@@ -35,28 +38,67 @@ const keys = {
   journal: (accountId: string) => [...queryKeys.space, accountId, "journal"] as const,
 };
 
-/** Where Space is: the mailbox, the area and the open note or journal day. */
+/** A note the AI sorts in the background; `announce` toasts what came of it. */
+interface Sorting {
+  accountId: string;
+  since: number;
+  announce: boolean;
+}
+
+/** How long a note shows "sorting" at most, when no answer comes (no provider, AI off on the server). */
+const SORT_WAIT = 3 * 60_000;
+
+/** Where Space is: the mailbox, the area, the open note, task or journal day, and the notes being sorted. */
 export const useSpaceUi = create<{
   accountId: string | null;
   area: SpaceArea;
   /** The note open in the notes area, "new" for a new one. */
   noteId: string | null;
+  /** The task whose dialog is open. */
+  taskId: string | null;
   /** The journal day open (`YYYY-MM-DD`); null is today. */
   journalDate: string | null;
+  /** Notes the AI is sorting, by id. */
+  sorting: Record<string, Sorting>;
   setAccount: (accountId: string) => void;
   setArea: (area: SpaceArea) => void;
   openNote: (noteId: string | null) => void;
+  openTask: (taskId: string | null) => void;
   openJournal: (date: string | null) => void;
+  watchSort: (accountId: string, ids: string[], announce: boolean) => void;
+  unwatchSort: (ids: string[]) => void;
 }>()((set) => ({
   accountId: null,
   area: "inbox",
   noteId: null,
+  taskId: null,
   journalDate: null,
+  sorting: {},
   setAccount: (accountId) => set({ accountId, noteId: null }),
   setArea: (area) => set({ area, noteId: null }),
   openNote: (noteId) => set({ noteId }),
+  openTask: (taskId) => set({ taskId }),
   openJournal: (journalDate) => set({ journalDate, area: "journal" }),
+  watchSort: (accountId, ids, announce) =>
+    set((state) => ({
+      sorting: {
+        ...state.sorting,
+        ...Object.fromEntries(ids.map((id) => [id, { accountId, since: Date.now(), announce }])),
+      },
+    })),
+  unwatchSort: (ids) =>
+    set((state) => ({
+      sorting: Object.fromEntries(Object.entries(state.sorting).filter(([id]) => !ids.includes(id))),
+    })),
 }));
+
+/** Opens Space at a task, e.g. from a reminder. */
+export function openSpaceTask(accountId: string, taskId: string) {
+  const ui = useUi.getState();
+  ui.closeSettings();
+  ui.setSection("space");
+  useSpaceUi.setState({ accountId, taskId, noteId: null });
+}
 
 export function useSpaceAccounts() {
   return useQuery({ queryKey: keys.accounts, queryFn: async () => withKnownSpace(await backend().spaceAccounts()) });
@@ -112,8 +154,18 @@ export function useJournal(accountId: string | null) {
 /** How a failed Space action reads. */
 export function spaceErrorText(error: unknown): string {
   const type = spaceErrorType(error);
+  if (type === "assistUnavailable") return translate("space.sort.error.unavailable");
   const known = ["overQuota", "invalidProperties", "alreadyExists", "connection_failed", "notFound", "forbidden"];
   return translate(known.includes(type) ? `space.error.${type}` : "space.error.generic");
+}
+
+/** Whether the AI sorts new captures by itself (`space.ai`, on unless switched off). */
+export function useSpaceAi(accountId: string | null) {
+  return useQuery({
+    queryKey: [...queryKeys.space, accountId ?? "", "ai"],
+    enabled: !!accountId,
+    queryFn: async () => (await backend().loadUserSettings(accountId!)).values["space.ai"] !== false,
+  });
 }
 
 /** Creating, changing and deleting notes, journal entries and tasks; a write refreshes Space by `space:changed`. */
@@ -141,8 +193,10 @@ export function useSpaceActions(accountId: string | null) {
       set("SpaceNote", { update: { [id]: patch } }),
     deleteNote: (id: string) => set("SpaceNote", { destroy: [id] }),
     createTask: (fields: Partial<Pick<SpaceTask, "title" | "notes" | "due" | "bucket">>) => create("SpaceTask", fields),
-    updateTask: (id: string, patch: Partial<Pick<SpaceTask, "title" | "notes" | "due" | "bucket" | "done">>) =>
-      set("SpaceTask", { update: { [id]: patch } }),
+    updateTask: (
+      id: string,
+      patch: Partial<Pick<SpaceTask, "title" | "notes" | "due" | "bucket" | "done" | "alert">>,
+    ) => set("SpaceTask", { update: { [id]: patch } }),
     deleteTask: (id: string) => set("SpaceTask", { destroy: [id] }),
     /** Ticks a task off; the toast takes it back. */
     complete: async (task: SpaceTask) => {
@@ -154,6 +208,25 @@ export function useSpaceActions(accountId: string | null) {
         },
       });
     },
+    /** Lets the AI sort these inbox notes (again); they show "sorting" until the answer comes. */
+    process: (ids: string[]) =>
+      run(async (account) => {
+        const response = await spaceOne(account, "SpaceNote/process", { ids });
+        const processing = (response.processing as string[] | undefined) ?? [];
+        const refused = Object.keys((response.notProcessing as Record<string, unknown> | undefined) ?? {}).length;
+        useSpaceUi.getState().watchSort(account, processing, true);
+        if (processing.length > 1) toast(translate("space.sort.started", { count: processing.length }), "info");
+        // Gone or no longer in the inbox (sorted elsewhere meanwhile).
+        if (refused > 0) toast(translate("space.sort.refused", { count: refused }), "info");
+        return processing;
+      }),
+    /** Takes back what the AI made of a note; the note goes back into the inbox. */
+    undo: (id: string) =>
+      run(async (account) => {
+        await spaceOne(account, "SpaceNote/undo", { id });
+        toast(translate("space.sort.undone"), "success");
+        return true;
+      }),
     /** Writes the day's entry, a new one or a change (`writeJournal`); null when it failed. */
     saveJournal: (date: string, entryId: string | undefined, patch: Partial<JournalEntry>) =>
       run((account) => writeJournal(account, date, entryId, patch)),
@@ -189,8 +262,14 @@ export function useSpaceActions(accountId: string | null) {
  */
 export async function captureText(accountId: string, text: string): Promise<boolean> {
   try {
-    const sent = await capture(accountId, text);
-    toast(translate(sent ? "space.capture.saved" : "space.capture.waiting"), "success");
+    const id = await capture(accountId, text);
+    toast(translate(id ? "space.capture.saved" : "space.capture.waiting"), "success");
+    // With the AI on, the note shows "sorting" and a toast says what came of it.
+    if (id)
+      void Promise.resolve()
+        .then(() => backend().loadUserSettings(accountId))
+        .then(({ values }) => values["space.ai"] !== false && useSpaceUi.getState().watchSort(accountId, [id], true))
+        .catch(() => undefined);
     return true;
   } catch (error) {
     toast(spaceErrorText(error), "error");
@@ -199,10 +278,140 @@ export async function captureText(accountId: string, text: string): Promise<bool
 }
 
 /**
- * Mount once: hands the quick capture shortcut to the shell while a mailbox has Space, and sends
- * captures that waited on this device when Space is there and again every minute.
+ * Mount once: follows the notes the AI sorts (refreshed by `space:changed`) and says what came of
+ * each, with "Undo"; a note that left the inbox or got a `sortError` is done.
+ */
+function useSortWatch() {
+  const sorting = useSpaceUi((s) => s.sorting);
+  const ids = Object.keys(sorting).sort();
+  const { data } = useQuery({
+    queryKey: [...queryKeys.space, "sorting", ids.join(",")],
+    enabled: ids.length > 0,
+    // A fallback for a missed push; the answer usually comes with `space:changed`.
+    refetchInterval: 20_000,
+    queryFn: async () => {
+      const byAccount = new Map<string, string[]>();
+      for (const id of ids)
+        byAccount.set(sorting[id]!.accountId, [...(byAccount.get(sorting[id]!.accountId) ?? []), id]);
+      const found: { accountId: string; notes: SpaceNote[]; tasks: SpaceTask[]; gone: string[] }[] = [];
+      for (const [accountId, noteIds] of byAccount) {
+        const got = await spaceOne(accountId, "SpaceNote/get", { ids: noteIds });
+        const notes = got.list as SpaceNote[];
+        const taskIds = notes.flatMap((n) => (n.results ?? []).flatMap((r) => (r.type === "SpaceTask" ? [r.id] : [])));
+        const tasks = taskIds.length
+          ? ((await spaceOne(accountId, "SpaceTask/get", { ids: taskIds })).list as SpaceTask[])
+          : [];
+        found.push({ accountId, notes, tasks, gone: (got.notFound as string[] | undefined) ?? [] });
+      }
+      return found;
+    },
+  });
+  useEffect(() => {
+    if (!data) return;
+    const ui = useSpaceUi.getState();
+    const done: string[] = [];
+    for (const { accountId, notes, tasks, gone } of data) {
+      done.push(...gone);
+      for (const note of notes) {
+        const watched = ui.sorting[note.id];
+        if (!watched) continue;
+        if (note.state === "processed") {
+          done.push(note.id);
+          if (watched.announce) announceSorted(accountId, note, tasks);
+        } else if (note.sortError || note.state !== "inbox") {
+          done.push(note.id);
+          if (watched.announce && note.sortError) toast(sortErrorText(note.sortError), "info");
+        }
+      }
+    }
+    if (done.length > 0) ui.unwatchSort(done);
+  }, [data]);
+  // On a timer of its own: an unchanged answer (no provider leaves the note as it was) or a failing
+  // query never runs the effect above again.
+  const watching = ids.length > 0;
+  useEffect(() => {
+    if (!watching) return;
+    const timer = setInterval(() => {
+      const ui = useSpaceUi.getState();
+      const now = Date.now();
+      const old = Object.entries(ui.sorting).flatMap(([id, w]) => (now - w.since > SORT_WAIT ? [id] : []));
+      if (old.length > 0) ui.unwatchSort(old);
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [watching]);
+}
+
+/** Why the AI made nothing of a note. */
+export const sortErrorText = (error: string) =>
+  translate(
+    ["nothingFound", "overQuota", "unavailable"].includes(error)
+      ? `space.sort.error.${error}`
+      : "space.sort.error.failed",
+  );
+
+/** "Made from it: task …, event" with "Undo". */
+function announceSorted(accountId: string, note: SpaceNote, tasks: SpaceTask[]) {
+  const labels = resultLabels(note.results ?? [], tasks, translate).filter((label) => label !== null);
+  if (labels.length === 0) return;
+  toast(translate("space.sort.made", { list: labels.join(", ") }), "success", undefined, {
+    duration: 10_000,
+    action: {
+      label: translate("space.undo"),
+      run: () =>
+        void spaceOne(accountId, "SpaceNote/undo", { id: note.id })
+          .then(() => toast(translate("space.sort.undone"), "success"))
+          .catch((error) => toast(spaceErrorText(error), "error")),
+    },
+  });
+}
+
+/** "Reminder: …" with "Open", for 15 seconds. */
+function reminderToast(reminder: SpaceReminder) {
+  const message = reminder.title
+    ? translate("space.reminder.toast", { title: reminder.title })
+    : translate("space.reminder.title");
+  toast(message, "info", undefined, {
+    duration: 15_000,
+    action: { label: translate("space.reminder.open"), run: () => openSpaceTask(reminder.accountId, reminder.taskId) },
+  });
+}
+
+/**
+ * Mount once: a reminder that rings while UwUMail is in front shows a toast that opens the task.
+ * On the desktop the system notification has no click handler and the window may come to the
+ * front for any reason, so reminders that rang in the background show their toasts then instead
+ * of opening anything; phones open the task from the tap (launch action `space`).
+ */
+function useSpaceReminders() {
+  useEffect(() => {
+    let pending: SpaceReminder[] = [];
+    const stop = backend().subscribe((event) => {
+      if (event.type !== "space:changed") return;
+      for (const reminder of event.reminders ?? []) {
+        if (!nativeMobile && !document.hasFocus()) pending.push(reminder);
+        else reminderToast(reminder);
+      }
+    });
+    const focused = () => {
+      pending.forEach(reminderToast);
+      pending = [];
+    };
+    window.addEventListener("focus", focused);
+    return () => {
+      stop();
+      window.removeEventListener("focus", focused);
+    };
+  }, []);
+}
+
+/**
+ * Mount once: hands the quick capture shortcut to the shell while a mailbox has Space, sends
+ * captures that waited on this device when Space is there and again every minute, follows what
+ * the AI sorts and shows reminders.
  */
 export function useSpaceCaptureBridge() {
+  useSortWatch();
+  useSpaceReminders();
   const available = useSpaceAvailable();
   const client = useQueryClient();
   useEffect(() => {

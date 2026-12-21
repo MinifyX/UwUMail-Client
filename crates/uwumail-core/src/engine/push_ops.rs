@@ -224,6 +224,15 @@ impl Engine {
                 }
                 Ok(())
             }
+            // A Space task's reminder rang: notify right away, no sync. Only the login's own account
+            // has Space.
+            Message::SpaceReminder(mut reminder) => {
+                if client.session.space && reminder.account_id == client.session.account_id {
+                    reminder.account_id = account_id.to_string();
+                    inner.emit(EngineEvent::SpaceChanged { reminders: vec![reminder] });
+                }
+                Ok(())
+            }
         }
     }
 

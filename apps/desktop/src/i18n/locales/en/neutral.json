@@ -4264,7 +4264,8 @@
       "someday": "Someday",
       "planner": "Planner",
       "journal": "Journal",
-      "notes": "Notes"
+      "notes": "Notes",
+      "processed": "Sorted"
     },
     "bucket": {
       "inbox": "By date",
@@ -4284,7 +4285,8 @@
     },
     "inbox": {
       "notes": "Captured notes",
-      "empty": "Everything is sorted"
+      "empty": "Everything is sorted",
+      "sortAll": "Sort all with AI"
     },
     "sort": {
       "open": "Sort",
@@ -4293,7 +4295,24 @@
       "planned": "Task for tomorrow",
       "someday": "Task for someday",
       "note": "Keep as a note",
-      "journal": "Into today's journal"
+      "journal": "Into today's journal",
+      "ai": "Sort with AI",
+      "again": "Sort again",
+      "sorting": "The AI is sorting …",
+      "started": "The AI is sorting {{count}} notes",
+      "error": {
+        "nothingFound": "The AI found nothing to add here.",
+        "overQuota": "Today’s AI limit is reached.",
+        "unavailable": "No AI is set up for Space.",
+        "failed": "The AI didn’t answer properly."
+      },
+      "made": "Made from it: {{list}}",
+      "undone": "Back in the inbox",
+      "refused_one": "This note is no longer in the inbox and wasn't sorted",
+      "refused_other": "{{count}} notes are no longer in the inbox and weren't sorted",
+      "aiNote": "Sends the note to the AI provider in your AI settings, even with “AI sorts Space notes” off.",
+      "undoTitle": "Undo the sorting?",
+      "undoBody": "What the AI made of it is deleted: tasks, events and journal text. The note goes back to the inbox."
     },
     "empty": {
       "today": "Nothing left for today",
@@ -4314,7 +4333,9 @@
       "notes": "Notes",
       "due": "Due",
       "time": "Time",
-      "bucket": "List"
+      "bucket": "List",
+      "alert": "Reminder",
+      "alertHint": "A notification comes to your devices at this time. The time counts in your default calendar's time zone (without one: Europe/Berlin); this device is on {{zone}}."
     },
     "planner": {
       "previous": "Previous week",
@@ -4362,6 +4383,29 @@
       "connection_failed": "The server can't be reached right now.",
       "notFound": "That doesn't exist any more.",
       "forbidden": "That can't be changed here."
+    },
+    "processed": {
+      "empty": "The AI hasn’t sorted anything yet",
+      "results": "Made from it"
+    },
+    "result": {
+      "task": "Task “{{title}}”",
+      "taskUntitled": "Task",
+      "event": "Event",
+      "suggestion": "Suggested event “{{title}}”",
+      "note": "Note",
+      "journal": "Journal",
+      "addEvent": "Add as event"
+    },
+    "reminder": {
+      "title": "Reminder",
+      "toast": "Reminder: {{title}}",
+      "open": "Open"
+    },
+    "ai": {
+      "label": "AI sorts Space notes",
+      "desc": "The server sends quick notes to the AI provider of your AI settings, which turns them into tasks, reminders, events, notes or journal entries. Off, everything stays in the inbox until you sort it yourself.",
+      "labelFor": "AI sorts Space notes of {{account}}"
     }
   }
 }

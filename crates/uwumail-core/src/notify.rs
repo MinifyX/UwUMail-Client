@@ -108,6 +108,8 @@ pub struct NotifyPrefs {
     /// Its buttons where the system has them: "Look" and "Reject".
     pub approval_look: String,
     pub approval_reject: String,
+    /// The title of a Space task's reminder: "Reminder".
+    pub reminder_title: String,
 }
 
 /// The longest list of muted accounts the prefs keep.
@@ -208,6 +210,7 @@ impl Default for NotifyPrefs {
             approval_hidden: "Open UwUMail to see what it wants to do.".into(),
             approval_look: "Look".into(),
             approval_reject: "Reject".into(),
+            reminder_title: "Reminder".into(),
         }
     }
 }
@@ -284,6 +287,13 @@ impl NotifyPrefs {
         self.news = on;
         self.news_title = line(title, &["{n}", "{title}"], fallback.news_title);
         self.news_count = line(count, &["{n}"], fallback.news_count);
+        self
+    }
+
+    /// The same prefs with the title of Space reminders (an empty one keeps the default).
+    pub fn with_reminders(mut self, title: &str) -> Self {
+        let plain = notification_text(title, MAX_LINE);
+        self.reminder_title = if plain.is_empty() { Self::default().reminder_title } else { plain };
         self
     }
 
@@ -440,6 +450,17 @@ pub fn news_notification(prefs: &NotifyPrefs, notice: &crate::jmap_news::NewsNot
         _ => prefs.news_count.replace("{n}", &count),
     };
     Some((title, String::new()))
+}
+
+/// The notification of a Space task's reminder, as title and text. It always rings: the person set
+/// the time themselves, so neither a muted mailbox nor quiet hours keep it silent. The task's
+/// title only shows with "Show sender and subject".
+pub fn reminder_notification(prefs: &NotifyPrefs, reminder: &crate::jmap_space::SpaceReminder) -> (String, String) {
+    let body = match &reminder.title {
+        Some(title) if prefs.show_content => notification_text(title, MAX_LINE),
+        _ => prefs.hidden.clone(),
+    };
+    (prefs.reminder_title.clone(), body)
 }
 
 /// The notification of an AI assistant's approval request, as title and text; `None` in quiet
@@ -886,6 +907,15 @@ mod tests {
         assert_eq!(news_notification(&prefs.clone().with_news(false, "", ""), &news), None);
         let muted = prefs.clone().with_filter(vec!["a1".into()], None);
         assert_eq!(news_notification(&muted, &news), None);
+        let reminder = crate::jmap_space::SpaceReminder {
+            account_id: "a1".into(),
+            task_id: "st4".into(),
+            title: Some("Zahnarzt anrufen".into()),
+        };
+        let prefs = NotifyPrefs::default().with_reminders("Erinnerung");
+        assert_eq!(reminder_notification(&prefs, &reminder), ("Erinnerung".into(), "Zahnarzt anrufen".into()));
+        let hidden = NotifyPrefs::new(false, "", "Öffne UwUMail", "").with_reminders("");
+        assert_eq!(reminder_notification(&hidden, &reminder), ("Reminder".into(), "Öffne UwUMail".into()));
 
         let notice = crate::shipments::ShipmentNotice {
             account_id: "a1".into(),

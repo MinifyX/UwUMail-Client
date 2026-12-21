@@ -58,6 +58,13 @@ object Launch {
                 intent.getStringExtra(MainActivity.EXTRA_COLLECTION_ID)?.let { payload.put("collectionId", it) }
                 report(payload)
             }
+            action == MainActivity.ACTION_OPEN_SPACE_TASK -> {
+                // A tap on a Space reminder; only UwUMail's own carry the token.
+                if (intent.getStringExtra(MainActivity.EXTRA_TOKEN) != Prefs.launchToken(context)) return
+                val accountId = intent.getStringExtra(MainActivity.EXTRA_ACCOUNT_ID) ?: return
+                val taskId = intent.getStringExtra(MainActivity.EXTRA_TASK_ID) ?: return
+                report(JSONObject().put("kind", "space").put("accountId", accountId).put("taskId", taskId))
+            }
             action == MainActivity.ACTION_PRM_CAPTURE -> {
                 // "Sprachnotiz" or a tap on "Wie war …?"; only UwUMail's own carry the token.
                 if (intent.getStringExtra(MainActivity.EXTRA_TOKEN) != Prefs.launchToken(context)) return

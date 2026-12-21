@@ -1442,6 +1442,7 @@ export class TauriBackend implements Backend {
     approvalHidden?: string;
     approvalLook?: string;
     approvalReject?: string;
+    reminderTitle?: string;
   }) {
     return call<void>("set_notification_prefs", prefs);
   }

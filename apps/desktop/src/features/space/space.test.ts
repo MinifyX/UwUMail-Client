@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "@/backend/backend";
 import { DemoSpace, readBucket } from "@/backend/demo-space";
-import type { SpaceTask } from "@/backend/types";
+import type { SpaceNote, SpaceResult, SpaceTask } from "@/backend/types";
 import {
+  resultLabels,
   bucketToSend,
   capture,
   flushCaptures,
@@ -76,7 +77,7 @@ describe("Space helpers", () => {
 
   it("keeps a capture on the device while the server can't be reached, and sends it later", async () => {
     spaceCall.mockRejectedValueOnce(new BackendError("connection_failed", "offline"));
-    expect(await capture("acc", "Milch kaufen")).toBe(false);
+    expect(await capture("acc", "Milch kaufen")).toBe(null);
     expect(pendingCaptures().map((p) => p.text)).toEqual(["Milch kaufen"]);
 
     const server = new DemoSpace("acc");
@@ -154,5 +155,40 @@ describe("Space helpers", () => {
     expect(withKnownSpace([{ accountId: "a" }, { accountId: "b", offline: true }])).toEqual([{ accountId: "a" }]);
     expect(withKnownSpace([{ accountId: "a", offline: true }])).toEqual([{ accountId: "a", offline: true }]);
     expect(knownSpaceAccounts()).toEqual(["a"]);
+  });
+
+  it("names what the AI made, and the demo makes a reminder from a time", () => {
+    const t = (key: string, options?: Record<string, unknown>) => `${key}${options?.title ? `:${options.title}` : ""}`;
+    expect(
+      resultLabels(
+        [
+          { type: "SpaceTask", id: "st1" },
+          { type: "SpaceTask", id: "gone" },
+          { type: "CalendarEvent", id: "v1" },
+          { type: "EventSuggestion", title: "Kino", start: "2026-12-23T20:00:00" },
+          { type: "Journal", id: "sj1" },
+          { type: "Later", id: "x1" } as unknown as SpaceResult,
+        ],
+        [{ id: "st1", title: "Tee" }],
+        t,
+      ),
+    ).toEqual([
+      "space.result.task:Tee",
+      "space.result.taskUntitled",
+      "space.result.event",
+      "space.result.suggestion:Kino",
+      "space.result.journal",
+      null,
+    ]);
+    const server = new DemoSpace("acc");
+    server.call([["SpaceNote/set", { update: { sn1: { text: "Mama anrufen um 9" } } }]]);
+    server.sort("sn1");
+    const note = (server.call([["SpaceNote/get", { ids: ["sn1"] }]])[0]![1] as { list: SpaceNote[] }).list[0]!;
+    expect(note.state).toBe("processed");
+    const made = note.results![0] as { id: string };
+    const task = (server.call([["SpaceTask/get", { ids: [made.id] }]])[0]![1] as { list: SpaceTask[] }).list[0]!;
+    expect(task.alert).toMatch(/T09:00:00$/);
+    expect(server.call([["SpaceNote/undo", { id: "sn1" }]])[0]![0]).toBe("SpaceNote/undo");
+    expect(server.call([["SpaceTask/get", { ids: [made.id] }]])[0]![1]).toMatchObject({ notFound: [made.id] });
   });
 });

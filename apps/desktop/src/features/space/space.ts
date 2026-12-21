@@ -1,11 +1,22 @@
 import { backend, BackendError } from "@/backend/backend";
-import type { JournalEntry, NewsInvocation, SpaceBucket, SpaceTask } from "@/backend/types";
+import type { JournalEntry, NewsInvocation, SpaceBucket, SpaceResult, SpaceTask } from "@/backend/types";
 import { addDays, todayKey, type DateKey } from "@/lib/calendarDates";
 
 /** What the Space view shows: the inbox, a task bucket, the planner, the journal or the notes. */
-export type SpaceArea = "inbox" | "today" | "soon" | "planned" | "someday" | "planner" | "journal" | "notes";
+export type SpaceArea =
+  "inbox" | "today" | "soon" | "planned" | "someday" | "planner" | "journal" | "notes" | "processed";
 export const TASK_BUCKETS: SpaceBucket[] = ["today", "soon", "planned", "someday"];
-export const AREAS: SpaceArea[] = ["inbox", "today", "soon", "planned", "someday", "planner", "journal", "notes"];
+export const AREAS: SpaceArea[] = [
+  "inbox",
+  "today",
+  "soon",
+  "planned",
+  "someday",
+  "planner",
+  "journal",
+  "notes",
+  "processed",
+];
 
 /** The server's limits (`urn:uwumail:jmap:space`); it checks them too. */
 export const MAX_TEXT = 100_000;
@@ -173,16 +184,15 @@ function savePending(list: PendingCapture[]) {
 
 /**
  * Stores the text as a note in the Space inbox. When the server can't be reached it waits on this
- * device and goes out with the next `flushCaptures`; returns whether it reached the server.
+ * device and goes out with the next `flushCaptures`; returns the note's id when it reached the server.
  */
-export async function capture(accountId: string, text: string): Promise<boolean> {
+export async function capture(accountId: string, text: string): Promise<string | null> {
   try {
-    await spaceOne(accountId, "Space/capture", { text });
-    return true;
+    return String((await spaceOne(accountId, "Space/capture", { text })).id ?? "") || null;
   } catch (error) {
     if (!unreachable(error)) throw error;
     savePending([...pendingCaptures(), { accountId, text, at: new Date().toISOString() }]);
-    return false;
+    return null;
   }
 }
 
@@ -316,3 +326,34 @@ export const spaceErrorType = (error: unknown) =>
 
 /** Today plus `days`, for "move to tomorrow" and the like. */
 export const dayFromToday = (days: number) => addDays(todayKey(), days);
+
+// ------------------------------------------------------------------ what the AI made
+
+/**
+ * What the AI made of a note, one short line each ("Task “…”", "Event"); null for a kind this app
+ * doesn't know yet. Tasks are named by their title where `tasks` has them.
+ */
+export function resultLabels(
+  results: SpaceResult[],
+  tasks: Pick<SpaceTask, "id" | "title">[],
+  t: (key: string, options?: Record<string, unknown>) => string,
+): (string | null)[] {
+  return results.map((result) => {
+    switch (result.type) {
+      case "SpaceTask": {
+        const title = tasks.find((task) => task.id === result.id)?.title;
+        return title ? t("space.result.task", { title }) : t("space.result.taskUntitled");
+      }
+      case "CalendarEvent":
+        return t("space.result.event");
+      case "EventSuggestion":
+        return t("space.result.suggestion", { title: result.title });
+      case "SpaceNote":
+        return t("space.result.note");
+      case "Journal":
+        return t("space.result.journal");
+      default:
+        return null;
+    }
+  });
+}

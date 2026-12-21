@@ -1351,7 +1351,11 @@ export class DemoBackend implements Backend {
   private spam = new DemoSpam();
 
   /** The demo's UwUMail server keeps Space for its own mailbox. */
-  private space = new DemoSpace(this.serverAccount);
+  private space = new DemoSpace(this.serverAccount, new Date(), {
+    on: () => this.userSettings.get(this.serverAccount)?.values["space.ai"] !== false,
+    changed: () => this.emit({ type: "space:changed" }),
+    delay: 1200,
+  });
 
   async spaceAccounts() {
     await wait(30);
@@ -1364,7 +1368,8 @@ export class DemoBackend implements Backend {
     if (calls.some(([name]) => !/^(SpaceNote|Journal|SpaceTask|Space)\/[a-zA-Z]+$/.test(name)))
       throw new BackendError("invalid_input", "Only Space methods.");
     const responses = this.space.call(calls);
-    if (calls.some(([name]) => name.endsWith("/set") || name === "Space/capture")) this.emit({ type: "space:changed" });
+    if (calls.some(([name]) => name.endsWith("/set") || /^(Space\/capture|SpaceNote\/(process|undo))$/.test(name)))
+      this.emit({ type: "space:changed" });
     return responses;
   }
 

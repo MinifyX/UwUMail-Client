@@ -240,6 +240,9 @@ pub fn types(extras: Extras) -> Value {
         if extras.news {
             named.push("NewsNotification");
         }
+        if extras.space {
+            named.push(crate::jmap_space::REMINDER_TYPE);
+        }
         return json!(named);
     }
     if !extras.codes {
@@ -254,6 +257,7 @@ pub fn types(extras: Extras) -> Value {
     }
     if extras.space {
         named.extend_from_slice(&crate::jmap_space::TYPES);
+        named.push(crate::jmap_space::REMINDER_TYPE);
     }
     json!(named)
 }
@@ -311,6 +315,9 @@ pub enum Message {
     /// New news items (UwUMail-Server docs/news.md), for a notification; its `account_id` is the
     /// server's.
     NewsNotification(crate::jmap_news::NewsNotice),
+    /// A Space task's reminder rang (UwUMail-Server docs/jmap-space.md); its `account_id` is the
+    /// server's.
+    SpaceReminder(crate::jmap_space::SpaceReminder),
 }
 
 /// Reads a decrypted push message.
@@ -355,6 +362,9 @@ pub fn parse_message(body: &[u8]) -> Result<Message> {
         Some("NewsNotification") => {
             crate::jmap_news::parse_notification(&document).map(Message::NewsNotification).ok_or_else(unreadable)
         }
+        Some(crate::jmap_space::REMINDER_TYPE) => {
+            crate::jmap_space::parse_reminder(&document).map(Message::SpaceReminder).ok_or_else(unreadable)
+        }
         _ => Err(unreadable()),
     }
 }
@@ -373,7 +383,7 @@ pub fn state_change_for(
             types.extend(states.iter().map(|(kind, state)| (kind.clone(), state.clone())));
         }
     }
-    named.then_some(StateChange { types: Some(types) })
+    named.then_some(StateChange { types: Some(types), reminders: Vec::new() })
 }
 
 /// The ids of the subscriptions made under `device_client_id` by this login.
@@ -640,12 +650,19 @@ mod tests {
         assert!(!types(Extras { codes: true, ..Extras::default() }).as_array().unwrap().contains(&json!("NewsItem")));
         let space = types(Extras { codes: true, space: true, ..Extras::default() });
         assert!(space.as_array().unwrap().contains(&json!("SpaceTask")));
-        assert!(
-            !types(Extras { alerts_only: true, space: true, ..Extras::default() })
-                .as_array()
-                .unwrap()
-                .contains(&json!("SpaceNote"))
-        );
+        assert!(space.as_array().unwrap().contains(&json!("SpaceReminder")));
+        let rings = types(Extras { alerts_only: true, space: true, ..Extras::default() });
+        assert!(!rings.as_array().unwrap().contains(&json!("SpaceNote")));
+        assert!(rings.as_array().unwrap().contains(&json!("SpaceReminder")), "reminders ring");
+    }
+
+    #[test]
+    fn reads_a_space_reminder() {
+        let body = br#"{ "@type": "SpaceReminder", "accountId": "a1", "spaceTaskId": "st4", "uid": "x@uwumail",
+            "alertId": "due", "title": "Zahnarzt anrufen" }"#;
+        let Message::SpaceReminder(reminder) = parse_message(body).unwrap() else { panic!("expected a reminder") };
+        assert_eq!((reminder.account_id.as_str(), reminder.task_id.as_str()), ("a1", "st4"));
+        assert!(parse_message(br#"{ "@type": "SpaceReminder", "accountId": "a1" }"#).is_err());
     }
 
     #[test]

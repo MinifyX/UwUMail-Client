@@ -1082,7 +1082,7 @@ export type BackendEvent =
   /** News sources, collections or items changed on the server. */
   | { type: "news:changed" }
   /** Space notes, journal entries or tasks changed, here or on the server. */
-  | { type: "space:changed" }
+  | { type: "space:changed"; reminders?: SpaceReminder[] }
   /** The quick capture shortcut or the tray entry asks for the capture field. */
   | { type: "space:capture" }
   /** Receipts changed: a payment mail arrived, or they were edited here or elsewhere. */
@@ -2425,13 +2425,33 @@ export type SpaceBucket = "inbox" | "today" | "soon" | "planned" | "someday";
 /** A note of Space: captured ones wait in the inbox (`state: "inbox"`). */
 export interface SpaceNote {
   id: string;
-  state: "inbox" | "note";
+  /** `processed` is the server's: the AI made something of it (`results`). */
+  state: "inbox" | "note" | "processed";
   text: string;
   tags: string[];
   pinned: boolean;
   sourceNoteId: string | null;
+  /** What the AI made of the note (UwUMail-Server docs/jmap-space.md, AI sorting). */
+  results?: SpaceResult[];
+  /** Why the last sort made nothing: `nothingFound`, `overQuota`, `unavailable` or `failed`. */
+  sortError?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** One thing the AI made of a note; an event with other people is only a suggestion. */
+export type SpaceResult =
+  | { type: "SpaceTask"; id: string; person?: string | null }
+  | { type: "CalendarEvent"; id: string }
+  | { type: "EventSuggestion"; title: string; notes?: string; start: string; end?: string | null; people?: string[] }
+  | { type: "SpaceNote"; id: string }
+  | { type: "Journal"; id: string; created?: boolean };
+
+/** A Space task's reminder rang on the server (`SpaceReminder`); `title` only where the push may carry it. */
+export interface SpaceReminder {
+  accountId: string;
+  taskId: string;
+  title?: string;
 }
 
 /** One journal entry per day (`date` is `YYYY-MM-DD`). */
@@ -2451,6 +2471,10 @@ export interface SpaceTask {
   notes: string;
   due: string | null;
   bucket: SpaceBucket;
+  /** Local `YYYY-MM-DDTHH:MM:SS` of the earliest reminder, or null. */
+  alert?: string | null;
+  /** The note the AI made it from. */
+  sourceNoteId?: string | null;
   done: boolean;
   order: number | null;
   parentId: string | null;

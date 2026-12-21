@@ -41,6 +41,15 @@ pub fn news_extras(notice: &uwumail_core::jmap_news::NewsNotice) -> Vec<(&'stati
     extras
 }
 
+/// `extra` keys of a Space reminder; the notification service extension sets the same ones.
+const SPACE_ACCOUNT_ID: &str = "spaceAccountId";
+const SPACE_TASK_ID: &str = "spaceTaskId";
+
+/// The `extra` of a Space reminder: the task its tap opens.
+pub fn space_extras(reminder: &uwumail_core::jmap_space::SpaceReminder) -> Vec<(&'static str, String)> {
+    vec![(SPACE_ACCOUNT_ID, reminder.account_id.clone()), (SPACE_TASK_ID, reminder.task_id.clone())]
+}
+
 static PENDING: Mutex<Option<serde_json::Value>> = Mutex::new(None);
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
@@ -76,6 +85,10 @@ define_class!(
                         }
                     }
                     deliver(action);
+                } else if let (Some(account_id), Some(task_id)) =
+                    (extra(&info, SPACE_ACCOUNT_ID), extra(&info, SPACE_TASK_ID))
+                {
+                    deliver(serde_json::json!({ "kind": "space", "accountId": account_id, "taskId": task_id }));
                 }
             }
             completion.call(());

@@ -26,6 +26,7 @@ class MainActivity : TauriActivity() {
         const val ACTION_OPEN_MESSAGE = "app.uwumail.OPEN_MESSAGE"
         const val ACTION_OPEN_APPROVAL = "app.uwumail.OPEN_APPROVAL"
         const val ACTION_OPEN_NEWS = "app.uwumail.OPEN_NEWS"
+        const val ACTION_OPEN_SPACE_TASK = "app.uwumail.OPEN_SPACE_TASK"
         const val ACTION_PRM_CAPTURE = "app.uwumail.PRM_CAPTURE"
         const val EXTRA_CONTACT_ID = "contactId"
         private const val REQUEST_CALL_LOG = 2
@@ -34,6 +35,7 @@ class MainActivity : TauriActivity() {
         const val EXTRA_COLLECTION_ID = "collectionId"
         const val EXTRA_ACCOUNT_ID = "accountId"
         const val EXTRA_APPROVAL_ID = "approvalId"
+        const val EXTRA_TASK_ID = "taskId"
         const val EXTRA_THREAD_ID = "threadId"
         const val EXTRA_MESSAGE_ID = "messageId"
         const val EXTRA_TOKEN = "token"

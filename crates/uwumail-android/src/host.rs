@@ -168,6 +168,23 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
                         }
                     }
                 }
+                // A Space task's reminder: Kotlin shows it unless UwUMail is on screen (where the
+                // page shows it); a tap opens the task.
+                Ok(EngineEvent::SpaceChanged { reminders }) => {
+                    let prefs = notify_prefs();
+                    for reminder in &reminders {
+                        let (title, body) = notify::reminder_notification(&prefs, reminder);
+                        let args = json!({
+                            "accountId": reminder.account_id,
+                            "taskId": reminder.task_id,
+                            "title": title,
+                            "body": body,
+                        });
+                        if let Err(error) = bridge::call("notifySpaceReminder", &args) {
+                            tracing::warn!("Couldn't show the reminder: {error}");
+                        }
+                    }
+                }
                 // An AI assistant waits for a yes: Kotlin shows it with "Look" and "Reject" unless
                 // UwUMail is on screen (where the banner shows it).
                 Ok(EngineEvent::ApprovalsChanged { notices, .. }) => {

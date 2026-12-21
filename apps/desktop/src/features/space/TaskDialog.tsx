@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from "react";
 import type { SpaceBucket, SpaceTask } from "@/backend/types";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
+import { deviceTimeZone, localWall } from "@/lib/calendarDates";
 import { bucketToSend, MAX_TEXT, MAX_TITLE } from "./space";
 import { useSpaceActions } from "./useSpace";
 
@@ -24,6 +25,8 @@ export function TaskDialog({ accountId, task, onClose }: { accountId: string; ta
   const initialTime = task.due && task.due.length > 10 ? task.due.slice(11, 16) : "";
   const [time, setTime] = useState(initialTime);
   const [bucket, setBucket] = useState<SpaceBucket>(task.bucket);
+  const initialAlert = task.alert?.slice(0, 16) ?? "";
+  const [alert, setAlert] = useState(initialAlert);
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: FormEvent) => {
@@ -43,6 +46,7 @@ export function TaskDialog({ accountId, task, onClose }: { accountId: string; ta
     if (notes !== task.notes) patch.notes = notes;
     if (due !== task.due) patch.due = due;
     if (sendBucket) patch.bucket = sendBucket;
+    if (alert !== initialAlert) patch.alert = alert ? `${alert}:00` : null;
     setBusy(true);
     const saved = Object.keys(patch).length === 0 || (await actions.updateTask(task.id, patch));
     setBusy(false);
@@ -91,6 +95,19 @@ export function TaskDialog({ accountId, task, onClose }: { accountId: string; ta
             )}
           </Field>
         </div>
+        <Field label={t("space.task.alert")} hint={t("space.task.alertHint", { zone: deviceTimeZone() })}>
+          {(id, describedBy) => (
+            <TextInput
+              id={id}
+              aria-describedby={describedBy}
+              type="datetime-local"
+              // A new time can't be in the past; an unchanged one (that may have rung) still saves.
+              min={alert !== initialAlert ? localWall().slice(0, 16) : undefined}
+              value={alert}
+              onChange={(e) => setAlert(e.target.value)}
+            />
+          )}
+        </Field>
         <Segmented
           label={t("space.task.bucket")}
           value={bucket === "planned" ? "inbox" : bucket}
