@@ -1,7 +1,8 @@
 import { Button, EmptyState, Icon, IconButton, ICONS, Menu, Select, TextInput } from "@uwusuite/design";
 import clsx from "clsx";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import type { SpaceBucket, SpaceNote, SpaceResult, SpaceTask } from "@/backend/types";
+import { backend } from "@/backend/backend";
+import type { SpaceBucket, SpaceLink, SpaceNote, SpaceResult, SpaceTask } from "@/backend/types";
 import { ArmedButton } from "@/components/ui/ArmedButton";
 import { Dialog } from "@/components/ui/Dialog";
 import { NyuScene } from "@/components/nyu/scenes";
@@ -12,12 +13,14 @@ import { useIsPhone } from "@/lib/device";
 import { useAccounts } from "@/lib/queries";
 import { useUi } from "@/state/ui";
 import { useCalendarUi, type EditorRequest } from "../calendar/state";
+import { useContacts } from "../contacts/useContactsData";
 import { PickerButton, PickerSheet } from "../mobile/PickerSheet";
 import { CaptureForm } from "./CaptureDialog";
 import { JournalPane, PlannerPane } from "./SpacePlanner";
 import { NotesPane } from "./SpaceNotes";
+import { ReviewDialog } from "./SpaceReview";
 import { TaskDialog } from "./TaskDialog";
-import { AREAS, dayFromToday, dueDay, MAX_TITLE, resultLabels, tasksOf, type SpaceArea } from "./space";
+import { AREAS, dayFromToday, dueDay, MAX_TITLE, resultLabels, tasksOf, withLink, type SpaceArea } from "./space";
 import {
   sortErrorText,
   useJournal,
@@ -66,6 +69,7 @@ function DesktopSpace() {
   return (
     <div className="flex min-h-0 flex-1 gap-3 py-2 pr-3 pb-3">
       <OpenTask accountId={accountId} />
+      <ReviewDialog accountId={accountId} />
       <SpaceSidebar
         accountId={accountId}
         className="w-[220px] shrink-0 rounded-[22px] border border-hairline bg-surface"
@@ -84,6 +88,7 @@ function PhoneSpace() {
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-surface">
       <OpenTask accountId={accountId} />
+      <ReviewDialog accountId={accountId} />
       <AreaPane
         accountId={accountId}
         leading={<PickerButton label={t("nav.section.space")} onClick={() => setPicking(true)} />}
@@ -341,7 +346,15 @@ function TaskPane({
   };
   return (
     <>
-      <PaneHeader title={title} leading={leading} />
+      <PaneHeader title={title} leading={leading}>
+        {bucket === "today" && (
+          <IconButton
+            icon={ICONS.review}
+            label={t("space.review.open")}
+            onClick={() => useSpaceUi.getState().setReview({})}
+          />
+        )}
+      </PaneHeader>
       <form className="flex gap-2 border-b border-hairline p-4" onSubmit={(e) => void add(e)}>
         <TextInput
           aria-label={t("space.task.new")}
@@ -550,8 +563,13 @@ function ResultList({ accountId, note, tasks }: { accountId: string; note: Space
               ? () =>
                   useCalendarUi.getState().openEditor({ occurrence: null, draft: suggestionDraft(result, accountId) })
               : null;
+        const linkTask = result.type === "SpaceTask" ? tasks.find((task) => task.id === result.id) : undefined;
+        const suggested = linkTask && result.type === "SpaceTask" ? (result.suggestedLinks ?? []) : [];
         return (
-          <li key={index}>
+          <li key={index} className="contents">
+            {suggested.map((link) => (
+              <SuggestedLink key={`${link.type}:${link.id}`} accountId={accountId} task={linkTask!} link={link} />
+            ))}
             {open ? (
               <button
                 type="button"
@@ -569,6 +587,26 @@ function ResultList({ accountId, note, tasks }: { accountId: string; note: Space
         );
       })}
     </ul>
+  );
+}
+
+/** A contact the AI found for a task's person: a click links them, as long as it isn't linked yet. */
+function SuggestedLink({ accountId, task, link }: { accountId: string; task: SpaceTask; link: SpaceLink }) {
+  const { t } = useT();
+  const actions = useSpaceActions(accountId);
+  const { data: contacts = [] } = useContacts();
+  const contact = contacts.find((c) => c.id === backend().prmContactPrefix(accountId) + link.id);
+  if (link.type !== "contact" || task.links?.some((l) => l.type === link.type && l.id === link.id)) return null;
+  const name = contact?.displayName ?? t("space.links.type.contact");
+  return (
+    <button
+      type="button"
+      className="inline-flex min-h-7 items-center gap-1 rounded-full border border-dashed border-accent px-2.5 py-1 text-[12px] font-semibold text-accent-ink hover:bg-accent-tint"
+      onClick={() => void actions.setLinks("SpaceTask", task.id, withLink(task.links, link))}
+    >
+      <Icon icon={ICONS.link} size="sm" />
+      {t("space.links.suggested", { name, title: task.title })}
+    </button>
   );
 }
 

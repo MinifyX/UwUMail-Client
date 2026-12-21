@@ -29,13 +29,25 @@ const fake = {
   // Writes refresh Space like the engine's `space:changed` does in the app.
   spaceCall: vi.fn(async (_accountId: string, calls: NewsInvocation[]) => {
     const answers = server.call(calls);
-    if (calls.some(([name]) => name.endsWith("/set") || /^(Space\/capture|SpaceNote\/(process|undo))$/.test(name)))
+    if (
+      calls.some(
+        ([name]) =>
+          name.endsWith("/set") || /^(Space\/capture|SpaceNote\/(process|undo)|SpaceTask\/moveToTomorrow)$/.test(name),
+      )
+    )
       void client.invalidateQueries({ queryKey: queryKeys.space });
     return answers;
   }),
   calendarEvents: vi.fn(async () => []),
   loadUserSettings: vi.fn(async () => ({ state: "1", values: { "space.ai": false } })),
   subscribe: vi.fn(() => () => {}),
+  prmContactPrefix: () => "",
+  contactsAvailable: vi.fn(async () => true),
+  contacts: vi.fn(async () => [
+    { id: "contact-leni", accountId: "acc", displayName: "Leni", emails: [] },
+    { id: "contact-noah", accountId: "acc", displayName: "Noah", emails: [] },
+  ]),
+  uwudocsLibraries: vi.fn(async () => []),
 };
 
 vi.mock("@/backend/backend", async (original) => ({
@@ -60,7 +72,15 @@ describe("Space view", () => {
   });
   beforeEach(() => {
     server = new DemoSpace("acc");
-    useSpaceUi.setState({ accountId: null, area: "inbox", noteId: null, taskId: null, journalDate: null, sorting: {} });
+    useSpaceUi.setState({
+      accountId: null,
+      area: "inbox",
+      noteId: null,
+      taskId: null,
+      journalDate: null,
+      sorting: {},
+      review: null,
+    });
   });
   afterEach(cleanup);
 
@@ -194,5 +214,40 @@ describe("Space view", () => {
     wrap();
     await screen.findByText("Geschenke einpacken");
     expect(await screen.findByText("Snow all day")).toBeTruthy();
+  });
+
+  it("keeps a mood, shows the prompt and links a contact in the journal", async () => {
+    useSpaceUi.setState({ area: "journal" });
+    wrap();
+    await screen
+      .findByText("What made you laugh today?", { exact: false })
+      .catch(() => screen.findByRole("textbox", { name: "Journal entry" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Good" }));
+    await waitFor(() => {
+      const entry = (server.call([["Journal/query", {}]])[0]![1] as { ids: string[] }).ids[0]!;
+      const got = server.call([["Journal/get", { ids: [entry] }]])[0]![1] as { list: { date: string; mood: number }[] };
+      expect(got.list[0]).toMatchObject({ date: todayKey(), mood: 4 });
+    });
+    expect(screen.getByRole("button", { name: "Good" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/Prompt of the day/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "noa" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Noah/ }));
+    await screen.findByRole("button", { name: "Remove link to Noah" });
+  });
+
+  it("reviews the day and moves what is left to tomorrow", async () => {
+    useSpaceUi.setState({ area: "today", review: {} });
+    wrap();
+    const dialog = await screen.findByRole("dialog", { name: "What did you get done today?" });
+    await within(dialog).findByText("Abwasch");
+    await within(dialog).findByText("Geschenke einpacken");
+    fireEvent.click(within(dialog).getByRole("button", { name: /to tomorrow/ }));
+    await waitFor(() => expect(useSpaceUi.getState().review).toBeNull());
+    const open = server.call([["SpaceTask/query", { filter: { bucket: "today", done: false } }]])[0]![1] as {
+      ids: string[];
+    };
+    expect(open.ids).toEqual([]);
   });
 });

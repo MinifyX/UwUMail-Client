@@ -5,6 +5,7 @@ import type { ContactRecord } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { useUi } from "@/state/ui";
+import { ContactInSpace } from "../space/SpaceLinks";
 import { ContactAvatar } from "./ContactAvatar";
 import { describeDay, reminderLabel } from "./DateFields";
 import { addressLines, formatBirthday } from "./format";
@@ -259,6 +260,7 @@ export function ContactDetail({
         </div>
 
         <ContactInfo contact={contact} className="mx-auto max-w-[560px]" />
+        <ContactInSpace contact={contact} className="mx-auto mt-4 max-w-[560px]" />
         {contact.isGroup && <p className="mt-4 text-center text-[13px] text-muted">{t("contacts.groupReadOnly")}</p>}
         {!writable && <p className="mt-4 text-center text-[13px] text-muted">{t("contacts.bookReadOnly")}</p>}
       </div>

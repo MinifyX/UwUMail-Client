@@ -18,6 +18,7 @@ import { requestOpenLink } from "@/state/links";
 import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
 import { AttachmentTiles } from "../attachments/AttachmentTiles";
+import { MailInSpace } from "../space/SpaceLinks";
 import { MessageLabels } from "../assist/LabelChips";
 import { MailInvitationCard } from "../calendar/Invitation";
 import { MessageAssistCards, useMessageAssistItems } from "../assist/ReaderAssist";
@@ -425,6 +426,7 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
           accountId={message.accountId}
           messageId={message.id}
         />
+        {!message.flags.draft && <MailInSpace message={message} className="mt-3" />}
       </article>
     </AssistForAccount>
   );

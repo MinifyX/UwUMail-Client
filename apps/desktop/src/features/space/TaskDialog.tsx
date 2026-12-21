@@ -4,6 +4,7 @@ import type { SpaceBucket, SpaceTask } from "@/backend/types";
 import { Dialog } from "@/components/ui/Dialog";
 import { useT } from "@/i18n";
 import { deviceTimeZone, localWall } from "@/lib/calendarDates";
+import { SpaceLinks } from "./SpaceLinks";
 import { bucketToSend, MAX_TEXT, MAX_TITLE } from "./space";
 import { useSpaceActions } from "./useSpace";
 
@@ -113,6 +114,11 @@ export function TaskDialog({ accountId, task, onClose }: { accountId: string; ta
           value={bucket === "planned" ? "inbox" : bucket}
           onChange={setBucket}
           options={CHOICES.map((value) => ({ value, label: t(`space.bucket.${value}`) }))}
+        />
+        <SpaceLinks
+          accountId={accountId}
+          links={task.links}
+          onChange={(links) => void actions.setLinks("SpaceTask", task.id, links)}
         />
       </form>
     </Dialog>

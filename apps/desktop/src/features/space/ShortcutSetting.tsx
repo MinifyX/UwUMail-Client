@@ -1,14 +1,14 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Field, TextInput, Toggle } from "@uwusuite/design";
+import { Field, PresetBar, Select, TextInput, Toggle } from "@uwusuite/design";
 import { useState } from "react";
 import { backend } from "@/backend/backend";
 import { useT } from "@/i18n";
 import { desktopPlatform } from "@/lib/platform";
 import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
-import { queryKeys, useAccounts } from "@/lib/queries";
+import { useAccounts } from "@/lib/queries";
 import { accountLabel } from "@/lib/accountLabel";
-import { useSpaceAccounts, useSpaceAi, useSpaceAvailable } from "./useSpace";
+import { REVIEW_TIME, spacePreset, spacePresetWrites, spaceSetting, type SpaceSettingKey } from "./space";
+import { useSaveSpaceSettings, useSpaceAccounts, useSpaceAvailable, useSpaceSettings } from "./useSpace";
 
 /** Desktop, with Space: the global shortcut for quick capture, in Tauri's form (`CommandOrControl+Alt+N`); none by default. */
 export function ShortcutSetting() {
@@ -42,8 +42,8 @@ export function ShortcutSetting() {
 }
 
 /**
- * With Space: whether the AI sorts quick notes by itself (`space.ai`, on unless switched off; the
- * server keeps it), one switch per mailbox with Space, named when there are several.
+ * With Space: its preset and every switch (`space.*`, kept by the server, UwUMail-Server
+ * docs/jmap-settings.md), one block per mailbox with Space, named when there are several.
  */
 export function SpaceAiSetting() {
   const { data: spaceAccounts = [] } = useSpaceAccounts();
@@ -52,31 +52,80 @@ export function SpaceAiSetting() {
   return spaceAccounts.map(({ accountId }) => {
     const account = accounts.find((a) => a.id === accountId);
     const name = spaceAccounts.length > 1 ? (account ? accountLabel(account) : accountId) : null;
-    return <SpaceAiToggle key={accountId} accountId={accountId} name={name} />;
+    return <SpaceSettings key={accountId} accountId={accountId} name={name} />;
   });
 }
 
-function SpaceAiToggle({ accountId, name }: { accountId: string; name: string | null }) {
+function SpaceSettings({ accountId, name }: { accountId: string; name: string | null }) {
   const { t } = useT();
-  const { data: on } = useSpaceAi(accountId);
-  const client = useQueryClient();
-  if (on === undefined) return null;
+  const { data: values } = useSpaceSettings(accountId);
+  const save = useSaveSpaceSettings(accountId);
+  const [time, setTime] = useState<string | null>(null);
+  if (!values) return null;
+  const toggle = (key: SpaceSettingKey, label: string, description: string) => (
+    <Toggle
+      checked={spaceSetting(values, key) === true}
+      onChange={(checked) => void save({ [key]: checked })}
+      label={label}
+      description={description}
+    />
+  );
+  const reviewTime = typeof values[REVIEW_TIME] === "string" ? (values[REVIEW_TIME] as string) : "20:00";
   return (
-    <div className="border-b border-hairline py-4">
-      <Toggle
-        checked={on}
-        onChange={(checked) =>
-          void backend()
-            .saveUserSettings(accountId, { "space.ai": checked })
-            .then((saved) => {
-              if (!saved.ok) throw new Error(saved.type);
-              return client.invalidateQueries({ queryKey: queryKeys.space });
-            })
-            .catch(() => toast(t("space.error.generic"), "error"))
-        }
-        label={name ? t("space.ai.labelFor", { account: name }) : t("space.ai.label")}
-        description={t("space.ai.desc")}
-      />
+    <div className="flex flex-col gap-4 border-b border-hairline py-4">
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-semibold">
+          {name ? t("space.settings.titleFor", { account: name }) : t("space.settings.title")}
+        </p>
+        <PresetBar
+          value={spacePreset(values)}
+          onChange={(preset) => void save(spacePresetWrites(preset))}
+          label={t("space.settings.preset")}
+          descriptions={{
+            off: t("space.settings.presetOff"),
+            balanced: t("space.settings.presetBalanced"),
+            on: t("space.settings.presetOn"),
+            custom: t("space.settings.presetCustom"),
+          }}
+        />
+      </div>
+      {toggle("space.ai", name ? t("space.ai.labelFor", { account: name }) : t("space.ai.label"), t("space.ai.desc"))}
+      {toggle("space.journal.mood", t("space.settings.mood"), t("space.settings.moodDesc"))}
+      {toggle("space.journal.photos", t("space.settings.photos"), t("space.settings.photosDesc"))}
+      <Field label={t("space.settings.prompts")} hint={t("space.settings.promptsDesc")}>
+        {(id, describedBy) => (
+          <Select
+            id={id}
+            aria-describedby={describedBy}
+            value={String(spaceSetting(values, "space.journal.prompts"))}
+            onChange={(event) => void save({ "space.journal.prompts": event.target.value })}
+          >
+            {(["off", "list", "ai"] as const).map((choice) => (
+              <option key={choice} value={choice}>
+                {t(`space.settings.prompt.${choice}`)}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      {toggle("space.journal.review", t("space.settings.review"), t("space.settings.reviewDesc"))}
+      {spaceSetting(values, "space.journal.review") === true && (
+        <Field label={t("space.settings.reviewTime")}>
+          {(id) => (
+            <TextInput
+              id={id}
+              type="time"
+              className="max-w-40"
+              value={time ?? reviewTime}
+              onChange={(event) => setTime(event.target.value)}
+              onBlur={() => {
+                if (time && /^\d{2}:\d{2}$/.test(time) && time !== reviewTime) void save({ [REVIEW_TIME]: time });
+                setTime(null);
+              }}
+            />
+          )}
+        </Field>
+      )}
     </div>
   );
 }

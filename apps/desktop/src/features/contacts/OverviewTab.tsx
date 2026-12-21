@@ -1,6 +1,7 @@
 import { Icon, IconButton, ICONS } from "@uwusuite/design";
 import type { ContactEntry, ContactRecord } from "@/backend/types";
 import { useT } from "@/i18n";
+import { ContactInSpace } from "../space/SpaceLinks";
 import { ContactInfo } from "./ContactDetail";
 import { EntryList, EntryRow, PrmSection } from "./PrmParts";
 import { formatDayKey } from "./prm";
@@ -37,6 +38,7 @@ export function OverviewTab({ contact }: { contact: ContactRecord }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <ContactInSpace contact={contact} />
       <PrmSection title={t("prm.section.relationships")} contact={contact} kind="relationship">
         <EntryList empty={t("prm.none")}>
           {ofKind(entries, "relationship").map((entry) => {

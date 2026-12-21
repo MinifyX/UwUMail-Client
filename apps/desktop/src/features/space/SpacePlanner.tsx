@@ -7,8 +7,10 @@ import { addDays, clockOf, todayKey, type DateKey } from "@/lib/calendarDates";
 import { useUi } from "@/state/ui";
 import { useOccurrences } from "../calendar/useCalendarData";
 import { PaneHeader, TaskList } from "./SpaceView";
-import { draftOf, dueDay, MAX_TEXT, setDraft, weekDays } from "./space";
-import { useJournal, useSpaceActions, useSpaceTasks, useSpaceUi } from "./useSpace";
+import { JournalPhotos, MoodPicker, PromptCard } from "./SpaceJournalExtras";
+import { SpaceLinks } from "./SpaceLinks";
+import { draftOf, dueDay, MAX_TEXT, setDraft, spaceSetting, weekDays } from "./space";
+import { useJournal, useSpaceActions, useSpacePrompt, useSpaceSettings, useSpaceTasks, useSpaceUi } from "./useSpace";
 
 const dayLabel = (day: DateKey, language: string, options: Intl.DateTimeFormatOptions) =>
   new Date(`${day}T12:00:00`).toLocaleDateString(language, options);
@@ -171,6 +173,13 @@ export function JournalPane({ accountId, title, leading }: { accountId: string; 
 function JournalEditor({ accountId, date, entry }: { accountId: string; date: DateKey; entry?: JournalEntry }) {
   const { t } = useT();
   const actions = useSpaceActions(accountId);
+  const { data: settings = {} } = useSpaceSettings(accountId);
+  const today = todayKey();
+  const prompts = spaceSetting(settings, "space.journal.prompts") !== "off";
+  // Today's prompt; an entry keeps the one it answers.
+  const { data: dayPrompt } = useSpacePrompt(accountId, date, prompts && !entry?.prompt && date === today);
+  const prompt = entry?.prompt ?? (prompts && date === today ? dayPrompt : null) ?? null;
+  const [mood, setMood] = useState(entry?.mood ?? null);
   const draftKey = `${accountId}:journal:${date}`;
   const [text, setText] = useState(() => draftOf(draftKey) ?? entry?.text ?? "");
   // What the server has; null after a failed write, so the next save tries again.
@@ -194,7 +203,9 @@ function JournalEditor({ accountId, date, entry }: { accountId: string; date: Da
     const now = latest.current;
     if (now === saved.current) return;
     saved.current = now;
-    void write({ text: now }).then((result) => {
+    // The first text of the day remembers the prompt it was written to.
+    const answered = prompt && !entry?.prompt && now.trim() ? { prompt } : {};
+    void write({ text: now, ...answered }).then((result) => {
       if (!result) {
         if (saved.current === now) saved.current = null;
         setDraft(draftKey, latest.current);
@@ -217,6 +228,16 @@ function JournalEditor({ accountId, date, entry }: { accountId: string; date: Da
   useEffect(() => () => saveOnLeave.current(), []);
   return (
     <>
+      {spaceSetting(settings, "space.journal.mood") !== false && (
+        <MoodPicker
+          mood={mood}
+          onChange={(value) => {
+            setMood(value);
+            void write({ mood: value });
+          }}
+        />
+      )}
+      {prompt && <PromptCard prompt={prompt} />}
       <TextArea
         aria-label={t("space.journal.text")}
         placeholder={t("space.journal.placeholder")}
@@ -238,6 +259,10 @@ function JournalEditor({ accountId, date, entry }: { accountId: string; date: Da
         label={t("space.journal.privateLabel")}
         description={t("space.journal.privateDesc")}
       />
+      {spaceSetting(settings, "space.journal.photos") !== false && (
+        <JournalPhotos accountId={accountId} photos={entry?.photos ?? []} onChange={(photos) => write({ photos })} />
+      )}
+      <SpaceLinks accountId={accountId} links={entry?.links} onChange={(links) => void write({ links })} />
     </>
   );
 }

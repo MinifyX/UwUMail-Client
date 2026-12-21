@@ -5,6 +5,7 @@ import type { SpaceNote } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { useIsPhone } from "@/lib/device";
+import { SpaceLinks } from "./SpaceLinks";
 import { PaneHeader } from "./SpaceView";
 import { draftOf, MAX_TEXT, setDraft, splitTags } from "./space";
 import { useSpaceActions, useSpaceNotes, useSpaceUi } from "./useSpace";
@@ -168,6 +169,13 @@ function NoteEditor({ accountId, note }: { accountId: string; note?: SpaceNote }
         }}
         onBlur={save}
       />
+      {note && (
+        <SpaceLinks
+          accountId={accountId}
+          links={note.links}
+          onChange={(links) => void actions.setLinks("SpaceNote", note.id, links)}
+        />
+      )}
       {note && (
         <div className="flex gap-2">
           <Button
