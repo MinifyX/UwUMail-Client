@@ -174,6 +174,8 @@ export interface PendingCapture {
   accountId: string;
   text: string;
   at: string;
+  /** Tells apart two same texts kept at once; missing in captures kept before it was added. */
+  id?: string;
 }
 
 export function pendingCaptures(): PendingCapture[] {
@@ -204,10 +206,23 @@ export async function capture(accountId: string, text: string): Promise<string |
     return String((await spaceOne(accountId, "Space/capture", { text })).id ?? "") || null;
   } catch (error) {
     if (!unreachable(error)) throw error;
-    savePending([...pendingCaptures(), { accountId, text, at: new Date().toISOString() }]);
+    keepCapture(accountId, text);
     return null;
   }
 }
+
+/**
+ * Keeps a capture on this device; it goes out with the next `flushCaptures`. Keeping the same `id`
+ * again changes nothing. Throws when the device's storage is full.
+ */
+export function keepCapture(accountId: string, text: string, id: string = crypto.randomUUID()) {
+  const pending = pendingCaptures();
+  if (pending.some((p) => p.id === id)) return;
+  savePending([...pending, { accountId, text, at: new Date().toISOString(), id }]);
+}
+
+const sameCapture = (a: PendingCapture, b: PendingCapture) =>
+  a.id || b.id ? a.id === b.id : a.at === b.at && a.text === b.text;
 
 let flushing: Promise<number> | null = null;
 
@@ -239,7 +254,7 @@ export function flushCaptures(): Promise<number> {
           }
           console.warn("Space dropped a waiting capture the server refused", error);
         }
-        savePending(pendingCaptures().filter((p) => p.at !== item.at || p.text !== item.text));
+        savePending(pendingCaptures().filter((p) => !sameCapture(p, item)));
       }
     } finally {
       flushing = null;

@@ -372,6 +372,29 @@ pub fn prm_native_take() -> Result<Vec<serde_json::Value>, Error> {
     Ok(Vec::new())
 }
 
+pub fn space_native_take() -> Result<Vec<crate::space_inbox::NativeCapture>, Error> {
+    Ok(Vec::new())
+}
+
+pub fn space_native_ack(_ids: &[String]) -> Result<(), Error> {
+    Ok(())
+}
+
+pub fn space_native_sync(_today: Option<serde_json::Value>) -> Result<(), Error> {
+    Ok(())
+}
+
+/// No speech recognition on computers that is sure to stay on the device, so no dictation.
+pub async fn dictation_available(_language: String) -> bool {
+    false
+}
+
+pub async fn dictate(_language: String) -> Result<Option<String>, Error> {
+    Err(Error::invalid("Dictation isn't available here."))
+}
+
+pub fn dictate_stop() {}
+
 pub async fn prm_call_log_allowed(_request: bool) -> Result<Option<bool>, Error> {
     Ok(None)
 }

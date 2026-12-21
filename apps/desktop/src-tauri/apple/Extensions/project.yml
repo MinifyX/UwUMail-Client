@@ -1,4 +1,4 @@
-# The iPhone app's widget and share extensions (plan prm-channels §7). The app's own Xcode
+# The iPhone app's widget and share extensions (plan prm-channels §7, Space phase 4). The app's own Xcode
 # project is generated on every build (`tauri ios init`), so these live in a small project of
 # their own: scripts/apple-extensions.sh builds it unsigned and puts the .appex files into the
 # app, like the notification extension (scripts/apple-notify-ext.sh); scripts/ios-sign.sh signs
@@ -39,6 +39,7 @@ targets:
     sources:
       - path: Share
         excludes: ["Info.plist"]
+      - path: ../Prm/SpaceStore.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.uwumail.share

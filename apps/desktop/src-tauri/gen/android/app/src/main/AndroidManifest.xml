@@ -17,6 +17,16 @@
     <!-- PRM: calls with known numbers count as contact. Asked for only when switched on in the
          contacts' settings; not in the Google Play build (src/play/AndroidManifest.xml). -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <!-- Space: dictating into the capture field, with the on-device recognizer only (Space.kt).
+         Asked for the first time the microphone button is tapped. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Finding the on-device speech recognizer (Android 11+ package visibility). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:name=".UwuApplication"
@@ -82,6 +92,46 @@
                 <data android:mimeType="application/zip" />
             </intent-filter>
         </activity-alias>
+
+        <!-- "In Space": shared text or links open the capture field (Space.kt); switched on while
+             a mailbox has Space. -->
+        <activity-alias
+            android:name=".ShareToSpace"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/share_space"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- The Quick Settings tile "Space": opens the capture field. -->
+        <service
+            android:name=".SpaceTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_space_capture"
+            android:label="@string/space_tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- The home screen widget: capture button and today's tasks. -->
+        <receiver
+            android:name=".SpaceWidget"
+            android:exported="false"
+            android:label="@string/space_widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_space_info" />
+        </receiver>
 
         <activity
             android:name=".RelaunchActivity"

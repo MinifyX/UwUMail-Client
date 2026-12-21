@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { backend } from "@/backend/backend";
-import { nativeMobile } from "@/backend/mobile";
+import { mobile, nativeMobile } from "@/backend/mobile";
 import type {
   JournalEntry,
   SpaceBucket,
@@ -13,6 +13,7 @@ import type {
   SpaceTask,
 } from "@/backend/types";
 import { i18n, translate } from "@/i18n";
+import { todayKey } from "@/lib/calendarDates";
 import { desktopPlatform } from "@/lib/platform";
 import { queryKeys } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
@@ -23,8 +24,10 @@ import {
   resultLabels,
   dayFromToday,
   checkSet,
+  tasksOf,
   createdId,
   flushCaptures,
+  keepCapture,
   pendingCaptures,
   queryAll,
   spaceCall,
@@ -583,6 +586,40 @@ function useSpaceReminders() {
   }, []);
 }
 
+let taking: Promise<void> | null = null;
+
+/**
+ * Keeps what the iPhone's share sheet or shortcut saved, and only then lets the phone forget it,
+ * so a page that goes away (or a full storage) in between loses nothing. One at a time, so a
+ * capture isn't taken twice.
+ */
+function takeFromPhone(accountId: string): Promise<void> {
+  taking ??= (async () => {
+    try {
+      const shared = await mobile.space.take();
+      const kept: string[] = [];
+      for (const item of shared) {
+        try {
+          keepCapture(accountId, item.text, `phone:${item.id}`);
+          kept.push(item.id);
+        } catch (error) {
+          console.warn("Space left a capture on the phone for later", error);
+          break;
+        }
+      }
+      if (kept.length > 0) {
+        await mobile.space.ack(kept);
+        toast(translate("space.capture.fromPhone", { count: kept.length }), "success");
+      }
+    } catch (error) {
+      console.warn("Space couldn't take the phone's captures", error);
+    } finally {
+      taking = null;
+    }
+  })();
+  return taking;
+}
+
 /**
  * Mount once: hands the quick capture shortcut to the shell while a mailbox has Space, sends
  * captures that waited on this device when Space is there and again every minute, follows what
@@ -601,20 +638,50 @@ export function useSpaceCaptureBridge() {
       // Not every desktop gives global shortcuts (Wayland): no toast on every start, the settings say it.
       .catch((error) => console.warn("No quick capture shortcut", error));
   }, [available]);
+  const accountId = useSpaceAccount();
   useEffect(() => {
     if (!available) return;
-    const flush = () => {
+    const flush = async () => {
+      // What the phone's share sheet, widget or shortcut saved joins the captures waiting here
+      // first, so it isn't lost when sending fails; it goes to the mailbox Space shows.
+      if (nativeMobile && accountId) await takeFromPhone(accountId);
       if (pendingCaptures().length === 0) return;
-      void flushCaptures().then((sent) => {
-        if (sent > 0) void client.invalidateQueries({ queryKey: queryKeys.space });
-      });
+      const sent = await flushCaptures();
+      if (sent > 0) void client.invalidateQueries({ queryKey: queryKeys.space });
     };
-    flush();
-    const timer = window.setInterval(flush, 60_000);
-    window.addEventListener("online", flush);
+    const run = () => void flush();
+    run();
+    const timer = window.setInterval(run, 60_000);
+    window.addEventListener("online", run);
+    // Phones: back from the share sheet, widget or shortcut.
+    document.addEventListener("visibilitychange", run);
+    const stop = mobile.onLaunchAction(run);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("online", flush);
+      window.removeEventListener("online", run);
+      document.removeEventListener("visibilitychange", run);
+      stop();
     };
-  }, [available, client]);
+  }, [available, accountId, client]);
+  useTodayWidget(nativeMobile ? accountId : null, available);
+}
+
+/**
+ * Phones: hands today's open tasks to the Space widget whenever they change. Cleared only once
+ * it's known there is no Space, not while loading or offline.
+ */
+function useTodayWidget(accountId: string | null, available: boolean | undefined) {
+  const { data: tasks } = useSpaceTasks(accountId);
+  useEffect(() => {
+    if (!nativeMobile || available === undefined) return;
+    if (!available) {
+      void mobile.space.sync(null).catch(() => undefined);
+      return;
+    }
+    if (!accountId || !tasks) return;
+    const today = tasksOf(tasks, "today")
+      .slice(0, 8)
+      .map((task) => task.title);
+    void mobile.space.sync({ date: todayKey(), tasks: today }).catch(() => undefined);
+  }, [accountId, available, tasks]);
 }

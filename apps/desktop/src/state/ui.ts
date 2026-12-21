@@ -139,8 +139,10 @@ interface UiState {
   showReports: boolean;
   /** The quick capture field into Space is open (shortcut, tray, or the Space view). */
   captureOpen: boolean;
+  /** Text the capture field opens with (shared to "In Space" on Android). */
+  captureText: string;
 
-  setCaptureOpen: (open: boolean) => void;
+  setCaptureOpen: (open: boolean, text?: string) => void;
   setSection: (section: AppSection) => void;
   /** Also switches back to the mail. */
   setView: (view: MailboxView) => void;
@@ -202,7 +204,8 @@ export const useUi = create<UiState>()((set, get) => ({
   paletteOpen: false,
   shortcutsOpen: false,
   captureOpen: false,
-  setCaptureOpen: (captureOpen) => set({ captureOpen }),
+  captureText: "",
+  setCaptureOpen: (captureOpen, captureText = "") => set({ captureOpen, captureText }),
   checkedThreadIds: [],
   hiddenThreadIds: [],
   selectionAnchor: null,

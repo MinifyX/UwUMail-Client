@@ -130,6 +130,16 @@ object UwuBridge {
                 }
             }
             "prmCallLog" -> Prm.callLog(app, args.getLong("since"))
+            "spaceSync" -> {
+                Space.sync(app, args.optJSONObject("today"))
+                null
+            }
+            "dictationAvailable" -> Dictation.available(app, args.getString("language")).toString()
+            "dictate" -> Dictation.listen(activity.get(), args.getString("language"))
+            "dictateStop" -> {
+                Dictation.stop()
+                null
+            }
             else -> throw IllegalArgumentException("Unknown call $method")
         }
     }

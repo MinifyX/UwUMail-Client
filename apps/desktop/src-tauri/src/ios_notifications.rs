@@ -141,7 +141,7 @@ pub fn take() -> Option<serde_json::Value> {
     PENDING.lock().unwrap_or_else(PoisonError::into_inner).take()
 }
 
-fn deliver(action: serde_json::Value) {
+pub(crate) fn deliver(action: serde_json::Value) {
     *PENDING.lock().unwrap_or_else(PoisonError::into_inner) = Some(action);
     if let Some(app) = APP.get() {
         let _ = app.emit("launch:action", ());

@@ -2,4 +2,5 @@
 <resources>
     <color name="uwu_canvas">#141016</color>
     <color name="splash_background">#241E28</color>
+    <color name="uwu_text">#F4EEF2</color>
 </resources>

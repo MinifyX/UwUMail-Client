@@ -1,4 +1,4 @@
-// The app's shortcuts, offered in the Shortcuts app and for the Action button without setup.
+// The app's shortcuts (PRM's and Space's "In Space erfassen"), offered in the Shortcuts app and for the Action button without setup.
 // App only: an extension must not declare them (apple/Prm/PrmIntents.swift has the intents).
 
 import AppIntents
@@ -16,6 +16,12 @@ struct PrmShortcuts: AppShortcutsProvider {
             phrases: ["Record contact in \(.applicationName)"],
             shortTitle: "Record contact",
             systemImageName: "checkmark.bubble"
+        )
+        AppShortcut(
+            intent: CaptureInSpaceIntent(),
+            phrases: ["Capture in Space with \(.applicationName)", "Capture in \(.applicationName)"],
+            shortTitle: "Capture in Space",
+            systemImageName: "square.and.pencil"
         )
     }
 }
