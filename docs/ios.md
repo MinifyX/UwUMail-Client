@@ -111,6 +111,26 @@ need Xcode's metadata step. Both need the app group like the notification extens
 Identifiers → `app.uwumail.widgets` and `app.uwumail.share` → App Groups → `group.app.uwumail`
 ([apple-push.md](apple-push.md)); without it TestFlight refuses the upload.
 
+## Space: widget, share sheet, shortcut, dictation
+
+Space phase 4 (UwUMail-Server `docs/plans/space.md`), in the same extensions and app group:
+
+- **Widget** "Space: erfassen" (`app.uwumail.space` in `app.uwumail.widgets`): Home Screen
+  (small/medium, with today's open tasks) and Lock Screen (circular, rectangular). A tap opens
+  `app.uwumail://space/capture`, which opens the empty capture field (`src/ios.rs`).
+- **Share sheet:** the extension (now named "UwUMail") asks "In Space" or "Chat importieren";
+  "In Space" takes shared text and links.
+- **Shortcut** "In Space erfassen" (`apple/PrmApp/SpaceCapture.swift`, text parameter), offered for
+  the Action button without setup.
+- **Dictation** in the capture field: `SFSpeechRecognizer` with `requiresOnDeviceRecognition`; the
+  button only shows where the language has an on-device model. Rust calls the Swift functions
+  `uwu_dictate*` (`src/ios_space.rs`).
+
+Captures never go to a server from the extensions: they append to `space/captures.jsonl` in the
+app group (`apple/Prm/SpaceStore.swift`); the page moves them into its offline queue the next
+time UwUMail is in front and sends them with `Space/capture`. The page writes `space/today.json`
+for the widget.
+
 ## Building it yourself
 
 You need a Mac with Xcode:
