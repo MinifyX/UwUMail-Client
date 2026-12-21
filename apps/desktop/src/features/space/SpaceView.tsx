@@ -19,8 +19,19 @@ import { CaptureForm } from "./CaptureDialog";
 import { JournalPane, PlannerPane } from "./SpacePlanner";
 import { NotesPane } from "./SpaceNotes";
 import { ReviewDialog } from "./SpaceReview";
+import { YearReviewPane } from "./SpaceYearReview";
 import { TaskDialog } from "./TaskDialog";
-import { AREAS, dayFromToday, dueDay, MAX_TITLE, resultLabels, tasksOf, withLink, type SpaceArea } from "./space";
+import {
+  AREAS,
+  dayFromToday,
+  daysOnly,
+  dueDay,
+  MAX_TITLE,
+  resultLabels,
+  tasksOf,
+  withLink,
+  type SpaceArea,
+} from "./space";
 import {
   sortErrorText,
   useJournal,
@@ -40,6 +51,7 @@ const AREA_ICONS: Record<SpaceArea, (typeof ICONS)[keyof typeof ICONS]> = {
   someday: ICONS.bookmark,
   planner: ICONS.overview,
   journal: ICONS.notebook,
+  review: ICONS.history,
   notes: ICONS.note,
   processed: ICONS.ai,
 };
@@ -194,6 +206,8 @@ function AreaPane({ accountId, leading }: { accountId: string | null; leading?: 
       return <PlannerPane accountId={accountId} title={title} leading={leading} />;
     case "journal":
       return <JournalPane accountId={accountId} title={title} leading={leading} />;
+    case "review":
+      return <YearReviewPane accountId={accountId} title={title} leading={leading} />;
     case "notes":
       return <NotesPane accountId={accountId} title={title} leading={leading} />;
     case "processed":
@@ -262,7 +276,7 @@ function InboxNote({ accountId, note }: { accountId: string; note: SpaceNote }) 
   const sorting = useSpaceUi((s) => !!s.sorting[note.id]);
   const today = todayKey();
   const into = (target: SpaceBucket | "note" | "journal") =>
-    void actions.sortNote(note, target, { date: today, entry: journal.find((e) => e.date === today) });
+    void actions.sortNote(note, target, { date: today, entry: daysOnly(journal).find((e) => e.date === today) });
   return (
     <li className="group flex items-start gap-3 border-b border-hairline px-4 py-3">
       <Icon icon={ICONS.note} size="sm" className="mt-0.5 shrink-0 text-muted" />

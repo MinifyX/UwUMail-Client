@@ -660,6 +660,8 @@ export function useBackendEvents() {
         reminderTitle: t("space.reminder.title"),
         reviewTitle: t("space.review.title"),
         reviewBody: t("space.review.notification", { done: "{done}", left: "{left}" }),
+        yearReviewTitle: t("space.yearReview.offer"),
+        yearReviewBody: t("space.yearReview.notification", { year: "{year}" }),
       })
       .catch(() => {});
   }, [notifyShowContent, t, mutedKey, quietHours, codeOnLockScreen, notifyShipments, notifyNews]);

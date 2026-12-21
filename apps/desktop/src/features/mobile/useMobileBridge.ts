@@ -9,7 +9,7 @@ import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
 import { openNativeCapture, openSharedImport } from "../contacts/prm2/usePrmNative";
 import { openNewsTarget } from "../news/useNews";
-import { openSpaceReview, openSpaceTask } from "../space/useSpace";
+import { openSpaceReview, openSpaceTask, openSpaceYearReview } from "../space/useSpace";
 import { revealWorkspaceOf } from "../workspaces/workspaces";
 
 const ASKED_FOR_NOTIFICATIONS = "uwumail.askedNotifications";
@@ -93,6 +93,11 @@ export function useMobileBridge() {
       if (action.kind === "spaceReview") {
         ui.setFolderDrawerOpen(false);
         openSpaceReview(action.accountId);
+        return;
+      }
+      if (action.kind === "spaceYearReview") {
+        ui.setFolderDrawerOpen(false);
+        openSpaceYearReview(action.accountId, action.year);
         return;
       }
       if (action.kind === "spaceCapture") {

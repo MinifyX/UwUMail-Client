@@ -4264,6 +4264,7 @@
       "someday": "Someday",
       "planner": "Planner",
       "journal": "Journal",
+      "review": "Year review",
       "notes": "Notes",
       "processed": "Sorted"
     },
@@ -4472,8 +4473,8 @@
       "title": "Space",
       "titleFor": "Space of {{account}}",
       "preset": "Preset for Space",
-      "presetOff": "Just the basics: no AI, no mood, no photos, no prompts.",
-      "presetBalanced": "AI sorts, mood, photos and prompts from the list. No evening review.",
+      "presetOff": "Just the basics: no AI, no mood, no photos, no prompts, no year review.",
+      "presetBalanced": "AI sorts, mood, photos and prompts from the list, the year review in December. No evening review.",
       "presetOn": "Everything on: prompts by the AI and the review every evening.",
       "presetCustom": "You set some switches yourself.",
       "mood": "Mood in the journal",
@@ -4489,7 +4490,51 @@
       },
       "review": "Evening review",
       "reviewDesc": "A notification in the evening: what you got done today, and the rest moves to tomorrow with one tap.",
-      "reviewTime": "Time of the review (in the mailbox's time zone)"
+      "reviewTime": "Time of the review (in the mailbox's time zone)",
+      "december": "Year review in December",
+      "decemberDesc": "Early in December a notification asks whether you'd like a look back on the year. The AI reads nothing until you start it."
+    },
+    "yearReview": {
+      "badge": "Review",
+      "title": "Review {{years}}",
+      "offer": "Your year in review?",
+      "notification": "Space can sum up your {{year}} for you, if you like.",
+      "new": "New review",
+      "earlier": "Earlier reviews",
+      "gone": "This review is gone.",
+      "startTitle": "How was your year?",
+      "startBody": "The AI reads what you got done, noted and wrote in your journal and writes you a calm look back: themes, people, good moments.",
+      "years": "Which years?",
+      "privacy": "The AI never reads private journal entries or what they link to. The review becomes an entry of its own in your journal.",
+      "start": {
+        "button": "Write my review",
+        "assistUnavailable": "A review needs an AI provider. Set one up in the AI settings.",
+        "nothingFound": "There's nothing to look back on in these years yet.",
+        "providerFailed": "A review is already being written. Try again in a moment."
+      },
+      "pending": "Your review is being written …",
+      "pendingHint": "This usually takes a minute. Keep using Space meanwhile; the review shows up here by itself.",
+      "pendingShort": "Being written …",
+      "failedShort": "Didn't work",
+      "error": {
+        "nothingFound": "The AI found nothing in these years to make a review of.",
+        "overQuota": "Your AI provider's daily limit is reached. Try again tomorrow.",
+        "unavailable": "Your AI provider couldn't be reached just now.",
+        "failed": "The review didn't get finished, sorry."
+      },
+      "retry": "Try again",
+      "counts": "Your year in numbers",
+      "done_one": "one task done",
+      "done_other": "{{count}} tasks done",
+      "notes_one": "one note",
+      "notes_other": "{{count}} notes",
+      "entries_one": "one journal entry",
+      "entries_other": "{{count}} journal entries",
+      "themes": "Themes",
+      "people": "People",
+      "openContact": "Open {{name}} in contacts",
+      "highlights": "Good moments",
+      "comparison": "Compared"
     }
   }
 }

@@ -230,6 +230,8 @@ describe("Space helpers", () => {
     expect(spacePreset({ "space.journal.review": true })).toBe("custom");
     expect(spaceSetting({ "space.journal.prompts": null }, "space.journal.prompts")).toBe("list");
     expect(spacePresetWrites("on")).toMatchObject({ "space.journal.prompts": "ai", "space.journal.review": true });
+    expect(spacePresetWrites("off")).toMatchObject({ "space.review.december": false });
+    expect(spacePreset({ "space.review.december": false })).toBe("custom");
   });
 
   it("keeps links once and maps app ids to the server's", () => {

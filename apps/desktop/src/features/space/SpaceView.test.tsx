@@ -12,7 +12,7 @@ import { queryKeys } from "@/lib/queries";
 import { useSettings } from "@/state/settings";
 import { useToasts } from "@/state/toasts";
 import { SpaceView } from "./SpaceView";
-import { useSpaceCaptureBridge, useSpaceUi } from "./useSpace";
+import { openSpaceYearReview, useSpaceCaptureBridge, useSpaceUi } from "./useSpace";
 
 /** The part of the quick capture that follows what the AI sorts (mounted by CaptureDialog in the app). */
 function CaptureBridge() {
@@ -32,7 +32,8 @@ const fake = {
     if (
       calls.some(
         ([name]) =>
-          name.endsWith("/set") || /^(Space\/capture|SpaceNote\/(process|undo)|SpaceTask\/moveToTomorrow)$/.test(name),
+          name.endsWith("/set") ||
+          /^(Space\/(capture|review)|SpaceNote\/(process|undo)|SpaceTask\/moveToTomorrow)$/.test(name),
       )
     )
       void client.invalidateQueries({ queryKey: queryKeys.space });
@@ -46,6 +47,7 @@ const fake = {
   contacts: vi.fn(async () => [
     { id: "contact-leni", accountId: "acc", displayName: "Leni", emails: [] },
     { id: "contact-noah", accountId: "acc", displayName: "Noah", emails: [] },
+    { id: "contact-wanders", accountId: "acc", displayName: "Leni Wanders", emails: [] },
   ]),
   uwudocsLibraries: vi.fn(async () => []),
   spaceUpload: vi.fn(async (_accountId: string, data: string, mime: string) =>
@@ -84,6 +86,7 @@ describe("Space view", () => {
       journalDate: null,
       sorting: {},
       review: null,
+      yearReview: { id: null },
     });
   });
   afterEach(cleanup);
@@ -283,5 +286,43 @@ describe("Space view", () => {
     await within(dialog).findByText(/Done \(/);
     expect(within(dialog).queryByText("Abwasch")).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /to tomorrow/ })).toBeNull();
+  });
+
+  it("writes a year review, shows it while pending and when done, and deletes it", async () => {
+    const year = new Date().getFullYear();
+    openSpaceYearReview("acc", year);
+    wrap();
+    expect((await screen.findByRole("button", { name: String(year) })).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: String(year - 1) }).getAttribute("aria-pressed")).toBe("false");
+    // Last year's review is in the list of earlier ones.
+    const earlier = await screen.findByRole("navigation", { name: "Earlier reviews" });
+    await within(earlier).findByText(`Review ${year - 1}`);
+
+    fireEvent.click(screen.getByRole("button", { name: "Write my review" }));
+    await screen.findByText(/being written/);
+    await client.invalidateQueries({ queryKey: queryKeys.space });
+    // A person who is a contact opens it; one who isn't is just a name.
+    await screen.findByRole("button", { name: /Leni Wanders/ });
+    expect(screen.getByText("Nyu").closest("button")).toBeNull();
+    expect(screen.getByText(/one task done|tasks done/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: `Review ${year}` })).toBeTruthy();
+
+    const id = useSpaceUi.getState().yearReview.id!;
+    const now = vi.spyOn(performance, "now").mockReturnValue(performance.now() + ARMING_MS + 10);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    now.mockRestore();
+    await waitFor(() =>
+      expect((server.call([["Journal/get", { ids: [id] }]])[0]![1] as { notFound: string[] }).notFound).toEqual([id]),
+    );
+  });
+
+  it("keeps the journal's day apart from a review on the same day and marks the review", async () => {
+    server.call([["Space/review", { years: [new Date().getFullYear()] }]]);
+    useSpaceUi.setState({ area: "journal" });
+    wrap();
+    const editor = await screen.findByRole("textbox", { name: "Journal entry" });
+    expect((editor as HTMLTextAreaElement).value).toBe("");
+    const days = await screen.findByRole("navigation", { name: "Entries" });
+    expect(within(days).getAllByText("Review").length).toBeGreaterThan(0);
   });
 });

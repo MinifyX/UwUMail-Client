@@ -1,5 +1,5 @@
 import { addDays, todayKey } from "@/lib/calendarDates";
-import type { JournalEntry, NewsInvocation, SpaceBucket, SpaceNote, SpaceTask } from "./types";
+import type { JournalEntry, NewsInvocation, SpaceBucket, SpaceNote, SpaceTask, YearReview } from "./types";
 
 type Response = [string, Record<string, unknown>];
 
@@ -87,6 +87,20 @@ export class DemoSpace {
       },
       { id: "sj2", date: addDays(today, -3), text: "", private: true, createdAt: at(80), updatedAt: at(80) },
     ];
+    const last = now.getFullYear() - 1;
+    this.journal.push({
+      id: "sj3",
+      date: `${last}-12-31`,
+      text: `Rückblick ${last}`,
+      private: false,
+      review: {
+        ...reviewOf([last], [{ year: last, done: 212, notes: 64, entries: 188 }]),
+        summary:
+          "Ein Jahr mit viel Bewegung: der Umzug im Frühjahr, danach endlich Zeit fürs Backen und lange Spaziergänge. Du hast mehr abgehakt, als es sich angefühlt hat.",
+      },
+      createdAt: `${last}-12-31T18:00:00.000Z`,
+      updatedAt: `${last}-12-31T18:00:00.000Z`,
+    });
     const task = (
       id: string,
       title: string,
@@ -170,6 +184,35 @@ export class DemoSpace {
       const list = String(args.language ?? "de").startsWith("de") ? PROMPTS_DE : PROMPTS_EN;
       const day = Math.floor(new Date(`${date}T12:00:00Z`).getTime() / 86_400_000);
       return { date, prompt: list[day % list.length], source: "list" };
+    }
+    if (name === "Space/review") {
+      const years = [...new Set(args.years as number[])].sort();
+      const thisYear = new Date().getFullYear();
+      if (years.length < 1 || years.length > 5 || years.some((y) => !Number.isInteger(y) || y < 1970 || y > thisYear))
+        throw new Error("invalidArguments");
+      const counts = years.map((year) => this.counts(year));
+      if (counts.every((c) => c.done + c.notes + c.entries === 0)) throw new Error("nothingFound");
+      const now = new Date().toISOString();
+      const id = `sj${this.next++}`;
+      const date = years.length === 1 && years[0]! < thisYear ? `${years[0]}-12-31` : todayKey();
+      this.journal.unshift({
+        id,
+        date,
+        text: "",
+        private: false,
+        review: { ...reviewOf(years, counts), pending: true, themes: [], people: [], highlights: [], summary: "" },
+        createdAt: now,
+        updatedAt: now,
+      });
+      setTimeout(() => {
+        const entry = this.journal.find((e) => e.id === id);
+        if (!entry) return;
+        entry.review = reviewOf(years, counts);
+        entry.text = `Rückblick ${years.join(", ")}\n\n${entry.review.summary}`;
+        entry.updatedAt = new Date().toISOString();
+        this.ai.changed();
+      }, this.ai.delay * 2);
+      return { jobId: id };
     }
     if (name === "Space/linksFor") {
       const [type, id] =
@@ -261,6 +304,17 @@ export class DemoSpace {
       default:
         throw new Error("unknownMethod");
     }
+  }
+
+  /** What the server counts for a year review: done tasks, notes and journal entries that aren't private. */
+  private counts(year: number) {
+    const inYear = (date?: string | null) => !!date && date.startsWith(String(year));
+    return {
+      year,
+      done: this.tasks.filter((t) => t.done && inYear(t.completedAt)).length,
+      notes: this.notes.filter((n) => inYear(n.createdAt)).length,
+      entries: this.journal.filter((e) => !e.private && !e.review && inYear(e.date)).length,
+    };
   }
 
   /** The demo's "AI": a time ("um 9", "14:30 Uhr") makes a reminder, "Idee" a note, anything else a task for today. */
@@ -365,7 +419,7 @@ export class DemoSpace {
     const updated: Record<string, { photos: string[] } | null> = {};
     const notUpdated: Record<string, { type: string }> = {};
     for (const [key, fields] of Object.entries((args.create ?? {}) as Record<string, Record<string, unknown>>)) {
-      const existing = type === "Journal" ? this.journal.find((e) => e.date === fields.date) : undefined;
+      const existing = type === "Journal" ? this.journal.find((e) => e.date === fields.date && !e.review) : undefined;
       if (existing) {
         notCreated[key] = { type: "alreadyExists", existingId: existing.id };
         continue;
@@ -437,6 +491,22 @@ export class DemoSpace {
     }
     return { created, notCreated, updated, notUpdated, destroyed, newState: String(this.next) };
   }
+}
+
+/** A finished year review as the demo's "AI" writes it. */
+function reviewOf(years: number[], counts: YearReview["counts"]): YearReview {
+  return {
+    years,
+    pending: false,
+    error: null,
+    counts,
+    summary:
+      "Du hast viel geschafft und trotzdem Zeit für die Menschen gefunden, die dir wichtig sind. Spaziergänge am Fluss und Waffeln danach waren dein Ritual.",
+    themes: ["Zuhause", "Spaziergänge", "Backen"],
+    people: ["Leni Wanders", "Nyu"],
+    highlights: ["Der lange Spaziergang am Fluss mit Leni.", "Endlich die Steuerunterlagen sortiert."],
+    comparison: years.length > 1 ? `Mehr erledigt als ${years[0]}, und öfter ins Journal geschrieben.` : null,
+  };
 }
 
 /** The bucket a write keeps: today, soon and someday; inbox and planned come from the due day. */

@@ -1,4 +1,4 @@
-import { Button, IconButton, ICONS, TextArea, Toggle } from "@uwusuite/design";
+import { Button, IconButton, ICONS, Tag, TextArea, Toggle } from "@uwusuite/design";
 import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { JournalEntry, SpaceLink } from "@/backend/types";
@@ -9,7 +9,7 @@ import { useOccurrences } from "../calendar/useCalendarData";
 import { PaneHeader, TaskList } from "./SpaceView";
 import { JournalPhotos, MoodPicker, PromptCard } from "./SpaceJournalExtras";
 import { SpaceLinks } from "./SpaceLinks";
-import { draftOf, dueDay, MAX_TEXT, setDraft, spaceSetting, weekDays } from "./space";
+import { daysOnly, draftOf, dueDay, MAX_TEXT, setDraft, yearsLabel, spaceSetting, weekDays } from "./space";
 import { useJournal, useSpaceActions, useSpacePrompt, useSpaceSettings, useSpaceTasks, useSpaceUi } from "./useSpace";
 
 const dayLabel = (day: DateKey, language: string, options: Intl.DateTimeFormatOptions) =>
@@ -41,7 +41,7 @@ export function PlannerPane({ accountId, title, leading }: { accountId: string; 
             const at = dueDay(task);
             return at === day || (day === today && at !== null && at < today);
           });
-          const entry = journal.find((e) => e.date === day);
+          const entry = daysOnly(journal).find((e) => e.date === day);
           return (
             <li key={day} aria-current={day === today ? "date" : undefined} className="border-b border-hairline">
               <h2
@@ -104,7 +104,7 @@ export function JournalPane({ accountId, title, leading }: { accountId: string; 
   const today = todayKey();
   const date = useSpaceUi((s) => s.journalDate) ?? today;
   const { data: journal = [], isSuccess } = useJournal(accountId);
-  const entry = journal.find((e) => e.date === date);
+  const entry = daysOnly(journal).find((e) => e.date === date);
   const go = (day: DateKey) => useSpaceUi.getState().openJournal(day === today ? null : day);
   return (
     <>
@@ -137,23 +137,28 @@ export function JournalPane({ accountId, title, leading }: { accountId: string; 
                 <li key={e.id}>
                   <button
                     type="button"
-                    aria-current={e.date === date ? "date" : undefined}
-                    onClick={() => go(e.date)}
+                    aria-current={!e.review && e.date === date ? "date" : undefined}
+                    onClick={() => (e.review ? useSpaceUi.getState().openYearReview({ id: e.id }) : go(e.date))}
                     className={clsx(
                       "flex w-full flex-col rounded-xl px-2.5 py-1.5 text-left",
-                      e.date === date ? "bg-accent-tint text-accent-ink" : "hover:bg-hairline",
+                      !e.review && e.date === date ? "bg-accent-tint text-accent-ink" : "hover:bg-hairline",
                     )}
                   >
-                    <span className="text-[13px] font-semibold">
+                    <span className="flex items-center gap-1.5 text-[13px] font-semibold">
                       {dayLabel(e.date, i18n.language, {
                         weekday: "short",
                         day: "numeric",
                         month: "short",
                         year: "numeric",
                       })}
+                      {e.review && <Tag tone="pink">{t("space.yearReview.badge")}</Tag>}
                     </span>
                     <span className="truncate text-[12px] text-muted">
-                      {e.private ? t("space.journal.private") : e.text || "…"}
+                      {e.review
+                        ? t("space.yearReview.title", { years: yearsLabel(e.review.years) })
+                        : e.private
+                          ? t("space.journal.private")
+                          : e.text || "…"}
                     </span>
                   </button>
                 </li>
