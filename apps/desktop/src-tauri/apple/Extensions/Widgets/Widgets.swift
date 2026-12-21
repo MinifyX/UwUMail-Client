@@ -171,7 +171,8 @@ struct SpaceView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Label("Capture in Space", systemImage: "square.and.pencil").font(.headline)
                 if let first = entry.today?.first {
-                    Text(first).font(.caption).lineLimit(1)
+                    // Hidden while the phone is locked.
+                    Text(first).font(.caption).lineLimit(1).privacySensitive()
                 } else {
                     Text("Tap to capture.").font(.caption).foregroundStyle(.secondary)
                 }
@@ -192,7 +193,7 @@ struct SpaceView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 } else {
                     ForEach(Array(tasks.prefix(family == .systemSmall ? 3 : 4).enumerated()), id: \.offset) { _, task in
-                        Label(task, systemImage: "circle").font(.caption).lineLimit(1)
+                        Label(task, systemImage: "circle").font(.caption).lineLimit(1).privacySensitive()
                     }
                 }
                 Spacer(minLength: 0)

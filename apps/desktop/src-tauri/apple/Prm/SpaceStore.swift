@@ -2,9 +2,10 @@
 // erfassen" and the widget share with the app. Compiled into the app, the widget and the share
 // extension (apple/Extensions/project.yml), so it needs Foundation only.
 //
-// Nothing here talks to a server: a capture becomes a line in `space/captures.jsonl` of the app
+// Nothing here talks to a server: a capture becomes its own file in `space/inbox/` of the app
 // group, which the page takes the next time UwUMail is open (src/ios_space.rs) and keeps until
-// `Space/capture` went through. The page writes `space/today.json` for the widget.
+// `Space/capture` went through. One file each, written at once, so the app, the extension and the
+// shortcut never write into or delete each other's captures. The page writes `space/today.json` for the widget.
 
 import Foundation
 
@@ -26,18 +27,15 @@ enum SpaceStore {
     static func save(_ text: String) throws {
         let text = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxText))
         guard !text.isEmpty else { return }
-        guard let folder else { throw CocoaError(.fileWriteNoPermission) }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var line = try JSONSerialization.data(withJSONObject: ["text": text])
-        line.append(0x0A)
-        let file = folder.appendingPathComponent("captures.jsonl")
-        if let handle = try? FileHandle(forWritingTo: file) {
-            defer { try? handle.close() }
-            try handle.seekToEnd()
-            try handle.write(contentsOf: line)
-        } else {
-            try line.write(to: file, options: .atomic)
+        guard let inbox = folder?.appendingPathComponent("inbox", isDirectory: true) else {
+            throw CocoaError(.fileWriteNoPermission)
         }
+        try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        // Named by time first, so the page takes them oldest first.
+        let millis = String(format: "%013lld", Int64(Date().timeIntervalSince1970 * 1000))
+        let name = "\(millis)-\(UUID().uuidString).json"
+        try JSONSerialization.data(withJSONObject: ["text": text])
+            .write(to: inbox.appendingPathComponent(name), options: .atomic)
     }
 
     /// Today's open tasks as the page handed them over; empty when they're from another day.

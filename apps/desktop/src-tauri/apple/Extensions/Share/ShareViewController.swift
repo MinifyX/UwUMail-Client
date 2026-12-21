@@ -109,7 +109,8 @@ final class ShareViewController: UIViewController {
         case let text as String:
             return text
         case let data as Data:
-            return String(data: data.prefix(SpaceStore.maxText * 4), encoding: .utf8)
+            // Mends a character the cut splits.
+            return String(decoding: data.prefix(SpaceStore.maxText * 4), as: UTF8.self)
         default:
             return nil
         }

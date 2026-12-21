@@ -4286,7 +4286,8 @@
       "fromPhone_other": "{{count}} Notizen vom Handy in Space übernommen",
       "dictate": "Diktieren",
       "dictateStop": "Diktat beenden",
-      "dictateFailed": "Das Diktat hat nicht geklappt. Es läuft nur auf dem Gerät, nichts geht an einen Server."
+      "dictateFailed": "Das Diktat hat nicht geklappt. Es läuft nur auf dem Gerät, nichts geht an einen Server.",
+      "dictateNothing": "Nichts verstanden. Das Diktat braucht das Mikrofon und die Sprache auf dem Gerät."
     },
     "inbox": {
       "notes": "Erfasste Notizen",

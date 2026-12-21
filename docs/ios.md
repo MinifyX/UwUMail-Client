@@ -126,9 +126,10 @@ Space phase 4 (UwUMail-Server `docs/plans/space.md`), in the same extensions and
   button only shows where the language has an on-device model. Rust calls the Swift functions
   `uwu_dictate*` (`src/ios_space.rs`).
 
-Captures never go to a server from the extensions: they append to `space/captures.jsonl` in the
-app group (`apple/Prm/SpaceStore.swift`); the page moves them into its offline queue the next
-time UwUMail is in front and sends them with `Space/capture`. The page writes `space/today.json`
+Captures never go to a server from the extensions: each becomes its own file in `space/inbox/`
+of the app group (`apple/Prm/SpaceStore.swift`); the page moves them into its offline queue the
+next time UwUMail is in front, and only then deletes the files (`space_native_ack`), before it
+sends them with `Space/capture`. The page writes `space/today.json`
 for the widget.
 
 ## Building it yourself

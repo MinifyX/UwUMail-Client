@@ -586,6 +586,40 @@ function useSpaceReminders() {
   }, []);
 }
 
+let taking: Promise<void> | null = null;
+
+/**
+ * Keeps what the iPhone's share sheet or shortcut saved, and only then lets the phone forget it,
+ * so a page that goes away (or a full storage) in between loses nothing. One at a time, so a
+ * capture isn't taken twice.
+ */
+function takeFromPhone(accountId: string): Promise<void> {
+  taking ??= (async () => {
+    try {
+      const shared = await mobile.space.take();
+      const kept: string[] = [];
+      for (const item of shared) {
+        try {
+          keepCapture(accountId, item.text, `phone:${item.id}`);
+          kept.push(item.id);
+        } catch (error) {
+          console.warn("Space left a capture on the phone for later", error);
+          break;
+        }
+      }
+      if (kept.length > 0) {
+        await mobile.space.ack(kept);
+        toast(translate("space.capture.fromPhone", { count: kept.length }), "success");
+      }
+    } catch (error) {
+      console.warn("Space couldn't take the phone's captures", error);
+    } finally {
+      taking = null;
+    }
+  })();
+  return taking;
+}
+
 /**
  * Mount once: hands the quick capture shortcut to the shell while a mailbox has Space, sends
  * captures that waited on this device when Space is there and again every minute, follows what
@@ -610,9 +644,7 @@ export function useSpaceCaptureBridge() {
     const flush = async () => {
       // What the phone's share sheet, widget or shortcut saved joins the captures waiting here
       // first, so it isn't lost when sending fails; it goes to the mailbox Space shows.
-      const shared = nativeMobile && accountId ? await mobile.space.take().catch(() => []) : [];
-      for (const text of shared) keepCapture(accountId!, text);
-      if (shared.length > 0) toast(translate("space.capture.fromPhone", { count: shared.length }), "success");
+      if (nativeMobile && accountId) await takeFromPhone(accountId);
       if (pendingCaptures().length === 0) return;
       const sent = await flushCaptures();
       if (sent > 0) void client.invalidateQueries({ queryKey: queryKeys.space });
@@ -631,19 +663,25 @@ export function useSpaceCaptureBridge() {
       stop();
     };
   }, [available, accountId, client]);
-  useTodayWidget(nativeMobile ? accountId : null);
+  useTodayWidget(nativeMobile ? accountId : null, available);
 }
 
-/** Phones: hands today's open tasks to the Space widget whenever they change. */
-function useTodayWidget(accountId: string | null) {
+/**
+ * Phones: hands today's open tasks to the Space widget whenever they change. Cleared only once
+ * it's known there is no Space, not while loading or offline.
+ */
+function useTodayWidget(accountId: string | null, available: boolean | undefined) {
   const { data: tasks } = useSpaceTasks(accountId);
   useEffect(() => {
-    if (!nativeMobile || (accountId && !tasks)) return;
-    const today = tasks
-      ? tasksOf(tasks, "today")
-          .slice(0, 8)
-          .map((task) => task.title)
-      : null;
-    void mobile.space.sync(accountId && today ? { date: todayKey(), tasks: today } : null).catch(() => undefined);
-  }, [accountId, tasks]);
+    if (!nativeMobile || available === undefined) return;
+    if (!available) {
+      void mobile.space.sync(null).catch(() => undefined);
+      return;
+    }
+    if (!accountId || !tasks) return;
+    const today = tasksOf(tasks, "today")
+      .slice(0, 8)
+      .map((task) => task.title);
+    void mobile.space.sync({ date: todayKey(), tasks: today }).catch(() => undefined);
+  }, [accountId, available, tasks]);
 }

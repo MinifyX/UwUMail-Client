@@ -97,7 +97,7 @@ export function useMobileBridge() {
       }
       if (action.kind === "spaceCapture") {
         ui.setFolderDrawerOpen(false);
-        ui.setCaptureOpen(true);
+        ui.setCaptureOpen(true, action.text);
         return;
       }
       if (action.kind === "prmCapture") {

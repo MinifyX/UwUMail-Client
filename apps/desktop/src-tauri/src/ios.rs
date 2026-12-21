@@ -392,16 +392,20 @@ pub fn prm_native_take() -> Result<Vec<serde_json::Value>, Error> {
 }
 
 /// Space's widget, shortcut and share sheet, and dictation (ios_space.rs).
-pub fn space_native_take() -> Result<Vec<String>, Error> {
+pub fn space_native_take() -> Result<Vec<crate::space_inbox::NativeCapture>, Error> {
     crate::ios_space::take()
+}
+
+pub fn space_native_ack(ids: &[String]) -> Result<(), Error> {
+    crate::ios_space::ack(ids)
 }
 
 pub fn space_native_sync(today: Option<serde_json::Value>) -> Result<(), Error> {
     crate::ios_space::sync(today)
 }
 
-pub fn dictation_available(language: &str) -> bool {
-    crate::ios_space::dictation_available(language)
+pub async fn dictation_available(language: String) -> bool {
+    crate::ios_space::dictation_available(&language)
 }
 
 pub async fn dictate(language: String) -> Result<Option<String>, Error> {

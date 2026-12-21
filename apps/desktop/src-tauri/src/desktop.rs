@@ -372,8 +372,12 @@ pub fn prm_native_take() -> Result<Vec<serde_json::Value>, Error> {
     Ok(Vec::new())
 }
 
-pub fn space_native_take() -> Result<Vec<String>, Error> {
+pub fn space_native_take() -> Result<Vec<crate::space_inbox::NativeCapture>, Error> {
     Ok(Vec::new())
+}
+
+pub fn space_native_ack(_ids: &[String]) -> Result<(), Error> {
+    Ok(())
 }
 
 pub fn space_native_sync(_today: Option<serde_json::Value>) -> Result<(), Error> {
@@ -381,7 +385,7 @@ pub fn space_native_sync(_today: Option<serde_json::Value>) -> Result<(), Error>
 }
 
 /// No speech recognition on computers that is sure to stay on the device, so no dictation.
-pub fn dictation_available(_language: &str) -> bool {
+pub async fn dictation_available(_language: String) -> bool {
     false
 }
 

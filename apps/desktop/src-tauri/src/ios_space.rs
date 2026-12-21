@@ -1,10 +1,11 @@
 //! Space on the iPhone (plan space, phase 4): the files the app shares with its widget, the
 //! shortcut "In Space erfassen" and the share extension (apple/Prm/SpaceStore.swift), and
-//! dictation with the phone's own speech recognition (apple/PrmApp/SpaceDictation.swift).
+//! dictation with the phone's own speech recognition (apple/PrmApp/SpaceCapture.swift).
 //!
 //! Everything lives in `space/` of the app group:
-//! - `captures.jsonl`: texts the share extension and the shortcut saved, one `{"text"}` per line,
-//!   taken by the page, which keeps them until the server has them (`Space/capture`);
+//! - `inbox/<time>-<uuid>.json`: one `{"text"}` file per capture the share extension or the
+//!   shortcut saved. The page takes them, keeps them until the server has them (`Space/capture`)
+//!   and only then acknowledges them, which deletes the files;
 //! - `today.json`: the page's snapshot of today's tasks, read by the widget.
 
 use std::ffi::{CStr, CString, c_char, c_void};
@@ -14,8 +15,7 @@ use std::sync::mpsc::{SyncSender, sync_channel};
 use serde_json::Value;
 use uwumail_core::Error;
 
-/// As long as `Space/capture` takes (space.ts `MAX_TEXT`).
-const MAX_TEXT: usize = 100_000;
+use crate::space_inbox::{NativeCapture, ack_in, take_in};
 
 unsafe extern "C" {
     fn uwu_space_widgets_reload();
@@ -34,27 +34,18 @@ fn dir() -> Option<PathBuf> {
     Some(dir)
 }
 
-/// The captures saved since the last call, oldest first, handed out once.
-pub fn take() -> Result<Vec<String>, Error> {
-    let Some(dir) = dir() else { return Ok(Vec::new()) };
-    // Moved aside first, so a capture saved meanwhile lands in a fresh file.
-    let taking = dir.join("captures.taking");
-    // A file left from a take that didn't finish goes first.
-    if !taking.exists() && std::fs::rename(dir.join("captures.jsonl"), &taking).is_err() {
-        return Ok(Vec::new());
-    }
-    let texts = parse(&std::fs::read_to_string(&taking).unwrap_or_default());
-    std::fs::remove_file(taking)?;
-    Ok(texts)
+/// The captures waiting, oldest first. They stay until `ack`, so a page that goes away before it
+/// kept them gets them again.
+pub fn take() -> Result<Vec<NativeCapture>, Error> {
+    Ok(dir().map(|dir| take_in(&dir.join("inbox"))).unwrap_or_default())
 }
 
-fn parse(lines: &str) -> Vec<String> {
-    lines
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter_map(|item| item["text"].as_str().map(|text| text.trim().chars().take(MAX_TEXT).collect::<String>()))
-        .filter(|text| !text.is_empty())
-        .collect()
+/// Deletes the captures the page has kept.
+pub fn ack(ids: &[String]) -> Result<(), Error> {
+    if let Some(dir) = dir() {
+        ack_in(&dir.join("inbox"), ids);
+    }
+    Ok(())
 }
 
 /// Today's tasks for the widget; `None` (no Space) clears them.
@@ -71,14 +62,14 @@ pub fn sync(today: Option<Value>) -> Result<(), Error> {
             let _ = std::fs::remove_file(file);
         }
     }
-    // SAFETY: a Swift function without arguments (SpaceDictation.swift).
+    // SAFETY: a Swift function without arguments (PrmApp/SpaceCapture.swift).
     unsafe { uwu_space_widgets_reload() };
     Ok(())
 }
 
 pub fn dictation_available(language: &str) -> bool {
     let Ok(language) = CString::new(language) else { return false };
-    // SAFETY: the string lives across the call (SpaceDictation.swift).
+    // SAFETY: the string lives across the call (PrmApp/SpaceCapture.swift).
     unsafe { uwu_dictation_available(language.as_ptr()) }
 }
 
@@ -91,7 +82,7 @@ extern "C" fn dictated(context: *mut c_void, text: *const c_char) {
     let _ = sender.send(text);
 }
 
-/// Listens until `dictate_stop` or a pause; the text, or `None` when nothing was understood.
+/// Listens until `dictate_stop`; the text, or `None` when nothing was understood.
 pub async fn dictate(language: String) -> Result<Option<String>, Error> {
     let language = CString::new(language).map_err(|_| Error::invalid("That isn't a language."))?;
     let (sender, receiver) = sync_channel(1);
@@ -106,13 +97,4 @@ pub async fn dictate(language: String) -> Result<Option<String>, Error> {
 pub fn dictate_stop() {
     // SAFETY: a Swift function without arguments.
     unsafe { uwu_dictate_stop() };
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn captures_skip_broken_and_empty_lines() {
-        let lines = "{\"text\":\" Milch \"}\nnot json\n{\"text\":\"\"}\n{\"other\":1}\n{\"text\":\"Ole anrufen\"}\n";
-        assert_eq!(super::parse(lines), ["Milch", "Ole anrufen"]);
-    }
 }

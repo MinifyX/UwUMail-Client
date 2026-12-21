@@ -70,12 +70,13 @@ object Launch {
             // The Space tile or widget: the empty capture field.
             action == MainActivity.ACTION_SPACE_CAPTURE -> report(JSONObject().put("kind", "spaceCapture"))
             action == Intent.ACTION_SEND && intent.component?.className == Space.SHARE_ALIAS -> {
-                // "In Space": the text waits in a file; the page takes it when it shows (useSpace.ts).
+                // "In Space": the capture field with the text, saved only when the person taps it,
+                // so another app can't fill Space (or its AI sorting) unseen.
                 val text = listOfNotNull(
                     intent.getStringExtra(Intent.EXTRA_SUBJECT),
                     intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
-                ).filter { it.isNotBlank() }.distinct().joinToString("\n")
-                Space.save(context, text)
+                ).filter { it.isNotBlank() }.distinct().joinToString("\n").trim().take(Space.MAX_TEXT)
+                report(JSONObject().put("kind", "spaceCapture").put("text", text))
             }
             action == MainActivity.ACTION_PRM_CAPTURE -> {
                 // "Sprachnotiz" or a tap on "Wie war …?"; only UwUMail's own carry the token.

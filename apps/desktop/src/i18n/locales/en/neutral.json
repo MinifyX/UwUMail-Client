@@ -4286,7 +4286,8 @@
       "fromPhone_other": "{{count}} notes taken into Space from the phone",
       "dictate": "Dictate",
       "dictateStop": "Stop dictating",
-      "dictateFailed": "Dictation didn't work. It runs on the device only, nothing goes to a server."
+      "dictateFailed": "Dictation didn't work. It runs on the device only, nothing goes to a server.",
+      "dictateNothing": "Nothing understood. Dictation needs the microphone and the language on the device."
     },
     "inbox": {
       "notes": "Captured notes",

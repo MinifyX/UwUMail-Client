@@ -7,17 +7,18 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.service.quicksettings.TileService
 import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.util.Log
 import android.widget.RemoteViews
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -25,47 +26,33 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Space on Android (plan space, phase 4): the "In Space" share target, the Quick Settings tile and
- * the widget. Shared text waits in a file until the page takes it (`take`) and keeps it until the
- * server has it, so nothing here talks to a server and nothing is lost offline.
+ * the widget. Shared text opens the capture field (Launch.kt), where the person saves it, so no app
+ * can put notes into Space unseen, and nothing here talks to a server.
  */
 object Space {
-    private const val QUEUE = "space-captures.jsonl"
     private const val TODAY = "space-today.json"
     /** As long as `Space/capture` takes. */
-    private const val MAX_TEXT = 100_000
-    /** The "In Space" share target (an alias of the window). */
+    const val MAX_TEXT = 100_000
+    /** The "In Space" share target (an alias of the window, switched on while a mailbox has Space). */
     const val SHARE_ALIAS = "app.uwumail.ShareToSpace"
-
-    private val lock = Any()
-
-    /** Saves shared text for the page. */
-    fun save(context: Context, text: String) = synchronized(lock) {
-        val trimmed = text.trim().take(MAX_TEXT)
-        if (trimmed.isEmpty()) return@synchronized
-        File(context.filesDir, QUEUE).appendText(JSONObject().put("text", trimmed).toString() + "\n")
-    }
-
-    /** The saved texts as a JSON array, oldest first; the file is emptied. */
-    fun take(context: Context): String = synchronized(lock) {
-        val file = File(context.filesDir, QUEUE)
-        val list = JSONArray()
-        if (file.exists()) {
-            file.readLines().filter { it.isNotBlank() }.forEach { line ->
-                try {
-                    list.put(JSONObject(line).getString("text"))
-                } catch (error: Exception) {
-                    Log.w("UwUMail", "Dropped a broken Space queue line")
-                }
-            }
-            file.delete()
-        }
-        list.toString()
-    }
 
     /** Today's tasks from the page (`{date, tasks}`; null: no Space), shown by the widget. */
     fun sync(context: Context, today: JSONObject?) {
         val file = File(context.filesDir, TODAY)
-        if (today == null) file.delete() else file.writeText(today.toString())
+        if (today == null) {
+            file.delete()
+        } else {
+            // Written whole, so the widget never reads half a list.
+            val temp = File(context.filesDir, "$TODAY.tmp")
+            temp.writeText(today.toString())
+            temp.renameTo(file)
+        }
+        val state = if (today != null) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        }
+        context.packageManager.setComponentEnabledSetting(ComponentName(context, SHARE_ALIAS), state, PackageManager.DONT_KILL_APP)
         SpaceWidget.refresh(context)
     }
 
@@ -129,7 +116,7 @@ class SpaceWidget : AppWidgetProvider() {
             val text = when {
                 today == null -> context.getString(R.string.space_widget_setup)
                 today.isEmpty() -> context.getString(R.string.space_widget_done)
-                else -> today.take(5).joinToString("\n") { "○ $it" }
+                else -> today.take(4).joinToString("\n") { "○ $it" }
             }
             views.setTextViewText(R.id.space_today, text)
             views.setOnClickPendingIntent(R.id.space_capture, Space.captureIntent(context))
@@ -150,21 +137,56 @@ class SpaceWidget : AppWidgetProvider() {
  */
 object Dictation {
     private var recognizer: SpeechRecognizer? = null
+    /** The latch of the call `recognizer` answers, so a newer call can let it go. */
+    private var waiting: CountDownLatch? = null
     private val main = Handler(Looper.getMainLooper())
 
-    fun available(context: Context): Boolean =
-        Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+    /**
+     * Whether the on-device recognizer writes `language` (e.g. "de-DE"); from Android 13 the
+     * installed languages are checked. Blocks the calling (background) thread.
+     */
+    fun available(context: Context, language: String): Boolean {
+        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) return false
+        if (Build.VERSION.SDK_INT < 33) return true
+        var installed = false
+        val done = CountDownLatch(1)
+        main.post {
+            val check = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            check.checkRecognitionSupport(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, language),
+                context.mainExecutor,
+                object : RecognitionSupportCallback {
+                    override fun onSupportResult(support: RecognitionSupport) {
+                        val base = language.substringBefore('-')
+                        installed = support.installedOnDeviceLanguages.any { it == language || it.substringBefore('-') == base }
+                        check.destroy()
+                        done.countDown()
+                    }
+
+                    override fun onError(error: Int) {
+                        check.destroy()
+                        done.countDown()
+                    }
+                },
+            )
+        }
+        done.await(5, TimeUnit.SECONDS)
+        return installed
+    }
 
     /** Listens until `stop` or a pause; the text, or null. Blocks the calling (background) thread. */
     fun listen(window: MainActivity?, language: String): String? {
-        if (window == null || Build.VERSION.SDK_INT < 31 || !available(window)) return null
+        if (window == null || Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(window)) return null
         if (!window.requestPermissionBlocking(Manifest.permission.RECORD_AUDIO)) return null
         var heard: String? = null
         val done = CountDownLatch(1)
         main.post {
+            // A call still listening ends now, without text.
             recognizer?.destroy()
+            waiting?.countDown()
             val next = SpeechRecognizer.createOnDeviceSpeechRecognizer(window)
             recognizer = next
+            waiting = done
             next.setRecognitionListener(object : RecognitionListener {
                 override fun onResults(results: Bundle?) {
                     heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -175,7 +197,10 @@ object Dictation {
 
                 private fun finish() {
                     next.destroy()
-                    if (recognizer === next) recognizer = null
+                    if (recognizer === next) {
+                        recognizer = null
+                        waiting = null
+                    }
                     done.countDown()
                 }
 

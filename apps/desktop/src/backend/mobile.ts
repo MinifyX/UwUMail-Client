@@ -21,8 +21,8 @@ export type LaunchAction =
   | { kind: "space"; accountId: string; taskId: string }
   /** A tap on Space's evening review. */
   | { kind: "spaceReview"; accountId: string }
-  /** The Space widget or Quick Settings tile: the empty capture field. */
-  | { kind: "spaceCapture" }
+  /** The Space widget or Quick Settings tile: the capture field, with text shared to "In Space" (Android). */
+  | { kind: "spaceCapture"; text?: string }
   /** "Sprachnotiz" on a "Wie war …?" notification: the capture sheet for the contact. */
   | { kind: "prmCapture"; contactId: string }
   /** A chat export shared to UwUMail (Android's "Chat importieren" target). */
@@ -115,13 +115,15 @@ export const mobile = {
 
   /** Space on the phone (phase 4): the share sheet, widget and shortcut, and dictation. */
   space: {
-    /** Texts the share sheet, widget or shortcut saved while the page wasn't running, handed out once. */
-    take: async () => (await call<string[]>("space_native_take")) ?? [],
+    /** What the iPhone's share sheet or shortcut saved; it stays there until `ack`. */
+    take: async () => (await call<{ id: string; text: string }[]>("space_native_take")) ?? [],
+    /** The phone forgets these captures, which the page has kept. */
+    ack: (ids: string[]) => call<void>("space_native_ack", { ids }),
     /** Today's tasks for the widget; null clears them. */
     sync: (today: { date: string; tasks: string[] } | null) => call<void>("space_native_sync", { today }),
     /** Whether the phone's own speech recognition writes `language` (e.g. "de-DE") without a server. */
     dictationAvailable: async (language: string) => (await call<boolean>("dictation_available", { language })) ?? false,
-    /** Listens until `dictateStop` or a pause; the text, or null when nothing was understood. */
+    /** Listens until `dictateStop` (Android also stops at a pause); the text, or null when nothing was understood. */
     dictate: (language: string) => call<string | null>("dictate", { language }),
     dictateStop: () => call<void>("dictate_stop"),
   },

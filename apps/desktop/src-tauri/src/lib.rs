@@ -27,6 +27,9 @@ mod mail_notifications;
 mod notify_prefs;
 #[cfg(not(target_os = "android"))]
 mod ocr;
+// Only iOS fills it; the type is shared by every platform's `space_native_take`.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+mod space_inbox;
 /// The desktop's own updater; the Mac App Store build has none (build.rs, docs/app-store.md).
 #[cfg(self_update)]
 mod updates;
@@ -1305,10 +1308,16 @@ fn prm_native_take() -> CommandResult<Vec<serde_json::Value>> {
 }
 
 /// Phones: texts the share sheet, widget or shortcut saved for Space while the page wasn't
-/// running, handed out once; the page keeps them until the server has them.
+/// running; they stay there until the page kept them (`space_native_ack`).
 #[tauri::command]
-fn space_native_take() -> CommandResult<Vec<String>> {
+fn space_native_take() -> CommandResult<Vec<space_inbox::NativeCapture>> {
     platform::space_native_take()
+}
+
+/// Phones: the captures the page has kept, which the phone then forgets.
+#[tauri::command]
+fn space_native_ack(ids: Vec<String>) -> CommandResult<()> {
+    platform::space_native_ack(&ids)
 }
 
 /// Phones: today's tasks for the Space widget; `None` (no Space) clears them.
@@ -1319,11 +1328,11 @@ fn space_native_sync(today: Option<serde_json::Value>) -> CommandResult<()> {
 
 /// Phones: whether the phone's own speech recognition can write in `language` without a server.
 #[tauri::command]
-fn dictation_available(language: String) -> bool {
-    platform::dictation_available(&language)
+async fn dictation_available(language: String) -> bool {
+    platform::dictation_available(language).await
 }
 
-/// Phones: listens until `dictate_stop` or a pause, on the phone only; the text, if any.
+/// Phones: listens until `dictate_stop` (Android also stops at a pause), on the phone only; the text, if any.
 #[tauri::command]
 async fn dictate(language: String) -> CommandResult<Option<String>> {
     platform::dictate(language).await
@@ -1850,6 +1859,7 @@ pub fn run() {
             prm_call_log_allowed,
             prm_call_log,
             space_native_take,
+            space_native_ack,
             space_native_sync,
             dictation_available,
             dictate,

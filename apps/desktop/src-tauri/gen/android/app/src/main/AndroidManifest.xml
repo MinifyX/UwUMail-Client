@@ -93,9 +93,11 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- "In Space": shared text or links become a note in Space's inbox (Space.kt). -->
+        <!-- "In Space": shared text or links open the capture field (Space.kt); switched on while
+             a mailbox has Space. -->
         <activity-alias
             android:name=".ShareToSpace"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/share_space"
             android:targetActivity=".MainActivity">

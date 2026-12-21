@@ -20,10 +20,20 @@ export function CaptureDialog() {
   useSpaceCaptureBridge();
   const accountId = useSpaceAccount();
   const open = useUi((s) => s.captureOpen);
+  const text = useUi((s) => s.captureText);
   const close = () => useUi.getState().setCaptureOpen(false);
   return (
     <Dialog open={open && !!accountId} onClose={close} title={t("space.capture.title")} width="md">
-      {accountId && <CaptureForm accountId={accountId} autoFocus onDone={close} className="px-6 pt-1 pb-5" />}
+      {accountId && (
+        <CaptureForm
+          key={text}
+          accountId={accountId}
+          initialText={text}
+          autoFocus
+          onDone={close}
+          className="px-6 pt-1 pb-5"
+        />
+      )}
     </Dialog>
   );
 }
@@ -34,20 +44,23 @@ export function CaptureForm({
   className,
   autoFocus,
   onDone,
+  initialText = "",
 }: {
   accountId: string;
+  initialText?: string;
   className?: string;
   autoFocus?: boolean;
   onDone?: () => void;
 }) {
   const { t } = useT();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const client = useQueryClient();
   const dictation = useDictation((said) => setText((before) => [before.trimEnd(), said].filter(Boolean).join(" ")));
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (!text.trim() || busy) return;
+    // Dictated text still comes, so not before it's there.
+    if (!text.trim() || busy || dictation.listening) return;
     setBusy(true);
     if (await captureText(accountId, text)) {
       void client.invalidateQueries({ queryKey: queryKeys.space });
@@ -85,7 +98,7 @@ export function CaptureForm({
       </div>
       <div className="flex items-center justify-end gap-2">
         <span className="mr-auto text-[12px] text-muted max-sm:invisible">{t("space.capture.hint")}</span>
-        <Button variant="primary" type="submit" busy={busy} disabled={!text.trim()}>
+        <Button variant="primary" type="submit" busy={busy} disabled={!text.trim() || dictation.listening}>
           {t("space.capture.save")}
         </Button>
       </div>
@@ -129,7 +142,9 @@ function useDictation(onText: (text: string) => void) {
     setListening(true);
     try {
       const said = await mobile.space.dictate(language);
+      // Also nothing when the microphone was refused or the language isn't on the phone.
       if (said?.trim()) onText(said.trim());
+      else toast(t("space.capture.dictateNothing"), "info");
     } catch {
       toast(t("space.capture.dictateFailed"), "error");
     } finally {

@@ -176,9 +176,13 @@ pub fn prm_native_take() -> Result<Vec<serde_json::Value>, Error> {
     Ok(uwumail_android::call_json("prmTake", &json!({}))?.unwrap_or_default())
 }
 
-/// Kotlin keeps them (Space.kt): the share target, tile and widget work while no page runs.
-pub fn space_native_take() -> Result<Vec<String>, Error> {
-    Ok(uwumail_android::call_json("spaceTake", &json!({}))?.unwrap_or_default())
+/// Android's share target opens the capture field with the text instead (Launch.kt), so nothing waits.
+pub fn space_native_take() -> Result<Vec<crate::space_inbox::NativeCapture>, Error> {
+    Ok(Vec::new())
+}
+
+pub fn space_native_ack(_ids: &[String]) -> Result<(), Error> {
+    Ok(())
 }
 
 pub fn space_native_sync(today: Option<serde_json::Value>) -> Result<(), Error> {
@@ -187,8 +191,15 @@ pub fn space_native_sync(today: Option<serde_json::Value>) -> Result<(), Error> 
 }
 
 /// Only Android's on-device recognizer (Android 12+), never one that sends the audio away.
-pub fn dictation_available(language: &str) -> bool {
-    call("dictationAvailable", json!({ "language": language })).ok().flatten().as_deref() == Some("true")
+/// Kotlin asks it for the language, so off the async threads.
+pub async fn dictation_available(language: String) -> bool {
+    tauri::async_runtime::spawn_blocking(move || call("dictationAvailable", json!({ "language": language })))
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .flatten()
+        .as_deref()
+        == Some("true")
 }
 
 /// Kotlin waits for the recognizer, so off the async threads.

@@ -56,6 +56,10 @@ final class Dictation {
     private var task: SFSpeechRecognitionTask?
     private var finish: ((String?) -> Void)?
     private var heard: String?
+    /// Whether the microphone tap is in, which `end` takes out even when listening failed half way.
+    private var tapped = false
+    /// The audio session as it was before listening; the WebView's audio plays again with it.
+    private var before: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
 
     func start(_ locale: Locale, finish: @escaping (String?) -> Void) {
         DispatchQueue.main.async {
@@ -78,18 +82,20 @@ final class Dictation {
 
     private func listen(_ recognizer: SFSpeechRecognizer) throws {
         let session = AVAudioSession.sharedInstance()
+        before = before ?? (session.category, session.mode, session.categoryOptions)
         try session.setCategory(.record, mode: .measurement, options: .duckOthers)
         try session.setActive(true, options: .notifyOthersOnDeactivation)
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = true
+        self.request = request
         let input = engine.inputNode
         input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
             request.append(buffer)
         }
+        tapped = true
         engine.prepare()
         try engine.start()
-        self.request = request
         heard = nil
         task = recognizer.recognitionTask(with: request) { result, error in
             DispatchQueue.main.async {
@@ -100,26 +106,32 @@ final class Dictation {
         }
     }
 
-    /// Stops listening; the recognizer then hands over the final text.
+    /// Stops listening (there is no stop at a pause); the recognizer then hands over the final text.
     func stop() {
         DispatchQueue.main.async {
             guard let request = self.request else { return self.end() }
             self.engine.stop()
             self.engine.inputNode.removeTap(onBus: 0)
+            self.tapped = false
             request.endAudio()
         }
     }
 
     private func end() {
-        if request != nil {
-            if engine.isRunning { engine.stop() }
-            engine.inputNode.removeTap(onBus: 0)
-        }
+        if engine.isRunning { engine.stop() }
+        // Also when listening failed after the tap went in: a second tap on the bus would crash.
+        if tapped { engine.inputNode.removeTap(onBus: 0) }
+        tapped = false
         request?.endAudio()
         task?.finish()
         request = nil
         task = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        let session = AVAudioSession.sharedInstance()
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        if let before {
+            try? session.setCategory(before.0, mode: before.1, options: before.2)
+            self.before = nil
+        }
         let finish = self.finish
         let text = heard?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.finish = nil
