@@ -103,6 +103,16 @@ describe("receipts view", () => {
     expect((await screen.findAllByText("Beispielhandel-Nord")).length).toBeGreaterThan(0);
   });
 
+  it("shows a failed load when the mailboxes with receipts couldn't be asked, then loads on retry", async () => {
+    fake.receiptAccounts.mockRejectedValueOnce(new Error("offline"));
+    wrap(<ReceiptsView />);
+    expect(await screen.findByText("The receipts couldn't be loaded.")).toBeTruthy();
+    expect(screen.queryByText("No receipts yet")).toBeNull();
+    fake.receipts.mockResolvedValueOnce({ receipts: [receipt()], complete: true });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect((await screen.findAllByText("Beispielhandel-Nord")).length).toBeGreaterThan(0);
+  });
+
   it("shows a failed load of the trash, too", async () => {
     wrap(<ReceiptsView />);
     const trash = await screen.findByRole("button", { name: "Trash" });

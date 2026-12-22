@@ -4,6 +4,7 @@ import { backend } from "@/backend/backend";
 import { playNyu, type CameoName } from "@/components/nyu/cameo";
 import type {
   Account,
+  AccountStatus,
   Signature,
   LabelRef,
   FlagChange,
@@ -104,6 +105,32 @@ export const queryKeys = {
   /** Who wrote a draft, when an AI assistant did. */
   aiDraft: (messageId: string) => ["aiDraft", messageId] as const,
 };
+
+/** What a mailbox back online asks again: lists asked while it was away came back without it. */
+const ASKED_WITHOUT_IT = [
+  ["spaceAccounts"],
+  queryKeys.shipments, // with the parcel and receipt mailboxes
+  queryKeys.receipts,
+  queryKeys.contacts,
+  queryKeys.addressBooks,
+  ["contactsAvailable"],
+  ["calendarsAvailable"],
+];
+
+const down = (status: AccountStatus | undefined) => status?.state === "offline" || status?.state === "error";
+/** Mailboxes offline (or failing) since they were last idle; "syncing" in between doesn't count as back. */
+const wereDown = new Set<string>();
+
+/** A mailbox's sync state changed. Once it is idle (signed in, synced), lists that failed meanwhile load
+ * again; after it was offline, those it was left out of too (iPhone: views opened right after the start). */
+export function accountStatusChanged(client: QueryClient, accountId: string, status: AccountStatus) {
+  const cached = client.getQueryData<Account[]>(queryKeys.accounts)?.find((a) => a.id === accountId)?.status;
+  if (down(status) || down(cached)) wereDown.add(accountId);
+  void client.invalidateQueries({ queryKey: queryKeys.accounts });
+  if (status.state !== "idle") return;
+  void client.invalidateQueries({ predicate: (query) => query.state.status === "error" });
+  if (wereDown.delete(accountId)) for (const queryKey of ASKED_WITHOUT_IT) void client.invalidateQueries({ queryKey });
+}
 
 export function useAccounts() {
   return useQuery({ queryKey: queryKeys.accounts, queryFn: () => backend().listAccounts() });
@@ -739,10 +766,13 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
           break;
         case "account:status":
-          void client.invalidateQueries({ queryKey: queryKeys.accounts });
+          accountStatusChanged(client, event.accountId, event.status);
           break;
         case "accounts:changed":
           void client.invalidateQueries({ queryKey: queryKeys.accounts });
+          // Space and the spam filter come and go with the mailboxes.
+          void client.invalidateQueries({ queryKey: ["spaceAccounts"] });
+          void client.invalidateQueries({ queryKey: ["spam", "accounts"] });
           void client.invalidateQueries({ queryKey: queryKeys.folders });
           void client.invalidateQueries({ queryKey: queryKeys.identities });
           void client.invalidateQueries({ queryKey: queryKeys.serverAccountFeatures });

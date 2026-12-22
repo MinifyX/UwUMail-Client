@@ -38,6 +38,7 @@ import {
 import { requestOpenLink } from "@/state/links";
 import { useUi } from "@/state/ui";
 import { ThreadReader } from "../mail/ThreadReader";
+import { LoadFailed } from "../receipts/ReceiptsView";
 import { ShipmentReceipts } from "../receipts/ShipmentReceipts";
 import { useReceiptsAvailable } from "../receipts/useReceipts";
 import {
@@ -105,14 +106,24 @@ const cardTitle = (shipment: Shipment, t: T) =>
 export function ShipmentsView() {
   const { t } = useT();
   const phone = useIsPhone();
-  const { data: shipments, isLoading } = useShipments();
+  const { data: shipments, isLoading, isError, refetch } = useShipments();
   const { data: hidden = [] } = useHiddenShipments();
   const [adding, setAdding] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   // Phones have no receipts tab: they open from here.
   const receipts = (useReceiptsAvailable() ?? false) && phone;
   const groups = groupShipments(shipments ?? []);
-  const empty = !isLoading && groups.today.length + groups.onTheWay.length + groups.delivered.length === 0;
+  const nothing = !isLoading && groups.today.length + groups.onTheWay.length + groups.delivered.length === 0;
+  // A failed load is no "no parcels": say so and offer to ask again.
+  const empty = !nothing ? null : isError && !shipments ? (
+    <LoadFailed message={t("shipments.loadFailed")} onRetry={() => void refetch()} />
+  ) : (
+    <EmptyState
+      art={<NyuScene name="emptyFolder" />}
+      title={t("shipments.empty.title")}
+      body={t("shipments.empty.body")}
+    />
+  );
 
   if (!phone)
     return (
@@ -155,13 +166,7 @@ export function ShipmentsView() {
           {t("shipments.add")}
         </Button>
       </header>
-      {empty ? (
-        <EmptyState
-          art={<NyuScene name="emptyFolder" />}
-          title={t("shipments.empty.title")}
-          body={t("shipments.empty.body")}
-        />
-      ) : (
+      {empty ?? (
         <>
           <Group title={t("shipments.group.today")} items={groups.today} />
           <Group title={t("shipments.group.onTheWay")} items={groups.onTheWay} />
@@ -210,7 +215,7 @@ function Columns({
   header: ReactNode;
   groups: Groups;
   hidden: Shipment[];
-  empty: boolean;
+  empty: ReactNode;
   adding: ReactNode;
 }) {
   const { t } = useT();
@@ -246,13 +251,7 @@ function Columns({
       >
         <div className="flex w-[22rem] shrink-0 flex-col gap-4 overflow-y-auto border-r border-hairline px-4 pt-4 pb-6">
           {header}
-          {empty ? (
-            <EmptyState
-              art={<NyuScene name="emptyFolder" />}
-              title={t("shipments.empty.title")}
-              body={t("shipments.empty.body")}
-            />
-          ) : (
+          {empty ?? (
             <>
               <RowGroup title={t("shipments.group.today")} items={groups.today} chosen={shipment} onChoose={choose} />
               <RowGroup

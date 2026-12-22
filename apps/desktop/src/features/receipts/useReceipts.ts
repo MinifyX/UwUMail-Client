@@ -24,12 +24,19 @@ export function useReceiptAccount(accountId: string | undefined): ReceiptAccount
 }
 
 export function useReceipts(filter: ReceiptFilter) {
-  const available = useReceiptsAvailable() ?? false;
-  return useQuery({
+  const accounts = useReceiptAccounts();
+  const query = useQuery({
     queryKey: [...queryKeys.receipts, filter],
     queryFn: () => backend().receipts(filter),
-    enabled: available,
+    enabled: !!accounts.data?.length,
   });
+  // Until the mailboxes are known the list is loading, and when asking them failed it failed: never "no receipts".
+  return {
+    ...query,
+    isLoading: query.isLoading || accounts.isPending,
+    isError: query.isError || accounts.isError,
+    refetch: () => (accounts.isError ? accounts.refetch() : query.refetch()),
+  };
 }
 
 /** The receipt of one mail (this device's message id), for the card above it; null when it makes none. */

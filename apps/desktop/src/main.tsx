@@ -6,6 +6,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { loadBackend } from "./backend/backend";
+import { nativeMobile } from "./backend/mobile";
 import { applyUiFont, loadMailFont } from "./lib/fonts";
 import { keepMenusInView } from "./lib/menuInView";
 import { blockPinchZoom, blocksZoom } from "./lib/noZoom";
@@ -16,7 +17,8 @@ import { startAccountSync, watchSyncAccountChoice } from "./state/accountSync";
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 },
+    // Phones: views open when the app comes back reload what went stale meanwhile.
+    queries: { staleTime: 30_000, refetchOnWindowFocus: nativeMobile, retry: 1 },
   },
 });
 

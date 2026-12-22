@@ -209,11 +209,12 @@ function List() {
   );
 }
 
-export function LoadFailed({ onRetry }: { onRetry: () => void }) {
+/** A list that couldn't be loaded, with a retry; never shown as "nothing here". */
+export function LoadFailed({ onRetry, message }: { onRetry: () => void; message?: string }) {
   const { t } = useT();
   return (
     <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
-      <p className="text-meta text-muted">{t("receipts.loadFailed")}</p>
+      <p className="text-meta text-muted">{message ?? t("receipts.loadFailed")}</p>
       <Button size="sm" onClick={onRetry}>
         {t("common.retry")}
       </Button>
