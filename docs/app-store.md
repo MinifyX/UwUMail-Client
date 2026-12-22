@@ -61,9 +61,9 @@ the next wake-up whenever UwUMail goes into the background (at the earliest 15 m
 on a wake-up runs one bounded round of the engine (`Engine::refresh_all`, at most 25 seconds):
 every account's sync looks for mail once, a failing connection is retried once at once, and new
 mail rings through the usual local notifications. iOS decides when it happens (it learns when the
-app is used; none in Low Power Mode or with Background App Refresh off). Nothing goes through a push
-service. Tested: the engine round in `crates/uwumail-core/tests/integration/jmap_push.rs`; on CI
-the simulator smoke test checks that the task is registered at launch and runs the same round
+app is used; none in Low Power Mode or with Background App Refresh off). This path uses no push
+service; new mail through Apple's push service is a separate one ([apple-push.md](apple-push.md)).
+Tested: the engine round in `crates/uwumail-core/tests/integration/jmap_push.rs`; on CI the simulator smoke test checks that the task is registered at launch and runs the same round
 (`UWUMAIL_REFRESH_NOW`), since the simulator never starts background tasks itself. On a device, in
 Xcode's debugger:
 `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"app.uwumail.refresh"]`.
@@ -135,9 +135,12 @@ described in UwULock's docs/app-store.md). The profiles follow by themselves on 
   description, keywords (100 characters), support URL (GitHub issues), marketing URL
   (<https://uwu.minifyx.de>), copyright "© 2026 MinifyX", category Productivity (secondary
   Utilities), privacy policy URL <https://uwu.minifyx.de/uwumail/privacy>.
-- **App Privacy**: "Do you or your partners collect data?" → **No** ("Data Not Collected"): mail
-  goes only between the device and the user's own servers, the AI assistant only to the provider
-  the user set up and agreed to, nothing reaches the developer (matches `PrivacyInfo.xcprivacy`).
+- **App Privacy**: "Do you or your partners collect data?" → **Yes**, only **Identifiers → Device
+  ID**: the push token that UwUMail registers with the developer's relay
+  ([apple-push.md](apple-push.md)). Purpose **App Functionality**, **not linked** to the user, **not
+  used for tracking** (matches `PrivacyInfo.xcprivacy`). Nothing else: mail goes only between the
+  device and the user's own servers, the AI assistant only to the provider the user set up and
+  agreed to, and the notifications' contents pass the relay encrypted.
 - **Age rating**: every answer "None"/"No" → 4+ (unrestricted web access: no; the app shows mail,
   not the web). **Price**: free. **Content rights**: no third-party content.
 - **AI (guideline 5.1.2(i))**: the consent dialog names the provider and what is sent before the
@@ -214,6 +217,7 @@ in TestFlight**: Zur Prüfung eingereicht ist nichts, und CI reicht nie etwas ei
 3. **Exportbestimmungen**: im Build beantwortet (`ITSAppUsesNonExemptEncryption = false`, nur TLS).
 
 **Später, zum Veröffentlichen** (nicht jetzt): Store-Seite je Plattform, Datenschutz-URL und
-„Keine Daten erfasst“, Altersfreigabe 4+, Prüfhinweise mit Demo-Postfach auf einem UwUMail-Server
+Datenschutzangaben (nur „Kennungen → Geräte-ID“ für das Push-Token: App-Funktionalität, nicht mit dir
+verknüpft, kein Tracking), Altersfreigabe 4+, Prüfhinweise mit Demo-Postfach auf einem UwUMail-Server
 und Hinweis auf die KI-Zustimmung, Screenshots (iPhone 6,9" 1320×2868, iPad 13" 2064×2752, Mac
 2880×1800).
