@@ -128,16 +128,17 @@ mono symbol) and `apps/desktop/src/components/nyu/` (React).
   flap `#FFB8D3`, pastel props, a white die-cut edge. The colors are fixed
   artwork (`NYU` in `Nyu.tsx`) and stay the same in dark mode; the white
   edge keeps the outlines visible on dark backgrounds.
-- **App icon.** Nyu slightly tilted on a pastel pink tile with two yellow
-  sparkles and a heart. Never on a saturated pink tile, which reads as a
+- **App icon.** An open envelope as a soft pink sticker, from UwUSuite-Design
+  (`brand/app-icons-v2`), on a pastel pink tile with two yellow sparkles and
+  a heart. Never on a saturated pink tile, which reads as a
   telecom app. It stays the icon for the website, GitHub, the Windows Store
   tiles and iOS; the macOS Dock gets it set into Apple's icon grid (824 of
   1024 px, superellipse, `icons/macos/icon-1024.png` to look at).
 - **Taskbar icon.** On the Windows taskbar, in the tray and in Linux menus
-  Nyu stands alone: upright, no tile, with the white die-cut edge so it reads
+  the envelope stands alone: no tile, with the white die-cut edge so it reads
   on dark and light taskbars (`brand/uwumail-taskbar-icon.svg`). Up to 24 px,
-  and in the tray, a simplified cut takes over with thicker outlines and no
-  blush or inner ears (`uwumail-taskbar-icon-small.svg`).
+  and in the tray, `uwumail-taskbar-icon-small.svg` is used. It is the same
+  drawing until there is a simplified cut.
 - **Menu bar icon (macOS).** The mono symbol, black on transparent, outlines
   1.5 times as thick, derived by `uwu-icons` from `brand/uwumail-symbol-mono.svg`
   (the tool centres the not quite square symbol in a square canvas).
@@ -146,10 +147,10 @@ mono symbol) and `apps/desktop/src/components/nyu/` (React).
   `src-tauri/icons`: `icon.ico`, the desktop PNGs, `tray.png`,
   `tray-template.png`, the Store tiles, `icon.icns` and the iOS `AppIcon` set
   (CI copies it over the Xcode template, `.github/workflows/ios.yml`). Android
-  keeps its adaptive icon as vector drawables with a monochrome layer for
-  themed icons (`gen/android/app/src/main/res/drawable/ic_launcher_*.xml`,
-  drawn by hand from the brand SVGs), so the script drops the PNG mipmaps
-  `uwu-icons` writes as well.
+  keeps its own adaptive icon in `gen/android/app/src/main/res`: the sticker as
+  PNGs (`mipmap-*/ic_launcher_foreground.png`, 64 of 108 dp), the tile and
+  Nyu's outline for themed icons as vector drawables. So the script drops the
+  mipmaps `uwu-icons` writes as well.
 - **Scenes** (`NyuScene`, 320 × 220): inbox zero, no search results, empty
   folder, nothing selected, no preview, welcome, setup done,
   message failed to load, offline, no account yet. `EmptyState` shows them at
