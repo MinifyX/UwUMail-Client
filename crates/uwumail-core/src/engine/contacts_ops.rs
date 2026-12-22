@@ -175,10 +175,7 @@ impl Inner {
             }
             Err(problem) => {
                 // Only a definite "none here" is remembered; a network hiccup is asked again next time.
-                if matches!(
-                    problem.code,
-                    ErrorCode::NotSupported | ErrorCode::SignInAgain | ErrorCode::AdminConsentRequired
-                ) {
+                if definite_none(&problem) {
                     self.contacts_sources.lock().await.insert(
                         account_id.to_string(),
                         SourceState::Unavailable { problem: problem.clone(), since: Instant::now() },
@@ -366,14 +363,18 @@ impl Inner {
                     }
                 });
                 let mut found = Vec::new();
+                let mut failed = None;
+                let mut any = entries.is_empty();
                 for read in futures::future::join_all(reads).await {
                     let (entry, objects) = match read {
                         Ok(read) => read,
                         Err(error) => {
                             tracing::warn!("An address book of {account_id} couldn't be read: {error}");
+                            failed.get_or_insert(error);
                             continue;
                         }
                     };
+                    any = true;
                     found.extend(objects.into_iter().filter_map(|object| {
                         Some(RemoteCard {
                             card: vcard::from_vcard(&object.data)?,
@@ -381,6 +382,10 @@ impl Inner {
                             book_remote: entry.remote.clone(),
                         })
                     }));
+                }
+                // None could be read: an error, not an empty list kept as fresh.
+                if let (false, Some(error)) = (any, failed) {
+                    return Err(error);
                 }
                 found
             }
@@ -404,7 +409,8 @@ impl Engine {
         });
         let mut found = Vec::new();
         for (account, known) in accounts.iter().zip(futures::future::join_all(sources).await) {
-            let checked = known.is_some();
+            // A network hiccup isn't an answer: the account stays unchecked, so it is asked again.
+            let checked = checked(&known);
             let needs_sign_in = matches!(&known, Some(Err(error)) if error.code == ErrorCode::SignInAgain);
             let (source, problem) = match known {
                 Some(Ok(Source::Jmap)) => (Some(ContactsSource::Jmap), None),
@@ -580,7 +586,8 @@ impl Engine {
         Ok(())
     }
 
-    /// Every card of every account, with the app's ids. Accounts that can't be reached are left out.
+    /// Every card of every account, with the app's ids. Accounts that can't be reached are left out,
+    /// unless none answered (then it's an error).
     pub async fn contact_cards(&self) -> Result<Vec<ContactCardEntry>> {
         self.cards_of_accounts(true).await
     }
@@ -599,18 +606,16 @@ impl Engine {
             }
             self.inner.remote_cards(&account.id).await
         });
-        let mut found = Vec::new();
-        for (account, read) in accounts.iter().zip(futures::future::join_all(reads).await) {
-            match read {
-                Ok(cards) => found.extend(cards.iter().map(|card| ContactCardEntry {
+        // A read that failed must not come back as "no contacts": the app would drop its list.
+        found_or_failed(accounts.iter().zip(futures::future::join_all(reads).await).map(|(account, read)| {
+            Ok(read?
+                .iter()
+                .map(|card| ContactCardEntry {
                     account_id: account.id.clone(),
                     card: contacts::app_card(&account.id, card),
-                })),
-                Err(error) if error.code == ErrorCode::NotSupported => {}
-                Err(error) => tracing::warn!("Contacts of {} couldn't be read: {error}", account.id),
-            }
-        }
-        Ok(found)
+                })
+                .collect())
+        }))
     }
 
     /// One card as the server has it now, to change it.

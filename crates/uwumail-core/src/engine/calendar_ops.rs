@@ -59,10 +59,7 @@ impl Inner {
             }
             Err(problem) => {
                 // Only a definite "none here" is remembered; a network hiccup is asked again next time.
-                if matches!(
-                    problem.code,
-                    ErrorCode::NotSupported | ErrorCode::SignInAgain | ErrorCode::AdminConsentRequired
-                ) {
+                if definite_none(&problem) {
                     self.calendar_sources.lock().await.insert(
                         account_id.to_string(),
                         SourceState::Unavailable { problem: problem.clone(), since: Instant::now() },
@@ -463,7 +460,8 @@ impl Engine {
         });
         let mut found = Vec::new();
         for (account, known) in accounts.iter().zip(futures::future::join_all(sources).await) {
-            let checked = known.is_some();
+            // A network hiccup isn't an answer: the account stays unchecked, so it is asked again.
+            let checked = checked(&known);
             let (source, problem) = match &known {
                 Some(Ok(Source::Jmap)) => (Some(CalendarSource::Jmap), None),
                 Some(Ok(Source::Dav { .. })) => (Some(CalendarSource::Caldav), None),
