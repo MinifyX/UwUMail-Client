@@ -259,8 +259,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for attempt in $(seq 1 120); do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
-              --jq '.workflow_runs | sort_by(.created_at) | last // {} | "\(.id) \(.status) \(.conclusion)"')
+            # Prefer the run on main; if it is gone (cancelled to free a Mac runner), a successful tag run has the same IPA.
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+              --jq '.workflow_runs | sort_by(.created_at) | (map(select(.head_branch == "main")) | last) // (map(select(.conclusion == "success")) | last) // {} | "\(.id) \(.status) \(.conclusion)"')
             read -r id status conclusion <<< "$run"
             if [ "$id" = "null" ]; then
               if [ "$attempt" -ge 20 ]; then
