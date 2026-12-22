@@ -25,6 +25,19 @@ export function isLocked(): boolean {
   return nativeMobile && useSettings.getState().appLock && useAppLock.getState().locked;
 }
 
+/** Resolves once the lock doesn't cover UwUMail (at once when it doesn't). A sheet opened behind the
+ * cover would make the cover itself inert, its Unlock button included. */
+export function whenUnlocked(): Promise<void> {
+  if (!isLocked()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const stop = useAppLock.subscribe(() => {
+      if (isLocked()) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
 /** {@link isLocked}, for components. */
 export function useLocked(): boolean {
   const locked = useAppLock((s) => s.locked);

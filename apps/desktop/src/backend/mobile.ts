@@ -149,6 +149,15 @@ export const mobile = {
     return status !== null && (status.isAvailable || status.errorCode === "biometryNotEnrolled");
   },
 
+  /** Whether the phone says for sure it has no screen lock any more (then the app lock can't be opened).
+   * Any other answer, a Face ID lockout or a failed check included, is no: that must never open it. */
+  async noPasscode() {
+    if (!nativeMobile) return false;
+    const { checkStatus } = await import("@tauri-apps/plugin-biometric");
+    const status = await checkStatus().catch(() => null);
+    return status?.errorCode === "passcodeNotSet";
+  },
+
   /** Asks for fingerprint, face or the phone's PIN. Resolves to false when cancelled. */
   async unlock(reason: string, title: string) {
     if (!nativeMobile) return true;

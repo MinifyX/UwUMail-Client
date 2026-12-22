@@ -1,6 +1,6 @@
 import { Button, ICONS } from "@uwusuite/design";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { nativeMobile } from "@/backend/mobile";
+import { mobile, nativeMobile } from "@/backend/mobile";
 import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { confirmIdentity, noteVisibility, useAppLock, useLocked } from "@/state/lock";
@@ -36,6 +36,12 @@ export function AppLock() {
     const ok = await confirmIdentity(t("mobile.lock.reason"), t("mobile.lock.prompt"));
     setAsking(false);
     if (ok) useAppLock.getState().setLocked(false);
+    // The phone's own code was removed since: nothing could ever open the lock, and the phone itself is
+    // open anyway. Only on that definite answer, never on a cancel or a Face ID lockout.
+    else if (await mobile.noPasscode()) {
+      useSettings.getState().update({ appLock: false });
+      useAppLock.getState().setLocked(false);
+    }
   }, [t]);
 
   useEffect(() => {
