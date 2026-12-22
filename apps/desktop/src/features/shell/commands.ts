@@ -125,7 +125,10 @@ export function buildCommands(
       needsThread: true,
       // In the trash this deletes for good, after Nyu asked.
       run: withThread(async (thread) => {
-        await trashMail(client, thread.messages, () => leaveThread(thread.thread.id));
+        await trashMail(client, thread.messages, {
+          leave: () => leaveThread(thread.thread.id),
+          threadIds: [thread.thread.id],
+        });
       }),
     },
     {

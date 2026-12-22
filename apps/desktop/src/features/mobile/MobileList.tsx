@@ -126,15 +126,18 @@ export function MobileList({
     observer.observe(node);
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  // Mail on its way to the trash stays out even when the list loads anew before the server answered.
+  const leaving = useUi((s) => s.leavingThreadIds);
   const local = flattenThreads(query.data?.pages);
   const searchKey = JSON.stringify([view, filter, search, conversations, accountIds, includeFolderIds]);
   const fromServer = server?.key === searchKey ? server.threads : null;
   // Server matches join the local ones in the same list, newest first.
-  const threads = fromServer
+  const merged = fromServer
     ? [...new Map([...local, ...fromServer].map((thread) => [thread.id, thread])).values()].sort((a, b) =>
         b.lastDate.localeCompare(a.lastDate),
       )
     : local;
+  const threads = leaving.length > 0 ? merged.filter((thread) => !leaving.includes(thread.id)) : merged;
 
   const askServer = async () => {
     setSearchingServer(true);

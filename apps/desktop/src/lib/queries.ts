@@ -28,7 +28,7 @@ import { announceMove } from "@/state/undo";
 import { useUi } from "@/state/ui";
 import { useUpdates } from "@/state/updates";
 import { composeAgain } from "@/features/compose/undoSend";
-import { applyFlags, hideMessages, hideThreads } from "@/lib/optimistic";
+import { applyFlags, countOut, hideMessages, hideThreads } from "@/lib/optimistic";
 
 export const queryKeys = {
   accounts: ["accounts"] as const,
@@ -425,45 +425,80 @@ export function leaveThread(threadId: string) {
   if (useUi.getState().selectedThreadId === threadId) ui.selectThread(null);
 }
 
+/** Whether trashing from the list on screen may mean deleting for good, which asks first: in the trash, or in a search. */
+function listMayDeleteForever(client: QueryClient) {
+  const { view, search } = useUi.getState();
+  if (search.trim() !== "") return true;
+  if (view.kind !== "folder") return false;
+  const folder = client.getQueryData<Folder[]>(queryKeys.folders)?.find((each) => each.id === view.folderId);
+  return !folder || folder.role === "trash";
+}
+
 /**
  * Moves mail into the trash, with undo. Mail that already lies there goes for good, but only
- * after Nyu asked. `leave` runs right before either happens. Resolves whether the mail went.
+ * after Nyu asked. The mail leaves the screen at once and Nyu plays while the server works;
+ * should the server refuse, it comes back with an error. `leave` runs right before it leaves;
+ * `threadIds` are the list's rows that go with it, kept out until the server answered.
+ * Resolves whether the mail left, without waiting for the server.
  */
-export async function trashMail(client: QueryClient, messages: Message[], leave?: () => void) {
-  const ids = messages.map((message) => message.id);
+export async function trashMail(
+  client: QueryClient,
+  messages: Message[] | Promise<Message[]>,
+  { leave, threadIds = [] }: { leave?: () => void; threadIds?: string[] } = {},
+) {
   const refresh = () => invalidateMail(client);
+  let gone = false;
+  const go = () => {
+    if (gone) return;
+    gone = true;
+    leave?.();
+    useUi.getState().holdThreads(threadIds);
+  };
   const fail = (error: unknown) => {
     toast(error instanceof Error ? error.message : String(error), "error");
+    useUi.getState().releaseThreads(threadIds);
+    void refresh();
     return false;
   };
+  // Rows leave before their messages are loaded, unless Nyu might have to ask first.
+  if (threadIds.length > 0 && !listMayDeleteForever(client)) go();
+  let list: Message[];
   let forever: boolean;
   try {
+    list = await messages;
     const folders = await client.ensureQueryData({
       queryKey: queryKeys.folders,
       queryFn: () => backend().listFolders(),
     });
-    forever = inTrash(messages, folders);
+    forever = inTrash(list, folders);
   } catch (error) {
     return fail(error);
   }
-  if (forever && !(await confirmDeleteForever(ids.length))) return false;
-  leave?.();
+  const ids = list.map((message) => message.id);
+  if (forever && !(await confirmDeleteForever(ids.length))) {
+    useUi.getState().releaseThreads(threadIds);
+    return false;
+  }
+  go();
   hideMessages(client, ids);
-  try {
-    if (forever) {
-      const count = await backend().deleteForever(ids);
-      toast(translate("toast.deletedForever", { count }), "success");
-      playNyu("deleted");
-    } else {
-      announceMove(await backend().trash(ids), translate("toast.trashed"), refresh);
-      playNyu("trashed");
+  countOut(client, list);
+  playNyu(forever ? "deleted" : "trashed");
+  void (async () => {
+    try {
+      if (forever) {
+        const count = await backend().deleteForever(ids);
+        toast(translate("toast.deletedForever", { count }), "success");
+      } else {
+        announceMove(await backend().trash(ids), translate("toast.trashed"), refresh);
+      }
+      // The rows stay out until the lists loaded without them.
+      await refresh();
+      useUi.getState().releaseThreads(threadIds);
+    } catch (error) {
+      fail(error);
     }
-    return true;
-  } catch (error) {
-    return fail(error);
-  } finally {
-    await refresh();
-  }
+  })();
+  return true;
 }
 
 /** Actions on messages with cache invalidation and friendly feedback. */
@@ -513,7 +548,8 @@ export function useMessageActions() {
     },
     archive: (ids: string[]) => moveWithUndo(ids, () => backend().archive(ids), t("toast.archived"), "archived"),
     /** Into the trash, or out of it for good after asking; see `trashMail`. */
-    trash: (messages: Message[], leave?: () => void) => trashMail(client, messages, leave),
+    trash: (messages: Message[] | Promise<Message[]>, options?: Parameters<typeof trashMail>[2]) =>
+      trashMail(client, messages, options),
     /** `folder.name` is the path as the sidebar shows it; `count` what the toast counts (default: the messages). */
     move: (
       ids: string[],
@@ -538,14 +574,17 @@ export function useThreadActions() {
   const client = useQueryClient();
   const actions = useMessageActions();
 
-  const withMessages = async (thread: ThreadSummary, act: (messages: Message[]) => Promise<unknown>) => {
+  const messagesOf = async (thread: ThreadSummary) => {
     const { conversations } = useSettings.getState();
+    const detail = await client.fetchQuery({
+      queryKey: [...queryKeys.thread, thread.id, conversations],
+      queryFn: () => backend().getThread(thread.id, conversations),
+    });
+    return detail.messages;
+  };
+  const withMessages = async (thread: ThreadSummary, act: (messages: Message[]) => Promise<unknown>) => {
     try {
-      const detail = await client.fetchQuery({
-        queryKey: [...queryKeys.thread, thread.id, conversations],
-        queryFn: () => backend().getThread(thread.id, conversations),
-      });
-      await act(detail.messages);
+      await act(await messagesOf(thread));
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), "error");
       void invalidateMail(client); // brings back a row hidden for nothing
@@ -570,7 +609,7 @@ export function useThreadActions() {
       });
     },
     trash: (thread: ThreadSummary) =>
-      withMessages(thread, (messages) => actions.trash(messages, () => leaveThread(thread.id))),
+      actions.trash(messagesOf(thread), { leave: () => leaveThread(thread.id), threadIds: [thread.id] }),
     toggleRead: (thread: ThreadSummary) =>
       withMessages(thread, (messages) => {
         if (thread.unreadCount > 0) return actions.setFlags(ids(messages), { seen: true });

@@ -319,7 +319,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
             <BarButton
               icon={ICONS.delete}
               label={t("reader.trash")}
-              onClick={() => void actions.trash(all).then((gone) => gone && back())}
+              onClick={() => void actions.trash(all, { threadIds: [threadId] }).then((gone) => gone && back())}
             />
           </>
         )}

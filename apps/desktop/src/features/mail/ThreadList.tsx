@@ -139,10 +139,14 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
   const query = useThreads(view, filter, searchText, labelFilters, labelNames.length === 0 || labelsLoaded);
   // shortcut: "open" filters the pages loaded so far (the engine has no "without keyword" filter); a short page loads more by hand.
   const hidden = useUi((s) => s.hiddenThreadIds);
+  const leaving = useUi((s) => s.leavingThreadIds);
   const everything = flattenThreads(query.data?.pages);
   // Mail dropped on a folder leaves at once; the server's answer follows.
   const loaded = everything.filter(
-    (thread) => (assignFilter !== "open" || !isDone(thread.keywords)) && !hidden.includes(thread.id),
+    (thread) =>
+      (assignFilter !== "open" || !isDone(thread.keywords)) &&
+      !hidden.includes(thread.id) &&
+      !leaving.includes(thread.id),
   );
   useEffect(() => {
     if (hidden.length === 0) return;
