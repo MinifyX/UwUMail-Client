@@ -4,10 +4,11 @@
   UwUMail's privacy manifest: in the iPhone/iPad app (scripts/ios-build.sh puts it at the app's
   top) and in the Mac App Store build (Contents/Resources, tauri.mas.conf.json).
 
-  No tracking, no tracking domains, nothing collected: mail goes only between the device and the
-  servers the user signed in to, the AI assistant only to the provider the user set up and agreed
-  to, and nothing ever reaches the developer (PRIVACY.md). That isn't "collection" in Apple's sense
-  (data the developer or its partners receive).
+  No tracking, no tracking domains. The one thing that reaches the developer is the push token, a
+  device ID in Apple's terms: the relay needs it to pass on encrypted notifications (docs/apple-push.md,
+  PRIVACY.md). It is neither linked to the user nor used for tracking. Mail goes only between the
+  device and the servers the user signed in to, the AI assistant only to the provider the user set up
+  and agreed to.
 
   The required-reason APIs it uses, and why:
   - File timestamps: Rust's file functions and SQLite ask the file system (stat) about UwUMail's
@@ -26,7 +27,20 @@
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeDeviceID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>

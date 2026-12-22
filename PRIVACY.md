@@ -1,6 +1,6 @@
 # UwUMail Privacy Policy
 
-*Last updated: 2026-10-07* · [Deutsche Fassung weiter unten](#datenschutzerklärung-für-uwumail)
+*Last updated: 2026-12-22* · [Deutsche Fassung weiter unten](#datenschutzerklärung-für-uwumail)
 
 UwUMail is an open-source mail, calendar and contacts app for Windows, macOS, Linux, Android, iPhone and iPad,
 developed by Lorin (MinifyX) as a hobby project. This policy covers the UwUMail app. It does not cover the mail
@@ -8,8 +8,10 @@ servers, AI providers or other services you connect to it; their own privacy pol
 
 ## The short version
 
-- **The developer receives no data from you.** UwUMail has no account with the developer, no telemetry, no
-  analytics, no crash reporting, no advertising and no tracking.
+- **The developer cannot see your mail, contacts or calendars.** UwUMail has no account with the developer, no
+  telemetry, no analytics, no crash reporting, no advertising and no tracking. The only exception where anything
+  reaches a server of the developer is push on iPhone, iPad and the App Store Mac (see [Network
+  connections](#network-connections)): technical data only, no content, nothing stored.
 - Your mail, contacts, calendars and settings are stored **on your device**. The app talks only to the services
   you set up and to the few services listed below, each for a stated purpose.
 - The source code is public at <https://github.com/MinifyX/UwUMail-Client>, so every statement here can be checked.
@@ -56,15 +58,23 @@ UwUMail connects to:
   App Store and make no such checks.
 - **Push on Android** (optional): for JMAP servers that support it, your mail server sends encrypted change
   notifications through the UnifiedPush distributor you chose on your device.
-- **Push on iPhone, iPad and the App Store Mac**: for JMAP servers that support Web Push, UwUMail registers
-  your device's push token with the developer's relay (push.minifyx.de), and your mail server sends its
-  notifications there; the relay passes them on to Apple's push service. They are encrypted on your mail
-  server for your device: neither the relay nor Apple can read them. The relay sees the push token, your mail
-  server's address and when a notification goes out; it keeps none of it and logs no tokens or addresses.
-  Your device decrypts the notification itself and shows which account has new mail and, as your notification
+- **Push on iPhone, iPad and the App Store Mac**: for JMAP servers that support Web Push, UwUMail registers your
+  device's push token with the developer's relay (push.minifyx.de), and your mail server sends its notifications
+  there; the relay passes them on to Apple's push service. They are encrypted on your mail server for your
+  device: neither the relay nor Apple can read them. The relay sees the push token, your device's IP address
+  when it registers, your mail server's address and when a notification goes out; it stores none of it and logs
+  no tokens or addresses. Against abuse it only counts requests per IP address and per device in memory. Your
+  device decrypts the notification itself and shows which account has new mail and, as your notification
   settings allow, sender and subject of the new mail, a sign-in code, the name of a news source or what an AI
-  assistant asks you to approve. For these
-  accounts UwUMail shows no notifications of its own, so nothing comes twice.
+  assistant asks you to approve. For these accounts UwUMail shows no notifications of its own, so nothing comes
+  twice.
+
+  The developer runs the relay on his own server in Germany. The legal basis is Art. 6(1)(f) GDPR; the
+  legitimate interest is delivering new mail to your device, which on Apple devices is only possible through
+  Apple's push service. The recipient is Apple (for the EEA Apple Distribution International Limited, Ireland);
+  data may be transferred to Apple Inc. in the USA. According to its [privacy
+  policy](https://www.apple.com/legal/privacy/en-ww/), Apple bases such transfers on standard contractual
+  clauses.
 - **AI cost estimates**, only when an AI provider is set up and costs are shown: public price lists
   (LiteLLM's list on GitHub, OpenRouter's model list) and the European Central Bank's exchange rates. No personal
   data is sent with these requests.
@@ -102,9 +112,11 @@ for your consent for that provider; you can withdraw it at any time under Settin
 
 ## Permissions on phones and tablets
 
-- **Notifications**: to tell you about new mail and reminders. They are created on the device.
+- **Notifications**: to tell you about new mail and reminders. They are created on the device; with push, a
+  message from your mail server triggers them (see above).
 - **Background activity**: Android keeps checking for mail in a background service; iOS lets the app check for
-  mail from time to time in the background and shows local notifications. New mail can also arrive through Apple's push service (see above).
+  mail from time to time in the background and shows local notifications. New mail can also arrive through
+  Apple's push service (see above).
 - **Camera** (iOS): only when you take a photo for a contact or your profile picture.
 - **Face ID / biometrics**: for the optional app lock. The check is done by the operating system; UwUMail never
   sees biometric data.
@@ -113,21 +125,28 @@ for your consent for that provider; you can withdraw it at any time under Settin
 
 If you install UwUMail from Apple's App Store, Apple may share crash reports and usage statistics with the
 developer only if you agreed to share them with app developers in your device settings. That is Apple's feature
-and governed by Apple's privacy policy; UwUMail itself sends nothing.
+and governed by Apple's privacy policy; UwUMail itself sends no crash reports or usage statistics.
 
 ## Children
 
-UwUMail is a general-purpose mail app. It is not directed at children and collects no data about anyone.
+UwUMail is a general-purpose mail app. It is not directed at children and builds no profiles of anyone.
 
 ## Your rights
 
-The developer stores no personal data about you, so there is nothing the developer could hand out, correct or
-delete. Your data lives on your device, where you can delete it at any time, and with the mail, AI and other
-providers you chose; requests about the data they hold go to them.
+The developer stores no personal data about you (the push relay passes data on without storing it), so there is
+nothing the developer could hand out, correct or delete. Your data lives on your device, where you can delete it
+at any time, and with the mail, AI and other providers you chose; requests about the data they hold go to them.
+
+Under the GDPR you also have the right to restriction of processing and to object (Art. 18, 21 GDPR), and you
+can lodge a complaint with a data protection supervisory authority (Art. 77 GDPR); the one responsible for the
+developer is the Bayerisches Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach, Germany,
+<https://www.lda.bayern.de/en/>.
 
 ## Changes and contact
 
 Changes to this policy are published in the repository and on this page with a new date.
+
+Responsible is the developer; name and address are in the [imprint](https://uwu.minifyx.de/impressum/#en).
 
 Questions and privacy requests: **<privacy@minifyx.de>**. Public questions can also go to
 <https://github.com/MinifyX/UwUMail-Client/issues>; security problems as described in
@@ -137,7 +156,7 @@ Questions and privacy requests: **<privacy@minifyx.de>**. Public questions can a
 
 # Datenschutzerklärung für UwUMail
 
-*Stand: 07.10.2026*
+*Stand: 22.12.2026*
 
 UwUMail ist eine quelloffene App für Mail, Kalender und Kontakte für Windows, macOS, Linux, Android, iPhone und
 iPad, entwickelt von Lorin (MinifyX) als Hobbyprojekt. Diese Erklärung gilt für die App UwUMail. Sie gilt nicht für
@@ -146,8 +165,11 @@ Datenschutzerklärungen.
 
 ## Kurz gesagt
 
-- **Der Entwickler bekommt keine Daten von dir.** Es gibt kein Konto beim Entwickler, keine Telemetrie, keine
-  Nutzungsstatistik, keine Absturzberichte, keine Werbung und kein Tracking.
+- **Der Entwickler sieht deine Mails, Kontakte und Kalender nicht.** Es gibt kein Konto beim Entwickler, keine
+  Telemetrie, keine Nutzungsstatistik, keine Absturzberichte, keine Werbung und kein Tracking. Nur bei Push auf
+  iPhone, iPad und dem Mac aus dem App Store kommt etwas bei einem Server des Entwicklers an (siehe
+  [Netzwerkverbindungen](#netzwerkverbindungen)): nur technische Daten, keine Inhalte, nichts davon wird
+  gespeichert.
 - Deine Mails, Kontakte, Kalender und Einstellungen liegen **auf deinem Gerät**. Die App spricht nur mit den
   Diensten, die du einrichtest, und mit den wenigen unten genannten Diensten, jeweils für den genannten Zweck.
 - Der Quellcode ist öffentlich unter <https://github.com/MinifyX/UwUMail-Client>, jede Aussage hier lässt sich
@@ -202,14 +224,22 @@ UwUMail verbindet sich mit:
   verschlüsselte Änderungsmeldungen über den UnifiedPush-Verteiler, den du auf deinem Gerät gewählt hast.
 - **Push auf iPhone, iPad und dem Mac aus dem App Store**: Bei JMAP-Servern mit Web Push meldet UwUMail das
   Push-Token deines Geräts beim Relay des Entwicklers (push.minifyx.de) an, und dein Mailserver schickt seine
-  Mitteilungen dorthin; das Relay reicht sie an Apples Push-Dienst weiter. Sie sind auf deinem Mailserver für dein
-  Gerät verschlüsselt: Weder das Relay noch Apple kann sie lesen. Das Relay sieht das Push-Token, die Adresse
-  deines Mailservers und wann eine Mitteilung rausgeht; es speichert nichts davon und protokolliert weder Tokens
-  noch Adressen. Dein Gerät entschlüsselt die Mitteilung selbst und zeigt, welches Konto neue Mail hat und, soweit
-  deine Mitteilungseinstellungen es erlauben, Absender und Betreff der neuen Mail, einen Anmeldecode, den Namen
-  einer Nachrichtenquelle oder was ein
-  KI-Assistent freigegeben haben möchte. Für diese Konten zeigt UwUMail keine eigenen Mitteilungen, damit nichts
-  doppelt kommt.
+  Mitteilungen dorthin; das Relay reicht sie an Apples Push-Dienst weiter. Sie sind auf deinem Mailserver für
+  dein Gerät verschlüsselt: Weder das Relay noch Apple kann sie lesen. Das Relay sieht das Push-Token, bei der
+  Anmeldung die IP-Adresse deines Geräts, die Adresse deines Mailservers und wann eine Mitteilung rausgeht; es
+  speichert nichts davon und protokolliert weder Tokens noch Adressen. Gegen Missbrauch zählt es nur im
+  Arbeitsspeicher die Anfragen je IP-Adresse und Gerät. Dein Gerät entschlüsselt die Mitteilung selbst und
+  zeigt, welches Konto neue Mail hat und, soweit deine Mitteilungseinstellungen es erlauben, Absender und
+  Betreff der neuen Mail, einen Anmeldecode, den Namen einer Nachrichtenquelle oder was ein KI-Assistent
+  freigegeben haben möchte. Für diese Konten zeigt UwUMail keine eigenen Mitteilungen, damit nichts doppelt
+  kommt.
+
+  Das Relay betreibt der Entwickler auf seinem eigenen Server in Deutschland. Rechtsgrundlage ist Art. 6 Abs. 1
+  lit. f DSGVO; das berechtigte Interesse liegt darin, dir neue Mail zu melden, was auf Apple-Geräten nur über
+  Apples Push-Dienst geht. Empfänger ist Apple (im EWR die Apple Distribution International Limited, Irland);
+  dabei ist eine Übermittlung an Apple Inc. in die USA möglich. Laut seiner
+  [Datenschutzerklärung](https://www.apple.com/legal/privacy/de-ww/) stützt Apple solche Übermittlungen auf
+  Standardvertragsklauseln.
 - **KI-Kostenschätzungen**, nur wenn ein KI-Anbieter eingerichtet ist und Kosten angezeigt werden: öffentliche
   Preislisten (die Liste von LiteLLM auf GitHub, die Modellliste von OpenRouter) und die Wechselkurse der
   Europäischen Zentralbank. Dabei werden keine personenbezogenen Daten übertragen.
@@ -253,9 +283,11 @@ KI-Assistent widerrufen.
 
 ## Berechtigungen auf Handys und Tablets
 
-- **Mitteilungen**: um dich über neue Mails und Erinnerungen zu informieren. Sie entstehen auf dem Gerät.
+- **Mitteilungen**: um dich über neue Mails und Erinnerungen zu informieren. Sie entstehen auf dem Gerät; bei
+  Push löst eine Nachricht deines Mailservers sie aus (siehe oben).
 - **Hintergrundaktivität**: Android prüft in einem Hintergrunddienst weiter auf neue Mails; iOS lässt die App ab
-  und zu im Hintergrund nach Mails sehen und zeigt lokale Mitteilungen. Neue Mail kann auch über Apples Push-Dienst kommen (siehe oben).
+  und zu im Hintergrund nach Mails sehen und zeigt lokale Mitteilungen. Neue Mail kann auch über Apples
+  Push-Dienst kommen (siehe oben).
 - **Kamera** (iOS): nur wenn du ein Foto für einen Kontakt oder dein Profilbild aufnimmst.
 - **Face ID / Biometrie**: für die optionale App-Sperre. Die Prüfung übernimmt das Betriebssystem; UwUMail
   bekommt keine biometrischen Daten.
@@ -263,22 +295,31 @@ KI-Assistent widerrufen.
 ## Apple und Google
 
 Installierst du UwUMail aus Apples App Store, kann Apple dem Entwickler Absturzberichte und Nutzungsstatistiken
-nur dann bereitstellen, wenn du in den Geräteeinstellungen zugestimmt hast, sie mit App-Entwicklern zu teilen. Das
-ist eine Funktion von Apple und unterliegt Apples Datenschutzerklärung; UwUMail selbst sendet nichts.
+nur dann bereitstellen, wenn du in den Geräteeinstellungen zugestimmt hast, sie mit App-Entwicklern zu teilen.
+Das ist eine Funktion von Apple und unterliegt Apples Datenschutzerklärung; UwUMail selbst sendet weder
+Absturzberichte noch Nutzungsstatistiken.
 
 ## Kinder
 
-UwUMail ist eine allgemeine Mail-App. Sie richtet sich nicht an Kinder und sammelt über niemanden Daten.
+UwUMail ist eine allgemeine Mail-App. Sie richtet sich nicht an Kinder und legt über niemanden Profile an.
 
 ## Deine Rechte
 
-Der Entwickler speichert keine personenbezogenen Daten über dich, es gibt also nichts, was er herausgeben,
-berichtigen oder löschen könnte. Deine Daten liegen auf deinem Gerät, wo du sie jederzeit löschen kannst, und bei
-den Mail-, KI- und sonstigen Anbietern, die du gewählt hast; Anfragen zu den Daten dort richtest du an sie.
+Der Entwickler speichert keine personenbezogenen Daten über dich (das Push-Relay reicht nur weiter und speichert
+nichts), es gibt also nichts, was er herausgeben, berichtigen oder löschen könnte. Deine Daten liegen auf deinem
+Gerät, wo du sie jederzeit löschen kannst, und bei den Mail-, KI- und sonstigen Anbietern, die du gewählt hast;
+Anfragen zu den Daten dort richtest du an sie.
+
+Nach der DSGVO hast du außerdem das Recht auf Einschränkung der Verarbeitung und ein Widerspruchsrecht (Art. 18,
+21 DSGVO), und du kannst dich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO); zuständig für
+den Entwickler ist das Bayerische Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach,
+<https://www.lda.bayern.de>.
 
 ## Änderungen und Kontakt
 
 Änderungen dieser Erklärung werden im Repository und auf dieser Seite mit neuem Datum veröffentlicht.
+
+Verantwortlich ist der Entwickler; Name und Anschrift stehen im [Impressum](https://uwu.minifyx.de/impressum/).
 
 Fragen und Anliegen zum Datenschutz: **<privacy@minifyx.de>**. Öffentliche Fragen gehen auch als Issue unter
 <https://github.com/MinifyX/UwUMail-Client/issues>; Sicherheitsprobleme wie in
