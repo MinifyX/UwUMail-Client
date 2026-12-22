@@ -11,14 +11,15 @@ import { applyUiFont, loadMailFont } from "./lib/fonts";
 import { keepMenusInView } from "./lib/menuInView";
 import { blockPinchZoom, blocksZoom } from "./lib/noZoom";
 import { refuseForeignDrops } from "./lib/noForeignDrops";
+import { reloadOnReturn } from "./lib/queries";
 import { useSettings } from "./state/settings";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { startAccountSync, watchSyncAccountChoice } from "./state/accountSync";
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    // Phones: views open when the app comes back reload what went stale meanwhile.
-    queries: { staleTime: 30_000, refetchOnWindowFocus: nativeMobile, retry: 1 },
+    // Phones: the lists that may have loaded without an absent mailbox reload on return when stale.
+    queries: { staleTime: 30_000, refetchOnWindowFocus: nativeMobile && reloadOnReturn, retry: 1 },
   },
 });
 

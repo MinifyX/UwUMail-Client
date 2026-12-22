@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient, type Query, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "@/backend/backend";
 import { playNyu, type CameoName } from "@/components/nyu/cameo";
@@ -117,9 +117,15 @@ const ASKED_WITHOUT_IT = [
   ["calendarsAvailable"],
 ];
 
+/** Key roots of the lists a phone reloads (when stale) on coming back: the ones above, the space too. */
+const RELOADED_ON_RETURN = new Set(["spaceAccounts", "space", "shipments", "receipts", "contacts", "addressBooks"]);
+export const reloadOnReturn = (query: Query) => RELOADED_ON_RETURN.has(String(query.queryKey[0]));
+
 const down = (status: AccountStatus | undefined) => status?.state === "offline" || status?.state === "error";
 /** Mailboxes offline (or failing) since they were last idle; "syncing" in between doesn't count as back. */
 const wereDown = new Set<string>();
+/** Mailboxes idle at least once since the start; before that, lists came back without them too. */
+const idleSince = new Set<string>();
 
 /** A mailbox's sync state changed. Once it is idle (signed in, synced), lists that failed meanwhile load
  * again; after it was offline, those it was left out of too (iPhone: views opened right after the start). */
@@ -128,8 +134,13 @@ export function accountStatusChanged(client: QueryClient, accountId: string, sta
   if (down(status) || down(cached)) wereDown.add(accountId);
   void client.invalidateQueries({ queryKey: queryKeys.accounts });
   if (status.state !== "idle") return;
+  const first = !idleSince.has(accountId);
+  idleSince.add(accountId);
+  // Only when it is back (or there for the first time): every sync ends idle, and lists failing for
+  // good (a wrong password) shouldn't be asked again each time.
+  if (!wereDown.delete(accountId) && !first) return;
   void client.invalidateQueries({ predicate: (query) => query.state.status === "error" });
-  if (wereDown.delete(accountId)) for (const queryKey of ASKED_WITHOUT_IT) void client.invalidateQueries({ queryKey });
+  for (const queryKey of ASKED_WITHOUT_IT) void client.invalidateQueries({ queryKey });
 }
 
 export function useAccounts() {

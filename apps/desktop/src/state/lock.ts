@@ -27,7 +27,13 @@ export function isLocked(): boolean {
 
 /** Resolves once the lock doesn't cover UwUMail (at once when it doesn't). A sheet opened behind the
  * cover would make the cover itself inert, its Unlock button included. */
-export function whenUnlocked(): Promise<void> {
+export function whenUnlocked(now = Date.now()): Promise<void> {
+  // Back from the background, the lock may be due before visibilitychange says so (a tapped
+  // notification can come first): lock now rather than open a sheet the lock then covers.
+  const { leftAt, prompting } = useAppLock.getState();
+  if (!prompting && leftAt !== null && now - leftAt >= useSettings.getState().appLockAfter * 60_000) {
+    useAppLock.getState().setLocked(true);
+  }
   if (!isLocked()) return Promise.resolve();
   return new Promise((resolve) => {
     const stop = useAppLock.subscribe(() => {

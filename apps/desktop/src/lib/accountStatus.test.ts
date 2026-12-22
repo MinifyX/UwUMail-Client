@@ -44,10 +44,24 @@ describe("accountStatusChanged", () => {
     // The failed one and the contacts (left out while offline) again; a list that loaded fine stays.
     expect([failed.count, contacts.count, news.count]).toEqual([2, 2, 1]);
 
-    // An ordinary sync later (the list of mailboxes says idle by then) only retries what failed.
+    // An ordinary sync later (the list of mailboxes says idle by then) asks nothing again: a list
+    // failing for good isn't retried on every sync.
     client.setQueryData(queryKeys.accounts, [account("idle")]);
     accountStatusChanged(client, "a", { state: "idle" });
     await settle();
-    expect([failed.count, contacts.count]).toEqual([3, 2]);
+    expect([failed.count, contacts.count]).toEqual([2, 2]);
+  });
+
+  it("asks again once a mailbox is idle for the first time after the start, never offline before", async () => {
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.accounts, [{ id: "b", status: { state: "syncing" } } as unknown as Account]);
+    const shipments = shown(client, queryKeys.shipments);
+    await settle();
+    accountStatusChanged(client, "b", { state: "idle" });
+    await settle();
+    expect(shipments.count).toBe(2);
+    accountStatusChanged(client, "b", { state: "idle" });
+    await settle();
+    expect(shipments.count).toBe(2);
   });
 });

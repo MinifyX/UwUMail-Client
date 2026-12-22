@@ -68,6 +68,19 @@ describe("behind the app lock", () => {
     expect(done).toBe(true);
   });
 
+  it("a launch action on return waits even when it comes before visibilitychange", async () => {
+    useSettings.setState({ appLockAfter: 1 });
+    useAppLock.setState({ locked: false, leftAt: 1_000 });
+    let done = false;
+    void whenUnlocked(1_000 + 60_000).then(() => (done = true));
+    await Promise.resolve();
+    expect(done).toBe(false);
+    expect(useAppLock.getState().locked).toBe(true);
+    act(() => useAppLock.getState().setLocked(false));
+    await Promise.resolve();
+    expect(done).toBe(true);
+  });
+
   it("stays locked when unlocking fails, unless the phone has no screen lock any more", async () => {
     noPasscode.mockResolvedValueOnce(false);
     render(<AppLock />);

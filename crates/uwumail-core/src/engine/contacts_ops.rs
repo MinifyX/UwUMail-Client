@@ -383,11 +383,13 @@ impl Inner {
                         })
                     }));
                 }
-                // None could be read: an error, not an empty list kept as fresh.
-                if let (false, Some(error)) = (any, failed) {
-                    return Err(error);
+                match failed {
+                    // None could be read: an error, not an empty list kept as fresh.
+                    Some(error) if !any => return Err(error),
+                    // Some could: shown, but not kept, so the missing book's cards come back next time.
+                    Some(_) => return Ok(found),
+                    None => found,
                 }
-                found
             }
         };
         self.contact_card_lists.lock().unwrap().insert(account_id.to_string(), (Instant::now(), cards.clone()));
@@ -466,18 +468,12 @@ impl Engine {
     pub async fn address_books(&self) -> Result<Vec<AddressBookInfo>> {
         let accounts = self.inner.store.accounts()?;
         let lists = accounts.iter().map(|account| self.inner.address_book_entries(&account.id));
-        let mut books = Vec::new();
-        for (account, list) in accounts.iter().zip(futures::future::join_all(lists).await) {
-            match list {
-                Ok(entries) => {
-                    let mut infos: Vec<AddressBookInfo> = entries.into_iter().map(|entry| entry.info).collect();
-                    infos.sort_by(|a, b| a.sort_order.cmp(&b.sort_order).then_with(|| a.name.cmp(&b.name)));
-                    books.extend(infos);
-                }
-                Err(error) => tracing::debug!("No address books for {}: {error}", account.id),
-            }
-        }
-        Ok(books)
+        // Offline is an error, not "no address books" (the editor would have no book to save to).
+        found_or_failed(futures::future::join_all(lists).await.into_iter().map(|list| {
+            let mut infos: Vec<AddressBookInfo> = list?.into_iter().map(|entry| entry.info).collect();
+            infos.sort_by(|a, b| a.sort_order.cmp(&b.sort_order).then_with(|| a.name.cmp(&b.name)));
+            Ok(infos)
+        }))
     }
 
     /// A new address book, in the given account or the first one that has address books.
