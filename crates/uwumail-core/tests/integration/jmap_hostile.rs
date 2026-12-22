@@ -449,6 +449,15 @@ async fn connect_to(stub: &support::Stub) -> uwumail_core::Result<Client> {
     Client::connect(&http, stub.url("127.0.0.1", "/.well-known/jmap").as_str(), "mini@a.test", "dummy-password").await
 }
 
+/// A page that isn't JSON where the session should be (a captive portal, a proxy's error page right
+/// after the phone wakes up) is a connection problem, asked again, not "no JMAP here" remembered.
+#[tokio::test]
+async fn a_page_instead_of_the_session_is_a_connection_problem() {
+    let stub = http_stub(|_| Response::new(200, "<html>Sign in to the hotel Wi-Fi</html>")).await;
+    let error = connect_to(&stub).await.err().expect("no session");
+    assert_eq!(error.code, uwumail_core::ErrorCode::ConnectionFailed);
+}
+
 /// A session that names its endpoints on another site never sends the login there: announced under
 /// another name for the whole API, it moves to the address that answered; a single endpoint
 /// elsewhere is refused (audit CC-11).

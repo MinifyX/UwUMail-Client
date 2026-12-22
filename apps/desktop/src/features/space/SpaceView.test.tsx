@@ -91,6 +91,17 @@ describe("Space view", () => {
   });
   afterEach(cleanup);
 
+  // Right after the app comes back the server may not answer: that is no "All done for today".
+  it("shows a failed load with a retry, not an empty list", async () => {
+    useSpaceUi.setState({ area: "today" });
+    fake.spaceCall.mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(new Error("offline"));
+    wrap();
+    expect(await screen.findByText("This couldn't be loaded right now.")).toBeTruthy();
+    expect(screen.queryByText(i18n.t("space.empty.today"))).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByText("This couldn't be loaded right now.")).toBeNull());
+  });
+
   it("captures into the inbox and sorts a note into today's tasks", async () => {
     wrap();
     const field = await screen.findByRole("textbox", { name: "Note" });

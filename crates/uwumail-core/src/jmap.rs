@@ -1473,8 +1473,10 @@ async fn fetch_session(http: &reqwest::Client, url: &Url, auth: &Auth) -> Result
             return Err(Error::connection(format!("The JMAP server answered {status}.")));
         }
         let body = read_limited(response, MAX_SESSION).await?;
+        // Not JSON from a working address is likelier a captive portal or a proxy's error page than
+        // no JMAP at all: a connection problem, asked again, not "no JMAP here" remembered.
         let document: Value = serde_json::from_slice(&body)
-            .map_err(|_| Error::not_supported("There's no JMAP server at this address."))?;
+            .map_err(|_| Error::connection("The JMAP server sent something that isn't JMAP."))?;
         return Ok((document, landed));
     }
     Err(Error::auth("The user name or password is wrong."))

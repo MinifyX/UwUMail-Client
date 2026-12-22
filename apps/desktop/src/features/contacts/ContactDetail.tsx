@@ -195,9 +195,22 @@ export function ContactDetail({
   const prmOn = usePrmOn() === true;
 
   if (!contact) {
+    // Phones show only this while a contact is chosen: always a way back (iOS has no back gesture here).
     return (
-      <section className={clsx("flex items-center justify-center bg-surface", className)}>
-        <EmptyState art={<NyuScene name="pick" />} title={t("contacts.pick")} />
+      <section className={clsx("flex flex-col bg-surface", className)}>
+        {onBack && (
+          <header className="flex items-center gap-1 px-3 pt-3">
+            <IconButton
+              icon={ICONS.back}
+              label={t("contacts.back")}
+              onClick={onBack}
+              className={backWide ? undefined : "lg:hidden"}
+            />
+          </header>
+        )}
+        <div className="flex flex-1 items-center justify-center">
+          <EmptyState art={<NyuScene name="pick" />} title={t("contacts.pick")} />
+        </div>
       </section>
     );
   }

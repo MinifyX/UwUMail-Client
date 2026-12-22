@@ -15,6 +15,7 @@ import { useUi } from "@/state/ui";
 import { useCalendarUi, type EditorRequest } from "../calendar/state";
 import { useContacts } from "../contacts/useContactsData";
 import { PickerButton, PickerSheet } from "../mobile/PickerSheet";
+import { LoadFailed } from "../receipts/ReceiptsView";
 import { CaptureForm } from "./CaptureDialog";
 import { JournalPane, PlannerPane } from "./SpacePlanner";
 import { NotesPane } from "./SpaceNotes";
@@ -217,11 +218,22 @@ function AreaPane({ accountId, leading }: { accountId: string | null; leading?: 
   }
 }
 
+type Loaded = { isError: boolean; data?: unknown; refetch: () => Promise<unknown> };
+
+/** A retry when a list couldn't be loaded and has nothing to show, else null: a failed load is no "all done". */
+export function retryOf(...queries: Loaded[]): (() => void) | null {
+  if (!queries.some((query) => query.isError && query.data === undefined)) return null;
+  return () => queries.forEach((query) => void query.refetch());
+}
+
 /** Captured notes waiting to be sorted, and tasks without a bucket. */
 function InboxPane({ accountId, title, leading }: { accountId: string; title: string; leading?: ReactNode }) {
   const { t } = useT();
-  const { data: notes = [], isLoading } = useSpaceNotes(accountId, "inbox");
-  const { data: tasks = [] } = useSpaceTasks(accountId);
+  const notesQuery = useSpaceNotes(accountId, "inbox");
+  const tasksQuery = useSpaceTasks(accountId);
+  const { data: notes = [], isLoading } = notesQuery;
+  const { data: tasks = [] } = tasksQuery;
+  const retry = retryOf(notesQuery, tasksQuery);
   const actions = useSpaceActions(accountId);
   const sorting = useSpaceUi((s) => s.sorting);
   const phone = useIsPhone();
@@ -259,11 +271,16 @@ function InboxPane({ accountId, title, leading }: { accountId: string; title: st
           </ul>
         )}
         {open.length > 0 && <TaskList accountId={accountId} tasks={open} />}
-        {!isLoading && notes.length === 0 && open.length === 0 && (
-          <div className="grid flex-1 place-items-center p-6">
-            <EmptyState art={<NyuScene name="inbox" />} title={t("space.inbox.empty")} />
-          </div>
-        )}
+        {!isLoading &&
+          notes.length === 0 &&
+          open.length === 0 &&
+          (retry ? (
+            <LoadFailed message={t("space.loadFailed")} onRetry={retry} />
+          ) : (
+            <div className="grid flex-1 place-items-center p-6">
+              <EmptyState art={<NyuScene name="inbox" />} title={t("space.inbox.empty")} />
+            </div>
+          ))}
       </div>
     </>
   );
@@ -346,7 +363,9 @@ function TaskPane({
   leading?: ReactNode;
 }) {
   const { t } = useT();
-  const { data: tasks = [], isLoading } = useSpaceTasks(accountId);
+  const tasksQuery = useSpaceTasks(accountId);
+  const { data: tasks = [], isLoading } = tasksQuery;
+  const retry = retryOf(tasksQuery);
   const actions = useSpaceActions(accountId);
   const [text, setText] = useState("");
   const open = tasksOf(tasks, bucket);
@@ -385,11 +404,14 @@ function TaskPane({
         {open.length > 0 ? (
           <TaskList accountId={accountId} tasks={open} />
         ) : (
-          !isLoading && (
+          !isLoading &&
+          (retry ? (
+            <LoadFailed message={t("space.loadFailed")} onRetry={retry} />
+          ) : (
             <div className="grid h-full place-items-center p-6">
               <EmptyState art={<NyuScene name="done" />} title={t(`space.empty.${bucket}`)} />
             </div>
-          )
+          ))
         )}
       </div>
     </>
@@ -489,8 +511,11 @@ function TaskRow({
 /** Notes the AI sorted, newest first, each with what it made and "Undo". */
 function ProcessedPane({ accountId, title, leading }: { accountId: string; title: string; leading?: ReactNode }) {
   const { t, i18n } = useT();
-  const { data: notes = [], isLoading } = useSpaceNotes(accountId, "processed");
-  const { data: tasks = [] } = useSpaceTasks(accountId);
+  const notesQuery = useSpaceNotes(accountId, "processed");
+  const tasksQuery = useSpaceTasks(accountId);
+  const { data: notes = [], isLoading } = notesQuery;
+  const { data: tasks = [] } = tasksQuery;
+  const retry = retryOf(notesQuery, tasksQuery);
   const actions = useSpaceActions(accountId);
   const [undoing, setUndoing] = useState<string | null>(null);
   return (
@@ -543,11 +568,14 @@ function ProcessedPane({ accountId, title, leading }: { accountId: string; title
             ))}
           </ul>
         ) : (
-          !isLoading && (
+          !isLoading &&
+          (retry ? (
+            <LoadFailed message={t("space.loadFailed")} onRetry={retry} />
+          ) : (
             <div className="grid flex-1 place-items-center p-6">
               <EmptyState art={<NyuScene name="inbox" />} title={t("space.processed.empty")} />
             </div>
-          )
+          ))
         )}
       </div>
     </>

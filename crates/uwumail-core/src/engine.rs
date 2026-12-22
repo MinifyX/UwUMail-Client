@@ -69,6 +69,43 @@ fn dav_none_recent(at: Option<i64>) -> bool {
     at.is_some_and(|at| now_millis() / 1000 - at < DAV_NONE_REMEMBERED.as_secs() as i64)
 }
 
+/// What every account answered, put together. Accounts without the feature, or signed out of it
+/// (`definite_none`), just add nothing; one that couldn't be asked is an error only when nothing came back at all, so a mailbox
+/// that is offline right now never reads as "you have none" (and the app asks again).
+fn found_or_failed<T>(answers: impl IntoIterator<Item = Result<Vec<T>>>) -> Result<Vec<T>> {
+    let mut found = Vec::new();
+    let mut failed = None;
+    for answer in answers {
+        match answer {
+            Ok(list) => found.extend(list),
+            Err(error) if definite_none(&error) => {}
+            Err(error) => {
+                tracing::debug!("An account couldn't be asked: {error}");
+                failed.get_or_insert(error);
+            }
+        }
+    }
+    match failed {
+        Some(error) if found.is_empty() => Err(error),
+        _ => Ok(found),
+    }
+}
+
+/// Whether a contacts or calendar lookup failed for good ("none here", sign in again) rather than
+/// for now (a network hiccup), so it is remembered and the account counts as checked.
+fn definite_none(error: &Error) -> bool {
+    matches!(error.code, ErrorCode::NotSupported | ErrorCode::SignInAgain | ErrorCode::AdminConsentRequired)
+}
+
+/// Whether a lookup gave an answer worth keeping: a source, or a definite "none".
+fn checked<T>(known: &Option<Result<T>>) -> bool {
+    match known {
+        Some(Ok(_)) => true,
+        Some(Err(error)) => definite_none(error),
+        None => false,
+    }
+}
+
 fn now_millis() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -271,6 +308,9 @@ impl Engine {
         let http = crate::tls::http_client()?
             .user_agent(concat!("UwUMail/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(20))
+            // Phones cut sockets in the background: drop idle ones instead of hanging on them after.
+            .pool_idle_timeout(Duration::from_secs(30))
+            .tcp_keepalive(Duration::from_secs(30))
             .build()
             .map_err(|e| Error::internal(format!("HTTP client setup failed: {e}")))?;
         let (events, _) = broadcast::channel(256);
@@ -2845,6 +2885,28 @@ fn reread_tnef() -> &'static Mutex<HashSet<String>> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn an_account_that_couldnt_be_asked_is_no_empty_answer() {
+        let failed = || Err::<Vec<u8>, _>(Error::connection("down"));
+        let none = || Err::<Vec<u8>, _>(Error::not_supported("none"));
+        // Alone, or next to accounts that only said "none": an error, so the app asks again.
+        assert_eq!(found_or_failed([failed()]).unwrap_err().code, ErrorCode::ConnectionFailed);
+        assert_eq!(found_or_failed([Ok(vec![]), none(), failed()]).unwrap_err().code, ErrorCode::ConnectionFailed);
+        // What others found still shows; "none here" and nothing at all are no error.
+        assert_eq!(found_or_failed([Ok(vec![1]), failed()]).unwrap(), [1]);
+        assert_eq!(found_or_failed([none(), Ok(vec![])]).unwrap(), Vec::<u8>::new());
+        assert_eq!(found_or_failed(Vec::<Result<Vec<u8>>>::new()).unwrap(), Vec::<u8>::new());
+    }
+
+    #[test]
+    fn only_a_definite_none_counts_as_checked() {
+        assert!(checked(&Some(Ok(()))));
+        assert!(checked::<()>(&Some(Err(Error::not_supported("none")))));
+        assert!(checked::<()>(&Some(Err(Error::new(ErrorCode::SignInAgain, "again")))));
+        assert!(!checked::<()>(&Some(Err(Error::connection("down")))));
+        assert!(!checked::<()>(&None));
+    }
 
     #[test]
     fn retry_delay_doubles_from_ten_seconds_up_to_five_minutes() {

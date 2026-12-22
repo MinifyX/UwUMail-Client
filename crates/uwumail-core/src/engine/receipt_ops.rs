@@ -34,16 +34,16 @@ fn off() -> Error {
 
 impl Engine {
     /// The mailboxes whose server keeps receipts; shared mailboxes never do, and servers that
-    /// can't be asked right now are left out.
+    /// can't be asked right now are left out, unless none can (then it's an error).
     pub async fn receipt_accounts(&self) -> Result<Vec<ReceiptAccount>> {
         let accounts = self.inner.store.accounts()?;
         let asks =
             accounts.into_iter().filter(|account| account.protocol == Protocol::Jmap).map(|account| async move {
-                let client = self.receipts_client(&account.id).await.ok()?;
-                let session = client.session.receipts.clone()?;
-                Some(ReceiptAccount { account_id: account.id, session })
+                let client = self.receipts_client(&account.id).await?;
+                let session = client.session.receipts.clone().ok_or_else(off)?;
+                Ok(vec![ReceiptAccount { account_id: account.id, session }])
             });
-        Ok(futures::future::join_all(asks).await.into_iter().flatten().collect())
+        found_or_failed(futures::future::join_all(asks).await)
     }
 
     /// The login of a mailbox with receipts.

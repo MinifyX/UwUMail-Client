@@ -42,23 +42,18 @@ impl Engine {
     pub async fn shipments(&self, hidden: bool) -> Result<Vec<Shipment>> {
         let accounts = self.inner.store.accounts()?;
         let asks = accounts.into_iter().map(|account| async move {
-            match self.inner.shipments_source(&account.id, account.protocol).await {
+            Ok::<_, Error>(match self.inner.shipments_source(&account.id, account.protocol).await? {
                 Source::Server(client) => {
-                    match tokio::time::timeout(LIST_WAIT, jmap_shipments::list(&client, hidden)).await {
-                        Ok(Ok(list)) => self.inner.with_local_email_ids(&account.id, list),
-                        Ok(Err(error)) => {
-                            tracing::debug!("{} couldn't list its shipments: {error}", account.id);
-                            Vec::new()
-                        }
-                        Err(_) => Vec::new(),
-                    }
+                    let list = tokio::time::timeout(LIST_WAIT, jmap_shipments::list(&client, hidden))
+                        .await
+                        .map_err(|_| Error::connection("The mail server didn't answer in time."))??;
+                    self.inner.with_local_email_ids(&account.id, list)
                 }
                 Source::Off => Vec::new(),
                 Source::Local => self
                     .inner
                     .store
-                    .local_shipments(&account.id)
-                    .unwrap_or_default()
+                    .local_shipments(&account.id)?
                     .into_iter()
                     .filter(|shipment| shipment.hidden == hidden)
                     .map(|mut shipment| {
@@ -67,31 +62,31 @@ impl Engine {
                         shipment
                     })
                     .collect(),
-            }
+            })
         });
-        let mut all: Vec<Shipment> = futures::future::join_all(asks).await.into_iter().flatten().collect();
+        let mut all = found_or_failed(futures::future::join_all(asks).await)?;
         all.sort_by_key(|shipment| std::cmp::Reverse(shipments::seconds(&shipment.updated)));
         Ok(all)
     }
 
-    /// Per account whether it has parcels and may switch them; shared mailboxes and servers that
-    /// can't be reached right now are left out.
+    /// Per account whether it has parcels and may switch them; shared mailboxes are left out, and
+    /// so are servers that can't be reached right now, unless none can (then it's an error).
     pub async fn shipment_accounts(&self) -> Result<Vec<ShipmentAccount>> {
         let accounts = self.inner.store.accounts()?;
         let asks = accounts.into_iter().map(|account| async move {
             if self.inner.jmap_share_of(&account.id).is_some() {
-                return None;
+                return Ok(Vec::new());
             }
             let (on, switchable) = if account.protocol == Protocol::Jmap {
-                let client = tokio::time::timeout(LIST_WAIT, self.inner.jmap_client(&account.id)).await.ok()?.ok()?;
+                let client = self.inner.jmap_client_within(&account.id).await?;
                 let session = &client.session;
                 (session.shipments_by() != ShipmentsBy::Off, session.shipments_offered && session.user_settings)
             } else {
                 (true, false)
             };
-            Some(ShipmentAccount { account_id: account.id, on, switchable })
+            Ok::<_, Error>(vec![ShipmentAccount { account_id: account.id, on, switchable }])
         });
-        Ok(futures::future::join_all(asks).await.into_iter().flatten().collect())
+        found_or_failed(futures::future::join_all(asks).await)
     }
 
     /// Follows a parcel by hand. Returns its id.
@@ -103,7 +98,7 @@ impl Engine {
         title: Option<&str>,
     ) -> Result<String> {
         let account = self.inner.store.account(account_id)?;
-        let id = match self.inner.shipments_source(account_id, account.protocol).await {
+        let id = match self.inner.shipments_source(account_id, account.protocol).await? {
             Source::Server(client) => jmap_shipments::create(&client, carrier, number, title).await?,
             Source::Off => return Err(off()),
             Source::Local => self.inner.change_local(account_id, |list| {
@@ -126,7 +121,7 @@ impl Engine {
         hidden: Option<bool>,
     ) -> Result<()> {
         let account = self.inner.store.account(account_id)?;
-        match self.inner.shipments_source(account_id, account.protocol).await {
+        match self.inner.shipments_source(account_id, account.protocol).await? {
             Source::Server(client) => jmap_shipments::update(&client, id, title, hidden).await?,
             Source::Off => return Err(off()),
             Source::Local => {
@@ -159,7 +154,7 @@ impl Engine {
             .map(|at| shipments::format_time(at.with_timezone(&Utc)))
             .map_err(|_| Error::invalid("That is no time."))?;
         let account = self.inner.store.account(account_id)?;
-        match self.inner.shipments_source(account_id, account.protocol).await {
+        match self.inner.shipments_source(account_id, account.protocol).await? {
             Source::Server(client) => jmap_shipments::mark(&client, id, &at, status, undo).await?,
             Source::Off => return Err(off()),
             Source::Local => self.inner.change_local(account_id, |list| {
@@ -179,7 +174,7 @@ impl Engine {
     /// `notSupported`, `unavailable` or `notFound`); only UwUMail servers with the lookup can.
     pub async fn refresh_shipment(&self, account_id: &str, id: &str) -> Result<Option<String>> {
         let account = self.inner.store.account(account_id)?;
-        let Source::Server(client) = self.inner.shipments_source(account_id, account.protocol).await else {
+        let Source::Server(client) = self.inner.shipments_source(account_id, account.protocol).await? else {
             return Ok(Some("notSupported".into()));
         };
         let refused = jmap_shipments::refresh(&client, id).await?;
@@ -192,7 +187,7 @@ impl Engine {
     /// Puts parcel `other` into `id`, or takes it back out (`undo`); only UwUMail servers can.
     pub async fn merge_shipment(&self, account_id: &str, id: &str, other: &str, undo: bool) -> Result<()> {
         let account = self.inner.store.account(account_id)?;
-        let Source::Server(client) = self.inner.shipments_source(account_id, account.protocol).await else {
+        let Source::Server(client) = self.inner.shipments_source(account_id, account.protocol).await? else {
             return Err(Error::not_supported("Only a UwUMail server merges parcels."));
         };
         jmap_shipments::merge(&client, id, other, undo).await?;
@@ -203,7 +198,7 @@ impl Engine {
     /// Deletes one; `ignore_senders` asks its UwUMail server to make no parcels from its senders.
     pub async fn delete_shipment(&self, account_id: &str, id: &str, ignore_senders: bool) -> Result<()> {
         let account = self.inner.store.account(account_id)?;
-        match self.inner.shipments_source(account_id, account.protocol).await {
+        match self.inner.shipments_source(account_id, account.protocol).await? {
             Source::Server(client) => jmap_shipments::destroy(&client, id, ignore_senders).await?,
             Source::Off => return Err(off()),
             Source::Local => self.inner.change_local(account_id, |list| {
@@ -220,7 +215,7 @@ impl Engine {
     /// `remove` off the list. Never for shared mailboxes (the server's list is the owner's).
     pub async fn ignored_shipment_senders(&self, account_id: &str, remove: &[String]) -> Result<Vec<IgnoredSender>> {
         let account = self.inner.store.account(account_id)?;
-        let Source::Server(client) = self.inner.shipments_source(account_id, account.protocol).await else {
+        let Source::Server(client) = self.inner.shipments_source(account_id, account.protocol).await? else {
             return Err(Error::not_supported("Only a UwUMail server ignores senders."));
         };
         jmap_shipments::ignored(&client, remove).await
@@ -285,23 +280,28 @@ impl Engine {
 }
 
 impl Inner {
-    /// Where the account's shipments are kept. A shared mailbox has none of its own; an
-    /// unreachable server leaves those kept here.
-    async fn shipments_source(&self, account_id: &str, protocol: Protocol) -> Source {
+    /// Where the account's shipments are kept. A shared mailbox has none of its own. A server that
+    /// can't be reached is an error: which list counts is only known once it answers.
+    async fn shipments_source(&self, account_id: &str, protocol: Protocol) -> Result<Source> {
         if self.jmap_share_of(account_id).is_some() {
-            return Source::Off;
+            return Ok(Source::Off);
         }
         if protocol != Protocol::Jmap {
-            return Source::Local;
+            return Ok(Source::Local);
         }
-        match tokio::time::timeout(LIST_WAIT, self.jmap_client(account_id)).await {
-            Ok(Ok(client)) => match client.session.shipments_by() {
-                ShipmentsBy::Server => Source::Server(client),
-                ShipmentsBy::Off => Source::Off,
-                ShipmentsBy::App => Source::Local,
-            },
-            _ => Source::Local,
-        }
+        let client = self.jmap_client_within(account_id).await?;
+        Ok(match client.session.shipments_by() {
+            ShipmentsBy::Server => Source::Server(client),
+            ShipmentsBy::Off => Source::Off,
+            ShipmentsBy::App => Source::Local,
+        })
+    }
+
+    /// The JMAP login, or an error once a list would wait too long for it.
+    async fn jmap_client_within(&self, account_id: &str) -> Result<Arc<JmapClient>> {
+        tokio::time::timeout(LIST_WAIT, self.jmap_client(account_id))
+            .await
+            .map_err(|_| Error::connection("The mail server didn't answer in time."))?
     }
 
     /// The server's email ids as this device's message ids; mail not stored here is left out.
@@ -474,6 +474,22 @@ Message-ID: <{uid}@dhl.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r
         assert_eq!(notices[0].name, "DHL 00340434161234567890");
         // A second sync rings no more.
         assert!(engine.inner.notices("acc", &list, now).unwrap().is_empty());
+    }
+
+    /// A server that can't be asked (cold start, just back from the background) must not answer
+    /// "none": the app would keep an empty list as if it were true (iPhone: parcels, receipts and
+    /// contacts empty on the first open, contacts gone after an edit).
+    #[tokio::test]
+    async fn a_server_that_cant_be_asked_is_an_error_not_an_empty_list() {
+        let (_dir, engine, _) = engine();
+        engine.create_shipment("acc", "ups", "1Z 999", None).await.unwrap();
+        // Now on a JMAP server it can't sign in to (no address, no password).
+        engine.inner.store.set_account_protocol("acc", Protocol::Jmap).unwrap();
+        assert!(engine.shipments(false).await.is_err(), "not the list kept here");
+        assert!(engine.shipment_accounts().await.is_err());
+        assert!(engine.create_shipment("acc", "ups", "1Z 998", None).await.is_err(), "kept where nobody looks");
+        assert!(engine.receipt_accounts().await.is_err());
+        assert!(engine.contact_cards().await.is_err());
     }
 
     /// The mailbox as one on a UwUMail server whose session (see jmap's tests) has parcels off.

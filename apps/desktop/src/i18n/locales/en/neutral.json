@@ -2781,6 +2781,7 @@
     "search": "Search"
   },
   "shipments": {
+    "loadFailed": "The parcels couldn't be loaded.",
     "add": "Add shipment",
     "addButton": "Add",
     "empty": {
@@ -4251,6 +4252,7 @@
     }
   },
   "space": {
+    "loadFailed": "This couldn't be loaded right now.",
     "back": "Back",
     "account": "Mailbox",
     "delete": "Delete",

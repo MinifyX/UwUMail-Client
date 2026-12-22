@@ -4,6 +4,7 @@ import { mobile, nativeMobile } from "@/backend/mobile";
 import { resolveLanguage, useT } from "@/i18n";
 import { useResolvedTheme } from "@/lib/theme";
 import { useAccounts } from "@/lib/queries";
+import { whenUnlocked } from "@/state/lock";
 import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
@@ -71,6 +72,8 @@ export function useMobileBridge() {
   useEffect(() => {
     if (!nativeMobile) return;
     const take = async () => {
+      // Shares and links that arrive while locked wait for the unlock (their sheets would block it).
+      await whenUnlocked();
       const action = await mobile.takeLaunchAction();
       if (!action) return;
       const ui = useUi.getState();

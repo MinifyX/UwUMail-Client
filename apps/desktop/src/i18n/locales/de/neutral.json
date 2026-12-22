@@ -2781,6 +2781,7 @@
     "search": "Suchen"
   },
   "shipments": {
+    "loadFailed": "Die Pakete konnten nicht geladen werden.",
     "add": "Sendung hinzufügen",
     "addButton": "Hinzufügen",
     "empty": {
@@ -4251,6 +4252,7 @@
     }
   },
   "space": {
+    "loadFailed": "Das konnte gerade nicht geladen werden.",
     "back": "Zurück",
     "account": "Postfach",
     "delete": "Löschen",
