@@ -6,7 +6,8 @@ import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { useIsPhone } from "@/lib/device";
 import { SpaceLinks } from "./SpaceLinks";
-import { PaneHeader } from "./SpaceView";
+import { LoadFailed } from "../receipts/ReceiptsView";
+import { PaneHeader, retryOf } from "./SpaceView";
 import { draftOf, MAX_TEXT, setDraft, splitTags } from "./space";
 import { useSpaceActions, useSpaceNotes, useSpaceUi } from "./useSpace";
 
@@ -16,7 +17,9 @@ export function NotesPane({ accountId, title, leading }: { accountId: string; ti
   const phone = useIsPhone();
   const [search, setSearch] = useState("");
   const noteId = useSpaceUi((s) => s.noteId);
-  const { data: notes = [], isLoading } = useSpaceNotes(accountId, "note", search);
+  const notesQuery = useSpaceNotes(accountId, "note", search);
+  const { data: notes = [], isLoading } = notesQuery;
+  const retry = retryOf(notesQuery);
   const open = noteId === "new" ? null : notes.find((note) => note.id === noteId);
   const editing = noteId === "new" || !!open;
   const list = (
@@ -30,7 +33,9 @@ export function NotesPane({ accountId, title, leading }: { accountId: string; ti
           onChange={(event) => setSearch(event.target.value)}
         />
       </div>
-      {notes.length === 0 && !isLoading ? (
+      {retry ? (
+        <LoadFailed message={t("space.loadFailed")} onRetry={retry} />
+      ) : notes.length === 0 && !isLoading ? (
         <p className="px-4 py-3 text-[13px] text-muted">{t(search ? "space.notes.noMatch" : "space.notes.empty")}</p>
       ) : (
         <ul aria-label={t("space.area.notes")} className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
