@@ -15,9 +15,11 @@ import {
   type MobilePlatform,
   type TabItem,
 } from "@uwusuite/design";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { MailboxView } from "@/backend/types";
 import { Avatar } from "@/components/ui/Avatar";
+import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
 import { MobileToaster } from "@/components/ui/Toaster";
 import { useT } from "@/i18n";
 import { accountLabel } from "@/lib/accountLabel";
@@ -141,6 +143,16 @@ function AccountSheet({
               openSettings("accounts");
             }}
           />
+          {/* The app lock (Face ID or code, off unless switched on) is one tap away. */}
+          <ListRow
+            icon={ICONS.locked}
+            iconTone="neutral"
+            title={t("settings.security")}
+            onClick={() => {
+              onClose();
+              openSettings("security");
+            }}
+          />
           <ListRow
             tone="accent"
             title={t("nav.addAccount")}
@@ -159,6 +171,12 @@ function AccountSheet({
 function Unavailable({ kind }: { kind: "calendar" | "contacts" }) {
   const { t } = useT();
   const openSettings = useUi((s) => s.openSettings);
+  const client = useQueryClient();
+  // The answer is kept for good (staleTime Infinity) and nothing else asks while this shows: ask once
+  // more, so a server that couldn't be reached at the start doesn't hide the tab until a restart.
+  useEffect(() => {
+    void client.invalidateQueries({ queryKey: [kind === "calendar" ? "calendarsAvailable" : "contactsAvailable"] });
+  }, [client, kind]);
   return (
     <Screen title={t(`nav.section.${kind}`)} largeTitle platform={platform}>
       <EmptyState
@@ -202,6 +220,7 @@ export function MobileShell() {
   const [searching, setSearching] = useState(false);
   const [draft, setDraft] = useState(search);
   const [accountsOpen, setAccountsOpen] = useState(false);
+  const [leavingTo, setLeavingTo] = useState<Tab | null>(null);
 
   const tab: Tab = settingsOpen !== null || onSettingsTab ? "settings" : section;
 
@@ -255,6 +274,11 @@ export function MobileShell() {
   const changeTab = (next: Tab) => {
     if (next === "settings") {
       setOnSettingsTab(true);
+      return;
+    }
+    // A half-filled settings form isn't thrown away by a tap on another tab without asking.
+    if (settingsOpen !== null && useUi.getState().settingsFormDirty) {
+      setLeavingTo(next);
       return;
     }
     if (settingsOpen !== null) closeSettings();
@@ -314,7 +338,13 @@ export function MobileShell() {
       ) : (
         <>
           {listOpen ? (
-            <MobileList platform={platform} onBack={() => setListOpen(false)} searchBar={androidSearch} />
+            <MobileList
+              platform={platform}
+              onBack={() => setListOpen(false)}
+              searchBar={androidSearch}
+              // The app opens here: on the iPhone the avatar (accounts, settings) has to be here too.
+              account={platform === "ios" ? avatar : undefined}
+            />
           ) : (
             <MobileMailboxes
               platform={platform}
@@ -365,6 +395,15 @@ export function MobileShell() {
         onClose={() => setAccountsOpen(false)}
         onOpen={openView}
         onSettings={platform === "ios" ? () => setOnSettingsTab(true) : undefined}
+      />
+      <ConfirmDiscardDialog
+        open={leavingTo !== null}
+        onKeepEditing={() => setLeavingTo(null)}
+        onDiscard={() => {
+          closeSettings();
+          if (leavingTo) changeTab(leavingTo);
+          setLeavingTo(null);
+        }}
       />
       {isIos && <Composer />}
       <MobileToaster platform={platform} />

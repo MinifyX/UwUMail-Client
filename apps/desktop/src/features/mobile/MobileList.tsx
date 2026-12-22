@@ -70,11 +70,14 @@ export function MobileList({
   onBack,
   leading,
   searchBar,
+  account,
 }: {
   platform: MobilePlatform;
   onBack: () => void;
   leading?: ReactNode;
   searchBar?: ReactNode;
+  /** The account button, last in the bar (the iPhone's way to the settings). */
+  account?: ReactNode;
 }) {
   const { t } = useT();
   const view = useUi((s) => s.view);
@@ -237,6 +240,7 @@ export function MobileList({
           onClick={() => openCompose({ mode: "new" })}
         />
       )}
+      {account}
     </>
   );
 
