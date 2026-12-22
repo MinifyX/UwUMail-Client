@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { Account, AddressBookInfo, ContactRecord } from "@/backend/types";
 import { ARMING_MS } from "@/components/ui/armed";
 import { i18n } from "@/i18n";
+import { PHONE_QUERY } from "@/lib/device";
 import { useSettings } from "@/state/settings";
 import { useUi } from "@/state/ui";
 import { ContactEditor } from "./ContactEditor";
@@ -146,6 +147,33 @@ describe("contacts flows", () => {
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search contacts" }), { target: { value: "5550199" } });
     await waitFor(() => expect(within(list).getByText("Otto Beispiel")).toBeTruthy());
+  });
+
+  describe("on a phone", () => {
+    const wide = window.matchMedia;
+    beforeEach(() => {
+      window.matchMedia = (query: string) => ({ ...wide(query), matches: query === PHONE_QUERY });
+    });
+    afterEach(() => {
+      window.matchMedia = wide;
+    });
+
+    // A save that changed the id, or a list that came back without it, left the whole tab on
+    // "Choose a contact" with no way out until a restart.
+    it("goes back to the list when the chosen contact is gone", async () => {
+      act(() => useContactsUi.getState().select("gone"));
+      renderContacts();
+      expect(await screen.findByText("Otto Beispiel")).toBeTruthy();
+      expect(useContactsUi.getState().selectedId).toBeNull();
+    });
+
+    it("offers a way back while the contacts are still loading", async () => {
+      fake.contacts.mockReturnValueOnce(new Promise(() => {}));
+      act(() => useContactsUi.getState().select("k1"));
+      renderContacts();
+      fireEvent.click(await screen.findByRole("button", { name: "Back to contacts" }));
+      expect(useContactsUi.getState().selectedId).toBeNull();
+    });
   });
 
   it("shows a contact and asks before deleting it", async () => {

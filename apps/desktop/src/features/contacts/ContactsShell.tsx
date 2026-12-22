@@ -208,6 +208,12 @@ function PhoneContacts({ prmOn }: { prmOn: boolean }) {
   useBackLayer(drawerOpen, () => setDrawerOpen(false));
   useBackLayer(selectedId !== null, () => useContactsUi.getState().select(null));
   useBackLayer(prmOn && page === "settings" && !selectedId, () => useContactsUi.setState({ page: "today" }));
+  // A contact no longer in the loaded list (deleted, moved to another address book): back to the list.
+  const { data: list, isSuccess } = useContacts();
+  useEffect(() => {
+    if (isSuccess && selectedId && !list.some((contact) => contact.id === selectedId))
+      useContactsUi.getState().select(null);
+  }, [isSuccess, list, selectedId]);
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-surface">
