@@ -27,6 +27,9 @@ export function useThreadActions() {
 
   /** `inJunk`: the threads lie in junk, so "spam" takes them back out. */
   const run = async (action: Exclude<SwipeAction, "none">, threads: ThreadSummary[], inJunk = false) => {
+    // The rows leave at once; their messages load behind it.
+    if (action === "trash")
+      return actions.trash(messagesOf(threads), { threadIds: threads.map((thread) => thread.id) });
     const messages = await messagesOf(threads);
     const ids = messages.map((message) => message.id);
     switch (action) {
@@ -48,8 +51,6 @@ export function useThreadActions() {
         return actions.archive(ids);
       case "spam":
         return actions.spam(ids, !inJunk);
-      case "trash":
-        return actions.trash(messages);
       case "snooze":
         return requestSnooze(messages);
     }

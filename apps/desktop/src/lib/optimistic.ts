@@ -1,11 +1,12 @@
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
-import type { FlagChange, ThreadDetail, ThreadPage, ThreadSummary } from "@/backend/types";
+import type { FlagChange, Folder, Message, ThreadDetail, ThreadPage, ThreadSummary } from "@/backend/types";
 
 // Instant feedback: the lists change in the query cache right away and the action runs behind it.
 // Whatever happens, the caller refetches afterwards, which puts back a row whose action failed.
 
 const THREADS = ["threads"] as const;
 const THREAD = ["thread"] as const;
+const FOLDERS = ["folders"] as const;
 
 type Lists = InfiniteData<ThreadPage> | undefined;
 
@@ -61,6 +62,19 @@ export function hideMessages(client: QueryClient, ids: string[]) {
     if (!count) return thread;
     return count >= thread.messageCount ? null : { ...thread, messageCount: thread.messageCount - count };
   });
+}
+
+/** The folders count mail that leaves them at once: fewer in all, fewer unread. The refetch brings the true numbers. */
+export function countOut(client: QueryClient, messages: Pick<Message, "folderId" | "flags">[]) {
+  void client.cancelQueries({ queryKey: FOLDERS });
+  client.setQueryData<Folder[]>(FOLDERS, (folders) =>
+    folders?.map((folder) => {
+      const here = messages.filter((message) => message.folderId === folder.id);
+      if (here.length === 0) return folder;
+      const unread = here.filter((message) => !message.flags.seen).length;
+      return { ...folder, total: Math.max(0, folder.total - here.length), unread: Math.max(0, folder.unread - unread) };
+    }),
+  );
 }
 
 /** Read and flagged show at once, on the lists' rows and in the open conversation. */
