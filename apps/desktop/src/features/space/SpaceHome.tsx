@@ -320,7 +320,7 @@ function Row({ color, time, title, onClick }: { color?: string; time: string; ti
         className="h-4 w-1 shrink-0 rounded-full bg-accent"
         style={color ? { backgroundColor: color } : undefined}
       />
-      <span className="w-12 shrink-0 text-muted tabular-nums">{time}</span>
+      <span className="w-16 shrink-0 whitespace-nowrap text-muted tabular-nums">{time}</span>
       <span className="min-w-0 truncate">{title}</span>
     </button>
   );
