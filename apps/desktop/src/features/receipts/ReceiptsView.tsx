@@ -8,23 +8,28 @@ import {
   IconButton,
   ICONS,
   Menu,
+  NavButton,
   Pill,
   ReceiptMonthHeader,
   ReceiptPurgeBadge,
   ReceiptRow,
+  Screen,
   Select,
   Spinner,
   TextInput,
   type MenuEntry,
+  type MobilePlatform,
 } from "@uwusuite/design";
 import { useDeferredValue, useId, useState } from "react";
 import type { Receipt } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { useBackLayer } from "@/lib/backStack";
-import { useIsPhone } from "@/lib/device";
+import { isAndroid, useIsPhone } from "@/lib/device";
 import { canRemember, groupByMonth, invoiceOf, receiptData, spanOf } from "@/lib/receipts";
 import { useUi } from "@/state/ui";
+import { TabScreen } from "../mobile/TabScreen";
+import { ParcelSegments } from "../shipments/ParcelSegments";
 import { showShipment } from "../shipments/useShipments";
 import { DeleteReceipt } from "./DeleteReceipt";
 import { ExportReceipts, MonthOptions, yearsBack } from "./ExportReceipts";
@@ -39,6 +44,8 @@ function openMail(emailId: string) {
 
 const toParcels = () => useUi.getState().setSection("shipments");
 
+const platform: MobilePlatform = isAndroid ? "android" : "ios";
+
 /** The receipts by month with their sums, filtered by year, month, business and text; and the trash. */
 export function ReceiptsView() {
   const { t } = useT();
@@ -51,37 +58,37 @@ export function ReceiptsView() {
 
   if (!phone) return <ReceiptsDesk />;
 
-  const body = (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pt-4 pb-8 sm:px-6">
-      <header className="flex flex-wrap items-center gap-2">
-        {trash ? (
-          <IconButton icon={ICONS.back} label={t("receipts.back")} onClick={() => setTrash(false)} />
-        ) : (
-          phone && <IconButton icon={ICONS.back} label={t("receipts.toParcels")} onClick={toParcels} />
-        )}
-        <h1 className="min-w-0 flex-1 basis-40 text-large leading-tight font-extrabold tracking-[-0.02em]">
-          {trash ? t("receipts.trash") : t("nav.section.receipts")}
-        </h1>
-        {!trash && (
-          <div className="flex gap-2">
-            <Button icon={ICONS.delete} size="sm" variant="ghost" onClick={() => setTrash(true)}>
-              {t("receipts.trash")}
-            </Button>
-            <Button icon={ICONS.download} size="sm" onClick={() => setExporting(true)}>
-              {t("receipts.export")}
-            </Button>
-          </div>
-        )}
-      </header>
-      {trash ? <Trash /> : <List />}
-      {exporting && <ExportReceipts onClose={() => setExporting(false)} />}
-    </div>
-  );
-
+  const content = <div className="flex w-full flex-col gap-5 px-4 pt-2 pb-8">{trash ? <Trash /> : <List />}</div>;
+  if (trash)
+    return (
+      <Screen title={t("receipts.trash")} onBack={() => setTrash(false)} platform={platform} className="uwu-push-in">
+        {content}
+      </Screen>
+    );
   return (
-    <section aria-label={t("nav.section.receipts")} className="h-full overflow-y-auto bg-surface">
-      {body}
-    </section>
+    <TabScreen
+      title={t("nav.section.shipments")}
+      trailing={
+        <>
+          <NavButton
+            icon={ICONS.delete}
+            label={t("receipts.trash")}
+            platform={platform}
+            onClick={() => setTrash(true)}
+          />
+          <NavButton
+            icon={ICONS.download}
+            label={t("receipts.export")}
+            platform={platform}
+            onClick={() => setExporting(true)}
+          />
+        </>
+      }
+      segments={<ParcelSegments value="receipts" />}
+    >
+      {content}
+      {exporting && <ExportReceipts onClose={() => setExporting(false)} />}
+    </TabScreen>
   );
 }
 

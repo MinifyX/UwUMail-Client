@@ -3590,6 +3590,7 @@
     }
   },
   "news": {
+    "loadFailed": "The sources couldn't be loaded.",
     "back": "Back",
     "account": "Mailbox",
     "actions": "Article actions",
@@ -3717,7 +3718,8 @@
     "notification": {
       "title": "{{n}} new articles in {{title}}",
       "count": "{{n}} new articles"
-    }
+    },
+    "manage": "Edit sources"
   },
   "receipts": {
     "labels": {

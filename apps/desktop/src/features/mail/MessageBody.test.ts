@@ -143,8 +143,22 @@ describe("buildDocument", () => {
 
   it("does not force app typography onto HTML mail", () => {
     const doc = buildDocument(message({ bodyHtml: "<p>Hi</p>" }), false, "light");
-    expect(doc).not.toContain("overflow-wrap:anywhere");
+    expect(doc).not.toMatch(/#[\w-]+\{overflow-wrap:anywhere/);
     expect(doc).not.toContain("font:15px");
+  });
+
+  it("lets an overlong word in a table cell wrap instead of shrinking the whole mail", () => {
+    const doc = buildDocument(
+      message({ bodyHtml: "<table><tr><td>https://shop.example/?code=AAAA</td></tr></table>" }),
+      false,
+      "light",
+    );
+    expect(doc).toContain("td,th{overflow-wrap:anywhere}");
+  });
+
+  it("stops iOS from enlarging the mail's text behind its fixed line heights", () => {
+    const doc = buildDocument(message({ bodyHtml: "<p>Hi</p>" }), false, "light");
+    expect(doc).toContain("-webkit-text-size-adjust:100%");
   });
 
   describe("fonts", () => {
