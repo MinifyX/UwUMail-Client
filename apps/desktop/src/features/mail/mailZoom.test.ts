@@ -55,4 +55,29 @@ describe("fitAndZoom", () => {
     stop();
     vi.unstubAllGlobals();
   });
+
+  it("fits a mail whose child overflows its wrapper, rather than cutting it off", () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private callback: () => void) {}
+        observe() {
+          this.callback();
+        }
+        disconnect() {}
+      },
+    );
+    document.body.innerHTML = `<div id="root"><div id="${FIT_ID}"><div style="max-width:200px"><img width="400"></div></div></div>`;
+    const root = document.getElementById("root")!;
+    const fit = document.getElementById(FIT_ID)!;
+    // jsdom has no layout: the wrapper is as wide as the reader, the picture sticks out past it.
+    Object.defineProperty(root, "clientWidth", { value: 200 });
+    Object.defineProperty(fit, "offsetWidth", { value: 200 });
+    Object.defineProperty(fit, "scrollWidth", { value: 400 });
+    const stop = fitAndZoom(document, root, () => {});
+    expect(fit.style.getPropertyValue("zoom")).toBe("0.5");
+    expect(root.style.overflowX).toBe("clip");
+    stop();
+    vi.unstubAllGlobals();
+  });
 });

@@ -282,7 +282,11 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail, on
         type="button"
         // A draft is continued in the composer rather than read.
         onClick={message.flags.draft ? () => void openDraftMessage(message.id) : onExpand}
-        className="flex w-full items-center gap-3 rounded-2xl border border-hairline bg-surface px-4 py-3 text-left hover:bg-elevated"
+        className={clsx(
+          "flex items-center gap-3 border-hairline bg-surface px-4 py-3 text-left hover:bg-elevated",
+          // Same look as the open mails around it: edge to edge on a phone, a card elsewhere.
+          phone ? "-mx-2.5 w-[calc(100%+1.25rem)] border-y" : "w-full rounded-2xl border",
+        )}
       >
         <Avatar
           address={message.from}

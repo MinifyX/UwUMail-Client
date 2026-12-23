@@ -63,7 +63,9 @@ export function fitAndZoom(
     fit.style.removeProperty("zoom");
     const style = view.getComputedStyle(root);
     const available = root.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    scale = fitScale(available, fit.offsetWidth);
+    // scrollWidth too: a child wider than its own box (an 800 px picture in a 600 px block) overflows
+    // the wrapper without widening it, and the clipped root would cut it off.
+    scale = fitScale(available, Math.max(fit.offsetWidth, fit.scrollWidth));
     if (before) fit.style.setProperty("zoom", before);
     user = clampZoom(scale, user);
     apply();
