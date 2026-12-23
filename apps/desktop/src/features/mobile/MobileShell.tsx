@@ -381,7 +381,7 @@ export function MobileShell() {
                 onBack={() => setListOpen(false)}
                 searchBar={androidSearch}
                 searchButton={searching ? undefined : searchButton}
-              account={avatar}
+                account={avatar}
               />
             ) : (
               <MobileMailboxes

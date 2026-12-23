@@ -192,6 +192,16 @@ function PhoneSpace() {
           key={search !== null ? "search" : `${area}:${list ?? ""}:${note}`}
           title={search !== null ? t("space.search.title") : list ? t(`space.area.${list}`) : t(`space.area.${area}`)}
           onBack={back}
+          trailing={
+            list === "today" && search === null ? (
+              <NavButton
+                icon={ICONS.review}
+                label={t("space.review.open")}
+                platform={platform}
+                onClick={() => useSpaceUi.getState().setReview({})}
+              />
+            ) : undefined
+          }
           platform={platform}
           className="uwu-push-in"
         >
@@ -543,6 +553,7 @@ export function InboxNote({ accountId, note }: { accountId: string; note: SpaceN
   const actions = useSpaceActions(accountId);
   const { data: journal = [] } = useJournal(accountId);
   const sorting = useSpaceUi((s) => !!s.sorting[note.id]);
+  const phone = useIsPhone();
   const today = todayKey();
   const into = (target: SpaceBucket | "note" | "journal") =>
     void actions.sortNote(note, target, { date: today, entry: daysOnly(journal).find((e) => e.date === today) });
@@ -588,7 +599,7 @@ export function InboxNote({ accountId, note }: { accountId: string; note: SpaceN
         trigger={(menu) => (
           <Button
             variant="secondary"
-            size="sm"
+            size={phone ? "md" : "sm"}
             onClick={menu.toggle}
             aria-haspopup={menu["aria-haspopup"]}
             aria-expanded={menu["aria-expanded"]}
@@ -610,6 +621,7 @@ function TaskPane({ accountId, bucket, title }: { accountId: string; bucket: Spa
   const retry = retryOf(tasksQuery);
   const actions = useSpaceActions(accountId);
   const [text, setText] = useState("");
+  const phone = useIsPhone();
   const open = tasksOf(tasks, bucket);
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -622,7 +634,8 @@ function TaskPane({ accountId, bucket, title }: { accountId: string; bucket: Spa
   return (
     <>
       <PaneHeader title={title}>
-        {bucket === "today" && (
+        {/* On a phone it is a button in the page's bar (PhoneSpace). */}
+        {bucket === "today" && !phone && (
           <IconButton
             icon={ICONS.review}
             label={t("space.review.open")}
@@ -721,6 +734,7 @@ export function TaskRow({
           <span className="flex gap-2 text-[12px] text-muted">
             {day && (
               <span className={clsx(overdue && "font-semibold text-danger")}>
+                {overdue && `${t("space.home.overdue")} · `}
                 {new Date(`${day}T12:00:00`).toLocaleDateString(i18n.language, {
                   weekday: "short",
                   day: "numeric",

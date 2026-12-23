@@ -37,6 +37,9 @@ export function NyuRow({ scene, text, className }: { scene: SceneName; text: str
   );
 }
 
+/** Card actions: 44-px touch targets on a phone, compact on the desktop. */
+const useActionSize = () => (useIsPhone() ? "md" : "sm");
+
 /** The card's end: its actions, right-aligned. */
 function CardActions({ children }: { children: ReactNode }) {
   return <div className="-mb-1 flex flex-wrap items-center justify-end gap-1 pt-1">{children}</div>;
@@ -105,8 +108,11 @@ const FLUSH = "-mx-2 [&_li:last-child]:border-b-0";
 
 function DueCard({ accountId }: { accountId: string }) {
   const { t } = useT();
+  const actionSize = useActionSize();
   const query = useSpaceTasks(accountId);
   const due = dueToday(query.data ?? [], todayKey());
+  // "Alle" opens the "Für heute" list, which holds only that bucket (the card adds overdue and reminders).
+  const listed = tasksOf(query.data ?? [], "today").length;
   const ui = useSpaceUi.getState;
   return (
     <SectionCard icon={ICONS.time} title={t("space.home.due")} count={due.length} busy={query.isLoading}>
@@ -120,12 +126,12 @@ function DueCard({ accountId }: { accountId: string }) {
         )}
       </CardState>
       <CardActions>
-        <Button size="sm" variant="ghost" icon={ICONS.review} onClick={() => ui().setReview({})}>
+        <Button size={actionSize} variant="ghost" icon={ICONS.review} onClick={() => ui().setReview({})}>
           {t("space.home.dayReview")}
         </Button>
-        {due.length > 0 && (
-          <Button size="sm" variant="ghost" onClick={() => ui().openList("today")}>
-            {t("space.home.all", { count: due.length })}
+        {listed > 0 && (
+          <Button size={actionSize} variant="ghost" onClick={() => ui().openList("today")}>
+            {t("space.home.all", { count: listed })}
           </Button>
         )}
       </CardActions>
@@ -135,6 +141,7 @@ function DueCard({ accountId }: { accountId: string }) {
 
 function InboxCard({ accountId }: { accountId: string }) {
   const { t } = useT();
+  const actionSize = useActionSize();
   const notesQuery = useSpaceNotes(accountId, "inbox");
   const tasksQuery = useSpaceTasks(accountId);
   const actions = useSpaceActions(accountId);
@@ -175,7 +182,7 @@ function InboxCard({ accountId }: { accountId: string }) {
         <CardActions>
           {unsorted.length > 1 && (
             <Button
-              size="sm"
+              size={actionSize}
               variant="ghost"
               icon={ICONS.ai}
               title={t("space.sort.aiNote")}
@@ -184,7 +191,7 @@ function InboxCard({ accountId }: { accountId: string }) {
               {t("space.inbox.sortAll")}
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={() => useSpaceUi.getState().openList("inbox")}>
+          <Button size={actionSize} variant="ghost" onClick={() => useSpaceUi.getState().openList("inbox")}>
             {t("space.home.all", { count: total })}
           </Button>
         </CardActions>
@@ -195,6 +202,7 @@ function InboxCard({ accountId }: { accountId: string }) {
 
 function JournalCard({ accountId }: { accountId: string }) {
   const { t } = useT();
+  const actionSize = useActionSize();
   const today = todayKey();
   const query = useJournal(accountId);
   const { data: settings = {} } = useSpaceSettings(accountId);
@@ -230,7 +238,7 @@ function JournalCard({ accountId }: { accountId: string }) {
         )}
       </CardState>
       <CardActions>
-        <Button size="sm" variant="ghost" icon={ICONS.edit} onClick={write}>
+        <Button size={actionSize} variant="ghost" icon={ICONS.edit} onClick={write}>
           {t("space.home.write")}
         </Button>
       </CardActions>
@@ -241,10 +249,15 @@ function JournalCard({ accountId }: { accountId: string }) {
 /** The next seven days from tomorrow: events and tasks with a day, at most six. Hidden when there are none. */
 function UpcomingCard({ accountId }: { accountId: string }) {
   const { t, i18n } = useT();
+  const actionSize = useActionSize();
   const today = todayKey();
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i + 1));
-  const { data: events = [] } = useOccurrences(days);
-  const { data: tasks = [] } = useSpaceTasks(accountId);
+  const eventsQuery = useOccurrences(days);
+  const tasksQuery = useSpaceTasks(accountId);
+  const events = eventsQuery.data ?? [];
+  const tasks = tasksQuery.data ?? [];
+  const loading = eventsQuery.isLoading || tasksQuery.isLoading;
+  const retry = retryOf(tasksQuery, eventsQuery);
   const soon = upcoming(tasks, today);
   type Item = { day: DateKey; key: string; node: ReactNode };
   const items: Item[] = [];
@@ -275,32 +288,35 @@ function UpcomingCard({ accountId }: { accountId: string }) {
         ),
       });
   }
-  if (items.length === 0) return null;
+  // Hidden only when both loaded and nothing is coming; a failed load shows a retry instead.
+  if (!loading && !retry && items.length === 0) return null;
   const shown = items.slice(0, 6);
   const shownDays = [...new Set(shown.map((item) => item.day))];
   return (
-    <SectionCard icon={ICONS.agenda} title={t("space.home.upcoming")}>
-      {shownDays.map((day) => (
-        <div key={day}>
-          <h3 className="text-meta font-semibold text-muted">
-            {new Date(`${day}T12:00:00`).toLocaleDateString(i18n.language, {
-              weekday: "short",
-              day: "numeric",
-              month: "short",
-            })}
-          </h3>
-          <ul className="flex flex-col">
-            {shown
-              .filter((item) => item.day === day)
-              .map((item) => (
-                <li key={item.key}>{item.node}</li>
-              ))}
-          </ul>
-        </div>
-      ))}
+    <SectionCard icon={ICONS.agenda} title={t("space.home.upcoming")} busy={loading}>
+      <CardState loading={loading} retry={retry}>
+        {shownDays.map((day) => (
+          <div key={day}>
+            <h3 className="text-meta font-semibold text-muted">
+              {new Date(`${day}T12:00:00`).toLocaleDateString(i18n.language, {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+              })}
+            </h3>
+            <ul className="flex flex-col">
+              {shown
+                .filter((item) => item.day === day)
+                .map((item) => (
+                  <li key={item.key}>{item.node}</li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </CardState>
       <CardActions>
         <Button
-          size="sm"
+          size={actionSize}
           variant="ghost"
           icon={ICONS.overview}
           onClick={() => useSpaceUi.getState().setArea("planner")}
@@ -320,7 +336,7 @@ function Row({ color, time, title, onClick }: { color?: string; time: string; ti
         className="h-4 w-1 shrink-0 rounded-full bg-accent"
         style={color ? { backgroundColor: color } : undefined}
       />
-      <span className="w-16 shrink-0 whitespace-nowrap text-muted tabular-nums">{time}</span>
+      <span className="min-w-16 shrink-0 whitespace-nowrap text-muted tabular-nums">{time}</span>
       <span className="min-w-0 truncate">{title}</span>
     </button>
   );

@@ -66,7 +66,8 @@ export function SpaceCaptureBar({
   return (
     <form
       className={clsx(
-        "flex items-end gap-2 border border-hairline bg-surface py-1.5 pr-1.5 pl-4 shadow-sm",
+        // uwu-bare-field drops the square ring around the textarea; the pill shows the focus instead.
+        "uwu-bare-field flex items-end gap-2 border border-hairline bg-surface py-1.5 pr-1.5 pl-4 shadow-sm focus-within:shadow-[var(--uwu-focus)]",
         tall ? "rounded-[22px]" : "rounded-full",
         className,
       )}

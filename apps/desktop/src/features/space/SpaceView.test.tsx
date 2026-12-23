@@ -192,6 +192,23 @@ describe("Space view", () => {
     }
   });
 
+  it("goes back to Heute from a list opened on Heute on a phone", async () => {
+    device.phone = true;
+    try {
+      useSpaceUi.setState({ area: "home" });
+      wrap();
+      const all = await screen.findAllByRole("button", { name: /^All \(\d+\)$/ });
+      // The last "All" belongs to the inbox card.
+      fireEvent.click(all[all.length - 1]!);
+      await waitFor(() => expect(screen.queryByRole("radiogroup", { name: "Space" })).toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: /^(Back|Zurück)$/ }));
+      const segments = await screen.findByRole("radiogroup", { name: "Space" });
+      expect(within(segments).getByRole("radio", { name: "Today" }).getAttribute("aria-checked")).toBe("true");
+    } finally {
+      device.phone = false;
+    }
+  });
+
   // Right after the app comes back the server may not answer: that is no "All done for today".
   it("shows a failed load with a retry, not an empty list", async () => {
     useSpaceUi.setState({ area: "today" });

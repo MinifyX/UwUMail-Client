@@ -68,6 +68,8 @@ export const useSpaceUi = create<{
   area: SpaceArea;
   /** Phones: the task list pushed over "Aufgaben" (desktop shows `area` directly). */
   tasksList: SpaceList | null;
+  /** Where the pushed list was opened (Heute or Aufgaben): back returns there. */
+  listFrom: SpaceArea | null;
   /** The note open in the notes area, "new" for a new one. */
   noteId: string | null;
   /** The task whose dialog is open. */
@@ -95,6 +97,7 @@ export const useSpaceUi = create<{
   accountId: null,
   area: "home",
   tasksList: null,
+  listFrom: null,
   noteId: null,
   taskId: null,
   journalDate: null,
@@ -104,8 +107,13 @@ export const useSpaceUi = create<{
   yearReview: { id: null },
   openYearReview: (yearReview) => set({ yearReview, area: "review", noteId: null }),
   setAccount: (accountId) => set({ accountId, noteId: null, yearReview: { id: null } }),
-  setArea: (area) => set({ area, noteId: null, tasksList: null }),
-  openList: (tasksList) => set((state) => ({ tasksList, area: tasksList ?? state.area, noteId: null })),
+  setArea: (area) => set({ area, noteId: null, tasksList: null, listFrom: null }),
+  openList: (tasksList) =>
+    set((state) =>
+      tasksList
+        ? { tasksList, area: tasksList, listFrom: state.tasksList ? state.listFrom : state.area, noteId: null }
+        : { tasksList, area: state.listFrom ?? state.area, listFrom: null, noteId: null },
+    ),
   openNote: (noteId) => set({ noteId }),
   openTask: (taskId) => set({ taskId }),
   openJournal: (journalDate) => set({ journalDate, area: "journal" }),
