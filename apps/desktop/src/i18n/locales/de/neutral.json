@@ -4281,14 +4281,15 @@
     "undo": "Rückgängig",
     "tasks": "Aufgaben",
     "area": {
+      "home": "Heute",
       "inbox": "Eingang",
-      "today": "Heute",
+      "today": "Für heute",
       "soon": "Bald",
       "planned": "Geplant",
       "someday": "Irgendwann",
       "planner": "Planer",
       "journal": "Journal",
-      "review": "Rückblick",
+      "review": "Jahresrückblick",
       "notes": "Notizen",
       "processed": "Sortiert"
     },
@@ -4303,7 +4304,6 @@
       "title": "Schnell notieren",
       "label": "Notiz",
       "placeholder": "Was ist dir eingefallen?",
-      "hint": "Strg/⌘ + Enter speichert",
       "save": "Speichern",
       "saved": "Im Eingang gespeichert",
       "waiting": "Gespeichert, geht raus, sobald der Server erreichbar ist",
@@ -4312,7 +4312,10 @@
       "dictate": "Diktieren",
       "dictateStop": "Diktat beenden",
       "dictateFailed": "Das Diktat hat nicht geklappt. Es läuft nur auf dem Gerät, nichts geht an einen Server.",
-      "dictateNothing": "Nichts verstanden. Das Diktat braucht das Mikrofon und die Sprache auf dem Gerät."
+      "dictateNothing": "Nichts verstanden. Das Diktat braucht das Mikrofon und die Sprache auf dem Gerät.",
+      "send": "Speichern",
+      "sendHint": "Enter speichert, Umschalt+Enter neue Zeile",
+      "listening": "Ich höre zu …"
     },
     "inbox": {
       "notes": "Erfasste Notizen",
@@ -4561,6 +4564,26 @@
       "openContact": "{{name}} in den Kontakten öffnen",
       "highlights": "Schöne Momente",
       "comparison": "Im Vergleich"
+    },
+    "top": {
+      "tasks": "Aufgaben",
+      "more": "Mehr"
+    },
+    "home": {
+      "due": "Heute fällig",
+      "overdue": "überfällig",
+      "inbox": "Eingang",
+      "journal": "Journal",
+      "upcoming": "Demnächst",
+      "all": "Alle ({{count}})",
+      "write": "Schreiben",
+      "openPlanner": "Planer",
+      "dayReview": "Tagesrückblick"
+    },
+    "search": {
+      "title": "Suchen",
+      "placeholder": "In Space suchen",
+      "empty": "Nichts gefunden"
     }
   },
   "readerMenu": {

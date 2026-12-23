@@ -1,18 +1,18 @@
-import { Button, EmptyState, Icon, IconButton, ICONS, TextArea, TextInput } from "@uwusuite/design";
+import { Button, Icon, ICONS, TextArea, TextInput } from "@uwusuite/design";
 import clsx from "clsx";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SpaceNote } from "@/backend/types";
-import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { useIsPhone } from "@/lib/device";
 import { SpaceLinks } from "./SpaceLinks";
 import { LoadFailed } from "../receipts/ReceiptsView";
+import { NyuRow } from "./SpaceHome";
 import { PaneHeader, retryOf } from "./SpaceView";
 import { draftOf, MAX_TEXT, setDraft, splitTags } from "./space";
 import { useSpaceActions, useSpaceNotes, useSpaceUi } from "./useSpace";
 
 /** Free notes: search, pinned ones first; the open one beside the list (instead of it on phones). */
-export function NotesPane({ accountId, title, leading }: { accountId: string; title: string; leading?: ReactNode }) {
+export function NotesPane({ accountId, title }: { accountId: string; title: string }) {
   const { t, i18n } = useT();
   const phone = useIsPhone();
   const [search, setSearch] = useState("");
@@ -65,17 +65,17 @@ export function NotesPane({ accountId, title, leading }: { accountId: string; ti
       )}
     </div>
   );
-  const back = phone ? (
-    <IconButton icon={ICONS.back} label={t("space.back")} onClick={() => useSpaceUi.getState().openNote(null)} />
-  ) : undefined;
   return (
     <>
-      <PaneHeader title={title} leading={phone && editing ? back : leading}>
-        <Button variant="secondary" size="sm" onClick={() => useSpaceUi.getState().openNote("new")}>
-          <Icon icon={ICONS.add} size="sm" />
-          {t("space.notes.new")}
-        </Button>
-      </PaneHeader>
+      {/* On a phone the open note is a page of its own, with the back button in its bar. */}
+      {!(phone && editing) && (
+        <PaneHeader title={title}>
+          <Button variant="secondary" size="sm" onClick={() => useSpaceUi.getState().openNote("new")}>
+            <Icon icon={ICONS.add} size="sm" />
+            {t("space.notes.new")}
+          </Button>
+        </PaneHeader>
+      )}
       <div className="flex min-h-0 flex-1">
         {(!phone || !editing) && list}
         {editing ? (
@@ -83,7 +83,7 @@ export function NotesPane({ accountId, title, leading }: { accountId: string; ti
         ) : (
           !phone && (
             <div className="grid flex-1 place-items-center p-6">
-              <EmptyState art={<NyuScene name="pick" />} title={t("space.notes.pick")} />
+              <NyuRow scene="pick" text={t("space.notes.pick")} />
             </div>
           )
         )}

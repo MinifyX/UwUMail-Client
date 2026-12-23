@@ -12,7 +12,7 @@ import { useIsPhone } from "@/lib/device";
 import { startNewContact, useContactsUi } from "../state";
 import { useContacts } from "../useContactsData";
 import { ChannelGlyph, ContactPicker, shortTime } from "./parts";
-import { Card } from "./TodayPage";
+import { SectionCard as Card } from "@/components/ui/SectionCard";
 import { customChannels, prm2Keys, useChannels, useHandles, usePrm2Api, usePrm2Run, usePrmValues } from "./usePrm2";
 
 /** Channel colours to pick from (or none: the accent). */

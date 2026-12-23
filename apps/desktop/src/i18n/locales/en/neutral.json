@@ -4281,8 +4281,9 @@
     "undo": "Undo",
     "tasks": "Tasks",
     "area": {
+      "home": "Today",
       "inbox": "Inbox",
-      "today": "Today",
+      "today": "For today",
       "soon": "Soon",
       "planned": "Planned",
       "someday": "Someday",
@@ -4303,7 +4304,6 @@
       "title": "Quick note",
       "label": "Note",
       "placeholder": "What's on your mind?",
-      "hint": "Ctrl/⌘ + Enter saves",
       "save": "Save",
       "saved": "Saved to the inbox",
       "waiting": "Saved, goes out once the server can be reached",
@@ -4312,7 +4312,10 @@
       "dictate": "Dictate",
       "dictateStop": "Stop dictating",
       "dictateFailed": "Dictation didn't work. It runs on the device only, nothing goes to a server.",
-      "dictateNothing": "Nothing understood. Dictation needs the microphone and the language on the device."
+      "dictateNothing": "Nothing understood. Dictation needs the microphone and the language on the device.",
+      "send": "Save",
+      "sendHint": "Enter saves, Shift+Enter new line",
+      "listening": "Listening …"
     },
     "inbox": {
       "notes": "Captured notes",
@@ -4561,6 +4564,26 @@
       "openContact": "Open {{name}} in contacts",
       "highlights": "Good moments",
       "comparison": "Compared"
+    },
+    "top": {
+      "tasks": "Tasks",
+      "more": "More"
+    },
+    "home": {
+      "due": "Due today",
+      "overdue": "overdue",
+      "inbox": "Inbox",
+      "journal": "Journal",
+      "upcoming": "Coming up",
+      "all": "All ({{count}})",
+      "write": "Write",
+      "openPlanner": "Planner",
+      "dayReview": "Day review"
+    },
+    "search": {
+      "title": "Search",
+      "placeholder": "Search Space",
+      "empty": "Nothing found"
     }
   },
   "readerMenu": {
