@@ -1,4 +1,19 @@
-import { EmptyState, Icon, IconButton, ICONS, Menu, Select } from "@uwusuite/design";
+import {
+  Badge,
+  EmptyState,
+  GroupedList,
+  Icon,
+  IconButton,
+  ICONS,
+  ListRow,
+  ListSection,
+  Menu,
+  NavButton,
+  Screen,
+  Segmented,
+  Select,
+  type MobilePlatform,
+} from "@uwusuite/design";
 import clsx from "clsx";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { NewsCollection, NewsItem, NewsSource } from "@/backend/types";
@@ -6,13 +21,14 @@ import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { accountLabel } from "@/lib/accountLabel";
 import { useBackLayer } from "@/lib/backStack";
-import { useIsPhone } from "@/lib/device";
+import { isAndroid, useIsPhone } from "@/lib/device";
 import { formatListDate } from "@/lib/format";
 import { useHotkeys } from "@/lib/hotkeys";
 import { openExternal } from "@/lib/platform";
 import { useAccounts } from "@/lib/queries";
 import { useUi } from "@/state/ui";
-import { PickerButton, PickerSheet } from "../mobile/PickerSheet";
+import { PickerSheet } from "../mobile/PickerSheet";
+import { TabScreen } from "../mobile/TabScreen";
 import { AddSourceDialog, CollectionDialog, EditSourceDialog } from "./NewsDialogs";
 import { NewsReader } from "./NewsReader";
 import { groupSources, itemDate, sameView, sourceName, type NewsView as View } from "./news";
@@ -29,6 +45,8 @@ import {
 } from "./useNews";
 
 type T = ReturnType<typeof useT>["t"];
+
+const platform: MobilePlatform = isAndroid ? "android" : "ios";
 
 /** The heading of a view: its source's or collection's name, or the fixed ones. */
 function viewTitle(view: View, sources: NewsSource[], collections: NewsCollection[], t: T): string {
@@ -139,33 +157,155 @@ function DesktopNews() {
   );
 }
 
+/**
+ * Phones: the tab's head (docs/mobile.md → Tab-Startseiten) with Ungelesen | Alle | Quellen above the
+ * tab bar. A source, a collection or the starred ones open as their own page from Quellen.
+ */
 function PhoneNews() {
   const { t } = useT();
   const accountId = useNewsAccount();
+  const view = useNewsUi((s) => s.view);
   const itemId = useNewsUi((s) => s.itemId);
-  const [picking, setPicking] = useState(false);
-  useBackLayer(picking, () => setPicking(false));
+  const [onSources, setOnSources] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const pushed = onSources && view.kind !== "all" && view.kind !== "unread";
+  const { data: sources = [] } = useNewsSources(accountId);
+  const { data: collections = [] } = useNewsCollections(accountId);
+  useBackLayer(managing, () => setManaging(false));
   useBackLayer(itemId !== null, () => useNewsUi.getState().openItem(null));
+  useBackLayer(pushed && itemId === null, () => useNewsUi.getState().setView({ kind: "unread" }));
+
+  if (accountId && itemId)
+    return (
+      <NewsReader
+        key={itemId}
+        accountId={accountId}
+        itemId={itemId}
+        onBack={() => useNewsUi.getState().openItem(null)}
+      />
+    );
+  if (pushed)
+    return (
+      <Screen
+        title={viewTitle(view, sources, collections, t)}
+        largeTitle
+        trailing={<MarkAllRead accountId={accountId} />}
+        onBack={() => useNewsUi.getState().setView({ kind: "unread" })}
+        platform={platform}
+        className="uwu-push-in"
+      >
+        <ItemList accountId={accountId} phone />
+      </Screen>
+    );
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-surface">
-      {accountId && itemId ? (
-        <NewsReader
-          key={itemId}
-          accountId={accountId}
-          itemId={itemId}
-          onBack={() => useNewsUi.getState().openItem(null)}
+    <TabScreen
+      title={t("nav.section.news")}
+      trailing={
+        onSources ? (
+          <NavButton icon={ICONS.edit} label={t("news.manage")} platform={platform} onClick={() => setManaging(true)} />
+        ) : (
+          <MarkAllRead accountId={accountId} />
+        )
+      }
+      segments={
+        <Segmented
+          size="large"
+          label={t("news.sources")}
+          value={onSources ? "sources" : view.kind === "all" ? "all" : "unread"}
+          onChange={(next) => {
+            setOnSources(next === "sources");
+            useNewsUi.getState().setView({ kind: next === "all" ? "all" : "unread" });
+          }}
+          options={[
+            { value: "unread", label: t("news.view.unread") },
+            { value: "all", label: t("news.view.all") },
+            { value: "sources", label: t("news.sources") },
+          ]}
         />
-      ) : (
-        <ItemList
-          accountId={accountId}
-          className="h-full"
-          leading={<PickerButton label={t("news.sources")} onClick={() => setPicking(true)} />}
-        />
-      )}
-      <PickerSheet open={picking} onClose={() => setPicking(false)} title={t("news.sources")}>
-        <NewsSidebar accountId={accountId} inSheet onNavigate={() => setPicking(false)} />
+      }
+    >
+      {onSources ? <SourceList accountId={accountId} /> : <ItemList accountId={accountId} phone />}
+      {/* Adding, editing and sorting sources keep their home in the sidebar's menus. */}
+      <PickerSheet open={managing} onClose={() => setManaging(false)} title={t("news.manage")}>
+        <NewsSidebar accountId={accountId} inSheet onNavigate={() => setManaging(false)} />
       </PickerSheet>
-    </div>
+    </TabScreen>
+  );
+}
+
+/** "Mark all read" for the view on screen; "starred" has none (markAllRead would mark everything). */
+function MarkAllRead({ accountId }: { accountId: string | null }) {
+  const { t } = useT();
+  const view = useNewsUi((s) => s.view);
+  const { data: items = [], dataUpdatedAt } = useNewsItems(accountId, view);
+  const actions = useNewsActions(accountId);
+  if (view.kind === "starred") return null;
+  return (
+    <NavButton
+      icon={ICONS.done}
+      label={t("news.markAllRead")}
+      platform={platform}
+      disabled={!items.some((item) => !item.isRead)}
+      onClick={() => void actions.markAllRead(view, new Date(dataUpdatedAt))}
+    />
+  );
+}
+
+/** Phones, "Quellen": the starred ones, the collections and the sources, like the mailboxes. */
+function SourceList({ accountId }: { accountId: string | null }) {
+  const { t } = useT();
+  const { data: sources = [] } = useNewsSources(accountId);
+  const { data: collections = [] } = useNewsCollections(accountId);
+  const unread = useNewsUnread(accountId);
+  const go = (next: View) => useNewsUi.getState().setView(next);
+  const count = (n: number | undefined) => (n ? <Badge count={n} /> : undefined);
+  return (
+    <GroupedList platform={platform}>
+      <ListSection>
+        <ListRow
+          icon={ICONS.favorite}
+          iconTone="warning"
+          title={t("news.view.starred")}
+          chevron
+          onClick={() => go({ kind: "starred" })}
+        />
+      </ListSection>
+      {collections.length > 0 && (
+        <ListSection header={t("news.collections")}>
+          {collections.map((c) => (
+            <ListRow
+              key={c.id}
+              icon={ICONS.collection}
+              iconTone="pink"
+              title={c.name}
+              trailing={count(unread.byCollection.get(c.id))}
+              chevron
+              onClick={() => go({ kind: "collection", id: c.id })}
+            />
+          ))}
+        </ListSection>
+      )}
+      {groupSources(sources).map(({ folder, sources: group }) => (
+        <ListSection key={folder ?? ""} header={folder ?? t("news.sources")}>
+          {group.map((source) => (
+            <ListRow
+              key={source.id}
+              icon={<SourceIcon accountId={accountId} source={source} />}
+              iconTone="none"
+              title={sourceName(source)}
+              trailing={count(unread.bySource.get(source.id))}
+              chevron
+              onClick={() => go({ kind: "source", id: source.id })}
+            />
+          ))}
+        </ListSection>
+      ))}
+      {sources.length === 0 && (
+        <ListSection>
+          <ListRow title={t("news.source.none")} />
+        </ListSection>
+      )}
+    </GroupedList>
   );
 }
 
@@ -394,11 +534,12 @@ function Heading({ label, add, onAdd }: { label: string; add: string; onAdd: () 
 function ItemList({
   accountId,
   className,
-  leading,
+  phone = false,
 }: {
   accountId: string | null;
   className?: string;
-  leading?: ReactNode;
+  /** Inside a phone Screen: no own heading (the Screen has it), the page scrolls. */
+  phone?: boolean;
 }) {
   const { t, i18n } = useT();
   const view = useNewsUi((s) => s.view);
@@ -418,8 +559,7 @@ function ItemList({
 
   return (
     <section aria-label={title} className={clsx("flex min-h-0 flex-col", className)}>
-      <header className="flex items-center gap-2 px-4 pt-3 pb-2">
-        {leading}
+      <header className={clsx("flex items-center gap-2 px-4 pt-3 pb-2", phone && "hidden")}>
         <h1 className="min-w-0 flex-1 truncate text-[20px] leading-tight font-extrabold tracking-[-0.01em]">{title}</h1>
         {/* markAllRead knows no "starred": there it would mark everything. */}
         {view.kind !== "starred" && (
@@ -438,7 +578,7 @@ function ItemList({
           body={sources.length === 0 ? t("news.empty.noSourcesBody") : undefined}
         />
       ) : (
-        <ul ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        <ul ref={listRef} className={clsx("px-2 pb-3", !phone && "min-h-0 flex-1 overflow-y-auto")}>
           {items.map((item) => (
             <li key={item.id}>
               <ItemRow

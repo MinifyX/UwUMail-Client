@@ -16,7 +16,7 @@ import {
   type TabItem,
 } from "@uwusuite/design";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { MailboxView } from "@/backend/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
@@ -44,6 +44,7 @@ import { MobileList } from "./MobileList";
 import { MobileMailboxes } from "./MobileMailboxes";
 import { MobileReader } from "./MobileReader";
 import { MobileSettings } from "./MobileSettings";
+import { TabHeadContext } from "./TabScreen";
 
 type Tab = AppSection | "settings";
 
@@ -221,6 +222,9 @@ export function MobileShell() {
   const [draft, setDraft] = useState(search);
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [leavingTo, setLeavingTo] = useState<Tab | null>(null);
+  // The current tab's segments portal into the slot above the tab bar (TabScreen).
+  const [segments, setSegments] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
 
   const tab: Tab = settingsOpen !== null || onSettingsTab ? "settings" : section;
 
@@ -302,111 +306,135 @@ export function MobileShell() {
   };
 
   const avatar = <AccountButton onClick={() => setAccountsOpen(true)} />;
+  const head = useMemo(() => ({ avatar, slot, setSegments }), [slot]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Search starts top right on both platforms; the field then sits at the bottom (iPhone) or on top (Android).
+  const searchButton = (
+    <NavButton icon={ICONS.search} label={t("list.search")} platform={platform} onClick={() => startSearch(true)} />
+  );
   const androidSearch =
-    platform === "android" ? (
-      <SearchBar value={draft} onChange={setDraft} placeholder={t("list.search")} trailing={avatar} />
+    platform === "android" && searching ? (
+      <SearchBar
+        value={draft}
+        onChange={setDraft}
+        placeholder={t("list.search")}
+        leading={
+          <NavButton
+            icon={ICONS.back}
+            label={t("common.close")}
+            platform={platform}
+            onClick={() => startSearch(false)}
+          />
+        }
+      />
     ) : undefined;
 
   return (
     <Shell kind={pinnedKind} className="h-full">
-      {tab === "settings" ? (
-        <MobileSettings platform={platform} onDone={platform === "ios" ? closeSettingsTab : undefined} />
-      ) : tab === "calendar" ? (
-        calendars.isSuccess && !calendars.data ? (
-          <Unavailable kind="calendar" />
-        ) : (
-          <LazyCalendar />
-        )
-      ) : tab === "contacts" ? (
-        contacts.isSuccess && !contacts.data ? (
-          <Unavailable kind="contacts" />
-        ) : (
-          <LazyContacts />
-        )
-      ) : tab === "shipments" ? (
-        <LazyShipments />
-      ) : tab === "receipts" ? (
-        <LazyReceipts />
-      ) : tab === "news" ? (
-        <LazyNews />
-      ) : tab === "space" ? (
-        <LazySpace />
-      ) : tab === "reports" ? (
-        <LazyReports />
-      ) : tab === "spam" ? (
-        <LazySpam />
-      ) : (
-        <>
-          {listOpen ? (
-            <MobileList
-              platform={platform}
-              onBack={() => setListOpen(false)}
-              searchBar={androidSearch}
-              // The app opens here: on the iPhone the avatar (accounts, settings) has to be here too.
-              account={platform === "ios" ? avatar : undefined}
-            />
+      <TabHeadContext.Provider value={head}>
+        {tab === "settings" ? (
+          <MobileSettings platform={platform} onDone={platform === "ios" ? closeSettingsTab : undefined} />
+        ) : tab === "calendar" ? (
+          calendars.isSuccess && !calendars.data ? (
+            <Unavailable kind="calendar" />
           ) : (
-            <MobileMailboxes
-              platform={platform}
-              leading={platform === "ios" ? avatar : undefined}
-              trailing={
-                platform === "ios" ? (
-                  <NavButton
-                    icon={ICONS.compose}
-                    label={t("nav.compose")}
-                    platform={platform}
-                    onClick={() => useUi.getState().openCompose({ mode: "new" })}
-                  />
-                ) : undefined
-              }
-              onOpen={openView}
-            />
-          )}
-          {readerOpen && (
-            <div className="absolute inset-0 z-30 animate-[uwu-screen-in_220ms_cubic-bezier(0.2,0.9,0.3,1)]">
-              <MobileReader key={selectedThreadId} threadId={selectedThreadId} />
-            </div>
-          )}
-        </>
-      )}
-
-      {!readerOpen && (
-        <TabBar
-          tabs={tabs}
-          value={tab === "receipts" ? "shipments" : tab}
-          onChange={changeTab}
-          platform={platform}
-          label={t("nav.apps")}
-          search={
-            tab === "mail"
-              ? {
-                  open: searching,
-                  onOpenChange: startSearch,
-                  value: draft,
-                  onChange: setDraft,
-                  placeholder: t("list.search"),
+            <LazyCalendar />
+          )
+        ) : tab === "contacts" ? (
+          contacts.isSuccess && !contacts.data ? (
+            <Unavailable kind="contacts" />
+          ) : (
+            <LazyContacts />
+          )
+        ) : tab === "shipments" ? (
+          <LazyShipments />
+        ) : tab === "receipts" ? (
+          <LazyReceipts />
+        ) : tab === "news" ? (
+          <LazyNews />
+        ) : tab === "space" ? (
+          <LazySpace />
+        ) : tab === "reports" ? (
+          <LazyReports />
+        ) : tab === "spam" ? (
+          <LazySpam />
+        ) : (
+          <>
+            {listOpen ? (
+              <MobileList
+                platform={platform}
+                onBack={() => setListOpen(false)}
+                searchBar={androidSearch}
+                searchButton={searching ? undefined : searchButton}
+              />
+            ) : (
+              <MobileMailboxes
+                platform={platform}
+                leading={avatar}
+                trailing={
+                  <>
+                    {searchButton}
+                    {/* Android has the FAB for writing. */}
+                    {platform === "ios" && (
+                      <NavButton
+                        icon={ICONS.compose}
+                        label={t("nav.compose")}
+                        platform={platform}
+                        onClick={() => useUi.getState().openCompose({ mode: "new" })}
+                      />
+                    )}
+                  </>
                 }
-              : undefined
-          }
+                onOpen={openView}
+              />
+            )}
+            {readerOpen && (
+              <div className="absolute inset-0 z-30 animate-[uwu-screen-in_220ms_cubic-bezier(0.2,0.9,0.3,1)]">
+                <MobileReader key={selectedThreadId} threadId={selectedThreadId} />
+              </div>
+            )}
+          </>
+        )}
+
+        {!readerOpen && (
+          <TabBar
+            tabs={tabs}
+            value={tab === "receipts" ? "shipments" : tab}
+            onChange={changeTab}
+            platform={platform}
+            label={t("nav.apps")}
+            above={segments ? <div ref={setSlot} className="contents" /> : undefined}
+            // Only the open field: the button to start it is top right (NavBar), not beside the bar.
+            search={
+              tab === "mail" && searching
+                ? {
+                    open: true,
+                    onOpenChange: startSearch,
+                    value: draft,
+                    onChange: setDraft,
+                    placeholder: t("list.search"),
+                  }
+                : undefined
+            }
+          />
+        )}
+        <AccountSheet
+          open={accountsOpen}
+          onClose={() => setAccountsOpen(false)}
+          onOpen={openView}
+          onSettings={platform === "ios" ? () => setOnSettingsTab(true) : undefined}
         />
-      )}
-      <AccountSheet
-        open={accountsOpen}
-        onClose={() => setAccountsOpen(false)}
-        onOpen={openView}
-        onSettings={platform === "ios" ? () => setOnSettingsTab(true) : undefined}
-      />
-      <ConfirmDiscardDialog
-        open={leavingTo !== null}
-        onKeepEditing={() => setLeavingTo(null)}
-        onDiscard={() => {
-          closeSettings();
-          if (leavingTo) changeTab(leavingTo);
-          setLeavingTo(null);
-        }}
-      />
-      {isIos && <Composer />}
-      <MobileToaster platform={platform} />
+        <ConfirmDiscardDialog
+          open={leavingTo !== null}
+          onKeepEditing={() => setLeavingTo(null)}
+          onDiscard={() => {
+            closeSettings();
+            if (leavingTo) changeTab(leavingTo);
+            setLeavingTo(null);
+          }}
+        />
+        {isIos && <Composer />}
+        <MobileToaster platform={platform} />
+      </TabHeadContext.Provider>
     </Shell>
   );
 }

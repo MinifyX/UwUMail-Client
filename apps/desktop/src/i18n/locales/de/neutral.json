@@ -3697,7 +3697,8 @@
     "notification": {
       "title": "{{n}} neue Artikel in {{title}}",
       "count": "{{n}} neue Artikel"
-    }
+    },
+    "manage": "Quellen bearbeiten"
   },
   "receipts": {
     "labels": {

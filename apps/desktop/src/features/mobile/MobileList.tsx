@@ -70,14 +70,14 @@ export function MobileList({
   onBack,
   leading,
   searchBar,
-  account,
+  searchButton,
 }: {
   platform: MobilePlatform;
   onBack: () => void;
   leading?: ReactNode;
   searchBar?: ReactNode;
-  /** The account button, last in the bar (the iPhone's way to the settings). */
-  account?: ReactNode;
+  /** The round search button, first on the right (docs/mobile.md → Tab-Startseiten). */
+  searchButton?: ReactNode;
 }) {
   const { t } = useT();
   const view = useUi((s) => s.view);
@@ -217,6 +217,7 @@ export function MobileList({
 
   const trailing = (
     <>
+      {searchButton}
       {emptiable && (
         <NavButton
           icon={ICONS.delete}
@@ -243,7 +244,6 @@ export function MobileList({
           onClick={() => openCompose({ mode: "new" })}
         />
       )}
-      {account}
     </>
   );
 
