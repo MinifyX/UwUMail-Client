@@ -1,6 +1,6 @@
 # UwUMail Privacy Policy
 
-*Last updated: 2026-12-22* · [Deutsche Fassung weiter unten](#datenschutzerklärung-für-uwumail)
+*Last updated: 2026-12-23* · [Deutsche Fassung weiter unten](#datenschutzerklärung-für-uwumail)
 
 UwUMail is an open-source mail, calendar and contacts app for Windows, macOS, Linux, Android, iPhone and iPad,
 developed by Lorin (MinifyX) as a hobby project. This policy covers the UwUMail app. It does not cover the mail
@@ -138,9 +138,8 @@ nothing the developer could hand out, correct or delete. Your data lives on your
 at any time, and with the mail, AI and other providers you chose; requests about the data they hold go to them.
 
 Under the GDPR you also have the right to restriction of processing and to object (Art. 18, 21 GDPR), and you
-can lodge a complaint with a data protection supervisory authority (Art. 77 GDPR); the one responsible for the
-developer is the Bayerisches Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach, Germany,
-<https://www.lda.bayern.de/en/>.
+can lodge a complaint with a data protection supervisory authority (Art. 77 GDPR), for example the
+one where you live.
 
 ## Changes and contact
 
@@ -156,7 +155,7 @@ Questions and privacy requests: **<privacy@minifyx.de>**. Public questions can a
 
 # Datenschutzerklärung für UwUMail
 
-*Stand: 22.12.2026*
+*Stand: 23.12.2026*
 
 UwUMail ist eine quelloffene App für Mail, Kalender und Kontakte für Windows, macOS, Linux, Android, iPhone und
 iPad, entwickelt von Lorin (MinifyX) als Hobbyprojekt. Diese Erklärung gilt für die App UwUMail. Sie gilt nicht für
@@ -311,9 +310,8 @@ Gerät, wo du sie jederzeit löschen kannst, und bei den Mail-, KI- und sonstige
 Anfragen zu den Daten dort richtest du an sie.
 
 Nach der DSGVO hast du außerdem das Recht auf Einschränkung der Verarbeitung und ein Widerspruchsrecht (Art. 18,
-21 DSGVO), und du kannst dich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO); zuständig für
-den Entwickler ist das Bayerische Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach,
-<https://www.lda.bayern.de>.
+21 DSGVO), und du kannst dich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO), zum Beispiel bei der
+Behörde an deinem Wohnort.
 
 ## Änderungen und Kontakt
 
