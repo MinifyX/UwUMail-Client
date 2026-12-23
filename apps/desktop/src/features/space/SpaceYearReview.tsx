@@ -1,13 +1,13 @@
-import { Button, EmptyState, Icon, ICONS, Pill, Spinner, Tag } from "@uwusuite/design";
+import { Button, Icon, ICONS, Pill, Spinner, Tag } from "@uwusuite/design";
 import clsx from "clsx";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { backend } from "@/backend/backend";
 import type { JournalEntry, YearReview } from "@/backend/types";
 import { ArmedButton } from "@/components/ui/ArmedButton";
-import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { showContact } from "../contacts/state";
 import { useContacts } from "../contacts/useContactsData";
+import { NyuRow } from "./SpaceHome";
 import { PaneHeader } from "./SpaceView";
 import { reviewYears, yearsLabel } from "./space";
 import { startYearReview, useJournal, useSpaceActions, useSpaceUi } from "./useSpace";
@@ -18,15 +18,7 @@ const HEADING = "pb-1 text-meta font-bold tracking-wide text-muted uppercase";
  * "Rückblick": years to look back on and a start, or one review the AI wrote (from the journal's
  * entries with `review`), with the earlier ones beside it.
  */
-export function YearReviewPane({
-  accountId,
-  title,
-  leading,
-}: {
-  accountId: string;
-  title: string;
-  leading?: ReactNode;
-}) {
+export function YearReviewPane({ accountId, title }: { accountId: string; title: string }) {
   const { t, i18n } = useT();
   const open = useSpaceUi((s) => s.yearReview);
   const { data: journal = [], isSuccess } = useJournal(accountId);
@@ -35,7 +27,7 @@ export function YearReviewPane({
   const startNew = () => useSpaceUi.getState().openYearReview({ id: null });
   return (
     <>
-      <PaneHeader title={title} leading={leading}>
+      <PaneHeader title={title}>
         {open.id && (
           <Button variant="secondary" size="sm" onClick={startNew}>
             <Icon icon={ICONS.add} size="sm" />
@@ -50,7 +42,7 @@ export function YearReviewPane({
           ) : open.id && isSuccess ? (
             // Deleted meanwhile, or not there yet.
             <div className="grid h-full place-items-center">
-              <EmptyState art={<NyuScene name="inbox" />} title={t("space.yearReview.gone")} />
+              <NyuRow scene="inbox" text={t("space.yearReview.gone")} />
             </div>
           ) : (
             !open.id && <StartReview key={(open.years ?? []).join(",")} accountId={accountId} preset={open.years} />

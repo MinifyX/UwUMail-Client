@@ -6,6 +6,7 @@ import {
   resultLabels,
   bucketToSend,
   capture,
+  dueToday,
   flushCaptures,
   forgetSpace,
   knownSpaceAccounts,
@@ -17,6 +18,8 @@ import {
   spaceSetting,
   splitTags,
   tasksOf,
+  topOf,
+  upcoming,
   weekDays,
   withKnownSpace,
   withLink,
@@ -49,6 +52,29 @@ describe("Space helpers", () => {
   afterEach(() => {
     localStorage.clear();
     spaceCall.mockReset();
+  });
+
+  it("maps every area to its segment; the Mehr pages have none", () => {
+    expect(
+      ["home", "inbox", "today", "someday", "notes", "journal", "planner", "review", "processed"].map((a) =>
+        topOf(a as never),
+      ),
+    ).toEqual(["home", "tasks", "tasks", "tasks", "notes", "journal", null, null, null]);
+  });
+
+  it("lists what is due today: overdue first, reminders today, nothing twice", () => {
+    const today = "2026-12-23";
+    const tasks = [
+      task("plain", "today"),
+      task("late", "today", { due: "2026-12-20" }),
+      task("ping", "soon", { alert: "2026-12-23T14:00:00" }),
+      task("later", "planned", { due: "2026-12-26" }),
+      task("done", "today", { done: true }),
+      task("both", "today", { due: "2026-12-23", alert: "2026-12-23T08:00:00" }),
+    ];
+    expect(dueToday(tasks, today).map((t) => t.id)).toEqual(["late", "both", "ping", "plain"]);
+    expect(upcoming(tasks, today).map((t) => t.id)).toEqual(["later"]);
+    expect(upcoming([task("far", "planned", { due: "2027-01-05" })], today)).toEqual([]);
   });
 
   it("reads buckets like the server: due by today is today, then the kept one, then planned", () => {
