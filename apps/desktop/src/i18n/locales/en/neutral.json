@@ -2931,6 +2931,8 @@
       "created": "Recognized as parcel: {{name}}",
       "joined": "Added to the parcel {{name}}",
       "undone": "Parcel removed again",
+      "learned": "Sender remembered: mail from {{sender}} will be checked for parcels",
+      "forgotten": "Sender forgotten again",
       "noNumber": "The mail has no tracking number UwUMail can read. Enter it here and the mail stays linked to the parcel."
     }
   },
@@ -4569,6 +4571,9 @@
     "more": "More",
     "delete": "Delete",
     "previous": "Previous mail",
-    "next": "Next mail"
+    "next": "Next mail",
+    "showLight": "Show mail light",
+    "showDark": "Show mail dark",
+    "labelFor": "Actions for this mail from {{name}}"
   }
 }

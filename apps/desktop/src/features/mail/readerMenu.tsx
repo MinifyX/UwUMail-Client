@@ -1,14 +1,16 @@
 import { IconButton, type IconProps, ICONS, Menu, type MenuEntry } from "@uwusuite/design";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { create } from "zustand";
 import { backend } from "@/backend/backend";
 import { nativeMobile } from "@/backend/mobile";
 import type { Message, ThreadDetail } from "@/backend/types";
-import { useT } from "@/i18n";
+import { translate, useT } from "@/i18n";
 import { isDone } from "@/lib/assignment";
 import { inTrash, useAccounts, useCompanyDomain, useFolders, useMessageActions } from "@/lib/queries";
 import { groupOf } from "@/lib/senderGroups";
 import { isReadOnly } from "@/state/sharedMailboxes";
+import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
 import { keepsMarks, marksShown, useAssignActions, useAssignDialog } from "../assign/useAssign";
@@ -29,6 +31,18 @@ import { useCanRecognize, useRecognize } from "../shipments/RecognizeParcel";
 import { sendToUwudocs, useUwudocsConnected } from "../uwudocs/useUwudocs";
 import { blockSender, requestMove } from "./selection";
 import { requestSnooze, someSnoozed, useSnooze } from "./snooze";
+
+/**
+ * Whether an open mail's body shows dark (`true`) or light, by message id; only while the app is
+ * dark and the look is decided. Its MessageView writes it, so the one menu can offer the switch too.
+ */
+export const useBodyLook = create<Record<string, boolean | undefined>>()(() => ({}));
+
+/** Light or dark from now on for every mail of this sender (the chip by the date and the menu). */
+export function switchLook(email: string, dark: boolean) {
+  useSettings.getState().rememberAppearance(email, dark ? "light" : "dark");
+  toast(translate("reader.appearanceRemembered", { email }), "info");
+}
 
 export interface ReaderAction {
   key: string;
@@ -69,6 +83,7 @@ export function useReaderMenu(
   const { unsnooze } = useSnooze();
   const { loaded: labelsLoaded } = useLabelDirectory();
   const canRecognize = useCanRecognize(message);
+  const bodyDark = useBodyLook((looks) => looks[message.id]);
   const all = detail.messages;
   const latest = all[all.length - 1]!;
   const thread = detail.thread;
@@ -216,6 +231,16 @@ export function useReaderMenu(
       title: t("readerMenu.more"),
       actions: [
         // No phone web view prints; the system share sheet will do that later.
+        ...(bodyDark === undefined
+          ? []
+          : [
+              action(
+                "look",
+                bodyDark ? t("readerMenu.showLight") : t("readerMenu.showDark"),
+                bodyDark ? ICONS.lightTheme : ICONS.darkTheme,
+                () => switchLook(message.from.email, bodyDark),
+              ),
+            ]),
         ...(onPrint && !nativeMobile ? [action("print", t("reader.print"), ICONS.print, onPrint)] : []),
         action(
           "save",

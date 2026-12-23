@@ -57,10 +57,13 @@ let recognition: ShipmentRecognition = {
   learnedSender: "ankuendigung@carrier.example",
 };
 // The demo backend for everything else; the mail, its mailbox's parcel switch and the parcel calls are this test's.
-function fake() {
+function fake(thread: ThreadDetail) {
   const demo = backend();
   return {
-    getThread: vi.spyOn(demo, "getThread").mockResolvedValue(detail),
+    getThread: vi.spyOn(demo, "getThread").mockResolvedValue(thread),
+    blockSender: vi
+      .spyOn(demo, "blockSender")
+      .mockImplementation(async (entry) => ({ entry, serverId: null }) as Awaited<ReturnType<typeof demo.blockSender>>),
     shipmentAccounts: vi
       .spyOn(demo, "shipmentAccounts")
       .mockResolvedValue([{ accountId: "acc", on: true, switchable: true, recognize: true }]),
@@ -70,8 +73,8 @@ function fake() {
   };
 }
 
-function show() {
-  const calls = fake();
+function show(thread = detail) {
+  const calls = fake(thread);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -168,5 +171,38 @@ describe("MobileReader", { timeout: 20_000 }, () => {
     expect(toast.message).toBe("Recognized as parcel: Shop");
     toast.action!.run();
     await waitFor(() => expect(fake.undoRecognizeShipment).toHaveBeenCalledWith("acc", "m1", false));
+  });
+
+  it("offers to forget a taught sender when 'Add parcel' is cancelled", async () => {
+    recognition = {
+      shipment: null,
+      created: false,
+      suggestion: null,
+      learnedSender: "ankuendigung@carrier.example",
+    };
+    const fake = show();
+    fireEvent.click(within(await openMenu()).getByText("Recognize as parcel"));
+    const question = await screen.findByRole("dialog", { name: "Recognize as parcel?" });
+    fireEvent.click(within(question).getByRole("button", { name: "Recognize" }));
+    const form = await screen.findByRole("dialog", { name: "Add shipment" });
+    fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(useToasts.getState().toasts).toHaveLength(1));
+    useToasts.getState().toasts[0]!.action!.run();
+    await waitFor(() => expect(fake.undoRecognizeShipment).toHaveBeenCalledWith("acc", "m1", true));
+  });
+
+  it("acts on an older mail when its header is held: blocks that sender", async () => {
+    const older: Message = {
+      ...mail,
+      id: "m0",
+      from: { name: "Shop", email: "news@shop.example" },
+      flags: { ...mail.flags, seen: false },
+    };
+    const fake = show({ ...detail, messages: [older, mail] });
+    // The long press's way in for keyboards and screen readers.
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for this mail from Shop" }));
+    const menu = await screen.findByRole("dialog", { name: "Actions for this mail from Shop" });
+    fireEvent.click(within(menu).getByText("Block news@shop.example"));
+    await waitFor(() => expect(fake.blockSender).toHaveBeenCalledWith("news@shop.example", "acc"));
   });
 });

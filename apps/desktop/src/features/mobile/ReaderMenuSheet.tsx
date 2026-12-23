@@ -1,34 +1,42 @@
 import { GroupedList, ICONS, ListRow, ListSection, type MobilePlatform, NavButton, Sheet } from "@uwusuite/design";
-import type { ThreadDetail } from "@/backend/types";
+import type { Message, ThreadDetail } from "@/backend/types";
+import { displayName } from "@/lib/format";
 import { useT } from "@/i18n";
 import { useReaderMenu } from "../mail/readerMenu";
 
 /**
  * The reader's one "…" on a phone: every action of the conversation in groups of big rows, like the
- * mailbox list (a sheet on iOS, an M3 bottom sheet on Android). Its newest mail is the one answered.
- * Must sit inside `<AssistForAccount>`.
+ * mailbox list (a sheet on iOS, an M3 bottom sheet on Android). `message` is the mail it is about:
+ * the newest from the "…" on top, an older one when its header is held. Must sit inside
+ * `<AssistForAccount>`.
  */
 export function ReaderMenuSheet({
   open,
   onClose,
   detail,
+  message,
   platform,
 }: {
   open: boolean;
   onClose: () => void;
   detail: ThreadDetail;
+  message: Message;
   platform: MobilePlatform;
 }) {
   const { t } = useT();
   const latest = detail.messages[detail.messages.length - 1]!;
-  const { groups, dialogs } = useReaderMenu(detail, latest);
+  const { groups, dialogs } = useReaderMenu(detail, message);
   return (
     <>
       {dialogs}
       <Sheet
         open={open}
         onClose={onClose}
-        title={t("readerMenu.label")}
+        title={
+          message.id === latest.id
+            ? t("readerMenu.label")
+            : t("readerMenu.labelFor", { name: displayName(message.from) })
+        }
         leading={<NavButton label={t("common.close")} icon={ICONS.close} platform={platform} onClick={onClose} />}
         detents={["medium", "large"]}
         platform={platform}

@@ -43,7 +43,10 @@ export async function recognizeParcel(message: Message, learnSender: boolean): P
   if (!found.shipment) {
     const carrier = CARRIERS.find((each) => each === found.suggestion?.carrier) ?? null;
     const title = found.suggestion?.merchant ?? displayName(message.from);
-    useRecognize.setState({ asking: null, adding: { accountId, messageId: id, title, carrier } });
+    useRecognize.setState({
+      asking: null,
+      adding: { accountId, messageId: id, title, carrier, learnedSender: found.learnedSender },
+    });
     return false;
   }
   const forgetSender = found.learnedSender !== null;
@@ -66,6 +69,23 @@ export async function recognizeParcel(message: Message, learnSender: boolean): P
     },
   );
   return true;
+}
+
+/** "Sendung hinzufügen" was cancelled after the sender was taught: the toast takes that back. */
+export function offerForget(prefill: AddShipmentPrefill) {
+  const sender = prefill.learnedSender;
+  if (!sender) return;
+  toast(translate("shipments.recognize.learned", { sender }), "info", undefined, {
+    duration: 8000,
+    action: {
+      label: translate("shipments.undo"),
+      run: () =>
+        void backend()
+          .undoRecognizeShipment(prefill.accountId, prefill.messageId, true)
+          .then(() => toast(translate("shipments.recognize.forgotten"), "info"))
+          .catch((error: unknown) => toast(shipmentErrorText(error), "error")),
+    },
+  });
 }
 
 /** The question before it runs, and the form when no number was found. Mounted once per window. */
@@ -119,7 +139,15 @@ export function RecognizeParcelDialogs() {
           </div>
         )}
       </Dialog>
-      {adding && <AddShipment key={adding.messageId} open onClose={close} prefill={adding} />}
+      {adding && (
+        <AddShipment
+          key={adding.messageId}
+          open
+          onClose={close}
+          onCancel={() => offerForget(adding)}
+          prefill={adding}
+        />
+      )}
     </>
   );
 }

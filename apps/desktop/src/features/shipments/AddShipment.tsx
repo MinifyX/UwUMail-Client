@@ -13,16 +13,21 @@ export interface AddShipmentPrefill {
   title: string;
   messageId: string;
   carrier: ShipmentCarrier | null;
+  /** The sender was taught on the way here: cancelling offers to take that back. */
+  learnedSender: string | null;
 }
 
 /** "Sendung hinzufügen": a parcel by hand, from the parcels page or a mail whose number wasn't found. */
 export function AddShipment({
   open,
   onClose,
+  onCancel,
   prefill,
 }: {
   open: boolean;
   onClose: () => void;
+  /** Closed without adding (after `onClose`). */
+  onCancel?: () => void;
   prefill?: AddShipmentPrefill;
 }) {
   const { t } = useT();
@@ -43,6 +48,10 @@ export function AddShipment({
     setMissing(false);
     onClose();
   };
+  const cancel = () => {
+    close();
+    onCancel?.();
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!number.trim()) {
@@ -57,12 +66,12 @@ export function AddShipment({
   return (
     <Dialog
       open={open}
-      onClose={close}
+      onClose={cancel}
       title={t("shipments.add")}
       width="sm"
       footer={
         <>
-          <Button variant="ghost" onClick={close}>
+          <Button variant="ghost" onClick={cancel}>
             {t("common.cancel")}
           </Button>
           <Button variant="primary" type="submit" form={formId} busy={busy}>

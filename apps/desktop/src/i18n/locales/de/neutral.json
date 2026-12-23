@@ -2931,6 +2931,8 @@
       "created": "Als Paket erkannt: {{name}}",
       "joined": "Zur Sendung {{name}} hinzugefügt",
       "undone": "Paket wieder entfernt",
+      "learned": "Absender gemerkt: Mails von {{sender}} werden künftig auf Pakete geprüft",
+      "forgotten": "Absender wieder vergessen",
       "noNumber": "In der Mail steht keine Sendungsnummer, die UwUMail lesen kann. Trag sie hier ein, dann hängt die Mail an der Sendung."
     }
   },
@@ -4569,6 +4571,9 @@
     "more": "Mehr",
     "delete": "Löschen",
     "previous": "Vorherige Mail",
-    "next": "Nächste Mail"
+    "next": "Nächste Mail",
+    "showLight": "Mail hell anzeigen",
+    "showDark": "Mail dunkel anzeigen",
+    "labelFor": "Aktionen für diese Mail von {{name}}"
   }
 }

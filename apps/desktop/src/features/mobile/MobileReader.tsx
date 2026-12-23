@@ -99,6 +99,8 @@ export function MobileReader({ threadId }: { threadId: string }) {
   const visible = useUi((s) => s.visibleThreadIds);
   const selectRelative = useUi((s) => s.selectRelative);
   const [menuOpen, setMenuOpen] = useState(false);
+  // The mail the sheet is about: the newest from "…" (null), an older one when its header is held.
+  const [menuFor, setMenuFor] = useState<Message | null>(null);
   const [replyAt, setReplyAt] = useState<{ x: number; y: number } | null>(null);
   const [barHidden, setBarHidden] = useState(false);
   const lastScroll = useRef(0);
@@ -205,7 +207,10 @@ export function MobileReader({ threadId }: { threadId: string }) {
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
           platform={platform}
-          onClick={() => setMenuOpen(true)}
+          onClick={() => {
+            setMenuFor(null);
+            setMenuOpen(true);
+          }}
         />
       </header>
 
@@ -242,6 +247,10 @@ export function MobileReader({ threadId }: { threadId: string }) {
               accounts={accounts}
               collapsed={!expanded.has(message.id)}
               onExpand={() => expand([message.id])}
+              onMenu={() => {
+                setMenuFor(message);
+                setMenuOpen(true);
+              }}
             />
           ))}
         </div>
@@ -309,8 +318,14 @@ export function MobileReader({ threadId }: { threadId: string }) {
           },
         ]}
       />
-      <AssistForAccount accountId={latest.accountId}>
-        <ReaderMenuSheet open={menuOpen} onClose={() => setMenuOpen(false)} detail={data} platform={platform} />
+      <AssistForAccount accountId={(menuFor ?? latest).accountId}>
+        <ReaderMenuSheet
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          detail={data}
+          message={all.find((each) => each.id === menuFor?.id) ?? latest}
+          platform={platform}
+        />
       </AssistForAccount>
     </section>
   );

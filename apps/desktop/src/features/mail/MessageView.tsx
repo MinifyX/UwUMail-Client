@@ -1,6 +1,6 @@
 import clsx from "clsx";
-import { Button, Icon, ICONS, Menu, Tooltip } from "@uwusuite/design";
-import { Fragment, useId, useMemo, useState } from "react";
+import { Button, haptic, Icon, ICONS, Menu, Tooltip, useLongPress } from "@uwusuite/design";
+import { Fragment, useEffect, useId, useMemo, useState } from "react";
 import type { Account, Message, ThreadDetail } from "@/backend/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { translate, useT } from "@/i18n";
@@ -26,7 +26,7 @@ import { useInlineImages } from "./useInlineImages";
 import { blocksTrackers, stripTrackers } from "./trackers";
 import { backend } from "@/backend/backend";
 import { UnsubscribeButton } from "./Unsubscribe";
-import { ReaderMenu } from "./readerMenu";
+import { ReaderMenu, switchLook, useBodyLook } from "./readerMenu";
 import {
   buildPrintDocument,
   MAIL_FRAME_SANDBOX,
@@ -47,13 +47,16 @@ interface AppearanceToggleProps {
 }
 
 /** "☀ Hell" / "☾ Dunkel" in the message header. Only rendered in the dark app theme. */
+/** The body's look, or undefined while the automatic decision is still out (so labels don't flip). */
+function looksDark(appearance: Appearance, autoDark: boolean | undefined): boolean | undefined {
+  if (appearance.kind === "auto") return autoDark;
+  return appearance.kind === "dark" || appearance.kind === "darken";
+}
+
 function AppearanceToggle({ message, appearance, autoDark }: AppearanceToggleProps) {
   const { t } = useT();
-  const rememberAppearance = useSettings((s) => s.rememberAppearance);
-  const isDark =
-    appearance.kind === "dark" || appearance.kind === "darken" || (appearance.kind === "auto" && autoDark === true);
-  // Wait for the automatic decision so the label doesn't flip.
-  if (appearance.kind === "auto" && autoDark === undefined) return null;
+  const isDark = looksDark(appearance, autoDark);
+  if (isDark === undefined) return null;
 
   const why =
     appearance.kind === "auto"
@@ -71,10 +74,7 @@ function AppearanceToggle({ message, appearance, autoDark }: AppearanceTogglePro
       type="button"
       title={why ? `${why} ${action}` : action}
       aria-label={action}
-      onClick={() => {
-        rememberAppearance(message.from.email, isDark ? "light" : "dark");
-        toast(t("reader.appearanceRemembered", { email: message.from.email }), "info");
-      }}
+      onClick={() => switchLook(message.from.email, isDark)}
       className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-line px-2.5 text-[12px] font-semibold text-muted transition-colors hover:border-accent hover:bg-accent-tint hover:text-accent-ink"
     >
       <Icon icon={Glyph} size="xs" />
@@ -178,6 +178,8 @@ interface MessageViewProps {
   onExpand: () => void;
   /** The conversation, for the mail's "…" menu; phones leave it out (their one menu is on top). */
   detail?: ThreadDetail;
+  /** Phones: holding the mail's header opens the one menu for this mail (an older one's too). */
+  onMenu?: () => void;
 }
 
 const loadMailImage = (url: string) => backend().fetchMailImage(url);
@@ -201,7 +203,7 @@ function TeamsMeetingBar({ message }: { message: Message }) {
   );
 }
 
-export function MessageView({ message, accounts, collapsed, onExpand, detail }: MessageViewProps) {
+export function MessageView({ message, accounts, collapsed, onExpand, detail, onMenu }: MessageViewProps) {
   const { t, i18n } = useT();
   const theme = useResolvedTheme();
   const remoteSetting = useSettings((s) => s.remoteImages);
@@ -252,6 +254,20 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail }: 
   const decisionKey = `${message.id}|${allowRemote}`;
   const autoDark = autoDecision?.key === decisionKey ? autoDecision.dark : undefined;
   const dates = useMailDates(message, { open: !collapsed, allowRemote, inJunk });
+  const menuFor = onMenu && !message.flags.draft ? onMenu : undefined;
+  const press = useLongPress(
+    () => {
+      haptic("selection");
+      menuFor?.();
+    },
+    { enabled: menuFor !== undefined },
+  );
+  // The one menu offers the same switch as the chip by the date (light app: nothing to switch).
+  const bodyDark = theme === "dark" && !collapsed ? looksDark(appearance, autoDark) : undefined;
+  useEffect(() => {
+    useBodyLook.setState({ [message.id]: bodyDark });
+    return () => useBodyLook.setState({ [message.id]: undefined });
+  }, [message.id, bodyDark]);
 
   if (collapsed) {
     return (
@@ -289,7 +305,13 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail }: 
   return (
     <AssistForAccount accountId={message.accountId}>
       <article className="flex animate-fade flex-col gap-4 rounded-[20px] border border-hairline bg-surface p-5">
-        <header className="flex items-start gap-3">
+        <header className="flex items-start gap-3" {...(menuFor ? press : {})}>
+          {menuFor && (
+            // The long press has no keyboard or screen reader way in; this is it.
+            <button type="button" className="sr-only" onClick={menuFor}>
+              {t("readerMenu.labelFor", { name: displayName(message.from) })}
+            </button>
+          )}
           <Avatar
             address={message.from}
             pictureAddress={message.pictureAddress}
