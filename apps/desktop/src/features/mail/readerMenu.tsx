@@ -213,7 +213,7 @@ export function useReaderMenu(
         canRecognize && !readOnly && !own
           ? [
               action("recognize", t("shipments.recognize.menu"), ICONS.parcel, () =>
-                useRecognize.getState().ask(message),
+                useRecognize.getState().ask(message, !inJunk),
               ),
             ]
           : [],

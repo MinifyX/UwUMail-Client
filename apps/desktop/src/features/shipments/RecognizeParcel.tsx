@@ -17,14 +17,19 @@ interface RecognizeState {
   asking: Message | null;
   /** No number was found: "Sendung hinzufügen", filled in from the mail. */
   adding: AddShipmentPrefill | null;
-  ask: (message: Message) => void;
+  /** Whether "also future mail from this sender" starts on: off for mail in Junk. */
+  learn: boolean;
+  ask: (message: Message, learn?: boolean) => void;
+  setLearn: (learn: boolean) => void;
   close: () => void;
 }
 
 export const useRecognize = create<RecognizeState>()((set) => ({
   asking: null,
   adding: null,
-  ask: (message) => set({ asking: message }),
+  learn: true,
+  ask: (message, learn = true) => set({ asking: message, learn }),
+  setLearn: (learn) => set({ learn }),
   close: () => set({ asking: null, adding: null }),
 }));
 
@@ -92,8 +97,7 @@ export function offerForget(prefill: AddShipmentPrefill) {
 export function RecognizeParcelDialogs() {
   const { t } = useT();
   const client = useQueryClient();
-  const { asking, adding, close } = useRecognize();
-  const [learn, setLearn] = useState(true);
+  const { asking, adding, close, learn, setLearn } = useRecognize();
   const [busy, setBusy] = useState(false);
 
   const run = async (message: Message) => {
@@ -105,7 +109,6 @@ export function RecognizeParcelDialogs() {
       toast(shipmentErrorText(error), "error");
     } finally {
       setBusy(false);
-      setLearn(true);
     }
   };
 
