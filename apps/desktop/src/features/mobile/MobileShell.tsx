@@ -236,6 +236,13 @@ export function MobileShell() {
   useBackLayer(accountsOpen, () => setAccountsOpen(false));
   useBackLayer(tab === "mail" && listOpen && selectedThreadId === null && !searching, () => setListOpen(false));
 
+  // Android: the search bar replaces the app bar after the tap; the keyboard comes with it.
+  // shortcut: SearchBar has no autoFocus prop, so it is found by its class; move into Design when it gets one.
+  useEffect(() => {
+    if (platform === "android" && searching)
+      document.querySelector<HTMLInputElement>(".uwu-searchbar input[type=search]")?.focus();
+  }, [searching]);
+
   useEffect(() => {
     const timer = setTimeout(() => setSearch(draft), 180);
     return () => clearTimeout(timer);
@@ -365,6 +372,7 @@ export function MobileShell() {
                 onBack={() => setListOpen(false)}
                 searchBar={androidSearch}
                 searchButton={searching ? undefined : searchButton}
+              account={avatar}
               />
             ) : (
               <MobileMailboxes

@@ -71,6 +71,7 @@ export function MobileList({
   leading,
   searchBar,
   searchButton,
+  account,
 }: {
   platform: MobilePlatform;
   onBack: () => void;
@@ -78,6 +79,8 @@ export function MobileList({
   searchBar?: ReactNode;
   /** The round search button, first on the right (docs/mobile.md → Tab-Startseiten). */
   searchButton?: ReactNode;
+  /** The account button, last in the bar: the app opens on this list, so the settings are one tap away here too. */
+  account?: ReactNode;
 }) {
   const { t } = useT();
   const view = useUi((s) => s.view);
@@ -244,6 +247,7 @@ export function MobileList({
           onClick={() => openCompose({ mode: "new" })}
         />
       )}
+      {account}
     </>
   );
 

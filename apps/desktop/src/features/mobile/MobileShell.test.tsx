@@ -1,7 +1,7 @@
 import "@/test/dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { i18n } from "@/i18n";
 import { useUi } from "@/state/ui";
 import { MobileShell } from "./MobileShell";
@@ -22,6 +22,12 @@ vi.mock("@/backend/backend", async (original) => ({
               : async () => [],
       },
     ),
+}));
+
+// The shell only runs on phones: its tabs take their phone layout here too.
+vi.mock("@/lib/device", async (original) => ({
+  ...(await original<typeof import("@/lib/device")>()),
+  useIsPhone: () => true,
 }));
 
 function renderShell() {
@@ -75,6 +81,28 @@ describe("MobileShell on the iPhone", () => {
     fireEvent.click(await screen.findByRole("button", { name: i18n.t("nav.accounts") }));
     fireEvent.click(await screen.findByRole("button", { name: i18n.t("settings.security") }));
     expect(useUi.getState().settingsOpen).toBe("security");
+  });
+
+  it("puts a tab's areas above the tab bar and its search top right", async () => {
+    calendarsAvailable.mockResolvedValue(true);
+    onTestFinished(() => calendarsAvailable.mockResolvedValue(false));
+    const { container } = renderShell();
+    // Mail: search is a round button in the bar on top, none sits beside the tab bar.
+    await screen.findByRole("navigation", { name: i18n.t("nav.apps") });
+    expect(container.querySelector(".uwu-searchbutton")).toBeNull();
+    expect(screen.getAllByRole("button", { name: i18n.t("list.search") }).length).toBeGreaterThan(0);
+    expect(container.querySelector(".uwu-tabbar-above")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Calendar/ }));
+    const above = await waitFor(() => {
+      const slot = container.querySelector<HTMLElement>(".uwu-tabbar-above");
+      expect(slot?.querySelector('[role="radiogroup"]')).toBeTruthy();
+      return slot!;
+    });
+    expect(within(above).getByRole("radio", { name: "List" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Calendar" })).toBeTruthy();
+    // The avatar is on every tab.
+    expect(screen.getByRole("button", { name: i18n.t("nav.accounts") })).toBeTruthy();
   });
 
   it("asks before a tab throws away a half-filled settings form", async () => {
