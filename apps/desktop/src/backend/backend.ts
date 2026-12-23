@@ -476,7 +476,8 @@ export interface Backend {
   shipmentIgnored(accountId: string, remove?: string[]): Promise<IgnoredSender[]>;
   /** "Als Paket erkennen" for one mail; `learnSender` also counts the sender's later mail. */
   recognizeShipment(accountId: string, messageId: string, learnSender: boolean): Promise<ShipmentRecognition>;
-  undoRecognizeShipment(accountId: string, messageId: string): Promise<void>;
+  /** `forgetSender` when the recognition learned the sender. */
+  undoRecognizeShipment(accountId: string, messageId: string, forgetSender: boolean): Promise<void>;
   /** The senders whose mail always counts as parcel mail, after taking `remove` off the list. */
   shipmentLearned(accountId: string, remove?: string[]): Promise<IgnoredSender[]>;
   /** Mailboxes whose UwUMail server keeps receipts (they come and go with its parcel switch). */

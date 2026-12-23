@@ -45,6 +45,7 @@ export function ReaderMenuSheet({
                   iconTone="neutral"
                   tone={action.danger ? "danger" : "default"}
                   chevron={false}
+                  wrap
                   onClick={() => {
                     onClose();
                     action.onSelect();

@@ -181,7 +181,7 @@ async fn set(client: &Client, arguments: Value, key: &str, id: &str) -> Result<V
 }
 
 /// Follows a shipment by hand; the server starts it as shipped. Returns its id. `email_id` (the
-/// server's) links the mail it came from (servers with `recognize`, see `jmap_shipments_manual`).
+/// server's) links the mail it came from (servers with `fromEmail`, see `jmap_shipments_manual`).
 pub async fn create(
     client: &Client,
     carrier: &str,
@@ -198,7 +198,7 @@ pub async fn create(
     }
     if let Some(email_id) = email_id {
         valid_id(email_id)?;
-        object["emailIds"] = json!([email_id]);
+        object["emailId"] = json!(email_id);
     }
     let answer = set(client, json!({ "create": { "new": object } }), "notCreated", "new").await?;
     answer

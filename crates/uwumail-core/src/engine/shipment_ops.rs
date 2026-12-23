@@ -252,11 +252,11 @@ impl Engine {
         Ok(found)
     }
 
-    /// Takes back `recognize_shipment` for that mail.
-    pub async fn undo_recognize_shipment(&self, account_id: &str, message_id: &str) -> Result<()> {
+    /// Takes back `recognize_shipment` for that mail; `forget_sender` when it learned the sender.
+    pub async fn undo_recognize_shipment(&self, account_id: &str, message_id: &str, forget_sender: bool) -> Result<()> {
         let client = self.recognizing(account_id).await?;
         let email_id = self.inner.remote_email_id(account_id, message_id)?;
-        jmap_shipments_manual::undo(&client, &email_id).await?;
+        jmap_shipments_manual::undo(&client, &email_id, forget_sender).await?;
         self.inner.emit(EngineEvent::ShipmentsChanged { notices: Vec::new() });
         Ok(())
     }
@@ -579,7 +579,7 @@ Message-ID: <{uid}@dhl.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r
     async fn on_server_with_parcels(engine: &Engine, recognize: bool) {
         engine.inner.store.set_account_protocol("acc", Protocol::Jmap).unwrap();
         let base = url::Url::parse("https://mail.uwumail.test/jmap/session").unwrap();
-        let shipments = serde_json::json!({ "recognize": recognize });
+        let shipments = serde_json::json!({ "fromEmail": recognize });
         let session = crate::jmap::Session::parse(
             &serde_json::json!({
                 "capabilities": { crate::jmap::CORE: {}, crate::jmap::MAIL: {}, crate::jmap::SETTINGS: {}, crate::jmap::SHIPMENTS: {} },

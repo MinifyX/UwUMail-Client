@@ -50,7 +50,12 @@ const detail: ThreadDetail = {
   messages: [mail],
 };
 
-let recognition: ShipmentRecognition = { shipment: null, created: false, learnedSender: null };
+let recognition: ShipmentRecognition = {
+  shipment: null,
+  created: false,
+  suggestion: { carrier: "dpd", merchant: "Beispielshop" },
+  learnedSender: "ankuendigung@carrier.example",
+};
 // The demo backend for everything else; the mail, its mailbox's parcel switch and the parcel calls are this test's.
 function fake() {
   const demo = backend();
@@ -133,7 +138,8 @@ describe("MobileReader", { timeout: 20_000 }, () => {
     fireEvent.click(within(question).getByRole("button", { name: "Recognize" }));
     await waitFor(() => expect(fake.recognizeShipment).toHaveBeenCalledWith("acc", "m1", true));
     const form = await screen.findByRole("dialog", { name: "Add shipment" });
-    expect(within(form).getByDisplayValue("Paketdienst")).toBeTruthy();
+    expect(within(form).getByDisplayValue("Beispielshop")).toBeTruthy();
+    expect(within(form).getByDisplayValue("DPD")).toBeTruthy();
     fireEvent.change(within(form).getByLabelText("Tracking number"), { target: { value: "00340434161234567890" } });
     fireEvent.click(within(form).getByRole("button", { name: "Add" }));
     await waitFor(() =>
@@ -147,6 +153,7 @@ describe("MobileReader", { timeout: 20_000 }, () => {
     recognition = {
       shipment: { id: "s9", title: null, merchant: "Shop" } as ShipmentRecognition["shipment"],
       created: true,
+      suggestion: null,
       learnedSender: null,
     };
     const fake = show();
@@ -160,6 +167,6 @@ describe("MobileReader", { timeout: 20_000 }, () => {
     const toast = useToasts.getState().toasts[0]!;
     expect(toast.message).toBe("Recognized as parcel: Shop");
     toast.action!.run();
-    await waitFor(() => expect(fake.undoRecognizeShipment).toHaveBeenCalledWith("acc", "m1"));
+    await waitFor(() => expect(fake.undoRecognizeShipment).toHaveBeenCalledWith("acc", "m1", false));
   });
 });

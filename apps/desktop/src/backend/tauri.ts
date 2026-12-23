@@ -852,8 +852,8 @@ export class TauriBackend implements Backend {
     return call<ShipmentRecognition>("recognize_shipment", { accountId, messageId, learnSender });
   }
 
-  undoRecognizeShipment(accountId: string, messageId: string) {
-    return call<void>("undo_recognize_shipment", { accountId, messageId });
+  undoRecognizeShipment(accountId: string, messageId: string, forgetSender: boolean) {
+    return call<void>("undo_recognize_shipment", { accountId, messageId, forgetSender });
   }
 
   shipmentLearned(accountId: string, remove: string[] = []) {

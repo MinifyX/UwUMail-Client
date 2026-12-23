@@ -518,7 +518,7 @@ impl Session {
             .take(20)
             .collect();
         let shipment_recognize = shipments
-            && own_capability(SHIPMENTS).and_then(|c| c.get("recognize").and_then(Value::as_bool)) == Some(true);
+            && own_capability(SHIPMENTS).and_then(|c| c.get("fromEmail").and_then(Value::as_bool)) == Some(true);
         let receipts = (capabilities.contains_key(RECEIPTS)
             && document
                 .get("accounts")
@@ -2323,7 +2323,7 @@ mod tests {
         document["accounts"]["a1"]["accountCapabilities"][SHIPMENTS] = json!({ "lookupCarriers": ["dhl", 5] });
         assert_eq!(Session::parse(&document, &base).unwrap().lookup_carriers, ["dhl"]);
         assert!(!both_on.shipment_recognize, "older servers can't be told");
-        document["accounts"]["a1"]["accountCapabilities"][SHIPMENTS] = json!({ "recognize": true });
+        document["accounts"]["a1"]["accountCapabilities"][SHIPMENTS] = json!({ "fromEmail": true });
         assert!(Session::parse(&document, &base).unwrap().shipment_recognize);
         assert_eq!(both_on.shipments_by(), ShipmentsBy::Server);
 

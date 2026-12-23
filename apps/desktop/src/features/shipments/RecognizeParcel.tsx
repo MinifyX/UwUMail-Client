@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { create } from "zustand";
 import { backend } from "@/backend/backend";
-import type { Message } from "@/backend/types";
+import { CARRIERS, type Message } from "@/backend/types";
 import { Dialog } from "@/components/ui/Dialog";
 import { translate, useT } from "@/i18n";
 import { displayName } from "@/lib/format";
@@ -41,9 +41,12 @@ export async function recognizeParcel(message: Message, learnSender: boolean): P
   const { accountId, id } = message;
   const found = await backend().recognizeShipment(accountId, id, learnSender);
   if (!found.shipment) {
-    useRecognize.setState({ asking: null, adding: { accountId, messageId: id, title: displayName(message.from) } });
+    const carrier = CARRIERS.find((each) => each === found.suggestion?.carrier) ?? null;
+    const title = found.suggestion?.merchant ?? displayName(message.from);
+    useRecognize.setState({ asking: null, adding: { accountId, messageId: id, title, carrier } });
     return false;
   }
+  const forgetSender = found.learnedSender !== null;
   useRecognize.setState({ asking: null });
   const name = found.shipment.title ?? found.shipment.merchant ?? displayName(message.from);
   toast(
@@ -56,7 +59,7 @@ export async function recognizeParcel(message: Message, learnSender: boolean): P
         label: translate("shipments.undo"),
         run: () =>
           void backend()
-            .undoRecognizeShipment(accountId, id)
+            .undoRecognizeShipment(accountId, id, forgetSender)
             .then(() => toast(translate("shipments.recognize.undone"), "info"))
             .catch((error: unknown) => toast(shipmentErrorText(error), "error")),
       },

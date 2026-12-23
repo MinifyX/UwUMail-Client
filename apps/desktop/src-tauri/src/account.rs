@@ -407,8 +407,9 @@ pub async fn undo_recognize_shipment(
     engine: State<'_, Engine>,
     account_id: String,
     message_id: String,
+    forget_sender: bool,
 ) -> CommandResult<()> {
-    engine.undo_recognize_shipment(&account_id, &message_id).await
+    engine.undo_recognize_shipment(&account_id, &message_id, forget_sender).await
 }
 
 /// The senders whose mail always counts as parcel mail, after taking `remove` off the list.

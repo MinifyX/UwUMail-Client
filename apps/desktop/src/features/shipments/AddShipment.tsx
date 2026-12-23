@@ -12,6 +12,7 @@ export interface AddShipmentPrefill {
   accountId: string;
   title: string;
   messageId: string;
+  carrier: ShipmentCarrier | null;
 }
 
 /** "Sendung hinzufügen": a parcel by hand, from the parcels page or a mail whose number wasn't found. */
@@ -30,7 +31,7 @@ export function AddShipment({
   const accounts = useVisibleAccounts().accounts.filter((account) => !account.parentId);
   const [chosen, setChosen] = useState<string | null>(null);
   const accountId = prefill?.accountId ?? (chosen && accounts.some((a) => a.id === chosen) ? chosen : accounts[0]?.id);
-  const [carrier, setCarrier] = useState<ShipmentCarrier>("dhl");
+  const [carrier, setCarrier] = useState<ShipmentCarrier>(prefill?.carrier ?? "dhl");
   const [number, setNumber] = useState("");
   const [title, setTitle] = useState(prefill?.title ?? "");
   const [busy, setBusy] = useState(false);

@@ -1639,36 +1639,37 @@ export class DemoBackend implements Backend {
   }
 
   private learnedSenders: IgnoredSender[] = [];
-  /** Per mail what recognizing it did, to take it back. */
-  private recognized = new Map<string, { shipmentId: string | null; learnedId: string | null }>();
+  /** Per mail the parcel recognizing it made, to take it back. */
+  private recognized = new Map<string, string | null>();
 
   async recognizeShipment(accountId: string, messageId: string, learnSender: boolean): Promise<ShipmentRecognition> {
     await wait(120);
     this.serverOnly(accountId);
     const message = this.messages.find((m) => m.id === messageId);
     if (!message) throw new BackendError("not_found", "There is no such mail.");
-    let learnedSender: IgnoredSender | null = null;
-    if (learnSender && !this.learnedSenders.some((s) => s.sender === message.from.email)) {
-      learnedSender = { id: `demo-learned-${Date.now()}`, sender: message.from.email };
-      this.learnedSenders.push(learnedSender);
-    }
+    const sender = message.from.email;
+    const learnedSender = learnSender ? sender : null;
+    if (learnSender && !this.learnedSenders.some((s) => s.sender === sender))
+      this.learnedSenders.push({ id: `demo-learned-${Date.now()}`, sender });
     // The demo's "carrier": a long run of digits in the mail.
     const number = /\b\d{12,20}\b/.exec(`${message.subject} ${message.bodyText ?? ""}`)?.[0];
     const shipmentId = number
       ? await this.createShipment({ accountId, carrier: "dhl", number, title: message.from.name, messageId })
       : null;
-    this.recognized.set(messageId, { shipmentId, learnedId: learnedSender?.id ?? null });
+    this.recognized.set(messageId, shipmentId);
     const shipment = this.shipmentList.find((s) => s.id === shipmentId) ?? null;
-    return { shipment, created: shipment !== null, learnedSender };
+    const suggestion = shipment ? null : { carrier: null, merchant: message.from.name || null };
+    return { shipment, created: shipment !== null, suggestion, learnedSender };
   }
 
-  async undoRecognizeShipment(accountId: string, messageId: string) {
+  async undoRecognizeShipment(accountId: string, messageId: string, forgetSender: boolean) {
     await wait(60);
     this.serverOnly(accountId);
-    const done = this.recognized.get(messageId);
+    const shipmentId = this.recognized.get(messageId);
     this.recognized.delete(messageId);
-    if (done?.shipmentId) this.shipmentList = this.shipmentList.filter((s) => s.id !== done.shipmentId);
-    if (done?.learnedId) this.learnedSenders = this.learnedSenders.filter((s) => s.id !== done.learnedId);
+    if (shipmentId) this.shipmentList = this.shipmentList.filter((s) => s.id !== shipmentId);
+    const sender = this.messages.find((m) => m.id === messageId)?.from.email;
+    if (forgetSender) this.learnedSenders = this.learnedSenders.filter((s) => s.sender !== sender);
     this.emit({ type: "shipments:changed" });
   }
 
