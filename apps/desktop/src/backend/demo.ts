@@ -52,6 +52,7 @@ import type {
   ReportOverview,
   SenderGroup,
   ShipmentAccount,
+  ShipmentRecognition,
   ShipmentInput,
   ShipmentPatch,
   ShipmentRefusal,
@@ -1476,6 +1477,7 @@ export class DemoBackend implements Backend {
       on: this.shipmentsOn(account.id),
       // Only the demo's UwUMail server lets the user switch them.
       switchable: account.id === this.serverAccount,
+      recognize: account.id === this.serverAccount,
     }));
   }
 
@@ -1608,7 +1610,7 @@ export class DemoBackend implements Backend {
       .sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated));
   }
 
-  async createShipment({ accountId, carrier, number, title }: ShipmentInput) {
+  async createShipment({ accountId, carrier, number, title, messageId }: ShipmentInput) {
     await wait(60);
     const now = new Date().toISOString();
     const id = `demo-${Date.now()}`;
@@ -1627,13 +1629,55 @@ export class DemoBackend implements Backend {
       deliveredAt: null,
       pickup: null,
       hidden: false,
-      emailIds: [],
+      emailIds: messageId ? [messageId] : [],
       events: [],
       created: now,
       updated: now,
     });
     this.emit({ type: "shipments:changed" });
     return id;
+  }
+
+  private learnedSenders: IgnoredSender[] = [];
+  /** Per mail the parcel recognizing it made, to take it back. */
+  private recognized = new Map<string, string | null>();
+
+  async recognizeShipment(accountId: string, messageId: string, learnSender: boolean): Promise<ShipmentRecognition> {
+    await wait(120);
+    this.serverOnly(accountId);
+    const message = this.messages.find((m) => m.id === messageId);
+    if (!message) throw new BackendError("not_found", "There is no such mail.");
+    const sender = message.from.email;
+    const learnedSender = learnSender ? sender : null;
+    if (learnSender && !this.learnedSenders.some((s) => s.sender === sender))
+      this.learnedSenders.push({ id: `demo-learned-${Date.now()}`, sender });
+    // The demo's "carrier": a long run of digits in the mail.
+    const number = /\b\d{12,20}\b/.exec(`${message.subject} ${message.bodyText ?? ""}`)?.[0];
+    const shipmentId = number
+      ? await this.createShipment({ accountId, carrier: "dhl", number, title: message.from.name, messageId })
+      : null;
+    this.recognized.set(messageId, shipmentId);
+    const shipment = this.shipmentList.find((s) => s.id === shipmentId) ?? null;
+    const suggestion = shipment ? null : { carrier: null, merchant: message.from.name || null };
+    return { shipment, created: shipment !== null, suggestion, learnedSender };
+  }
+
+  async undoRecognizeShipment(accountId: string, messageId: string, forgetSender: boolean) {
+    await wait(60);
+    this.serverOnly(accountId);
+    const shipmentId = this.recognized.get(messageId);
+    this.recognized.delete(messageId);
+    if (shipmentId) this.shipmentList = this.shipmentList.filter((s) => s.id !== shipmentId);
+    const sender = this.messages.find((m) => m.id === messageId)?.from.email;
+    if (forgetSender) this.learnedSenders = this.learnedSenders.filter((s) => s.sender !== sender);
+    this.emit({ type: "shipments:changed" });
+  }
+
+  async shipmentLearned(accountId: string, remove: string[] = []) {
+    await wait(60);
+    this.serverOnly(accountId);
+    this.learnedSenders = this.learnedSenders.filter((s) => !remove.includes(s.id));
+    return [...this.learnedSenders];
   }
 
   private demoShipment(accountId: string, id: string) {

@@ -24,14 +24,24 @@ export function clampZoom(fit: number, zoom: number): number {
  * around it doesn't. CSS `zoom` and not a transform: it changes the layout, so the frame's height
  * follows by itself. `onZoom` is told before a zoom changes the height, so that growth isn't taken
  * for a runaway layout. Returns the undo.
+ *
+ * The mail only moves sideways while it is wider than the reader: zoomed in, or too wide even at
+ * MIN_FIT. Otherwise its root is clipped and takes vertical swipes only, so scrolling down never
+ * drifts or bounces sideways; `onPannable` hears when that changes (the reader around it locks too).
  */
-export function fitAndZoom(doc: Document, root: HTMLElement, onZoom: () => void): () => void {
+export function fitAndZoom(
+  doc: Document,
+  root: HTMLElement,
+  onZoom: () => void,
+  onPannable: (pannable: boolean) => void = () => {},
+): () => void {
   const fit = doc.getElementById(FIT_ID);
   const view = doc.defaultView;
   if (!fit || !view) return () => {};
   let scale = 1;
   let user = 1;
   let width = -1;
+  let pannable: boolean | undefined;
 
   const apply = () => {
     const next = String(scale * user);
@@ -39,6 +49,12 @@ export function fitAndZoom(doc: Document, root: HTMLElement, onZoom: () => void)
       onZoom();
       fit.style.setProperty("zoom", next);
     }
+    const now = user > 1 || scale <= MIN_FIT;
+    if (now === pannable) return;
+    pannable = now;
+    root.style.overflowX = now ? "auto" : "clip";
+    root.style.touchAction = now ? "pan-x pan-y" : "pan-y";
+    onPannable(now);
   };
 
   /** Measures the mail unscaled: the wrapper grows past the root's width where the mail won't wrap. */
@@ -47,7 +63,9 @@ export function fitAndZoom(doc: Document, root: HTMLElement, onZoom: () => void)
     fit.style.removeProperty("zoom");
     const style = view.getComputedStyle(root);
     const available = root.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    scale = fitScale(available, fit.offsetWidth);
+    // scrollWidth too: a child wider than its own box (an 800 px picture in a 600 px block) overflows
+    // the wrapper without widening it, and the clipped root would cut it off.
+    scale = fitScale(available, Math.max(fit.offsetWidth, fit.scrollWidth));
     if (before) fit.style.setProperty("zoom", before);
     user = clampZoom(scale, user);
     apply();

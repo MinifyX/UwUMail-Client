@@ -61,4 +61,16 @@ describe("keepMenusInView", () => {
     stop();
     vi.unstubAllGlobals();
   });
+
+  it("leaves menus in a sheet alone", async () => {
+    const stop = keepMenusInView(document.body);
+    const sheet = document.createElement("div");
+    sheet.className = "uwu-sheet";
+    const menu = menuAt(-40, 900, 200, 100);
+    sheet.append(menu);
+    document.body.append(sheet);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(menu.style.translate).toBe("");
+    stop();
+  });
 });

@@ -47,6 +47,7 @@ import { useVerificationCodes } from "../verification/useVerificationCodes";
 import { codeFor } from "../verification/format";
 import { useBackupSearch, useBackupsFor } from "../backups/BackupSearch";
 import { SwipeRow } from "./SwipeRow";
+import { ThreadMenu } from "./ThreadMenu";
 import { useThreadActions } from "./threadActions";
 
 const FILTERS: ListFilter[] = ["all", "unread", "flagged", "attachments"];
@@ -185,6 +186,7 @@ export function MobileList({
   const setSelected = (ids: Set<string>) => setSelection({ key: selectionKey, ids });
 
   const selecting = selected.size > 0;
+  const [rowMenu, setRowMenu] = useState<{ thread: ThreadSummary; at: { x: number; y: number } } | null>(null);
   useBackLayer(selecting, () => setSelected(new Set()));
 
   const toggle = (id: string) => {
@@ -341,7 +343,7 @@ export function MobileList({
                     selecting={selecting}
                     inJunk={info.isJunk}
                     onSwipe={(action) => void threadActions.run(action, [thread], info.isJunk)}
-                    onLongPress={() => toggle(thread.id)}
+                    onLongPress={(at) => (selecting ? toggle(thread.id) : setRowMenu({ thread, at }))}
                   >
                     <div className="relative">
                       <ThreadRow
@@ -391,6 +393,16 @@ export function MobileList({
           </ul>
         )}
       </div>
+
+      <ThreadMenu
+        thread={rowMenu?.thread ?? null}
+        at={rowMenu?.at}
+        onClose={() => setRowMenu(null)}
+        onSelect={(thread) => toggle(thread.id)}
+        inJunk={info.isJunk}
+        inTrash={info.isTrash}
+        platform={platform}
+      />
 
       {platform === "android" && !selecting && !reading && accounts.length > 0 && (
         <Fab

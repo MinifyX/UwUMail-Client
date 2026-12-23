@@ -72,7 +72,7 @@ describe("shipments", () => {
 });
 
 describe("shipmentsAvailable", () => {
-  const account = (on: boolean) => ({ accountId: `a-${on}`, on, switchable: true });
+  const account = (on: boolean) => ({ accountId: `a-${on}`, on, switchable: true, recognize: false });
   it("is on when any mailbox has parcels", () =>
     expect(shipmentsAvailable([account(false), account(true)])).toBe(true));
   it("is off when every mailbox switched them off", () => expect(shipmentsAvailable([account(false)])).toBe(false));

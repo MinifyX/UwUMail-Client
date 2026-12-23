@@ -876,7 +876,9 @@
       "calendar": "Noch kein Kalender",
       "contacts": "Noch kein Adressbuch",
       "open": "Postfächer öffnen"
-    }
+    },
+    "select": "Auswählen",
+    "threadActions": "Aktionen für „{{subject}}“"
   },
   "move": {
     "title": "Verschieben nach …",
@@ -1505,7 +1507,11 @@
     "ignoredTitle": "Ignorierte Absender",
     "ignoredHint": "Mails von diesen Absendern werden nicht als Paket erkannt.",
     "ignoredRemove": "{{sender}} wieder als Paket erkennen",
-    "ignoredRemoved": "{{sender}} wird wieder erkannt"
+    "ignoredRemoved": "{{sender}} wird wieder erkannt",
+    "learnedTitle": "Erkannte Paket-Absender",
+    "learnedHint": "Mails von diesen Absendern werden immer auf Pakete geprüft, weil du eine ihrer Mails als Paket erkannt hast.",
+    "learnedRemove": "{{sender}} nicht mehr immer prüfen",
+    "learnedRemoved": "{{sender}} wird nicht mehr immer geprüft"
   },
   "uwudocs": {
     "title": "UwUDocs",
@@ -2914,6 +2920,20 @@
       "notSupported": "Für dieses Paket fragt der Server nicht beim Versanddienst nach.",
       "unavailable": "Der Versanddienst antwortet gerade nicht.",
       "notFound": "Der Versanddienst kennt diese Nummer nicht."
+    },
+    "recognize": {
+      "menu": "Als Paket erkennen",
+      "title": "Als Paket erkennen?",
+      "body": "UwUMail liest diese Mail noch einmal als Versandmail und legt die Sendung unter Pakete an.",
+      "learn": "Künftige Mails von diesem Absender auch erkennen",
+      "learnHint": "Mails von {{sender}} werden dann immer auf Pakete geprüft. Du kannst das in den Einstellungen unter Postfächer wieder entfernen.",
+      "button": "Erkennen",
+      "created": "Als Paket erkannt: {{name}}",
+      "joined": "Zur Sendung {{name}} hinzugefügt",
+      "undone": "Paket wieder entfernt",
+      "learned": "Absender gemerkt: Mails von {{sender}} werden künftig auf Pakete geprüft",
+      "forgotten": "Absender wieder vergessen",
+      "noNumber": "In der Mail steht keine Sendungsnummer, die UwUMail lesen kann. Trag sie hier ein, dann hängt die Mail an der Sendung."
     }
   },
   "prm": {
@@ -4565,5 +4585,20 @@
       "placeholder": "In Space suchen",
       "empty": "Nichts gefunden"
     }
+  },
+  "readerMenu": {
+    "label": "Aktionen für diese Mail",
+    "reply": "Antworten",
+    "mark": "Markieren",
+    "file": "Ablegen",
+    "parcel": "Paket",
+    "ai": "KI",
+    "more": "Mehr",
+    "delete": "Löschen",
+    "previous": "Vorherige Mail",
+    "next": "Nächste Mail",
+    "showLight": "Mail hell anzeigen",
+    "showDark": "Mail dunkel anzeigen",
+    "labelFor": "Aktionen für diese Mail von {{name}}"
   }
 }

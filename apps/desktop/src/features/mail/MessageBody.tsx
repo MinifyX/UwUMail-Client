@@ -1,4 +1,5 @@
 import { detectPlatform } from "@uwusuite/design";
+import clsx from "clsx";
 import DOMPurify from "dompurify";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ImageSizeProbe, Message } from "@/backend/types";
@@ -229,6 +230,8 @@ export function buildDocument(
   dateMarks: readonly Mark[] = [],
   deferPictures = false,
   fonts: MailFonts = SYSTEM_FONTS,
+  /** Phones: HTML mail spans the whole screen without the frame's own margin, like Apple Mail. */
+  edgeToEdge = false,
 ) {
   const isHtml = message.bodyHtml !== null;
   const dark = variant === "dark";
@@ -258,13 +261,13 @@ export function buildDocument(
   const variables = fontVariables(fonts.faces || fonts.font === "system" ? fonts.font : "system", fonts.senderFonts);
   const frame = `${fonts.faces ? `${fonts.faces}\n` : ""}:root{color-scheme:${dark ? "dark" : "light"};${variables}}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:hidden!important;touch-action:pan-x pan-y}
-#${ROOT_ID}{display:flow-root;overflow-x:auto}
+html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:hidden!important;touch-action:pan-x pan-y;overscroll-behavior-x:none}
+#${ROOT_ID}{display:flow-root;overflow-x:clip;overscroll-behavior-x:none;touch-action:pan-y}
 #${FIT_ID}{display:flow-root;width:fit-content;min-width:100%}${dateMarks.length > 0 ? `\n${DATE_STYLE}` : ""}`;
   // HTML mail brings its own design: keep the sender's sizes and weights and only give it paper,
   // some breathing room and a font where it names none (the engine's default would be Times).
   const html = `body{background:${dark ? "#1c171f" : "#ffffff"};color:${dark ? "#f8f2f6" : "#1c1420"};font-family:var(--uwu-font)}
-#${ROOT_ID}{padding:16px}
+#${ROOT_ID}{padding:${edgeToEdge ? "0 8px" : "16px"}}
 td,th{overflow-wrap:anywhere}
 a{color:${dark ? "#ff9dbf" : "#c8165f"}}`;
   const text = `body{color:${dark ? "#f8f2f6" : "#1c1420"};background:${dark ? "transparent" : "#ffffff"};font:15px/1.6 var(--uwu-font)}
@@ -398,6 +401,8 @@ interface MessageBodyProps {
   onDate?: DateReport;
   /** Asks the server for the sizes of remote pictures, so they wait in their place; see remotePictures.ts. */
   imageSizes?: ImageSizeProbe | null;
+  /** Phones: an HTML mail goes edge to edge, without margin or rounded corners. */
+  edgeToEdge?: boolean;
 }
 
 const NO_MARKS: readonly Mark[] = [];
@@ -414,14 +419,15 @@ export function MessageBody({
   dateMarks = NO_MARKS,
   onDate,
   imageSizes = null,
+  edgeToEdge = false,
 }: MessageBodyProps) {
   const { t } = useT();
   const [height, setHeight] = useState(120);
   const variant = appearance.kind === "dark" ? "dark" : "light";
   const fonts = useMailFonts();
   const html = useMemo(
-    () => buildDocument(message, allowRemote, variant, inlineImages, imageProxy, dateMarks, true, fonts),
-    [message, allowRemote, variant, inlineImages, imageProxy, dateMarks, fonts],
+    () => buildDocument(message, allowRemote, variant, inlineImages, imageProxy, dateMarks, true, fonts, edgeToEdge),
+    [message, allowRemote, variant, inlineImages, imageProxy, dateMarks, fonts, edgeToEdge],
   );
   // Remount the frame whenever the look changes: recoloring happens in the
   // loaded document, so an unchanged srcdoc alone wouldn't undo it. Embedded
@@ -436,6 +442,8 @@ export function MessageBody({
     onAutoDecisionRef.current = onAutoDecision;
     onDateRef.current = onDate;
   });
+  // Zoomed in (or too wide even fitted): the mail pans sideways, and the reader around it lets it.
+  const [pannable, setPannable] = useState(false);
   const [progress, setProgress] = useState<(PictureProgress & { signature: string }) | null>(null);
   // A mail that goes away under the pointer never reports the pointer leaving its link.
   useEffect(() => hideLinkStatus, [signature]);
@@ -536,7 +544,7 @@ export function MessageBody({
     keepFrameOnMail(doc);
     // The engine's own pinch would zoom the whole app; the mail zooms itself instead.
     if (blocksZoom) stops.push(blockPinchZoom(doc));
-    stops.push(fitAndZoom(doc, root, () => (growth.length = 0)));
+    stops.push(fitAndZoom(doc, root, () => (growth.length = 0), setPannable));
   };
 
   // A srcdoc frame's load event waits for every picture in it, and one dead host held the whole
@@ -576,7 +584,7 @@ export function MessageBody({
   const label = loading ? t("reader.remoteProgress", { done: loading.done, total: loading.total }) : "";
 
   return (
-    <div className="relative">
+    <div className="relative" data-mail-pannable={pannable || undefined}>
       {loading && (
         <div
           role="progressbar"
@@ -610,7 +618,10 @@ export function MessageBody({
         srcDoc={html}
         onLoad={(event) => onLoad(event.currentTarget)}
         style={{ height, colorScheme: scheme, opacity: hidden ? 0 : 1 }}
-        className="block w-full rounded-2xl border-0 transition-opacity duration-150"
+        className={clsx(
+          "block w-full border-0 transition-opacity duration-150",
+          !(edgeToEdge && message.bodyHtml !== null) && "rounded-2xl",
+        )}
       />
     </div>
   );

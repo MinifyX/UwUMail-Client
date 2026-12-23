@@ -127,6 +127,8 @@ pub struct ShipmentAccount {
     pub account_id: String,
     pub on: bool,
     pub switchable: bool,
+    /// Its UwUMail server reads a mail as parcel mail on request ("Als Paket erkennen").
+    pub recognize: bool,
 }
 
 /// A status worth a notification that a shipment reached (see [`NOTIFIED`]).

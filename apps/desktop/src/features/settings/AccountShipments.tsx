@@ -63,7 +63,8 @@ export function AccountShipments({ account }: { account: Account }) {
         <p className="text-[13px] text-muted">{t("accountShipments.offConfirm", { email: account.email })}</p>
       </Dialog>
       {entry.on && <ArchiveSwitch account={account} />}
-      {entry.on && <IgnoredSenders account={account} />}
+      {entry.on && <SenderList account={account} kind="ignored" />}
+      {entry.on && entry.recognize && <SenderList account={account} kind="learned" />}
     </div>
   );
 }
@@ -102,18 +103,23 @@ function ArchiveSwitch({ account }: { account: Account }) {
   );
 }
 
-/** Senders whose mail no longer makes a card ("Not a parcel"); servers before 0.40.0 have none, so nothing shows. */
-function IgnoredSenders({ account }: { account: Account }) {
+/**
+ * Senders whose mail no longer makes a card ("Not a parcel"; servers before 0.40.0 have none), or
+ * whose mail always counts as parcel mail ("Als Paket erkennen"). Nothing shows while empty.
+ */
+function SenderList({ account, kind }: { account: Account; kind: "ignored" | "learned" }) {
   const { t } = useT();
   const client = useQueryClient();
-  const key = ["shipmentIgnored", account.id];
-  const { data = [] } = useQuery({ queryKey: key, queryFn: () => backend().shipmentIgnored(account.id), retry: false });
+  const key = kind === "ignored" ? ["shipmentIgnored", account.id] : ["shipmentLearned", account.id];
+  const load = (remove?: string[]) =>
+    kind === "ignored" ? backend().shipmentIgnored(account.id, remove) : backend().shipmentLearned(account.id, remove);
+  const { data = [] } = useQuery({ queryKey: key, queryFn: () => load(), retry: false });
   if (data.length === 0) return null;
 
   const remove = async (id: string, sender: string) => {
     try {
-      client.setQueryData(key, await backend().shipmentIgnored(account.id, [id]));
-      toast(t("accountShipments.ignoredRemoved", { sender }), "success");
+      client.setQueryData(key, await load([id]));
+      toast(t(`accountShipments.${kind}Removed`, { sender }), "success");
     } catch (error) {
       toast(t("accountShipments.failed", { reason: error instanceof Error ? error.message : String(error) }), "error");
     }
@@ -121,8 +127,8 @@ function IgnoredSenders({ account }: { account: Account }) {
 
   return (
     <div className="mt-2.5 basis-full">
-      <p className="text-[13.5px] font-semibold">{t("accountShipments.ignoredTitle")}</p>
-      <p className="text-[12px] text-muted">{t("accountShipments.ignoredHint")}</p>
+      <p className="text-[13.5px] font-semibold">{t(`accountShipments.${kind}Title`)}</p>
+      <p className="text-[12px] text-muted">{t(`accountShipments.${kind}Hint`)}</p>
       <ul className="mt-1.5 flex max-h-56 flex-col overflow-y-auto rounded-2xl border border-hairline p-1">
         {data.map((row) => (
           <li key={row.id} className="flex items-center gap-3 rounded-xl py-1 pr-1 pl-3 hover:bg-elevated">
@@ -130,7 +136,7 @@ function IgnoredSenders({ account }: { account: Account }) {
             <IconButton
               icon={ICONS.close}
               size="sm"
-              label={t("accountShipments.ignoredRemove", { sender: row.sender })}
+              label={t(`accountShipments.${kind}Remove`, { sender: row.sender })}
               onClick={() => void remove(row.id, row.sender)}
             />
           </li>

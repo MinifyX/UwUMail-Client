@@ -2290,6 +2290,8 @@ export interface ShipmentInput {
   carrier: ShipmentCarrier;
   number: string;
   title?: string | null;
+  /** The mail it came from (servers with `recognize`). */
+  messageId?: string | null;
 }
 
 export interface ShipmentPatch {
@@ -2303,6 +2305,19 @@ export interface ShipmentAccount {
   accountId: string;
   on: boolean;
   switchable: boolean;
+  /** Its UwUMail server reads a mail as parcel mail on request ("Als Paket erkennen"). */
+  recognize: boolean;
+}
+
+/** What "Als Paket erkennen" came to; no shipment when the mail named no parcel number or order. */
+export interface ShipmentRecognition {
+  shipment: Shipment | null;
+  /** A new parcel, else the mail joined one that was there. */
+  created: boolean;
+  /** Without a shipment: what fills "Sendung hinzufügen" (a carrier id, the shop's name). */
+  suggestion: { carrier: string | null; merchant: string | null } | null;
+  /** The sender address whose later mail now counts as parcel mail too. */
+  learnedSender: string | null;
 }
 
 export interface ShipmentNotice {
