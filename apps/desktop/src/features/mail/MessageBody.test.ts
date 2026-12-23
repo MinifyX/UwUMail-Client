@@ -122,7 +122,11 @@ describe("buildDocument", () => {
   });
 
   it("lets an overlong word in a table cell wrap instead of shrinking the whole mail", () => {
-    const doc = buildDocument(message({ bodyHtml: "<table><tr><td>https://shop.example/?code=AAAA</td></tr></table>" }), false, "light");
+    const doc = buildDocument(
+      message({ bodyHtml: "<table><tr><td>https://shop.example/?code=AAAA</td></tr></table>" }),
+      false,
+      "light",
+    );
     expect(doc).toContain("td,th{overflow-wrap:anywhere}");
   });
 
