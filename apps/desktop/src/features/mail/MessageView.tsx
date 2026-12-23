@@ -1,16 +1,14 @@
 import clsx from "clsx";
-import { Button, Icon, IconButton, ICONS, Menu, Tooltip } from "@uwusuite/design";
+import { Button, Icon, ICONS, Menu, Tooltip } from "@uwusuite/design";
 import { Fragment, useId, useMemo, useState } from "react";
-import type { Account, Message } from "@/backend/types";
+import type { Account, Message, ThreadDetail } from "@/backend/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { translate, useT } from "@/i18n";
 import { addressRows, fullAddress, notDirectNote, personalAddresses, type AddressRole } from "@/lib/addresses";
 import { visibleText } from "@/lib/links";
 import { displayName, formatFullDate, formatListDate, formatLongDate } from "@/lib/format";
 import type { ImageProxy } from "@/lib/remoteImages";
-import { useQueryClient } from "@tanstack/react-query";
 import { useCompanyDomain, useFolders, useTrackerPolicy } from "@/lib/queries";
-import { useUi } from "@/state/ui";
 import { useResolvedTheme } from "@/lib/theme";
 import { domainEntry, isDomainEntry, matchingEntries } from "@/lib/trustedSenders";
 import { teamsMeetingLink } from "@/lib/outlook";
@@ -21,22 +19,14 @@ import { AttachmentTiles } from "../attachments/AttachmentTiles";
 import { MailInSpace } from "../space/SpaceLinks";
 import { MessageLabels } from "../assist/LabelChips";
 import { MailInvitationCard } from "../calendar/Invitation";
-import { MessageAssistCards, useMessageAssistItems } from "../assist/ReaderAssist";
+import { MessageAssistCards } from "../assist/ReaderAssist";
 import { AssistForAccount } from "../assist/useAssist";
-import { contactWithEmail, draftFromSender } from "../contacts/format";
-import { startNewContact, useContactsUi } from "../contacts/state";
-import { useContactsAvailable, useLoadedContacts } from "../contacts/useContactsData";
 import { openDraftMessage } from "../compose/openDraft";
 import { useInlineImages } from "./useInlineImages";
 import { blocksTrackers, stripTrackers } from "./trackers";
-import { nativeMobile } from "@/backend/mobile";
 import { backend } from "@/backend/backend";
-import { blockSender } from "./selection";
-import { removeFromGroup, useGroupDialog, useSenderGroups } from "../groups/useSenderGroups";
-import { groupOf } from "@/lib/senderGroups";
-import { MailSourceDialog } from "../news/NewsDialogs";
-import { useHasNews } from "../news/useNews";
 import { UnsubscribeButton } from "./Unsubscribe";
+import { ReaderMenu } from "./readerMenu";
 import {
   buildPrintDocument,
   MAIL_FRAME_SANDBOX,
@@ -48,7 +38,6 @@ import {
 import { useMailDates } from "../dates/useMailDates";
 import { ReceiptMailCard } from "../receipts/ReceiptMailCard";
 import { ShipmentChip } from "../shipments/ShipmentChip";
-import { sendToUwudocs, useUwudocsConnected } from "../uwudocs/useUwudocs";
 import { AiDraftChip } from "../approvals/AiDraftNote";
 
 interface AppearanceToggleProps {
@@ -187,6 +176,8 @@ interface MessageViewProps {
   accounts: Account[];
   collapsed: boolean;
   onExpand: () => void;
+  /** The conversation, for the mail's "…" menu; phones leave it out (their one menu is on top). */
+  detail?: ThreadDetail;
 }
 
 const loadMailImage = (url: string) => backend().fetchMailImage(url);
@@ -210,7 +201,7 @@ function TeamsMeetingBar({ message }: { message: Message }) {
   );
 }
 
-export function MessageView({ message, accounts, collapsed, onExpand }: MessageViewProps) {
+export function MessageView({ message, accounts, collapsed, onExpand, detail }: MessageViewProps) {
   const { t, i18n } = useT();
   const theme = useResolvedTheme();
   const remoteSetting = useSettings((s) => s.remoteImages);
@@ -368,10 +359,11 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
                 <UnsubscribeButton message={message} />
               )}
               {theme === "dark" && <AppearanceToggle message={message} appearance={appearance} autoDark={autoDark} />}
-              {!message.flags.draft && (
-                <MessageMenu
+              {!message.flags.draft && detail && (
+                <ReaderMenu
+                  detail={detail}
                   message={message}
-                  accounts={accounts}
+                  size="sm"
                   onPrint={() => printMessage(shown.message, allowRemote, inlineImages.urls, imageProxy)}
                 />
               )}
@@ -505,125 +497,6 @@ function AddressDetails({ id, message }: { id: string; message: Message }) {
       <dt className="text-muted">{t("reader.date")}</dt>
       <dd className="selectable">{formatLongDate(message.date, i18n.language)}</dd>
     </dl>
-  );
-}
-
-/** Less common actions for one message. */
-function MessageMenu({ message, accounts, onPrint }: { message: Message; accounts: Account[]; onPrint: () => void }) {
-  const { t } = useT();
-  const client = useQueryClient();
-  const email = message.from.email;
-  const domain = useCompanyDomain(email);
-  const own = accounts.some((account) => account.email.toLowerCase() === email.toLowerCase());
-  const { data: contactsAvailable = false } = useContactsAvailable();
-  // Only contacts already loaded: opening a mail never searches for an address book server.
-  const { data: contacts = [] } = useLoadedContacts();
-  const known = contactsAvailable ? contactWithEmail(contacts, email) : undefined;
-  const refresh = () => client.invalidateQueries();
-  // Every mailbox here is the person's own: the assistant may read all of it.
-  const assistItems = useMessageAssistItems(message, true, own);
-  const { data: groups = [] } = useSenderGroups();
-  const grouped = email ? groupOf(groups, email) : null;
-  const hasNews = useHasNews(message.accountId);
-  const [newsSource, setNewsSource] = useState(false);
-  const uwudocs = useUwudocsConnected(message.accountId);
-  const block = (entry: string) => {
-    useUi.getState().selectThread(null);
-    void blockSender(entry, message.accountId, [message.id], refresh);
-  };
-  const items = [
-    // No phone web view prints; the system share sheet will do that later.
-    ...(nativeMobile ? [] : [{ icon: ICONS.print, label: t("reader.print"), onSelect: onPrint }]),
-    {
-      icon: ICONS.download,
-      label: t("reader.saveMessage"),
-      onSelect: () =>
-        void backend()
-          .saveMessage(message.id)
-          .then((saved) => saved && toast(t("toast.messageSaved"), "success"))
-          .catch((error: unknown) => toast(error instanceof Error ? error.message : String(error), "error")),
-    },
-    ...(uwudocs
-      ? [{ icon: ICONS.document, label: t("uwudocs.file"), onSelect: () => void sendToUwudocs(message.id) }]
-      : []),
-    ...(own
-      ? []
-      : [
-          ...(known
-            ? [
-                {
-                  icon: ICONS.contact,
-                  label: t("contacts.showContact"),
-                  onSelect: () => {
-                    useUi.getState().setSection("contacts");
-                    useContactsUi.getState().select(known.id);
-                  },
-                },
-              ]
-            : contactsAvailable && email
-              ? [
-                  {
-                    icon: ICONS.addContact,
-                    label: t("contacts.addSender"),
-                    onSelect: () => startNewContact(draftFromSender(message.from.name, email)),
-                  },
-                ]
-              : []),
-          ...(!email
-            ? []
-            : grouped
-              ? [
-                  {
-                    icon: ICONS.collection,
-                    label: t("groups.takeOutOf", { name: grouped.group.name }),
-                    onSelect: () => void removeFromGroup(grouped.group, [email]),
-                  },
-                ]
-              : [
-                  {
-                    icon: ICONS.collection,
-                    label: t("groups.assign.action"),
-                    onSelect: () => useGroupDialog.getState().open({ kind: "assign", senders: [message.from] }),
-                  },
-                ]),
-          { icon: ICONS.block, label: t("reader.blockSender", { email }), onSelect: () => block(email) },
-          ...(domain
-            ? [
-                {
-                  icon: ICONS.block,
-                  label: t("reader.blockDomain", { domain }),
-                  onSelect: () => block(`@${domain}`),
-                },
-              ]
-            : []),
-        ]),
-    ...(hasNews && !own
-      ? [{ icon: ICONS.feed, label: t("news.fromMail.action"), onSelect: () => setNewsSource(true) }]
-      : []),
-    ...assistItems,
-  ];
-  return (
-    <>
-      {newsSource && (
-        // The app's message id; the app turns it into its server's mail id on the way out.
-        <MailSourceDialog accountId={message.accountId} emailId={message.id} onClose={() => setNewsSource(false)} />
-      )}
-      <Menu
-        align="end"
-        items={items}
-        trigger={(menu) => (
-          <IconButton
-            icon={ICONS.more}
-            size="sm"
-            label={t("reader.more")}
-            onClick={menu.toggle}
-            aria-haspopup={menu["aria-haspopup"]}
-            aria-expanded={menu["aria-expanded"]}
-            aria-controls={menu["aria-controls"]}
-          />
-        )}
-      />
-    </>
   );
 }
 

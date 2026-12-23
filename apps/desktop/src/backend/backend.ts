@@ -106,6 +106,7 @@ import type {
   ReportOverview,
   SenderGroup,
   ShipmentAccount,
+  ShipmentRecognition,
   ShipmentInput,
   ShipmentPatch,
   ShipmentRefusal,
@@ -473,6 +474,11 @@ export interface Backend {
   deleteShipment(accountId: string, id: string, ignoreSenders?: boolean): Promise<void>;
   /** The senders whose mail makes no parcel, after taking `remove` off the list. */
   shipmentIgnored(accountId: string, remove?: string[]): Promise<IgnoredSender[]>;
+  /** "Als Paket erkennen" for one mail; `learnSender` also counts the sender's later mail. */
+  recognizeShipment(accountId: string, messageId: string, learnSender: boolean): Promise<ShipmentRecognition>;
+  undoRecognizeShipment(accountId: string, messageId: string): Promise<void>;
+  /** The senders whose mail always counts as parcel mail, after taking `remove` off the list. */
+  shipmentLearned(accountId: string, remove?: string[]): Promise<IgnoredSender[]>;
   /** Mailboxes whose UwUMail server keeps receipts (they come and go with its parcel switch). */
   receiptAccounts(): Promise<ReceiptAccount[]>;
   /** The receipts the filter names, of one mailbox or of all, newest first (trashed ones only with `trashed: true`). */

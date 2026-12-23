@@ -1,29 +1,15 @@
-import {
-  Button,
-  EmptyState,
-  Field,
-  Hint,
-  Icon,
-  IconButton,
-  ICONS,
-  Menu,
-  Select,
-  Tag,
-  TextInput,
-} from "@uwusuite/design";
+import { Button, EmptyState, Field, Hint, Icon, IconButton, ICONS, Menu, Tag, TextInput } from "@uwusuite/design";
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CARRIERS, type Shipment, type ShipmentCarrier, type ShipmentEvent } from "@/backend/types";
+import type { Shipment, ShipmentEvent } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
 import { Dialog } from "@/components/ui/Dialog";
 import { useNow } from "@/features/verification/useVerificationCodes";
 import { useT } from "@/i18n";
-import { accountLabel } from "@/lib/accountLabel";
 import { addDays, todayKey } from "@/lib/calendarDates";
 import { useIsPhone } from "@/lib/device";
 import { sinceText } from "@/lib/format";
 import { openExternal } from "@/lib/platform";
-import { useVisibleAccounts } from "@/lib/queries";
 import {
   dayOf,
   finishedAt,
@@ -38,6 +24,7 @@ import {
 import { requestOpenLink } from "@/state/links";
 import { useUi } from "@/state/ui";
 import { ThreadReader } from "../mail/ThreadReader";
+import { AddShipment } from "./AddShipment";
 import { LoadFailed } from "../receipts/ReceiptsView";
 import { ShipmentReceipts } from "../receipts/ShipmentReceipts";
 import { useReceiptsAvailable } from "../receipts/useReceipts";
@@ -882,111 +869,6 @@ function RenameShipment({ shipment, onClose }: { shipment: Shipment; onClose: ()
               placeholder={shipment.merchant ?? ""}
               onChange={(event) => setTitle(event.target.value)}
             />
-          )}
-        </Field>
-      </form>
-    </Dialog>
-  );
-}
-
-function AddShipment({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t } = useT();
-  const actions = useShipmentActions();
-  // Shared mailboxes keep no parcels of their own.
-  const accounts = useVisibleAccounts().accounts.filter((account) => !account.parentId);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const accountId = chosen && accounts.some((a) => a.id === chosen) ? chosen : accounts[0]?.id;
-  const [carrier, setCarrier] = useState<ShipmentCarrier>("dhl");
-  const [number, setNumber] = useState("");
-  const [title, setTitle] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [missing, setMissing] = useState(false);
-  const formId = useId();
-  const close = () => {
-    setNumber("");
-    setTitle("");
-    setMissing(false);
-    onClose();
-  };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!number.trim()) {
-      setMissing(true);
-      return;
-    }
-    if (!accountId) return;
-    setBusy(true);
-    if (await actions.add({ accountId, carrier, number, title })) close();
-    setBusy(false);
-  };
-  return (
-    <Dialog
-      open={open}
-      onClose={close}
-      title={t("shipments.add")}
-      width="sm"
-      footer={
-        <>
-          <Button variant="ghost" onClick={close}>
-            {t("common.cancel")}
-          </Button>
-          <Button variant="primary" type="submit" form={formId} busy={busy}>
-            {t("shipments.addButton")}
-          </Button>
-        </>
-      }
-    >
-      <form
-        id={formId}
-        className="flex flex-col gap-4 px-6 pt-1 pb-5"
-        onSubmit={(event) => void submit(event)}
-        noValidate
-      >
-        {accounts.length > 1 && (
-          <Field label={t("shipments.account")}>
-            {(id) => (
-              <Select id={id} value={accountId} onChange={(event) => setChosen(event.target.value)}>
-                {accounts.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {accountLabel(account)}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        )}
-        <Field label={t("shipments.carrierLabel")}>
-          {(id) => (
-            <Select id={id} value={carrier} onChange={(event) => setCarrier(event.target.value as ShipmentCarrier)}>
-              {CARRIERS.map((value) => (
-                <option key={value} value={value}>
-                  {t(`shipments.carrier.${value}`)}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label={t("shipments.number")} error={missing ? t("shipments.numberMissing") : undefined}>
-          {(id, describedBy) => (
-            <TextInput
-              id={id}
-              aria-describedby={describedBy}
-              aria-invalid={missing || undefined}
-              required
-              value={number}
-              maxLength={64}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => {
-                setNumber(event.target.value);
-                setMissing(false);
-              }}
-            />
-          )}
-        </Field>
-        <Field label={t("shipments.nameOptional")}>
-          {(id) => (
-            <TextInput id={id} value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} />
           )}
         </Field>
       </form>

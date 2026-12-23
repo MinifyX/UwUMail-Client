@@ -94,7 +94,7 @@ pub fn parse(value: &Value) -> Option<Shipment> {
     Some(shipment)
 }
 
-async fn call(client: &Client, calls: Vec<(&str, Value)>) -> Result<Vec<Value>> {
+pub(crate) async fn call(client: &Client, calls: Vec<(&str, Value)>) -> Result<Vec<Value>> {
     let names: Vec<String> = calls.iter().map(|(name, _)| name.to_string()).collect();
     let responses = client.call(calls).await?;
     names
@@ -180,14 +180,25 @@ async fn set(client: &Client, arguments: Value, key: &str, id: &str) -> Result<V
     Ok(answer)
 }
 
-/// Follows a shipment by hand; the server starts it as shipped. Returns its id.
-pub async fn create(client: &Client, carrier: &str, number: &str, title: Option<&str>) -> Result<String> {
+/// Follows a shipment by hand; the server starts it as shipped. Returns its id. `email_id` (the
+/// server's) links the mail it came from (servers with `recognize`, see `jmap_shipments_manual`).
+pub async fn create(
+    client: &Client,
+    carrier: &str,
+    number: &str,
+    title: Option<&str>,
+    email_id: Option<&str>,
+) -> Result<String> {
     let number = shipments::normalize_number(number)?;
     let title = shipments::normalize_title(title)?;
     let carrier = if CARRIERS.contains(&carrier) { carrier } else { "other" };
     let mut object = json!({ "carrier": carrier, "number": number });
     if let Some(title) = title {
         object["title"] = json!(title);
+    }
+    if let Some(email_id) = email_id {
+        valid_id(email_id)?;
+        object["emailIds"] = json!([email_id]);
     }
     let answer = set(client, json!({ "create": { "new": object } }), "notCreated", "new").await?;
     answer
@@ -197,7 +208,7 @@ pub async fn create(client: &Client, carrier: &str, number: &str, title: Option<
         .ok_or_else(|| Error::internal("The server didn't add the shipment."))
 }
 
-fn valid_id(id: &str) -> Result<()> {
+pub(crate) fn valid_id(id: &str) -> Result<()> {
     if id.is_empty() || id.len() > MAX_ID || id.chars().any(|c| c.is_control()) {
         return Err(Error::invalid("That shipment id makes no sense."));
     }
@@ -266,7 +277,7 @@ pub async fn ignored(client: &Client, remove: &[String]) -> Result<Vec<IgnoredSe
     Ok(ignored_list(&answer))
 }
 
-fn ignored_list(answer: &Value) -> Vec<IgnoredSender> {
+pub(crate) fn ignored_list(answer: &Value) -> Vec<IgnoredSender> {
     answer
         .get("list")
         .and_then(Value::as_array)

@@ -11,6 +11,7 @@ use uwumail_core::jmap_news::{NewsAccount, NewsEmail};
 use uwumail_core::jmap_prm::PrmSettings;
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
 use uwumail_core::jmap_receipts::{ReceiptExport, ReceiptFilter, ReceiptPatch};
+use uwumail_core::jmap_shipments_manual::Recognized;
 use uwumail_core::jmap_space::SpaceAccount;
 use uwumail_core::jmap_spam::SpamAccount;
 use uwumail_core::jmap_uwudocs::{UwuDocsPatch, UwuDocsStatus};
@@ -385,8 +386,39 @@ pub async fn create_shipment(
     carrier: String,
     number: String,
     title: Option<String>,
+    message_id: Option<String>,
 ) -> CommandResult<String> {
-    engine.create_shipment(&account_id, &carrier, &number, title.as_deref()).await
+    engine.create_shipment(&account_id, &carrier, &number, title.as_deref(), message_id.as_deref()).await
+}
+
+/// "Als Paket erkennen" for one mail; `learn_sender` also counts the sender's later mail.
+#[tauri::command]
+pub async fn recognize_shipment(
+    engine: State<'_, Engine>,
+    account_id: String,
+    message_id: String,
+    learn_sender: bool,
+) -> CommandResult<Recognized> {
+    engine.recognize_shipment(&account_id, &message_id, learn_sender).await
+}
+
+#[tauri::command]
+pub async fn undo_recognize_shipment(
+    engine: State<'_, Engine>,
+    account_id: String,
+    message_id: String,
+) -> CommandResult<()> {
+    engine.undo_recognize_shipment(&account_id, &message_id).await
+}
+
+/// The senders whose mail always counts as parcel mail, after taking `remove` off the list.
+#[tauri::command]
+pub async fn shipment_learned(
+    engine: State<'_, Engine>,
+    account_id: String,
+    remove: Option<Vec<String>>,
+) -> CommandResult<Vec<IgnoredSender>> {
+    engine.learned_shipment_senders(&account_id, &remove.unwrap_or_default()).await
 }
 
 /// An empty `title` goes back to the shop's name.

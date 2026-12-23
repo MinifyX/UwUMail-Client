@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Button, EmptyState, IconButton, ICONS, Menu } from "@uwusuite/design";
+import { Button, EmptyState, IconButton, ICONS } from "@uwusuite/design";
 import { useEffect, useMemo, useState } from "react";
 import type { Message } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
@@ -16,6 +16,7 @@ import { useVerificationCodes } from "../verification/useVerificationCodes";
 import { ReaderCodeHint } from "../verification/VerificationCodeBar";
 import { useNyuOnOpen } from "./nyuOnOpen";
 import { AssignBar } from "../assign/Assign";
+import { ReaderMenu } from "./readerMenu";
 
 interface ThreadReaderProps {
   variant: "simple" | "pro";
@@ -207,46 +208,6 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
               className="@max-3xl:hidden"
               onClick={() => void actions.setFlags([latest.id], { seen: false }).then(() => selectThread(null))}
             />
-            <Menu
-              align="end"
-              className="@3xl:hidden"
-              items={[
-                {
-                  label: t("snooze.action"),
-                  icon: ICONS.reminder,
-                  onSelect: () => requestSnooze(all, () => selectThread(null)),
-                },
-                ...(snoozed
-                  ? [
-                      {
-                        label: t("snooze.unsnooze"),
-                        icon: ICONS.inbox,
-                        onSelect: () => void unsnooze(all, [data.thread.id]).then(() => selectThread(null)),
-                      },
-                    ]
-                  : []),
-                {
-                  label: inJunk ? t("reader.notSpam") : t("reader.spam"),
-                  icon: inJunk ? ICONS.notSpam : ICONS.spam,
-                  onSelect: () => void actions.spam(ids, !inJunk).then(() => selectThread(null)),
-                },
-                {
-                  label: t("reader.markUnread"),
-                  icon: ICONS.unread,
-                  onSelect: () => void actions.setFlags([latest.id], { seen: false }).then(() => selectThread(null)),
-                },
-              ]}
-              trigger={(menu) => (
-                <IconButton
-                  icon={ICONS.more}
-                  label={t("reader.more")}
-                  onClick={menu.toggle}
-                  aria-haspopup={menu["aria-haspopup"]}
-                  aria-expanded={menu["aria-expanded"]}
-                  aria-controls={menu["aria-controls"]}
-                />
-              )}
-            />
           </>
         )}
         <AssistForAccount accountId={latest.accountId}>
@@ -256,6 +217,8 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
             own
             mine={new Set(accounts.map((account) => account.email.toLowerCase()))}
           />
+          {/* Every action of the conversation, including those beside it and those narrow panes drop. */}
+          <ReaderMenu detail={data} message={latest} />
         </AssistForAccount>
       </header>
 
@@ -286,6 +249,7 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
               accounts={accounts}
               collapsed={!expanded.has(message.id)}
               onExpand={() => expand([message.id])}
+              detail={data}
             />
           ))}
         </div>

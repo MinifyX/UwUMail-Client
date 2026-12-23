@@ -1505,7 +1505,11 @@
     "ignoredTitle": "Ignored senders",
     "ignoredHint": "Mail from these senders isn't recognized as a parcel.",
     "ignoredRemove": "Recognize parcels from {{sender}} again",
-    "ignoredRemoved": "{{sender}} is recognized again"
+    "ignoredRemoved": "{{sender}} is recognized again",
+    "learnedTitle": "Learned parcel senders",
+    "learnedHint": "Mail from these senders is always checked for parcels because you recognized one of their mails as a parcel.",
+    "learnedRemove": "Stop always checking {{sender}}",
+    "learnedRemoved": "{{sender}} is no longer always checked"
   },
   "uwudocs": {
     "title": "UwUDocs",
@@ -2914,6 +2918,18 @@
       "notSupported": "The server doesn't check with the carrier for this parcel.",
       "unavailable": "The carrier isn't answering right now.",
       "notFound": "The carrier doesn't know this number."
+    },
+    "recognize": {
+      "menu": "Recognize as parcel",
+      "title": "Recognize as parcel?",
+      "body": "UwUMail reads this mail again as a shipping mail and adds the parcel to Parcels.",
+      "learn": "Also recognize future mail from this sender",
+      "learnHint": "Mail from {{sender}} will then always be checked for parcels. You can remove this in Settings under Mailboxes.",
+      "button": "Recognize",
+      "created": "Recognized as parcel: {{name}}",
+      "joined": "Added to the parcel {{name}}",
+      "undone": "Parcel removed again",
+      "noNumber": "The mail has no tracking number UwUMail can read. Enter it here and the mail stays linked to the parcel."
     }
   },
   "prm": {
@@ -4540,5 +4556,17 @@
       "highlights": "Good moments",
       "comparison": "Compared"
     }
+  },
+  "readerMenu": {
+    "label": "Actions for this mail",
+    "reply": "Reply",
+    "mark": "Mark",
+    "file": "File",
+    "parcel": "Parcel",
+    "ai": "AI",
+    "more": "More",
+    "delete": "Delete",
+    "previous": "Previous mail",
+    "next": "Next mail"
   }
 }

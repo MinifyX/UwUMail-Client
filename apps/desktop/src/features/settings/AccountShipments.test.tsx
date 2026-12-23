@@ -54,8 +54,8 @@ describe("a mailbox's parcel detection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     entries = [
-      { accountId: "uwu", on: true, switchable: true },
-      { accountId: "imap", on: true, switchable: false },
+      { accountId: "uwu", on: true, switchable: true, recognize: false },
+      { accountId: "imap", on: true, switchable: false, recognize: false },
     ];
     ignored = [];
   });

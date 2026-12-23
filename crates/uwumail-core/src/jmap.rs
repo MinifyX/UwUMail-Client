@@ -257,6 +257,9 @@ pub struct Session {
     /// The carriers the server asks itself for the own account's parcels (`lookupCarriers` of
     /// `SHIPMENTS`); empty while the lookup is off or on older servers.
     pub lookup_carriers: Vec<String>,
+    /// The server reads a mail as a parcel mail when the person says so (`recognize` of
+    /// `SHIPMENTS`, see `jmap_shipments_manual`).
+    pub shipment_recognize: bool,
     /// The server keeps the receipts of the own account (`RECEIPTS` in its
     /// `accountCapabilities`); they come and go with the parcel switch.
     pub receipts: Option<crate::jmap_receipts::ReceiptsSession>,
@@ -514,6 +517,8 @@ impl Session {
             .filter_map(|carrier| carrier.as_str().filter(|c| c.len() <= 40).map(String::from))
             .take(20)
             .collect();
+        let shipment_recognize = shipments
+            && own_capability(SHIPMENTS).and_then(|c| c.get("recognize").and_then(Value::as_bool)) == Some(true);
         let receipts = (capabilities.contains_key(RECEIPTS)
             && document
                 .get("accounts")
@@ -578,6 +583,7 @@ impl Session {
             shipments,
             shipments_offered,
             lookup_carriers,
+            shipment_recognize,
             receipts,
             news,
             space,
@@ -639,6 +645,7 @@ impl Session {
             shipments: false,
             shipments_offered: false,
             lookup_carriers: Vec::new(),
+            shipment_recognize: false,
             receipts: None,
             news: false,
             space: false,
@@ -2315,6 +2322,9 @@ mod tests {
         assert!(both_on.lookup_carriers.is_empty(), "older servers name no lookup");
         document["accounts"]["a1"]["accountCapabilities"][SHIPMENTS] = json!({ "lookupCarriers": ["dhl", 5] });
         assert_eq!(Session::parse(&document, &base).unwrap().lookup_carriers, ["dhl"]);
+        assert!(!both_on.shipment_recognize, "older servers can't be told");
+        document["accounts"]["a1"]["accountCapabilities"][SHIPMENTS] = json!({ "recognize": true });
+        assert!(Session::parse(&document, &base).unwrap().shipment_recognize);
         assert_eq!(both_on.shipments_by(), ShipmentsBy::Server);
 
         // The person switched them off: still offered, gone from the account.

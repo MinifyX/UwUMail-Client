@@ -1,4 +1,4 @@
-import { Icon, IconButton, type IconProps, ICONS, Menu, type MenuEntry, type MenuItem } from "@uwusuite/design";
+import { Icon, IconButton, type IconProps, ICONS, Menu, type MenuItem } from "@uwusuite/design";
 import type { Message } from "@/backend/types";
 import { useT } from "@/i18n";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
@@ -73,25 +73,38 @@ function findEvents(message: Message) {
   useEventSearch.getState().ask(message.id);
 }
 
-/** "Summarize" and "Check for spam" for one mail, for its "more" menu. */
-export function useMessageAssistItems(message: Message, own: boolean, fromMe: boolean): MenuEntry[] {
+/** One thing the assistant can do from the reader, plain enough for a desktop menu and a phone sheet. */
+export interface AssistAction {
+  label: string;
+  icon: IconProps["icon"];
+  /** The call behind it, for "≈ 1,200 tokens". */
+  estimate: EstimateRequest;
+  onSelect: () => void;
+}
+
+/** The action as a menu item, with its estimate while hovered or held. */
+export function assistMenuItem(action: AssistAction): MenuItem {
+  return {
+    label: <ItemLabel icon={action.icon} text={action.label} estimate={action.estimate} />,
+    onSelect: action.onSelect,
+  };
+}
+
+/** "Summarize" and "Check for spam" for one mail. */
+export function useMessageAssistActions(message: Message, own: boolean, fromMe: boolean): AssistAction[] {
   const { t, i18n } = useT();
   const can = useReaderAssist(own);
   const showSummary = useAssistReader((s) => s.showSummary);
   const showSpamCheck = useAssistReader((s) => s.showSpamCheck);
   const showLabelCheck = useAssistReader((s) => s.showLabelCheck);
   if (message.flags.draft) return [];
-  const items: MenuItem[] = [
+  return [
     ...(can.summarize
       ? [
           {
-            label: (
-              <ItemLabel
-                icon={ICONS.summary}
-                text={t("assist.summary.summarizeMail")}
-                estimate={summaryEstimate(message, "mail", i18n.language)}
-              />
-            ),
+            icon: ICONS.summary,
+            label: t("assist.summary.summarizeMail"),
+            estimate: summaryEstimate(message, "mail", i18n.language),
             onSelect: () => showSummary(mailKey(message.id)),
           },
         ]
@@ -99,9 +112,9 @@ export function useMessageAssistItems(message: Message, own: boolean, fromMe: bo
     ...(can.events
       ? [
           {
-            label: (
-              <ItemLabel icon={ICONS.findEvent} text={t("dates.findAppointment")} estimate={eventsEstimate(message)} />
-            ),
+            icon: ICONS.findEvent,
+            label: t("dates.findAppointment"),
+            estimate: eventsEstimate(message),
             onSelect: () => findEvents(message),
           },
         ]
@@ -109,13 +122,9 @@ export function useMessageAssistItems(message: Message, own: boolean, fromMe: bo
     ...(can.spamCheck && !fromMe
       ? [
           {
-            label: (
-              <ItemLabel
-                icon={ICONS.spamCheck}
-                text={t("assist.spam.check")}
-                estimate={spamEstimate(message, i18n.language)}
-              />
-            ),
+            icon: ICONS.spamCheck,
+            label: t("assist.spam.check"),
+            estimate: spamEstimate(message, i18n.language),
             onSelect: () => showSpamCheck(message.id),
           },
         ]
@@ -123,20 +132,14 @@ export function useMessageAssistItems(message: Message, own: boolean, fromMe: bo
     ...(can.labels
       ? [
           {
-            label: (
-              <ItemLabel
-                icon={ICONS.labels}
-                text={t("assist.labelAgain.menu")}
-                estimate={labelsEstimate(message, i18n.language)}
-              />
-            ),
+            icon: ICONS.labels,
+            label: t("assist.labelAgain.menu"),
+            estimate: labelsEstimate(message, i18n.language),
             onSelect: () => showLabelCheck(message.id),
           },
         ]
       : []),
   ];
-  // Under their own heading in the mail's "more" menu.
-  return items.length > 0 ? [{ heading: t("assist.menuGroup") }, ...items] : [];
 }
 
 interface ThreadAssistButtonProps {
@@ -148,8 +151,13 @@ interface ThreadAssistButtonProps {
   align?: "start" | "end";
 }
 
-/** ✨ in the reader's toolbar: summarize the conversation, or check its newest mail for spam. */
-export function ThreadAssistButton({ threadId, messages, own, mine, align }: ThreadAssistButtonProps) {
+/** Summarize the conversation, or check its newest mail for spam, find dates, label again. */
+export function useThreadAssistActions({
+  threadId,
+  messages,
+  own,
+  mine,
+}: Omit<ThreadAssistButtonProps, "align">): AssistAction[] {
   const { t, i18n } = useT();
   const language = i18n.language;
   const can = useReaderAssist(own);
@@ -161,30 +169,22 @@ export function ThreadAssistButton({ threadId, messages, own, mine, align }: Thr
   const newest = received[received.length - 1];
   // Appointments and labels go by the newest mail that came, or else the newest one at all.
   const forEvents = newest ?? sent[sent.length - 1];
-  const items: MenuItem[] = [
+  return [
     ...(can.summarize
       ? messages.length > 1
         ? [
             {
-              label: (
-                <ItemLabel
-                  icon={ICONS.summary}
-                  text={t("assist.summary.summarizeThread")}
-                  estimate={summaryEstimate({ ...messages.at(-1)!, threadId }, "thread", language)}
-                />
-              ),
+              icon: ICONS.summary,
+              label: t("assist.summary.summarizeThread"),
+              estimate: summaryEstimate({ ...messages.at(-1)!, threadId }, "thread", language),
               onSelect: () => showSummary(threadKey(threadId)),
             },
             ...(newest
               ? [
                   {
-                    label: (
-                      <ItemLabel
-                        icon={ICONS.summary}
-                        text={t("assist.summary.summarizeLatest")}
-                        estimate={summaryEstimate(newest, "mail", language)}
-                      />
-                    ),
+                    icon: ICONS.summary,
+                    label: t("assist.summary.summarizeLatest"),
+                    estimate: summaryEstimate(newest, "mail", language),
                     onSelect: () => showSummary(mailKey(newest.id)),
                   },
                 ]
@@ -192,13 +192,9 @@ export function ThreadAssistButton({ threadId, messages, own, mine, align }: Thr
           ]
         : [
             {
-              label: (
-                <ItemLabel
-                  icon={ICONS.summary}
-                  text={t("assist.summary.summarizeMail")}
-                  estimate={summaryEstimate(messages[0]!, "mail", language)}
-                />
-              ),
+              icon: ICONS.summary,
+              label: t("assist.summary.summarizeMail"),
+              estimate: summaryEstimate(messages[0]!, "mail", language),
               onSelect: () => showSummary(mailKey(messages[0]!.id)),
             },
           ]
@@ -206,13 +202,9 @@ export function ThreadAssistButton({ threadId, messages, own, mine, align }: Thr
     ...(can.events && forEvents
       ? [
           {
-            label: (
-              <ItemLabel
-                icon={ICONS.findEvent}
-                text={t("dates.findAppointment")}
-                estimate={eventsEstimate(forEvents)}
-              />
-            ),
+            icon: ICONS.findEvent,
+            label: t("dates.findAppointment"),
+            estimate: eventsEstimate(forEvents),
             onSelect: () => findEvents(forEvents),
           },
         ]
@@ -220,13 +212,9 @@ export function ThreadAssistButton({ threadId, messages, own, mine, align }: Thr
     ...(can.spamCheck && newest
       ? [
           {
-            label: (
-              <ItemLabel
-                icon={ICONS.spamCheck}
-                text={t("assist.spam.check")}
-                estimate={spamEstimate(newest, language)}
-              />
-            ),
+            icon: ICONS.spamCheck,
+            label: t("assist.spam.check"),
+            estimate: spamEstimate(newest, language),
             onSelect: () => showSpamCheck(newest.id),
           },
         ]
@@ -234,18 +222,20 @@ export function ThreadAssistButton({ threadId, messages, own, mine, align }: Thr
     ...(can.labels && forEvents
       ? [
           {
-            label: (
-              <ItemLabel
-                icon={ICONS.labels}
-                text={t(messages.length > 1 ? "assist.labelAgain.menuLatest" : "assist.labelAgain.menu")}
-                estimate={labelsEstimate(forEvents, language)}
-              />
-            ),
+            icon: ICONS.labels,
+            label: t(messages.length > 1 ? "assist.labelAgain.menuLatest" : "assist.labelAgain.menu"),
+            estimate: labelsEstimate(forEvents, language),
             onSelect: () => showLabelCheck(forEvents.id),
           },
         ]
       : []),
   ];
+}
+
+/** ✨ in the desktop reader's toolbar: the conversation's assistant actions. */
+export function ThreadAssistButton({ align, ...thread }: ThreadAssistButtonProps) {
+  const { t } = useT();
+  const items = useThreadAssistActions(thread).map(assistMenuItem);
   if (items.length === 0) return null;
   return (
     <Menu
