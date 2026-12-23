@@ -3,6 +3,7 @@ import { Button, EmptyState, Icon, IconButton, ICONS } from "@uwusuite/design";
 import { Fragment, useMemo, type ReactNode } from "react";
 import type { ContactRecord } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
+import { isAndroid, useIsPhone } from "@/lib/device";
 import { useT } from "@/i18n";
 import { ageOn, nextTime, parseDay } from "@/lib/birthdays";
 import { todayKey } from "@/lib/calendarDates";
@@ -59,6 +60,7 @@ export function ContactList({
   hideSearch?: boolean;
 }) {
   const { t } = useT();
+  const phone = useIsPhone();
   const today = todayKey();
   const search = useContactsUi((s) => s.search);
   const setSearch = useContactsUi((s) => s.setSearch);
@@ -74,7 +76,11 @@ export function ContactList({
   const lettered = !search && view === "all";
 
   return (
-    <section className={clsx("flex min-h-0 flex-col bg-surface", className)} aria-label={t("contacts.title")}>
+    // Phones: the Screen's background (canvas on iOS, M3 surface on Android), so no seam under its head.
+    <section
+      className={clsx("flex min-h-0 flex-col", !phone && "bg-surface", className)}
+      aria-label={t("contacts.title")}
+    >
       <div className="flex flex-col gap-3 px-4 pt-3 pb-3">
         {header}
         <div className={clsx("relative", hideSearch && "hidden")}>
@@ -161,7 +167,10 @@ export function ContactList({
                   {newLetter && lettered && (
                     <li
                       aria-hidden={!favorite}
-                      className="sticky top-0 z-[1] bg-surface/95 px-3 pt-3 pb-1 text-[12px] font-bold text-accent-ink backdrop-blur-sm"
+                      className={clsx(
+                        "sticky top-0 z-[1] px-3 pt-3 pb-1 text-[12px] font-bold text-accent-ink backdrop-blur-sm",
+                        !phone ? "bg-surface/95" : isAndroid ? "bg-[var(--uwu-m3-surface)]" : "bg-canvas",
+                      )}
                     >
                       {favorite ? t("prm.favorites") : letter}
                     </li>

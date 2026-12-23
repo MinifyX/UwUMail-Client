@@ -7,9 +7,11 @@ import {
   IconButton,
   ICONS,
   Menu,
+  NavButton,
   Select,
   Tag,
   TextInput,
+  type MobilePlatform,
 } from "@uwusuite/design";
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -20,7 +22,7 @@ import { useNow } from "@/features/verification/useVerificationCodes";
 import { useT } from "@/i18n";
 import { accountLabel } from "@/lib/accountLabel";
 import { addDays, todayKey } from "@/lib/calendarDates";
-import { useIsPhone } from "@/lib/device";
+import { isAndroid, useIsPhone } from "@/lib/device";
 import { sinceText } from "@/lib/format";
 import { openExternal } from "@/lib/platform";
 import { useVisibleAccounts } from "@/lib/queries";
@@ -38,6 +40,7 @@ import {
 import { requestOpenLink } from "@/state/links";
 import { useUi } from "@/state/ui";
 import { ThreadReader } from "../mail/ThreadReader";
+import { TabScreen } from "../mobile/TabScreen";
 import { LoadFailed } from "../receipts/ReceiptsView";
 import { ShipmentReceipts } from "../receipts/ShipmentReceipts";
 import { useReceiptsAvailable } from "../receipts/useReceipts";
@@ -48,6 +51,9 @@ import {
   useShipmentFocus,
   useShipments,
 } from "./useShipments";
+import { ParcelSegments } from "./ParcelSegments";
+
+const platform: MobilePlatform = isAndroid ? "android" : "ios";
 
 type T = ReturnType<typeof useT>["t"];
 
@@ -145,57 +151,40 @@ export function ShipmentsView() {
       />
     );
 
-  const body = (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-4 pb-8 sm:px-6">
-      <header className="flex flex-wrap items-center gap-2">
-        {/* min-w-fit: on phones the buttons wrap below instead of cutting the title */}
-        <h1 className="min-w-fit flex-1 text-large leading-tight font-extrabold tracking-[-0.02em]">
-          {t("nav.section.shipments")}
-        </h1>
-        {receipts && (
-          <Button
-            icon={ICONS.receipt}
-            size="sm"
-            variant="ghost"
-            onClick={() => useUi.getState().setSection("receipts")}
-          >
-            {t("nav.section.receipts")}
-          </Button>
-        )}
-        <Button icon={ICONS.add} size="sm" onClick={() => setAdding(true)}>
-          {t("shipments.add")}
-        </Button>
-      </header>
-      {empty ?? (
-        <>
-          <Group title={t("shipments.group.today")} items={groups.today} />
-          <Group title={t("shipments.group.onTheWay")} items={groups.onTheWay} />
-          <Group title={t("shipments.group.delivered")} items={groups.delivered} />
-        </>
-      )}
-      {hidden.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={showHidden ? ICONS.hide : ICONS.show}
-            className="self-center"
-            aria-expanded={showHidden}
-            onClick={() => setShowHidden((v) => !v)}
-          >
-            {t(showHidden ? "shipments.hiddenHide" : "shipments.hiddenShow", { n: hidden.length })}
-          </Button>
-          {showHidden && <Group title={t("shipments.group.hidden")} items={hidden} />}
-        </div>
-      )}
-      <AddShipment open={adding} onClose={() => setAdding(false)} />
-    </div>
-  );
-
   return (
-    <section aria-label={t("nav.section.shipments")} className="h-full overflow-y-auto bg-surface">
-      {body}
-    </section>
+    <TabScreen
+      title={t("nav.section.shipments")}
+      trailing={
+        <NavButton icon={ICONS.add} label={t("shipments.add")} platform={platform} onClick={() => setAdding(true)} />
+      }
+      segments={receipts ? <ParcelSegments value="shipments" /> : undefined}
+    >
+      <div className="flex w-full flex-col gap-6 px-4 pt-2 pb-8">
+        {empty ?? (
+          <>
+            <Group title={t("shipments.group.today")} items={groups.today} />
+            <Group title={t("shipments.group.onTheWay")} items={groups.onTheWay} />
+            <Group title={t("shipments.group.delivered")} items={groups.delivered} />
+          </>
+        )}
+        {hidden.length > 0 && (
+          <div className="flex flex-col gap-3">
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={showHidden ? ICONS.hide : ICONS.show}
+              className="self-center"
+              aria-expanded={showHidden}
+              onClick={() => setShowHidden((v) => !v)}
+            >
+              {t(showHidden ? "shipments.hiddenHide" : "shipments.hiddenShow", { n: hidden.length })}
+            </Button>
+            {showHidden && <Group title={t("shipments.group.hidden")} items={hidden} />}
+          </div>
+        )}
+        <AddShipment open={adding} onClose={() => setAdding(false)} />
+      </div>
+    </TabScreen>
   );
 }
 

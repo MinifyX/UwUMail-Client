@@ -3570,6 +3570,7 @@
     }
   },
   "news": {
+    "loadFailed": "Die Quellen konnten nicht geladen werden.",
     "back": "Zurück",
     "account": "Postfach",
     "actions": "Aktionen zum Artikel",
@@ -3697,7 +3698,8 @@
     "notification": {
       "title": "{{n}} neue Artikel in {{title}}",
       "count": "{{n}} neue Artikel"
-    }
+    },
+    "manage": "Quellen bearbeiten"
   },
   "receipts": {
     "labels": {

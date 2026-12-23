@@ -1,14 +1,15 @@
 import clsx from "clsx";
-import { IconButton, ICONS, Segmented } from "@uwusuite/design";
+import { IconButton, ICONS, NavButton, Segmented, type MobilePlatform } from "@uwusuite/design";
 import { useEffect, useMemo } from "react";
 import type { ContactRecord } from "@/backend/types";
 import { useT } from "@/i18n";
 import { useBackLayer } from "@/lib/backStack";
-import { useIsPhone, useMediaQuery } from "@/lib/device";
+import { isAndroid, useIsPhone, useMediaQuery } from "@/lib/device";
 import { useHotkeys, type HotkeyMap } from "@/lib/hotkeys";
 import { useUi } from "@/state/ui";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
-import { PickerButton, PickerSheet } from "../mobile/PickerSheet";
+import { PickerSheet } from "../mobile/PickerSheet";
+import { TabScreen } from "../mobile/TabScreen";
 import { ContactDetail } from "./ContactDetail";
 import { CONTACT_SEARCH_ID, ContactList, useVisibleContacts } from "./ContactList";
 import { ContactsSidebar } from "./ContactsSidebar";
@@ -21,6 +22,8 @@ import { TodayPage } from "./prm2/TodayPage";
 import { usePrm2Account, usePrmOn, usePrmValues } from "./prm2/usePrm2";
 import { startNewContact, useContactsUi, type ContactsPage } from "./state";
 import { useAddressBooks, useContacts } from "./useContactsData";
+
+const platform: MobilePlatform = isAndroid ? "android" : "ios";
 
 /** Wide enough for the sidebar beside the list and the contact. */
 const ROOM_FOR_SIDEBAR = "(min-width: 1100px)";
@@ -122,19 +125,14 @@ function PrmPage({ page, header }: { page: ContactsPage | null; header?: React.R
   return null;
 }
 
-function ListHeader({ onMenu, phone = false }: { onMenu?: () => void; phone?: boolean }) {
+function ListHeader({ onMenu }: { onMenu?: () => void }) {
   const { t } = useT();
   const bookId = useContactsUi((s) => s.bookId);
   const { data: books = [] } = useAddressBooks();
   const title = books.find((book) => book.id === bookId)?.name ?? t("contacts.all");
   return (
-    <div className={clsx("flex items-center", phone ? "gap-3" : "gap-1")}>
-      {onMenu &&
-        (phone ? (
-          <PickerButton label={t("contacts.menu")} onClick={onMenu} />
-        ) : (
-          <IconButton icon={ICONS.menu} label={t("contacts.menu")} onClick={onMenu} className="-ml-1" />
-        ))}
+    <div className="flex items-center gap-1">
+      {onMenu && <IconButton icon={ICONS.menu} label={t("contacts.menu")} onClick={onMenu} className="-ml-1" />}
       <h1 className="min-w-0 flex-1 truncate text-[20px] leading-tight font-extrabold tracking-[-0.01em]">{title}</h1>
       {onMenu && (
         <IconButton icon={ICONS.addContact} label={t("contacts.newContact")} onClick={() => startNewContact()} />
@@ -234,7 +232,7 @@ function PhoneContacts({ prmOn }: { prmOn: boolean }) {
       ) : prmOn ? (
         <PhonePrm onMenu={() => setDrawerOpen(true)} />
       ) : (
-        <ContactList className="h-full" header={<ListHeader phone onMenu={() => setDrawerOpen(true)} />} />
+        <PhoneList onMenu={() => setDrawerOpen(true)} />
       )}
       <PickerSheet open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t("contacts.menu")}>
         <ContactsSidebar inSheet className="h-auto px-2 pt-0" onNavigate={() => setDrawerOpen(false)} />
@@ -244,49 +242,81 @@ function PhoneContacts({ prmOn }: { prmOn: boolean }) {
 }
 
 /**
- * The phone with PRM: the large title „Kontakte“, the search right under it, then Heute | Alle
- * Kontakte | Kanäle (§14). Typing a name shows the list at once.
+ * The phone with PRM: the large title „Kontakte“, the search right under it; Heute | Alle
+ * Kontakte | Kanäle (§14) sit above the tab bar. Typing a name shows the list at once.
  */
 function PhonePrm({ onMenu }: { onMenu: () => void }) {
   const { t, i18n } = useT();
   const page = useContactsUi((s) => s.page) ?? "today";
   const segment = page === "channels" ? "channels" : page === "all" ? "all" : "today";
-  const date = new Date().toLocaleDateString(i18n.language, { weekday: "long", day: "numeric", month: "long" });
-  const top = (
-    <div className="flex flex-col gap-3 px-4 pt-3 pb-2">
-      <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1 truncate text-meta font-semibold text-muted">{date}</p>
-        <IconButton icon={ICONS.options} label={t("contacts.menu")} onClick={onMenu} />
-        <IconButton icon={ICONS.addContact} label={t("contacts.newContact")} onClick={() => startNewContact()} />
-      </div>
-      <h1 className="text-display leading-none font-extrabold tracking-[-0.02em]">{t("contacts.title")}</h1>
-      <ContactSearch large />
-      <Segmented
-        label={t("prm2.nav.label")}
-        value={segment}
-        onChange={(next) =>
-          useContactsUi.setState({ page: next, search: next === "all" ? useContactsUi.getState().search : "" })
-        }
-        className="flex w-full *:min-h-11 *:flex-1"
-        options={[
-          { value: "today", label: t("prm2.nav.today") },
-          { value: "all", label: t("contacts.all") },
-          { value: "channels", label: t("prm2.nav.channelsShort") },
-        ]}
-      />
-    </div>
-  );
-  if (segment === "all")
-    return (
-      <div className="flex h-full flex-col">
-        {top}
-        <ContactList className="min-h-0 flex-1" hideSearch />
-      </div>
-    );
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
-      {top}
-      {segment === "today" ? <TodayPage className="overflow-visible" /> : <ChannelsPage className="overflow-visible" />}
-    </div>
+    <TabScreen
+      title={t("contacts.title")}
+      // The date belongs to "Heute"; it sits under the title, not above it.
+      subtitle={
+        segment === "today"
+          ? new Date().toLocaleDateString(i18n.language, { weekday: "long", day: "numeric", month: "long" })
+          : undefined
+      }
+      trailing={<ContactsButtons onMenu={onMenu} />}
+      segments={
+        <Segmented
+          size="large"
+          label={t("prm2.nav.label")}
+          value={segment}
+          onChange={(next) =>
+            useContactsUi.setState({ page: next, search: next === "all" ? useContactsUi.getState().search : "" })
+          }
+          options={[
+            { value: "today", label: t("prm2.nav.today") },
+            { value: "all", label: t("contacts.all") },
+            { value: "channels", label: t("prm2.nav.channelsShort") },
+          ]}
+        />
+      }
+    >
+      <div className="px-4 pb-2">
+        <ContactSearch large />
+      </div>
+      {segment === "all" ? (
+        <ContactList hideSearch />
+      ) : segment === "today" ? (
+        <TodayPage className="overflow-visible" />
+      ) : (
+        <ChannelsPage className="overflow-visible" />
+      )}
+    </TabScreen>
+  );
+}
+
+/** The address books (which ones show) and a new contact, top right. */
+function ContactsButtons({ onMenu }: { onMenu: () => void }) {
+  const { t } = useT();
+  return (
+    <>
+      <NavButton icon={ICONS.options} label={t("contacts.menu")} platform={platform} onClick={onMenu} />
+      <NavButton
+        icon={ICONS.addContact}
+        label={t("contacts.newContact")}
+        platform={platform}
+        onClick={() => startNewContact()}
+      />
+    </>
+  );
+}
+
+/** Without PRM: the list, with the chosen address book under the title. */
+function PhoneList({ onMenu }: { onMenu: () => void }) {
+  const { t } = useT();
+  const bookId = useContactsUi((s) => s.bookId);
+  const { data: books = [] } = useAddressBooks();
+  return (
+    <TabScreen
+      title={t("contacts.title")}
+      subtitle={books.find((book) => book.id === bookId)?.name}
+      trailing={<ContactsButtons onMenu={onMenu} />}
+    >
+      <ContactList />
+    </TabScreen>
   );
 }
