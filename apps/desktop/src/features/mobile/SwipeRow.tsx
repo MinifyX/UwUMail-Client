@@ -34,7 +34,8 @@ interface SwipeRowProps {
   /** The thread lies in junk, so "spam" moves it back out. */
   inJunk?: boolean;
   onSwipe: (action: Exclude<SwipeAction, "none">) => void;
-  onLongPress: () => void;
+  /** Where the finger was, for the context menu. */
+  onLongPress: (at: { x: number; y: number }) => void;
   /** In selection mode taps select and nothing swipes. */
   selecting: boolean;
 }
@@ -139,12 +140,13 @@ export function SwipeRow({
             armed: false,
           };
           stopPress();
+          const at = { x: event.clientX, y: event.clientY };
           pressTimer.current = window.setTimeout(() => {
             pressTimer.current = null;
             if (gesture.current?.mode === "swipe") return;
             swallowClick.current = true;
             void mobile.haptic("medium");
-            onLongPress();
+            onLongPress(at);
           }, LONG_PRESS_MS);
         }}
         onPointerMove={(event) => {

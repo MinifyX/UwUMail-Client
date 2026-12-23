@@ -876,7 +876,9 @@
       "calendar": "No calendar yet",
       "contacts": "No address book yet",
       "open": "Open mailboxes"
-    }
+    },
+    "select": "Select",
+    "threadActions": "Actions for “{{subject}}”"
   },
   "move": {
     "title": "Move to …",

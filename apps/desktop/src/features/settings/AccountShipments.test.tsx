@@ -21,6 +21,7 @@ const account = (id: string): Account => ({
 
 let entries: ShipmentAccount[] = [];
 let ignored: IgnoredSender[] = [];
+let learned: IgnoredSender[] = [];
 const fake = {
   shipmentAccounts: vi.fn(async () => entries),
   saveUserSettings: vi.fn(async (accountId: string, patch: Record<string, unknown>) => {
@@ -31,6 +32,10 @@ const fake = {
   shipmentIgnored: vi.fn(async (_accountId: string, remove: string[] = []) => {
     ignored = ignored.filter((row) => !remove.includes(row.id));
     return ignored;
+  }),
+  shipmentLearned: vi.fn(async (_accountId: string, remove: string[] = []) => {
+    learned = learned.filter((row) => !remove.includes(row.id));
+    return learned;
   }),
 };
 
@@ -58,6 +63,7 @@ describe("a mailbox's parcel detection", () => {
       { accountId: "imap", on: true, switchable: false, recognize: false },
     ];
     ignored = [];
+    learned = [];
   });
   afterEach(cleanup);
 
@@ -102,5 +108,19 @@ describe("a mailbox's parcel detection", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Recognize parcels from versand@shop.example again" }));
     await waitFor(() => expect(fake.shipmentIgnored).toHaveBeenCalledWith("uwu", ["i1"]));
     await waitFor(() => expect(screen.queryByText("versand@shop.example")).toBeNull());
+  });
+
+  it("lists the learned parcel senders only where the server learns them, and takes one off", async () => {
+    learned = [{ id: "l1", sender: "ankuendigung@carrier.example" }];
+    renderBlock("uwu");
+    await screen.findByText("Parcels & receipts");
+    expect(fake.shipmentLearned).not.toHaveBeenCalled();
+    cleanup();
+
+    entries = entries.map((e) => (e.accountId === "uwu" ? { ...e, recognize: true } : e));
+    renderBlock("uwu");
+    fireEvent.click(await screen.findByRole("button", { name: "Stop always checking ankuendigung@carrier.example" }));
+    await waitFor(() => expect(fake.shipmentLearned).toHaveBeenCalledWith("uwu", ["l1"]));
+    await waitFor(() => expect(screen.queryByText("ankuendigung@carrier.example")).toBeNull());
   });
 });

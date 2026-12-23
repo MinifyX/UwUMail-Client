@@ -876,7 +876,9 @@
       "calendar": "Noch kein Kalender",
       "contacts": "Noch kein Adressbuch",
       "open": "Postfächer öffnen"
-    }
+    },
+    "select": "Auswählen",
+    "threadActions": "Aktionen für „{{subject}}“"
   },
   "move": {
     "title": "Verschieben nach …",
