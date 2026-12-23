@@ -85,7 +85,9 @@ describe("MobileShell on the iPhone", () => {
 
   it("puts a tab's areas above the tab bar and its search top right", async () => {
     calendarsAvailable.mockResolvedValue(true);
-    onTestFinished(() => calendarsAvailable.mockResolvedValue(false));
+    onTestFinished(() => {
+      calendarsAvailable.mockResolvedValue(false);
+    });
     const { container } = renderShell();
     // Mail: search is a round button in the bar on top, none sits beside the tab bar.
     await screen.findByRole("navigation", { name: i18n.t("nav.apps") });
