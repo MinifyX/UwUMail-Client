@@ -119,7 +119,7 @@ describe("buildDocument", () => {
     const html = message({ bodyHtml: "<p>Hi</p>" });
     expect(buildDocument(html, false, "light")).toContain(`#${ROOT_ID}{padding:16px}`);
     const edge = buildDocument(html, false, "light", new Map(), null, [], false, undefined, true);
-    expect(edge).toContain(`#${ROOT_ID}{padding:0px}`);
+    expect(edge).toContain(`#${ROOT_ID}{padding:0 8px}`);
     const text = buildDocument(
       message({ bodyText: "Hi" }),
       false,

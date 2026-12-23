@@ -267,7 +267,7 @@ html,body{margin:0!important;padding:0!important;height:auto!important;min-heigh
   // HTML mail brings its own design: keep the sender's sizes and weights and only give it paper,
   // some breathing room and a font where it names none (the engine's default would be Times).
   const html = `body{background:${dark ? "#1c171f" : "#ffffff"};color:${dark ? "#f8f2f6" : "#1c1420"};font-family:var(--uwu-font)}
-#${ROOT_ID}{padding:${edgeToEdge ? 0 : 16}px}
+#${ROOT_ID}{padding:${edgeToEdge ? "0 8px" : "16px"}}
 td,th{overflow-wrap:anywhere}
 a{color:${dark ? "#ff9dbf" : "#c8165f"}}`;
   const text = `body{color:${dark ? "#f8f2f6" : "#1c1420"};background:${dark ? "transparent" : "#ffffff"};font:15px/1.6 var(--uwu-font)}
