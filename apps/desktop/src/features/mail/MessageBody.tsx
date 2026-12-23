@@ -257,6 +257,7 @@ export function buildDocument(
   // A font that is still loading leaves --uwu-font on the system font rather than on nothing.
   const variables = fontVariables(fonts.faces || fonts.font === "system" ? fonts.font : "system", fonts.senderFonts);
   const frame = `${fonts.faces ? `${fonts.faces}\n` : ""}:root{color-scheme:${dark ? "dark" : "light"};${variables}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:hidden!important;touch-action:pan-x pan-y}
 #${ROOT_ID}{display:flow-root;overflow-x:auto}
 #${FIT_ID}{display:flow-root;width:fit-content;min-width:100%}${dateMarks.length > 0 ? `\n${DATE_STYLE}` : ""}`;
@@ -264,6 +265,7 @@ html,body{margin:0!important;padding:0!important;height:auto!important;min-heigh
   // some breathing room and a font where it names none (the engine's default would be Times).
   const html = `body{background:${dark ? "#1c171f" : "#ffffff"};color:${dark ? "#f8f2f6" : "#1c1420"};font-family:var(--uwu-font)}
 #${ROOT_ID}{padding:16px}
+td,th{overflow-wrap:anywhere}
 a{color:${dark ? "#ff9dbf" : "#c8165f"}}`;
   const text = `body{color:${dark ? "#f8f2f6" : "#1c1420"};background:${dark ? "transparent" : "#ffffff"};font:15px/1.6 var(--uwu-font)}
 #${ROOT_ID}{overflow-wrap:anywhere;${dark ? "" : "padding:16px"}}
