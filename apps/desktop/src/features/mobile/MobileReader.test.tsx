@@ -111,6 +111,15 @@ describe("MobileReader", { timeout: 20_000 }, () => {
     expect(bar.textContent).toBe("");
   });
 
+  it("puts the date under the sender, where chips beside it can't push it out", async () => {
+    show();
+    const time = await screen.findByText((_, element) => element?.tagName === "TIME");
+    const sender = screen.getByText("ankuendigung@carrier.example");
+    // Same column as the sender's name and address, not the chips' row on the right.
+    expect(time.closest("div")).toBe(sender.closest("p")!.parentElement);
+    expect(time.closest("article")!.className).not.toContain("rounded");
+  });
+
   it("steps through the list from the top, and not past its ends", async () => {
     useUi.setState({ selectedThreadId: "t1", visibleThreadIds: ["t1", "t2"] });
     show();

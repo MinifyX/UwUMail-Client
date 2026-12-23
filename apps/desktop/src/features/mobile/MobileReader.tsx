@@ -173,7 +173,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
   const index = visible.indexOf(threadId);
 
   return (
-    <section className="flex h-full min-w-0 flex-col bg-canvas" aria-label={data.thread.subject}>
+    <section className="flex h-full min-w-0 flex-col overflow-x-clip bg-canvas" aria-label={data.thread.subject}>
       <header className="flex h-14 shrink-0 items-center gap-1 border-b border-hairline bg-surface px-1.5">
         <BackButton onClick={back} platform={platform} />
         <NavButton
@@ -215,7 +215,9 @@ export function MobileReader({ threadId }: { threadId: string }) {
       </header>
 
       <div
-        className="min-h-0 flex-1 scroll-pb-[calc(var(--uwu-safe-bottom,0px)+88px)] overflow-y-auto overscroll-contain"
+        // Up and down only: nothing in the reader may widen it or let it drift and bounce sideways.
+        // A zoomed-in mail pans inside itself (MessageBody marks it), so the lock lifts while it is.
+        className="min-h-0 flex-1 touch-pan-y scroll-pb-[calc(var(--uwu-safe-bottom,0px)+88px)] overflow-x-clip overflow-y-auto overscroll-contain overscroll-x-none has-[[data-mail-pannable]]:[touch-action:pan-x_pan-y]"
         onScroll={(event) => {
           const top = event.currentTarget.scrollTop;
           const atBottom = top + event.currentTarget.clientHeight >= event.currentTarget.scrollHeight - 8;

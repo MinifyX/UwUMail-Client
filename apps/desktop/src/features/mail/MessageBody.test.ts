@@ -115,6 +115,32 @@ describe("buildDocument", () => {
     expect(html).toContain("mc");
   });
 
+  it("shows HTML mail edge to edge on phones, plain text keeps its margin", () => {
+    const html = message({ bodyHtml: "<p>Hi</p>" });
+    expect(buildDocument(html, false, "light")).toContain(`#${ROOT_ID}{padding:16px}`);
+    const edge = buildDocument(html, false, "light", new Map(), null, [], false, undefined, true);
+    expect(edge).toContain(`#${ROOT_ID}{padding:0px}`);
+    const text = buildDocument(
+      message({ bodyText: "Hi" }),
+      false,
+      "light",
+      new Map(),
+      null,
+      [],
+      false,
+      undefined,
+      true,
+    );
+    expect(text).toContain("padding:16px");
+  });
+
+  it("never lets the mail scroll or bounce sideways on its own", () => {
+    const doc = buildDocument(message({ bodyHtml: "<p>Hi</p>" }), false, "light");
+    expect(doc).toContain(
+      `#${ROOT_ID}{display:flow-root;overflow-x:clip;overscroll-behavior-x:none;touch-action:pan-y}`,
+    );
+  });
+
   it("does not force app typography onto HTML mail", () => {
     const doc = buildDocument(message({ bodyHtml: "<p>Hi</p>" }), false, "light");
     expect(doc).not.toContain("overflow-wrap:anywhere");

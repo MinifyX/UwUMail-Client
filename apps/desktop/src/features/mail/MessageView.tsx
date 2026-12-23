@@ -255,6 +255,13 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail, on
   const autoDark = autoDecision?.key === decisionKey ? autoDecision.dark : undefined;
   const dates = useMailDates(message, { open: !collapsed, allowRemote, inJunk });
   const menuFor = onMenu && !message.flags.draft ? onMenu : undefined;
+  // Only the phone reader passes onMenu: its mail goes edge to edge and its header stays narrow.
+  const phone = onMenu !== undefined;
+  const date = (
+    <time dateTime={message.date} className="text-[12.5px] text-muted">
+      {formatFullDate(message.date, i18n.language)}
+    </time>
+  );
   const press = useLongPress(
     () => {
       haptic("selection");
@@ -304,7 +311,13 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail, on
 
   return (
     <AssistForAccount accountId={message.accountId}>
-      <article className="flex animate-fade flex-col gap-4 rounded-[20px] border border-hairline bg-surface p-5">
+      <article
+        className={clsx(
+          "flex animate-fade flex-col gap-4 border-hairline bg-surface",
+          // Phones: no card around the mail, like Apple Mail; the body below spans the whole width.
+          phone ? "-mx-2.5 border-y px-4 py-4" : "rounded-[20px] border p-5",
+        )}
+      >
         <header className="flex items-start gap-3" {...(menuFor ? press : {})}>
           {menuFor && (
             // The long press has no keyboard or screen reader way in; this is it.
@@ -364,8 +377,12 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail, on
                   />
                 </button>
               </p>
+              {/* On a phone the date sits under the sender, so the chips beside it can never push it out. */}
+              {phone && <p>{date}</p>}
             </div>
-            <div className="ml-auto flex shrink-0 items-center gap-3">
+            <div
+              className={clsx("ml-auto flex items-center gap-x-3 gap-y-1", phone ? "min-w-0 flex-wrap" : "shrink-0")}
+            >
               {message.flags.draft && (
                 <>
                   <span className="rounded-full bg-danger-tint px-2 py-0.5 text-[12px] font-bold text-danger-ink">
@@ -380,7 +397,10 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail, on
               {!message.flags.draft && !myAddresses.has(message.from.email.toLowerCase()) && (
                 <UnsubscribeButton message={message} />
               )}
-              {theme === "dark" && <AppearanceToggle message={message} appearance={appearance} autoDark={autoDark} />}
+              {/* Phones have the switch in the one "…" menu. */}
+              {theme === "dark" && !phone && (
+                <AppearanceToggle message={message} appearance={appearance} autoDark={autoDark} />
+              )}
               {!message.flags.draft && detail && (
                 <ReaderMenu
                   detail={detail}
@@ -389,9 +409,7 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail, on
                   onPrint={() => printMessage(shown.message, allowRemote, inlineImages.urls, imageProxy)}
                 />
               )}
-              <time dateTime={message.date} className="text-[12.5px] text-muted">
-                {formatFullDate(message.date, i18n.language)}
-              </time>
+              {!phone && date}
             </div>
           </div>
         </header>
@@ -416,8 +434,9 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail, on
         {dates.bar}
         {!message.flags.draft && <TeamsMeetingBar message={message} />}
 
-        <div className="selectable">
+        <div className={clsx("selectable", phone && message.bodyHtml !== null && "-mx-4")}>
           <MessageBody
+            edgeToEdge={phone}
             message={shown.message}
             allowRemote={allowRemote}
             appearance={appearance}
