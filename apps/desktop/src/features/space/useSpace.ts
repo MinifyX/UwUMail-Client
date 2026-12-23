@@ -37,6 +37,7 @@ import {
   withKnownSpace,
   writeJournal,
   type SpaceArea,
+  type SpaceList,
 } from "./space";
 
 // shortcut: the newest 500 notes and journal entries per list; page with `position` once someone keeps thousands.
@@ -65,6 +66,8 @@ const SORT_WAIT = 3 * 60_000;
 export const useSpaceUi = create<{
   accountId: string | null;
   area: SpaceArea;
+  /** Phones: the task list pushed over "Aufgaben" (desktop shows `area` directly). */
+  tasksList: SpaceList | null;
   /** The note open in the notes area, "new" for a new one. */
   noteId: string | null;
   /** The task whose dialog is open. */
@@ -81,6 +84,8 @@ export const useSpaceUi = create<{
   openYearReview: (yearReview: { id: string | null; years?: number[] }) => void;
   setAccount: (accountId: string) => void;
   setArea: (area: SpaceArea) => void;
+  /** Opens a task list: the area on the desktop, pushed over "Aufgaben" on a phone. */
+  openList: (list: SpaceList | null) => void;
   openNote: (noteId: string | null) => void;
   openTask: (taskId: string | null) => void;
   openJournal: (date: string | null) => void;
@@ -88,7 +93,8 @@ export const useSpaceUi = create<{
   unwatchSort: (ids: string[]) => void;
 }>()((set) => ({
   accountId: null,
-  area: "inbox",
+  area: "home",
+  tasksList: null,
   noteId: null,
   taskId: null,
   journalDate: null,
@@ -98,7 +104,8 @@ export const useSpaceUi = create<{
   yearReview: { id: null },
   openYearReview: (yearReview) => set({ yearReview, area: "review", noteId: null }),
   setAccount: (accountId) => set({ accountId, noteId: null, yearReview: { id: null } }),
-  setArea: (area) => set({ area, noteId: null }),
+  setArea: (area) => set({ area, noteId: null, tasksList: null }),
+  openList: (tasksList) => set((state) => ({ tasksList, area: tasksList ?? state.area, noteId: null })),
   openNote: (noteId) => set({ noteId }),
   openTask: (taskId) => set({ taskId }),
   openJournal: (journalDate) => set({ journalDate, area: "journal" }),

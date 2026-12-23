@@ -16,7 +16,7 @@ import {
   type TabItem,
 } from "@uwusuite/design";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MailboxView } from "@/backend/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
@@ -79,12 +79,15 @@ function AccountSheet({
   onClose,
   onOpen,
   onSettings,
+  children,
 }: {
   open: boolean;
   onClose: () => void;
   onOpen: (view: MailboxView) => void;
   /** The iPhone has no settings tab: they open from here. */
   onSettings?: () => void;
+  /** The open tab's own rows (Space: which mailbox's Space). */
+  children?: ReactNode;
 }) {
   const { t } = useT();
   const { accounts } = useVisibleAccounts();
@@ -101,6 +104,7 @@ function AccountSheet({
       platform={platform}
     >
       <GroupedList platform={platform}>
+        {children}
         <ListSection>
           {accounts
             .filter((account) => !account.parentId)
@@ -225,6 +229,7 @@ export function MobileShell() {
   // The current tab's segments portal into the slot above the tab bar (TabScreen).
   const [segments, setSegments] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [accountRows, setAccountRows] = useState<ReactNode>(null);
 
   const tab: Tab = settingsOpen !== null || onSettingsTab ? "settings" : section;
 
@@ -313,7 +318,11 @@ export function MobileShell() {
   };
 
   const avatar = <AccountButton onClick={() => setAccountsOpen(true)} />;
-  const head = useMemo(() => ({ avatar, slot, setSegments }), [slot]); // eslint-disable-line react-hooks/exhaustive-deps
+  const head = useMemo(
+    () => ({ avatar, slot, setSegments, setAccountRows, closeAccounts: () => setAccountsOpen(false) }),
+    [slot], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
   // Search starts top right on both platforms; the field then sits at the bottom (iPhone) or on top (Android).
   const searchButton = (
     <NavButton icon={ICONS.search} label={t("list.search")} platform={platform} onClick={() => startSearch(true)} />
@@ -430,7 +439,9 @@ export function MobileShell() {
           onClose={() => setAccountsOpen(false)}
           onOpen={openView}
           onSettings={platform === "ios" ? () => setOnSettingsTab(true) : undefined}
-        />
+        >
+          {accountRows}
+        </AccountSheet>
         <ConfirmDiscardDialog
           open={leavingTo !== null}
           onKeepEditing={() => setLeavingTo(null)}

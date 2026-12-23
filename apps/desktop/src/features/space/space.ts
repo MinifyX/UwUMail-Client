@@ -2,22 +2,36 @@ import { backend, BackendError } from "@/backend/backend";
 import type { JournalEntry, NewsInvocation, SpaceBucket, SpaceLink, SpaceResult, SpaceTask } from "@/backend/types";
 import { addDays, todayKey, type DateKey } from "@/lib/calendarDates";
 
-/** What the Space view shows: the inbox, a task bucket, the planner, the journal, the year review or the notes. */
+/** What the Space view shows: the Heute overview, the inbox, a task bucket, the planner, the journal, the year review or the notes. */
 export type SpaceArea =
-  "inbox" | "today" | "soon" | "planned" | "someday" | "planner" | "journal" | "review" | "notes" | "processed";
+  | "home"
+  | "inbox"
+  | "today"
+  | "soon"
+  | "planned"
+  | "someday"
+  | "planner"
+  | "journal"
+  | "review"
+  | "notes"
+  | "processed";
 export const TASK_BUCKETS: SpaceBucket[] = ["today", "soon", "planned", "someday"];
-export const AREAS: SpaceArea[] = [
-  "inbox",
-  "today",
-  "soon",
-  "planned",
-  "someday",
-  "planner",
-  "journal",
-  "review",
-  "notes",
-  "processed",
-];
+/** The four areas the phone's segments and the sidebar's top rows switch between. */
+export const TOP_AREAS = ["home", "tasks", "notes", "journal"] as const;
+export type SpaceTop = (typeof TOP_AREAS)[number];
+/** The lists under "Aufgaben": the inbox first, then the buckets. */
+export const TASK_AREAS = ["inbox", ...TASK_BUCKETS] as const satisfies readonly SpaceArea[];
+export type SpaceList = (typeof TASK_AREAS)[number];
+/** Pages under "Mehr": pushed over Heute on a phone. */
+export const MORE_AREAS = ["planner", "review", "processed"] as const satisfies readonly SpaceArea[];
+
+/** The top area an area belongs to; null for the "Mehr" pages. */
+export const topOf = (area: SpaceArea): SpaceTop | null =>
+  area === "home" || area === "notes" || area === "journal"
+    ? area
+    : (TASK_AREAS as readonly string[]).includes(area)
+      ? "tasks"
+      : null;
 
 /** The server's limits (`urn:uwumail:jmap:space`); it checks them too. */
 export const MAX_TEXT = 100_000;
@@ -146,6 +160,39 @@ export function tasksOf(tasks: SpaceTask[], bucket: SpaceBucket): SpaceTask[] {
         (dueDay(a) ?? "").localeCompare(dueDay(b) ?? "") ||
         a.title.localeCompare(b.title),
     );
+}
+
+const dueRank = (task: SpaceTask) => dueDay(task) ?? task.alert?.slice(0, 10) ?? "9999";
+
+/**
+ * "Heute fällig": open tasks for today, due today or before, or with a reminder today; overdue first,
+ * then by day, then by the time of the reminder or due.
+ */
+export function dueToday(tasks: SpaceTask[], today: DateKey = todayKey()): SpaceTask[] {
+  return tasks
+    .filter((task) => {
+      if (task.done) return false;
+      const day = dueDay(task);
+      return task.bucket === "today" || (day !== null && day <= today) || task.alert?.slice(0, 10) === today;
+    })
+    .sort(
+      (a, b) =>
+        dueRank(a).localeCompare(dueRank(b)) ||
+        (a.alert ?? a.due ?? "").localeCompare(b.alert ?? b.due ?? "") ||
+        (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) ||
+        a.title.localeCompare(b.title),
+    );
+}
+
+/** Open tasks due in the `days` days after today (tomorrow on), by due. */
+export function upcoming(tasks: SpaceTask[], today: DateKey = todayKey(), days = 7): SpaceTask[] {
+  const last = addDays(today, days);
+  return tasks
+    .filter((task) => {
+      const day = dueDay(task);
+      return !task.done && day !== null && day > today && day <= last;
+    })
+    .sort((a, b) => (a.due ?? "").localeCompare(b.due ?? "") || a.title.localeCompare(b.title));
 }
 
 /** The seven days of the week `offset` weeks from this one, starting Monday. */

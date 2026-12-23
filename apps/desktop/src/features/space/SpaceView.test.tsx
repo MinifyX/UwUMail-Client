@@ -14,6 +14,12 @@ import { useToasts } from "@/state/toasts";
 import { SpaceView } from "./SpaceView";
 import { openSpaceYearReview, useSpaceCaptureBridge, useSpaceUi } from "./useSpace";
 
+const device = vi.hoisted(() => ({ phone: false }));
+vi.mock("@/lib/device", async (original) => ({
+  ...(await original<typeof import("@/lib/device")>()),
+  useIsPhone: () => device.phone,
+}));
+
 /** The part of the quick capture that follows what the AI sorts (mounted by CaptureDialog in the app). */
 function CaptureBridge() {
   useSpaceCaptureBridge();
@@ -81,6 +87,7 @@ describe("Space view", () => {
     useSpaceUi.setState({
       accountId: null,
       area: "inbox",
+      tasksList: null,
       noteId: null,
       taskId: null,
       journalDate: null,
@@ -90,6 +97,100 @@ describe("Space view", () => {
     });
   });
   afterEach(cleanup);
+
+  it("opens on Heute and saves the capture bar's text with Enter", async () => {
+    useSpaceUi.setState({ area: "home" });
+    wrap();
+    expect(await screen.findByRole("heading", { level: 1, name: "Today" })).toBeTruthy();
+    const due = await screen.findByRole("region", { name: "Due today" });
+    await within(due).findByText("Geschenke einpacken");
+    const field = screen.getByRole("textbox", { name: "Note" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    fireEvent.change(field, { target: { value: "Ole anrufen" } });
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    // Shift+Enter is a new line, Enter saves.
+    fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
+    expect(fake.spaceCall).not.toHaveBeenCalledWith("acc", [["Space/capture", { text: "Ole anrufen" }]]);
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() =>
+      expect(fake.spaceCall).toHaveBeenCalledWith("acc", [["Space/capture", { text: "Ole anrufen" }]]),
+    );
+    await waitFor(() => expect((field as HTMLTextAreaElement).value).toBe(""));
+    const inbox = screen.getByRole("region", { name: "Inbox" });
+    await within(inbox).findByText("Ole anrufen");
+  });
+
+  it("ticks a task off in the Heute fällig card and takes it back", async () => {
+    useSpaceUi.setState({ area: "home" });
+    wrap();
+    const due = await screen.findByRole("region", { name: "Due today" });
+    fireEvent.click(await within(due).findByRole("checkbox", { name: "“Geschenke einpacken” done" }));
+    await waitFor(() => expect(within(due).queryByText("Geschenke einpacken")).toBeNull());
+    const toast = useToasts.getState().toasts.find((t) => t.message === "“Geschenke einpacken” done");
+    toast!.action!.run();
+    await within(due).findByText("Geschenke einpacken");
+  });
+
+  it("shows the AI sorting in the Eingang card", async () => {
+    useSpaceUi.setState({ area: "home" });
+    wrap();
+    const inbox = await screen.findByRole("region", { name: "Inbox" });
+    await within(inbox).findByText("Mama zurückrufen wegen Weihnachten");
+    useSpaceUi.getState().watchSort("acc", ["sn1"], true);
+    expect(await within(inbox).findByText("The AI is sorting …")).toBeTruthy();
+  });
+
+  it("fails one card with a retry and no Nyu, the others still show", async () => {
+    useSpaceUi.setState({ area: "home" });
+    const real = fake.spaceCall.getMockImplementation()!;
+    fake.spaceCall.mockImplementation(async (accountId, calls) => {
+      if (calls[0]?.[0] === "SpaceTask/query") throw new Error("offline");
+      return real(accountId, calls);
+    });
+    try {
+      wrap();
+      const due = await screen.findByRole("region", { name: "Due today" });
+      await within(due).findByText("This couldn't be loaded right now.");
+      expect(within(due).queryByText("Nothing left for today")).toBeNull();
+      expect(due.querySelector("svg[class*=nyu], img")).toBeNull();
+      await within(screen.getByRole("region", { name: "Journal" })).findByRole("button", { name: "Good" });
+    } finally {
+      fake.spaceCall.mockImplementation(real);
+    }
+  });
+
+  it("makes today's journal entry from a mood in the Journal card", async () => {
+    useSpaceUi.setState({ area: "home" });
+    wrap();
+    const card = await screen.findByRole("region", { name: "Journal" });
+    fireEvent.click(await within(card).findByRole("button", { name: "Good" }));
+    await waitFor(() => {
+      const ids = (server.call([["Journal/query", {}]])[0]![1] as { ids: string[] }).ids;
+      const got = server.call([["Journal/get", { ids }]])[0]![1] as { list: JournalEntry[] };
+      expect(got.list.find((e) => e.date === todayKey() && !e.review)).toMatchObject({ mood: 4 });
+    });
+  });
+
+  it("switches areas on the phone with the segments and opens a list from Aufgaben", async () => {
+    device.phone = true;
+    try {
+      useSpaceUi.setState({ area: "home" });
+      wrap();
+      const segments = await screen.findByRole("radiogroup", { name: "Space" });
+      fireEvent.click(within(segments).getByRole("radio", { name: "Tasks" }));
+      fireEvent.click(await screen.findByRole("button", { name: /^Soon/ }));
+      await screen.findByText("Steuerunterlagen sortieren");
+      // A pushed list has no segments.
+      expect(screen.queryByRole("radiogroup", { name: "Space" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /^(Back|Zurück)$/ }));
+      fireEvent.click(
+        within(await screen.findByRole("radiogroup", { name: "Space" })).getByRole("radio", { name: "Journal" }),
+      );
+      await screen.findByRole("textbox", { name: "Journal entry" });
+    } finally {
+      device.phone = false;
+    }
+  });
 
   // Right after the app comes back the server may not answer: that is no "All done for today".
   it("shows a failed load with a retry, not an empty list", async () => {
@@ -115,7 +216,7 @@ describe("Space view", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Task for today" }));
     await waitFor(() => expect(screen.queryByText("Pick up the parcel")).toBeNull());
 
-    fireEvent.click(screen.getByRole("button", { name: /^Today/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^For today/ }));
     await screen.findByText("Pick up the parcel");
   });
 
@@ -277,7 +378,7 @@ describe("Space view", () => {
     useSpaceUi.setState({ area: "today", review: {} });
     wrap();
     const dialog = await screen.findByRole("dialog", { name: "What did you get done today?" });
-    await within(dialog).findByText("Abwasch");
+    await within(dialog).findByText("Geschenke einpacken");
     await within(dialog).findByText("Geschenke einpacken");
     fireEvent.click(within(dialog).getByRole("button", { name: /to tomorrow/ }));
     await waitFor(() => expect(useSpaceUi.getState().review).toBeNull());
