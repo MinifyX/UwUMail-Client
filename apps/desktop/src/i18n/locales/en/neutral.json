@@ -3570,6 +3570,7 @@
     }
   },
   "news": {
+    "loadFailed": "The sources couldn't be loaded.",
     "back": "Back",
     "account": "Mailbox",
     "actions": "Article actions",

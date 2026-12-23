@@ -311,6 +311,8 @@ export function MobileShell() {
       setDraft("");
     }
   };
+  // Search is a mode (on Android it replaces the app bar): Back closes it before leaving the app.
+  useBackLayer(searching, () => startSearch(false));
 
   const avatar = <AccountButton onClick={() => setAccountsOpen(true)} />;
   const head = useMemo(() => ({ avatar, slot, setSegments }), [slot]); // eslint-disable-line react-hooks/exhaustive-deps

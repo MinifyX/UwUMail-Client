@@ -242,8 +242,9 @@ function PhoneCalendar() {
       }
     >
       {view === "day" ? (
-        // The day keeps its own scroller (it starts at the current hour), so it gets a fixed height.
-        <div className="flex h-[calc(100dvh-var(--uwu-safe-top,0px)-var(--uwu-safe-bottom,0px)-260px)] min-h-80 flex-col">
+        // The day keeps its own scroller (it starts at the current hour): it fills what the Screen's
+        // scroll area leaves under the large title (bar, segments and tab bar are its padding).
+        <div className="flex h-[calc(100%-1.15*var(--uwu-type-large-title))] min-h-80 flex-col">
           {/* The day gets its own line, so a long day name never shrinks to "Sa…". */}
           <div className="flex shrink-0 items-center gap-1 px-2 pb-1">
             <IconButton icon={ICONS.previous} label={t("calendar.previous.day")} onClick={() => step(-1)} />
