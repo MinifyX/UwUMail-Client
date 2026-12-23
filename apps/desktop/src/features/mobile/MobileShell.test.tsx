@@ -85,7 +85,9 @@ describe("MobileShell on the iPhone", () => {
 
   it("puts a tab's areas above the tab bar and its search top right", async () => {
     calendarsAvailable.mockResolvedValue(true);
-    onTestFinished(() => calendarsAvailable.mockResolvedValue(false));
+    onTestFinished(() => {
+      calendarsAvailable.mockResolvedValue(false);
+    });
     const { container } = renderShell();
     // Mail: search is a round button in the bar on top, none sits beside the tab bar.
     await screen.findByRole("navigation", { name: i18n.t("nav.apps") });
@@ -94,15 +96,29 @@ describe("MobileShell on the iPhone", () => {
     expect(container.querySelector(".uwu-tabbar-above")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Calendar/ }));
-    const above = await waitFor(() => {
-      const slot = container.querySelector<HTMLElement>(".uwu-tabbar-above");
-      expect(slot?.querySelector('[role="radiogroup"]')).toBeTruthy();
-      return slot!;
-    });
+    // The calendar tab loads lazily: give it time on a busy machine.
+    const above = await waitFor(
+      () => {
+        const slot = container.querySelector<HTMLElement>(".uwu-tabbar-above");
+        expect(slot?.querySelector('[role="radiogroup"]')).toBeTruthy();
+        return slot!;
+      },
+      { timeout: 4000 },
+    );
     expect(within(above).getByRole("radio", { name: "List" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Calendar" })).toBeTruthy();
     // The avatar is on every tab.
     expect(screen.getByRole("button", { name: i18n.t("nav.accounts") })).toBeTruthy();
+  });
+
+  it("closes the search with the back gesture instead of leaving the app", async () => {
+    renderShell();
+    await screen.findByRole("navigation", { name: i18n.t("nav.apps") });
+    fireEvent.click(screen.getAllByRole("button", { name: i18n.t("list.search") })[0]!);
+    await screen.findByRole("searchbox");
+    await waitFor(() => expect((window.history.state as { uwuLayer?: boolean } | null)?.uwuLayer).toBe(true));
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByRole("searchbox")).toBeNull());
   });
 
   it("asks before a tab throws away a half-filled settings form", async () => {

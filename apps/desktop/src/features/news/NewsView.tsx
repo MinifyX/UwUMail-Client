@@ -28,6 +28,7 @@ import { openExternal } from "@/lib/platform";
 import { useAccounts } from "@/lib/queries";
 import { useUi } from "@/state/ui";
 import { PickerSheet } from "../mobile/PickerSheet";
+import { LoadFailed } from "../receipts/ReceiptsView";
 import { TabScreen } from "../mobile/TabScreen";
 import { AddSourceDialog, CollectionDialog, EditSourceDialog } from "./NewsDialogs";
 import { NewsReader } from "./NewsReader";
@@ -159,7 +160,8 @@ function DesktopNews() {
 
 /**
  * Phones: the tab's head (docs/mobile.md → Tab-Startseiten) with Ungelesen | Alle | Quellen above the
- * tab bar. A source, a collection or the starred ones open as their own page from Quellen.
+ * tab bar. A source, a collection or the starred ones open as their own page (Back returns to
+ * the segment the user was on).
  */
 function PhoneNews() {
   const { t } = useT();
@@ -168,7 +170,8 @@ function PhoneNews() {
   const itemId = useNewsUi((s) => s.itemId);
   const [onSources, setOnSources] = useState(false);
   const [managing, setManaging] = useState(false);
-  const pushed = onSources && view.kind !== "all" && view.kind !== "unread";
+  // From the view alone: a notification or a dialog can open a source while Quellen isn't shown.
+  const pushed = view.kind !== "all" && view.kind !== "unread";
   const { data: sources = [] } = useNewsSources(accountId);
   const { data: collections = [] } = useNewsCollections(accountId);
   useBackLayer(managing, () => setManaging(false));
@@ -254,9 +257,11 @@ function MarkAllRead({ accountId }: { accountId: string | null }) {
 /** Phones, "Quellen": the starred ones, the collections and the sources, like the mailboxes. */
 function SourceList({ accountId }: { accountId: string | null }) {
   const { t } = useT();
-  const { data: sources = [] } = useNewsSources(accountId);
+  const { data: sources = [], isPending, isError, refetch } = useNewsSources(accountId);
   const { data: collections = [] } = useNewsCollections(accountId);
   const unread = useNewsUnread(accountId);
+  if (isPending) return null;
+  if (isError) return <LoadFailed message={t("news.loadFailed")} onRetry={() => void refetch()} />;
   const go = (next: View) => useNewsUi.getState().setView(next);
   const count = (n: number | undefined) => (n ? <Badge count={n} /> : undefined);
   return (

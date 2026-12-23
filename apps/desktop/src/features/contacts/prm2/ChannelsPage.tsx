@@ -37,7 +37,8 @@ export function ChannelsPage({ className, header }: { className?: string; header
 
   return (
     <section
-      className={clsx("flex min-h-0 flex-col overflow-y-auto overscroll-contain bg-surface", className)}
+      // Phones: the Screen's background, so no seam under its head.
+      className={clsx("flex min-h-0 flex-col overflow-y-auto overscroll-contain", !phone && "bg-surface", className)}
       aria-labelledby="uwu-prm-channels"
     >
       <div className={clsx("flex flex-col gap-5", phone ? "px-4 pt-2 pb-28" : "px-8 pt-6 pb-8")}>

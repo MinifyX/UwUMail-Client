@@ -3570,6 +3570,7 @@
     }
   },
   "news": {
+    "loadFailed": "Die Quellen konnten nicht geladen werden.",
     "back": "Zurück",
     "account": "Postfach",
     "actions": "Aktionen zum Artikel",
