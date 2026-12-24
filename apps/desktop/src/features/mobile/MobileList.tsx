@@ -47,6 +47,7 @@ import { useVerificationCodes } from "../verification/useVerificationCodes";
 import { codeFor } from "../verification/format";
 import { useBackupSearch, useBackupsFor } from "../backups/BackupSearch";
 import { SwipeRow } from "./SwipeRow";
+import { ThreadMenu } from "./ThreadMenu";
 import { useThreadActions } from "./threadActions";
 
 const FILTERS: ListFilter[] = ["all", "unread", "flagged", "attachments"];
@@ -70,13 +71,16 @@ export function MobileList({
   onBack,
   leading,
   searchBar,
+  searchButton,
   account,
 }: {
   platform: MobilePlatform;
   onBack: () => void;
   leading?: ReactNode;
   searchBar?: ReactNode;
-  /** The account button, last in the bar (the iPhone's way to the settings). */
+  /** The round search button, first on the right (docs/mobile.md → Tab-Startseiten). */
+  searchButton?: ReactNode;
+  /** The account button, last in the bar: the app opens on this list, so the settings are one tap away here too. */
   account?: ReactNode;
 }) {
   const { t } = useT();
@@ -182,6 +186,7 @@ export function MobileList({
   const setSelected = (ids: Set<string>) => setSelection({ key: selectionKey, ids });
 
   const selecting = selected.size > 0;
+  const [rowMenu, setRowMenu] = useState<{ thread: ThreadSummary; at: { x: number; y: number } } | null>(null);
   useBackLayer(selecting, () => setSelected(new Set()));
 
   const toggle = (id: string) => {
@@ -217,6 +222,7 @@ export function MobileList({
 
   const trailing = (
     <>
+      {searchButton}
       {emptiable && (
         <NavButton
           icon={ICONS.delete}
@@ -337,7 +343,7 @@ export function MobileList({
                     selecting={selecting}
                     inJunk={info.isJunk}
                     onSwipe={(action) => void threadActions.run(action, [thread], info.isJunk)}
-                    onLongPress={() => toggle(thread.id)}
+                    onLongPress={(at) => (selecting ? toggle(thread.id) : setRowMenu({ thread, at }))}
                   >
                     <div className="relative">
                       <ThreadRow
@@ -387,6 +393,16 @@ export function MobileList({
           </ul>
         )}
       </div>
+
+      <ThreadMenu
+        thread={rowMenu?.thread ?? null}
+        at={rowMenu?.at}
+        onClose={() => setRowMenu(null)}
+        onSelect={(thread) => toggle(thread.id)}
+        inJunk={info.isJunk}
+        inTrash={info.isTrash}
+        platform={platform}
+      />
 
       {platform === "android" && !selecting && !reading && accounts.length > 0 && (
         <Fab

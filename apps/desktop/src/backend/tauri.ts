@@ -122,6 +122,7 @@ import type {
   ReportOverview,
   SenderGroup,
   ShipmentAccount,
+  ShipmentRecognition,
   ShipmentInput,
   ShipmentPatch,
   ShipmentRefusal,
@@ -811,8 +812,14 @@ export class TauriBackend implements Backend {
     return call<void>("remove_group_rule", { groupId, rule });
   }
 
-  createShipment({ accountId, carrier, number, title }: ShipmentInput) {
-    return call<string>("create_shipment", { accountId, carrier, number, title: title || null });
+  createShipment({ accountId, carrier, number, title, messageId }: ShipmentInput) {
+    return call<string>("create_shipment", {
+      accountId,
+      carrier,
+      number,
+      title: title || null,
+      messageId: messageId ?? null,
+    });
   }
 
   updateShipment(accountId: string, id: string, patch: ShipmentPatch) {
@@ -839,6 +846,18 @@ export class TauriBackend implements Backend {
 
   shipmentIgnored(accountId: string, remove: string[] = []) {
     return call<IgnoredSender[]>("shipment_ignored", { accountId, remove });
+  }
+
+  recognizeShipment(accountId: string, messageId: string, learnSender: boolean) {
+    return call<ShipmentRecognition>("recognize_shipment", { accountId, messageId, learnSender });
+  }
+
+  undoRecognizeShipment(accountId: string, messageId: string, forgetSender: boolean) {
+    return call<void>("undo_recognize_shipment", { accountId, messageId, forgetSender });
+  }
+
+  shipmentLearned(accountId: string, remove: string[] = []) {
+    return call<IgnoredSender[]>("shipment_learned", { accountId, remove });
   }
 
   receiptAccounts() {

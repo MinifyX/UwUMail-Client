@@ -1,21 +1,35 @@
 import clsx from "clsx";
-import { Button, EmptyState, Icon, IconButton, type IconProps, ICONS } from "@uwusuite/design";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  BackButton,
+  Button,
+  ContextMenu,
+  EmptyState,
+  haptic,
+  Icon,
+  IconButton,
+  type IconProps,
+  ICONS,
+  type MobilePlatform,
+  NavButton,
+  useLongPress,
+} from "@uwusuite/design";
+import { type ButtonHTMLAttributes, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { Message } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
-import { useAccounts, useFolders, useMessageActions, useThread } from "@/lib/queries";
+import { isAndroid } from "@/lib/device";
+import { inTrash, useAccounts, useFolders, useMessageActions, useThread } from "@/lib/queries";
 import { isReadOnly } from "@/state/sharedMailboxes";
 import { useUi } from "@/state/ui";
-import { ThreadAssistButton, ThreadSummary } from "../assist/ReaderAssist";
+import { ThreadSummary } from "../assist/ReaderAssist";
 import { AssistForAccount } from "../assist/useAssist";
-import { MessageView } from "../mail/MessageView";
-import { requestMove } from "../mail/selection";
-import { requestSnooze, someSnoozed, useSnooze } from "../mail/snooze";
-import { useNyuOnOpen } from "../mail/nyuOnOpen";
 import { AssignBar } from "../assign/Assign";
-import { keepsMarks, marksShown, useAssignActions, useAssignDialog } from "../assign/useAssign";
-import { isDone } from "@/lib/assignment";
+import { MessageView } from "../mail/MessageView";
+import { useNyuOnOpen } from "../mail/nyuOnOpen";
+import { requestMove } from "../mail/selection";
+import { ReaderMenuSheet } from "./ReaderMenuSheet";
+
+const platform: MobilePlatform = isAndroid ? "android" : "ios";
 
 /** Messages that start expanded: the newest one plus every unread one. */
 function initiallyExpanded(messages: Message[]) {
@@ -25,16 +39,51 @@ function initiallyExpanded(messages: Message[]) {
   return ids;
 }
 
-function BarButton({ icon: Glyph, label, onClick }: { icon: IconProps["icon"]; label: string; onClick: () => void }) {
+/**
+ * One of the four big icons at thumb height, without a label like Apple Mail's; a long press shows
+ * its name for a moment (the name is also its accessible name and tooltip).
+ */
+function BarButton({
+  icon: Glyph,
+  label,
+  onClick,
+  ...rest
+}: { icon: IconProps["icon"]; label: string; onClick: (event: MouseEvent<HTMLButtonElement>) => void } & Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  "onClick"
+>) {
+  const [named, setNamed] = useState(false);
+  useEffect(() => {
+    if (!named) return;
+    const timer = setTimeout(() => setNamed(false), 1500);
+    return () => clearTimeout(timer);
+  }, [named]);
+  const press = useLongPress(() => {
+    haptic("selection");
+    setNamed(true);
+  });
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-muted active:bg-accent-tint active:text-accent-ink"
-    >
-      <Icon icon={Glyph} size="lg" />
-      <span className="max-w-full truncate text-[11px] font-semibold">{label}</span>
-    </button>
+    <span className="relative flex flex-1 justify-center">
+      {named && (
+        <span
+          role="status"
+          className="absolute bottom-full mb-2 animate-pop rounded-full bg-elevated px-3 py-1 text-[13px] font-semibold whitespace-nowrap shadow-float"
+        >
+          {label}
+        </span>
+      )}
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        {...press}
+        {...rest}
+        onClick={onClick}
+        className="grid size-12 place-items-center rounded-full text-accent-ink active:bg-accent-tint"
+      >
+        <Icon icon={Glyph} size="lg" />
+      </button>
+    </span>
   );
 }
 
@@ -47,8 +96,12 @@ export function MobileReader({ threadId }: { threadId: string }) {
   const { data: accounts = [] } = useAccounts();
   const { data: folders = [] } = useFolders();
   const actions = useMessageActions();
-  const assignActions = useAssignActions();
+  const visible = useUi((s) => s.visibleThreadIds);
+  const selectRelative = useUi((s) => s.selectRelative);
   const [menuOpen, setMenuOpen] = useState(false);
+  // The mail the sheet is about: the newest from "…" (null), an older one when its header is held.
+  const [menuFor, setMenuFor] = useState<Message | null>(null);
+  const [replyAt, setReplyAt] = useState<{ x: number; y: number } | null>(null);
   const [barHidden, setBarHidden] = useState(false);
   const lastScroll = useRef(0);
   const messages = data?.messages;
@@ -75,7 +128,6 @@ export function MobileReader({ threadId }: { threadId: string }) {
   }, [loadedThreadId]);
 
   const back = () => selectThread(null);
-  const { unsnooze } = useSnooze();
 
   if (isError && !data) {
     return (
@@ -114,143 +166,58 @@ export function MobileReader({ threadId }: { threadId: string }) {
   const ids = all.map((m) => m.id);
   const flagged = data.thread.flagged;
   const hiddenCount = all.filter((m) => !expanded.has(m.id)).length;
-  const leaveAfter = (work: Promise<void>) => void work.then(back);
-  const inJunk = all.every((m) => folders.find((f) => f.id === m.folderId)?.role === "junk");
-  // A read-only shared mailbox's mail only reads: no flag, move, spam, archive or trash.
+  // A read-only shared mailbox's mail only reads: no flag, move, archive or trash.
   const readOnly = isReadOnly(accounts, latest.accountId);
   const account = accounts.find((a) => a.id === latest.accountId);
-  const markable = marksShown(account) && keepsMarks(account);
-  const done = isDone(data.thread.keywords);
+  const trashed = inTrash(all, folders);
+  const index = visible.indexOf(threadId);
 
   return (
-    <section className="flex h-full min-w-0 flex-col bg-canvas" aria-label={data.thread.subject}>
-      <header className="relative flex h-14 shrink-0 items-center gap-1 border-b border-hairline bg-surface px-1.5">
-        <IconButton icon={ICONS.back} label={t("reader.back")} onClick={back} />
-        <h1 className="min-w-0 flex-1 truncate px-1 text-[16px] font-bold">
-          {data.thread.subject || t("reader.noSubject")}
-        </h1>
-        <AssistForAccount accountId={latest.accountId}>
-          <ThreadAssistButton
-            threadId={latest.threadId}
-            messages={all}
-            own
-            mine={new Set(accounts.map((account) => account.email.toLowerCase()))}
-            align="end"
-          />
-        </AssistForAccount>
+    <section className="flex h-full min-w-0 flex-col overflow-x-clip bg-canvas" aria-label={data.thread.subject}>
+      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-hairline bg-surface px-1.5">
+        <BackButton onClick={back} platform={platform} />
+        <NavButton
+          icon={ICONS.collapse}
+          label={t("readerMenu.previous")}
+          platform={platform}
+          disabled={index <= 0}
+          onClick={() => selectRelative(-1)}
+        />
+        <NavButton
+          icon={ICONS.expand}
+          label={t("readerMenu.next")}
+          platform={platform}
+          disabled={index < 0 || index >= visible.length - 1}
+          onClick={() => selectRelative(1)}
+        />
+        <span className="flex-1" />
         {!readOnly && (
-          <IconButton
+          <NavButton
             icon={ICONS.favorite}
             label={flagged ? t("reader.unflag") : t("reader.flag")}
-            active={flagged}
+            aria-pressed={flagged}
+            className={clsx(flagged && "text-accent [&_svg]:fill-current")}
+            platform={platform}
             onClick={() => void actions.setFlags(flagged ? ids : [latest.id], { flagged: !flagged })}
           />
         )}
-        {!readOnly && (
-          <IconButton
-            icon={ICONS.more}
-            label={t("mobile.more")}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(!menuOpen)}
-          />
-        )}
-        {menuOpen && (
-          <>
-            <button
-              type="button"
-              aria-label={t("common.close")}
-              className="fixed inset-0 z-20 cursor-default"
-              onClick={() => setMenuOpen(false)}
-            />
-            <div className="absolute top-12 right-2 z-30 min-w-[220px] animate-pop overflow-hidden rounded-2xl border border-hairline bg-elevated py-1 shadow-float">
-              {markable && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      useAssignDialog.getState().open([data.thread.id], latest.accountId);
-                    }}
-                    className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
-                  >
-                    <Icon icon={ICONS.account} size="md" className="text-muted" />
-                    {t("assign.menu")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      void assignActions.setDone([data.thread.id], !done);
-                    }}
-                    className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
-                  >
-                    <Icon icon={ICONS.done} size="md" className="text-muted" />
-                    {done ? t("assign.markOpen") : t("assign.markDone")}
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  requestMove(all, back);
-                }}
-                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
-              >
-                <Icon icon={ICONS.move} size="md" className="text-muted" />
-                {t("reader.move")}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  requestSnooze(all, back);
-                }}
-                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
-              >
-                <Icon icon={ICONS.reminder} size="md" className="text-muted" />
-                {t("snooze.action")}
-              </button>
-              {someSnoozed(all, folders) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    leaveAfter(unsnooze(all, [data.thread.id]));
-                  }}
-                  className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
-                >
-                  <Icon icon={ICONS.inbox} size="md" className="text-muted" />
-                  {t("snooze.unsnooze")}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => leaveAfter(actions.spam(ids, !inJunk))}
-                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
-              >
-                {inJunk ? (
-                  <Icon icon={ICONS.notSpam} size="md" className="text-muted" />
-                ) : (
-                  <Icon icon={ICONS.spam} size="md" className="text-muted" />
-                )}
-                {inJunk ? t("reader.notSpam") : t("reader.spam")}
-              </button>
-              <button
-                type="button"
-                onClick={() => leaveAfter(actions.setFlags([latest.id], { seen: false }))}
-                className="flex h-12 w-full items-center gap-3 px-4 text-left text-[14px] font-medium active:bg-accent-tint"
-              >
-                <Icon icon={ICONS.unread} size="md" className="text-muted" />
-                {t("reader.markUnread")}
-              </button>
-            </div>
-          </>
-        )}
+        <NavButton
+          icon={ICONS.more}
+          label={t("reader.more")}
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          platform={platform}
+          onClick={() => {
+            setMenuFor(null);
+            setMenuOpen(true);
+          }}
+        />
       </header>
 
       <div
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        // Up and down only: nothing in the reader may widen it or let it drift and bounce sideways.
+        // A zoomed-in mail pans inside itself (MessageBody marks it), so the lock lifts while it is.
+        className="min-h-0 flex-1 touch-pan-y scroll-pb-[calc(var(--uwu-safe-bottom,0px)+88px)] overflow-x-clip overflow-y-auto overscroll-contain overscroll-x-none has-[[data-mail-pannable]]:[touch-action:pan-x_pan-y]"
         onScroll={(event) => {
           const top = event.currentTarget.scrollTop;
           const atBottom = top + event.currentTarget.clientHeight >= event.currentTarget.scrollHeight - 8;
@@ -258,7 +225,7 @@ export function MobileReader({ threadId }: { threadId: string }) {
           lastScroll.current = top;
         }}
       >
-        <div className="flex flex-col gap-2.5 px-2.5 pt-3 pb-24">
+        <div className="flex flex-col gap-2.5 px-2.5 pt-3 pb-[calc(var(--uwu-safe-bottom,0px)+104px)]">
           <h2 className="selectable px-1.5 pb-1 text-[20px] leading-tight font-extrabold tracking-[-0.01em]">
             {data.thread.subject || t("reader.noSubject")}
           </h2>
@@ -282,48 +249,86 @@ export function MobileReader({ threadId }: { threadId: string }) {
               accounts={accounts}
               collapsed={!expanded.has(message.id)}
               onExpand={() => expand([message.id])}
+              onMenu={() => {
+                setMenuFor(message);
+                setMenuOpen(true);
+              }}
             />
           ))}
         </div>
       </div>
 
-      <nav
+      <div
+        role="toolbar"
+        aria-label={t("mobile.actions")}
         className={clsx(
-          "fixed inset-x-0 bottom-0 z-10 flex border-t border-hairline bg-surface/95 px-1 pt-1 pb-1.5 backdrop-blur transition-transform duration-200",
+          "fixed inset-x-0 bottom-0 z-10 flex justify-around pt-1.5 pr-[max(8px,var(--uwu-safe-right,0px))] pb-[max(8px,var(--uwu-safe-bottom,0px))] pl-[max(8px,var(--uwu-safe-left,0px))] transition-transform duration-200 motion-reduce:transition-none",
+          platform === "android"
+            ? "bg-[var(--uwu-m3-container)]"
+            : "border-t border-hairline bg-surface/90 backdrop-blur-xl",
           barHidden && "translate-y-full",
         )}
-        aria-label={t("mobile.actions")}
       >
-        <BarButton
-          icon={ICONS.reply}
-          label={t("reader.reply")}
-          onClick={() => openCompose({ mode: "reply", source: latest })}
-        />
-        <BarButton
-          icon={ICONS.replyAll}
-          label={t("mobile.replyAllShort")}
-          onClick={() => openCompose({ mode: "replyAll", source: latest })}
-        />
-        <BarButton
-          icon={ICONS.forward}
-          label={t("reader.forward")}
-          onClick={() => openCompose({ mode: "forward", source: latest })}
-        />
         {!readOnly && (
           <>
             <BarButton
-              icon={ICONS.archive}
-              label={t("mobile.swipe.archive")}
-              onClick={() => leaveAfter(actions.archive(ids))}
-            />
-            <BarButton
               icon={ICONS.delete}
-              label={t("reader.trash")}
+              label={trashed ? t("reader.deleteForever") : t("reader.trash")}
               onClick={() => void actions.trash(all, { threadIds: [threadId] }).then((gone) => gone && back())}
             />
+            <BarButton
+              icon={ICONS.archive}
+              label={t("reader.archive")}
+              onClick={() => void actions.archive(ids).then(back)}
+            />
+            <BarButton icon={ICONS.move} label={t("reader.move")} onClick={() => requestMove(all, back)} />
           </>
         )}
-      </nav>
+        <BarButton
+          icon={ICONS.reply}
+          label={t("readerMenu.reply")}
+          aria-haspopup="menu"
+          aria-expanded={replyAt !== null}
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect();
+            setReplyAt({ x: box.left, y: box.top - 8 });
+          }}
+        />
+      </div>
+
+      <ContextMenu
+        open={replyAt !== null}
+        onClose={() => setReplyAt(null)}
+        at={replyAt ?? undefined}
+        label={t("readerMenu.reply")}
+        platform={platform}
+        items={[
+          {
+            label: t("reader.reply"),
+            icon: ICONS.reply,
+            onSelect: () => openCompose({ mode: "reply", source: latest }),
+          },
+          {
+            label: t("reader.replyAll"),
+            icon: ICONS.replyAll,
+            onSelect: () => openCompose({ mode: "replyAll", source: latest }),
+          },
+          {
+            label: t("reader.forward"),
+            icon: ICONS.forward,
+            onSelect: () => openCompose({ mode: "forward", source: latest }),
+          },
+        ]}
+      />
+      <AssistForAccount accountId={(menuFor ?? latest).accountId}>
+        <ReaderMenuSheet
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          detail={data}
+          message={all.find((each) => each.id === menuFor?.id) ?? latest}
+          platform={platform}
+        />
+      </AssistForAccount>
     </section>
   );
 }

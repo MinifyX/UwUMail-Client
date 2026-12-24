@@ -1,6 +1,6 @@
 import { Button, IconButton, ICONS, Tag, TextArea, Toggle } from "@uwusuite/design";
 import clsx from "clsx";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { JournalEntry, SpaceLink } from "@/backend/types";
 import { useT } from "@/i18n";
 import { addDays, clockOf, todayKey, type DateKey } from "@/lib/calendarDates";
@@ -16,7 +16,7 @@ const dayLabel = (day: DateKey, language: string, options: Intl.DateTimeFormatOp
   new Date(`${day}T12:00:00`).toLocaleDateString(language, options);
 
 /** A week, day by day: the calendar's events, the tasks due and the journal entry of each day. */
-export function PlannerPane({ accountId, title, leading }: { accountId: string; title: string; leading?: ReactNode }) {
+export function PlannerPane({ accountId, title }: { accountId: string; title: string }) {
   const { t, i18n } = useT();
   const [week, setWeek] = useState(0);
   const days = weekDays(week);
@@ -26,7 +26,7 @@ export function PlannerPane({ accountId, title, leading }: { accountId: string; 
   const { data: journal = [] } = useJournal(accountId);
   return (
     <>
-      <PaneHeader title={title} leading={leading}>
+      <PaneHeader title={title}>
         <IconButton icon={ICONS.previous} label={t("space.planner.previous")} onClick={() => setWeek(week - 1)} />
         <Button variant="secondary" size="sm" disabled={week === 0} onClick={() => setWeek(0)}>
           {t("space.planner.thisWeek")}
@@ -99,7 +99,7 @@ export function PlannerPane({ accountId, title, leading }: { accountId: string; 
 }
 
 /** One entry per day: the open day to write in, and the days written before. */
-export function JournalPane({ accountId, title, leading }: { accountId: string; title: string; leading?: ReactNode }) {
+export function JournalPane({ accountId, title }: { accountId: string; title: string }) {
   const { t, i18n } = useT();
   const today = todayKey();
   const date = useSpaceUi((s) => s.journalDate) ?? today;
@@ -108,7 +108,7 @@ export function JournalPane({ accountId, title, leading }: { accountId: string; 
   const go = (day: DateKey) => useSpaceUi.getState().openJournal(day === today ? null : day);
   return (
     <>
-      <PaneHeader title={title} leading={leading}>
+      <PaneHeader title={title}>
         <IconButton icon={ICONS.previous} label={t("space.journal.previous")} onClick={() => go(addDays(date, -1))} />
         <Button variant="secondary" size="sm" disabled={date === today} onClick={() => go(today)}>
           {t("space.planner.today")}

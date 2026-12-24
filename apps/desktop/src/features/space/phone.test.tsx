@@ -8,7 +8,7 @@ import type { NewsInvocation } from "@/backend/types";
 import { i18n } from "@/i18n";
 import { todayKey } from "@/lib/calendarDates";
 import { useSettings } from "@/state/settings";
-import { CaptureForm } from "./CaptureDialog";
+import { SpaceCaptureBar } from "./SpaceCaptureBar";
 import { pendingCaptures } from "./space";
 import { useSpaceCaptureBridge } from "./useSpace";
 
@@ -96,7 +96,7 @@ describe("Space on the phone", () => {
   it("puts dictated text into the field for reading over", async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <CaptureForm accountId="acc" />
+        <SpaceCaptureBar accountId="acc" />
       </QueryClientProvider>,
     );
     const field = screen.getByRole("textbox", { name: "Note" });

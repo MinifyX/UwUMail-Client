@@ -12,6 +12,7 @@ use chrono::{DateTime, Utc};
 use super::*;
 use crate::jmap::ShipmentsBy;
 use crate::jmap_shipments;
+use crate::jmap_shipments_manual::{self, Recognized};
 use crate::shipments::{self, IgnoredSender, NOTIFIED, Shipment, ShipmentAccount, ShipmentNotice};
 
 /// How long one server may take to list its shipments.
@@ -77,29 +78,41 @@ impl Engine {
             if self.inner.jmap_share_of(&account.id).is_some() {
                 return Ok(Vec::new());
             }
-            let (on, switchable) = if account.protocol == Protocol::Jmap {
+            let (on, switchable, recognize) = if account.protocol == Protocol::Jmap {
                 let client = self.inner.jmap_client_within(&account.id).await?;
                 let session = &client.session;
-                (session.shipments_by() != ShipmentsBy::Off, session.shipments_offered && session.user_settings)
+                (
+                    session.shipments_by() != ShipmentsBy::Off,
+                    session.shipments_offered && session.user_settings,
+                    session.shipments_by() == ShipmentsBy::Server && session.shipment_recognize,
+                )
             } else {
-                (true, false)
+                (true, false, false)
             };
-            Ok::<_, Error>(vec![ShipmentAccount { account_id: account.id, on, switchable }])
+            Ok::<_, Error>(vec![ShipmentAccount { account_id: account.id, on, switchable, recognize }])
         });
         found_or_failed(futures::future::join_all(asks).await)
     }
 
-    /// Follows a parcel by hand. Returns its id.
+    /// Follows a parcel by hand. Returns its id. `message_id` links the mail it came from, where
+    /// the server can (`ShipmentAccount::recognize`); elsewhere it is left out.
     pub async fn create_shipment(
         &self,
         account_id: &str,
         carrier: &str,
         number: &str,
         title: Option<&str>,
+        message_id: Option<&str>,
     ) -> Result<String> {
         let account = self.inner.store.account(account_id)?;
         let id = match self.inner.shipments_source(account_id, account.protocol).await? {
-            Source::Server(client) => jmap_shipments::create(&client, carrier, number, title).await?,
+            Source::Server(client) => {
+                let email_id = match message_id {
+                    Some(id) if client.session.shipment_recognize => Some(self.inner.remote_email_id(account_id, id)?),
+                    _ => None,
+                };
+                jmap_shipments::create(&client, carrier, number, title, email_id.as_deref()).await?
+            }
             Source::Off => return Err(off()),
             Source::Local => self.inner.change_local(account_id, |list| {
                 let shipment = shipments::create(list, carrier, number, title, new_local_id(), Utc::now())?;
@@ -221,6 +234,47 @@ impl Engine {
         jmap_shipments::ignored(&client, remove).await
     }
 
+    /// "Als Paket erkennen": its UwUMail server reads the mail as parcel mail whoever sent it, and
+    /// with `learn_sender` counts the sender's later mail as parcel mail too.
+    pub async fn recognize_shipment(
+        &self,
+        account_id: &str,
+        message_id: &str,
+        learn_sender: bool,
+    ) -> Result<Recognized> {
+        let client = self.recognizing(account_id).await?;
+        let email_id = self.inner.remote_email_id(account_id, message_id)?;
+        let mut found = jmap_shipments_manual::recognize(&client, &email_id, learn_sender).await?;
+        if let Some(shipment) = found.shipment.take() {
+            found.shipment = self.inner.with_local_email_ids(account_id, vec![shipment]).pop();
+            self.inner.emit(EngineEvent::ShipmentsChanged { notices: Vec::new() });
+        }
+        Ok(found)
+    }
+
+    /// Takes back `recognize_shipment` for that mail; `forget_sender` when it learned the sender.
+    pub async fn undo_recognize_shipment(&self, account_id: &str, message_id: &str, forget_sender: bool) -> Result<()> {
+        let client = self.recognizing(account_id).await?;
+        let email_id = self.inner.remote_email_id(account_id, message_id)?;
+        jmap_shipments_manual::undo(&client, &email_id, forget_sender).await?;
+        self.inner.emit(EngineEvent::ShipmentsChanged { notices: Vec::new() });
+        Ok(())
+    }
+
+    /// The senders whose mail always counts as parcel mail, after taking `remove` off the list.
+    pub async fn learned_shipment_senders(&self, account_id: &str, remove: &[String]) -> Result<Vec<IgnoredSender>> {
+        let client = self.recognizing(account_id).await?;
+        jmap_shipments_manual::learned(&client, remove).await
+    }
+
+    async fn recognizing(&self, account_id: &str) -> Result<Arc<JmapClient>> {
+        let account = self.inner.store.account(account_id)?;
+        match self.inner.shipments_source(account_id, account.protocol).await? {
+            Source::Server(client) if client.session.shipment_recognize => Ok(client),
+            _ => Err(Error::not_supported("Only a newer UwUMail server recognizes parcels on request.")),
+        }
+    }
+
     /// Looks for shipments in new inbox mail of a mailbox whose server keeps none.
     pub(super) async fn detect_shipments(&self, account_id: &str, message_ids: &[String]) {
         let Ok(account) = self.inner.store.account(account_id) else { return };
@@ -302,6 +356,16 @@ impl Inner {
         tokio::time::timeout(LIST_WAIT, self.jmap_client(account_id))
             .await
             .map_err(|_| Error::connection("The mail server didn't answer in time."))?
+    }
+
+    /// The server's id of one of this device's messages in that account.
+    fn remote_email_id(&self, account_id: &str, message_id: &str) -> Result<String> {
+        self.store
+            .locations(&[message_id.to_owned()])?
+            .pop()
+            .filter(|location| location.account_id == account_id)
+            .and_then(|location| location.remote_id)
+            .ok_or_else(|| Error::not_found("The server doesn't know this mail."))
     }
 
     /// The server's email ids as this device's message ids; mail not stored here is left out.
@@ -482,12 +546,12 @@ Message-ID: <{uid}@dhl.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r
     #[tokio::test]
     async fn a_server_that_cant_be_asked_is_an_error_not_an_empty_list() {
         let (_dir, engine, _) = engine();
-        engine.create_shipment("acc", "ups", "1Z 999", None).await.unwrap();
+        engine.create_shipment("acc", "ups", "1Z 999", None, None).await.unwrap();
         // Now on a JMAP server it can't sign in to (no address, no password).
         engine.inner.store.set_account_protocol("acc", Protocol::Jmap).unwrap();
         assert!(engine.shipments(false).await.is_err(), "not the list kept here");
         assert!(engine.shipment_accounts().await.is_err());
-        assert!(engine.create_shipment("acc", "ups", "1Z 998", None).await.is_err(), "kept where nobody looks");
+        assert!(engine.create_shipment("acc", "ups", "1Z 998", None, None).await.is_err(), "kept where nobody looks");
         assert!(engine.receipt_accounts().await.is_err());
         assert!(engine.contact_cards().await.is_err());
     }
@@ -511,6 +575,43 @@ Message-ID: <{uid}@dhl.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r
         engine.inner.jmap.lock().await.insert("acc".into(), client);
     }
 
+    /// The mailbox on a UwUMail server with parcels on; `recognize` as its session says.
+    async fn on_server_with_parcels(engine: &Engine, recognize: bool) {
+        engine.inner.store.set_account_protocol("acc", Protocol::Jmap).unwrap();
+        let base = url::Url::parse("https://mail.uwumail.test/jmap/session").unwrap();
+        let shipments = serde_json::json!({ "fromEmail": recognize });
+        let session = crate::jmap::Session::parse(
+            &serde_json::json!({
+                "capabilities": { crate::jmap::CORE: {}, crate::jmap::MAIL: {}, crate::jmap::SETTINGS: {}, crate::jmap::SHIPMENTS: {} },
+                "accounts": { "a1": { "accountCapabilities": { crate::jmap::MAIL: {}, crate::jmap::SHIPMENTS: shipments } } },
+                "primaryAccounts": { crate::jmap::MAIL: "a1", crate::jmap::SHIPMENTS: "a1" },
+                "apiUrl": "/jmap/api", "downloadUrl": "/jmap/download", "uploadUrl": "/jmap/upload",
+            }),
+            &base,
+        )
+        .unwrap();
+        let client = Arc::new(crate::jmap::Client::with_session(session));
+        engine.inner.jmap.lock().await.insert("acc".into(), client);
+    }
+
+    #[tokio::test]
+    async fn only_servers_that_can_recognize_are_asked() {
+        let (_dir, engine, inbox) = engine();
+        let id = mail(&engine, &inbox, 1, "Ihre Sendung ist unterwegs", "Weihnachtsgrüße");
+        // A mailbox the app looks after itself: no server to ask.
+        assert_eq!(engine.recognize_shipment("acc", &id, true).await.unwrap_err().code, ErrorCode::NotSupported);
+
+        on_server_with_parcels(&engine, false).await;
+        assert!(!engine.shipment_accounts().await.unwrap()[0].recognize, "an older server");
+        assert_eq!(engine.recognize_shipment("acc", &id, true).await.unwrap_err().code, ErrorCode::NotSupported);
+        assert_eq!(engine.learned_shipment_senders("acc", &[]).await.unwrap_err().code, ErrorCode::NotSupported);
+
+        on_server_with_parcels(&engine, true).await;
+        assert!(engine.shipment_accounts().await.unwrap()[0].recognize);
+        // The mail was never on that server, so there is nothing to send.
+        assert_eq!(engine.recognize_shipment("acc", &id, true).await.unwrap_err().code, ErrorCode::NotFound);
+    }
+
     #[tokio::test]
     async fn parcels_switched_off_find_nothing_and_ring_no_more() {
         let (_dir, engine, inbox) = engine();
@@ -527,7 +628,10 @@ Message-ID: <{uid}@dhl.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r
         assert!(engine.shipments(false).await.unwrap().is_empty());
         assert!(events.try_recv().is_err(), "no parcel event, so no notification");
         let accounts = engine.shipment_accounts().await.unwrap();
-        assert_eq!(accounts, [ShipmentAccount { account_id: "acc".into(), on: false, switchable: true }]);
+        assert_eq!(
+            accounts,
+            [ShipmentAccount { account_id: "acc".into(), on: false, switchable: true, recognize: false }]
+        );
 
         // Switching off forgets where the notices began, so switching on again doesn't ring for old parcels.
         engine.inner.store.set_sync_state("acc", NOTICES_BEGAN, Some("x")).unwrap();
@@ -590,8 +694,8 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nIhr Paket JJD000390000000000001 l
         engine.update_shipment("acc", &id, Some(Some("Schuhe")), Some(true)).await.unwrap();
         assert!(engine.shipments(false).await.unwrap().is_empty());
         assert_eq!(engine.shipments(true).await.unwrap()[0].title.as_deref(), Some("Schuhe"));
-        let added = engine.create_shipment("acc", "ups", "1Z 999", None).await.unwrap();
-        assert!(engine.create_shipment("acc", "ups", "1z999", None).await.is_err());
+        let added = engine.create_shipment("acc", "ups", "1Z 999", None, None).await.unwrap();
+        assert!(engine.create_shipment("acc", "ups", "1z999", None, None).await.is_err());
         engine.delete_shipment("acc", &added, false).await.unwrap();
         engine.delete_shipment("acc", &id, true).await.unwrap();
         assert!(engine.shipments(true).await.unwrap().is_empty());

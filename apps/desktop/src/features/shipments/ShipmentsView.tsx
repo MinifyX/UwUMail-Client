@@ -7,23 +7,22 @@ import {
   IconButton,
   ICONS,
   Menu,
-  Select,
+  NavButton,
   Tag,
   TextInput,
+  type MobilePlatform,
 } from "@uwusuite/design";
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CARRIERS, type Shipment, type ShipmentCarrier, type ShipmentEvent } from "@/backend/types";
+import type { Shipment, ShipmentEvent } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
 import { Dialog } from "@/components/ui/Dialog";
 import { useNow } from "@/features/verification/useVerificationCodes";
 import { useT } from "@/i18n";
-import { accountLabel } from "@/lib/accountLabel";
 import { addDays, todayKey } from "@/lib/calendarDates";
-import { useIsPhone } from "@/lib/device";
+import { isAndroid, useIsPhone } from "@/lib/device";
 import { sinceText } from "@/lib/format";
 import { openExternal } from "@/lib/platform";
-import { useVisibleAccounts } from "@/lib/queries";
 import {
   dayOf,
   finishedAt,
@@ -38,6 +37,8 @@ import {
 import { requestOpenLink } from "@/state/links";
 import { useUi } from "@/state/ui";
 import { ThreadReader } from "../mail/ThreadReader";
+import { AddShipment } from "./AddShipment";
+import { TabScreen } from "../mobile/TabScreen";
 import { LoadFailed } from "../receipts/ReceiptsView";
 import { ShipmentReceipts } from "../receipts/ShipmentReceipts";
 import { useReceiptsAvailable } from "../receipts/useReceipts";
@@ -48,6 +49,9 @@ import {
   useShipmentFocus,
   useShipments,
 } from "./useShipments";
+import { ParcelSegments } from "./ParcelSegments";
+
+const platform: MobilePlatform = isAndroid ? "android" : "ios";
 
 type T = ReturnType<typeof useT>["t"];
 
@@ -145,57 +149,40 @@ export function ShipmentsView() {
       />
     );
 
-  const body = (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-4 pb-8 sm:px-6">
-      <header className="flex flex-wrap items-center gap-2">
-        {/* min-w-fit: on phones the buttons wrap below instead of cutting the title */}
-        <h1 className="min-w-fit flex-1 text-large leading-tight font-extrabold tracking-[-0.02em]">
-          {t("nav.section.shipments")}
-        </h1>
-        {receipts && (
-          <Button
-            icon={ICONS.receipt}
-            size="sm"
-            variant="ghost"
-            onClick={() => useUi.getState().setSection("receipts")}
-          >
-            {t("nav.section.receipts")}
-          </Button>
-        )}
-        <Button icon={ICONS.add} size="sm" onClick={() => setAdding(true)}>
-          {t("shipments.add")}
-        </Button>
-      </header>
-      {empty ?? (
-        <>
-          <Group title={t("shipments.group.today")} items={groups.today} />
-          <Group title={t("shipments.group.onTheWay")} items={groups.onTheWay} />
-          <Group title={t("shipments.group.delivered")} items={groups.delivered} />
-        </>
-      )}
-      {hidden.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={showHidden ? ICONS.hide : ICONS.show}
-            className="self-center"
-            aria-expanded={showHidden}
-            onClick={() => setShowHidden((v) => !v)}
-          >
-            {t(showHidden ? "shipments.hiddenHide" : "shipments.hiddenShow", { n: hidden.length })}
-          </Button>
-          {showHidden && <Group title={t("shipments.group.hidden")} items={hidden} />}
-        </div>
-      )}
-      <AddShipment open={adding} onClose={() => setAdding(false)} />
-    </div>
-  );
-
   return (
-    <section aria-label={t("nav.section.shipments")} className="h-full overflow-y-auto bg-surface">
-      {body}
-    </section>
+    <TabScreen
+      title={t("nav.section.shipments")}
+      trailing={
+        <NavButton icon={ICONS.add} label={t("shipments.add")} platform={platform} onClick={() => setAdding(true)} />
+      }
+      segments={receipts ? <ParcelSegments value="shipments" /> : undefined}
+    >
+      <div className="flex w-full flex-col gap-6 px-4 pt-2 pb-8">
+        {empty ?? (
+          <>
+            <Group title={t("shipments.group.today")} items={groups.today} />
+            <Group title={t("shipments.group.onTheWay")} items={groups.onTheWay} />
+            <Group title={t("shipments.group.delivered")} items={groups.delivered} />
+          </>
+        )}
+        {hidden.length > 0 && (
+          <div className="flex flex-col gap-3">
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={showHidden ? ICONS.hide : ICONS.show}
+              className="self-center"
+              aria-expanded={showHidden}
+              onClick={() => setShowHidden((v) => !v)}
+            >
+              {t(showHidden ? "shipments.hiddenHide" : "shipments.hiddenShow", { n: hidden.length })}
+            </Button>
+            {showHidden && <Group title={t("shipments.group.hidden")} items={hidden} />}
+          </div>
+        )}
+        <AddShipment open={adding} onClose={() => setAdding(false)} />
+      </div>
+    </TabScreen>
   );
 }
 
@@ -882,111 +869,6 @@ function RenameShipment({ shipment, onClose }: { shipment: Shipment; onClose: ()
               placeholder={shipment.merchant ?? ""}
               onChange={(event) => setTitle(event.target.value)}
             />
-          )}
-        </Field>
-      </form>
-    </Dialog>
-  );
-}
-
-function AddShipment({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t } = useT();
-  const actions = useShipmentActions();
-  // Shared mailboxes keep no parcels of their own.
-  const accounts = useVisibleAccounts().accounts.filter((account) => !account.parentId);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const accountId = chosen && accounts.some((a) => a.id === chosen) ? chosen : accounts[0]?.id;
-  const [carrier, setCarrier] = useState<ShipmentCarrier>("dhl");
-  const [number, setNumber] = useState("");
-  const [title, setTitle] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [missing, setMissing] = useState(false);
-  const formId = useId();
-  const close = () => {
-    setNumber("");
-    setTitle("");
-    setMissing(false);
-    onClose();
-  };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!number.trim()) {
-      setMissing(true);
-      return;
-    }
-    if (!accountId) return;
-    setBusy(true);
-    if (await actions.add({ accountId, carrier, number, title })) close();
-    setBusy(false);
-  };
-  return (
-    <Dialog
-      open={open}
-      onClose={close}
-      title={t("shipments.add")}
-      width="sm"
-      footer={
-        <>
-          <Button variant="ghost" onClick={close}>
-            {t("common.cancel")}
-          </Button>
-          <Button variant="primary" type="submit" form={formId} busy={busy}>
-            {t("shipments.addButton")}
-          </Button>
-        </>
-      }
-    >
-      <form
-        id={formId}
-        className="flex flex-col gap-4 px-6 pt-1 pb-5"
-        onSubmit={(event) => void submit(event)}
-        noValidate
-      >
-        {accounts.length > 1 && (
-          <Field label={t("shipments.account")}>
-            {(id) => (
-              <Select id={id} value={accountId} onChange={(event) => setChosen(event.target.value)}>
-                {accounts.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {accountLabel(account)}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        )}
-        <Field label={t("shipments.carrierLabel")}>
-          {(id) => (
-            <Select id={id} value={carrier} onChange={(event) => setCarrier(event.target.value as ShipmentCarrier)}>
-              {CARRIERS.map((value) => (
-                <option key={value} value={value}>
-                  {t(`shipments.carrier.${value}`)}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label={t("shipments.number")} error={missing ? t("shipments.numberMissing") : undefined}>
-          {(id, describedBy) => (
-            <TextInput
-              id={id}
-              aria-describedby={describedBy}
-              aria-invalid={missing || undefined}
-              required
-              value={number}
-              maxLength={64}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => {
-                setNumber(event.target.value);
-                setMissing(false);
-              }}
-            />
-          )}
-        </Field>
-        <Field label={t("shipments.nameOptional")}>
-          {(id) => (
-            <TextInput id={id} value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} />
           )}
         </Field>
       </form>

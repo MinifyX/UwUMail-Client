@@ -171,5 +171,6 @@ function Newsletter({ accountId, emailId }: { accountId: string; emailId: string
   const message = thread?.messages.find((m) => m.id === target?.messageId) ?? thread?.messages.at(-1);
   if (isPending || (target && !thread)) return <Spinner />;
   if (!message) return <p className="text-[15px] text-muted">{t("news.newsletterMissing")}</p>;
-  return <MessageView message={message} accounts={accounts} collapsed={false} onExpand={() => {}} />;
+  // `detail` gives it the reader's one "…" (print, save, block, KI …); MessageView brings its assistant.
+  return <MessageView message={message} accounts={accounts} collapsed={false} onExpand={() => {}} detail={thread} />;
 }

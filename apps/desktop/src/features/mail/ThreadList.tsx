@@ -240,6 +240,10 @@ export function ThreadList({ variant, className, style, searchInTitleBar = false
         label: unread ? t("list.markRead") : t("reader.markUnread"),
         onSelect: () => void selection.read(threadIds, unread).then(done),
       },
+      {
+        label: rows.every((thread) => thread.flagged) ? t("reader.unflag") : t("reader.flag"),
+        onSelect: () => void selection.flag(threadIds, !rows.every((thread) => thread.flagged)).then(done),
+      },
       { label: t("reader.move"), onSelect: () => void selection.move(threadIds, done) },
       { label: t("snooze.action"), onSelect: () => void selection.snooze(threadIds, done) },
       ...(info.isSnoozed

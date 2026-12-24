@@ -30,6 +30,7 @@ pub mod jmap_receipts;
 pub mod jmap_scheduled;
 pub mod jmap_settings;
 pub mod jmap_shipments;
+pub mod jmap_shipments_manual;
 pub mod jmap_sieve;
 pub mod jmap_signatures;
 pub mod jmap_space;

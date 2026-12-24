@@ -1,16 +1,14 @@
 import clsx from "clsx";
-import { Button, Icon, IconButton, ICONS, Menu, Tooltip } from "@uwusuite/design";
-import { Fragment, useId, useMemo, useState } from "react";
-import type { Account, Message } from "@/backend/types";
+import { Button, haptic, Icon, ICONS, Menu, Tooltip, useLongPress } from "@uwusuite/design";
+import { Fragment, useEffect, useId, useMemo, useState } from "react";
+import type { Account, Message, ThreadDetail } from "@/backend/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { translate, useT } from "@/i18n";
 import { addressRows, fullAddress, notDirectNote, personalAddresses, type AddressRole } from "@/lib/addresses";
 import { visibleText } from "@/lib/links";
 import { displayName, formatFullDate, formatListDate, formatLongDate } from "@/lib/format";
 import type { ImageProxy } from "@/lib/remoteImages";
-import { useQueryClient } from "@tanstack/react-query";
 import { useCompanyDomain, useFolders, useTrackerPolicy } from "@/lib/queries";
-import { useUi } from "@/state/ui";
 import { useResolvedTheme } from "@/lib/theme";
 import { domainEntry, isDomainEntry, matchingEntries } from "@/lib/trustedSenders";
 import { teamsMeetingLink } from "@/lib/outlook";
@@ -21,22 +19,14 @@ import { AttachmentTiles } from "../attachments/AttachmentTiles";
 import { MailInSpace } from "../space/SpaceLinks";
 import { MessageLabels } from "../assist/LabelChips";
 import { MailInvitationCard } from "../calendar/Invitation";
-import { MessageAssistCards, useMessageAssistItems } from "../assist/ReaderAssist";
+import { MessageAssistCards } from "../assist/ReaderAssist";
 import { AssistForAccount } from "../assist/useAssist";
-import { contactWithEmail, draftFromSender } from "../contacts/format";
-import { startNewContact, useContactsUi } from "../contacts/state";
-import { useContactsAvailable, useLoadedContacts } from "../contacts/useContactsData";
 import { openDraftMessage } from "../compose/openDraft";
 import { useInlineImages } from "./useInlineImages";
 import { blocksTrackers, stripTrackers } from "./trackers";
-import { nativeMobile } from "@/backend/mobile";
 import { backend } from "@/backend/backend";
-import { blockSender } from "./selection";
-import { removeFromGroup, useGroupDialog, useSenderGroups } from "../groups/useSenderGroups";
-import { groupOf } from "@/lib/senderGroups";
-import { MailSourceDialog } from "../news/NewsDialogs";
-import { useHasNews } from "../news/useNews";
 import { UnsubscribeButton } from "./Unsubscribe";
+import { ReaderMenu, switchLook, useBodyLook } from "./readerMenu";
 import {
   buildPrintDocument,
   MAIL_FRAME_SANDBOX,
@@ -48,7 +38,6 @@ import {
 import { useMailDates } from "../dates/useMailDates";
 import { ReceiptMailCard } from "../receipts/ReceiptMailCard";
 import { ShipmentChip } from "../shipments/ShipmentChip";
-import { sendToUwudocs, useUwudocsConnected } from "../uwudocs/useUwudocs";
 import { AiDraftChip } from "../approvals/AiDraftNote";
 
 interface AppearanceToggleProps {
@@ -58,13 +47,16 @@ interface AppearanceToggleProps {
 }
 
 /** "☀ Hell" / "☾ Dunkel" in the message header. Only rendered in the dark app theme. */
+/** The body's look, or undefined while the automatic decision is still out (so labels don't flip). */
+function looksDark(appearance: Appearance, autoDark: boolean | undefined): boolean | undefined {
+  if (appearance.kind === "auto") return autoDark;
+  return appearance.kind === "dark" || appearance.kind === "darken";
+}
+
 function AppearanceToggle({ message, appearance, autoDark }: AppearanceToggleProps) {
   const { t } = useT();
-  const rememberAppearance = useSettings((s) => s.rememberAppearance);
-  const isDark =
-    appearance.kind === "dark" || appearance.kind === "darken" || (appearance.kind === "auto" && autoDark === true);
-  // Wait for the automatic decision so the label doesn't flip.
-  if (appearance.kind === "auto" && autoDark === undefined) return null;
+  const isDark = looksDark(appearance, autoDark);
+  if (isDark === undefined) return null;
 
   const why =
     appearance.kind === "auto"
@@ -82,10 +74,7 @@ function AppearanceToggle({ message, appearance, autoDark }: AppearanceTogglePro
       type="button"
       title={why ? `${why} ${action}` : action}
       aria-label={action}
-      onClick={() => {
-        rememberAppearance(message.from.email, isDark ? "light" : "dark");
-        toast(t("reader.appearanceRemembered", { email: message.from.email }), "info");
-      }}
+      onClick={() => switchLook(message.from.email, isDark)}
       className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-line px-2.5 text-[12px] font-semibold text-muted transition-colors hover:border-accent hover:bg-accent-tint hover:text-accent-ink"
     >
       <Icon icon={Glyph} size="xs" />
@@ -187,6 +176,10 @@ interface MessageViewProps {
   accounts: Account[];
   collapsed: boolean;
   onExpand: () => void;
+  /** The conversation, for the mail's "…" menu; phones leave it out (their one menu is on top). */
+  detail?: ThreadDetail;
+  /** Phones: holding the mail's header opens the one menu for this mail (an older one's too). */
+  onMenu?: () => void;
 }
 
 const loadMailImage = (url: string) => backend().fetchMailImage(url);
@@ -210,7 +203,7 @@ function TeamsMeetingBar({ message }: { message: Message }) {
   );
 }
 
-export function MessageView({ message, accounts, collapsed, onExpand }: MessageViewProps) {
+export function MessageView({ message, accounts, collapsed, onExpand, detail, onMenu }: MessageViewProps) {
   const { t, i18n } = useT();
   const theme = useResolvedTheme();
   const remoteSetting = useSettings((s) => s.remoteImages);
@@ -261,6 +254,27 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
   const decisionKey = `${message.id}|${allowRemote}`;
   const autoDark = autoDecision?.key === decisionKey ? autoDecision.dark : undefined;
   const dates = useMailDates(message, { open: !collapsed, allowRemote, inJunk });
+  const menuFor = onMenu && !message.flags.draft ? onMenu : undefined;
+  // Only the phone reader passes onMenu: its mail goes edge to edge and its header stays narrow.
+  const phone = onMenu !== undefined;
+  const date = (
+    <time dateTime={message.date} className="text-[12.5px] text-muted">
+      {formatFullDate(message.date, i18n.language)}
+    </time>
+  );
+  const press = useLongPress(
+    () => {
+      haptic("selection");
+      menuFor?.();
+    },
+    { enabled: menuFor !== undefined },
+  );
+  // The one menu offers the same switch as the chip by the date (light app: nothing to switch).
+  const bodyDark = theme === "dark" && !collapsed ? looksDark(appearance, autoDark) : undefined;
+  useEffect(() => {
+    useBodyLook.setState({ [message.id]: bodyDark });
+    return () => useBodyLook.setState({ [message.id]: undefined });
+  }, [message.id, bodyDark]);
 
   if (collapsed) {
     return (
@@ -268,7 +282,11 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
         type="button"
         // A draft is continued in the composer rather than read.
         onClick={message.flags.draft ? () => void openDraftMessage(message.id) : onExpand}
-        className="flex w-full items-center gap-3 rounded-2xl border border-hairline bg-surface px-4 py-3 text-left hover:bg-elevated"
+        className={clsx(
+          "flex items-center gap-3 border-hairline bg-surface px-4 py-3 text-left hover:bg-elevated",
+          // Same look as the open mails around it: edge to edge on a phone, a card elsewhere.
+          phone ? "-mx-2.5 w-[calc(100%+1.25rem)] border-y" : "w-full rounded-2xl border",
+        )}
       >
         <Avatar
           address={message.from}
@@ -297,8 +315,20 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
 
   return (
     <AssistForAccount accountId={message.accountId}>
-      <article className="flex animate-fade flex-col gap-4 rounded-[20px] border border-hairline bg-surface p-5">
-        <header className="flex items-start gap-3">
+      <article
+        className={clsx(
+          "flex animate-fade flex-col gap-4 border-hairline bg-surface",
+          // Phones: no card around the mail, like Apple Mail; the body below spans the whole width.
+          phone ? "-mx-2.5 border-y px-4 py-4" : "rounded-[20px] border p-5",
+        )}
+      >
+        <header className="flex items-start gap-3" {...(menuFor ? press : {})}>
+          {menuFor && (
+            // The long press has no keyboard or screen reader way in; this is it.
+            <button type="button" className="sr-only" onClick={menuFor}>
+              {t("readerMenu.labelFor", { name: displayName(message.from) })}
+            </button>
+          )}
           <Avatar
             address={message.from}
             pictureAddress={message.pictureAddress}
@@ -351,8 +381,12 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
                   />
                 </button>
               </p>
+              {/* On a phone the date sits under the sender, so the chips beside it can never push it out. */}
+              {phone && <p>{date}</p>}
             </div>
-            <div className="ml-auto flex shrink-0 items-center gap-3">
+            <div
+              className={clsx("ml-auto flex items-center gap-x-3 gap-y-1", phone ? "min-w-0 flex-wrap" : "shrink-0")}
+            >
               {message.flags.draft && (
                 <>
                   <span className="rounded-full bg-danger-tint px-2 py-0.5 text-[12px] font-bold text-danger-ink">
@@ -367,17 +401,19 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
               {!message.flags.draft && !myAddresses.has(message.from.email.toLowerCase()) && (
                 <UnsubscribeButton message={message} />
               )}
-              {theme === "dark" && <AppearanceToggle message={message} appearance={appearance} autoDark={autoDark} />}
-              {!message.flags.draft && (
-                <MessageMenu
+              {/* Phones have the switch in the one "…" menu. */}
+              {theme === "dark" && !phone && (
+                <AppearanceToggle message={message} appearance={appearance} autoDark={autoDark} />
+              )}
+              {!message.flags.draft && detail && (
+                <ReaderMenu
+                  detail={detail}
                   message={message}
-                  accounts={accounts}
+                  size="sm"
                   onPrint={() => printMessage(shown.message, allowRemote, inlineImages.urls, imageProxy)}
                 />
               )}
-              <time dateTime={message.date} className="text-[12.5px] text-muted">
-                {formatFullDate(message.date, i18n.language)}
-              </time>
+              {!phone && date}
             </div>
           </div>
         </header>
@@ -402,8 +438,9 @@ export function MessageView({ message, accounts, collapsed, onExpand }: MessageV
         {dates.bar}
         {!message.flags.draft && <TeamsMeetingBar message={message} />}
 
-        <div className="selectable">
+        <div className={clsx("selectable", phone && message.bodyHtml !== null && "-mx-4")}>
           <MessageBody
+            edgeToEdge={phone}
             message={shown.message}
             allowRemote={allowRemote}
             appearance={appearance}
@@ -505,125 +542,6 @@ function AddressDetails({ id, message }: { id: string; message: Message }) {
       <dt className="text-muted">{t("reader.date")}</dt>
       <dd className="selectable">{formatLongDate(message.date, i18n.language)}</dd>
     </dl>
-  );
-}
-
-/** Less common actions for one message. */
-function MessageMenu({ message, accounts, onPrint }: { message: Message; accounts: Account[]; onPrint: () => void }) {
-  const { t } = useT();
-  const client = useQueryClient();
-  const email = message.from.email;
-  const domain = useCompanyDomain(email);
-  const own = accounts.some((account) => account.email.toLowerCase() === email.toLowerCase());
-  const { data: contactsAvailable = false } = useContactsAvailable();
-  // Only contacts already loaded: opening a mail never searches for an address book server.
-  const { data: contacts = [] } = useLoadedContacts();
-  const known = contactsAvailable ? contactWithEmail(contacts, email) : undefined;
-  const refresh = () => client.invalidateQueries();
-  // Every mailbox here is the person's own: the assistant may read all of it.
-  const assistItems = useMessageAssistItems(message, true, own);
-  const { data: groups = [] } = useSenderGroups();
-  const grouped = email ? groupOf(groups, email) : null;
-  const hasNews = useHasNews(message.accountId);
-  const [newsSource, setNewsSource] = useState(false);
-  const uwudocs = useUwudocsConnected(message.accountId);
-  const block = (entry: string) => {
-    useUi.getState().selectThread(null);
-    void blockSender(entry, message.accountId, [message.id], refresh);
-  };
-  const items = [
-    // No phone web view prints; the system share sheet will do that later.
-    ...(nativeMobile ? [] : [{ icon: ICONS.print, label: t("reader.print"), onSelect: onPrint }]),
-    {
-      icon: ICONS.download,
-      label: t("reader.saveMessage"),
-      onSelect: () =>
-        void backend()
-          .saveMessage(message.id)
-          .then((saved) => saved && toast(t("toast.messageSaved"), "success"))
-          .catch((error: unknown) => toast(error instanceof Error ? error.message : String(error), "error")),
-    },
-    ...(uwudocs
-      ? [{ icon: ICONS.document, label: t("uwudocs.file"), onSelect: () => void sendToUwudocs(message.id) }]
-      : []),
-    ...(own
-      ? []
-      : [
-          ...(known
-            ? [
-                {
-                  icon: ICONS.contact,
-                  label: t("contacts.showContact"),
-                  onSelect: () => {
-                    useUi.getState().setSection("contacts");
-                    useContactsUi.getState().select(known.id);
-                  },
-                },
-              ]
-            : contactsAvailable && email
-              ? [
-                  {
-                    icon: ICONS.addContact,
-                    label: t("contacts.addSender"),
-                    onSelect: () => startNewContact(draftFromSender(message.from.name, email)),
-                  },
-                ]
-              : []),
-          ...(!email
-            ? []
-            : grouped
-              ? [
-                  {
-                    icon: ICONS.collection,
-                    label: t("groups.takeOutOf", { name: grouped.group.name }),
-                    onSelect: () => void removeFromGroup(grouped.group, [email]),
-                  },
-                ]
-              : [
-                  {
-                    icon: ICONS.collection,
-                    label: t("groups.assign.action"),
-                    onSelect: () => useGroupDialog.getState().open({ kind: "assign", senders: [message.from] }),
-                  },
-                ]),
-          { icon: ICONS.block, label: t("reader.blockSender", { email }), onSelect: () => block(email) },
-          ...(domain
-            ? [
-                {
-                  icon: ICONS.block,
-                  label: t("reader.blockDomain", { domain }),
-                  onSelect: () => block(`@${domain}`),
-                },
-              ]
-            : []),
-        ]),
-    ...(hasNews && !own
-      ? [{ icon: ICONS.feed, label: t("news.fromMail.action"), onSelect: () => setNewsSource(true) }]
-      : []),
-    ...assistItems,
-  ];
-  return (
-    <>
-      {newsSource && (
-        // The app's message id; the app turns it into its server's mail id on the way out.
-        <MailSourceDialog accountId={message.accountId} emailId={message.id} onClose={() => setNewsSource(false)} />
-      )}
-      <Menu
-        align="end"
-        items={items}
-        trigger={(menu) => (
-          <IconButton
-            icon={ICONS.more}
-            size="sm"
-            label={t("reader.more")}
-            onClick={menu.toggle}
-            aria-haspopup={menu["aria-haspopup"]}
-            aria-expanded={menu["aria-expanded"]}
-            aria-controls={menu["aria-controls"]}
-          />
-        )}
-      />
-    </>
   );
 }
 

@@ -115,10 +115,50 @@ describe("buildDocument", () => {
     expect(html).toContain("mc");
   });
 
+  it("shows HTML mail edge to edge on phones, plain text keeps its margin", () => {
+    const html = message({ bodyHtml: "<p>Hi</p>" });
+    expect(buildDocument(html, false, "light")).toContain(`#${ROOT_ID}{padding:16px}`);
+    const edge = buildDocument(html, false, "light", new Map(), null, [], false, undefined, true);
+    expect(edge).toContain(`#${ROOT_ID}{padding:0 8px}`);
+    const text = buildDocument(
+      message({ bodyText: "Hi" }),
+      false,
+      "light",
+      new Map(),
+      null,
+      [],
+      false,
+      undefined,
+      true,
+    );
+    expect(text).toContain("padding:16px");
+  });
+
+  it("never lets the mail scroll or bounce sideways on its own", () => {
+    const doc = buildDocument(message({ bodyHtml: "<p>Hi</p>" }), false, "light");
+    expect(doc).toContain(
+      `#${ROOT_ID}{display:flow-root;overflow-x:clip;overscroll-behavior-x:none;touch-action:pan-y}`,
+    );
+  });
+
   it("does not force app typography onto HTML mail", () => {
     const doc = buildDocument(message({ bodyHtml: "<p>Hi</p>" }), false, "light");
-    expect(doc).not.toContain("overflow-wrap:anywhere");
+    expect(doc).not.toMatch(/#[\w-]+\{overflow-wrap:anywhere/);
     expect(doc).not.toContain("font:15px");
+  });
+
+  it("lets an overlong word in a table cell wrap instead of shrinking the whole mail", () => {
+    const doc = buildDocument(
+      message({ bodyHtml: "<table><tr><td>https://shop.example/?code=AAAA</td></tr></table>" }),
+      false,
+      "light",
+    );
+    expect(doc).toContain("td,th{overflow-wrap:anywhere}");
+  });
+
+  it("stops iOS from enlarging the mail's text behind its fixed line heights", () => {
+    const doc = buildDocument(message({ bodyHtml: "<p>Hi</p>" }), false, "light");
+    expect(doc).toContain("-webkit-text-size-adjust:100%");
   });
 
   describe("fonts", () => {

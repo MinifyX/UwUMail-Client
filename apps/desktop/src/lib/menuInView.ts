@@ -24,7 +24,8 @@ export function keepMenusInView(root: Node = document.body): () => void {
       for (const node of record.addedNodes) {
         if (!(node instanceof HTMLElement)) continue;
         const menus = node.matches("[role=menu]") ? [node] : [...node.querySelectorAll<HTMLElement>("[role=menu]")];
-        for (const menu of menus) fitMenu(menu);
+        // A sheet lays out its own menu, and it is still sliding in when this runs (Android ContextMenu).
+        for (const menu of menus) if (!menu.closest(".uwu-sheet")) fitMenu(menu);
       }
     }
   });

@@ -1,8 +1,9 @@
-import { Button, CHANNEL_ICONS, Icon, IconButton, ICONS, type IconProps, Tag } from "@uwusuite/design";
+import { Button, CHANNEL_ICONS, Icon, IconButton, ICONS, Tag } from "@uwusuite/design";
 import clsx from "clsx";
 import { useMemo, useState, type ReactNode } from "react";
 import type { PrmApi, PrmChannel, PrmHandle } from "@/backend/prmChannels";
 import type { ContactRecord } from "@/backend/types";
+import { SectionCard as Card } from "@/components/ui/SectionCard";
 import { useT } from "@/i18n";
 import { nextTime, parseDay } from "@/lib/birthdays";
 import { todayKey } from "@/lib/calendarDates";
@@ -47,7 +48,8 @@ export function TodayPage({ className, header }: { className?: string; header?: 
 
   return (
     <section
-      className={clsx("flex min-h-0 flex-col overflow-y-auto overscroll-contain bg-surface", className)}
+      // Phones: the Screen's background, so no seam under its head.
+      className={clsx("flex min-h-0 flex-col overflow-y-auto overscroll-contain", !phone && "bg-surface", className)}
       aria-labelledby="uwu-prm-today"
     >
       <div className={clsx("flex flex-col gap-5", phone ? "px-4 pt-2 pb-28" : "px-8 pt-6 pb-8")}>
@@ -129,29 +131,6 @@ function CaptureBar() {
         {t("prm2.capture.save")}
       </Button>
     </form>
-  );
-}
-
-export function Card({
-  icon,
-  title,
-  action,
-  children,
-}: {
-  icon: IconProps["icon"];
-  title: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="flex flex-col gap-2 rounded-[22px] border border-hairline bg-surface p-4 sm:p-5">
-      <header className="flex items-center gap-2">
-        <Icon icon={icon} className="shrink-0 text-accent-ink" />
-        <h2 className="text-heading min-w-0 flex-1 font-extrabold">{title}</h2>
-        {action}
-      </header>
-      {children}
-    </section>
   );
 }
 
