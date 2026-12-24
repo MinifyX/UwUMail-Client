@@ -4,8 +4,13 @@
 //! One parser for every place that searches: the local store (full-text index and columns),
 //! IMAP `SEARCH` and JMAP `Email/query`. Anything that isn't a known operator with a valid value
 //! (`foo:bar`, `before:someday`) is searched for as text, so nothing typed is silently dropped.
+//!
+//! The page keeps a copy of the parser (apps/desktop/src/lib/searchQuery.ts) for the help in the
+//! search field and the demo backend; this one is the reference. [`SEARCH_OPERATORS`],
+//! [`SearchQuery::matches`] and [`with_search_term`] are what that copy has besides.
 
-use chrono::{NaiveDate, TimeZone};
+use chrono::{NaiveDate, NaiveDateTime, TimeZone};
+use serde::{Deserialize, Serialize};
 
 /// What a search asks for. Every part must hold.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -23,6 +28,63 @@ pub struct SearchQuery {
     pub before: Option<NaiveDate>,
     /// Mail from this day (local time) on.
     pub after: Option<NaiveDate>,
+}
+
+/// An operator the search field's help lists, with an example to insert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct SearchOperator {
+    pub key: &'static str,
+    pub example: &'static str,
+}
+
+/// The operators the help lists, in its order.
+pub const SEARCH_OPERATORS: [SearchOperator; 9] = [
+    SearchOperator { key: "from", example: "from:" },
+    SearchOperator { key: "to", example: "to:" },
+    SearchOperator { key: "subject", example: "subject:" },
+    SearchOperator { key: "phrase", example: "\"\"" },
+    SearchOperator { key: "hasAttachment", example: "has:attachment" },
+    SearchOperator { key: "unread", example: "is:unread" },
+    SearchOperator { key: "flagged", example: "is:flagged" },
+    SearchOperator { key: "after", example: "after:" },
+    SearchOperator { key: "before", example: "before:" },
+];
+
+/// A mail as the demo backend searches it: plain text, no index.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Searchable {
+    pub subject: String,
+    pub from: String,
+    pub to: String,
+    pub body: String,
+    /// ISO date.
+    pub date: String,
+    pub seen: bool,
+    pub flagged: bool,
+    pub attachments: u32,
+}
+
+/// The search text with `term` added at the end, one space apart.
+pub fn with_search_term(search: &str, term: &str) -> String {
+    // Whitespace as the page's `\s` sees it.
+    let trimmed = search.trim_end_matches(|c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}');
+    if trimmed.is_empty() { term.to_string() } else { format!("{trimmed} {term}") }
+}
+
+/// Epoch milliseconds of an ISO date: with an offset, without one as local time in `zone`, or a
+/// bare day as UTC midnight (how a browser's `Date` reads them).
+fn epoch_millis<Tz: TimeZone>(date: &str, zone: &Tz) -> Option<i64> {
+    if let Ok(time) = chrono::DateTime::parse_from_rfc3339(date) {
+        return Some(time.timestamp_millis());
+    }
+    if let Ok(local) = NaiveDateTime::parse_from_str(date, "%Y-%m-%dT%H:%M:%S%.f")
+        .or_else(|_| NaiveDateTime::parse_from_str(date, "%Y-%m-%dT%H:%M"))
+    {
+        return zone.from_local_datetime(&local).earliest().map(|time| time.timestamp_millis());
+    }
+    let day = NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
+    Some(day.and_hms_opt(0, 0, 0)?.and_utc().timestamp_millis())
 }
 
 /// Longest value kept per term; a search field has no business holding more.
@@ -177,6 +239,24 @@ impl SearchQuery {
                 .map(|time| time.timestamp())
         };
         (self.before.and_then(start), self.after.and_then(start))
+    }
+
+    /// Whether a mail matches, by plain substring and the days in `zone` (the demo backend,
+    /// which has no index). A date that can't be read matches no `before:` or `after:`.
+    pub fn matches<Tz: TimeZone>(&self, mail: &Searchable, zone: &Tz) -> bool {
+        let has = |haystack: &str, needle: &str| haystack.to_lowercase().contains(&needle.to_lowercase());
+        let all = [mail.subject.as_str(), &mail.from, &mail.to, &mail.body].join("\n");
+        let time = epoch_millis(&mail.date, zone);
+        let (before, after) = self.bounds(zone);
+        self.words.iter().all(|word| has(&all, word))
+            && self.from.iter().all(|value| has(&mail.from, value))
+            && self.to.iter().all(|value| has(&mail.to, value))
+            && self.subject.iter().all(|value| has(&mail.subject, value))
+            && (!self.has_attachment || mail.attachments > 0)
+            && (!self.unread || !mail.seen)
+            && (!self.flagged || mail.flagged)
+            && (self.before.is_none() || time.zip(before).is_some_and(|(time, before)| time < before * 1000))
+            && (self.after.is_none() || time.zip(after).is_some_and(|(time, after)| time >= after * 1000))
     }
 
     /// IMAP `SEARCH` criteria. Without any, every message (`ALL`); `has:attachment` has no IMAP
@@ -342,5 +422,79 @@ mod tests {
             ]})
         );
         assert_eq!(SearchQuery::parse("leni").jmap_filter(None, &utc), serde_json::json!({ "text": "leni" }));
+    }
+
+    // The cases of apps/desktop/src/lib/searchQuery.test.ts.
+
+    #[test]
+    fn reads_operators_phrases_and_free_text_like_the_page() {
+        assert_eq!(
+            SearchQuery::parse(
+                r#"Leni from:shop@example.com TO:noah subject:"big news" "two words" has:attachment is:unread is:starred after:2026-10-01 before:2026-10-31"#,
+            ),
+            SearchQuery {
+                words: vec!["Leni".into(), "two words".into()],
+                from: vec!["shop@example.com".into()],
+                to: vec!["noah".into()],
+                subject: vec!["big news".into()],
+                has_attachment: true,
+                unread: true,
+                flagged: true,
+                before: day("2026-10-31"),
+                after: day("2026-10-01"),
+            }
+        );
+    }
+
+    #[test]
+    fn keeps_unknown_or_broken_operators_as_text() {
+        assert_eq!(
+            SearchQuery::parse("foo:bar before:someday after:2026-02-30 is:big from: has:cats").words,
+            vec!["foo:bar", "before:someday", "after:2026-02-30", "is:big", "from:", "has:cats"]
+        );
+    }
+
+    #[test]
+    fn matches_mail_by_local_days() {
+        let zone = FixedOffset::east_opt(2 * 3600).unwrap();
+        let mail = Searchable {
+            subject: "Big news".into(),
+            from: "Shop <shop@example.com>".into(),
+            to: "noah@example.com".into(),
+            body: "two words here".into(),
+            // 2026-10-10 23:30 local.
+            date: "2026-10-10T21:30:00.000Z".into(),
+            seen: false,
+            flagged: false,
+            attachments: 0,
+        };
+        let matches = |search: &str| SearchQuery::parse(search).matches(&mail, &zone);
+        assert!(matches(r#"from:shop "two words" after:2026-10-10 before:2026-10-11"#));
+        assert!(!matches("after:2026-10-11"));
+        assert!(!matches("has:attachment"));
+        assert!(!matches("is:flagged"));
+        assert!(matches("is:unread subject:big"));
+        // A date without an offset is local; one that can't be read matches no day.
+        assert!(
+            SearchQuery::parse("after:2026-10-10")
+                .matches(&Searchable { date: "2026-10-10T00:00:00".into(), ..mail.clone() }, &zone)
+        );
+        assert!(
+            !SearchQuery::parse("after:2026-10-10").matches(&Searchable { date: "soon".into(), ..mail.clone() }, &zone)
+        );
+        assert!(SearchQuery::parse("leni").matches(&Searchable { body: "LENI".into(), ..mail }, &zone));
+    }
+
+    #[test]
+    fn adds_a_term_at_the_end() {
+        assert_eq!(with_search_term("", "is:unread"), "is:unread");
+        assert_eq!(with_search_term("leni  ", "is:unread"), "leni is:unread");
+    }
+
+    #[test]
+    fn lists_the_operators_for_the_help() {
+        let keys: Vec<&str> = SEARCH_OPERATORS.iter().map(|operator| operator.key).collect();
+        assert_eq!(keys, ["from", "to", "subject", "phrase", "hasAttachment", "unread", "flagged", "after", "before"]);
+        assert!(SEARCH_OPERATORS.iter().all(|operator| SearchQuery::parse(operator.example).words.len() <= 1));
     }
 }

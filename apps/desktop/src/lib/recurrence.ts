@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/calendar/recurrence.rs
 /**
  * Expanding the recurrences the event editor can describe (see Recurrence in backend/types),
  * following RFC 5545: weeks start on Monday, and a monthly or yearly date that doesn't exist in

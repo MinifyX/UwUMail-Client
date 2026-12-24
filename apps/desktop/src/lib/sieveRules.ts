@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/sieve_rules.rs
 /**
  * Mail rules as a Sieve script (RFC 5228), shared with the UwUMail app.
  *

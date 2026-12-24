@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/mail_dates/dom.rs
 /**
  * A mail's text as a reader sees it, read from its (already sanitized) HTML, and the dates found
  * in it marked in place.

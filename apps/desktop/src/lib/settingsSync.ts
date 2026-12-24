@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/settings_sync/mod.rs
 /**
  * Settings that follow the account: how this app's settings map onto the server's settings
  * extension (`urn:uwumail:jmap:settings`), which values the server takes, and how its copy and

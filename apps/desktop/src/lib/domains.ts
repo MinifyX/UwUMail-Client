@@ -1,3 +1,4 @@
+// portiert nach crates/uwumail-core/src/links/domains.rs
 // Host names in links: the part that says who owns a site, internationalized names read back
 // from their xn-- form, and names that only look like another one.
 
