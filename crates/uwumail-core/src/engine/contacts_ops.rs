@@ -10,7 +10,6 @@ use super::calendar_ops::password_hosts;
 use super::*;
 use crate::calendar::{dav, jscal};
 use crate::contacts::{self, BookEntry, RemoteCard, Source, SourceState, carddav, jmap_contacts, vcard};
-use crate::jmap_prm;
 
 /// How long an account's address books and cards are used before they're asked for again.
 const LIST_FRESH: Duration = Duration::from_secs(5 * 60);
@@ -24,28 +23,6 @@ const SUGGESTIONS: usize = 8;
 const MAX_CARD_BYTES: usize = 1024 * 1024;
 /// Properties a change may not touch.
 const IMMUTABLE: &[&str] = &["id", "uid", "@type"];
-
-/// The private people properties of a card change or a new card (`urn:uwumail:jmap:prm`): what
-/// the server sets itself never goes along, the rest only where the server keeps it (`prm`), and
-/// "introduced by" turns from an app id into the server's.
-fn prm_props(card: &mut Map<String, Value>, prm: bool, account_id: &str) -> Result<()> {
-    card.retain(|key, _| {
-        let top = key.split('/').next().unwrap_or_default();
-        !jmap_prm::SERVER_CARD_PROPS.contains(&top) && (prm || !jmap_prm::is_card_prop(key))
-    });
-    let introduced = match card.get_mut("uwuHowMet/introducedBy") {
-        Some(by) => Some(by),
-        None => card.get_mut("uwuHowMet").and_then(|how| how.get_mut("introducedBy")),
-    };
-    if let Some(by) = introduced.filter(|by| !by.is_null()) {
-        let (account, remote) = contacts::split_id(by.as_str().unwrap_or_default())?;
-        if account != account_id {
-            return Err(Error::invalid("\"Introduced by\" has to be a contact of the same mailbox."));
-        }
-        *by = json!(remote);
-    }
-    Ok(())
-}
 
 fn now_utc_text() -> String {
     Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string()
@@ -422,15 +399,6 @@ impl Engine {
                 Some(Err(error)) => (None, Some(error.message)),
                 None => (None, None),
             };
-            // A JMAP source means its client is there already: nothing connects for this.
-            let (prm, prm_calendars, prm_channels) = match source {
-                Some(ContactsSource::Jmap) => {
-                    self.inner.jmap.lock().await.get(&account.id).map_or((false, false, false), |client| {
-                        (client.session.prm, client.session.prm_calendars, client.session.prm_channels)
-                    })
-                }
-                _ => (false, false, false),
-            };
             found.push(ContactsAccount {
                 account_id: account.id.clone(),
                 source,
@@ -438,9 +406,6 @@ impl Engine {
                 problem,
                 checked,
                 needs_sign_in,
-                prm,
-                prm_calendars,
-                prm_channels,
             });
         }
         Ok(found)
@@ -644,11 +609,6 @@ impl Engine {
         }
         let account_id = book.info.account_id.clone();
         let mut card = card_object(card)?;
-        let jmap = match source {
-            Source::Jmap => Some(self.inner.jmap_client(&account_id).await?),
-            _ => None,
-        };
-        prm_props(&mut card, jmap.as_ref().is_some_and(|client| client.session.prm), &account_id)?;
         let remote = match source {
             Source::Graph { .. } | Source::Google => {
                 // Their photo is written apart from the contact (photo_ops).
@@ -661,7 +621,7 @@ impl Engine {
                 remote
             }
             Source::Jmap => {
-                let client = jmap.ok_or_else(|| Error::internal("The mailbox's server went away."))?;
+                let client = self.inner.jmap_client(&account_id).await?;
                 jmap_contacts::create_card(&client, &book.remote, card).await?
             }
             Source::Dav { client, home } => {
@@ -720,11 +680,6 @@ impl Engine {
             return Err(Error::invalid("Move a contact by giving its new address book."));
         }
         let source = self.inner.contacts_source(account_id).await?;
-        let jmap = match source {
-            Source::Jmap => Some(self.inner.jmap_client(account_id).await?),
-            _ => None,
-        };
-        prm_props(&mut patch, jmap.as_ref().is_some_and(|client| client.session.prm), account_id)?;
         match source {
             source @ (Source::Graph { .. } | Source::Google) => {
                 // Their photo is written apart from the contact (photo_ops).
@@ -741,7 +696,7 @@ impl Engine {
                 if let Some(target) = &target {
                     patch.insert("addressBookIds".into(), json!({ target.remote.clone(): true }));
                 }
-                let client = jmap.ok_or_else(|| Error::internal("The mailbox's server went away."))?;
+                let client = self.inner.jmap_client(account_id).await?;
                 jmap_contacts::update_card(&client, remote, patch).await?;
             }
             Source::Dav { client, home } => {

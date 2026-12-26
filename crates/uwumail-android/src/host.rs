@@ -168,41 +168,6 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
                         }
                     }
                 }
-                // A Space task's reminder: Kotlin shows it unless UwUMail is on screen (where the
-                // page shows it); a tap opens the task.
-                Ok(EngineEvent::SpaceChanged { reminders, review, year_review }) => {
-                    let prefs = notify_prefs();
-                    for reminder in &reminders {
-                        let (title, body) = notify::reminder_notification(&prefs, reminder);
-                        let args = json!({
-                            "accountId": reminder.account_id,
-                            "taskId": reminder.task_id,
-                            "title": title,
-                            "body": body,
-                        });
-                        if let Err(error) = bridge::call("notifySpaceReminder", &args) {
-                            tracing::warn!("Couldn't show the reminder: {error}");
-                        }
-                    }
-                    // The evening review, on the reminders' channel; a tap opens it (no `taskId`).
-                    if let Some(review) = &review
-                        && let Some((title, body)) = notify::review_notification(&prefs, review)
-                    {
-                        let args = json!({ "accountId": review.account_id, "title": title, "body": body });
-                        if let Err(error) = bridge::call("notifySpaceReminder", &args) {
-                            tracing::warn!("Couldn't show the evening review: {error}");
-                        }
-                    }
-                    // December's year review offer, the same way; a tap opens it with the year chosen.
-                    if let Some(review) = &year_review
-                        && let Some((title, body)) = notify::year_review_notification(&prefs, review)
-                    {
-                        let args = json!({ "accountId": review.account_id, "year": review.year, "title": title, "body": body });
-                        if let Err(error) = bridge::call("notifySpaceReminder", &args) {
-                            tracing::warn!("Couldn't show the year review offer: {error}");
-                        }
-                    }
-                }
                 // An AI assistant waits for a yes: Kotlin shows it with "Look" and "Reject" unless
                 // UwUMail is on screen (where the banner shows it).
                 Ok(EngineEvent::ApprovalsChanged { notices, .. }) => {

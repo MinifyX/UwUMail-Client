@@ -46,18 +46,6 @@ pub const SHIPMENTS: &str = "urn:uwumail:jmap:shipments";
 /// A UwUMail server that reads feeds for the login's own account (`NewsSource/*`, `NewsItem/*`,
 /// UwUMail-Server docs/news.md).
 pub const NEWS: &str = "urn:uwumail:jmap:news";
-/// A UwUMail server that keeps notes, journal entries and tasks of the login's own account
-/// (`SpaceNote/*`, `Journal/*`, `SpaceTask/*`, `Space/capture`; UwUMail-Server docs/jmap-space.md).
-pub const SPACE: &str = "urn:uwumail:jmap:space";
-/// A UwUMail server that reads payments, invoices and refunds from the mail of the login's own
-/// account (`Receipt/*`, UwUMail-Server docs/jmap-receipts.md).
-pub const RECEIPTS: &str = "urn:uwumail:jmap:receipts";
-/// A UwUMail server that keeps notes, relationships and plans per contact for the login's own
-/// account (`ContactEntry/*`, private `uwu*` card properties; UwUMail-Server docs/plans/prm.md).
-pub const PRM: &str = "urn:uwumail:jmap:prm";
-/// Channels, handles, chats, signals and suggestions on top of `PRM` (UwUMail-Server
-/// docs/plans/prm-channels.md); the contacts page speaks them itself (`prm_call`).
-pub const PRM_CHANNELS: &str = "urn:uwumail:jmap:prmchannels";
 /// Our own: birthday events of other calendars moved into the contacts (`Birthdays/scan`,
 /// `Birthdays/import`), from UwUMail-Server 0.18 on. Its birthdays calendar comes with it.
 pub const BIRTHDAYS: &str = "urn:uwumail:jmap:birthdays";
@@ -81,7 +69,8 @@ pub const PRINCIPALS: &str = "urn:ietf:params:jmap:principals";
 /// AI assistants over MCP on a UwUMail server: the approvals they wait for (`McpApproval/*`), the
 /// `uwuAiDraft` property of drafts they wrote (UwUMail-Server docs/jmap-mcp.md).
 pub const MCP: &str = "urn:uwumail:jmap:mcp";
-/// Filing mail and attachments in UwUDocs (`UwUDocs/*`, UwUMail-Server docs/jmap-uwudocs.md).
+/// Filing mail and attachments in UwUDocs, Paperless-ngx or Papra (`UwUDocs/*`, UwUMail-Server
+/// docs/jmap-uwudocs.md).
 pub const UWUDOCS: &str = "urn:uwumail:jmap:uwudocs";
 /// Keywords with a `$` that the app keeps among a mail's own keywords: the "Not for AI" label
 /// (`$notforai`) and the mark of a draft an AI assistant wrote (`$aidraft`), both lower case.
@@ -260,21 +249,9 @@ pub struct Session {
     /// The server reads a mail as a parcel mail when the person says so (`recognize` of
     /// `SHIPMENTS`, see `jmap_shipments_manual`).
     pub shipment_recognize: bool,
-    /// The server keeps the receipts of the own account (`RECEIPTS` in its
-    /// `accountCapabilities`); they come and go with the parcel switch.
-    pub receipts: Option<crate::jmap_receipts::ReceiptsSession>,
     /// The server reads feeds for the own account (`NEWS` in its `accountCapabilities`, only
     /// while the admin has News on).
     pub news: bool,
-    /// The server keeps Space for the own account (`SPACE` in its `accountCapabilities`, only
-    /// while CalDAV is allowed for the login).
-    pub space: bool,
-    /// The server keeps the people data of the own account (`PRM` in its `accountCapabilities`).
-    pub prm: bool,
-    /// The server also writes activities and reminders into calendars (`calendars` of `PRM`).
-    pub prm_calendars: bool,
-    /// …and keeps channels, chats and suggestions (`PRM_CHANNELS` in its `accountCapabilities`).
-    pub prm_channels: bool,
     /// The account whose signatures per domain this login manages (`urn:uwumail:jmap:signatures`).
     pub signatures_account_id: Option<String>,
     /// The out-of-office reply of `account_id` can be read and set (`VacationResponse`, RFC 8621 §8).
@@ -297,8 +274,9 @@ pub struct Session {
     pub profile: Option<Value>,
     /// The server lets the login search its own mail in the backups (only in its own account).
     pub backups: bool,
-    /// The server files the own account's mail in UwUDocs (`UWUDOCS` in its `accountCapabilities`).
-    pub uwudocs: bool,
+    /// The document services the server files the own account's mail in (`UWUDOCS` in its
+    /// `accountCapabilities`); empty when it doesn't.
+    pub uwudocs: Vec<String>,
     /// The server lists its people for sharing; `own_principal_id` is the login's own.
     pub principals: bool,
     pub own_principal_id: Option<String>,
@@ -470,13 +448,18 @@ impl Session {
                 .and_then(|account| account.get("accountCapabilities"))
                 .and_then(Value::as_object)
                 .is_some_and(|own| own.contains_key(BACKUPS));
-        let uwudocs = capabilities.contains_key(UWUDOCS)
-            && document
-                .get("accounts")
-                .and_then(|accounts| accounts.get(&account_id))
-                .and_then(|account| account.get("accountCapabilities"))
-                .and_then(Value::as_object)
-                .is_some_and(|own| own.contains_key(UWUDOCS));
+        let uwudocs = capabilities
+            .get(UWUDOCS)
+            .filter(|_| {
+                document
+                    .get("accounts")
+                    .and_then(|accounts| accounts.get(&account_id))
+                    .and_then(|account| account.get("accountCapabilities"))
+                    .and_then(Value::as_object)
+                    .is_some_and(|own| own.contains_key(UWUDOCS))
+            })
+            .map(|_| crate::jmap_uwudocs::kinds(&own_capability(UWUDOCS).unwrap_or_default()))
+            .unwrap_or_default();
         let shipments_offered = capabilities.contains_key(SHIPMENTS);
         let shipments = shipments_offered
             && document
@@ -492,23 +475,6 @@ impl Session {
                 .and_then(|account| account.get("accountCapabilities"))
                 .and_then(Value::as_object)
                 .is_some_and(|own| own.contains_key(NEWS));
-        let space = capabilities.contains_key(SPACE)
-            && document
-                .get("accounts")
-                .and_then(|accounts| accounts.get(&account_id))
-                .and_then(|account| account.get("accountCapabilities"))
-                .and_then(Value::as_object)
-                .is_some_and(|own| own.contains_key(SPACE));
-        let prm = capabilities.contains_key(PRM)
-            && document
-                .get("accounts")
-                .and_then(|accounts| accounts.get(&account_id))
-                .and_then(|account| account.get("accountCapabilities"))
-                .and_then(Value::as_object)
-                .is_some_and(|own| own.contains_key(PRM));
-        let prm_channels = prm && own_capability(PRM_CHANNELS).is_some();
-        let prm_calendars =
-            prm && own_capability(PRM).and_then(|c| c.get("calendars").and_then(Value::as_bool)) == Some(true);
         let lookup_carriers = own_capability(SHIPMENTS)
             .filter(|_| shipments)
             .and_then(|capability| capability.get("lookupCarriers").and_then(Value::as_array).cloned())
@@ -519,14 +485,6 @@ impl Session {
             .collect();
         let shipment_recognize = shipments
             && own_capability(SHIPMENTS).and_then(|c| c.get("fromEmail").and_then(Value::as_bool)) == Some(true);
-        let receipts = (capabilities.contains_key(RECEIPTS)
-            && document
-                .get("accounts")
-                .and_then(|accounts| accounts.get(&account_id))
-                .and_then(|account| account.get("accountCapabilities"))
-                .and_then(Value::as_object)
-                .is_some_and(|own| own.contains_key(RECEIPTS)))
-        .then(|| crate::jmap_receipts::ReceiptsSession::parse(&own_capability(RECEIPTS).unwrap_or_default()));
         let principals = own_capability(PRINCIPALS);
         let own_principal_id = principals
             .as_ref()
@@ -584,12 +542,7 @@ impl Session {
             shipments_offered,
             lookup_carriers,
             shipment_recognize,
-            receipts,
             news,
-            space,
-            prm,
-            prm_calendars,
-            prm_channels,
             signatures_account_id,
             vacation,
             state: text("state").map(String::from),
@@ -646,17 +599,12 @@ impl Session {
             shipments_offered: false,
             lookup_carriers: Vec::new(),
             shipment_recognize: false,
-            receipts: None,
             news: false,
-            space: false,
-            prm: false,
-            prm_calendars: false,
-            prm_channels: false,
             assist: None,
             masked: None,
             profile: None,
             backups: false,
-            uwudocs: false,
+            uwudocs: Vec::new(),
             principals: false,
             own_principal_id: None,
             // Approvals and AI drafts are the login's own.
@@ -977,18 +925,6 @@ impl Client {
         if self.session.news {
             using.push(NEWS);
         }
-        if self.session.space {
-            using.push(SPACE);
-        }
-        if self.session.receipts.is_some() {
-            using.push(RECEIPTS);
-        }
-        if self.session.prm {
-            using.push(PRM);
-        }
-        if self.session.prm_channels {
-            using.push(PRM_CHANNELS);
-        }
         if self.session.birthdays_account_id.is_some() {
             using.push(BIRTHDAYS);
         }
@@ -1010,7 +946,7 @@ impl Client {
         if self.session.backups {
             using.push(BACKUPS);
         }
-        if self.session.uwudocs {
+        if !self.session.uwudocs.is_empty() {
             using.push(UWUDOCS);
         }
         if self.session.principals {
@@ -1502,13 +1438,6 @@ pub struct StateChange {
     /// The new state per type, e.g. `Email` → `s12`. `None` when the event couldn't be read, so
     /// anything may have changed.
     pub types: Option<HashMap<String, String>>,
-    /// Space reminders that rang (the EventSource's `spaceReminder` events), with the app's
-    /// account id once the engine took them. They change no data.
-    pub reminders: Vec<crate::jmap_space::SpaceReminder>,
-    /// The evening review (the EventSource's `spaceReview` event), like `reminders`.
-    pub review: Option<crate::jmap_space::SpaceReview>,
-    /// December's offer of a year review (the EventSource's `spaceYearReview` event), like `review`.
-    pub year_review: Option<crate::jmap_space::SpaceYearReview>,
 }
 
 impl StateChange {
@@ -1537,27 +1466,6 @@ impl Push {
                 if is_state_change(&event) {
                     return Ok(state_change(&event, &self.account_id));
                 }
-                if let Some(reminder) = space_reminder(&event, &self.account_id) {
-                    return Ok(StateChange {
-                        types: Some(HashMap::new()),
-                        reminders: vec![reminder],
-                        ..StateChange::default()
-                    });
-                }
-                if let Some(review) = space_review(&event, &self.account_id) {
-                    return Ok(StateChange {
-                        types: Some(HashMap::new()),
-                        review: Some(review),
-                        ..StateChange::default()
-                    });
-                }
-                if let Some(year_review) = space_year_review(&event, &self.account_id) {
-                    return Ok(StateChange {
-                        types: Some(HashMap::new()),
-                        year_review: Some(year_review),
-                        ..StateChange::default()
-                    });
-                }
             }
             let chunk = timeout(PUSH_SILENCE, self.response.chunk())
                 .await
@@ -1584,35 +1492,7 @@ pub fn state_change(event: &str, account_id: &str) -> StateChange {
             types.iter().filter_map(|(kind, state)| Some((kind.clone(), state.as_str()?.to_string()))).collect()
         })
         .unwrap_or_default();
-    StateChange { types: Some(types), ..StateChange::default() }
-}
-
-/// A `spaceReminder` event block of the account (UwUMail-Server docs/jmap-space.md), or `None`.
-pub fn space_reminder(event: &str, account_id: &str) -> Option<crate::jmap_space::SpaceReminder> {
-    crate::jmap_space::parse_reminder(&named_event(event, "spaceReminder")?)
-        .filter(|reminder| reminder.account_id == account_id)
-}
-
-/// A `spaceReview` event block of the account, or `None`.
-pub fn space_review(event: &str, account_id: &str) -> Option<crate::jmap_space::SpaceReview> {
-    crate::jmap_space::parse_review(&named_event(event, "spaceReview")?)
-        .filter(|review| review.account_id == account_id)
-}
-
-/// A `spaceYearReview` event block of the account, or `None`.
-pub fn space_year_review(event: &str, account_id: &str) -> Option<crate::jmap_space::SpaceYearReview> {
-    crate::jmap_space::parse_year_review(&named_event(event, "spaceYearReview")?)
-        .filter(|review| review.account_id == account_id)
-}
-
-/// The JSON data of an event block named `name`.
-fn named_event(event: &str, name: &str) -> Option<Map<String, Value>> {
-    if !event.lines().any(|line| line.strip_prefix("event:").is_some_and(|named| named.trim() == name)) {
-        return None;
-    }
-    let data: String =
-        event.lines().filter_map(|line| line.strip_prefix("data:")).map(str::trim_start).collect::<Vec<_>>().join("\n");
-    serde_json::from_str(&data).ok()
+    StateChange { types: Some(types) }
 }
 
 /// Whether one server-sent event block is a JMAP `StateChange`.
@@ -2113,19 +1993,6 @@ mod tests {
         assert!(!other.may_have_changed("Email") && other.only(&["UserSettings"]));
 
         // An event that can't be read may mean anything.
-        let reminder = "event: spaceReminder\ndata: {\"@type\":\"SpaceReminder\",\"accountId\":\"a1\",\"spaceTaskId\":\"st4\",\"title\":\"Tee\"}\n\n";
-        assert_eq!(space_reminder(reminder, "a1").map(|r| r.task_id), Some("st4".into()));
-        assert_eq!(space_reminder(reminder, "a3"), None, "another account's");
-        let review = "event: spaceReview\ndata: {\"@type\":\"SpaceReview\",\"accountId\":\"a1\",\"date\":\"2026-12-21\",\"done\":[\"Tee\"],\"doneCount\":1,\"left\":0}\n\n";
-        assert_eq!(space_review(review, "a1").map(|r| r.done), Some(vec!["Tee".to_string()]));
-        assert_eq!(space_review(review, "a3"), None, "another account's");
-        assert_eq!(space_review(reminder, "a1"), None);
-        let year =
-            "event: spaceYearReview\ndata: {\"@type\":\"SpaceYearReview\",\"accountId\":\"a1\",\"year\":2026}\n\n";
-        assert_eq!(space_year_review(year, "a1").map(|r| r.year), Some(2026));
-        assert_eq!(space_year_review(year, "a3"), None, "another account's");
-        assert_eq!(space_year_review(review, "a1"), None);
-        assert_eq!(space_reminder("event: state\ndata: {}\n\n", "a1"), None);
         let unreadable = state_change("data: {\"@type\":\"StateChange\"\n\n", "a1");
         assert!(unreadable.may_have_changed("Email") && !unreadable.only(&["UserSettings"]));
     }
@@ -2209,28 +2076,6 @@ mod tests {
     }
 
     #[test]
-    fn prm_follows_the_session_and_the_own_account() {
-        let base = Url::parse("https://mail.uwumail.test/jmap/session").unwrap();
-        let mut document = json!({
-            "capabilities": { CORE: {}, MAIL: {}, CONTACTS: {}, PRM: {} },
-            "accounts": { "a1": { "accountCapabilities": { MAIL: {}, CONTACTS: {}, PRM: { "calendars": true } } } },
-            "primaryAccounts": { MAIL: "a1", PRM: "a1" },
-            "apiUrl": "/jmap/api", "downloadUrl": "/jmap/download", "uploadUrl": "/jmap/upload",
-        });
-        let session = Session::parse(&document, &base).unwrap();
-        assert!(session.prm && session.prm_calendars && !session.prm_channels);
-        document["capabilities"][PRM_CHANNELS] = json!({});
-        document["accounts"]["a1"]["accountCapabilities"][PRM_CHANNELS] = json!({ "enabled": true });
-        assert!(Session::parse(&document, &base).unwrap().prm_channels);
-        document["accounts"]["a1"]["accountCapabilities"][PRM] = json!({ "calendars": false });
-        let session = Session::parse(&document, &base).unwrap();
-        assert!(session.prm && !session.prm_calendars);
-        document["accounts"]["a1"]["accountCapabilities"].as_object_mut().unwrap().remove(PRM);
-        let session = Session::parse(&document, &base).unwrap();
-        assert!(!session.prm && !session.prm_calendars);
-    }
-
-    #[test]
     fn mcp_follows_the_session_and_the_own_account() {
         let base = Url::parse("https://mail.uwumail.test/jmap/session").unwrap();
         let mut document = json!({
@@ -2287,25 +2132,6 @@ mod tests {
         document["capabilities"][NEWS] = json!({});
         document["accounts"]["a1"]["accountCapabilities"].as_object_mut().unwrap().remove(NEWS);
         assert!(!Session::parse(&document, &base).unwrap().news);
-    }
-
-    #[test]
-    fn space_only_in_the_own_account_of_a_session_that_names_it() {
-        let base = Url::parse("https://mail.uwumail.test/jmap/session").unwrap();
-        let mut document = json!({
-            "capabilities": { CORE: {}, MAIL: {}, SPACE: {} },
-            "accounts": {
-                "a1": { "accountCapabilities": { MAIL: {}, SPACE: { "maxTextChars": 100000 } } },
-                "a2": { "isPersonal": false, "accountCapabilities": { MAIL: {} } },
-            },
-            "primaryAccounts": { MAIL: "a1", SPACE: "a1" },
-            "apiUrl": "/jmap/api", "downloadUrl": "/jmap/download", "uploadUrl": "/jmap/upload",
-        });
-        let session = Session::parse(&document, &base).unwrap();
-        assert!(session.space);
-        assert!(session.shared_view("a2").is_none_or(|shared| !shared.space), "shared accounts never have it");
-        document["accounts"]["a1"]["accountCapabilities"].as_object_mut().unwrap().remove(SPACE);
-        assert!(!Session::parse(&document, &base).unwrap().space, "CalDAV is off for the login");
     }
 
     #[test]

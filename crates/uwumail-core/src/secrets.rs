@@ -29,14 +29,6 @@ pub enum Secret {
     ApiKey {
         api_key: String,
     },
-    /// A UwUDocs session (entry `uwudocs:<account id>`), only good for the address and transport
-    /// key it was made with.
-    #[serde(rename = "uwudocs")]
-    UwuDocs {
-        token: String,
-        url: String,
-        server_key: String,
-    },
 }
 
 impl Secret {
@@ -61,7 +53,6 @@ impl std::fmt::Debug for Secret {
             Self::Password { .. } => f.write_str("Secret::Password(***)"),
             Self::OAuth { .. } => f.write_str("Secret::OAuth(***)"),
             Self::ApiKey { .. } => f.write_str("Secret::ApiKey(***)"),
-            Self::UwuDocs { .. } => f.write_str("Secret::UwuDocs(***)"),
         }
     }
 }

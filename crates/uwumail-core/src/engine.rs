@@ -31,22 +31,17 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 /// The JMAP type of the shared settings.
 const USER_SETTINGS: &str = "UserSettings";
 /// JMAP types whose changes are nothing for the mail.
-const NOT_MAIL: [&str; 15] = [
+const NOT_MAIL: [&str; 10] = [
     USER_SETTINGS,
     "Calendar",
     "CalendarEvent",
     "ParticipantIdentity",
     "AddressBook",
     "ContactCard",
-    "ContactEntry",
     "SieveScript",
     "NewsSource",
     "NewsCollection",
     "NewsItem",
-    "Receipt",
-    "SpaceNote",
-    "Journal",
-    "SpaceTask",
 ];
 /// JMAP servers without push are asked for changes this often.
 const JMAP_POLL_EVERY: Duration = Duration::from_secs(60);
@@ -207,8 +202,6 @@ struct Inner {
     assist: assist_ops::AssistState,
     /// Graph and Google tokens and addresses for calendars and contacts of cloud sign-ins.
     cloud: cloud_ops::CloudState,
-    /// UwUDocs logins per mailbox (`uwudocs_ops`); the tokens themselves live in the keychain.
-    uwudocs: Mutex<HashMap<String, uwudocs_core::Client>>,
     /// One search for shared mailboxes at a time (see `shared_ops`).
     shared_lock: AsyncMutex<()>,
     /// Where shared mailboxes are asked for; a local fake in tests.
@@ -276,27 +269,20 @@ mod mcp_ops;
 mod ocr_ops;
 mod photo_ops;
 mod price_ops;
-mod prm_ops;
 mod push_ops;
 mod refresh_ops;
 mod report_ops;
-pub use prm_ops::{ContactMailItem, ContactMails};
-pub use receipt_ops::{ReceiptAccount, ReceiptList};
 pub use refresh_ops::RefreshOutcome;
 mod jmap_shared_ops;
 mod news_ops;
-mod receipt_ops;
 mod send_later_ops;
 mod shared_ops;
 mod shipment_ops;
 mod snooze_ops;
-mod space_ops;
 mod spam_ops;
-mod uwudocs_ops;
 mod vacation_ops;
 mod verification_ops;
 pub use snooze_ops::{SNOOZED_FOLDER, SnoozedMessage, UnsnoozeOutcome};
-pub use uwudocs_ops::UwuDocsLibrary;
 pub use vacation_ops::{AccountVacation, VacationSupport};
 
 impl Engine {
@@ -349,7 +335,6 @@ impl Engine {
                 verification_codes: Mutex::new(verification_ops::CodeCache::default()),
                 assist: assist_ops::AssistState::new(),
                 cloud: cloud_ops::CloudState::default(),
-                uwudocs: Mutex::default(),
                 shared_lock: AsyncMutex::new(()),
                 autodiscover_url: Mutex::new(crate::shared::AUTODISCOVER_URL.to_string()),
                 ews_url: Mutex::new(crate::vacation::EWS_URL.to_string()),
@@ -766,7 +751,8 @@ impl Engine {
         self.remove_cached_attachments(account_id)?;
         self.inner.store.delete_account(account_id)?;
         self.inner.secrets.delete(account_id)?;
-        self.forget_uwudocs_quietly(account_id);
+        // A UwUDocs session that versions up to 0.13.0-beta.22 kept.
+        let _ = self.inner.secrets.delete(&format!("uwudocs:{account_id}"));
         self.inner.emit(EngineEvent::MailChanged { account_id: account_id.to_string() });
         self.inner.emit(EngineEvent::PushChanged { reregister: true });
         self.inner.emit(EngineEvent::AccountsChanged {});
@@ -2112,7 +2098,7 @@ impl Inner {
                 }
                 Ok(Credential::Token(fresh.access_token))
             }
-            Secret::ApiKey { .. } | Secret::UwuDocs { .. } => Err(Error::auth("No saved password for this mailbox.")),
+            Secret::ApiKey { .. } => Err(Error::auth("No saved password for this mailbox.")),
         }
     }
 
@@ -2480,10 +2466,7 @@ impl Inner {
             }
             self.emit(EngineEvent::CalendarChanged {});
         }
-        if change.state_of("AddressBook").is_some()
-            || change.state_of("ContactCard").is_some()
-            || change.state_of("ContactEntry").is_some()
-        {
+        if change.state_of("AddressBook").is_some() || change.state_of("ContactCard").is_some() {
             self.forget_contacts(account_id);
             self.emit(EngineEvent::ContactsChanged {});
         }
@@ -2492,37 +2475,8 @@ impl Inner {
             self.shipments_checked.lock().unwrap().remove(account_id);
             self.emit(EngineEvent::ShipmentsChanged { notices: Vec::new() });
         }
-        if client.session.receipts.is_some() && change.state_of("Receipt").is_some() {
-            self.emit(EngineEvent::ReceiptsChanged {});
-        }
         if client.session.news && crate::jmap_news::TYPES.iter().any(|kind| change.state_of(kind).is_some()) {
             self.emit(EngineEvent::NewsChanged { notices: Vec::new() });
-        }
-        if client.session.space {
-            // Reminders rang on the server: the account's own (the EventSource only reads those).
-            let reminders: Vec<_> = change
-                .reminders
-                .iter()
-                .map(|reminder| crate::jmap_space::SpaceReminder {
-                    account_id: account_id.to_string(),
-                    ..reminder.clone()
-                })
-                .collect();
-            let review = change
-                .review
-                .clone()
-                .map(|review| crate::jmap_space::SpaceReview { account_id: account_id.to_string(), ..review });
-            let year_review = change
-                .year_review
-                .clone()
-                .map(|review| crate::jmap_space::SpaceYearReview { account_id: account_id.to_string(), ..review });
-            if !reminders.is_empty()
-                || review.is_some()
-                || year_review.is_some()
-                || crate::jmap_space::TYPES.iter().any(|kind| change.state_of(kind).is_some())
-            {
-                self.emit(EngineEvent::SpaceChanged { reminders, review, year_review });
-            }
         }
         if client.session.mcp.is_some() && change.state_of("McpApproval").is_some() {
             // The next sync (this one, as "McpApproval" isn't in NOT_MAIL) looks at them again.

@@ -15,8 +15,7 @@ use crate::jmap::{self, Client};
 use crate::notify::notification_text;
 
 /// What an assistant may ask for.
-pub const KINDS: &[&str] =
-    &["send", "delete", "emptyTrash", "vacation", "vacationOff", "invite", "respond", "cancel", "prmDelete"];
+pub const KINDS: &[&str] = &["send", "delete", "emptyTrash", "vacation", "vacationOff", "invite", "respond", "cancel"];
 /// What became of it.
 pub const STATUSES: &[&str] = &["pending", "approved", "declined", "expired", "changed", "failed"];
 
@@ -63,17 +62,6 @@ pub struct ListedEmail {
     pub from: Option<Person>,
     pub subject: String,
     pub received_at: Option<String>,
-}
-
-/// A note, relationship or plan of a contact that would be deleted.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PrmEntry {
-    pub id: String,
-    pub kind: String,
-    pub contact_name: String,
-    pub title: String,
-    pub text: String,
 }
 
 /// One property of an event that a change sets (`details.changes` of an `invite`): its old and new
@@ -130,8 +118,6 @@ pub struct Details {
     /// `changes` was there but couldn't be read in full (not a list, an unreadable entry, more
     /// than the app keeps, or a value cut): only *Reject* is offered.
     pub changes_cut: bool,
-    // prmDelete
-    pub entries: Vec<PrmEntry>,
 }
 
 /// An action an assistant asked for, as the app shows it.
@@ -410,21 +396,6 @@ pub fn read_details(kind: &str, raw: &Value) -> Details {
                 ..Details::default()
             }
         }
-        "prmDelete" => Details {
-            entries: first_of_each(
-                lists.read(field("entries"), |item| {
-                    Some(PrmEntry {
-                        id: id(item.get("id"))?,
-                        kind: line(item.get("kind"), 64).unwrap_or_default(),
-                        contact_name: line(item.get("contactName"), MAX_LINE).unwrap_or_default(),
-                        title: line(item.get("title"), MAX_LINE).unwrap_or_default(),
-                        text: block(item.get("text"), MAX_TEXT).map(|(text, _)| text).unwrap_or_default(),
-                    })
-                }),
-                |entry| &entry.id,
-            ),
-            ..Details::default()
-        },
         _ => Details::default(),
     };
     Details { lists_cut: lists.cut, ..details }
@@ -614,12 +585,6 @@ mod tests {
         );
         assert_eq!(invite.participation, None, "only the states the spec names");
         assert_eq!(invite.attendees[0].known, Some(false));
-
-        let prm = read_details(
-            "prmDelete",
-            &json!({ "entries": [{ "id": "n1", "kind": "note", "contactName": "Kim", "title": "Birthday", "text": "Likes tea" }] }),
-        );
-        assert_eq!(prm.entries[0].text, "Likes tea");
         assert_eq!(read_details("send", &json!("nonsense")), Details::default());
     }
 
@@ -712,7 +677,6 @@ mod tests {
         assert!(read_details("send", &json!({ "bcc": "all@example.net" })).lists_cut, "not a list");
         assert!(read_details("respond", &json!({ "attendees": [{ "email": "" }] })).lists_cut);
         assert!(read_details("delete", &json!({ "emails": [{ "subject": "no id" }] })).lists_cut);
-        assert!(read_details("prmDelete", &json!({ "entries": [{ "id": "n 1" }] })).lists_cut);
         assert!(!read_details("send", &json!({ "to": [], "cc": null })).lists_cut);
         assert_eq!(serde_json::to_value(read_details("send", &json!({}))).unwrap()["listsCut"], false);
     }

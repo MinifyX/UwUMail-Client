@@ -108,14 +108,6 @@ pub struct NotifyPrefs {
     /// Its buttons where the system has them: "Look" and "Reject".
     pub approval_look: String,
     pub approval_reject: String,
-    /// The title of a Space task's reminder: "Reminder".
-    pub reminder_title: String,
-    /// The evening review of Space: its title, and its text with `{done}` and `{left}`.
-    pub review_title: String,
-    pub review_body: String,
-    /// December's offer of a year review: its title, and its text with `{year}`.
-    pub year_review_title: String,
-    pub year_review_body: String,
 }
 
 /// The longest list of muted accounts the prefs keep.
@@ -216,11 +208,6 @@ impl Default for NotifyPrefs {
             approval_hidden: "Open UwUMail to see what it wants to do.".into(),
             approval_look: "Look".into(),
             approval_reject: "Reject".into(),
-            reminder_title: "Reminder".into(),
-            review_title: "What did you get done today?".into(),
-            review_body: "{done} done, {left} left".into(),
-            year_review_title: "Your year in review?".into(),
-            year_review_body: "Space can sum up {year} for you.".into(),
         }
     }
 }
@@ -297,37 +284,6 @@ impl NotifyPrefs {
         self.news = on;
         self.news_title = line(title, &["{n}", "{title}"], fallback.news_title);
         self.news_count = line(count, &["{n}"], fallback.news_count);
-        self
-    }
-
-    /// The same prefs with the title of Space reminders (an empty one keeps the default).
-    pub fn with_reminders(mut self, title: &str) -> Self {
-        let plain = notification_text(title, MAX_LINE);
-        self.reminder_title = if plain.is_empty() { Self::default().reminder_title } else { plain };
-        self
-    }
-
-    /// The same prefs with the texts of the evening review (an empty title, or a text without
-    /// `{done}` and `{left}`, keeps the default).
-    pub fn with_review(mut self, title: &str, body: &str) -> Self {
-        let fallback = Self::default();
-        let title = notification_text(title, MAX_LINE);
-        self.review_title = if title.is_empty() { fallback.review_title } else { title };
-        self.review_body = Some(notification_text(body, MAX_LINE))
-            .filter(|text| text.contains("{done}") && text.contains("{left}"))
-            .unwrap_or(fallback.review_body);
-        self
-    }
-
-    /// The same prefs with the texts of December's year review offer (an empty title, or a text
-    /// without `{year}`, keeps the default).
-    pub fn with_year_review(mut self, title: &str, body: &str) -> Self {
-        let fallback = Self::default();
-        let title = notification_text(title, MAX_LINE);
-        self.year_review_title = if title.is_empty() { fallback.year_review_title } else { title };
-        self.year_review_body = Some(notification_text(body, MAX_LINE))
-            .filter(|text| text.contains("{year}"))
-            .unwrap_or(fallback.year_review_body);
         self
     }
 
@@ -484,41 +440,6 @@ pub fn news_notification(prefs: &NotifyPrefs, notice: &crate::jmap_news::NewsNot
         _ => prefs.news_count.replace("{n}", &count),
     };
     Some((title, String::new()))
-}
-
-/// The notification of a Space task's reminder, as title and text. It always rings: the person set
-/// the time themselves, so neither a muted mailbox nor quiet hours keep it silent. The task's
-/// title only shows with "Show sender and subject".
-pub fn reminder_notification(prefs: &NotifyPrefs, reminder: &crate::jmap_space::SpaceReminder) -> (String, String) {
-    let body = match &reminder.title {
-        Some(title) if prefs.show_content => notification_text(title, MAX_LINE),
-        _ => prefs.hidden.clone(),
-    };
-    (prefs.reminder_title.clone(), body)
-}
-
-/// The notification of the evening review, as title and text; `None` in quiet hours. A muted
-/// mailbox doesn't silence it: the person switched it on and set its time themselves.
-pub fn review_notification(prefs: &NotifyPrefs, review: &crate::jmap_space::SpaceReview) -> Option<(String, String)> {
-    if prefs.quiet_now() {
-        return None;
-    }
-    let body =
-        prefs.review_body.replace("{done}", &review.done_count.to_string()).replace("{left}", &review.left.to_string());
-    Some((prefs.review_title.clone(), body))
-}
-
-/// The notification of December's year review offer, as title and text; `None` in quiet hours. It
-/// comes once a year and the person can switch it off (`space.review.december`), so a muted mailbox
-/// doesn't silence it either.
-pub fn year_review_notification(
-    prefs: &NotifyPrefs,
-    review: &crate::jmap_space::SpaceYearReview,
-) -> Option<(String, String)> {
-    if prefs.quiet_now() {
-        return None;
-    }
-    Some((prefs.year_review_title.clone(), prefs.year_review_body.replace("{year}", &review.year.to_string())))
 }
 
 /// The notification of an AI assistant's approval request, as title and text; `None` in quiet
@@ -965,33 +886,6 @@ mod tests {
         assert_eq!(news_notification(&prefs.clone().with_news(false, "", ""), &news), None);
         let muted = prefs.clone().with_filter(vec!["a1".into()], None);
         assert_eq!(news_notification(&muted, &news), None);
-        let reminder = crate::jmap_space::SpaceReminder {
-            account_id: "a1".into(),
-            task_id: "st4".into(),
-            title: Some("Zahnarzt anrufen".into()),
-        };
-        let prefs = NotifyPrefs::default().with_reminders("Erinnerung");
-        assert_eq!(reminder_notification(&prefs, &reminder), ("Erinnerung".into(), "Zahnarzt anrufen".into()));
-        let hidden = NotifyPrefs::new(false, "", "Öffne UwUMail", "").with_reminders("");
-        assert_eq!(reminder_notification(&hidden, &reminder), ("Reminder".into(), "Öffne UwUMail".into()));
-        let review = crate::jmap_space::SpaceReview {
-            account_id: "a1".into(),
-            date: "2026-12-21".into(),
-            done: vec!["Steuer".into()],
-            done_count: 3,
-            left: 1,
-        };
-        let prefs = NotifyPrefs::default().with_review("Geschafft?", "{done} erledigt, {left} offen");
-        assert_eq!(review_notification(&prefs, &review), Some(("Geschafft?".into(), "3 erledigt, 1 offen".into())));
-        let broken = NotifyPrefs::default().with_review("", "kein Platzhalter");
-        assert_eq!(review_notification(&broken, &review).unwrap().1, "3 done, 1 left");
-        let year = crate::jmap_space::SpaceYearReview { account_id: "a1".into(), year: 2026 };
-        let prefs = NotifyPrefs::default().with_year_review("Dein Jahr im Rückblick?", "Dein {year} zusammenfassen");
-        let shown = Some(("Dein Jahr im Rückblick?".into(), "Dein 2026 zusammenfassen".into()));
-        assert_eq!(year_review_notification(&prefs, &year), shown);
-        let broken = NotifyPrefs::default().with_year_review("", "ohne Jahr");
-        assert_eq!(year_review_notification(&broken, &year).unwrap().1, "Space can sum up 2026 for you.");
-
         let notice = crate::shipments::ShipmentNotice {
             account_id: "a1".into(),
             shipment_id: "s1".into(),

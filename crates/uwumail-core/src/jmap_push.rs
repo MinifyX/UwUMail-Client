@@ -196,9 +196,6 @@ pub struct Extras {
     pub approvals: bool,
     /// News and its announcements of new items (`NewsNotification`, UwUMail-Server docs/news.md).
     pub news: bool,
-    /// Notes, journal and tasks of Space (UwUMail-Server docs/jmap-space.md); named only for a
-    /// full subscription, they are nothing to notify about.
-    pub space: bool,
     /// Only the types worth a notification (the endpoint's `alerts_only`).
     pub alerts_only: bool,
 }
@@ -210,7 +207,6 @@ impl Extras {
             codes: client.session.verification,
             approvals: client.session.mcp.is_some(),
             news: client.session.news,
-            space: client.session.space,
             alerts_only: false,
         }
     }
@@ -240,28 +236,17 @@ pub fn types(extras: Extras) -> Value {
         if extras.news {
             named.push("NewsNotification");
         }
-        if extras.space {
-            named.extend(crate::jmap_space::PUSHED_TYPES);
-        }
         return json!(named);
     }
-    // `null` would leave out the evening review, which only comes when named.
-    if !extras.codes && !extras.space {
+    if !extras.codes {
         return Value::Null;
     }
     let mut named: Vec<&str> = TYPES_WITH_CODES.to_vec();
-    if !extras.codes {
-        named.retain(|kind| *kind != "VerificationCode");
-    }
     if extras.approvals {
         named.extend_from_slice(APPROVAL_TYPES);
     }
     if extras.news {
         named.extend_from_slice(&crate::jmap_news::PUSH_TYPES);
-    }
-    if extras.space {
-        named.extend_from_slice(&crate::jmap_space::TYPES);
-        named.extend(crate::jmap_space::PUSHED_TYPES);
     }
     json!(named)
 }
@@ -319,13 +304,6 @@ pub enum Message {
     /// New news items (UwUMail-Server docs/news.md), for a notification; its `account_id` is the
     /// server's.
     NewsNotification(crate::jmap_news::NewsNotice),
-    /// A Space task's reminder rang (UwUMail-Server docs/jmap-space.md); its `account_id` is the
-    /// server's.
-    SpaceReminder(crate::jmap_space::SpaceReminder),
-    /// The evening review of Space (UwUMail-Server docs/jmap-space.md); its `account_id` is the server's.
-    SpaceReview(crate::jmap_space::SpaceReview),
-    /// December's offer of a year review; its `account_id` is the server's.
-    SpaceYearReview(crate::jmap_space::SpaceYearReview),
 }
 
 /// Reads a decrypted push message.
@@ -370,15 +348,6 @@ pub fn parse_message(body: &[u8]) -> Result<Message> {
         Some("NewsNotification") => {
             crate::jmap_news::parse_notification(&document).map(Message::NewsNotification).ok_or_else(unreadable)
         }
-        Some(crate::jmap_space::REMINDER_TYPE) => {
-            crate::jmap_space::parse_reminder(&document).map(Message::SpaceReminder).ok_or_else(unreadable)
-        }
-        Some(crate::jmap_space::REVIEW_TYPE) => {
-            crate::jmap_space::parse_review(&document).map(Message::SpaceReview).ok_or_else(unreadable)
-        }
-        Some(crate::jmap_space::YEAR_REVIEW_TYPE) => {
-            crate::jmap_space::parse_year_review(&document).map(Message::SpaceYearReview).ok_or_else(unreadable)
-        }
         _ => Err(unreadable()),
     }
 }
@@ -397,7 +366,7 @@ pub fn state_change_for(
             types.extend(states.iter().map(|(kind, state)| (kind.clone(), state.clone())));
         }
     }
-    named.then_some(StateChange { types: Some(types), ..StateChange::default() })
+    named.then_some(StateChange { types: Some(types) })
 }
 
 /// The ids of the subscriptions made under `device_client_id` by this login.
@@ -527,7 +496,7 @@ mod tests {
             Some(&json!(TYPES_WITH_CODES))
         );
         // Approvals are named like the codes, the request and the changes both.
-        let both = Extras { codes: true, approvals: true, news: false, space: false, alerts_only: false };
+        let both = Extras { codes: true, approvals: true, news: false, alerts_only: false };
         let named = renew_arguments("P43", "2026-10-11T00:00:00Z", both);
         let types = named.pointer("/update/P43/types").and_then(Value::as_array).unwrap();
         assert!(types.contains(&json!("McpApprovalRequest")) && types.contains(&json!("McpApproval")));
@@ -626,7 +595,7 @@ mod tests {
     fn alerts_only_asks_for_what_rings_and_keeps_asking() {
         let alerts = Extras { alerts_only: true, ..Extras::default() };
         assert_eq!(types(alerts), json!(["EmailDelivery", "EmailPreview", "CalendarAlert"]));
-        let all = Extras { alerts_only: true, codes: true, approvals: true, news: true, space: false };
+        let all = Extras { alerts_only: true, codes: true, approvals: true, news: true };
         assert_eq!(
             types(all),
             json!([
@@ -662,30 +631,6 @@ mod tests {
         let named = named.as_array().unwrap();
         assert!(named.contains(&json!("NewsNotification")) && named.contains(&json!("NewsItem")));
         assert!(!types(Extras { codes: true, ..Extras::default() }).as_array().unwrap().contains(&json!("NewsItem")));
-        let space = types(Extras { codes: true, space: true, ..Extras::default() });
-        assert!(space.as_array().unwrap().contains(&json!("SpaceTask")));
-        assert!(space.as_array().unwrap().contains(&json!("SpaceReminder")));
-        let rings = types(Extras { alerts_only: true, space: true, ..Extras::default() });
-        assert!(!rings.as_array().unwrap().contains(&json!("SpaceNote")));
-        assert!(rings.as_array().unwrap().contains(&json!("SpaceReminder")), "reminders ring");
-        assert!(rings.as_array().unwrap().contains(&json!("SpaceReview")));
-        // Without sign-in codes Space still names its types: `null` doesn't bring the review.
-        let no_codes = types(Extras { space: true, ..Extras::default() });
-        assert!(no_codes.as_array().unwrap().contains(&json!("SpaceReview")));
-        assert!(no_codes.as_array().unwrap().contains(&json!("SpaceYearReview")));
-        assert!(rings.as_array().unwrap().contains(&json!("SpaceYearReview")));
-        assert!(!no_codes.as_array().unwrap().contains(&json!("VerificationCode")));
-    }
-
-    #[test]
-    fn reads_a_space_reminder() {
-        let body = br#"{ "@type": "SpaceReminder", "accountId": "a1", "spaceTaskId": "st4", "uid": "x@uwumail",
-            "alertId": "due", "title": "Zahnarzt anrufen" }"#;
-        let Message::SpaceReminder(reminder) = parse_message(body).unwrap() else { panic!("expected a reminder") };
-        assert_eq!((reminder.account_id.as_str(), reminder.task_id.as_str()), ("a1", "st4"));
-        assert!(parse_message(br#"{ "@type": "SpaceReminder", "accountId": "a1" }"#).is_err());
-        let year = parse_message(br#"{ "@type": "SpaceYearReview", "accountId": "a1", "year": 2026 }"#);
-        assert!(matches!(year, Ok(Message::SpaceYearReview(review)) if review.year == 2026));
     }
 
     #[test]

@@ -461,16 +461,6 @@ impl AttachmentCache {
         let _ = std::fs::remove_dir_all(self.folder(message_id));
     }
 
-    /// Removes every cached message whose id starts with `prefix`.
-    pub fn remove_prefixed(&self, prefix: &str) {
-        let Ok(folders) = std::fs::read_dir(&self.dir) else { return };
-        for folder in folders.filter_map(|entry| entry.ok()) {
-            if folder.file_name().to_string_lossy().starts_with(prefix) {
-                let _ = std::fs::remove_dir_all(folder.path());
-            }
-        }
-    }
-
     /// Deletes the least recently written files once the cache is over its limit.
     fn trim(&self) {
         let mut files: Vec<(PathBuf, u64, SystemTime)> = Vec::new();

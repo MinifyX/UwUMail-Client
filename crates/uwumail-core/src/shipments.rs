@@ -96,8 +96,6 @@ pub struct Shipment {
     /// The parcels the person put into this one, oldest first. `None` where the server can't
     /// merge (before UwUMail-Server 0.40.0, or kept on this device).
     pub merged: Option<Vec<MergedShipment>>,
-    /// Its payments, invoices and refunds in short (UwUMail servers with receipts).
-    pub receipts: Vec<crate::jmap_receipts::ShipmentReceipt>,
 }
 
 /// A parcel merged into another (`Shipment/set` `mergeIds`); its events are the other's now.

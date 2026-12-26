@@ -10,7 +10,7 @@ use crate::calendar::{Source as CalendarSource, jmap_cal};
 use crate::jmap_backups::{self, BackupFilter, BackupPreview, BackupSearch, RestoreOutcome};
 use crate::jmap_masked::{self, MaskedAddress, MaskedInput, MaskedOptions, MaskedPatch};
 use crate::jmap_profile::{self, ProfileOptions, ProfilePatch, ProfilePicture};
-use crate::jmap_uwudocs::{self, UwuDocsPatch, UwuDocsStatus};
+use crate::jmap_uwudocs::{self, UwuDocsFiled, UwuDocsPatch, UwuDocsStatus};
 
 /// How long the settings wait for one server to tell what it offers.
 const FEATURES_WAIT: Duration = Duration::from_secs(4);
@@ -24,8 +24,9 @@ pub struct ServerAccountFeatures {
     pub profile: Option<ProfileOptions>,
     /// The person may search their own deleted mail in the server's backups.
     pub backups: bool,
-    /// The server files its mail in UwUDocs once linked (`jmap_uwudocs`).
-    pub uwudocs: bool,
+    /// The document services its server can file mail in once connected (`uwudocs`, `paperless`,
+    /// `papra`, see `jmap_uwudocs`); empty when it files nowhere.
+    pub uwudocs: Vec<String>,
     /// The domains its mail may go to, when the server lets it send only to addresses it hosts
     /// (`internal_only`); `None` when it may send anywhere.
     pub internal_domains: Option<Vec<String>>,
@@ -54,13 +55,13 @@ impl Engine {
                         masked: jmap_masked::options(&client),
                         profile: jmap_profile::options(&client),
                         backups: jmap_backups::available(&client),
-                        uwudocs: jmap_uwudocs::available(&client),
+                        uwudocs: client.session.uwudocs.clone(),
                         internal_domains: client.session.internal_domains.clone(),
                     };
                     (features.masked.is_some()
                         || features.profile.is_some()
                         || features.backups
-                        || features.uwudocs
+                        || !features.uwudocs.is_empty()
                         || features.internal_domains.is_some())
                     .then_some(features)
                 }
@@ -122,48 +123,75 @@ impl Engine {
     }
 
     pub async fn set_uwudocs(&self, account_id: &str, patch: &UwuDocsPatch) -> Result<UwuDocsStatus> {
-        let status = jmap_uwudocs::set(&*self.server_client(account_id).await?, patch).await?;
-        if patch.disconnect || patch.code.is_some() || patch.url.is_some() {
-            self.forget_uwudocs_quietly(account_id);
-        }
-        Ok(status)
+        jmap_uwudocs::set(&*self.server_client(account_id).await?, patch).await
     }
 
-    /// Files a mail (this device's message id) in UwUDocs, or one of its attachments (the app's
-    /// attachment id, or the server's `blob_id` as receipts name their PDFs), through the
-    /// mailbox's server. What went there already is refused unless `again`.
-    pub async fn send_to_uwudocs(
-        &self,
-        message_id: &str,
-        attachment_id: Option<&str>,
-        blob_id: Option<&str>,
-        again: bool,
-    ) -> Result<()> {
-        let gone = || Error::not_found("This message no longer exists.");
-        let location = self.inner.store.locations(&[message_id.to_string()])?.pop().ok_or_else(gone)?;
-        let email_id = location.remote_id.ok_or_else(gone)?;
-        let client = self.server_client(&location.account_id).await?;
+    /// Files a mail (this device's message id) in the connected document service, or one of its
+    /// attachments (the app's attachment id), through the mailbox's server. What went there already
+    /// is refused unless `again`.
+    pub async fn send_to_uwudocs(&self, message_id: &str, attachment_id: Option<&str>, again: bool) -> Result<()> {
+        let (client, email_id) = self.uwudocs_mail(message_id).await?;
         let blob_id = match attachment_id {
-            None => blob_id.map(str::to_owned),
+            None => None,
             Some(attachment_id) => {
-                let message = self.inner.store.messages_by_ids(&[message_id.to_string()])?.pop().ok_or_else(gone)?;
-                let arguments = serde_json::json!({
-                    "accountId": client.account_id(),
-                    "ids": [email_id],
-                    "properties": ["attachments"],
-                    "bodyProperties": ["blobId", "cid", "name", "size"],
-                });
-                let responses = client.call(vec![("Email/get", arguments)]).await?;
-                let parts = crate::ocr::server_parts(responses.get(0, "Email/get")?);
-                // The same matching that names the server's parts by the app's ids, the other way round.
-                let part = parts.iter().find(|part| {
-                    crate::ocr::attachment_for_blob(&part.blob_id, &parts, &message.attachments).as_deref()
-                        == Some(attachment_id)
-                });
-                Some(part.ok_or_else(|| Error::not_found("The server doesn't know this attachment."))?.blob_id.clone())
+                let blobs = self.attachment_blobs(&client, message_id, &email_id).await?;
+                let blob = blobs.into_iter().find(|(id, _)| id == attachment_id).map(|(_, blob)| blob);
+                Some(blob.ok_or_else(|| Error::not_found("The server doesn't know this attachment."))?)
             }
         };
         jmap_uwudocs::send(&client, &email_id, blob_id.as_deref(), again).await
+    }
+
+    /// What of a mail went to the connected document service.
+    pub async fn uwudocs_filed(&self, message_id: &str) -> Result<UwuDocsFiled> {
+        let (client, email_id) = self.uwudocs_mail(message_id).await?;
+        let filed = jmap_uwudocs::filed(&client, &email_id).await?;
+        let mail = filed.contains(&None);
+        let attachments = if filed.iter().any(Option::is_some) {
+            let blobs = self.attachment_blobs(&client, message_id, &email_id).await?;
+            blobs.into_iter().filter(|(_, blob)| filed.contains(&Some(blob.clone()))).map(|(id, _)| id).collect()
+        } else {
+            Vec::new()
+        };
+        Ok(UwuDocsFiled { mail, attachments })
+    }
+
+    /// The server a message lives on, and its id there.
+    async fn uwudocs_mail(&self, message_id: &str) -> Result<(Arc<JmapClient>, String)> {
+        let gone = || Error::not_found("This message no longer exists.");
+        let location = self.inner.store.locations(&[message_id.to_string()])?.pop().ok_or_else(gone)?;
+        let email_id = location.remote_id.ok_or_else(gone)?;
+        Ok((self.server_client(&location.account_id).await?, email_id))
+    }
+
+    /// The app's attachment ids of a message with the server's blobs behind them.
+    async fn attachment_blobs(
+        &self,
+        client: &JmapClient,
+        message_id: &str,
+        email_id: &str,
+    ) -> Result<Vec<(String, String)>> {
+        let message = self
+            .inner
+            .store
+            .messages_by_ids(&[message_id.to_string()])?
+            .pop()
+            .ok_or_else(|| Error::not_found("This message no longer exists."))?;
+        let arguments = serde_json::json!({
+            "accountId": client.account_id(),
+            "ids": [email_id],
+            "properties": ["attachments"],
+            "bodyProperties": ["blobId", "cid", "name", "size"],
+        });
+        let responses = client.call(vec![("Email/get", arguments)]).await?;
+        let parts = crate::ocr::server_parts(responses.get(0, "Email/get")?);
+        Ok(parts
+            .iter()
+            .filter_map(|part| {
+                let id = crate::ocr::attachment_for_blob(&part.blob_id, &parts, &message.attachments)?;
+                Some((id, part.blob_id.clone()))
+            })
+            .collect())
     }
 
     /// The people of a mailbox's server to share its calendars with.
