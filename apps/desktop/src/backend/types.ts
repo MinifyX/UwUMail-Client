@@ -1899,8 +1899,8 @@ export interface ServerAccountFeatures {
   internalDomains?: string[] | null;
   /** The person may search their own deleted mail in the server's backups. */
   backups?: boolean;
-  /** The server can file the mailbox's mail in UwUDocs once linked with a pairing code. */
-  uwudocs?: boolean;
+  /** The document services the server can file the mailbox's mail in; empty or left out: none. */
+  uwudocs?: UwuDocsKind[];
 }
 
 /** What to look for in the backups: the headers (subject, senders, recipients) and when it came. */
@@ -2632,17 +2632,24 @@ export interface NewsItemFilter {
   before?: string;
 }
 
-/** The mailbox's link with UwUDocs, kept by its UwUMail server; the token never comes back. */
+export type UwuDocsKind = "uwudocs" | "paperless" | "papra";
+
+/** The mailbox's document service, kept by its UwUMail server; the token never comes back. */
 export interface UwuDocsStatus {
   connected: boolean;
+  kind: UwuDocsKind | null;
   url: string | null;
-  /** Receipts the server recognises are filed on their own. */
-  autoReceipts: boolean;
+  /** Papra's organization the files go to. */
+  organizationId: string | null;
   lastError: string | null;
   /** ISO 8601, as the server writes it. */
   lastSentAt: string | null;
-  /** UwUDocs' transport key (hex), pinned when the app talks to UwUDocs itself. */
-  serverKey?: string | null;
+}
+
+/** What of a mail was filed already: the mail itself, and which attachments (their ids). */
+export interface UwuDocsFiled {
+  mail: boolean;
+  attachments: string[];
 }
 
 /** A mail (this device's id, null when not stored here) or one attachment of it (the server's blob id). */
@@ -2698,9 +2705,12 @@ export interface UwuDocsLibrary {
 export interface UwuDocsPatch {
   /** The pairing code (`uwudocs1:…`) from UwUDocs. */
   code?: string;
-  /** Another address for the same UwUDocs, e.g. an internal one. */
+  /** Connected with `url` and `token`, Papra with `organizationId` too. */
+  kind?: "paperless" | "papra";
+  /** The address of `kind`; alone, another address for the connected UwUDocs. */
   url?: string;
-  autoReceipts?: boolean;
+  token?: string;
+  organizationId?: string;
   disconnect?: boolean;
 }
 
