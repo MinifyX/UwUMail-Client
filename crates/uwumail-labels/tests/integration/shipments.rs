@@ -2,7 +2,10 @@
 //! status, English UPS and Amazon mails, three Shopify themes, and mails that are no shipment.
 //! Names, addresses and numbers are made up; carriers' hosts are under `.example`.
 
-use uwumail_labels::{Carrier, DateWindow, Day, Mail, PickupKind, ShipmentFacts, ShipmentStatus, shipment};
+use uwumail_labels::{
+    Carrier, DateWindow, Day, Mail, PickupKind, ShipmentFacts, ShipmentStatus, shipment, shipment_asked,
+    shipment_taught,
+};
 
 use crate::{html_message, message};
 
@@ -497,6 +500,38 @@ fn mails_that_only_look_like_parcels() {
 }
 
 #[test]
+fn a_taught_sender_keeps_the_signs_against_a_card() {
+    // Security review 0.62.0 (S-M1): a taught sender's mail is not asked whether it is shipping
+    // mail, but phishing's signs still make no card; only a person's click vouches for a mail.
+    let phishing = [
+        message(
+            &["From: Support <noreply@app.example>", "Subject: Your DHL package is on its way"],
+            "Order 123456. DHL Express waybill no. 7140012563. Amount due: 1.65 USD.",
+        ),
+        message(
+            &["From: Care <care@shop.example>", "Subject: Please verify your shipping details"],
+            "Order HF-8373652 is scheduled to ship on Tuesday.",
+        ),
+    ];
+    for mail in &phishing {
+        assert!(shipment_taught(mail).is_none_or(|facts| facts.confidence < 0.8), "{:?}", mail.subject);
+        assert!(shipment_asked(mail).confidence >= 0.8, "{:?}", mail.subject);
+    }
+    // A return label the person still has to send.
+    let label = message(
+        &["From: Shop <service@shop.example>", "Subject: Dein Retourenetikett"],
+        "Bestellung 4711-0815. Hier ist dein Retourenschein, drucke ihn aus.",
+    );
+    assert!(shipment_taught(&label).is_none());
+    // Without such signs, no second sign is needed: a bare number beside an order.
+    let plain = message(
+        &["From: Shop <service@shop.example>", "Subject: Neuigkeiten von Shop"],
+        "Bestellung 4711-0815 ist unterwegs. Sendungsnummer 00340434161234567893.",
+    );
+    assert!(shipment_taught(&plain).is_some_and(|facts| facts.confidence >= 0.8));
+}
+
+#[test]
 fn a_shops_dhl_number_needs_its_check_digit() {
     let with = |number: &str| {
         message(
@@ -707,4 +742,23 @@ fn platform_tracking_pages() {
         "Palette 00340430999900000017",
     );
     assert!(shipment(&pallet).is_none_or(|facts| facts.carrier != Some(Carrier::Dhl)));
+}
+
+/// DHL's own announcement in its Christmas layout: List-Unsubscribe and an advert for the app
+/// below the parcel made it look like a newsletter, and the shop's name in the subject
+/// („… Coupon Service GmbH …“) added a sales word (missed on 23.12.2026).
+#[test]
+fn a_carriers_announcement_with_an_advert_is_a_parcel() {
+    let mail = shop_fixture("dhl-christmas-announcement");
+    let facts = found(&mail);
+    assert_eq!(facts.carrier, Some(Carrier::Dhl));
+    assert_eq!(facts.numbers, ["00340434161234567890"]);
+    assert_eq!(facts.status, Some(ShipmentStatus::Shipped));
+    assert_eq!(facts.merchant.as_deref(), Some("Beispiel Confiserie"));
+    assert!(facts.confidence >= 0.8, "{}", facts.confidence);
+
+    // The same mail from anywhere else is still a newsletter's.
+    let mut fake = mail.clone();
+    fake.from_trusted = false;
+    assert!(shipment(&fake).is_none_or(|facts| facts.confidence < 0.8));
 }

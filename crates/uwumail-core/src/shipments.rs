@@ -532,6 +532,7 @@ mod tests {
             expected: None,
             merchant: Some("Shop".into()),
             order_ref: order.map(String::from),
+            more_orders: Vec::new(),
             pickup: None,
             confidence: 0.9,
         }

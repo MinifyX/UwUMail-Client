@@ -16,7 +16,6 @@ mod detect;
 mod facts;
 mod mail;
 mod overlap;
-mod receipt;
 mod rules;
 mod shipment;
 pub mod similar;
@@ -39,10 +38,10 @@ pub use mail::{
     Mail, links_in,
 };
 pub use overlap::{Overlap, OverlapLabel, overlaps};
-pub use receipt::{Provider, ReceiptFacts, ReceiptKind, receipt};
 pub use rules::{Condition, Field, MAX_CONDITIONS, MAX_VALUE_CHARS, Match, Rules};
 pub use shipment::{
-    Carrier, DateWindow, Day, MAX_NUMBERS, Pickup, PickupKind, ShipmentFacts, ShipmentStatus, shipment,
+    Carrier, DateWindow, Day, MAX_NUMBERS, Pickup, PickupKind, ShipmentFacts, ShipmentStatus, shipment, shipment_asked,
+    shipment_taught,
 };
 pub use similar::Neighbour;
 
