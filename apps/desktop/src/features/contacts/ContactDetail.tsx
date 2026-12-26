@@ -12,7 +12,7 @@ import { useContactsUi } from "./state";
 import { useAddressBooks, useContacts } from "./useContactsData";
 
 /** Writes to an address of a contact. */
-export function writeTo(contact: ContactRecord, email: string) {
+function writeTo(contact: ContactRecord, email: string) {
   useUi.getState().openCompose({ mode: "new", to: [{ name: contact.displayName || undefined, email }] });
 }
 
@@ -42,7 +42,7 @@ function Row({
 export const safeLink = (url: string) => /^https?:\/\//i.test(url);
 
 /** What a card says about reaching the person: addresses, numbers, days, the note. */
-export function ContactInfo({ contact, className }: { contact: ContactRecord; className?: string }) {
+function ContactInfo({ contact, className }: { contact: ContactRecord; className?: string }) {
   const { t, i18n } = useT();
   const { data: books = [] } = useAddressBooks();
   const book = books.find((entry) => entry.id === contact.addressBookId);

@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { isAndroid } from "@/lib/device";
 
-export const mobilePlatform: MobilePlatform = isAndroid ? "android" : "ios";
+const mobilePlatform: MobilePlatform = isAndroid ? "android" : "ios";
 
 /** What the phone shell gives every tab's root page: the account avatar and the slot above the tab bar. */
 export interface TabHead {
