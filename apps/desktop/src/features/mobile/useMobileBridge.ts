@@ -8,9 +8,7 @@ import { whenUnlocked } from "@/state/lock";
 import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
-import { openNativeCapture, openSharedImport } from "../contacts/prm2/usePrmNative";
 import { openNewsTarget } from "../news/useNews";
-import { openSpaceReview, openSpaceTask, openSpaceYearReview } from "../space/useSpace";
 import { revealWorkspaceOf } from "../workspaces/workspaces";
 
 const ASKED_FOR_NOTIFICATIONS = "uwumail.askedNotifications";
@@ -85,37 +83,6 @@ export function useMobileBridge() {
       if (action.kind === "approval") {
         ui.setFolderDrawerOpen(false);
         ui.openApprovals({ accountId: action.accountId, approvalId: action.approvalId });
-        return;
-      }
-      if (action.kind === "space") {
-        ui.setFolderDrawerOpen(false);
-        ui.closeSettings();
-        openSpaceTask(action.accountId, action.taskId);
-        return;
-      }
-      if (action.kind === "spaceReview") {
-        ui.setFolderDrawerOpen(false);
-        openSpaceReview(action.accountId);
-        return;
-      }
-      if (action.kind === "spaceYearReview") {
-        ui.setFolderDrawerOpen(false);
-        openSpaceYearReview(action.accountId, action.year);
-        return;
-      }
-      if (action.kind === "spaceCapture") {
-        ui.setFolderDrawerOpen(false);
-        ui.setCaptureOpen(true, action.text);
-        return;
-      }
-      if (action.kind === "prmCapture") {
-        ui.closeSettings();
-        openNativeCapture(action.contactId);
-        return;
-      }
-      if (action.kind === "prmImport") {
-        ui.closeSettings();
-        openSharedImport(action.filename, action.data);
         return;
       }
       if (action.kind === "open") {

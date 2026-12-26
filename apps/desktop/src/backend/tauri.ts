@@ -84,13 +84,8 @@ import type {
   MailScheduling,
   ParticipationStatus,
   Contact,
-  ContactEntry,
-  ContactEntryInput,
   ContactInput,
-  ContactMail,
-  ContactPrivate,
   ContactsAccount,
-  PrmSettings,
   DiscoveredSettings,
   DraftContent,
   OutgoingAttachment,
@@ -111,8 +106,7 @@ import type {
   Person,
   ProfilePicture,
   ProfilePicturePatch,
-  UwuDocsDocument,
-  UwuDocsLibrary,
+  UwuDocsFiled,
   UwuDocsPatch,
   UwuDocsStatus,
   ServerAccountFeatures,
@@ -127,12 +121,6 @@ import type {
   ShipmentPatch,
   ShipmentRefusal,
   ShipmentStatus,
-  ReceiptList,
-  ReceiptAccount,
-  ReceiptDocument,
-  ReceiptExportInput,
-  ReceiptFilter,
-  ReceiptPatch,
   BackupFilter,
   BackupPreview,
   BackupRestoreOutcome,
@@ -158,14 +146,12 @@ import type {
   UnsubscribeOutcome,
   UpdateInfo,
   NewsAccount,
-  SpaceAccount,
   SpamAccount,
   NewsInvocation,
 } from "./types";
 import type { ImageProxy } from "@/lib/remoteImages";
 import type { TrackerPolicy } from "@/features/mail/trackers";
 import { cardFromInput, patchFromInput, toContactRecord, type JmapCard } from "./contacts";
-import { entryCreate, entryPatch, toContactEntry } from "./prm";
 import type { SaveOutcome } from "@/lib/settingsSyncQueue";
 import type { DomainSignatureChange, SignatureText } from "@/lib/domainSignatures";
 import { foreignHtml } from "@/lib/safeHtml";
@@ -312,9 +298,6 @@ const EVENT_NAMES = [
   "assist:changed",
   "shipments:changed",
   "news:changed",
-  "space:changed",
-  "space:capture",
-  "receipts:changed",
   "approvals:changed",
 ] as const;
 
@@ -658,68 +641,6 @@ export class TauriBackend implements Backend {
     return call<string | null>("contact_photo", { cardId: id });
   }
 
-  async updateContactPrivate(
-    id: string,
-    patch: Partial<Pick<ContactPrivate, "favorite" | "archived" | "stayInTouchDays">>,
-  ) {
-    const update: Record<string, unknown> = {};
-    if (patch.favorite !== undefined) update.uwuFavorite = patch.favorite;
-    if (patch.archived !== undefined) update.uwuArchived = patch.archived;
-    if (patch.stayInTouchDays !== undefined) update.uwuStayInTouchDays = patch.stayInTouchDays;
-    if (Object.keys(update).length > 0) await call<void>("update_contact_card", { cardId: id, patch: update });
-  }
-
-  async contactEntries(contactId: string) {
-    const raw = await call<Record<string, unknown>[]>("contact_entries", { cardId: contactId });
-    return raw.map(toContactEntry).filter((entry): entry is ContactEntry => entry !== null);
-  }
-
-  createContactEntry(input: ContactEntryInput) {
-    return call<string>("create_contact_entry", { entry: entryCreate(input) });
-  }
-
-  async updateContactEntry(before: ContactEntry, input: ContactEntryInput) {
-    const patch = entryPatch(before, input);
-    if (Object.keys(patch).length > 0) await call<void>("update_contact_entry", { entryId: before.id, patch });
-  }
-
-  deleteContactEntry(id: string) {
-    return call<void>("destroy_contact_entry", { entryId: id });
-  }
-
-  async contactMails(contactId: string, position: number) {
-    const page = await call<{ mails: ContactMail[]; hasMore: boolean }>("contact_mails", {
-      cardId: contactId,
-      position,
-    });
-    return { mails: page.mails, next: page.hasMore ? position + page.mails.length : null };
-  }
-
-  exportContactVcard(id: string) {
-    return call<boolean>("export_contact_vcard", { cardId: id });
-  }
-
-  prmSettings(accountId: string) {
-    return call<PrmSettings>("prm_settings", { accountId });
-  }
-
-  setPrmSettings(accountId: string, settings: PrmSettings) {
-    return call<void>("set_prm_settings", { accountId, settings });
-  }
-
-  prmCall(accountId: string, calls: NewsInvocation[]) {
-    return call<[string, Record<string, unknown>][]>("prm_call", { accountId, calls });
-  }
-
-  prmUpload(accountId: string, base64: string, mimeType: string) {
-    return call<string>("prm_upload", { accountId, data: base64, mimeType });
-  }
-
-  // The engine's app ids are `<account>:<server id>` (uwumail-core calendar::app_id).
-  prmContactPrefix(accountId: string) {
-    return `${accountId}:`;
-  }
-
   async companyLogo(email: string) {
     return companyLogoFrom(await this.getSenderPicture(email, { logo: true }));
   }
@@ -860,38 +781,6 @@ export class TauriBackend implements Backend {
     return call<IgnoredSender[]>("shipment_learned", { accountId, remove });
   }
 
-  receiptAccounts() {
-    return call<ReceiptAccount[]>("receipt_accounts");
-  }
-
-  receipts(filter: ReceiptFilter, accountId?: string) {
-    return call<ReceiptList>("receipts", { filter, accountId: accountId ?? null });
-  }
-
-  updateReceipt(accountId: string, id: string, patch: ReceiptPatch) {
-    return call<void>("update_receipt", { accountId, id, patch });
-  }
-
-  deleteReceipt(accountId: string, id: string) {
-    return call<string | null>("delete_receipt", { accountId, id });
-  }
-
-  saveReceiptDocument(accountId: string, document: ReceiptDocument) {
-    return call<boolean>("save_receipt_document", { accountId, blobId: document.blobId, name: document.name });
-  }
-
-  async receiptDocument(accountId: string, document: ReceiptDocument): Promise<AttachmentContent> {
-    const file = await call<{ path: string; filename: string; mimeType: string; size: number; dangerous: boolean }>(
-      "receipt_document_file",
-      { accountId, blobId: document.blobId, name: document.name },
-    );
-    return { ...file, url: convertFileSrc(file.path) };
-  }
-
-  exportReceipts(accountId: string, input: ReceiptExportInput) {
-    return call<boolean>("export_receipts", { accountId, input });
-  }
-
   maskedAddresses(accountId: string) {
     return call<MaskedAddress[]>("masked_addresses", { accountId });
   }
@@ -925,45 +814,12 @@ export class TauriBackend implements Backend {
     return call<UwuDocsStatus>("set_uwudocs", { accountId, patch });
   }
 
-  sendToUwudocs(messageId: string, attachmentId?: string, options: { blobId?: string; again?: boolean } = {}) {
-    return call<void>("send_to_uwudocs", {
-      messageId,
-      attachmentId: attachmentId ?? null,
-      blobId: options.blobId ?? null,
-      again: options.again ?? false,
-    });
+  sendToUwudocs(messageId: string, attachmentId?: string, again = false) {
+    return call<void>("send_to_uwudocs", { messageId, attachmentId: attachmentId ?? null, again });
   }
 
-  uwudocsLibraries() {
-    return call<UwuDocsLibrary[]>("uwudocs_libraries");
-  }
-
-  uwudocsLogin(accountId: string, name: string, password: string) {
-    return call<void>("uwudocs_login", { accountId, name, password });
-  }
-
-  uwudocsLogout(accountId: string) {
-    return call<void>("uwudocs_logout", { accountId });
-  }
-
-  async uwudocsDocument(accountId: string, document: UwuDocsDocument): Promise<AttachmentContent> {
-    const file = await call<{ path: string; filename: string; mimeType: string; size: number; dangerous: boolean }>(
-      "uwudocs_document_file",
-      { accountId, id: document.id, name: document.filename },
-    );
-    return { ...file, url: convertFileSrc(file.path) };
-  }
-
-  saveUwudocsDocument(accountId: string, document: UwuDocsDocument) {
-    return call<boolean>("save_uwudocs_document", { accountId, id: document.id, name: document.filename });
-  }
-
-  deleteUwudocsDocument(accountId: string, id: string) {
-    return call<void>("delete_uwudocs_document", { accountId, id });
-  }
-
-  setUwudocsArea(accountId: string, id: string, areas: string[] | null) {
-    return call<void>("set_uwudocs_area", { accountId, id, areas });
+  uwudocsFiled(messageId: string) {
+    return call<UwuDocsFiled>("uwudocs_filed", { messageId });
   }
 
   searchBackups(accountId: string, filter: BackupFilter) {
@@ -1424,30 +1280,6 @@ export class TauriBackend implements Backend {
     return call<Contact[]>("search_contacts", { query });
   }
 
-  spaceAccounts() {
-    return call<SpaceAccount[]>("space_accounts");
-  }
-
-  spaceCall(accountId: string, calls: NewsInvocation[]) {
-    return call<[string, Record<string, unknown>][]>("space_call", { accountId, calls });
-  }
-
-  spaceUpload(accountId: string, base64: string, mimeType: string) {
-    return call<string>("space_upload", { accountId, data: base64, mimeType });
-  }
-
-  spacePhoto(accountId: string, blobId: string) {
-    return call<string>("space_photo", { accountId, blobId });
-  }
-
-  spaceEmailId(accountId: string, messageId: string) {
-    return call<string | null>("space_email_id", { accountId, messageId });
-  }
-
-  setCaptureShortcut(shortcut: string | null) {
-    return call<void>("set_capture_shortcut", { shortcut });
-  }
-
   setRunInBackground(enabled: boolean) {
     return call<void>("set_run_in_background", { enabled });
   }
@@ -1473,11 +1305,6 @@ export class TauriBackend implements Backend {
     approvalHidden?: string;
     approvalLook?: string;
     approvalReject?: string;
-    reminderTitle?: string;
-    reviewTitle?: string;
-    reviewBody?: string;
-    yearReviewTitle?: string;
-    yearReviewBody?: string;
   }) {
     return call<void>("set_notification_prefs", prefs);
   }

@@ -28,7 +28,6 @@ const EMPTY: McpApprovalDetails = {
   note: null,
   changes: [],
   changesCut: false,
-  entries: [],
 };
 
 const iso = (minutesFromNow: number) => new Date(Date.now() + minutesFromNow * 60_000).toISOString();

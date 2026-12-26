@@ -28,7 +28,7 @@ import { useLabelDirectory } from "../labels/useLabels";
 import { MailSourceDialog } from "../news/NewsDialogs";
 import { useHasNews } from "../news/useNews";
 import { useCanRecognize, useRecognize } from "../shipments/RecognizeParcel";
-import { sendToUwudocs, useUwudocsConnected } from "../uwudocs/useUwudocs";
+import { sendToUwudocs, useFilingService } from "../uwudocs/useUwudocs";
 import { blockSender, requestMove } from "./selection";
 import { requestSnooze, someSnoozed, useSnooze } from "./snooze";
 
@@ -107,7 +107,7 @@ export function useReaderMenu(
   const grouped = email ? groupOf(groups, email) : null;
   const hasNews = useHasNews(message.accountId);
   const [newsSource, setNewsSource] = useState(false);
-  const uwudocs = useUwudocsConnected(message.accountId);
+  const uwudocs = useFilingService(message.accountId);
   const mine = new Set(accounts.map((a) => a.email.toLowerCase()));
   const threadAssist = useThreadAssistActions({ threadId: latest.threadId, messages: all, own: true, mine });
   const messageAssist = useMessageAssistActions(message, true, own);
@@ -253,7 +253,14 @@ export function useReaderMenu(
               .catch((error: unknown) => toast(error instanceof Error ? error.message : String(error), "error")),
         ),
         ...(uwudocs
-          ? [action("uwudocs", t("uwudocs.file"), ICONS.document, () => void sendToUwudocs(message.id))]
+          ? [
+              action(
+                "uwudocs",
+                t("uwudocs.file", { service: uwudocs }),
+                ICONS.document,
+                () => void sendToUwudocs(client, uwudocs, message.id),
+              ),
+            ]
           : []),
         ...(own || !email
           ? []

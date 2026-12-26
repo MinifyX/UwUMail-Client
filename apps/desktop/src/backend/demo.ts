@@ -13,8 +13,6 @@ import type { TrackerPolicy } from "@/features/mail/trackers";
 import { demoAttachmentBlob } from "./demo-attachments";
 import { DemoCalendar } from "./demo-calendar";
 import { DemoContacts } from "./demo-contacts";
-import { DemoEntries, demoDay } from "./demo-prm";
-import { DemoPrmChannels } from "./demo-prm-channels";
 import { DemoMasked } from "./demo-masked";
 import { blobToDataUrl, companyLogoFrom } from "./pictureBlobs";
 import { DemoInvites } from "./demo-invites";
@@ -24,10 +22,8 @@ import { buildFolders, buildMessages, DEMO_ACCOUNTS, DEMO_IMAGE_TEXT, welcomeMes
 import { DEMO_PROFILE_PICTURES, DEMO_REMOTE_PICTURES, demoSenderPicture } from "./demo-pictures";
 import { demoRulesScript, demoValidateSieve } from "./demo-rules";
 import { DemoNews, demoNewsPicture } from "./demo-news";
-import { DemoSpace } from "./demo-space";
 import { DemoSpam } from "./demo-spam";
-import { DEMO_GRACE_DAYS, DemoReceipts } from "./demo-receipts";
-import { DemoUwudocs } from "./demo-uwudocs";
+import { DemoFiled, nextFiling } from "./demo-uwudocs";
 import { demoShipments } from "./demo-shipments";
 import { demoReportOverview, isReportMail } from "./demo-reports";
 import type {
@@ -42,7 +38,6 @@ import type {
   MaskedAddressPatch,
   ProfilePicture,
   ProfilePicturePatch,
-  UwuDocsDocument,
   UwuDocsPatch,
   UwuDocsStatus,
   ServerAccountFeatures,
@@ -58,10 +53,6 @@ import type {
   ShipmentRefusal,
   ShipmentEvent,
   ShipmentStatus,
-  ReceiptDocument,
-  ReceiptExportInput,
-  ReceiptFilter,
-  ReceiptPatch,
   NewsInvocation,
   BackupEmail,
   BackupFilter,
@@ -93,12 +84,8 @@ import type {
   BirthdayImportResult,
   BirthdayScan,
   Contact,
-  ContactEntry,
-  ContactEntryInput,
-  Money,
   ContactInput,
   ContactsAccount,
-  PrmSettings,
   DiscoveredSettings,
   DraftContent,
   OutgoingAttachment,
@@ -165,14 +152,6 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Like the engine: conversations the trash lists hold only their trashed messages. */
 const TRASHED_THREAD = "trash:";
-
-/** Stands in for the native save dialog: the browser downloads it. */
-function downloadLink(url: string, name: string) {
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-}
 
 function lang(): "de" | "en" {
   return navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
@@ -421,10 +400,7 @@ export class DemoBackend implements Backend {
   }
 
   /** The JMAP demo mailbox plays a UwUMail server with the settings extension, in memory. */
-  // The demo shows the contacts with PRM on (`prm.enabled`, off by default on a real server).
-  private userSettings = new Map<string, { state: number; values: Record<string, unknown> }>([
-    [DEMO_ACCOUNTS[0]!.id, { state: 0, values: { "prm.enabled": true } }],
-  ]);
+  private userSettings = new Map<string, { state: number; values: Record<string, unknown> }>();
 
   async settingsSyncAccounts() {
     await wait(120);
@@ -920,9 +896,6 @@ export class DemoBackend implements Backend {
             carddavUrl: null,
             problem: null,
             checked: true,
-            prm: true,
-            prmCalendars: true,
-            prmChannels: true,
           }
         : {
             accountId: account.id,
@@ -987,147 +960,7 @@ export class DemoBackend implements Backend {
 
   async deleteContact(id: string) {
     await wait(120);
-    this.entries.contactGone(id);
     this.addressBook.deleteContact(id);
-  }
-
-  private entries = new DemoEntries(lang(), this.addressBook, () => this.emit({ type: "contacts:changed" }));
-  private prm2 = new DemoPrmChannels(
-    lang(),
-    () => this.addressBook.contacts(),
-    (id, day) => this.addressBook.touched(id, day, "channel"),
-    () => this.emit({ type: "contacts:changed" }),
-    (suggestion, accept) => this.applySuggestion(suggestion, accept),
-  );
-
-  /** What the server does when a suggestion is accepted (docs/jmap-prm-channels.md, PrmSuggestion/set). */
-  private applySuggestion(
-    { kind, contactId, payload }: { kind: string; contactId: string | null; payload: Record<string, unknown> },
-    accept: Record<string, unknown>,
-  ) {
-    const paid = payload.amount as Money;
-    const debtOf = (id: unknown) => {
-      const found = contactId ? this.entries.of(contactId).find((e) => e.id === id) : undefined;
-      if (!found || found.kind !== "debt") throw new BackendError("invalid_input", "That debt is gone.");
-      return found;
-    };
-    if (kind === "payment") {
-      if (accept.action === "settle") {
-        const debt = debtOf(accept.debtId);
-        this.entries.update(debt, { ...debt, settled: true });
-      } else if (accept.action === "subtract") {
-        const debt = debtOf(accept.debtId);
-        const units = (a: string) => Math.round(Number(a) * 100);
-        const rest = units(debt.amount.amount) - units(paid.amount);
-        if (rest <= 0) this.entries.update(debt, { ...debt, settled: true });
-        else {
-          this.entries.update(debt, { ...debt, amount: { ...debt.amount, amount: (rest / 100).toFixed(2) } });
-          this.entries.create({ ...debt, amount: paid, settled: true, date: demoDay() });
-        }
-      } else if (accept.action === "create") {
-        const card = typeof accept.contactId === "string" ? accept.contactId : contactId;
-        if (!card) throw new BackendError("invalid_input", "Pick a contact.");
-        this.entries.create({
-          kind: "debt",
-          contactIds: [card],
-          title:
-            typeof accept.title === "string" ? accept.title : typeof payload.note === "string" ? payload.note : "–",
-          text: null,
-          date: demoDay(),
-          direction: payload.direction === "out" ? "owesMe" : "iOwe",
-          amount: paid,
-          settled: false,
-        });
-      } else throw new BackendError("invalid_input", "accept: action must be settle, subtract or create");
-    } else if (kind === "rhythm" && contactId && typeof payload.days === "number") {
-      this.addressBook.updatePrivate(contactId, { stayInTouchDays: payload.days });
-    } else if (typeof payload.entry === "object" && payload.entry !== null) {
-      this.entries.create(payload.entry as ContactEntryInput);
-    }
-  }
-
-  async prmCall(accountId: string, calls: NewsInvocation[]) {
-    await wait(60);
-    if (accountId !== DEMO_ACCOUNTS[0]!.id) throw new BackendError("not_found", "This mailbox keeps no channels.");
-    return this.prm2.call(calls);
-  }
-
-  async prmUpload(accountId: string, base64: string) {
-    await wait(100);
-    if (accountId !== DEMO_ACCOUNTS[0]!.id) throw new BackendError("not_found", "This mailbox keeps no channels.");
-    if (base64.length === 0) throw new BackendError("invalid_input", "That file is empty.");
-    return "blob-chat-export";
-  }
-
-  // The demo's contacts carry the server's ids as they are.
-  prmContactPrefix() {
-    return "";
-  }
-  private prmChoices: PrmSettings = { activitiesCalendar: "auto", remindersCalendar: "auto" };
-
-  async updateContactPrivate(id: string, patch: Parameters<Backend["updateContactPrivate"]>[1]) {
-    await wait(80);
-    this.addressBook.updatePrivate(id, patch);
-  }
-
-  async contactEntries(contactId: string) {
-    await wait(80);
-    return this.entries.of(contactId);
-  }
-
-  async createContactEntry(input: ContactEntryInput) {
-    await wait(120);
-    return this.entries.create(input);
-  }
-
-  async updateContactEntry(before: ContactEntry, input: ContactEntryInput) {
-    await wait(120);
-    this.entries.update(before, input);
-  }
-
-  async deleteContactEntry(id: string) {
-    await wait(100);
-    this.entries.delete(id);
-  }
-
-  /** Mail to or from the contact's addresses, newest first, without junk and trash. */
-  async contactMails(contactId: string, position: number) {
-    await wait(100);
-    const contact = this.addressBook.contacts().find((c) => c.id === contactId);
-    const addresses = new Set(contact?.emails.map((e) => e.address.toLowerCase()) ?? []);
-    const skipped = new Set(this.folders.filter((f) => f.role === "junk" || f.role === "trash").map((f) => f.id));
-    const mails = this.messages
-      .filter((m) => !skipped.has(m.folderId))
-      .filter((m) => [m.from, ...m.to, ...m.cc].some((a) => addresses.has(a.email.toLowerCase())))
-      .sort((a, b) => b.date.localeCompare(a.date));
-    const page = mails.slice(position, position + 50);
-    return {
-      mails: page.map((m) => ({
-        id: m.id,
-        localId: m.id,
-        subject: m.subject,
-        fromName: m.from.name || null,
-        fromEmail: m.from.email,
-        receivedAt: m.date,
-        preview: m.snippet,
-      })),
-      next: position + 50 < mails.length ? position + 50 : null,
-    };
-  }
-
-  async exportContactVcard() {
-    // shortcut: the demo has no vCard to save, so it says the save was cancelled.
-    return false;
-  }
-
-  async prmSettings() {
-    await wait(60);
-    return { ...this.prmChoices };
-  }
-
-  async setPrmSettings(_accountId: string, settings: PrmSettings) {
-    await wait(80);
-    this.prmChoices = { ...settings };
   }
 
   /** The demo's contacts all carry their pictures inside. */
@@ -1145,22 +978,16 @@ export class DemoBackend implements Backend {
   private masked = new DemoMasked(lang(), () => {});
   /** The demo's own profile picture, kept in memory; it starts without one. */
   private profile: ProfilePicture = { url: null, visibility: "server", sendFace: false, updated: null };
-  /** The demo's link with UwUDocs, in memory; it starts linked, this device not logged in there. */
+  /** The demo's link with a document archive, in memory; it starts linked with UwUDocs. */
   private uwudocs: UwuDocsStatus = {
     connected: true,
+    kind: "uwudocs",
     url: "https://docs.example.com",
-    autoReceipts: true,
+    organizationId: null,
     lastError: null,
     lastSentAt: null,
   };
-  private uwudocsDocs = new DemoUwudocs(lang());
-
-  private docsOf(accountId: string) {
-    this.serverOnly(accountId);
-    if (!this.uwudocs.connected)
-      throw new BackendError("not_supported", "Dieses Postfach ist nicht mit UwUDocs verbunden.");
-    return this.uwudocsDocs;
-  }
+  private filed = new DemoFiled();
 
   private serverOnly(accountId: string) {
     if (accountId !== this.serverAccount || !this.accounts.some((account) => account.id === accountId)) {
@@ -1177,7 +1004,7 @@ export class DemoBackend implements Backend {
         masked: this.masked.options(),
         profile: { maxSize: 10 * 1024 * 1024, mayBePublic: true },
         backups: true,
-        uwudocs: true,
+        uwudocs: ["uwudocs", "paperless", "papra"],
       },
     ];
   }
@@ -1256,75 +1083,6 @@ export class DemoBackend implements Backend {
 
   private shipmentList: Shipment[] = demoShipments(this.serverAccount);
 
-  /** The UwUMail mailbox's receipts; one of them is the Pixel Parts mail's. */
-  private receiptStore = new DemoReceipts(
-    lang(),
-    this.serverAccount,
-    this.messages.find((m) => m.from.email === "orders@pixelparts.example")?.id ?? null,
-    () => {
-      this.emit({ type: "receipts:changed" });
-      // The parcels list their receipts.
-      this.emit({ type: "shipments:changed" });
-    },
-  );
-
-  /** Like the server: receipts only while the mailbox's parcels are on (they stay when off). */
-  private receiptsOn = () =>
-    this.accounts.some((account) => account.id === this.serverAccount) && this.shipmentsOn(this.serverAccount);
-
-  private receiptsOf(accountId: string) {
-    this.serverOnly(accountId);
-    if (!this.receiptsOn()) throw new BackendError("not_supported", "Receipts are off.");
-    return this.receiptStore;
-  }
-
-  async receiptAccounts() {
-    await wait(40);
-    if (!this.receiptsOn()) return [];
-    return [
-      {
-        accountId: this.serverAccount,
-        graceDays: DEMO_GRACE_DAYS,
-        retentionYears: 10,
-        exportFormats: ["csv" as const, "zip" as const],
-      },
-    ];
-  }
-
-  async receipts(filter: ReceiptFilter, accountId?: string) {
-    await wait(120);
-    if (!this.receiptsOn() || (accountId && accountId !== this.serverAccount)) return { receipts: [], complete: true };
-    return { receipts: this.receiptStore.list(filter), complete: true };
-  }
-
-  async updateReceipt(accountId: string, id: string, patch: ReceiptPatch) {
-    await wait(100);
-    this.receiptsOf(accountId).update(id, patch);
-  }
-
-  async deleteReceipt(accountId: string, id: string) {
-    await wait(150);
-    return this.receiptsOf(accountId).destroy(id);
-  }
-
-  async saveReceiptDocument(accountId: string, document: ReceiptDocument) {
-    await wait(60);
-    downloadLink(this.receiptsOf(accountId).documentUrl(document), document.name);
-    return true;
-  }
-
-  async receiptDocument(accountId: string, document: ReceiptDocument) {
-    const url = this.receiptsOf(accountId).documentUrl(document);
-    return { url, filename: document.name, mimeType: document.type, size: document.size, dangerous: false };
-  }
-
-  async exportReceipts(accountId: string, input: ReceiptExportInput) {
-    await wait(500);
-    const file = this.receiptsOf(accountId).export(input);
-    downloadLink(file.url, file.name);
-    return true;
-  }
-
   /** The demo's UwUMail server has News; its newsletter item is one of the demo's own newsletters. */
   private news = (() => {
     const letter =
@@ -1350,56 +1108,6 @@ export class DemoBackend implements Backend {
   }
 
   private spam = new DemoSpam();
-
-  /** The demo's UwUMail server keeps Space for its own mailbox. */
-  private space = new DemoSpace(this.serverAccount, new Date(), {
-    on: () => this.userSettings.get(this.serverAccount)?.values["space.ai"] !== false,
-    changed: () => this.emit({ type: "space:changed" }),
-    delay: 1200,
-  });
-
-  async spaceAccounts() {
-    await wait(30);
-    return this.accounts.some((a) => a.id === this.space.accountId) ? [{ accountId: this.space.accountId }] : [];
-  }
-
-  async spaceCall(accountId: string, calls: NewsInvocation[]) {
-    await wait(60);
-    if (accountId !== this.space.accountId) throw new BackendError("not_found", "This mailbox has no Space.");
-    if (calls.some(([name]) => !/^(SpaceNote|Journal|SpaceTask|Space)\/[a-zA-Z]+$/.test(name)))
-      throw new BackendError("invalid_input", "Only Space methods.");
-    const responses = this.space.call(calls);
-    if (
-      calls.some(
-        ([name]) =>
-          name.endsWith("/set") ||
-          /^(Space\/(capture|review)|SpaceNote\/(process|undo)|SpaceTask\/moveToTomorrow)$/.test(name),
-      )
-    )
-      this.emit({ type: "space:changed" });
-    return responses;
-  }
-
-  async spaceUpload(accountId: string, base64: string, mimeType: string) {
-    await wait(120);
-    if (accountId !== this.space.accountId) throw new BackendError("not_found", "This mailbox has no Space.");
-    return this.space.upload(`data:${mimeType};base64,${base64}`);
-  }
-
-  async spacePhoto(accountId: string, blobId: string) {
-    await wait(40);
-    if (accountId !== this.space.accountId) throw new BackendError("not_found", "This mailbox has no Space.");
-    const photo = this.space.photo(blobId);
-    if (!photo) throw new BackendError("not_found", "The photo isn't there.");
-    return photo;
-  }
-
-  async spaceEmailId(accountId: string, messageId: string) {
-    // The demo's mail ids are the server's.
-    return accountId === this.space.accountId ? messageId : null;
-  }
-
-  async setCaptureShortcut() {}
 
   async spamAccounts() {
     await wait(30);
@@ -1602,11 +1310,6 @@ export class DemoBackend implements Backend {
     await wait(60);
     return this.shipmentList
       .filter((shipment) => shipment.hidden === hidden)
-      .map((shipment) =>
-        shipment.accountId === this.serverAccount && this.receiptsOn()
-          ? { ...shipment, receipts: this.receiptStore.forShipment(shipment.id) }
-          : shipment,
-      )
       .sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated));
   }
 
@@ -1818,74 +1521,30 @@ export class DemoBackend implements Backend {
   async setUwudocs(accountId: string, patch: UwuDocsPatch): Promise<UwuDocsStatus> {
     await wait(200);
     this.serverOnly(accountId);
-    if (patch.disconnect) {
-      this.uwudocs = { connected: false, url: null, autoReceipts: false, lastError: null, lastSentAt: null };
-    } else {
-      if (patch.code !== undefined) {
-        if (!patch.code.trim().startsWith("uwudocs1:")) {
-          throw new BackendError("invalid_input", "Das ist kein Kopplungscode von UwUDocs.");
-        }
-        this.uwudocs = { ...this.uwudocs, connected: true, url: "https://docs.example.com" };
-      }
-      if (patch.url) this.uwudocs.url = patch.url;
-      if (patch.autoReceipts !== undefined) this.uwudocs.autoReceipts = patch.autoReceipts;
-    }
+    this.uwudocs = nextFiling(this.uwudocs, patch);
     return { ...this.uwudocs };
   }
 
-  async sendToUwudocs(
-    messageId: string,
-    attachmentId?: string,
-    options: { blobId?: string; again?: boolean } = {},
-  ): Promise<void> {
-    await wait(400);
+  private filedMail(messageId: string) {
     const message = this.messages.find((m) => m.id === messageId);
     if (!message) throw new BackendError("not_found", "This message no longer exists.");
     this.serverOnly(message.accountId);
+    return message;
+  }
+
+  async sendToUwudocs(messageId: string, attachmentId?: string, again = false): Promise<void> {
+    await wait(400);
+    this.filedMail(messageId);
     if (!this.uwudocs.connected)
-      throw new BackendError("invalid_input", "Dieses Postfach ist nicht mit UwUDocs verbunden.");
-    this.uwudocsDocs.send(
-      { emailId: messageId, blobId: options.blobId ?? attachmentId ?? null },
-      options.again ?? false,
-    );
-    this.uwudocs.lastSentAt = new Date().toISOString();
+      throw new BackendError("invalid_input", "Dieses Postfach ist mit keinem Dienst verbunden.");
+    this.filed.send(messageId, attachmentId ?? null, again);
+    this.uwudocs = { ...this.uwudocs, lastSentAt: new Date().toISOString() };
   }
 
-  async uwudocsLibraries() {
-    await wait(150);
-    if (!this.accounts.some((a) => a.id === this.serverAccount) || !this.uwudocs.connected) return [];
-    return [this.uwudocsDocs.library(this.serverAccount, this.uwudocs.url ?? "")];
-  }
-
-  async uwudocsLogin(accountId: string, name: string, password: string) {
-    await wait(300);
-    this.docsOf(accountId).login(name, password);
-  }
-
-  async uwudocsLogout(accountId: string) {
-    await wait(100);
-    this.docsOf(accountId).logout();
-  }
-
-  async uwudocsDocument(accountId: string, document: UwuDocsDocument) {
-    const url = this.docsOf(accountId).fileUrl(document.id);
-    return { url, filename: document.filename, mimeType: "application/pdf", size: 48211, dangerous: false };
-  }
-
-  async saveUwudocsDocument(accountId: string, document: UwuDocsDocument) {
+  async uwudocsFiled(messageId: string) {
     await wait(60);
-    downloadLink(this.docsOf(accountId).fileUrl(document.id), document.filename);
-    return true;
-  }
-
-  async deleteUwudocsDocument(accountId: string, id: string) {
-    await wait(150);
-    this.docsOf(accountId).delete(id);
-  }
-
-  async setUwudocsArea(accountId: string, id: string, areas: string[] | null) {
-    await wait(100);
-    this.docsOf(accountId).setArea(id, areas);
+    this.filedMail(messageId);
+    return this.filed.of(messageId);
   }
 
   async createFolder(input: { accountId?: string; name: string; parentId: string | null }) {

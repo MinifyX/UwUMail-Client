@@ -28,7 +28,7 @@ import { openExternal } from "@/lib/platform";
 import { useAccounts } from "@/lib/queries";
 import { useUi } from "@/state/ui";
 import { PickerSheet } from "../mobile/PickerSheet";
-import { LoadFailed } from "../receipts/ReceiptsView";
+import { LoadFailed } from "@/components/ui/LoadFailed";
 import { TabScreen } from "../mobile/TabScreen";
 import { AddSourceDialog, CollectionDialog, EditSourceDialog } from "./NewsDialogs";
 import { NewsReader } from "./NewsReader";

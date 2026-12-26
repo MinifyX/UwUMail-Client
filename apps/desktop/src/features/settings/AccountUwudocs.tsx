@@ -1,46 +1,57 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
-import { Button, Field, TextInput, Toggle } from "@uwusuite/design";
+import { useState, type ComponentProps, type FormEvent } from "react";
+import { Button, Field, Segmented, TextInput } from "@uwusuite/design";
 import { backend } from "@/backend/backend";
-import type { Account, UwuDocsPatch } from "@/backend/types";
+import type { Account, UwuDocsKind, UwuDocsPatch } from "@/backend/types";
 import { Dialog } from "@/components/ui/Dialog";
 import { i18n, useT } from "@/i18n";
 import { formatFullDate } from "@/lib/format";
 import { queryKeys } from "@/lib/queries";
 import { toast } from "@/state/toasts";
-import { useUwudocsStatus } from "../uwudocs/useUwudocs";
+import { FILING_NAMES, useFilingKinds, useUwudocsStatus } from "../uwudocs/useUwudocs";
 
-/** Settings → Mailboxes, per mailbox whose UwUMail server can file in UwUDocs: link, automatic receipts, unlink. */
+const EMPTY = { code: "", url: "", token: "", organizationId: "" };
+
+/** Settings → Mailboxes, per mailbox whose UwUMail server can file documents: link with a service, unlink. */
 export function AccountUwudocs({ account }: { account: Account }) {
   const { t } = useT();
   const client = useQueryClient();
+  const kinds = useFilingKinds(account.id);
   const { data: status } = useUwudocsStatus(account.id);
-  const [code, setCode] = useState("");
-  const [url, setUrl] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<UwuDocsKind | null>(null);
+  const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   if (!status) return null;
-  const address = url ?? status.url ?? "";
+  const connected = status.connected ? (status.kind ?? "uwudocs") : null;
+  const kind = connected ?? chosen ?? kinds[0] ?? "uwudocs";
   const id = `uwudocs-${account.id}`;
 
   const save = async (patch: UwuDocsPatch, done?: string) => {
     setBusy(true);
     try {
       client.setQueryData(queryKeys.uwudocs(account.id), await backend().setUwudocs(account.id, patch));
-      setCode("");
-      setUrl(null);
+      setForm(EMPTY);
       if (done) toast(done, "success");
     } catch (error) {
-      toast(t("uwudocs.failed", { reason: error instanceof Error ? error.message : String(error) }), "error");
+      toast(error instanceof Error ? error.message : String(error), "error");
     } finally {
       setBusy(false);
     }
   };
+  const field = (name: keyof typeof EMPTY) => ({
+    value: form[name],
+    onChange: (value: string) => setForm((current) => ({ ...current, [name]: value })),
+  });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const changedUrl = address.trim() && address.trim() !== status.url ? address.trim() : undefined;
-    if (!status.connected) void save({ code: code.trim(), url: changedUrl }, t("uwudocs.connected"));
-    else if (changedUrl) void save({ url: changedUrl }, t("uwudocs.saved"));
+    const url = form.url.trim();
+    const token = form.token.trim();
+    const done = t("uwudocs.connected", { service: FILING_NAMES[kind] });
+    if (connected) void save({ url }, t("uwudocs.saved"));
+    else if (kind === "uwudocs") void save({ code: form.code.trim(), ...(url ? { url } : {}) }, done);
+    else if (kind === "paperless") void save({ kind, url, token }, done);
+    else void save({ kind, url, token, organizationId: form.organizationId.trim() }, done);
   };
 
   return (
@@ -48,89 +59,103 @@ export function AccountUwudocs({ account }: { account: Account }) {
       <p className="text-[13.5px] font-semibold" id={`${id}-title`}>
         {t("uwudocs.title")}
       </p>
-      {status.connected ? (
-        <p className="text-[12px] text-muted">
-          {t("uwudocs.connectedTo", { url: status.url ?? "" })}
-          {status.lastSentAt !== null &&
-            ` · ${t("uwudocs.lastSent", { date: formatFullDate(status.lastSentAt, i18n.language) })}`}
-        </p>
+      {connected ? (
+        <div className="text-[12px] break-words text-muted">
+          <p>
+            {t("uwudocs.connected", { service: FILING_NAMES[connected] })}
+            {status.url && ` · ${status.url}`}
+          </p>
+          {status.organizationId && (
+            <p>
+              {t("uwudocs.organizationId")}: {status.organizationId}
+            </p>
+          )}
+          {status.lastSentAt !== null && (
+            <p>{t("uwudocs.lastSent", { time: formatFullDate(status.lastSentAt, i18n.language) })}</p>
+          )}
+        </div>
       ) : (
-        <p className="text-[12px] text-muted">{t("uwudocs.hint")}</p>
+        <p className="text-[12px] text-muted">{t("uwudocs.intro")}</p>
       )}
-      {status.connected && status.lastError && (
+      {connected && status.lastError && (
         <p className="mt-1 text-[12px] text-danger" role="status">
           {t("uwudocs.lastError", { error: status.lastError })}
         </p>
       )}
       <form className="mt-2 flex flex-col gap-2.5" aria-labelledby={`${id}-title`} onSubmit={submit}>
-        {!status.connected && (
-          <Field label={t("uwudocs.code")}>
-            {(fieldId, describedBy) => (
-              <TextInput
-                id={fieldId}
-                value={code}
-                required
-                placeholder="uwudocs1:…"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                aria-describedby={describedBy}
-                onChange={(event) => setCode(event.target.value)}
-              />
-            )}
-          </Field>
+        {!connected && kinds.length > 1 && (
+          <Segmented
+            label={t("uwudocs.service")}
+            value={kind}
+            options={kinds.map((value) => ({ value, label: FILING_NAMES[value] }))}
+            onChange={(value) => {
+              setChosen(value);
+              // A token typed for one service has no business in another.
+              setForm(EMPTY);
+            }}
+          />
         )}
-        <Field label={t("uwudocs.address")} hint={t("uwudocs.addressHint")}>
-          {(fieldId, describedBy) => (
-            <TextInput
-              id={fieldId}
+        {!connected && kind === "uwudocs" && (
+          <Entry
+            label={t("uwudocs.code")}
+            hint={t("uwudocs.codeHint")}
+            placeholder="uwudocs1:…"
+            required
+            {...field("code")}
+          />
+        )}
+        {kind === "uwudocs" && (
+          <Entry
+            label={t(connected ? "uwudocs.newAddress" : "uwudocs.url")}
+            hint={t("uwudocs.urlHint")}
+            type="url"
+            required={connected !== null}
+            {...field("url")}
+          />
+        )}
+        {!connected && kind !== "uwudocs" && (
+          <>
+            <Entry
+              label={t("uwudocs.address")}
+              placeholder={`https://${kind}.example.com`}
               type="url"
-              value={address}
-              placeholder="https://docs.example.com"
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              aria-describedby={describedBy}
-              onChange={(event) => setUrl(event.target.value)}
+              required
+              {...field("url")}
             />
-          )}
-        </Field>
+            <Entry
+              label={t("uwudocs.token")}
+              hint={t(`uwudocs.tokenHint.${kind}`)}
+              type="password"
+              required
+              {...field("token")}
+            />
+          </>
+        )}
+        {!connected && kind === "papra" && (
+          <Entry
+            label={t("uwudocs.organizationId")}
+            hint={t("uwudocs.organizationIdHint")}
+            required
+            {...field("organizationId")}
+          />
+        )}
         <div className="flex flex-wrap gap-2">
-          {status.connected ? (
-            <>
-              {url !== null && url.trim() !== (status.url ?? "") && (
-                <Button size="sm" type="submit" busy={busy}>
-                  {t("uwudocs.saveAddress")}
-                </Button>
-              )}
-              <Button size="sm" variant="danger" disabled={busy} onClick={() => setAsking(true)}>
-                {t("uwudocs.disconnect")}
-              </Button>
-            </>
-          ) : (
-            <Button size="sm" type="submit" busy={busy} disabled={!code.trim()}>
-              {t("uwudocs.connect")}
+          {(!connected || form.url.trim()) && (
+            <Button size="sm" type="submit" busy={busy}>
+              {t(connected ? "uwudocs.saveAddress" : "uwudocs.connect")}
+            </Button>
+          )}
+          {connected && (
+            <Button size="sm" variant="danger" disabled={busy} onClick={() => setAsking(true)}>
+              {t("uwudocs.disconnect")}
             </Button>
           )}
         </div>
       </form>
-      {status.connected && (
-        <div className="mt-2.5">
-          <Toggle
-            checked={status.autoReceipts}
-            disabled={busy}
-            onChange={(on) => void save({ autoReceipts: on })}
-            label={t("uwudocs.autoReceipts")}
-            description={t("uwudocs.autoReceiptsDescription")}
-          />
-        </div>
-      )}
       <Dialog
         open={asking}
         onClose={() => setAsking(false)}
-        title={t("uwudocs.disconnectTitle")}
+        title={t("uwudocs.disconnectTitle", { service: FILING_NAMES[kind] })}
         tone="warning"
         width="sm"
         footer={
@@ -142,7 +167,7 @@ export function AccountUwudocs({ account }: { account: Account }) {
               variant="danger"
               onClick={() => {
                 setAsking(false);
-                void save({ disconnect: true }, t("uwudocs.disconnected"));
+                void save({ disconnect: true }, t("uwudocs.disconnected", { service: FILING_NAMES[kind] }));
               }}
             >
               {t("uwudocs.disconnect")}
@@ -150,8 +175,41 @@ export function AccountUwudocs({ account }: { account: Account }) {
           </>
         }
       >
-        <p className="text-[13px] text-muted">{t("uwudocs.disconnectConfirm", { email: account.email })}</p>
+        <p className="text-[13px] text-muted">
+          {t("uwudocs.disconnectConfirm", {
+            email: account.email,
+            service: FILING_NAMES[kind],
+          })}
+        </p>
       </Dialog>
     </div>
+  );
+}
+
+function Entry({
+  label,
+  hint,
+  onChange,
+  ...input
+}: { label: string; hint?: string; onChange: (value: string) => void } & Omit<
+  ComponentProps<typeof TextInput>,
+  "onChange"
+>) {
+  return (
+    <Field label={label} hint={hint}>
+      {(fieldId, describedBy) => (
+        <TextInput
+          {...input}
+          id={fieldId}
+          // Browsers ignore "off" on password fields and would fill in the mail login.
+          autoComplete={input.type === "password" ? "new-password" : "off"}
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-describedby={describedBy}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </Field>
   );
 }

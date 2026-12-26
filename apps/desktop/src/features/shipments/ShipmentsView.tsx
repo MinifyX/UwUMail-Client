@@ -39,9 +39,7 @@ import { useUi } from "@/state/ui";
 import { ThreadReader } from "../mail/ThreadReader";
 import { AddShipment } from "./AddShipment";
 import { TabScreen } from "../mobile/TabScreen";
-import { LoadFailed } from "../receipts/ReceiptsView";
-import { ShipmentReceipts } from "../receipts/ShipmentReceipts";
-import { useReceiptsAvailable } from "../receipts/useReceipts";
+import { LoadFailed } from "@/components/ui/LoadFailed";
 import {
   useHiddenShipments,
   useMergeRefused,
@@ -49,7 +47,6 @@ import {
   useShipmentFocus,
   useShipments,
 } from "./useShipments";
-import { ParcelSegments } from "./ParcelSegments";
 
 const platform: MobilePlatform = isAndroid ? "android" : "ios";
 
@@ -114,8 +111,6 @@ export function ShipmentsView() {
   const { data: hidden = [] } = useHiddenShipments();
   const [adding, setAdding] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
-  // Phones have no receipts tab: they open from here.
-  const receipts = (useReceiptsAvailable() ?? false) && phone;
   const groups = groupShipments(shipments ?? []);
   const nothing = !isLoading && groups.today.length + groups.onTheWay.length + groups.delivered.length === 0;
   // A failed load is no "no parcels": say so and offer to ask again.
@@ -155,7 +150,6 @@ export function ShipmentsView() {
       trailing={
         <NavButton icon={ICONS.add} label={t("shipments.add")} platform={platform} onClick={() => setAdding(true)} />
       }
-      segments={receipts ? <ParcelSegments value="shipments" /> : undefined}
     >
       <div className="flex w-full flex-col gap-6 px-4 pt-2 pb-8">
         {empty ?? (
@@ -655,8 +649,6 @@ function ShipmentCard({ shipment, detail = false }: { shipment: Shipment; detail
           </Button>
         )}
       </div>
-
-      <ShipmentReceipts receipts={shipment.receipts} />
 
       <ShipmentMails shipment={shipment} />
 

@@ -21,7 +21,6 @@ const KIND_ICONS: Record<McpApprovalKind, (typeof ICONS)[keyof typeof ICONS]> = 
   invite: ICONS.invitation,
   respond: ICONS.invitation,
   cancel: ICONS.calendar,
-  prmDelete: ICONS.contacts,
 };
 
 const STATUS_TONES: Record<McpApprovalStatus, TagTone> = {
@@ -265,24 +264,6 @@ export function ApprovalDetails({ approval }: { approval: McpApproval }) {
               </ul>
             </Row>
           )}
-        </dl>
-      );
-    case "prmDelete":
-      return (
-        <dl className="grid gap-3">
-          <Row label={t("approvals.field.entries", { count: d.entries.length })}>
-            <ul className="grid gap-2">
-              {d.entries.map((entry) => (
-                <li key={entry.id} className="rounded-xl border border-hairline p-2">
-                  <div className="text-[12.5px] text-muted" dir="auto">
-                    {entry.contactName} · {entry.kind}
-                  </div>
-                  {entry.title && <PlainText text={entry.title} className="font-bold" />}
-                  {entry.text && <PlainText text={entry.text} />}
-                </li>
-              ))}
-            </ul>
-          </Row>
         </dl>
       );
   }

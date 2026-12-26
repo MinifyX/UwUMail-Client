@@ -16,7 +16,7 @@ import {
   type TabItem,
 } from "@uwusuite/design";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { MailboxView } from "@/backend/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
@@ -36,8 +36,7 @@ import { LazyCalendar } from "../shell/LazyCalendar";
 import { LazyContacts } from "../shell/LazyContacts";
 import { LazyReports } from "../shell/LazyReports";
 import { LazyNews } from "../shell/LazyNews";
-import { LazySpace } from "../shell/LazySpace";
-import { LazyReceipts, LazyShipments } from "../shell/LazyShipments";
+import { LazyShipments } from "../shell/LazyShipments";
 import { SECTIONS, useAvailableSections } from "../shell/AppSwitch";
 import { LazySpam } from "../shell/LazySpam";
 import { MobileList } from "./MobileList";
@@ -79,15 +78,12 @@ function AccountSheet({
   onClose,
   onOpen,
   onSettings,
-  children,
 }: {
   open: boolean;
   onClose: () => void;
   onOpen: (view: MailboxView) => void;
   /** The iPhone has no settings tab: they open from here. */
   onSettings?: () => void;
-  /** The open tab's own rows (Space: which mailbox's Space). */
-  children?: ReactNode;
 }) {
   const { t } = useT();
   const { accounts } = useVisibleAccounts();
@@ -104,7 +100,6 @@ function AccountSheet({
       platform={platform}
     >
       <GroupedList platform={platform}>
-        {children}
         <ListSection>
           {accounts
             .filter((account) => !account.parentId)
@@ -229,7 +224,6 @@ export function MobileShell() {
   // The current tab's segments portal into the slot above the tab bar (TabScreen).
   const [segments, setSegments] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const [accountRows, setAccountRows] = useState<ReactNode>(null);
 
   const tab: Tab = settingsOpen !== null || onSettingsTab ? "settings" : section;
 
@@ -269,13 +263,9 @@ export function MobileShell() {
 
   const tabs: TabItem<Tab>[] = [
     // Calendar and contacts are always there, so the bar doesn't change under the thumb.
-    // Receipts have no tab of their own: they open from the parcels (three to five tabs); the spam
-    // filter is a page of the settings.
+    // The spam filter is a page of the settings.
     ...SECTIONS.filter(
-      ({ id }) =>
-        id !== "receipts" &&
-        id !== "spam" &&
-        (!["shipments", "news", "space", "reports"].includes(id) || available.includes(id)),
+      ({ id }) => id !== "spam" && (!["shipments", "news", "reports"].includes(id) || available.includes(id)),
     ).map(({ id, icon }) => ({
       id: id as Tab,
       icon,
@@ -321,7 +311,7 @@ export function MobileShell() {
 
   const avatar = <AccountButton onClick={() => setAccountsOpen(true)} />;
   const head = useMemo(
-    () => ({ avatar, slot, setSegments, setAccountRows, closeAccounts: () => setAccountsOpen(false) }),
+    () => ({ avatar, slot, setSegments }),
     [slot], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
@@ -365,12 +355,8 @@ export function MobileShell() {
           )
         ) : tab === "shipments" ? (
           <LazyShipments />
-        ) : tab === "receipts" ? (
-          <LazyReceipts />
         ) : tab === "news" ? (
           <LazyNews />
-        ) : tab === "space" ? (
-          <LazySpace />
         ) : tab === "reports" ? (
           <LazyReports />
         ) : tab === "spam" ? (
@@ -417,7 +403,7 @@ export function MobileShell() {
         {!readerOpen && (
           <TabBar
             tabs={tabs}
-            value={tab === "receipts" ? "shipments" : tab}
+            value={tab}
             onChange={changeTab}
             platform={platform}
             label={t("nav.apps")}
@@ -441,9 +427,7 @@ export function MobileShell() {
           onClose={() => setAccountsOpen(false)}
           onOpen={openView}
           onSettings={platform === "ios" ? () => setOnSettingsTab(true) : undefined}
-        >
-          {accountRows}
-        </AccountSheet>
+        />
         <ConfirmDiscardDialog
           open={leavingTo !== null}
           onKeepEditing={() => setLeavingTo(null)}

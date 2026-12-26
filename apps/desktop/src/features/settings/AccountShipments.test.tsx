@@ -75,22 +75,22 @@ describe("a mailbox's parcel detection", () => {
 
   it("asks before switching off, starts on Cancel and keeps them on when cancelled", async () => {
     renderBlock("uwu");
-    fireEvent.click(await screen.findByRole("switch", { name: /Parcels & receipts/ }));
+    fireEvent.click(await screen.findByRole("switch", { name: /Parcels/ }));
     expect(await screen.findByText(/uwu@example\.org/)).toBeTruthy();
     const cancel = screen.getByRole("button", { name: "Cancel" });
     await waitFor(() => expect(document.activeElement).toBe(cancel));
     fireEvent.click(cancel);
     expect(fake.saveUserSettings).not.toHaveBeenCalled();
-    expect(screen.getByRole("switch", { name: /Parcels & receipts/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("switch", { name: /Parcels/ }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("switches off on the server after the confirmation", async () => {
     renderBlock("uwu");
-    fireEvent.click(await screen.findByRole("switch", { name: /Parcels & receipts/ }));
+    fireEvent.click(await screen.findByRole("switch", { name: /Parcels/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Turn off and delete" }));
     await waitFor(() => expect(fake.saveUserSettings).toHaveBeenCalledWith("uwu", { shipments: "off" }));
     await waitFor(() =>
-      expect(screen.getByRole("switch", { name: /Parcels & receipts/ }).getAttribute("aria-checked")).toBe("false"),
+      expect(screen.getByRole("switch", { name: /Parcels/ }).getAttribute("aria-checked")).toBe("false"),
     );
   });
 
@@ -113,7 +113,7 @@ describe("a mailbox's parcel detection", () => {
   it("lists the learned parcel senders only where the server learns them, and takes one off", async () => {
     learned = [{ id: "l1", sender: "ankuendigung@carrier.example" }];
     renderBlock("uwu");
-    await screen.findByText("Parcels & receipts");
+    await screen.findByText("Parcels");
     expect(fake.shipmentLearned).not.toHaveBeenCalled();
     cleanup();
 

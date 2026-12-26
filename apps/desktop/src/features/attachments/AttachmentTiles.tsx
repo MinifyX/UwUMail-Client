@@ -100,7 +100,7 @@ export function AttachmentTiles({
 }: {
   attachments: Attachment[];
   sender: Address;
-  /** The mail's, for "In UwUDocs ablegen" in the viewer. */
+  /** The mail's, for filing the attachment from the viewer. */
   accountId?: string;
   messageId?: string;
 }) {

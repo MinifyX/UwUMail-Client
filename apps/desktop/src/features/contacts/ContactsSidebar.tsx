@@ -27,8 +27,6 @@ import { useUi } from "@/state/ui";
 import { SignInAgainHint } from "../accounts/SignInAgain";
 import { startNewContact, useContactsUi } from "./state";
 import { useAddressBooks, useContacts, useContactsAccounts } from "./useContactsData";
-import { ContactSearch, PrmNav } from "./prm2/PrmNav";
-import { usePrmOn } from "./prm2/usePrm2";
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -58,7 +56,6 @@ export function ContactsSidebar({
 }) {
   const { t } = useT();
   const openSettings = useUi((s) => s.openSettings);
-  const prmOn = usePrmOn() === true;
   return (
     <nav className={clsx("flex h-full flex-col gap-4 px-3 pt-4 pb-3", className)} aria-label={t("contacts.title")}>
       {!inSheet && (
@@ -66,7 +63,6 @@ export function ContactsSidebar({
           <div className="flex items-center justify-between px-2">
             <Wordmark product="Mail" icon={<LogoSymbol className="h-[1.3em] w-auto" />} className="text-[19px]" />
           </div>
-          {prmOn && <ContactSearch />}
           <Button
             variant="primary"
             size="lg"
@@ -82,8 +78,7 @@ export function ContactsSidebar({
         </>
       )}
       <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1">
-        {prmOn && <PrmNav onNavigate={onNavigate} />}
-        <AddressBookList onNavigate={onNavigate} prmOn={prmOn} />
+        <AddressBookList onNavigate={onNavigate} />
       </div>
       <div className="flex flex-col gap-0.5 border-t border-hairline pt-3">
         <SidebarLink
@@ -102,7 +97,7 @@ export function ContactsSidebar({
 }
 
 /** All contacts, then each address book with its count, by mailbox; "…" to rename, make default or delete. */
-function AddressBookList({ onNavigate, prmOn = false }: { onNavigate?: () => void; prmOn?: boolean }) {
+function AddressBookList({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useT();
   const client = useQueryClient();
   const { data: books = [] } = useAddressBooks();
@@ -196,20 +191,17 @@ function AddressBookList({ onNavigate, prmOn = false }: { onNavigate?: () => voi
             />
           );
         })}
-      {/* With PRM, "Alle Kontakte" sits in the PRM pages above. */}
-      {!prmOn && (
-        <ul className="flex flex-col gap-0.5">
-          <BookRow
-            icon={ICONS.contacts}
-            name={t("contacts.all")}
-            count={count(null)}
-            selected={bookId === null}
-            items={[]}
-            onPick={() => pick(null)}
-          />
-        </ul>
-      )}
-      <div className={clsx("flex items-center justify-between pr-1 pl-3", !prmOn && "pt-3")}>
+      <ul className="flex flex-col gap-0.5">
+        <BookRow
+          icon={ICONS.contacts}
+          name={t("contacts.all")}
+          count={count(null)}
+          selected={bookId === null}
+          items={[]}
+          onPick={() => pick(null)}
+        />
+      </ul>
+      <div className="flex items-center justify-between pt-3 pr-1 pl-3">
         <h2 id="uwu-address-books" className="text-[12px] font-bold tracking-wide text-muted uppercase">
           {t("contacts.addressBooks")}
         </h2>

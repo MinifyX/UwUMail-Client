@@ -16,7 +16,6 @@ import { requestOpenLink } from "@/state/links";
 import { useSettings } from "@/state/settings";
 import { toast } from "@/state/toasts";
 import { AttachmentTiles } from "../attachments/AttachmentTiles";
-import { MailInSpace } from "../space/SpaceLinks";
 import { MessageLabels } from "../assist/LabelChips";
 import { MailInvitationCard } from "../calendar/Invitation";
 import { MessageAssistCards } from "../assist/ReaderAssist";
@@ -36,7 +35,7 @@ import {
   type Appearance,
 } from "./MessageBody";
 import { useMailDates } from "../dates/useMailDates";
-import { ReceiptMailCard } from "../receipts/ReceiptMailCard";
+import { FiledMark } from "../uwudocs/FiledMark";
 import { ShipmentChip } from "../shipments/ShipmentChip";
 import { AiDraftChip } from "../approvals/AiDraftNote";
 
@@ -422,7 +421,7 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail, on
 
         {!message.flags.draft && <MessageLabels message={message} canEdit />}
         {!message.flags.draft && <ShipmentChip emailId={message.id} />}
-        {!message.flags.draft && <ReceiptMailCard emailId={message.id} />}
+        {!message.flags.draft && <FiledMark message={message} />}
         <MessageAssistCards message={message} inJunk={inJunk} />
 
         {banner && (
@@ -463,7 +462,6 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail, on
           accountId={message.accountId}
           messageId={message.id}
         />
-        {!message.flags.draft && <MailInSpace message={message} className="mt-3" />}
       </article>
     </AssistForAccount>
   );

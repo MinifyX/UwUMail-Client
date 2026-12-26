@@ -69,15 +69,9 @@ export const queryKeys = {
   shipments: ["shipments"] as const,
   /** Everything News; sources, collections, items and lists below it. */
   news: ["news"] as const,
-  /** Everything Space: the mailboxes, notes, journal and tasks below it. */
-  space: ["space"] as const,
   hiddenShipments: ["shipments", "hidden"] as const,
   /** Per mailbox whether it has parcels; under "shipments", so a change of those refreshes it too. */
   shipmentAccounts: ["shipments", "accounts"] as const,
-  /** Mailboxes with receipts; under "shipments", as they come and go with the parcel switch. */
-  receiptAccounts: ["shipments", "receiptAccounts"] as const,
-  /** Every receipt list and the card above a mail, so one invalidation reloads them all. */
-  receipts: ["receipts"] as const,
   /** Per mailbox whether its DMARC/TLS reports go to the report overview. */
   reportAccounts: ["reports", "accounts"] as const,
   /** The sender groups with their unread counts. */
@@ -88,10 +82,10 @@ export const queryKeys = {
   /** Per mailbox what its UwUMail server says about tracking pixels. */
   trackerPolicy: (accountId: string) => ["trackerPolicy", accountId] as const,
   profilePicture: (accountId: string) => ["profilePicture", accountId] as const,
-  /** The mailbox's link with UwUDocs. */
+  /** The mailbox's link with its document service. */
   uwudocs: (accountId: string) => ["uwudocs", accountId] as const,
-  /** The documents of every mailbox linked with UwUDocs, and what each filed there. */
-  uwudocsLibraries: ["uwudocsLibraries"] as const,
+  /** What of a mail is filed there already. */
+  uwudocsFiled: (messageId: string) => ["uwudocsFiled", messageId] as const,
   /** The people of a mailbox's server, to share calendars with. */
   calendarPeople: (accountId: string) => ["calendarPeople", accountId] as const,
   /** The photo Microsoft or Google keep for a contact. */
@@ -108,17 +102,15 @@ export const queryKeys = {
 
 /** What a mailbox back online asks again: lists asked while it was away came back without it. */
 const ASKED_WITHOUT_IT = [
-  ["spaceAccounts"],
-  queryKeys.shipments, // with the parcel and receipt mailboxes
-  queryKeys.receipts,
+  queryKeys.shipments,
   queryKeys.contacts,
   queryKeys.addressBooks,
   ["contactsAvailable"],
   ["calendarsAvailable"],
 ];
 
-/** Key roots of the lists a phone reloads (when stale) on coming back: the ones above, the space too. */
-const RELOADED_ON_RETURN = new Set(["spaceAccounts", "space", "shipments", "receipts", "contacts", "addressBooks"]);
+/** Key roots of the lists a phone reloads (when stale) on coming back: the ones above. */
+const RELOADED_ON_RETURN = new Set(["shipments", "contacts", "addressBooks"]);
 export const reloadOnReturn = (query: Query) => RELOADED_ON_RETURN.has(String(query.queryKey[0]));
 
 const down = (status: AccountStatus | undefined) => status?.state === "offline" || status?.state === "error";
@@ -734,11 +726,6 @@ export function useBackendEvents() {
         approvalHidden: t("approvals.notification.hidden"),
         approvalLook: t("approvals.notification.look"),
         approvalReject: t("approvals.notification.reject"),
-        reminderTitle: t("space.reminder.title"),
-        reviewTitle: t("space.review.title"),
-        reviewBody: t("space.review.notification", { done: "{done}", left: "{left}" }),
-        yearReviewTitle: t("space.yearReview.offer"),
-        yearReviewBody: t("space.yearReview.notification", { year: "{year}" }),
       })
       .catch(() => {});
   }, [notifyShowContent, t, mutedKey, quietHours, codeOnLockScreen, notifyShipments, notifyNews]);
@@ -829,7 +816,6 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: ["trackerPolicy"] });
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
           void client.invalidateQueries({ queryKey: queryKeys.shipmentAccounts });
-          void client.invalidateQueries({ queryKey: queryKeys.receiptAccounts });
           void client.invalidateQueries({ queryKey: [...queryKeys.news, "accounts"] });
           void client.invalidateQueries({ queryKey: ["reports"] });
           void client.invalidateQueries({ queryKey: queryKeys.mcpApprovals });
@@ -855,17 +841,6 @@ export function useBackendEvents() {
           break;
         case "shipments:changed":
           void client.invalidateQueries({ queryKey: queryKeys.shipments });
-          break;
-        case "receipts:changed":
-          void client.invalidateQueries({ queryKey: queryKeys.receipts });
-          // The parcels list their receipts in short.
-          void client.invalidateQueries({ queryKey: queryKeys.shipments });
-          break;
-        case "space:changed":
-          void client.invalidateQueries({ queryKey: queryKeys.space });
-          break;
-        case "space:capture":
-          useUi.getState().setCaptureOpen(true);
           break;
         case "news:changed":
           // Not the pictures: they never change under their address.

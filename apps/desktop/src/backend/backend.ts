@@ -54,12 +54,7 @@ import type {
   MailScheduling,
   ParticipationStatus,
   Contact,
-  ContactEntry,
-  ContactEntryInput,
   ContactInput,
-  ContactMailPage,
-  ContactPrivate,
-  PrmSettings,
   ContactRecord,
   ContactsAccount,
   DiscoveredSettings,
@@ -87,8 +82,7 @@ import type {
   Person,
   ProfilePicture,
   ProfilePicturePatch,
-  UwuDocsDocument,
-  UwuDocsLibrary,
+  UwuDocsFiled,
   UwuDocsPatch,
   UwuDocsStatus,
   Protocol,
@@ -111,12 +105,6 @@ import type {
   ShipmentPatch,
   ShipmentRefusal,
   ShipmentStatus,
-  ReceiptList,
-  ReceiptAccount,
-  ReceiptDocument,
-  ReceiptExportInput,
-  ReceiptFilter,
-  ReceiptPatch,
   BackupFilter,
   BackupPreview,
   BackupRestoreOutcome,
@@ -129,7 +117,6 @@ import type {
   UnsubscribeOutcome,
   UpdateInfo,
   NewsAccount,
-  SpaceAccount,
   SpamAccount,
   NewsInvocation,
 } from "./types";
@@ -401,39 +388,6 @@ export interface Backend {
   companyLogo(email: string): Promise<Blob | null>;
 
   /**
-   * Changes only what the own account keeps about a card (star, archive, stay in touch); also on
-   * read-only books. Only contacts of accounts with `prm` (see contactsAccounts) have it.
-   */
-  updateContactPrivate(
-    id: string,
-    patch: Partial<Pick<ContactPrivate, "favorite" | "archived" | "stayInTouchDays">>,
-  ): Promise<void>;
-  /** Every entry on a contact. */
-  contactEntries(contactId: string): Promise<ContactEntry[]>;
-  /** Returns the new entry's id. A relationship to another card also appears there. */
-  createContactEntry(input: ContactEntryInput): Promise<string>;
-  /** What can't change (the kind, whom a linked relationship names) stays as it was. */
-  updateContactEntry(before: ContactEntry, input: ContactEntryInput): Promise<void>;
-  deleteContactEntry(id: string): Promise<void>;
-  /** A page of the mail to and from a contact, newest first, without junk and trash. */
-  contactMails(contactId: string, position: number): Promise<ContactMailPage>;
-  /** Saves the contact as a vCard where the user picks; false when they cancelled. */
-  exportContactVcard(id: string): Promise<boolean>;
-  /** The calendars an account's activities and reminders go to (with `prmCalendars`). */
-  prmSettings(accountId: string): Promise<PrmSettings>;
-  setPrmSettings(accountId: string, settings: PrmSettings): Promise<void>;
-  /**
-   * PRM 2's methods (`PrmChannel/*`, `PrmHandle/*`, `PrmMessage/*`, `PrmSignal/*`,
-   * `PrmPhotoSource/*`, `PrmPhotoPerson/*`, `PrmSuggestion/*`, `Prm/*`) in an
-   * account with `prmChannels`; call ids are the positions. See prmChannels.ts.
-   */
-  prmCall(accountId: string, calls: NewsInvocation[]): Promise<[string, Record<string, unknown>][]>;
-  /** A chat export (base64) for `Prm/importChat`; returns the blob id. */
-  prmUpload(accountId: string, base64: string, mimeType: string): Promise<string>;
-  /** What turns a card or entry id of the server into the app's (prepended) for an account. */
-  prmContactPrefix(accountId: string): string;
-
-  /**
    * Per mailbox on a UwUMail server, whether it makes masked addresses and keeps a profile
    * picture; other mailboxes and servers that can't be reached right now are left out.
    */
@@ -480,20 +434,6 @@ export interface Backend {
   undoRecognizeShipment(accountId: string, messageId: string, forgetSender: boolean): Promise<void>;
   /** The senders whose mail always counts as parcel mail, after taking `remove` off the list. */
   shipmentLearned(accountId: string, remove?: string[]): Promise<IgnoredSender[]>;
-  /** Mailboxes whose UwUMail server keeps receipts (they come and go with its parcel switch). */
-  receiptAccounts(): Promise<ReceiptAccount[]>;
-  /** The receipts the filter names, of one mailbox or of all, newest first (trashed ones only with `trashed: true`). */
-  receipts(filter: ReceiptFilter, accountId?: string): Promise<ReceiptList>;
-  /** Marks it business, remembers its payee or takes it back from the trash. */
-  updateReceipt(accountId: string, id: string, patch: ReceiptPatch): Promise<void>;
-  /** Gone at once, or (business) into the trash: until when it waits there, null when gone. */
-  deleteReceipt(accountId: string, id: string): Promise<string | null>;
-  /** Saves a receipt's PDF where the user picks; false when they cancelled. */
-  saveReceiptDocument(accountId: string, document: ReceiptDocument): Promise<boolean>;
-  /** The receipt's PDF as a file the preview can show. */
-  receiptDocument(accountId: string, document: ReceiptDocument): Promise<AttachmentContent>;
-  /** Makes the CSV or ZIP on the server and saves it where the user picks; false when cancelled. */
-  exportReceipts(accountId: string, input: ReceiptExportInput): Promise<boolean>;
   /** Mailboxes whose UwUMail server has a spam filter the person looks after (never shares). */
   spamAccounts(): Promise<SpamAccount[]>;
   /**
@@ -510,24 +450,6 @@ export interface Backend {
   newsCall(accountId: string, calls: NewsInvocation[]): Promise<[string, Record<string, unknown>][]>;
   /** A News picture (`/jmap/image/…` of its server) as a `data:` URL. */
   newsImage(accountId: string, url: string): Promise<string>;
-  /** Mailboxes whose own UwUMail account has Space (never shares), and the ones that can't be asked now. */
-  spaceAccounts(): Promise<SpaceAccount[]>;
-  /**
-   * Runs Space JMAP methods (`SpaceNote/`, `Journal/`, `SpaceTask/`, `Space/capture` only) in one
-   * request and hands back the raw responses, `["error", { type }]` included.
-   */
-  spaceCall(accountId: string, calls: NewsInvocation[]): Promise<[string, Record<string, unknown>][]>;
-  /** Uploads a journal photo (base64, at most 15 MB) into the mailbox's account; returns its blob id. */
-  spaceUpload(accountId: string, base64: string, mimeType: string): Promise<string>;
-  /** A journal photo (its blob id from `photos`) as a `data:` URL. */
-  spacePhoto(accountId: string, blobId: string): Promise<string>;
-  /** The server's id of a mail of the mailbox (the app's message id) for a Space link; null when it has none. */
-  spaceEmailId(accountId: string, messageId: string): Promise<string | null>;
-  /**
-   * The global shortcut and the tray entry for quick capture (desktop only); null takes both away,
-   * "" keeps only the tray entry. Throws when the system won't give the shortcut.
-   */
-  setCaptureShortcut(shortcut: string | null): Promise<void>;
   /** Subscribes to the feeds of an OPML file (at most 2 MB), its bytes as base64 (`data`). */
   newsOpmlImport(accountId: string, data: string): Promise<{ created: number; failed: number }>;
   /** Saves the sources as OPML where the person picks; false when they cancelled. */
@@ -546,32 +468,14 @@ export interface Backend {
   /** Stores a new picture (already cropped) or removes it with null; returns it after the change. */
   setProfilePicture(accountId: string, picture: Blob | null): Promise<ProfilePicture>;
   updateProfilePicture(accountId: string, patch: ProfilePicturePatch): Promise<void>;
-  /** The mailbox's link with UwUDocs (only where `ServerAccountFeatures.uwudocs`). */
+  /** The mailbox's link with a document archive (only where `ServerAccountFeatures.uwudocs` names a service). */
   uwudocsStatus(accountId: string): Promise<UwuDocsStatus>;
-  /** Links with a pairing code, changes the address or automatic receipts, or disconnects. */
+  /** Links with a service, changes the address of UwUDocs, or disconnects. */
   setUwudocs(accountId: string, patch: UwuDocsPatch): Promise<UwuDocsStatus>;
-  /**
-   * Files the mail, or one of its attachments (the app's id, or `blobId` the server's as receipts
-   * name their PDFs), in UwUDocs through its server. Already there: `already_filed` unless `again`.
-   */
-  sendToUwudocs(
-    messageId: string,
-    attachmentId?: string,
-    options?: { blobId?: string; again?: boolean },
-  ): Promise<void>;
-  /** Every mailbox linked with UwUDocs, with its documents where this device is logged in there. */
-  uwudocsLibraries(): Promise<UwuDocsLibrary[]>;
-  /** Logs in at the mailbox's UwUDocs; only the session is kept (keychain), never the password. */
-  uwudocsLogin(accountId: string, name: string, password: string): Promise<void>;
-  uwudocsLogout(accountId: string): Promise<void>;
-  /** A UwUDocs document as a file the preview can show. */
-  uwudocsDocument(accountId: string, document: UwuDocsDocument): Promise<AttachmentContent>;
-  /** Saves a UwUDocs document where the user picks; false when they cancelled. */
-  saveUwudocsDocument(accountId: string, document: UwuDocsDocument): Promise<boolean>;
-  /** Deletes it in UwUDocs, for good. */
-  deleteUwudocsDocument(accountId: string, id: string): Promise<void>;
-  /** Puts it into these areas by hand; null sorts it automatically again. */
-  setUwudocsArea(accountId: string, id: string, areas: string[] | null): Promise<void>;
+  /** Files the mail, or one of its attachments, in the linked service. Already there: `already_filed` unless `again`. */
+  sendToUwudocs(messageId: string, attachmentId?: string, again?: boolean): Promise<void>;
+  /** What of a mail is filed already. */
+  uwudocsFiled(messageId: string): Promise<UwuDocsFiled>;
   /** The mailbox's own deleted mail in its server's backups, newest first (up to 200). */
   searchBackups(accountId: string, filter: BackupFilter): Promise<BackupSearch>;
   /** Up to 10 mails from the backups with their text. */
@@ -875,14 +779,6 @@ export interface Backend {
     approvalHidden?: string;
     approvalLook?: string;
     approvalReject?: string;
-    /** The title of a Space task's reminder. */
-    reminderTitle?: string;
-    /** The evening review: its title, and its text with `{done}` and `{left}`. */
-    reviewTitle?: string;
-    reviewBody?: string;
-    /** December's year review offer: its title, and its text with `{year}`. */
-    yearReviewTitle?: string;
-    yearReviewBody?: string;
   }): Promise<void>;
   /** The mailto: link UwUMail was opened with, handed out once. */
   takeMailto(): Promise<MailtoDraft | null>;

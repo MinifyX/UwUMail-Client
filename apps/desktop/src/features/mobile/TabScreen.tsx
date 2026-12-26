@@ -12,9 +12,6 @@ export interface TabHead {
   slot: HTMLElement | null;
   /** A page with segments asks the shell for the slot (and gives it back when it goes). */
   setSegments: (on: boolean) => void;
-  /** Extra rows at the top of the account sheet while the tab shows (Space: which mailbox's Space). */
-  setAccountRows: (rows: ReactNode) => void;
-  closeAccounts: () => void;
 }
 
 export const TabHeadContext = createContext<TabHead | null>(null);
@@ -30,7 +27,6 @@ export function TabScreen({
   trailing,
   segments,
   onRefresh,
-  accountRows,
   children,
 }: {
   title: string;
@@ -39,8 +35,6 @@ export function TabScreen({
   /** `<Segmented size="large" …/>` for the tab's sub-areas; leave out on tabs without any. */
   segments?: ReactNode;
   onRefresh?: () => Promise<unknown> | void;
-  /** `<ListSection>`s shown at the top of the account sheet behind the avatar. */
-  accountRows?: ReactNode;
   children: ReactNode;
 }) {
   const head = useContext(TabHeadContext);
@@ -51,12 +45,6 @@ export function TabScreen({
     setSegments(true);
     return () => setSegments(false);
   }, [wantsSlot, setSegments]);
-  const setAccountRows = head?.setAccountRows;
-  useEffect(() => {
-    if (!setAccountRows || !accountRows) return;
-    setAccountRows(accountRows);
-    return () => setAccountRows(null);
-  }, [accountRows, setAccountRows]);
 
   return (
     <Screen
