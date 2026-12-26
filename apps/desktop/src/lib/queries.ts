@@ -46,10 +46,6 @@ export const queryKeys = {
   addressBooks: ["addressBooks"] as const,
   contacts: ["contacts"] as const,
   contactsAccounts: ["contactsAccounts"] as const,
-  // Under `contacts`, so a change of the contacts reloads them too.
-  contactEntries: ["contacts", "entries"] as const,
-  contactMails: ["contacts", "mails"] as const,
-  prmSettings: ["prmSettings"] as const,
   /** The AI assistant: where its settings live, and per scope (a UwUMail account or "device"). */
   assistScopes: ["assistScopes"] as const,
   assistFeatures: ["assistFeatures"] as const,
@@ -807,8 +803,7 @@ export function useBackendEvents() {
           break;
         case "accounts:changed":
           void client.invalidateQueries({ queryKey: queryKeys.accounts });
-          // Space and the spam filter come and go with the mailboxes.
-          void client.invalidateQueries({ queryKey: ["spaceAccounts"] });
+          // The spam filter comes and goes with the mailboxes.
           void client.invalidateQueries({ queryKey: ["spam", "accounts"] });
           void client.invalidateQueries({ queryKey: queryKeys.folders });
           void client.invalidateQueries({ queryKey: queryKeys.identities });
