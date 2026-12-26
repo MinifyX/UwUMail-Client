@@ -47,10 +47,6 @@ object UwuBridge {
                 Notifications.showNews(app, args)
                 null
             }
-            "notifySpaceReminder" -> {
-                Notifications.showReminder(app, args)
-                null
-            }
             "notifyApproval" -> {
                 Notifications.showApproval(app, args)
                 null
@@ -115,30 +111,6 @@ object UwuBridge {
                 val window = activity.get() ?: return "false"
                 window.confirm(args.getString("title"), args.getString("message"), args.getString("ok"), args.getString("cancel"))
                     .toString()
-            }
-            "prmSync" -> {
-                Prm.sync(app, args.optJSONObject("snapshot"))
-                null
-            }
-            "prmTake" -> Prm.take(app)
-            "prmCallLogAllowed" -> {
-                val allowed = Prm.callLogAllowed(app) ?: return null
-                if (!allowed && args.optBoolean("request")) {
-                    (activity.get()?.requestCallLog() ?: false).toString()
-                } else {
-                    allowed.toString()
-                }
-            }
-            "prmCallLog" -> Prm.callLog(app, args.getLong("since"))
-            "spaceSync" -> {
-                Space.sync(app, args.optJSONObject("today"))
-                null
-            }
-            "dictationAvailable" -> Dictation.available(app, args.getString("language")).toString()
-            "dictate" -> Dictation.listen(activity.get(), args.getString("language"))
-            "dictateStop" -> {
-                Dictation.stop()
-                null
             }
             else -> throw IllegalArgumentException("Unknown call $method")
         }

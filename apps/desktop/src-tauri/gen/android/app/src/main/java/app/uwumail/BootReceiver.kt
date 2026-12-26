@@ -12,8 +12,6 @@ class BootReceiver : BroadcastReceiver() {
                 MailWatchService.start(context)
                 // Tells the distributor about UwUMail's accounts again and renews their subscriptions.
                 Push.refresh(context)
-                // Alarms don't survive a reboot: the "Wie war …?" questions come back from the last snapshot.
-                Prm.restore(context)
             }
         }
     }

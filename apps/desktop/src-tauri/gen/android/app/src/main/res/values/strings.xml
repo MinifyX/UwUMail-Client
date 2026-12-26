@@ -3,7 +3,6 @@
     <string name="app_name">UwUMail</string>
     <string name="main_activity_title">UwUMail</string>
     <string name="channel_mail">New mail</string>
-    <string name="channel_reminder">Space reminders</string>
     <string name="channel_watch">Waiting for new mail</string>
     <string name="channel_watch_description">Keeps UwUMail connected so new mail arrives right away. You can hide this notification.</string>
     <string name="watch_title_playful">Nyu is watching your mailbox ♡</string>
@@ -12,8 +11,6 @@
     <string name="action_read">Mark as read</string>
     <string name="action_archive">Archive</string>
     <string name="action_hide">Hide</string>
-    <string name="channel_prm">After meetings</string>
-    <string name="share_import_chat">Import chat</string>
     <string name="no_subject">(no subject)</string>
     <string name="hidden_mail_title">New mail</string>
     <string name="hidden_mail_text">Open UwUMail to read it</string>
@@ -21,11 +18,4 @@
         <item quantity="one">%d new mail</item>
         <item quantity="other">%d new mails</item>
     </plurals>
-    <string name="share_space">Into Space</string>
-    <string name="space_tile">Capture in Space</string>
-    <string name="space_widget">Space</string>
-    <string name="space_widget_description">A button for a quick note, and what\'s left for today.</string>
-    <string name="space_widget_today">Today</string>
-    <string name="space_widget_done">Nothing left for today.</string>
-    <string name="space_widget_setup">Open UwUMail to set up Space.</string>
 </resources>
