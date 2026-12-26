@@ -31,6 +31,8 @@ export function AccountUwudocs({ account }: { account: Account }) {
     setBusy(true);
     try {
       client.setQueryData(queryKeys.uwudocs(account.id), await backend().setUwudocs(account.id, patch));
+      // What was filed belongs to the connection it went out over.
+      void client.invalidateQueries({ queryKey: ["uwudocsFiled"] });
       setForm(EMPTY);
       if (done) toast(done, "success");
     } catch (error) {
