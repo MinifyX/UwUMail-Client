@@ -126,7 +126,12 @@ fn set_arguments(patch: &UwuDocsPatch, kinds: &[String]) -> Result<Value> {
         return Ok(json!({ "disconnect": true }));
     }
     if let Some(code) = given(&patch.code) {
-        return Ok(json!({ "code": code }));
+        let mut arguments = json!({ "code": code });
+        // Where the server reaches UwUDocs, when that isn't the code's own address.
+        if let Some(url) = given(&patch.url) {
+            arguments["url"] = json!(url);
+        }
+        return Ok(arguments);
     }
     let Some(kind) = given(&patch.kind) else {
         return Ok(json!({ "url": given(&patch.url) }));
@@ -202,6 +207,8 @@ mod tests {
         let all = kinds(&json!({ "kinds": KINDS }));
         let set = |patch: Value, kinds: &[String]| set_arguments(&serde_json::from_value(patch).unwrap(), kinds);
         assert_eq!(set(json!({ "code": " uwudocs1:x " }), &all).unwrap(), json!({ "code": "uwudocs1:x" }));
+        let elsewhere = json!({ "code": "uwudocs1:x", "url": "https://docs.example.com" });
+        assert_eq!(set(elsewhere.clone(), &all).unwrap(), elsewhere);
         let papra =
             json!({ "kind": "papra", "url": "https://papra.example.com", "token": "t", "organizationId": "org_1" });
         assert_eq!(set(papra.clone(), &all).unwrap(), papra);
