@@ -166,39 +166,6 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         }
         return;
     }
-    // A Space task's reminder: a tap opens the task (ios_notifications.rs).
-    if let EngineEvent::SpaceChanged { reminders, review, year_review } = event {
-        let prefs = crate::notify_prefs::get();
-        for reminder in reminders {
-            if crate::apple_push::covers(&reminder.account_id) {
-                continue; // the push brings it (apple_push.rs)
-            }
-            let (title, body) = notify::reminder_notification(&prefs, reminder);
-            let mut builder = app.notification().builder().title(title).body(body);
-            for (key, value) in crate::ios_notifications::space_extras(reminder) {
-                builder = builder.extra(key, value);
-            }
-            let _ = builder.show();
-        }
-        // The evening review: a tap opens it.
-        if let Some(review) = review.as_ref().filter(|review| !crate::apple_push::covers(&review.account_id))
-            && let Some((title, body)) = notify::review_notification(&prefs, review)
-        {
-            let builder = app.notification().builder().title(title).body(body);
-            let _ = builder.extra(crate::ios_notifications::SPACE_REVIEW_ACCOUNT_ID, review.account_id.clone()).show();
-        }
-        // December's year review offer: a tap opens the review with that year chosen.
-        if let Some(review) = year_review.as_ref().filter(|review| !crate::apple_push::covers(&review.account_id))
-            && let Some((title, body)) = notify::year_review_notification(&prefs, review)
-        {
-            let builder = app.notification().builder().title(title).body(body);
-            let _ = builder
-                .extra(crate::ios_notifications::SPACE_YEAR_REVIEW_ACCOUNT_ID, review.account_id.clone())
-                .extra(crate::ios_notifications::SPACE_YEAR_REVIEW_YEAR, review.year.to_string())
-                .show();
-        }
-        return;
-    }
     // An AI assistant waits for a yes. No "Look" and "Reject" buttons (the notification plugin
     // registers no action types); a tap opens UwUMail, whose banner leads to the approval.
     if let EngineEvent::ApprovalsChanged { notices, .. } = event {
@@ -273,20 +240,12 @@ fn opening(app: &AppHandle, thread_id: &str, message_id: &str) -> tauri_plugin_n
         .extra(crate::ios_notifications::MESSAGE_ID, message_id)
 }
 
-/// The Space widget's link (apple/Extensions/Widgets).
-const SPACE_CAPTURE_LINK: &str = "app.uwumail://space/capture";
-
-/// Links UwUMail was opened with. Besides the Space widget's, only the sign-in link counts: the
-/// engine hands it to the sign-in that is waiting, which checks `state` and its PKCE verifier,
-/// so a link from anywhere else changes nothing. The link itself is never logged, it carries the authorization code.
+/// Links UwUMail was opened with. Only the sign-in link counts: the engine hands it to
+/// the sign-in that is waiting, which checks `state` and its PKCE verifier, so a link from
+/// anywhere else changes nothing. The link itself is never logged, it carries the authorization code.
 pub fn on_run_event<R: Runtime>(app: &AppHandle<R>, event: RunEvent) {
     let RunEvent::Opened { urls } = event else { return };
     for url in urls {
-        // The Space widget's tap: only opens the empty capture field.
-        if url.as_str() == SPACE_CAPTURE_LINK {
-            crate::ios_notifications::deliver(serde_json::json!({ "kind": "spaceCapture" }));
-            continue;
-        }
         let Some(engine) = app.try_state::<Engine>() else { return };
         let accepted = engine.finish_sign_in(url.as_str());
         println!("UwUMail: {}", if accepted { "sign-in link handed over" } else { "link ignored" });
@@ -372,11 +331,6 @@ pub fn remember_offline_days(_days: Option<u32>) -> Result<(), Error> {
     Ok(())
 }
 
-/// Quick capture on phones comes with widgets and share sheets (Space phase 4).
-pub fn set_capture_shortcut(_app: &AppHandle, _shortcut: Option<&str>) -> Result<(), Error> {
-    Ok(())
-}
-
 /// iOS decides by itself when a resting app may look for mail (ios_refresh.rs, switched off under
 /// Settings → General → Background App Refresh); nothing to switch here. The setting stays hidden.
 pub fn set_run_in_background(_enabled: bool) -> Result<(), Error> {
@@ -390,49 +344,6 @@ pub fn take_mailto(_app: &AppHandle) -> Option<MailtoDraft> {
 /// The mail whose notification was tapped (ios_notifications.rs).
 pub fn take_launch_action() -> Option<serde_json::Value> {
     crate::ios_notifications::take()
-}
-
-/// The widget, the shortcuts and "Wie war …?" (ios_prm.rs).
-pub fn prm_native_sync(app: &AppHandle, snapshot: Option<serde_json::Value>) -> Result<(), Error> {
-    crate::ios_prm::sync(app, snapshot)
-}
-
-pub fn prm_native_take() -> Result<Vec<serde_json::Value>, Error> {
-    crate::ios_prm::take()
-}
-
-/// Space's widget, shortcut and share sheet, and dictation (ios_space.rs).
-pub fn space_native_take() -> Result<Vec<crate::space_inbox::NativeCapture>, Error> {
-    crate::ios_space::take()
-}
-
-pub fn space_native_ack(ids: &[String]) -> Result<(), Error> {
-    crate::ios_space::ack(ids)
-}
-
-pub fn space_native_sync(today: Option<serde_json::Value>) -> Result<(), Error> {
-    crate::ios_space::sync(today)
-}
-
-pub async fn dictation_available(language: String) -> bool {
-    crate::ios_space::dictation_available(&language)
-}
-
-pub async fn dictate(language: String) -> Result<Option<String>, Error> {
-    crate::ios_space::dictate(language).await
-}
-
-pub fn dictate_stop() {
-    crate::ios_space::dictate_stop();
-}
-
-/// iOS lets no app read the call log.
-pub async fn prm_call_log_allowed(_request: bool) -> Result<Option<bool>, Error> {
-    Ok(None)
-}
-
-pub fn prm_call_log(_since: i64) -> Result<Vec<serde_json::Value>, Error> {
-    Ok(Vec::new())
 }
 
 /// Notifications only go out while UwUMail itself runs, so iOS needs no copy

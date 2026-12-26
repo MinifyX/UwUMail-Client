@@ -19,12 +19,5 @@ fn main() {
     if target == "ios" || (target == "macos" && std::env::var_os("CARGO_FEATURE_STORE").is_some()) {
         println!("cargo:rustc-cfg=apple_push");
     }
-    // The iPhone's Swift functions (apple/PrmApp/SpaceCapture.swift, src/ios_space.rs) are only
-    // in the app Xcode links around the staticlib; the cdylib nobody uses may leave them open.
-    if target == "ios" {
-        for symbol in ["uwu_dictate", "uwu_dictate_stop", "uwu_dictation_available", "uwu_space_widgets_reload"] {
-            println!("cargo:rustc-cdylib-link-arg=-Wl,-U,_{symbol}");
-        }
-    }
     tauri_build::build()
 }

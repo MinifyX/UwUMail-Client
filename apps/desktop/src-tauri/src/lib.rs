@@ -14,11 +14,7 @@ mod background;
 #[cfg(target_os = "ios")]
 mod ios_notifications;
 #[cfg(target_os = "ios")]
-mod ios_prm;
-#[cfg(target_os = "ios")]
 mod ios_refresh;
-#[cfg(target_os = "ios")]
-mod ios_space;
 #[cfg(target_os = "macos")]
 mod macos_system;
 #[cfg(desktop)]
@@ -27,9 +23,6 @@ mod mail_notifications;
 mod notify_prefs;
 #[cfg(not(target_os = "android"))]
 mod ocr;
-// Only iOS fills it; the type is shared by every platform's `space_native_take`.
-#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
-mod space_inbox;
 /// The desktop's own updater; the Mac App Store build has none (build.rs, docs/app-store.md).
 #[cfg(self_update)]
 mod updates;
@@ -1274,13 +1267,6 @@ fn set_run_in_background(enabled: bool) -> CommandResult<()> {
     platform::set_run_in_background(enabled)
 }
 
-/// Desktop: the global shortcut and the tray entry that open quick capture into Space; `None`
-/// (no mailbox has Space) takes both away. A shortcut the system won't give is an error.
-#[tauri::command]
-fn set_capture_shortcut(app: AppHandle, shortcut: Option<String>) -> CommandResult<()> {
-    platform::set_capture_shortcut(&app, shortcut.as_deref())
-}
-
 /// The `mailto:` link UwUMail was opened with, once.
 #[tauri::command]
 fn take_mailto(app: AppHandle) -> Option<MailtoDraft> {
@@ -1291,68 +1277,6 @@ fn take_mailto(app: AppHandle) -> Option<MailtoDraft> {
 #[tauri::command]
 fn take_launch_action() -> Option<serde_json::Value> {
     platform::take_launch_action()
-}
-
-/// Phones: what the PRM widget, shortcuts and "Wie war …?" notifications need (plan
-/// prm-channels §7); `None` switches them off. Nothing elsewhere.
-#[tauri::command]
-fn prm_native_sync(app: AppHandle, snapshot: Option<serde_json::Value>) -> CommandResult<()> {
-    platform::prm_native_sync(&app, snapshot)
-}
-
-/// Phones: check-ins, meeting answers and shared chat exports collected while the page wasn't
-/// running, handed out once.
-#[tauri::command]
-fn prm_native_take() -> CommandResult<Vec<serde_json::Value>> {
-    platform::prm_native_take()
-}
-
-/// Phones: texts the share sheet, widget or shortcut saved for Space while the page wasn't
-/// running; they stay there until the page kept them (`space_native_ack`).
-#[tauri::command]
-fn space_native_take() -> CommandResult<Vec<space_inbox::NativeCapture>> {
-    platform::space_native_take()
-}
-
-/// Phones: the captures the page has kept, which the phone then forgets.
-#[tauri::command]
-fn space_native_ack(ids: Vec<String>) -> CommandResult<()> {
-    platform::space_native_ack(&ids)
-}
-
-/// Phones: today's tasks for the Space widget; `None` (no Space) clears them.
-#[tauri::command]
-fn space_native_sync(today: Option<serde_json::Value>) -> CommandResult<()> {
-    platform::space_native_sync(today)
-}
-
-/// Phones: whether the phone's own speech recognition can write in `language` without a server.
-#[tauri::command]
-async fn dictation_available(language: String) -> bool {
-    platform::dictation_available(language).await
-}
-
-/// Phones: listens until `dictate_stop` (Android also stops at a pause), on the phone only; the text, if any.
-#[tauri::command]
-async fn dictate(language: String) -> CommandResult<Option<String>> {
-    platform::dictate(language).await
-}
-
-#[tauri::command]
-fn dictate_stop() {
-    platform::dictate_stop();
-}
-
-/// Android: whether the call log may be read; `request` asks the person. `None` where it can't be.
-#[tauri::command]
-async fn prm_call_log_allowed(request: bool) -> CommandResult<Option<bool>> {
-    platform::prm_call_log_allowed(request).await
-}
-
-/// Android: the calls since `since` (ms since 1970). Empty elsewhere.
-#[tauri::command]
-fn prm_call_log(since: i64) -> CommandResult<Vec<serde_json::Value>> {
-    platform::prm_call_log(since)
 }
 
 /// Android: language and tone for notifications shown while no window is open,
@@ -1402,9 +1326,7 @@ fn show_report_digest(app: AppHandle, title: String, body: String) -> bool {
 /// code itself where the system may show it locked (off unless the person switched it on).
 /// `shipments` (on unless switched off) lets parcels notify, with the three titles for that.
 /// `news` (on unless switched off) lets new news items notify; `news_title` (`{n}`, `{title}`)
-/// and `news_count` (`{n}`) are its titles with and without the source's name. `reminder_title`
-/// heads the reminders of Space tasks, `review_title` and `review_body` (`{done}`, `{left}`) the
-/// evening review, `year_review_title` and `year_review_body` (`{year}`) December's year review offer.
+/// and `news_count` (`{n}`) are its titles with and without the source's name.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 fn set_notification_prefs(
@@ -1429,11 +1351,6 @@ fn set_notification_prefs(
     news: Option<bool>,
     news_title: Option<String>,
     news_count: Option<String>,
-    reminder_title: Option<String>,
-    review_title: Option<String>,
-    review_body: Option<String>,
-    year_review_title: Option<String>,
-    year_review_body: Option<String>,
 ) -> CommandResult<()> {
     let quiet = quiet_hours.as_ref().and_then(uwumail_core::notify::QuietHours::from_value);
     let prefs = uwumail_core::notify::NotifyPrefs::new(show_content, &new_mail, &hidden, &many)
@@ -1460,12 +1377,6 @@ fn set_notification_prefs(
             news.unwrap_or(true),
             news_title.as_deref().unwrap_or_default(),
             news_count.as_deref().unwrap_or_default(),
-        )
-        .with_reminders(reminder_title.as_deref().unwrap_or_default())
-        .with_review(review_title.as_deref().unwrap_or_default(), review_body.as_deref().unwrap_or_default())
-        .with_year_review(
-            year_review_title.as_deref().unwrap_or_default(),
-            year_review_body.as_deref().unwrap_or_default(),
         );
     platform::set_notification_prefs(prefs)
 }
@@ -1672,16 +1583,6 @@ pub fn run() {
             update_contact_card,
             delete_contact_card,
             account::server_account_features,
-            account::contact_entries,
-            account::create_contact_entry,
-            account::update_contact_entry,
-            account::destroy_contact_entry,
-            account::contact_mails,
-            account::export_contact_vcard,
-            account::prm_settings,
-            account::set_prm_settings,
-            account::prm_call,
-            account::prm_upload,
             account::masked_addresses,
             account::create_masked_address,
             account::shipment_accounts,
@@ -1705,13 +1606,6 @@ pub fn run() {
             account::recognize_shipment,
             account::undo_recognize_shipment,
             account::shipment_learned,
-            account::receipt_accounts,
-            account::receipts,
-            account::update_receipt,
-            account::delete_receipt,
-            account::save_receipt_document,
-            account::receipt_document_file,
-            account::export_receipts,
             account::spam_accounts,
             account::spam_call,
             account::news_accounts,
@@ -1722,11 +1616,6 @@ pub fn run() {
             account::news_retention,
             account::set_news_retention,
             account::news_email,
-            account::space_accounts,
-            account::space_call,
-            account::space_upload,
-            account::space_photo,
-            account::space_email_id,
             account::update_masked_address,
             account::profile_picture,
             account::set_profile_picture,
@@ -1734,13 +1623,7 @@ pub fn run() {
             account::uwudocs_status,
             account::set_uwudocs,
             account::send_to_uwudocs,
-            account::uwudocs_libraries,
-            account::uwudocs_login,
-            account::uwudocs_logout,
-            account::uwudocs_document_file,
-            account::save_uwudocs_document,
-            account::delete_uwudocs_document,
-            account::set_uwudocs_area,
+            account::uwudocs_filed,
             account::search_backups,
             account::preview_backup_mail,
             account::restore_backup_mail,
@@ -1860,19 +1743,8 @@ pub fn run() {
             get_company_domain,
             open_link,
             set_run_in_background,
-            set_capture_shortcut,
             take_mailto,
             take_launch_action,
-            prm_native_sync,
-            prm_native_take,
-            prm_call_log_allowed,
-            prm_call_log,
-            space_native_take,
-            space_native_ack,
-            space_native_sync,
-            dictation_available,
-            dictate,
-            dictate_stop,
             set_mobile_prefs,
             set_notification_prefs,
             set_system_bars,

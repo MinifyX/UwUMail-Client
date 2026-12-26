@@ -66,10 +66,7 @@ pub fn plugins(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
         builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| background::on_second_instance(app, args)));
     #[cfg(target_os = "macos")]
     let builder = builder.plugin(background::single_instance::init());
-    let builder = builder
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_notification::init())
-        .plugin(background::capture_shortcut_plugin());
+    let builder = builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_notification::init());
     #[cfg(self_update)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
@@ -161,39 +158,6 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
                 let place = format!("news:{}:{list}", notice.account_id);
                 crate::mail_notifications::show(app, &place, title, body);
             }
-        }
-        return;
-    }
-    // A Space task's reminder: one notification per task. A click opens UwUMail (the notification
-    // plugin has no click handler on the desktop); the page opens the task when it comes to the
-    // front (useSpaceReminders).
-    if let EngineEvent::SpaceChanged { reminders, review, year_review } = event {
-        let prefs = crate::notify_prefs::get();
-        for reminder in reminders {
-            if crate::apple_push::covers(&reminder.account_id) {
-                continue; // the push brings it (apple_push.rs)
-            }
-            let (title, body) = notify::reminder_notification(&prefs, reminder);
-            #[cfg(target_os = "linux")]
-            let body = notify::markup_escape(&body);
-            let place = format!("space:{}:{}", reminder.account_id, reminder.task_id);
-            crate::mail_notifications::show(app, &place, title, body);
-        }
-        // The evening review: the page offers it in a toast when UwUMail comes to the front (useSpaceReminders).
-        if let Some(review) = review.as_ref().filter(|review| !crate::apple_push::covers(&review.account_id))
-            && let Some((title, body)) = notify::review_notification(&prefs, review)
-        {
-            #[cfg(target_os = "linux")]
-            let body = notify::markup_escape(&body);
-            crate::mail_notifications::show(app, &format!("space-review:{}", review.account_id), title, body);
-        }
-        // December's year review offer: the page offers it the same way.
-        if let Some(review) = year_review.as_ref().filter(|review| !crate::apple_push::covers(&review.account_id))
-            && let Some((title, body)) = notify::year_review_notification(&prefs, review)
-        {
-            #[cfg(target_os = "linux")]
-            let body = notify::markup_escape(&body);
-            crate::mail_notifications::show(app, &format!("space-year-review:{}", review.account_id), title, body);
         }
         return;
     }
@@ -355,10 +319,6 @@ pub fn remember_offline_days(_days: Option<u32>) -> Result<(), Error> {
     Ok(())
 }
 
-pub fn set_capture_shortcut(app: &AppHandle, shortcut: Option<&str>) -> Result<(), Error> {
-    background::set_capture(app, shortcut)
-}
-
 pub fn set_run_in_background(enabled: bool) -> Result<(), Error> {
     background::set_run_in_background(enabled);
     Ok(())
@@ -370,45 +330,6 @@ pub fn take_mailto(app: &AppHandle) -> Option<MailtoDraft> {
 
 pub fn take_launch_action() -> Option<serde_json::Value> {
     None
-}
-
-pub fn prm_native_sync(_app: &AppHandle, _snapshot: Option<serde_json::Value>) -> Result<(), Error> {
-    Ok(())
-}
-
-pub fn prm_native_take() -> Result<Vec<serde_json::Value>, Error> {
-    Ok(Vec::new())
-}
-
-pub fn space_native_take() -> Result<Vec<crate::space_inbox::NativeCapture>, Error> {
-    Ok(Vec::new())
-}
-
-pub fn space_native_ack(_ids: &[String]) -> Result<(), Error> {
-    Ok(())
-}
-
-pub fn space_native_sync(_today: Option<serde_json::Value>) -> Result<(), Error> {
-    Ok(())
-}
-
-/// No speech recognition on computers that is sure to stay on the device, so no dictation.
-pub async fn dictation_available(_language: String) -> bool {
-    false
-}
-
-pub async fn dictate(_language: String) -> Result<Option<String>, Error> {
-    Err(Error::invalid("Dictation isn't available here."))
-}
-
-pub fn dictate_stop() {}
-
-pub async fn prm_call_log_allowed(_request: bool) -> Result<Option<bool>, Error> {
-    Ok(None)
-}
-
-pub fn prm_call_log(_since: i64) -> Result<Vec<serde_json::Value>, Error> {
-    Ok(Vec::new())
 }
 
 pub fn set_notification_prefs(prefs: notify::NotifyPrefs) -> Result<(), Error> {

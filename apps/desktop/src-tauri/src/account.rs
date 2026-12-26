@@ -2,19 +2,16 @@
 //! picture, sharing calendars), and contact photos at Microsoft and Google. The engine does the
 //! work with the login it holds; these commands only hand it on.
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tauri::{AppHandle, State};
-use uwumail_core::engine::{ContactMails, ReceiptAccount, ReceiptList, ServerAccountFeatures};
+use uwumail_core::engine::ServerAccountFeatures;
 use uwumail_core::jmap_backups::{BackupFilter, BackupPreview, BackupSearch, RestoreOutcome};
 use uwumail_core::jmap_masked::{MaskedAddress, MaskedInput, MaskedPatch};
 use uwumail_core::jmap_news::{NewsAccount, NewsEmail};
-use uwumail_core::jmap_prm::PrmSettings;
 use uwumail_core::jmap_profile::{ProfilePatch, ProfilePicture};
-use uwumail_core::jmap_receipts::{ReceiptExport, ReceiptFilter, ReceiptPatch};
 use uwumail_core::jmap_shipments_manual::Recognized;
-use uwumail_core::jmap_space::SpaceAccount;
 use uwumail_core::jmap_spam::SpamAccount;
-use uwumail_core::jmap_uwudocs::{UwuDocsPatch, UwuDocsStatus};
+use uwumail_core::jmap_uwudocs::{UwuDocsFiled, UwuDocsPatch, UwuDocsStatus};
 use uwumail_core::model::{Person, ReportAccount, ReportOverview, SenderGroup};
 use uwumail_core::shipments::{IgnoredSender, Shipment, ShipmentAccount};
 use uwumail_core::{Engine, Error};
@@ -75,13 +72,13 @@ pub async fn update_profile_picture(
     engine.update_profile_picture(&account_id, &patch).await
 }
 
-/// Whether the mailbox's server is linked with UwUDocs; never the intake token.
+/// The document service (UwUDocs, Paperless-ngx or Papra) the mailbox's server files into; never the token.
 #[tauri::command]
 pub async fn uwudocs_status(engine: State<'_, Engine>, account_id: String) -> CommandResult<UwuDocsStatus> {
     engine.uwudocs_status(&account_id).await
 }
 
-/// Links with a pairing code, changes the address or automatic receipts, or disconnects.
+/// Connects with a pairing code (UwUDocs) or an address and token, changes UwUDocs' address, or disconnects.
 #[tauri::command]
 pub async fn set_uwudocs(
     engine: State<'_, Engine>,
@@ -91,80 +88,22 @@ pub async fn set_uwudocs(
     engine.set_uwudocs(&account_id, &patch).await
 }
 
-/// Files the mail, or one attachment of it (the app's attachment id or the server's blob id), in
-/// UwUDocs; `again` sends what went there already once more.
+/// Files the mail, or one attachment of it, in the connected service; `again` sends what went
+/// there already once more.
 #[tauri::command]
 pub async fn send_to_uwudocs(
     engine: State<'_, Engine>,
     message_id: String,
     attachment_id: Option<String>,
-    blob_id: Option<String>,
     again: Option<bool>,
 ) -> CommandResult<()> {
-    engine.send_to_uwudocs(&message_id, attachment_id.as_deref(), blob_id.as_deref(), again.unwrap_or(false)).await
+    engine.send_to_uwudocs(&message_id, attachment_id.as_deref(), again.unwrap_or(false)).await
 }
 
-/// Every mailbox linked with UwUDocs, with its documents where this device is logged in.
+/// What of the mail was filed already: the mail itself, and which attachments.
 #[tauri::command]
-pub async fn uwudocs_libraries(engine: State<'_, Engine>) -> CommandResult<Vec<uwumail_core::engine::UwuDocsLibrary>> {
-    engine.uwudocs_libraries().await
-}
-
-/// Logs in at the mailbox's UwUDocs; only the session is kept, in the keychain.
-#[tauri::command]
-pub async fn uwudocs_login(
-    engine: State<'_, Engine>,
-    account_id: String,
-    name: String,
-    password: String,
-) -> CommandResult<()> {
-    engine.uwudocs_login(&account_id, &name, &password).await
-}
-
-#[tauri::command]
-pub async fn uwudocs_logout(engine: State<'_, Engine>, account_id: String) -> CommandResult<()> {
-    engine.uwudocs_logout(&account_id).await
-}
-
-/// A UwUDocs document in the attachment cache, for the preview.
-#[tauri::command]
-pub async fn uwudocs_document_file(
-    engine: State<'_, Engine>,
-    account_id: String,
-    id: String,
-    name: String,
-) -> CommandResult<uwumail_core::attachments::AttachmentFile> {
-    engine.uwudocs_document(&account_id, &id, &name).await
-}
-
-/// Saves a UwUDocs document where the person picks; false when cancelled.
-#[tauri::command]
-pub async fn save_uwudocs_document(
-    app: AppHandle,
-    engine: State<'_, Engine>,
-    account_id: String,
-    id: String,
-    name: String,
-) -> CommandResult<bool> {
-    let file = engine.uwudocs_document(&account_id, &id, &name).await?;
-    crate::platform::save_file(&app, &file).await
-}
-
-/// Deletes a document in UwUDocs, for good.
-#[tauri::command]
-pub async fn delete_uwudocs_document(engine: State<'_, Engine>, account_id: String, id: String) -> CommandResult<()> {
-    engine.delete_uwudocs_document(&account_id, &id).await
-}
-
-/// Puts a document into these areas by hand; null sorts it automatically again.
-#[tauri::command]
-pub async fn set_uwudocs_area(
-    engine: State<'_, Engine>,
-    account_id: String,
-    id: String,
-    areas: Option<Vec<String>>,
-) -> CommandResult<()> {
-    engine.set_uwudocs_area(&account_id, &id, areas).await
+pub async fn uwudocs_filed(engine: State<'_, Engine>, message_id: String) -> CommandResult<UwuDocsFiled> {
+    engine.uwudocs_filed(&message_id).await
 }
 
 /// The mailbox's own deleted mail in its server's backups.
@@ -489,159 +428,6 @@ pub async fn shipment_ignored(
     engine.ignored_shipment_senders(&account_id, &remove.unwrap_or_default()).await
 }
 
-/// The mailboxes whose UwUMail server keeps receipts, and how.
-#[tauri::command]
-pub async fn receipt_accounts(engine: State<'_, Engine>) -> CommandResult<Vec<ReceiptAccount>> {
-    engine.receipt_accounts().await
-}
-
-/// The receipts the filter names (its `emailId` is this device's message id), newest first.
-#[tauri::command]
-pub async fn receipts(
-    engine: State<'_, Engine>,
-    account_id: Option<String>,
-    filter: ReceiptFilter,
-) -> CommandResult<ReceiptList> {
-    engine.receipts(account_id.as_deref(), filter).await
-}
-
-#[tauri::command]
-pub async fn update_receipt(
-    engine: State<'_, Engine>,
-    account_id: String,
-    id: String,
-    patch: ReceiptPatch,
-) -> CommandResult<()> {
-    engine.update_receipt(&account_id, &id, &patch).await
-}
-
-/// Until when a deleted business receipt waits in the trash; null when it is gone.
-#[tauri::command]
-pub async fn delete_receipt(
-    engine: State<'_, Engine>,
-    account_id: String,
-    id: String,
-) -> CommandResult<Option<String>> {
-    engine.delete_receipt(&account_id, &id).await
-}
-
-/// A receipt's PDF in the attachment cache, for the preview frame (asset protocol, like attachments).
-#[tauri::command]
-pub async fn receipt_document_file(
-    engine: State<'_, Engine>,
-    account_id: String,
-    blob_id: String,
-    name: String,
-) -> CommandResult<uwumail_core::attachments::AttachmentFile> {
-    engine.receipt_document(&account_id, &blob_id, &name).await
-}
-
-/// Saves a receipt's PDF where the person picks (Downloads on Android); false when cancelled.
-#[tauri::command]
-pub async fn save_receipt_document(
-    app: AppHandle,
-    engine: State<'_, Engine>,
-    account_id: String,
-    blob_id: String,
-    name: String,
-) -> CommandResult<bool> {
-    let file = engine.receipt_document(&account_id, &blob_id, &name).await?;
-    crate::platform::save_file(&app, &file).await
-}
-
-/// Makes the CSV or ZIP on the server and saves it where the person picks; false when cancelled.
-#[tauri::command]
-pub async fn export_receipts(
-    app: AppHandle,
-    engine: State<'_, Engine>,
-    account_id: String,
-    input: ReceiptExport,
-) -> CommandResult<bool> {
-    let file = engine.export_receipts(&account_id, &input).await?;
-    crate::platform::save_file(&app, &file).await
-}
-
-/// Every entry (notes, relationships, plans …) of a contact, newest first.
-#[tauri::command]
-pub async fn contact_entries(engine: State<'_, Engine>, card_id: String) -> CommandResult<Vec<Value>> {
-    engine.contact_entries(&card_id).await
-}
-
-/// Adds an entry to the contacts it names; returns its id.
-#[tauri::command]
-pub async fn create_contact_entry(engine: State<'_, Engine>, entry: Map<String, Value>) -> CommandResult<String> {
-    engine.create_contact_entry(entry).await
-}
-
-#[tauri::command]
-pub async fn update_contact_entry(
-    engine: State<'_, Engine>,
-    entry_id: String,
-    patch: Map<String, Value>,
-) -> CommandResult<()> {
-    engine.update_contact_entry(&entry_id, patch).await
-}
-
-#[tauri::command]
-pub async fn destroy_contact_entry(engine: State<'_, Engine>, entry_id: String) -> CommandResult<()> {
-    engine.destroy_contact_entry(&entry_id).await
-}
-
-/// A page of the mail with a contact, newest first.
-#[tauri::command]
-pub async fn contact_mails(
-    engine: State<'_, Engine>,
-    card_id: String,
-    position: Option<usize>,
-) -> CommandResult<ContactMails> {
-    engine.contact_mails(&card_id, position.unwrap_or(0)).await
-}
-
-/// Saves a contact as a .vcf where the user picks (Downloads on Android, Files on iOS).
-/// Returns false when the user cancelled.
-#[tauri::command]
-pub async fn export_contact_vcard(app: AppHandle, engine: State<'_, Engine>, card_id: String) -> CommandResult<bool> {
-    let file = engine.contact_vcard(&card_id).await?;
-    crate::platform::save_file(&app, &file).await
-}
-
-/// The calendars a mailbox puts activities and reminders in: `auto`, `off` or a calendar id.
-#[tauri::command]
-pub async fn prm_settings(engine: State<'_, Engine>, account_id: String) -> CommandResult<PrmSettings> {
-    engine.prm_settings(&account_id).await
-}
-
-#[tauri::command]
-pub async fn set_prm_settings(
-    engine: State<'_, Engine>,
-    account_id: String,
-    settings: PrmSettings,
-) -> CommandResult<()> {
-    engine.set_prm_settings(&account_id, settings).await
-}
-
-/// PRM 2's methods (channels, handles, chats, signals, photo libraries, suggestions, capture) in
-/// the mailbox's own account, answered as they came, `error` answers included.
-#[tauri::command]
-pub async fn prm_call(
-    engine: State<'_, Engine>,
-    account_id: String,
-    calls: Vec<(String, Value)>,
-) -> CommandResult<Vec<(String, Value)>> {
-    engine.prm_call(&account_id, calls).await
-}
-
-/// A chat export (base64, at most 50 MB) for `Prm/importChat`; returns the blob id.
-#[tauri::command]
-pub async fn prm_upload(
-    engine: State<'_, Engine>,
-    account_id: String,
-    data: String,
-    mime_type: String,
-) -> CommandResult<String> {
-    engine.prm_upload(&account_id, &data, &mime_type).await
-}
-
 /// The mailboxes whose UwUMail server has a spam filter the person can look after (their own
 /// senders; rules and settings for admins); empty hides the spam filter area.
 #[tauri::command]
@@ -718,51 +504,6 @@ pub async fn news_retention(engine: State<'_, Engine>, account_id: String) -> Co
 #[tauri::command]
 pub async fn set_news_retention(engine: State<'_, Engine>, account_id: String, days: u64) -> CommandResult<()> {
     engine.set_news_retention(&account_id, days).await
-}
-
-/// The mailboxes with Space (UwUMail-Server docs/jmap-space.md); empty hides the Space area.
-#[tauri::command]
-pub async fn space_accounts(engine: State<'_, Engine>) -> CommandResult<Vec<SpaceAccount>> {
-    engine.space_accounts().await
-}
-
-/// Space's JMAP methods (`SpaceNote/*`, `Journal/*`, `SpaceTask/*`, `Space/capture` only) in the
-/// mailbox's own account; answers come back as they came, `error` answers included.
-#[tauri::command]
-pub async fn space_call(
-    engine: State<'_, Engine>,
-    account_id: String,
-    calls: Vec<(String, Value)>,
-) -> CommandResult<Vec<(String, Value)>> {
-    engine.space_call(&account_id, calls).await
-}
-
-/// Uploads a journal photo (base64 from the page's file picker) into the mailbox's own account;
-/// returns the blob id for `Journal/set` `photos`.
-#[tauri::command]
-pub async fn space_upload(
-    engine: State<'_, Engine>,
-    account_id: String,
-    data: String,
-    mime_type: String,
-) -> CommandResult<String> {
-    engine.space_upload(&account_id, &data, &mime_type).await
-}
-
-/// A journal photo of the mailbox as a `data:` URL.
-#[tauri::command]
-pub async fn space_photo(engine: State<'_, Engine>, account_id: String, blob_id: String) -> CommandResult<String> {
-    engine.space_photo(&account_id, &blob_id).await
-}
-
-/// The server's id of a mail of the mailbox, for a Space link; null for mail it doesn't have (yet).
-#[tauri::command]
-pub fn space_email_id(
-    engine: State<'_, Engine>,
-    account_id: String,
-    message_id: String,
-) -> CommandResult<Option<String>> {
-    engine.space_email_id(&account_id, &message_id)
 }
 
 /// A newsletter item's mail as this device's thread and message, or null while it isn't here.
