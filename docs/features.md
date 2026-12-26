@@ -56,6 +56,9 @@ for. What is planned but not there yet is on the [roadmap](roadmap.md).
   stay as they are.
 - **Attachments** open, save and preview (images, PDF, text, CSV, audio, video,
   invitations, contact cards), with a warning for files that run programs.
+- **File in UwUDocs, Paperless-ngx or Papra** (UwUMail servers only): once the
+  mailbox is connected with one of them in the settings, a mail or a single
+  attachment goes there with one click, and shows that it was filed.
 - **Sender pictures** from the UwUMail server, brand logos (BIMI) and website
   icons, once per domain, can be turned off.
 - **Unsubscribe in one click** (RFC 8058) or by mail, and archive earlier issues
@@ -134,25 +137,6 @@ for. What is planned but not there yet is on the [roadmap](roadmap.md).
   the organizer. Cancellations offer removing the event or date. Nothing is
   sent without a click; invitations or cancellations that don't come from the
   organizer get a warning and no buttons.
-
-## Space
-
-Mailboxes on a UwUMail server with CalDAV get *Space*: notes, tasks, a planner
-and a journal in one place (UwUMail-Server docs/jmap-space.md). *Quick note*
-saves a thought to the Space inbox from anywhere: a global shortcut (none by
-default, so it takes no key from other apps; set one in the settings), the tray
-menu or the button in Space. Without a connection it waits on the device and goes out
-later. From the inbox a note becomes a task (today, soon, tomorrow, someday),
-a note or a line in today's journal. Tasks are VTODOs in the server's "Space"
-calendar, so Apple Reminders and Thunderbird see them too. The planner shows
-a week with events, due tasks and journal entries; journal entries can be
-marked private, which the AI never reads. *Rückblick* (year review) lets the
-person's AI provider look back on one to five years: a summary, what was done
-per year, themes, people (a contact opens with a click), highlights and, for
-several years, a comparison. It lands in the journal as an entry of its own,
-marked there, and can be retried or deleted. In December a notification
-"Dein Jahr im Rückblick?" offers it (switch in the Space settings); nothing goes
-to the AI until the person starts it.
 
 ## Appointments in mail
 

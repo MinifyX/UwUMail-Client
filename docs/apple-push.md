@@ -67,7 +67,6 @@ App Groups; three things it can't do:
 1. Keys → new key with "Apple Push Notifications service (APNs)": the `.p8` goes to the relay
    (`APNS_KEY_FILE`, `APNS_KEY_ID`, team `7N8YX2CL7J`).
 2. Identifiers → App Groups → `group.app.uwumail`.
-3. Identifiers → `app.uwumail`, `app.uwumail.notify`, `app.uwumail.widgets` and `app.uwumail.share`
-   (PRM's extensions, [ios.md](ios.md)) → App Groups → pick `group.app.uwumail`.
+3. Identifiers → `app.uwumail` and `app.uwumail.notify` → App Groups → pick `group.app.uwumail`.
 
 The next CI run remakes the profiles that became invalid on the way.
