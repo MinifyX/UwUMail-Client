@@ -47,3 +47,8 @@ run `pnpm release`. That publishes Windows x64 only; ARM PCs, Macs and Linux PCs
 Versions with a suffix (`-beta.1`) go to the Beta channel only; plain versions go to everyone.
 
 ## For the next release
+
+- PRM, Space and receipts are gone, so UwUMail is a mail app again. Contacts keep groups, pictures, birthdays,
+  search and the editor.
+- "File documents" in the account settings sends mails and attachments to UwUDocs, Paperless-ngx or Papra, one
+  service per account. Paperless-ngx and Papra need a UwUMail Server that offers them.

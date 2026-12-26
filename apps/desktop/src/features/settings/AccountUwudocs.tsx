@@ -175,7 +175,7 @@ export function AccountUwudocs({ account }: { account: Account }) {
           </>
         }
       >
-        <p className="text-[13px] text-muted">
+        <p className="px-6 pt-1 pb-5 text-[13px] text-muted">
           {t("uwudocs.disconnectConfirm", {
             email: account.email,
             service: FILING_NAMES[kind],
