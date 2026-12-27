@@ -867,7 +867,7 @@ packages:
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
   '@uwusuite/design@https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.10.0/uwusuite-design-2.10.0.tgz':
-    resolution: {tarball: https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.10.0/uwusuite-design-2.10.0.tgz}
+    resolution: {integrity: sha512-Bz7m0NvfQIVfCBalTlx71xqWtJsYlQTMVak06Gd9vvlJLW0hRnzJ5JKx5T4zr4hHVLGTRLUWbkoNFD4NNTDDqA==, tarball: https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.10.0/uwusuite-design-2.10.0.tgz}
     version: 2.10.0
     engines: {node: '>=22'}
     hasBin: true
