@@ -27,7 +27,7 @@ export function ContactMails({ contact }: { contact: ContactRecord }) {
   const client = useQueryClient();
   const titleId = useId();
   const title = useRef<HTMLHeadingElement>(null);
-  const density = useSettings((s) => s.density);
+  const density = useSettings((s) => s.listDensity);
   const actions = useThreadActions();
   const { accounts, accountIds } = useVisibleAccounts();
   const [searching, setSearching] = useState(false);

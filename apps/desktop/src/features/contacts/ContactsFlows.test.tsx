@@ -124,11 +124,12 @@ async function findDialog(title: string | RegExp) {
   return heading.closest("dialog")!;
 }
 
-function renderContacts({ shell = true } = {}) {
+function renderContacts({ shell = true, sidebar = false } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       {shell && <ContactsShell />}
+      {sidebar && <ContactsSidebar />}
       <ContactEditor />
       <DeleteContactQuestion />
     </QueryClientProvider>,
@@ -203,7 +204,8 @@ describe("contacts flows", () => {
     const detail = await screen.findByRole("region", { name: "Otto Beispiel" });
     expect(within(detail).getByText("otto@example.com")).toBeTruthy();
 
-    fireEvent.click(within(detail).getByRole("button", { name: "Delete" }));
+    // The first one is the contact's; the mails below have their own.
+    fireEvent.click(within(detail).getAllByRole("button", { name: "Delete" })[0]!);
     const question = await findDialog(/Delete “Otto Beispiel”/);
     // The click of the gesture that asked doesn't answer (security-audit C-10).
     const asked = performance.now();
@@ -242,7 +244,7 @@ describe("contacts flows", () => {
 
   it("exports one contact, an address book and every contact as vCard", async () => {
     useToasts.setState({ toasts: [] });
-    renderContacts();
+    renderContacts({ sidebar: true });
     fireEvent.click(await screen.findByText("Otto Beispiel"));
     // The person cancels the save dialog: nothing was saved, so nothing says so.
     fake.exportContacts.mockResolvedValueOnce(false);
