@@ -1585,7 +1585,26 @@ impl Store {
                 values.push(Value::Text(group_id.clone()));
                 groups::view_clause(&format!("?{}", values.len()))
             }
+            MailboxView::Contact { addresses } => {
+                format!("COALESCE(f.role, '') NOT IN ('trash', 'junk') AND {}", Self::contact_clause(addresses, values))
+            }
         }
+    }
+
+    /// Mail with one of these addresses, whole, in From, To or Cc. The columns hold JSON: a quote in
+    /// a name is escaped there, so only a real address reads `"email":"…"`.
+    fn contact_clause(addresses: &[String], values: &mut Vec<Value>) -> String {
+        let parts: Vec<String> = addresses
+            .iter()
+            .map(|address| address.trim().to_ascii_lowercase())
+            .filter(|address| !address.is_empty())
+            .take(50)
+            .map(|address| {
+                values.push(Value::Text(format!("\"email\":{}", serde_json::Value::from(address))));
+                format!("instr(lower(m.from_json || m.to_json || m.cc_json), ?{}) > 0", values.len())
+            })
+            .collect();
+        if parts.is_empty() { "0".into() } else { format!("({})", parts.join(" OR ")) }
     }
 
     /// A label on the mail, in one of its mailboxes. Keywords are kept space-separated.
@@ -1761,8 +1780,11 @@ impl Store {
             Some([]) => return nothing(),
             Some(ids) => {
                 clauses.push(format!("m.id IN ({})", Self::placeholders(ids, &mut values)));
-                // Server search results of a label's or group's view stay within it.
-                if matches!(query.view, MailboxView::Label { .. } | MailboxView::Group { .. }) {
+                // Server search results of a label's, group's or contact's view stay within it.
+                if matches!(
+                    query.view,
+                    MailboxView::Label { .. } | MailboxView::Group { .. } | MailboxView::Contact { .. }
+                ) {
                     clauses.push(Self::view_clause(&query.view, &mut values));
                 }
             }
@@ -2454,6 +2476,47 @@ mod tests {
         store
             .insert_message("acc", folder, uid, MessageFlags::default(), bytes.len() as u64, None, &parse(bytes))
             .unwrap()
+    }
+
+    #[test]
+    fn a_contacts_mail_is_from_or_to_exactly_their_addresses() {
+        let (store, _, inbox, sent) = store_with_account();
+        let trash = folder(&store, "Trash", Some(FolderRole::Trash), ".");
+        let junk = folder(&store, "Junk", Some(FolderRole::Junk), ".");
+        let mail = |folder: &str, uid: u32, subject: &str, from: &str, to: &str| {
+            let text = format!(
+                "Message-ID: <{uid}@x>\r\nSubject: {subject}\r\nFrom: {from}\r\nTo: {to}\r\nDate: Mon, 14 Sep 2026 09:0{uid}:00 +0000\r\n\r\nHi\r\n"
+            );
+            insert(&store, folder, uid, text.as_bytes()).unwrap()
+        };
+        let me = "Mini <mini@example.org>";
+        mail(&inbox, 1, "from her", "Leni <Leni@Example.com>", me);
+        mail(&sent, 2, "to her", me, "Otto <otto@example.net>, leni@example.com");
+        mail(&sent, 3, "copy to her\r\nCc: leni.work@example.com", me, "otto@example.net");
+        // Not hers: an address that ends or starts like it, one in a name or in the text.
+        mail(&inbox, 4, "someone else", "magdaleni@example.com", me);
+        mail(&inbox, 5, "someone else", "leni@example.com.example.net", me);
+        mail(&inbox, 6, "leni@example.com", "\"\\\"email\\\":\\\"leni@example.com\\\"\" <x@example.net>", me);
+        mail(&trash, 7, "gone", "leni@example.com", me);
+        mail(&junk, 8, "junk", "leni@example.com", me);
+
+        let query = |addresses: &[&str]| ThreadQuery {
+            view: MailboxView::Contact { addresses: addresses.iter().map(|a| a.to_string()).collect() },
+            filter: ListFilter::All,
+            search: None,
+            conversations: false,
+            account_ids: None,
+            cursor: None,
+            limit: 50,
+            labels: Vec::new(),
+            include_folder_ids: Vec::new(),
+            show_reports: false,
+        };
+        let subjects = |page: ThreadPage| page.threads.into_iter().map(|t| t.subject).collect::<Vec<_>>();
+        let list = |addresses: &[&str]| subjects(store.list_threads(&query(addresses)).unwrap());
+        assert_eq!(list(&[" LENI@example.com ", "leni.work@example.com"]), ["copy to her", "to her", "from her"]);
+        assert_eq!(list(&["leni.work@example.com"]), ["copy to her"]);
+        assert!(list(&[]).is_empty() && list(&["", " "]).is_empty() && list(&["leni"]).is_empty());
     }
 
     #[test]

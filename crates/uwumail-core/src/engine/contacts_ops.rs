@@ -122,6 +122,24 @@ async fn read_dav_card(client: &dav::DavClient, home: &Url, path: &str) -> Resul
     Ok(DavCard { url, etag: object.etag, card })
 }
 
+/// The cards with these ids as one vCard text. One that is gone or can't be written fails the whole
+/// export: a file with contacts missing would pass for a complete one.
+fn vcards_text<'a>(cards: impl Iterator<Item = &'a Value>, ids: &[String]) -> Result<String> {
+    let wanted: HashSet<&str> = ids.iter().map(String::as_str).collect();
+    let mut found = 0;
+    let mut out = String::new();
+    for card in cards.filter_map(Value::as_object) {
+        if card.get("id").and_then(Value::as_str).is_some_and(|id| wanted.contains(id)) {
+            out.push_str(&vcard::to_vcard(card)?);
+            found += 1;
+        }
+    }
+    if found == 0 || found < wanted.len() {
+        return Err(Error::not_found("A contact to export no longer exists."));
+    }
+    Ok(out)
+}
+
 fn vcard_text(card: &Map<String, Value>) -> Result<String> {
     let text = vcard::to_vcard(card)?;
     if text.len() > MAX_CARD_BYTES {
@@ -579,6 +597,24 @@ impl Engine {
         }))
     }
 
+    /// These contacts as one vCard file in the cache, to save, named after the contact or address book.
+    pub async fn export_contacts(&self, card_ids: &[String], name: &str) -> Result<AttachmentFile> {
+        let entries = self.contact_cards().await?;
+        let bytes = vcards_text(entries.iter().map(|entry| &entry.card), card_ids)?.into_bytes();
+        let name: String = name.chars().take(80).collect();
+        let filename = crate::attachments::safe_filename(&format!("{}.vcf", name.trim()));
+        // Only the newest export stays in the cache.
+        self.inner.attachments.remove_message("contacts-vcard");
+        let path = self.inner.attachments.store_message("contacts-vcard", &filename, &bytes)?;
+        Ok(AttachmentFile {
+            path,
+            filename,
+            mime_type: "text/vcard".into(),
+            size: bytes.len() as u64,
+            dangerous: false,
+        })
+    }
+
     /// One card as the server has it now, to change it.
     pub async fn contact_card(&self, card_id: &str) -> Result<Value> {
         let (account_id, remote) = contacts::split_id(card_id)?;
@@ -817,6 +853,19 @@ mod tests {
         assert_eq!(by("OTTO@"), ["otto@example.net"]);
         assert!(by("  ").is_empty());
         assert_eq!(suggestions_from(&cards, "mina")[0].name.as_deref(), Some("Mina Sommer"));
+    }
+
+    #[test]
+    fn an_export_holds_every_wanted_card_or_fails() {
+        let card = |id: &str, name: &str| json!({ "@type": "Card", "version": "1.0", "id": id, "uid": id, "name": { "full": name } });
+        let cards = [card("a:1", "Mina"), card("a:2", "Otto"), card("a:3", "Leni")];
+        let export = |ids: &[&str]| vcards_text(cards.iter(), &ids.iter().map(|id| id.to_string()).collect::<Vec<_>>());
+        let text = export(&["a:1", "a:3"]).unwrap();
+        assert_eq!(text.matches("BEGIN:VCARD\r\n").count(), 2, "{text}");
+        assert_eq!(text.matches("END:VCARD\r\n").count(), 2, "{text}");
+        assert!(text.contains("FN:Mina") && text.contains("FN:Leni") && !text.contains("Otto"), "{text}");
+        assert!(export(&["a:1", "a:9"]).is_err());
+        assert!(export(&[]).is_err());
     }
 
     #[test]

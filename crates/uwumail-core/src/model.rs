@@ -261,6 +261,10 @@ pub enum MailboxView {
     Group {
         group_id: String,
     },
+    /// The mail from and to a contact's addresses in every folder but trash and junk.
+    Contact {
+        addresses: Vec<String>,
+    },
 }
 
 /// A label as a filter: its keyword, on mail of the mailboxes whose label it is (labels live per

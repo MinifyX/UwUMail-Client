@@ -120,6 +120,26 @@ END:VCARD\r
         assert_eq!(uri, photo);
     }
 
+    /// Commas, semicolons, backslashes and line breaks are escaped, and long lines folded at 75
+    /// bytes without cutting a character in half.
+    #[test]
+    fn values_are_escaped_and_folded() {
+        let name = "Sommer, Mina; \\Nyu";
+        let note = format!("BEGIN:VCARD\nEND:VCARD {}", "ä€🐱".repeat(60));
+        let card = json!({
+            "@type": "Card", "version": "1.0", "uid": "x",
+            "name": { "full": name },
+            "notes": { "n1": { "note": note } },
+        });
+        let text = to_vcard(card.as_object().unwrap()).unwrap();
+        assert!(text.contains("FN:Sommer\\, Mina\\; \\\\Nyu\r\n"), "{text}");
+        assert_eq!(text.matches("BEGIN:VCARD\r\n").count(), 1, "{text}");
+        assert!(text.lines().all(|line| line.len() <= 76), "{text}");
+        let back = from_vcard(&text).unwrap();
+        assert_eq!(back["name"]["full"], name);
+        assert_eq!(back["notes"].as_object().unwrap().values().next().unwrap()["note"], note);
+    }
+
     #[test]
     fn broken_and_deeply_nested_cards_are_left_out() {
         assert!(from_vcard("BEGIN:VEVENT\nEND:VEVENT\n").is_none());

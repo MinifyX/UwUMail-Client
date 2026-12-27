@@ -881,7 +881,10 @@ impl Engine {
                 MailboxView::Folder { account_id, folder_id } if *account_id == account.id => Some(folder_id.clone()),
                 MailboxView::Folder { .. } => continue,
                 MailboxView::Label { account_ids, .. } if !account_ids.contains(&account.id) => continue,
-                MailboxView::Unified { .. } | MailboxView::Label { .. } | MailboxView::Group { .. } => None,
+                MailboxView::Unified { .. }
+                | MailboxView::Label { .. }
+                | MailboxView::Group { .. }
+                | MailboxView::Contact { .. } => None,
             };
             let result = if account.protocol == Protocol::Jmap {
                 self.search_jmap(&account.id, text, folder_view.as_deref()).await
