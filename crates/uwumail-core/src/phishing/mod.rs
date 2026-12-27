@@ -956,8 +956,6 @@ mod tests {
         assert!(own_brand(&site(&domain_of(sparkasse).unwrap())).is_some(), "regional banks have many domains");
     }
 
-    /// Security review 0.22 SPAM-1: the prefix rule of regional banks only holds under their own
-    /// endings; `sparkasse-<anything>` elsewhere is what phishing registers.
     #[test]
     fn both_versions_of_a_mail_are_read() {
         let raw = b"MIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n\
@@ -967,6 +965,8 @@ mod tests {
         assert!(read.text.contains("Harmless words") && read.text.contains("locked"), "{:?}", read.text);
     }
 
+    /// Security review 0.22 SPAM-1: the prefix rule of regional banks only holds under their own
+    /// endings; `sparkasse-<anything>` elsewhere is what phishing registers.
     #[test]
     fn regional_prefixes_only_count_under_their_endings() {
         for domain in ["sparkasse-sicherheit.net", "sparkasse-login.com", "volksbank-hilfe.eu"] {

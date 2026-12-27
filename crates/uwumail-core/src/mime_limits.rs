@@ -519,7 +519,6 @@ mod tests {
         assert_eq!(check(raw.as_bytes()), Err(MimeFault::TooDeep));
     }
 
-    /// A broken end makes an enclosed message plain text; cut off before it, the same mail nests.
     #[test]
     fn many_parts_are_refused() {
         let parts = |count: usize| {

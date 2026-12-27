@@ -677,7 +677,6 @@ pub fn patch_body(current: &GraphEvent, changed: &Value, patch: &Map<String, Val
 mod tests {
     use super::*;
 
-    /// A duration past what chrono holds must not panic (as the server's DATES-H1).
     /// Every other week from Sunday or from Monday are different weeks for a rule with several days.
     #[test]
     fn the_week_start_of_a_rule_survives_a_round_trip() {
@@ -692,6 +691,7 @@ mod tests {
         }
     }
 
+    /// A duration past what chrono holds must not panic (as the server's DATES-H1).
     #[test]
     fn an_endless_duration_leaves_the_end_at_the_start() {
         for all_day in [false, true] {
