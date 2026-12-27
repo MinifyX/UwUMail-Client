@@ -495,6 +495,18 @@ pub async fn news_opml_export(app: AppHandle, engine: State<'_, Engine>, account
     crate::platform::save_file(&app, &file).await
 }
 
+/// Saves contacts as one vCard file; false when the person cancelled.
+#[tauri::command]
+pub async fn export_contacts(
+    app: AppHandle,
+    engine: State<'_, Engine>,
+    card_ids: Vec<String>,
+    name: String,
+) -> CommandResult<bool> {
+    let file = engine.export_contacts(&card_ids, &name).await?;
+    crate::platform::save_file(&app, &file).await
+}
+
 /// How many days News keeps items (`newsRetentionDays`).
 #[tauri::command]
 pub async fn news_retention(engine: State<'_, Engine>, account_id: String) -> CommandResult<u64> {

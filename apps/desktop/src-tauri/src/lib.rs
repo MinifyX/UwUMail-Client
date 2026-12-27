@@ -1613,6 +1613,7 @@ pub fn run() {
             account::news_image,
             account::news_opml_import,
             account::news_opml_export,
+            account::export_contacts,
             account::news_retention,
             account::set_news_retention,
             account::news_email,

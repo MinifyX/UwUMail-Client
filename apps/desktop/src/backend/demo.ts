@@ -963,6 +963,11 @@ export class DemoBackend implements Backend {
     this.addressBook.deleteContact(id);
   }
 
+  async exportContacts() {
+    await wait(100);
+    return true;
+  }
+
   /** The demo's contacts all carry their pictures inside. */
   async contactPhoto(): Promise<string | null> {
     return null;
@@ -2806,6 +2811,15 @@ export class DemoBackend implements Backend {
     if (view.kind === "folder") return message.folderId === view.folderId && !this.hiddenInInbox(message);
     const role = this.roleOf(message);
     if (view.kind === "label") return role !== "trash" && role !== "junk" && hasLabel(message, view);
+    if (view.kind === "contact") {
+      return (
+        role !== "trash" &&
+        role !== "junk" &&
+        [message.from, ...message.to, ...message.cc].some((person) =>
+          view.addresses.some((address) => address.toLowerCase() === person.email.toLowerCase()),
+        )
+      );
+    }
     if (view.kind === "group") {
       const rules = this.senderGroupList.find((group) => group.id === view.groupId)?.rules ?? [];
       return (

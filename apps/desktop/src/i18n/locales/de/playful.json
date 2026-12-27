@@ -366,5 +366,10 @@
   },
   "notify": {
     "quietDesc": "Pssst, Nyu schläft (˘ω˘) In dieser Zeit gibt es keine Mitteilungen, auch über Mitternacht."
+  },
+  "contacts": {
+    "mails": {
+      "empty": "Noch keine Post von oder an diesen Kontakt. Schreib doch mal (っ˘ω˘ς)"
+    }
   }
 }

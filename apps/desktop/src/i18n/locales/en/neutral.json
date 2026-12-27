@@ -1402,6 +1402,12 @@
     "nameless": "(No name)",
     "pick": "Pick a contact on the left",
     "groupReadOnly": "This is a group. Groups can only be viewed here.",
+    "export": "Export as vCard",
+    "mails": {
+      "title": "Mail with this contact",
+      "empty": "No mail from or to this contact here yet.",
+      "failed": "The mail couldn't be loaded."
+    },
     "showContact": "Show contact",
     "addSender": "Add to contacts",
     "addCard": "Add to contacts",
@@ -1414,6 +1420,7 @@
     "toast": {
       "created": "Contact saved",
       "saved": "Contact updated",
+      "exported": "vCard saved",
       "deleted": "“{{name}}” deleted",
       "failed": "That didn't work. {{reason}}",
       "show": "Show",

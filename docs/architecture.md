@@ -151,7 +151,10 @@ the view's shape in `backend/contacts.ts`, kept like the webmail's. Saving sends
 a JMAP patch of just what the editor changed: the server applies it over JMAP,
 and over CardDAV the engine applies it to the card read just before and writes it
 back with `If-Match`. Recipient suggestions list the address books first, then
-the addresses learned from mail. `tests/carddav_hostile.rs` covers discovery,
+the addresses learned from mail. A contact shows the local mail from and to its
+addresses (`MailboxView::Contact`), and on request what the server still has. The
+vCard export (`export_contacts`) writes one file from the JSContact cards, so what
+JSContact has no field for is missing in it. `tests/carddav_hostile.rs` covers discovery,
 reading, writing and hostile answers against local stubs.
 
 ### Birthdays

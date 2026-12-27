@@ -366,5 +366,10 @@
   },
   "notify": {
     "quietDesc": "Shh, Nyu is sleeping (˘ω˘) No notifications during these hours, midnight included."
+  },
+  "contacts": {
+    "mails": {
+      "empty": "No mail from or to this contact yet. Why not say hi (っ˘ω˘ς)"
+    }
   }
 }

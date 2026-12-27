@@ -1402,6 +1402,12 @@
     "nameless": "(Ohne Namen)",
     "pick": "Wähl links einen Kontakt aus",
     "groupReadOnly": "Das ist eine Gruppe. Gruppen kannst du hier nur ansehen.",
+    "export": "Als vCard exportieren",
+    "mails": {
+      "title": "Mails mit diesem Kontakt",
+      "empty": "Hier sind noch keine Mails von oder an diesen Kontakt.",
+      "failed": "Die Mails konnten nicht geladen werden."
+    },
     "showContact": "Kontakt anzeigen",
     "addSender": "Zu Kontakten hinzufügen",
     "addCard": "Zu Kontakten hinzufügen",
@@ -1414,6 +1420,7 @@
     "toast": {
       "created": "Kontakt gespeichert",
       "saved": "Kontakt geändert",
+      "exported": "vCard gespeichert",
       "deleted": "„{{name}}“ gelöscht",
       "failed": "Das hat nicht geklappt. {{reason}}",
       "show": "Anzeigen",

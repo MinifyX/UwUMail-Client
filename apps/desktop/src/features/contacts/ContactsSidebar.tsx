@@ -25,6 +25,7 @@ import { queryKeys, useAccounts } from "@/lib/queries";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
 import { SignInAgainHint } from "../accounts/SignInAgain";
+import { exportContacts } from "./exportContacts";
 import { startNewContact, useContactsUi } from "./state";
 import { useAddressBooks, useContacts, useContactsAccounts } from "./useContactsData";
 
@@ -142,6 +143,10 @@ function AddressBookList({ onNavigate }: { onNavigate?: () => void }) {
     setBook(id);
     onNavigate?.();
   };
+  const exportItem = (id: string | null, name: string): MenuItem[] => {
+    const ids = contacts.filter((contact) => !id || contact.addressBookId === id).map((contact) => contact.id);
+    return ids.length > 0 ? [{ label: t("contacts.export"), onSelect: () => void exportContacts(ids, name) }] : [];
+  };
   const menuItems = (book: AddressBookInfo): MenuItem[] => [
     ...(book.mayWrite ? [{ label: t("contacts.renameBook"), onSelect: () => setEditing(book) }] : []),
     ...(!book.isDefault && book.mayWrite
@@ -156,6 +161,7 @@ function AddressBookList({ onNavigate }: { onNavigate?: () => void }) {
           },
         ]
       : []),
+    ...exportItem(book.id, book.name),
     // Every mailbox keeps at least one address book.
     ...(book.mayDelete && booksOf(book.accountId).length > 1
       ? [{ label: t("contacts.deleteBook"), danger: true, onSelect: () => setDeleting(book) }]
@@ -197,7 +203,8 @@ function AddressBookList({ onNavigate }: { onNavigate?: () => void }) {
           name={t("contacts.all")}
           count={count(null)}
           selected={bookId === null}
-          items={[]}
+          items={exportItem(null, t("contacts.title"))}
+          menuLabel={t("contacts.bookActions", { name: t("contacts.all") })}
           onPick={() => pick(null)}
         />
       </ul>

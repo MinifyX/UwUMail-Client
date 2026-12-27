@@ -50,6 +50,8 @@ Versions with a suffix (`-beta.1`) go to the Beta channel only; plain versions g
 
 - PRM, Space and receipts are gone, so UwUMail is a mail app again. Contacts keep groups, pictures, birthdays,
   search and the editor.
+- Contacts can be exported as a vCard again, one of them or a whole address book, and a contact shows the mails from
+  and to its addresses.
 - "File documents" in the account settings sends mails and attachments to UwUDocs, Paperless-ngx or Papra, one
   service per account. Paperless-ngx and Papra need a UwUMail Server that offers them.
 - A mail is sent once, also after a double click on "Send". Every open draft is kept on the device, not only the

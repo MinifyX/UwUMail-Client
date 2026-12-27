@@ -637,6 +637,10 @@ export class TauriBackend implements Backend {
     return call<void>("delete_contact_card", { cardId: id });
   }
 
+  exportContacts(ids: string[], name: string) {
+    return call<boolean>("export_contacts", { cardIds: ids, name });
+  }
+
   contactPhoto(id: string) {
     return call<string | null>("contact_photo", { cardId: id });
   }

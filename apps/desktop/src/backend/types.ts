@@ -165,8 +165,14 @@ export interface LabelCount {
 
 export type ListFilter = "all" | "unread" | "flagged" | "attachments";
 
+/** Mail from or to these addresses, in every folder but trash and junk; the contact view's list. */
+export interface ContactMailView {
+  kind: "contact";
+  addresses: string[];
+}
+
 export interface ThreadQuery {
-  view: MailboxView;
+  view: MailboxView | ContactMailView;
   filter: ListFilter;
   search?: string;
   conversations: boolean;

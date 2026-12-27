@@ -379,6 +379,8 @@ export interface Backend {
   /** Changes what the editor shows and leaves the rest of the card as it is. */
   updateContact(id: string, input: ContactInput): Promise<void>;
   deleteContact(id: string): Promise<void>;
+  /** Saves contacts as one vCard file named `name`; false when the person cancelled. */
+  exportContacts(ids: string[], name: string): Promise<boolean>;
   /**
    * The photo Microsoft or Google keep for a contact with `remotePhoto`, as a data: URL; null
    * without one. Cards of other address books carry theirs in `photo`.
