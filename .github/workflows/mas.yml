@@ -29,6 +29,7 @@ on:
       - "apps/desktop/src-tauri/Cargo.toml"
       - "apps/desktop/src-tauri/build.rs"
       - "apps/desktop/src-tauri/tauri.conf.json"
+      - "apps/desktop/src-tauri/tauri.macos.conf.json"
       - "apps/desktop/src-tauri/tauri.mas.conf.json"
       - "apps/desktop/src-tauri/Info.mas.plist"
       - "apps/desktop/src-tauri/macos/**"
@@ -75,7 +76,7 @@ jobs:
           save-if: false
       - run: pnpm install --frozen-lockfile
       # Nyu's painted poses (private repo); without the secret the app has no Nyu.
-      - uses: MinifyX/UwUSuite-Design/.github/actions/nyu-assets@v2.5.0
+      - uses: MinifyX/UwUSuite-Design/.github/actions/nyu-assets@e1ef5bff8b623ef7d4856db110ec16579e7216d5 # v2.5.0
         with:
           token: ${{ secrets.NYU_TOKEN }}
           path: apps/desktop/public/nyu
@@ -109,7 +110,8 @@ jobs:
   testflight:
     name: TestFlight (macOS)
     needs: build
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    # By hand only from main, so nothing unreviewed is signed; like play.yml and ios.yml.
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: xcode-27
     steps:
       # Only the scripts, not the workspace: nothing here installs or builds.
