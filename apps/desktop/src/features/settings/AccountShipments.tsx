@@ -60,7 +60,9 @@ export function AccountShipments({ account }: { account: Account }) {
           </>
         }
       >
-        <p className="text-[13px] text-muted">{t("accountShipments.offConfirm", { email: account.email })}</p>
+        <p className="px-6 pt-1 pb-5 text-[13px] text-muted">
+          {t("accountShipments.offConfirm", { email: account.email })}
+        </p>
       </Dialog>
       {entry.on && <ArchiveSwitch account={account} />}
       {entry.on && <SenderList account={account} kind="ignored" />}

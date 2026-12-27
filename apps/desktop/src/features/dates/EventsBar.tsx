@@ -5,6 +5,7 @@ import { NyuThinking } from "@/components/nyu/NyuThinking";
 import { armedActivation } from "@/components/ui/armed";
 import { useT } from "@/i18n";
 import type { DetectedEvent } from "@/lib/dates";
+import { keepFocus } from "@/lib/focus";
 import { reminderPresets } from "@/lib/snooze";
 import { toast } from "@/state/toasts";
 import { EstimateTip } from "../assist/estimate";
@@ -101,6 +102,14 @@ function RemindButton({ event, onRemind }: { event: DetectedEvent; onRemind: (at
   );
 }
 
+/** The bar goes away with its button: the focus moves on to the mail it was over. */
+function putAway(messageId: string) {
+  const mail = document.activeElement?.closest("article");
+  const giveBack = keepFocus(() => mail);
+  useDismissedDates.getState().dismiss(messageId);
+  giveBack();
+}
+
 interface EventsBarProps {
   messageId: string;
   /** The mail's mailbox, whose assistant reads it. */
@@ -138,7 +147,7 @@ export function EventsBar({ messageId, accountId, found, onAdd, onRemind }: Even
   const single = events.length === 1 ? events[0]! : null;
 
   const dismiss = () => {
-    useDismissedDates.getState().dismiss(messageId);
+    putAway(messageId);
     toast(t("dates.dismissed"), "info", undefined, {
       action: { label: t("dates.undoDismiss"), run: () => useDismissedDates.getState().restore(messageId) },
     });
@@ -267,7 +276,6 @@ function SearchStatus({
   estimate: Parameters<typeof EstimateTip>[0]["request"];
 }) {
   const { t } = useT();
-  const dismiss = () => useDismissedDates.getState().dismiss(messageId);
   return (
     <section
       aria-label={t("dates.barLabel")}
@@ -302,7 +310,7 @@ function SearchStatus({
           size="sm"
           label={t("dates.dismiss")}
           title={t("dates.dismiss")}
-          onClick={dismiss}
+          onClick={() => putAway(messageId)}
         />
       </span>
     </section>

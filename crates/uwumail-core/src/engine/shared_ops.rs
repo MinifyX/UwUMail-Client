@@ -379,8 +379,10 @@ impl Engine {
         let (server_shared, children): (Vec<String>, Vec<String>) = children
             .into_iter()
             .partition(|child| store.account_link(child).is_ok_and(|link| link.jmap_account_id.is_some()));
+        // One that fails (a locked keychain) doesn't keep the others; the first error is told at the end.
+        let mut removed = Ok(());
         for child in &server_shared {
-            self.remove_one_account(child).await?;
+            removed = removed.and(self.remove_one_account(child).await);
         }
         if keep_shared && !children.is_empty() {
             let secret = self.inner.secrets.get(account_id)?;
@@ -400,10 +402,10 @@ impl Engine {
             }
         } else {
             for child in &children {
-                self.remove_one_account(child).await?;
+                removed = removed.and(self.remove_one_account(child).await);
             }
         }
-        self.remove_one_account(account_id).await
+        removed.and(self.remove_one_account(account_id).await)
     }
 
     /// Signs in again in the browser, for a sign-in that expired or lacks a permission UwUMail
@@ -441,12 +443,14 @@ impl Engine {
         .await?;
         let _ = session.logout().await;
         {
-            // Under the mail tokens' lock: a refresh running meanwhile could replace the refresh token.
-            let mut mail_tokens = self.inner.tokens.lock().await;
+            // Under its tokens' lock: a refresh running meanwhile could replace the refresh token.
+            let refresh = self.inner.account_lock(AccountWork::Token, &holder_id);
+            let _refreshing = refresh.lock().await;
             // The new sign-in's app from now on: a company account moves to the business app here.
             // Only now, after it worked: a refused or cancelled sign-in leaves the old one as it was.
             self.inner.secrets.set(&holder_id, &Secret::OAuth { refresh_token, microsoft_app: tokens.app })?;
-            mail_tokens.insert(holder_id.clone(), (tokens.access_token.clone(), Instant::now() + tokens.expires_in));
+            let until = Instant::now() + tokens.expires_in;
+            self.inner.tokens.lock().await.insert(holder_id.clone(), (tokens.access_token.clone(), until));
         }
         if provider == OAuthProvider::Microsoft {
             self.after_microsoft_sign_in(&holder, &tokens.access_token);

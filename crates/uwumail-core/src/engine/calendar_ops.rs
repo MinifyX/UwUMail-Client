@@ -65,7 +65,7 @@ impl Inner {
                         SourceState::Unavailable { problem: problem.clone(), since: Instant::now() },
                     );
                 }
-                if problem.code == ErrorCode::NotSupported && account.auth == AuthKind::Password {
+                if dav::none_everywhere(&problem, &dav::CALDAV_SERVICE) && account.auth == AuthKind::Password {
                     // Also past a restart, so the calendar isn't offered again at every start.
                     let _ = self.store.set_caldav_none_at(account_id, Some(now_millis() / 1000));
                 }
@@ -286,11 +286,6 @@ impl Inner {
                         // An event of the server's birthdays calendar: whose date, and the age this year.
                         occurrence.birthday =
                             crate::birthdays::from_jmap(instance.event.get("uwuBirthday"), start.year(), account_id);
-                        occurrence.prm =
-                            crate::model::OccurrencePrm::from_jmap(instance.event.get("uwuPrm"), account_id);
-                        if occurrence.prm.is_some() {
-                            occurrence.read_only = true;
-                        }
                         Some(occurrence)
                     })
                     .collect())
@@ -736,7 +731,7 @@ impl Engine {
                 let url = calendar_url
                     .join(&format!("{uid}.ics"))
                     .map_err(|_| Error::internal("The event's address couldn't be built."))?;
-                dav::put_object(&client, &url, &text, None).await?;
+                dav::put_object(&client, &url, &text, dav::Write::New).await?;
                 url.path().to_string()
             }
         };
@@ -763,53 +758,55 @@ impl Engine {
         if !target.info.may_write {
             return Err(Error::invalid("This calendar is read-only."));
         }
-        match source {
-            Source::Graph { .. } | Source::Google => {
-                self.inner.cloud_update_event(account_id, &source, remote, &target, &input, occurrence_start).await?;
-            }
-            Source::Jmap => {
-                let client = self.inner.jmap_client(account_id).await?;
-                let current = jmap_cal::event(&client, remote).await?;
-                let mut patch = jscal::patch_for(&current, &input, occurrence_start)?;
-                let in_target =
-                    current.get("calendarIds").and_then(|ids| ids.get(&target.remote)).and_then(Value::as_bool);
-                if in_target != Some(true) {
-                    patch.insert("calendarIds".into(), json!({ target.remote.clone(): true }));
+        let written: Result<()> = async {
+            match source {
+                Source::Graph { .. } | Source::Google => {
+                    self.inner
+                        .cloud_update_event(account_id, &source, remote, &target, &input, occurrence_start)
+                        .await?;
                 }
-                jmap_cal::update_event(&client, remote, patch).await?;
-            }
-            Source::Dav { client, home } => {
-                let (path, _) = calendar::split_occurrence(remote);
-                let mut object = read_dav_event(&client, &home, path).await?;
-                let changed = edit_dav_group(&mut object.group, &input, occurrence_start)?;
-                let target_url = calendar::dav_url(&home, &target.remote)?;
-                let same_calendar = object.url.path().starts_with(target_url.path());
-                if !changed {
+                Source::Jmap => {
+                    let client = self.inner.jmap_client(account_id).await?;
+                    let current = jmap_cal::event(&client, remote).await?;
+                    let mut patch = jscal::patch_for(&current, &input, occurrence_start)?;
+                    let in_target =
+                        current.get("calendarIds").and_then(|ids| ids.get(&target.remote)).and_then(Value::as_bool);
+                    if in_target != Some(true) {
+                        patch.insert("calendarIds".into(), json!({ target.remote.clone(): true }));
+                    }
+                    jmap_cal::update_event(&client, remote, patch).await?;
+                }
+                Source::Dav { client, home } => {
+                    let (path, _) = calendar::split_occurrence(remote);
+                    let mut object = read_dav_event(&client, &home, path).await?;
+                    let changed = edit_dav_group(&mut object.group, &input, occurrence_start)?;
+                    let target_url = calendar::dav_url(&home, &target.remote)?;
+                    let same_calendar = object.url.path().starts_with(target_url.path());
+                    if !changed {
+                        if same_calendar {
+                            return Ok(());
+                        }
+                        // Only moving: still a new version of the event.
+                        if let Some(event) = main_event(&mut object.group) {
+                            touch(event);
+                        }
+                    }
+                    let text = ical::from_jscalendar(&object.group)?;
                     if same_calendar {
-                        return Ok(());
+                        dav::put_object(&client, &object.url, &text, dav::Write::Replace(object.etag.as_deref()))
+                            .await?;
+                    } else {
+                        let etag = object.etag.as_deref();
+                        dav::move_object(&client, &object.url, etag, &target_url, &text, dav::CALENDAR_TYPE).await?;
                     }
-                    // Only moving: still a new version of the event.
-                    if let Some(event) = main_event(&mut object.group) {
-                        touch(event);
-                    }
-                }
-                let text = ical::from_jscalendar(&object.group)?;
-                if same_calendar {
-                    dav::put_object(&client, &object.url, &text, object.etag.as_deref()).await?;
-                } else {
-                    // Moving between calendars: write it there, then take it away here.
-                    let name =
-                        object.url.path_segments().and_then(|mut s| s.next_back()).unwrap_or("event.ics").to_string();
-                    let moved = target_url
-                        .join(&name)
-                        .map_err(|_| Error::internal("The event's address couldn't be built."))?;
-                    dav::put_object(&client, &moved, &text, None).await?;
-                    dav::delete(&client, &object.url, object.etag.as_deref()).await?;
                 }
             }
+            Ok(())
         }
+        .await;
+        // Also after a failure: a move may be done halfway.
         self.inner.calendar_changed(None);
-        Ok(())
+        written
     }
 
     /// Deletes one occurrence of a series (or a single event), or the whole series.
@@ -848,7 +845,8 @@ impl Engine {
                         jscal::apply_patch(event, &patch)?;
                         touch(event);
                         let text = ical::from_jscalendar(&object.group)?;
-                        dav::put_object(&client, &object.url, &text, object.etag.as_deref()).await?;
+                        dav::put_object(&client, &object.url, &text, dav::Write::Replace(object.etag.as_deref()))
+                            .await?;
                     }
                     _ => dav::delete(&client, &object.url, object.etag.as_deref()).await?,
                 }

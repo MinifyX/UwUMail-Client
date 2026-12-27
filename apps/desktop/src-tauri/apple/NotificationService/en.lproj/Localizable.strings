@@ -6,10 +6,6 @@
 "PUSH_CODE_IS" = "Sign-in code: %@";
 "PUSH_NEWS" = "New news";
 "PUSH_NEWS_FROM" = "New from %@";
-"PUSH_REMINDER" = "Reminder";
-"PUSH_REMINDER_IS" = "Reminder: %@";
-"PUSH_REVIEW" = "What did you get done today?";
-"PUSH_YEAR_REVIEW" = "Your year in review?";
 "PUSH_APPROVAL" = "An AI assistant is waiting for your yes";
 "PUSH_APPROVAL_IS" = "AI assistant: %@";
 "PUSH_NO_SUBJECT" = "(No subject)";

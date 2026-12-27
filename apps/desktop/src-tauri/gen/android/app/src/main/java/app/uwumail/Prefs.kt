@@ -83,7 +83,7 @@ object Prefs {
     /** Stay connected in the background for instant new mail (on by default). */
     fun backgroundPush(context: Context) = prefs(context).getBoolean("backgroundPush", true)
 
-    /** The app lock is on: notifications leave out what the mail says, Recents shows no preview. */
+    /** The app lock is on: Recents shows no preview. What notifications say is [showContent] alone. */
     fun appLock(context: Context) = prefs(context).getBoolean("appLock", false)
 
     /** Notifications name sender and subject (Settings → "Show sender and subject", on by default). */

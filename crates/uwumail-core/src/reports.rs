@@ -178,7 +178,7 @@ pub fn parse(raw: &[u8]) -> Result<Parsed, String> {
     if raw.len() > MAX_RAW {
         return Err("too large".into());
     }
-    let message = MessageParser::default().parse(raw).ok_or("not a mail")?;
+    let message = crate::mime_limits::parse_message(raw).ok_or("not a mail")?;
     let mut failure = String::from("no report found");
     let mut budget = MAX_UNPACKED;
     for part in message.parts.iter().take(MAX_PARTS) {

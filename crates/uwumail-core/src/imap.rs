@@ -12,11 +12,11 @@ use futures::TryStreamExt;
 use rustls::pki_types::ServerName;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
-use tokio::time::timeout;
+use tokio::time::{Sleep, timeout};
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorCode, Result};
 use crate::mime;
 use crate::model::{FolderRole, MessageFlags, Security, ServerSettings};
 use crate::store::{FolderRecord, Store};
@@ -31,55 +31,108 @@ const FETCH_BATCH: usize = 50;
 const FETCH_BATCH_BYTES: u64 = 8 * 1024 * 1024;
 /// Moves whose placeholder is older than this when the target syncs have finished on the server.
 const PLACEHOLDER_GRACE_SECS: i64 = 5 * 60;
+/// Uids without stored mail asked along when the flags of the stored mail are read.
+const FLAG_FETCH_GAP: u32 = 100;
 const HEADER_QUERY: &str = "(UID FLAGS RFC822.SIZE INTERNALDATE BODY.PEEK[HEADER])";
 /// The start of the text, enough for a preview.
 const PREVIEW_QUERY: &str = "(UID BODY.PEEK[TEXT]<0.4096>)";
+/// Ranges of uids in one command: even with ten-digit uids the line stays under 8192 bytes.
+const UID_SET_RANGES: usize = 300;
+/// Placeholders without a server copy looked for in one sync of a folder.
+const PLACEHOLDERS_PER_SYNC: u32 = 50;
 /// Server search looks at this many of the newest matches per folder.
 const SEARCH_LIMIT: usize = 200;
 
-/// A plain or TLS connection, so one session type covers every security mode.
-pub enum MailStream {
+/// How long the server may stay silent while an answer (or room for more bytes) is awaited.
+const SILENCE_LIMIT: Duration = Duration::from_secs(120);
+
+/// A plain or TLS connection, so one session type covers every security mode. A read or write
+/// that gets nowhere for `limit` fails, so a connection that died without a word can't keep a
+/// command, and the lock around its session, waiting for good.
+#[derive(Debug)]
+pub struct MailStream {
+    transport: Transport,
+    limit: Duration,
+    waiting: Option<Pin<Box<Sleep>>>,
+}
+
+enum Transport {
     Plain(TcpStream),
     Tls(Box<TlsStream<TcpStream>>),
 }
 
-impl std::fmt::Debug for MailStream {
+impl std::fmt::Debug for Transport {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::Plain(_) => "MailStream::Plain",
-            Self::Tls(_) => "MailStream::Tls",
+            Self::Plain(_) => "Plain",
+            Self::Tls(_) => "Tls",
         })
+    }
+}
+
+impl MailStream {
+    pub fn over_tls(stream: TlsStream<TcpStream>) -> Self {
+        Self::new(Transport::Tls(Box::new(stream)))
+    }
+
+    fn new(transport: Transport) -> Self {
+        Self { transport, limit: SILENCE_LIMIT, waiting: None }
+    }
+
+    /// While IDLE waits for news, silence is normal: `Some` allows that much of it, `None` goes
+    /// back to the limit for commands.
+    pub fn allow_silence(&mut self, limit: Option<Duration>) {
+        self.limit = limit.unwrap_or(SILENCE_LIMIT);
+        self.waiting = None;
+    }
+
+    fn within_limit<T>(&mut self, cx: &mut Context<'_>, polled: Poll<std::io::Result<T>>) -> Poll<std::io::Result<T>> {
+        if polled.is_ready() {
+            self.waiting = None;
+            return polled;
+        }
+        let limit = self.limit;
+        let waiting = self.waiting.get_or_insert_with(|| Box::pin(tokio::time::sleep(limit)));
+        std::task::ready!(waiting.as_mut().poll(cx));
+        self.waiting = None;
+        Poll::Ready(Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "The server stopped answering.")))
     }
 }
 
 impl AsyncRead for MailStream {
     fn poll_read(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
-        match self.get_mut() {
-            Self::Plain(stream) => Pin::new(stream).poll_read(cx, buf),
-            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_read(cx, buf),
-        }
+        let this = self.get_mut();
+        let polled = match &mut this.transport {
+            Transport::Plain(stream) => Pin::new(stream).poll_read(cx, buf),
+            Transport::Tls(stream) => Pin::new(stream.as_mut()).poll_read(cx, buf),
+        };
+        this.within_limit(cx, polled)
     }
 }
 
 impl AsyncWrite for MailStream {
     fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<std::io::Result<usize>> {
-        match self.get_mut() {
-            Self::Plain(stream) => Pin::new(stream).poll_write(cx, buf),
-            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_write(cx, buf),
-        }
+        let this = self.get_mut();
+        let polled = match &mut this.transport {
+            Transport::Plain(stream) => Pin::new(stream).poll_write(cx, buf),
+            Transport::Tls(stream) => Pin::new(stream.as_mut()).poll_write(cx, buf),
+        };
+        this.within_limit(cx, polled)
     }
 
     fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
-        match self.get_mut() {
-            Self::Plain(stream) => Pin::new(stream).poll_flush(cx),
-            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_flush(cx),
-        }
+        let this = self.get_mut();
+        let polled = match &mut this.transport {
+            Transport::Plain(stream) => Pin::new(stream).poll_flush(cx),
+            Transport::Tls(stream) => Pin::new(stream.as_mut()).poll_flush(cx),
+        };
+        this.within_limit(cx, polled)
     }
 
     fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
-        match self.get_mut() {
-            Self::Plain(stream) => Pin::new(stream).poll_shutdown(cx),
-            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_shutdown(cx),
+        match &mut self.get_mut().transport {
+            Transport::Plain(stream) => Pin::new(stream).poll_shutdown(cx),
+            Transport::Tls(stream) => Pin::new(stream.as_mut()).poll_shutdown(cx),
         }
     }
 }
@@ -115,7 +168,7 @@ async fn tls(stream: TcpStream, host: &str) -> Result<MailStream> {
         .await
         .map_err(|_| Error::connection(format!("{host} didn't finish the secure handshake.")))?
         .map_err(|e| Error::connection(format!("Secure connection to {host} failed: {e}")))?;
-    Ok(MailStream::Tls(Box::new(stream)))
+    Ok(MailStream::over_tls(stream))
 }
 
 /// Hosts by whether their IMAP greeting said they are a UwUMail server, as far as this run has seen.
@@ -169,17 +222,17 @@ pub async fn connect(settings: &ServerSettings) -> Result<Client<MailStream>> {
             Ok(client)
         }
         Security::Starttls => {
-            let mut client = Client::new(MailStream::Plain(tcp));
+            let mut client = Client::new(MailStream::new(Transport::Plain(tcp)));
             greeting(&mut client, host).await?;
             client
                 .run_command_and_check_ok("STARTTLS", None)
                 .await
                 .map_err(|_| Error::connection(format!("{host} doesn't support STARTTLS.")))?;
-            let MailStream::Plain(tcp) = client.into_inner() else { unreachable!() };
+            let Transport::Plain(tcp) = client.into_inner().transport else { unreachable!() };
             Ok(Client::new(tls(tcp, host).await?))
         }
         Security::None => {
-            let mut client = Client::new(MailStream::Plain(tcp));
+            let mut client = Client::new(MailStream::new(Transport::Plain(tcp)));
             greeting(&mut client, host).await?;
             Ok(client)
         }
@@ -446,8 +499,7 @@ pub async fn store_keyword(
         return Err(Error::not_supported("This mail server doesn't keep labels (own keywords) on mail."));
     }
     let operation = format!("{}FLAGS.SILENT ({keyword})", if on { "+" } else { "-" });
-    let _: Vec<Fetch> = session.uid_store(uid_set(uids), operation).await?.try_collect().await?;
-    Ok(())
+    uid_store(session, uids, &operation).await
 }
 
 /// Uids with their sizes split into fetch batches of at most `FETCH_BATCH` mails and
@@ -470,8 +522,42 @@ fn fetch_batches(mails: &[(u32, u32)]) -> Vec<Vec<u32>> {
     batches
 }
 
-fn uid_set(uids: &[u32]) -> String {
-    uids.iter().map(u32::to_string).collect::<Vec<_>>().join(",")
+/// Uids as sets for one command each: runs of them as ranges, and no set longer than servers
+/// accept in one line. A `gap` over 0 joins runs at most that far apart (uids in between are asked for too).
+fn uid_sets(uids: &[u32], gap: u32) -> Vec<String> {
+    let mut uids = uids.to_vec();
+    uids.sort_unstable();
+    let mut ranges: Vec<(u32, u32)> = Vec::new();
+    for uid in uids {
+        match ranges.last_mut() {
+            Some((_, end)) if uid - *end <= gap + 1 => *end = uid,
+            _ => ranges.push((uid, uid)),
+        }
+    }
+    ranges
+        .chunks(UID_SET_RANGES)
+        .map(|ranges| {
+            let part = |&(start, end): &(u32, u32)| {
+                if start == end { start.to_string() } else { format!("{start}:{end}") }
+            };
+            ranges.iter().map(part).collect::<Vec<_>>().join(",")
+        })
+        .collect()
+}
+
+async fn uid_store(session: &mut ImapSession, uids: &[u32], operation: &str) -> Result<()> {
+    for set in uid_sets(uids, 0) {
+        let _: Vec<Fetch> = session.uid_store(set, operation).await?.try_collect().await?;
+    }
+    Ok(())
+}
+
+async fn uid_fetch(session: &mut ImapSession, uids: &[u32], gap: u32, query: &str) -> Result<Vec<Fetch>> {
+    let mut fetched = Vec::new();
+    for set in uid_sets(uids, gap) {
+        fetched.extend(session.uid_fetch(set, query).await?.try_collect::<Vec<Fetch>>().await?);
+    }
+    Ok(fetched)
 }
 
 #[derive(Debug, Default)]
@@ -488,17 +574,17 @@ static NO_PREVIEWS: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::de
 
 /// Stores messages by their headers, then adds a preview from the start of
 /// their text where the server allows. The full body loads when one is
-/// opened. Returns (uid, local id) of the messages that were new.
+/// opened. Adds (uid, local id) of the messages that were new to `added`, also when it fails later.
 async fn store_headers(
     session: &mut ImapSession,
     store: &Store,
     folder: &FolderRecord,
     uids: &[u32],
-) -> Result<Vec<(u32, String)>> {
-    let mut added = Vec::new();
+    added: &mut Vec<(u32, String)>,
+) -> Result<()> {
     let mut headers = HashMap::new();
     for chunk in uids.chunks(FETCH_BATCH) {
-        let fetches: Vec<Fetch> = session.uid_fetch(uid_set(chunk), HEADER_QUERY).await?.try_collect().await?;
+        let fetches = uid_fetch(session, chunk, 0, HEADER_QUERY).await?;
         for fetch in fetches {
             let (Some(uid), Some(header)) = (fetch.uid, fetch.header()) else { continue };
             let size = u64::from(fetch.size.unwrap_or(0));
@@ -514,21 +600,17 @@ async fn store_headers(
     }
 
     if added.is_empty() || NO_PREVIEWS.lock().unwrap().contains(&folder.account_id) {
-        return Ok(added);
+        return Ok(());
     }
     let ids: HashMap<u32, &String> = added.iter().map(|(uid, id)| (*uid, id)).collect();
     let new_uids: Vec<u32> = added.iter().map(|(uid, _)| *uid).collect();
     for chunk in new_uids.chunks(FETCH_BATCH) {
-        let fetches = match session.uid_fetch(uid_set(chunk), PREVIEW_QUERY).await {
-            Ok(stream) => stream.try_collect::<Vec<Fetch>>().await,
-            Err(error) => Err(error),
-        };
-        let fetches = match fetches {
+        let fetches = match uid_fetch(session, chunk, 0, PREVIEW_QUERY).await {
             Ok(fetches) => fetches,
             Err(error) => {
                 // The connection may be broken now; the next sync reconnects and skips previews.
                 NO_PREVIEWS.lock().unwrap().insert(folder.account_id.clone());
-                return Err(error.into());
+                return Err(error);
             }
         };
         for fetch in fetches {
@@ -538,42 +620,53 @@ async fn store_headers(
             store.set_snippet(id, &snippet)?;
         }
     }
-    Ok(added)
+    Ok(())
 }
 
 /// Brings one folder of the local store up to date. Messages received before
-/// `full_after` (Unix seconds) are stored as previews, like large ones.
+/// `full_after` (Unix seconds) are stored as previews, like large ones. `result` also says what
+/// got stored when the sync fails on the way.
 pub async fn sync_folder(
     session: &mut ImapSession,
     store: &Store,
     folder: &FolderRecord,
     full_after: Option<i64>,
-) -> Result<FolderSync> {
+    result: &mut FolderSync,
+) -> Result<()> {
     let started = mime::now();
     let mailbox = session.select(&folder.path).await?;
     let validity = mailbox.uid_validity.unwrap_or(0);
-    let mut result = FolderSync::default();
+    let mut synced_uid = folder.synced_uid;
 
     if folder.uid_validity.is_some_and(|known| known != validity) {
         store.clear_folder(&folder.id)?;
+        synced_uid = None;
         result.changed = true;
     }
-    let max_uid = store.max_uid(&folder.id)?;
-    result.had_messages = max_uid > 0;
+    store.set_uid_validity(&folder.id, validity)?;
+    result.had_messages = synced_uid.is_some();
+    // Read before asking the server: what is moved away from here meanwhile isn't new.
+    let before = store.stored_flags(&folder.id)?;
+    let before_uids: HashSet<u32> = before.iter().map(|stored| stored.uid).collect();
+    let mut newest = synced_uid.unwrap_or(0);
 
     if mailbox.exists > 0 {
         // Step 1: which new messages exist and how big are they?
         let query = "(UID FLAGS RFC822.SIZE INTERNALDATE)";
-        let listing: Vec<Fetch> = if max_uid == 0 {
+        let listing: Vec<Fetch> = if let Some(synced) = synced_uid {
+            session.uid_fetch(format!("{}:*", synced.saturating_add(1)), query).await?.try_collect().await?
+        } else {
             let start = mailbox.exists.saturating_sub(INITIAL_WINDOW - 1).max(1);
             session.fetch(format!("{start}:*"), query).await?.try_collect().await?
-        } else {
-            session.uid_fetch(format!("{}:*", max_uid + 1), query).await?.try_collect().await?
         };
         let mut small = Vec::new();
         let mut large = Vec::new();
-        for fetch in listing.iter().filter(|f| f.uid.is_some_and(|uid| uid > max_uid)) {
-            let uid = fetch.uid.unwrap_or_default();
+        for fetch in &listing {
+            let Some(uid) = fetch.uid.filter(|uid| synced_uid.is_none_or(|synced| *uid > synced)) else { continue };
+            newest = newest.max(uid);
+            if before_uids.contains(&uid) {
+                continue;
+            }
             let old = full_after.zip(fetch.internal_date()).is_some_and(|(cutoff, date)| date.timestamp() < cutoff);
             let size = fetch.size.unwrap_or(0);
             if size <= FULL_FETCH_LIMIT && !old { small.push((uid, size)) } else { large.push(uid) }
@@ -584,7 +677,7 @@ pub async fn sync_folder(
         large.sort_unstable_by(|a, b| b.cmp(a));
         for chunk in fetch_batches(&small) {
             let query = "(UID FLAGS RFC822.SIZE INTERNALDATE BODY.PEEK[])";
-            let fetches: Vec<Fetch> = session.uid_fetch(uid_set(&chunk), query).await?.try_collect().await?;
+            let fetches = uid_fetch(session, &chunk, 0, query).await?;
             for fetch in fetches {
                 let (Some(uid), Some(raw)) = (fetch.uid, fetch.body()) else { continue };
                 let inserted = store.insert_message(
@@ -606,24 +699,28 @@ pub async fn sync_folder(
                 }
             }
         }
-        for (_, id) in store_headers(session, store, folder, &large).await? {
-            result.new_message_ids.push(id);
-            result.changed = true;
-        }
+        let mut added = Vec::new();
+        let stored = store_headers(session, store, folder, &large, &mut added).await;
+        result.changed |= !added.is_empty();
+        result.new_message_ids.extend(added.into_iter().map(|(_, id)| id));
+        stored?;
     }
+    store.set_synced_uid(&folder.id, newest)?;
 
     // Moved here long enough ago and still not matched to a server copy (no Message-ID): drop it.
     if store.delete_stale_placeholders(&folder.id, started - PLACEHOLDER_GRACE_SECS)? > 0 {
         result.changed = true;
     }
+    result.changed |= settle_placeholders(session, store, folder, started - PLACEHOLDER_GRACE_SECS).await?;
 
-    // Step 3: flag changes and deletions of what we already had; nothing below `min_uid` is stored.
-    if max_uid > 0 {
+    // Step 3: flag changes and deletions of what we already had. Old search hits lie far below the
+    // rest, so only the stretches with stored mail are asked for.
+    if !before.is_empty() {
         let fetched: Vec<Fetch> = if mailbox.exists == 0 {
             Vec::new()
         } else {
-            let min_uid = store.min_uid(&folder.id)?;
-            session.uid_fetch(format!("{min_uid}:{max_uid}"), "(UID FLAGS)").await?.try_collect::<Vec<Fetch>>().await?
+            let uids: Vec<u32> = before.iter().map(|stored| stored.uid).collect();
+            uid_fetch(session, &uids, FLAG_FETCH_GAP, "(UID FLAGS)").await?
         };
         let current: HashMap<u32, MessageFlags> =
             fetched.iter().filter_map(|fetch| fetch.uid.map(|uid| (uid, flags_of(fetch)))).collect();
@@ -641,10 +738,7 @@ pub async fn sync_folder(
             }
         }
         let mut gone = Vec::new();
-        for stored in store.stored_flags(&folder.id)? {
-            if stored.uid > max_uid {
-                continue;
-            }
+        for stored in before {
             match current.get(&stored.uid) {
                 Some(flags) if *flags != stored.flags => {
                     result.changed |= store.update_flags(&folder.id, stored.uid, *flags)?;
@@ -658,8 +752,34 @@ pub async fn sync_folder(
         }
     }
 
-    store.set_folder_state(&folder.id, validity, mailbox.uid_next)?;
-    Ok(result)
+    Ok(())
+}
+
+/// Moves whose server copy never took over their placeholder: the copy is stored already, gets the
+/// placeholder's row, or the server has none and the row goes.
+async fn settle_placeholders(
+    session: &mut ImapSession,
+    store: &Store,
+    folder: &FolderRecord,
+    before: i64,
+) -> Result<bool> {
+    let waiting = store.waiting_placeholders(&folder.id, before, PLACEHOLDERS_PER_SYNC)?;
+    for (id, message_id) in &waiting {
+        let uids = match search_message_id(session, message_id).await {
+            Ok(uids) => uids,
+            Err(error) if error.code == ErrorCode::ConnectionFailed => return Err(error),
+            Err(error) => {
+                tracing::debug!("Couldn't look for moved mail in {}: {error}", folder.path);
+                return Ok(false);
+            }
+        };
+        let stored = store.ids_by_uid(&folder.id, &uids)?;
+        match uids.iter().find(|uid| !stored.contains_key(uid)) {
+            Some(uid) => store.set_uid(id, *uid)?,
+            None => store.delete_messages(std::slice::from_ref(id))?,
+        }
+    }
+    Ok(!waiting.is_empty())
 }
 
 /// A folder name for a command that takes it as written (a `LIST` pattern), as a quoted string.
@@ -702,7 +822,9 @@ pub async fn search_folder(
 
     let mut known = store.ids_by_uid(&folder.id, &uids)?;
     let missing: Vec<u32> = uids.iter().copied().filter(|uid| !known.contains_key(uid)).collect();
-    known.extend(store_headers(session, store, folder, &missing).await?);
+    let mut added = Vec::new();
+    store_headers(session, store, folder, &missing, &mut added).await?;
+    known.extend(added);
     Ok(uids.into_iter().filter_map(|uid| known.remove(&uid)).collect())
 }
 
@@ -721,8 +843,7 @@ pub async fn store_flags(session: &mut ImapSession, folder_path: &str, uids: &[u
         return Ok(());
     }
     session.select(folder_path).await?;
-    let _: Vec<Fetch> = session.uid_store(uid_set(uids), operation).await?.try_collect().await?;
-    Ok(())
+    uid_store(session, uids, operation).await
 }
 
 pub async fn move_messages(session: &mut ImapSession, from: &str, uids: &[u32], to: &str) -> Result<()> {
@@ -731,12 +852,15 @@ pub async fn move_messages(session: &mut ImapSession, from: &str, uids: &[u32], 
     }
     let capabilities = session.capabilities().await?;
     session.select(from).await?;
-    let set = uid_set(uids);
     if capabilities.has_str("MOVE") {
-        session.uid_mv(&set, to).await?;
+        for set in uid_sets(uids, 0) {
+            session.uid_mv(set, to).await?;
+        }
     } else {
-        session.uid_copy(&set, to).await?;
-        let _: Vec<Fetch> = session.uid_store(&set, "+FLAGS.SILENT (\\Deleted)").await?.try_collect().await?;
+        for set in uid_sets(uids, 0) {
+            session.uid_copy(set, to).await?;
+        }
+        uid_store(session, uids, "+FLAGS.SILENT (\\Deleted)").await?;
         expunge_uids(session, capabilities.has_str("UIDPLUS"), uids).await?;
     }
     Ok(())
@@ -746,23 +870,16 @@ pub async fn move_messages(session: &mut ImapSession, from: &str, uids: &[u32], 
 /// remove mail other clients only marked deleted, so their mark is lifted around it.
 async fn expunge_uids(session: &mut ImapSession, uidplus: bool, uids: &[u32]) -> Result<()> {
     if uidplus {
-        let _: Vec<u32> = session.uid_expunge(uid_set(uids)).await?.try_collect().await?;
+        for set in uid_sets(uids, 0) {
+            let _: Vec<u32> = session.uid_expunge(set).await?.try_collect().await?;
+        }
         return Ok(());
     }
     let ours: HashSet<u32> = uids.iter().copied().collect();
-    let mut others: Vec<u32> =
-        session.uid_search("DELETED").await?.into_iter().filter(|uid| !ours.contains(uid)).collect();
-    others.sort_unstable();
-    if !others.is_empty() {
-        let _: Vec<Fetch> =
-            session.uid_store(uid_set(&others), "-FLAGS.SILENT (\\Deleted)").await?.try_collect().await?;
-    }
+    let others: Vec<u32> = session.uid_search("DELETED").await?.into_iter().filter(|uid| !ours.contains(uid)).collect();
+    uid_store(session, &others, "-FLAGS.SILENT (\\Deleted)").await?;
     let _: Vec<u32> = session.expunge().await?.try_collect().await?;
-    if !others.is_empty() {
-        let _: Vec<Fetch> =
-            session.uid_store(uid_set(&others), "+FLAGS.SILENT (\\Deleted)").await?.try_collect().await?;
-    }
-    Ok(())
+    uid_store(session, &others, "+FLAGS.SILENT (\\Deleted)").await
 }
 
 pub async fn delete_permanently(session: &mut ImapSession, folder_path: &str, uids: &[u32]) -> Result<()> {
@@ -771,8 +888,7 @@ pub async fn delete_permanently(session: &mut ImapSession, folder_path: &str, ui
     }
     let capabilities = session.capabilities().await?;
     session.select(folder_path).await?;
-    let set = uid_set(uids);
-    let _: Vec<Fetch> = session.uid_store(&set, "+FLAGS.SILENT (\\Deleted)").await?.try_collect().await?;
+    uid_store(session, uids, "+FLAGS.SILENT (\\Deleted)").await?;
     expunge_uids(session, capabilities.has_str("UIDPLUS"), uids).await
 }
 
@@ -837,6 +953,11 @@ pub async fn has_children(session: &mut ImapSession, path: &str, delimiter: &str
     Ok(!names.is_empty())
 }
 
+/// How many messages a folder holds.
+pub async fn count(session: &mut ImapSession, path: &str) -> Result<u32> {
+    Ok(session.examine(path).await?.exists)
+}
+
 /// Moves every message of a folder into another one. Returns how many there were.
 pub async fn move_all(session: &mut ImapSession, from: &str, to: &str) -> Result<u32> {
     let capabilities = session.capabilities().await?;
@@ -844,11 +965,13 @@ pub async fn move_all(session: &mut ImapSession, from: &str, to: &str) -> Result
     if mailbox.exists == 0 {
         return Ok(0);
     }
+    // Mail that arrives meanwhile stays: without MOVE it would be deleted without a copy.
+    let all = mailbox.uid_next.map_or_else(|| "1:*".to_string(), |next| format!("1:{}", next.saturating_sub(1).max(1)));
     if capabilities.has_str("MOVE") {
-        session.uid_mv("1:*", to).await?;
+        session.uid_mv(&all, to).await?;
     } else {
-        session.uid_copy("1:*", to).await?;
-        let _: Vec<Fetch> = session.uid_store("1:*", "+FLAGS.SILENT (\\Deleted)").await?.try_collect().await?;
+        session.uid_copy(&all, to).await?;
+        let _: Vec<Fetch> = session.uid_store(&all, "+FLAGS.SILENT (\\Deleted)").await?.try_collect().await?;
         let _: Vec<u32> = session.expunge().await?.try_collect().await?;
     }
     Ok(mailbox.exists)
@@ -879,6 +1002,11 @@ pub async fn append(session: &mut ImapSession, folder_path: &str, raw: &[u8], fl
 /// Uids in a folder whose Message-ID is `message_id` (given without angle brackets), oldest first.
 pub async fn uids_with_message_id(session: &mut ImapSession, folder_path: &str, message_id: &str) -> Result<Vec<u32>> {
     session.select(folder_path).await?;
+    search_message_id(session, message_id).await
+}
+
+/// The same in the selected folder.
+async fn search_message_id(session: &mut ImapSession, message_id: &str) -> Result<Vec<u32>> {
     let found = session.uid_search(format!("HEADER Message-ID {}", quoted(&format!("<{message_id}>")))).await?;
     let mut uids: Vec<u32> = found.into_iter().collect();
     uids.sort_unstable();
@@ -953,6 +1081,99 @@ mod tests {
     }
 
     #[test]
+    fn uid_sets_are_short_and_complete() {
+        assert_eq!(uid_sets(&[5, 3, 4, 9, 1], 0), ["1,3:5,9"]);
+        assert_eq!(uid_sets(&[1, 3, 200], 100), ["1:3,200"]);
+        assert!(uid_sets(&[], 0).is_empty());
+        let scattered: Vec<u32> = (0..1000).map(|n| 4_000_000_000 + n * 2).collect();
+        let sets = uid_sets(&scattered, 0);
+        assert!(sets.iter().all(|set| set.len() < 8000));
+        assert_eq!(sets.iter().map(|set| set.split(',').count()).sum::<usize>(), 1000);
+    }
+
+    /// An inbox with mails 1 to 12, each said to be 2 MB, so four come per batch. Connections end
+    /// before the batch at `cuts` (one per connection) is answered.
+    async fn inbox_server(cuts: Vec<usize>) -> ServerSettings {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            for cut in cuts {
+                let (read, mut write) = listener.accept().await.unwrap().0.into_split();
+                write.write_all(b"* OK IMAP ready\r\n").await.unwrap();
+                let mut lines = BufReader::new(read).lines();
+                let mut batches = 0;
+                while let Ok(Some(line)) = lines.next_line().await {
+                    let tag = line.split(' ').next().unwrap();
+                    let mut answer = String::new();
+                    if line.contains("SELECT") {
+                        answer.push_str("* 12 EXISTS\r\n* OK [UIDVALIDITY 7] ok\r\n* OK [UIDNEXT 13] ok\r\n");
+                    } else if line.contains("BODY.PEEK[]") {
+                        batches += 1;
+                        if batches == cut {
+                            break;
+                        }
+                        let (from, to) = line.split(' ').nth(3).unwrap().split_once(':').unwrap();
+                        for uid in from.parse::<u32>().unwrap()..=to.parse().unwrap() {
+                            let raw = format!("Message-ID: <{uid}@example.com>\r\nSubject: {uid}\r\n\r\nHi\r\n");
+                            answer.push_str(&format!(
+                                "* {uid} FETCH (UID {uid} FLAGS () RFC822.SIZE 2097152 BODY[] {{{}}}\r\n{raw})\r\n",
+                                raw.len()
+                            ));
+                        }
+                    } else if line.contains("FETCH") {
+                        for uid in 1..=12 {
+                            answer.push_str(&format!("* {uid} FETCH (UID {uid} FLAGS () RFC822.SIZE 2097152)\r\n"));
+                        }
+                    }
+                    write.write_all(format!("{answer}{tag} OK done\r\n").as_bytes()).await.unwrap();
+                }
+            }
+        });
+        ServerSettings { host: "localhost".into(), port, security: Security::None }
+    }
+
+    #[tokio::test]
+    async fn an_interrupted_first_sync_goes_on_where_it_stopped() {
+        let settings = inbox_server(vec![2, 9]).await;
+        let (store, _, folder, _) = crate::store::tests::store_with_account();
+        for (cut_off, stored) in [(true, 4), (false, 8)] {
+            let mut session =
+                login(&settings, Login::Password { username: "mini", password: "dummy-password" }).await.unwrap();
+            let folder = store.folder(&folder).unwrap();
+            let mut result = FolderSync::default();
+            let synced = sync_folder(&mut session, &store, &folder, None, &mut result).await;
+            assert_eq!(synced.is_err(), cut_off, "{synced:?}");
+            assert_eq!(result.new_message_ids.len(), stored);
+            assert!(!result.had_messages, "the first sync isn't over until it went through");
+        }
+        assert_eq!(store.stored_flags(&folder).unwrap().len(), 12);
+        assert_eq!(store.folder(&folder).unwrap().synced_uid, Some(12));
+    }
+
+    #[tokio::test]
+    async fn a_server_that_falls_silent_fails_the_command() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (read, mut write) = listener.accept().await.unwrap().0.into_split();
+            write.write_all(b"* OK IMAP ready\r\n").await.unwrap();
+            let mut lines = BufReader::new(read).lines();
+            let login = lines.next_line().await.unwrap().unwrap();
+            let tag = login.split(' ').next().unwrap();
+            write.write_all(format!("{tag} OK done\r\n").as_bytes()).await.unwrap();
+            while let Ok(Some(_)) = lines.next_line().await {}
+        });
+        let settings = ServerSettings { host: "localhost".into(), port, security: Security::None };
+        let mut session =
+            login(&settings, Login::Password { username: "mini", password: "dummy-password" }).await.unwrap();
+        session.as_mut().allow_silence(Some(Duration::from_millis(50)));
+        let refused = Error::from(session.noop().await.unwrap_err());
+        assert_eq!(refused.code, crate::error::ErrorCode::ConnectionFailed);
+    }
+
+    #[test]
     fn search_text_stays_one_command() {
         assert_eq!(quoted("Rechnung \"März\""), "\"Rechnung \\\"März\\\"\"");
         assert_eq!(quoted("a\r\nb2 LOGOUT"), "\"a  b2 LOGOUT\"");
@@ -1002,7 +1223,7 @@ mod tests {
     #[tokio::test]
     async fn keywords_that_could_leave_the_flag_list_never_reach_the_server() {
         let (port, lines) = yes_server().await;
-        let settings = ServerSettings { host: "127.0.0.1".into(), port, security: Security::None };
+        let settings = ServerSettings { host: "localhost".into(), port, security: Security::None };
         let mut session =
             login(&settings, Login::Password { username: "mini", password: "dummy-password" }).await.unwrap();
         let long = "k".repeat(65);

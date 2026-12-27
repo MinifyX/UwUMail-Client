@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AssistLabel } from "@/backend/types";
-import { LABEL_DEFAULTS } from "@/features/assist/labels";
-import { groupByLabel, labelGroups, labelTerm, matchesLabels, splitLabelSearch, type LabelEntry } from "./labelFilter";
+import { LABEL_DEFAULTS } from "@/test/labels";
+import { groupByLabel, labelGroups, matchesLabels, splitLabelSearch, type LabelEntry } from "./labelFilter";
 
 const label = (name: string, keyword: string): AssistLabel => ({
   id: keyword,
@@ -52,11 +52,6 @@ describe("matchesLabels", () => {
     expect(matchesLabels({ accountId: "uwu", keywords: ["zwei-worte"] }, groups)).toBe(false);
     expect(matchesLabels({ accountId: "gmail", keywords: [] }, [])).toBe(true);
   });
-});
-
-it("quotes names with spaces", () => {
-  expect(labelTerm("Zwei Worte")).toBe('label:"Zwei Worte"');
-  expect(labelTerm("Reisen")).toBe("label:Reisen");
 });
 
 describe("groupByLabel", () => {

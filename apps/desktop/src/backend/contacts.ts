@@ -17,10 +17,8 @@ import type {
   ContactKind,
   ContactPhone,
   ContactPostal,
-  ContactPrm,
   ContactProfile,
   ContactRecord,
-  HowMet,
 } from "./types";
 
 type Json = Record<string, unknown>;
@@ -240,8 +238,7 @@ export function toContactRecord(card: JmapCard, accountId: string): ContactRecor
     photo: photoOf(card),
     ...(card.uwuRemotePhoto === true ? { remotePhoto: true } : {}),
     isGroup: card.kind === "group",
-    // The engine asks for the PRM's properties only where the server has them.
-    ...("uwuFavorite" in card ? { profile: profileOf(card), prm: prmOf(card) } : {}),
+    profile: profileOf(card),
   };
 }
 
@@ -269,56 +266,6 @@ function profileOf(card: Json): ContactProfile {
       .filter(Boolean),
     department: Array.isArray(units) && isObject(units[0]) ? nullableText(units[0].name) : null,
   };
-}
-
-function howMetOf(value: unknown): HowMet | null {
-  if (!isObject(value)) return null;
-  return {
-    date: nullableText(value.date),
-    context: nullableText(value.context),
-    introducedBy: nullableText(value.introducedBy),
-    introducedByName: nullableText(value.introducedByName),
-  };
-}
-
-function prmOf(card: Json): ContactPrm {
-  const last = card.uwuLastContact;
-  const source = isObject(last) ? text(last.source) : "";
-  return {
-    favorite: card.uwuFavorite === true,
-    archived: card.uwuArchived === true,
-    tags: Array.isArray(card.uwuTags) ? card.uwuTags.filter((tag): tag is string => typeof tag === "string") : [],
-    stayInTouchDays: typeof card.uwuStayInTouchDays === "number" ? card.uwuStayInTouchDays : null,
-    howMet: howMetOf(card.uwuHowMet),
-    food: nullableText(card.uwuFood),
-    lastContact:
-      isObject(last) && typeof last.date === "string" && ["mail", "event", "activity", "channel"].includes(source)
-        ? {
-            date: last.date,
-            source: source as "mail" | "event" | "activity" | "channel",
-            ...(typeof last.channelId === "string" ? { channelId: last.channelId } : {}),
-          }
-        : null,
-    stayInTouchDue: nullableText(card.uwuStayInTouchDue),
-    vcardBlobId: nullableText(card.uwuVcardBlobId),
-  };
-}
-
-/** The tags as the server takes them: trimmed, without empty ones or doubles, at most 50. */
-export function cleanTags(tags: string[]): string[] {
-  return [...new Set(tags.map((tag) => tag.trim().slice(0, 64)).filter(Boolean))].slice(0, 50);
-}
-
-/** How we met as the server takes it: null when nothing is said, one introducer at most. */
-export function cleanHowMet(howMet: HowMet | null): HowMet | null {
-  if (!howMet) return null;
-  const clean = {
-    date: howMet.date?.trim() || null,
-    context: howMet.context?.trim() || null,
-    introducedBy: howMet.introducedBy || null,
-    introducedByName: howMet.introducedBy ? null : howMet.introducedByName?.trim() || null,
-  };
-  return Object.values(clean).some(Boolean) ? clean : null;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -541,7 +488,6 @@ export function cardFromInput(input: ContactInput): Json {
     profilePatch(patch, {}, input.profile);
     for (const [key, value] of Object.entries(patch)) if (value !== null) card[key] = value;
   }
-  if (input.prm) Object.assign(card, privatePatch({}, input.prm));
   return card;
 }
 
@@ -553,7 +499,7 @@ const segment = (key: string) => key.replace(/~/g, "~0").replace(/\//g, "~1");
 const numbered = (prefix: string, list: Json[]): Json | null =>
   list.length > 0 ? Object.fromEntries(list.map((entry, index) => [`${prefix}${index + 1}`, entry])) : null;
 
-/** The vCard fields of the PRM into a create (`card` is {}) or a patch of `card`. */
+/** Nicknames, pronouns, profiles, websites and department into a create (`card` is {}) or a patch of `card`. */
 function profilePatch(patch: Json, card: Json, profile: ContactProfile) {
   const before = profileOf(card);
   const nicknames = profile.nicknames.map((name) => name.trim()).filter(Boolean);
@@ -602,18 +548,6 @@ function profilePatch(patch: Json, card: Json, profile: ContactProfile) {
       patch.organizations = { o1: { units } };
     }
   }
-}
-
-/** The `uwu*` keys the editor changed; an empty card for a new one. */
-function privatePatch(card: Json, wanted: NonNullable<ContactInput["prm"]>): Json {
-  const patch: Json = {};
-  const tags = cleanTags(wanted.tags);
-  if (!same(tags, Array.isArray(card.uwuTags) ? card.uwuTags : [])) patch.uwuTags = tags;
-  const howMet = cleanHowMet(wanted.howMet);
-  if (!same(howMet, howMetOf(card.uwuHowMet))) patch.uwuHowMet = howMet;
-  const food = wanted.food?.trim() || null;
-  if (food !== nullableText(card.uwuFood)) patch.uwuFood = food;
-  return patch;
 }
 
 /** The patch that turns `card` into what the editor saved; only what changed is in it. */
@@ -667,6 +601,5 @@ export function patchFromInput(card: JmapCard, input: ContactInput): Json {
   }
   if (input.photo !== undefined) photoPatch(patch, card, input.photo);
   if (input.profile) profilePatch(patch, card, input.profile);
-  if (input.prm) Object.assign(patch, privatePatch(card, input.prm));
   return patch;
 }

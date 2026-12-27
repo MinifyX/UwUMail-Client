@@ -12,6 +12,7 @@ import { unsubscribeMail } from "@/lib/unsubscribe";
 import { requestOpenLink } from "@/state/links";
 import { toast } from "@/state/toasts";
 import { announceMove } from "@/state/undo";
+import { closeThread } from "@/lib/queries";
 import { useUi } from "@/state/ui";
 
 /** "Unsubscribe" next to the sender of a newsletter, with a question first. */
@@ -64,6 +65,7 @@ function UnsubscribeQuestion({ message, onDone }: { message: Message; onDone: ()
 
   const unsubscribe = async (tryOneClick: boolean) => {
     setBusy(true);
+    const open = useUi.getState().selectedThreadId;
     try {
       const outcome = await backend().unsubscribe(message.id, tryOneClick ? {} : { oneClick: false });
       if (outcome.kind === "oneClickFailed") {
@@ -80,10 +82,9 @@ function UnsubscribeQuestion({ message, onDone }: { message: Message; onDone: ()
       if (archive) {
         const ids = await backend().inboxMessagesFrom(message.from.email);
         if (ids.length > 0) {
-          useUi.getState().selectThread(null);
-          announceMove(await backend().archive(ids), t("toast.unsubscribeArchived", { count: ids.length }), () =>
-            client.invalidateQueries(),
-          );
+          const moved = await backend().archive(ids);
+          closeThread(open);
+          announceMove(moved, t("toast.unsubscribeArchived", { count: ids.length }), () => client.invalidateQueries());
         }
       }
       onDone();

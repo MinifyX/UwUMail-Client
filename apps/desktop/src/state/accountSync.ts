@@ -158,6 +158,8 @@ async function applySignatures(patch: SettingsPatch): Promise<SettingsPatch> {
  * Choices that switch a protection off: links open without the question, remote images load for
  * everyone. The server's copy could have been changed by someone else (a taken-over server), so
  * from there these only ever get stricter. Switching one off takes a choice on this device.
+ * Single trusted senders and link domains do come along: every added one would need an answer
+ * here (docs/security-audit.md NM2).
  */
 const WEAKER: Partial<Record<keyof SyncedSettings, unknown>> = {
   linkConfirm: false,

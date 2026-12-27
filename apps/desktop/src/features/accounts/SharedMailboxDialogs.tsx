@@ -12,8 +12,7 @@ import { useSettings } from "@/state/settings";
 import { sharedOf, useSharedMailboxes } from "@/state/sharedMailboxes";
 import { toast } from "@/state/toasts";
 import { useUi } from "@/state/ui";
-import { clearLocalDraft, loadLocalDraft } from "../compose/localDraft";
-import { forgetSpace } from "../space/space";
+import { clearLocalDraft, loadLocalDrafts } from "../compose/localDraft";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -146,7 +145,6 @@ function RemoveQuestion({ account, onDone }: { account: Account; onDone: () => v
       const settings = useSettings.getState();
       const gone = [account, ...(keepShared ? shared.filter((mailbox) => mailbox.serverShared) : shared)];
       for (const removed of gone) settings.setAccountWorkspace(removed.id, "private");
-      forgetSpace(gone.map((removed) => removed.id));
       await client.invalidateQueries();
       const goneIds = new Set(gone.map((removed) => removed.id));
       const ui = useUi.getState();
@@ -160,8 +158,7 @@ function RemoveQuestion({ account, onDone }: { account: Account; onDone: () => v
       } else ui.selectThread(null);
       const composing = ui.compose?.source?.accountId ?? ui.compose?.restore?.accountId;
       if (composing && goneIds.has(composing)) ui.closeCompose();
-      const draft = loadLocalDraft();
-      if (draft && goneIds.has(draft.accountId)) clearLocalDraft();
+      for (const draft of loadLocalDrafts()) if (goneIds.has(draft.accountId)) clearLocalDraft(draft.localId);
       // Another account may carry the settings now.
       if (gone.some((removed) => useAccountSync.getState().accountId === removed.id)) void startAccountSync();
       onDone();

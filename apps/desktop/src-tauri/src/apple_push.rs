@@ -22,6 +22,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
@@ -51,12 +52,16 @@ const GROUP: &str = "7N8YX2CL7J.app.uwumail";
 const ENV: &str = if cfg!(debug_assertions) { "sandbox" } else { "production" };
 /// How often the inbox of the extension is looked at while UwUMail runs.
 const INBOX_EVERY: Duration = Duration::from_secs(30);
+/// When to register again after the relay or a mail server didn't take it.
+const RETRY_AFTER: Duration = Duration::from_secs(15 * 60);
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 /// `application:did…RemoteNotifications…:` as the system calls it.
 type Handler = unsafe extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject, *mut AnyObject);
 /// The APNs token, hex, once the system handed it over.
 static TOKEN: Mutex<Option<String>> = Mutex::new(None);
+/// Whether a later round is already planned.
+static RETRYING: AtomicBool = AtomicBool::new(false);
 /// One round of registering at a time.
 static ROUND: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -66,7 +71,7 @@ struct Shared {
     /// Stays the same for this installation; makes the `deviceClientId` with the account.
     install: String,
     accounts: BTreeMap<String, Entry>,
-    /// The notification settings the extension follows (notify_prefs.rs), written on every save.
+    /// The notification settings the extension follows (uwumail_core::notify_prefs), written on every save.
     #[serde(default)]
     prefs: serde_json::Value,
 }
@@ -161,10 +166,17 @@ pub fn on_engine_event(event: &EngineEvent) {
 
 fn resync() {
     tauri::async_runtime::spawn(async {
-        if let Err(error) = sync().await {
+        let complete = sync().await.unwrap_or_else(|error| {
             tracing::warn!("Apple push: {error}");
-        }
+            false
+        });
         answer_inbox().await;
+        // One retry waits at a time, however often something else asks for a round meanwhile.
+        if !complete && !RETRYING.swap(true, Ordering::Relaxed) {
+            tokio::time::sleep(RETRY_AFTER).await;
+            RETRYING.store(false, Ordering::Relaxed);
+            resync();
+        }
     });
 }
 
@@ -187,7 +199,7 @@ fn load(dir: &std::path::Path) -> Shared {
 }
 
 fn save(dir: &std::path::Path, shared: &mut Shared) -> std::io::Result<()> {
-    let prefs = crate::notify_prefs::get();
+    let prefs = uwumail_core::notify_prefs::get();
     shared.prefs = serde_json::json!({
         "showContent": prefs.show_content,
         "codeOnLockScreen": prefs.code_on_lock_screen,
@@ -269,10 +281,11 @@ async fn relay_endpoint(token: &str, vapid: &str) -> Result<String, String> {
     answer.url.starts_with(&format!("{RELAY}/")).then_some(answer.url).ok_or_else(|| "odd relay answer".into())
 }
 
-/// Brings every JMAP account with Web Push onto the relay, and the shared file in line.
-async fn sync() -> Result<(), String> {
+/// Brings every JMAP account with Web Push onto the relay, and the shared file in line. Says whether
+/// every one of them is; until then UwUMail shows their mail itself ([`covers`]).
+async fn sync() -> Result<bool, String> {
     let _round = ROUND.lock().await;
-    let Some(token) = TOKEN.lock().unwrap_or_else(PoisonError::into_inner).clone() else { return Ok(()) };
+    let Some(token) = TOKEN.lock().unwrap_or_else(PoisonError::into_inner).clone() else { return Ok(true) };
     let app = APP.get().ok_or("not started")?;
     let engine = app.try_state::<Engine>().ok_or("no engine")?.inner().clone();
     let dir = shared_dir().ok_or("no app group")?;
@@ -285,6 +298,7 @@ async fn sync() -> Result<(), String> {
     let (targets, unreachable) = engine.push_targets().await.map_err(|error| error.to_string())?;
     // Accounts that are gone, or whose server no longer pushes; one that didn't answer keeps its entry.
     shared.accounts.retain(|id, _| unreachable.contains(id) || targets.iter().any(|t| &t.account_id == id));
+    let mut complete = unreachable.is_empty();
     for target in targets {
         let mut entry = match shared.accounts.get(&target.account_id) {
             Some(entry) => entry.clone(),
@@ -313,6 +327,11 @@ async fn sync() -> Result<(), String> {
                 }
                 Err(error) => {
                     tracing::warn!("Apple push for {}: {error}", target.account_id);
+                    complete = false;
+                    // The old endpoint no longer fits the token or the server's key.
+                    if let Some(entry) = shared.accounts.get_mut(&target.account_id) {
+                        entry.subscribed = false;
+                    }
                     continue;
                 }
             }
@@ -325,12 +344,14 @@ async fn sync() -> Result<(), String> {
         let subscribed = engine.push_subscribe(&target.account_id, &shared.install, endpoint).await;
         if let Err(error) = &subscribed {
             tracing::warn!("Apple push for {}: {error}", target.account_id);
+            complete = false;
         }
         if let Some(entry) = shared.accounts.get_mut(&target.account_id) {
             entry.subscribed = subscribed.is_ok();
         }
     }
-    save(&dir, &mut shared).map_err(|error| error.to_string())
+    save(&dir, &mut shared).map_err(|error| error.to_string())?;
+    Ok(complete)
 }
 
 /// Hands the verifications the extension kept to the engine, which answers them.

@@ -123,7 +123,6 @@ fn remote_card(value: Value) -> Option<RemoteCard> {
         .and_then(|ids| ids.as_object()?.iter().find(|(_, on)| on.as_bool() == Some(true)).map(|(id, _)| id.clone()))?;
     // The raw vCard the server keeps is its business; the app works with the JSContact.
     card.remove("vCard");
-    crate::jmap_prm::bound_card(&mut card);
     Some(RemoteCard { remote, book_remote, card })
 }
 

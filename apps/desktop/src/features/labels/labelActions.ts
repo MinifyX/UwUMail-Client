@@ -66,7 +66,10 @@ export function useLabelActions() {
   };
 
   const setOnThreads = async (threadIds: readonly string[], entry: LabelEntry, on: boolean) => {
-    const messages = await selection.messagesOf([...threadIds]);
+    const messages = await selection.messagesOf([...threadIds]).catch((error: unknown) => {
+      toast(assistErrorText(error), "error");
+      throw error;
+    });
     const eligible = messages.filter((message) => entry.accountIds.includes(message.accountId));
     if (eligible.length === 0) {
       toast(translate("labels.otherMailbox", { name: entry.label.name }), "error");

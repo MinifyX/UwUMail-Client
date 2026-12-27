@@ -479,7 +479,6 @@ pub fn occurrence(
         color: clean_color(text(instance, "color")),
         participants: participants_of(instance),
         birthday: None,
-        prm: None,
     }
 }
 

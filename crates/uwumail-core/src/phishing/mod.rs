@@ -19,7 +19,7 @@
 
 use std::net::IpAddr;
 
-use mail_parser::{Message, MessageParser, PartType};
+use mail_parser::{Message, PartType};
 
 #[allow(dead_code)]
 mod html;
@@ -87,7 +87,11 @@ const fn regional(
 /// The brands that are checked. Real domains are product data here, not examples.
 pub const BRANDS: &[Brand] = &[
     brand(&["PayPal"], &["paypal"], &["paypal-communication.com", "paypal-community.com", "paypalobjects.com"]),
-    brand(&["Amazon", "Amazon Prime"], &["amazon"], &["amazonses.com", "amazonaws.com", "primevideo.com"]),
+    brand(
+        &["Amazon", "Amazon Prime"],
+        &["amazon"],
+        &["amazonses.com", "amazonaws.com", "primevideo.com", "amazonmusic.com"],
+    ),
     common(&["Apple", "Apple ID", "iCloud", "App Store", "iTunes"], &["apple", "icloud"], &["me.com", "mac.com"]),
     brand(
         &["Microsoft", "Microsoft 365", "Office 365", "Outlook", "OneDrive", "SharePoint", "Microsoft Teams"],
@@ -106,6 +110,15 @@ pub const BRANDS: &[Brand] = &[
     ),
     brand(&["Google", "Gmail", "Google Drive"], &["google", "gmail"], &["googlemail.com", "youtube.com"]),
     brand(&["Netflix"], &["netflix"], &["netflix.net"]),
+    // Car makers: "catalogue" advertising is sent from domains like `porsche-fahrzeuge.example`. As
+    // `common`, so that a person called Mercedes or a dealer's display name is left alone.
+    // shortcut: a short label like "bmw" is not found inside a hyphenated domain, make them `brand` if
+    // such mail shows up.
+    common(&["Porsche"], &["porsche"], &[]),
+    common(&["Mercedes-Benz", "Mercedes"], &["mercedes-benz", "mercedesbenz", "mercedes"], &["daimler.com"]),
+    common(&["BMW"], &["bmw"], &[]),
+    common(&["Audi"], &["audi"], &[]),
+    common(&["Volkswagen", "VW"], &["volkswagen"], &["vw.com"]),
     brand(&["Spotify"], &["spotify"], &[]),
     brand(&["DHL", "DHL Paket", "Deutsche Post"], &["dhl", "deutschepost"], &["dpdhl.com", "dhl-news.com"]),
     brand(&["DPD"], &["dpd"], &[]),
@@ -244,6 +257,10 @@ const CREDENTIAL_CUES: &[&str] = &[
     "legitimation",
     "pushtan-verfahren",
     "verifizierung erforderlich",
+    "konto wurde deaktiviert",
+    "konto reaktivieren",
+    "vorübergehend gesperrt",
+    "vorübergehend eingeschränkt",
 ];
 
 /// What the checks look at.
@@ -457,7 +474,9 @@ pub fn check(input: &Input<'_>) -> Vec<Finding> {
 /// Runs the checks on a stored message. `contact_domains` are the reader's partners' domains.
 /// `from_authenticated` as in [`Input`].
 pub fn check_message(raw: &[u8], contact_domains: &[String], from_authenticated: bool) -> Vec<Finding> {
-    let Some(message) = MessageParser::default().parse(&raw[..raw.len().min(MAX_MESSAGE)]) else { return Vec::new() };
+    let Some(message) = crate::mime_limits::parse_message(&raw[..raw.len().min(MAX_MESSAGE)]) else {
+        return Vec::new();
+    };
     let read = read_message(&message);
     let input = Input { contact_domains, from_authenticated, ..read.input() };
     check(&input)
@@ -502,33 +521,16 @@ const MAX_TEXT: usize = 64 * 1024;
 pub(crate) fn read_message(message: &Message<'_>) -> Read {
     let from = message.from().and_then(|from| from.first());
     let mut found = Vec::new();
-    let mut text = String::new();
     let mut ids: Vec<u32> = message.text_body.iter().chain(&message.html_body).copied().collect();
     ids.sort_unstable();
     ids.dedup();
     for part in ids.iter().filter_map(|id| message.parts.get(*id as usize)) {
         match &part.body {
-            PartType::Text(body) => {
-                found.extend(links::in_text(body));
-                if text.len() < MAX_TEXT {
-                    text.push_str(body);
-                    text.push('\n');
-                }
-            }
+            PartType::Text(body) => found.extend(links::in_text(body)),
             PartType::Html(body) => found.extend(links::in_anchors(&html::read(body).anchors)),
             _ => {}
         }
     }
-    if text.trim().is_empty()
-        && let Some(body) = message.body_text(0)
-    {
-        text.push_str(&body);
-    }
-    let mut cut = text.len().min(MAX_TEXT);
-    while !text.is_char_boundary(cut) {
-        cut -= 1;
-    }
-    text.truncate(cut);
     Read {
         from_name: from.and_then(|from| from.name.as_deref()).map(str::to_owned),
         from_address: from.and_then(|from| from.address.as_deref()).map(str::to_owned),
@@ -538,10 +540,30 @@ pub(crate) fn read_message(message: &Message<'_>) -> Read {
             .and_then(|reply| reply.address.as_deref())
             .map(str::to_owned),
         subject: message.subject().unwrap_or_default().chars().take(1000).collect(),
-        text,
+        text: visible_text(message),
         links: found.iter().take(200).map(SeenLink::of).collect(),
         mailing_list: message.header("List-Id").is_some() || message.header("List-Post").is_some(),
     }
+}
+
+/// Both versions of a mail that comes as text and as HTML, up to [`MAX_TEXT`]: nothing makes them say
+/// the same, and the reader shows the HTML, so that one goes first.
+fn visible_text(message: &Message<'_>) -> String {
+    let mut text = String::new();
+    let only_text = message.text_body.iter().filter(|id| !message.html_body.contains(id));
+    for part in message.html_body.iter().chain(only_text).filter_map(|id| message.parts.get(*id as usize)) {
+        match &part.body {
+            PartType::Html(html) => text.push_str(&crate::mime::html_to_text(html)),
+            PartType::Text(body) => text.push_str(body),
+            _ => continue,
+        }
+        text.push('\n');
+        if text.len() >= MAX_TEXT {
+            text.truncate(clip(&text, MAX_TEXT).len());
+            break;
+        }
+    }
+    text
 }
 
 /// Every detail goes out without bidi controls: it can carry a display name, link text or a link
@@ -917,12 +939,30 @@ mod tests {
             let address = format!("info@{domain}");
             assert!(rules(&Input { from_address: Some(&address), ..Input::default() }).is_empty(), "{domain}");
         }
+        // A person called like a car maker is nobody's imitation, a domain with the maker's name is.
+        let input = Input {
+            from_address: Some("mercedes@shop.example"),
+            from_name: Some("Mercedes Muster"),
+            ..Input::default()
+        };
+        assert!(rules(&input).is_empty());
+        let input = Input { from_address: Some("anfrage@porsche-fahrzeuge.example"), ..Input::default() };
+        assert_eq!(rules(&input), ["BRAND_IN_FROM_DOMAIN"]);
         // A brand's own domain is its own.
         let paypal = format!("service@{}", own("PayPal"));
         let input = Input { from_address: Some(&paypal), from_name: Some("PayPal"), ..Input::default() };
         assert!(rules(&input).is_empty());
         let sparkasse = "info@sparkasse-musterstadt.de";
         assert!(own_brand(&site(&domain_of(sparkasse).unwrap())).is_some(), "regional banks have many domains");
+    }
+
+    #[test]
+    fn both_versions_of_a_mail_are_read() {
+        let raw = b"MIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n\
+            --b\r\nContent-Type: text/plain\r\n\r\nHarmless words\r\n\
+            --b\r\nContent-Type: text/html\r\n\r\n<p>Your account <b>locked</b></p>\r\n--b--\r\n";
+        let read = read_message(&mail_parser::MessageParser::new().parse(raw).unwrap());
+        assert!(read.text.contains("Harmless words") && read.text.contains("locked"), "{:?}", read.text);
     }
 
     /// Security review 0.22 SPAM-1: the prefix rule of regional banks only holds under their own

@@ -244,6 +244,29 @@ ALTER TABLE messages ADD COLUMN brand_address TEXT;
 -- sender's picture. Set only from the server's word when the mail is stored, never from the mail.
 ALTER TABLE messages ADD COLUMN system_notice INTEGER NOT NULL DEFAULT 0;
 "#,
+    r#"
+-- IMAP: every uid up to this one is stored or was left out on purpose. Moves on only once a sync got
+-- all new mail, so an interrupted one is caught up. The stored uids can't say this: the newest come first.
+ALTER TABLE folders ADD COLUMN synced_uid INTEGER;
+UPDATE folders SET synced_uid = COALESCE(
+    uid_next - 1, (SELECT MAX(uid) FROM messages WHERE folder_id = folders.id AND uid > 0), 0)
+WHERE uid_validity IS NOT NULL;
+-- The mails a mail answers (In-Reply-To and References), to find replies that came before their parent.
+CREATE TABLE message_refs (
+    account_id TEXT NOT NULL,
+    reference TEXT NOT NULL,
+    message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    PRIMARY KEY (account_id, reference, message_id)
+) WITHOUT ROWID;
+WITH RECURSIVE split (account_id, message_id, reference, rest) AS (
+    SELECT account_id, id, '', refs || ' ' || COALESCE(in_reply_to, '') || ' ' FROM messages
+    UNION ALL
+    SELECT account_id, message_id, substr(rest, 1, instr(rest, ' ') - 1), substr(rest, instr(rest, ' ') + 1)
+    FROM split WHERE rest <> ''
+)
+INSERT OR IGNORE INTO message_refs SELECT account_id, reference, message_id FROM split WHERE reference <> '';
+CREATE INDEX message_refs_message ON message_refs(message_id);
+"#,
 ];
 
 /// What this device remembers about one calendar.
@@ -293,7 +316,8 @@ pub struct FolderRecord {
     pub path: String,
     pub role: Option<FolderRole>,
     pub uid_validity: Option<u32>,
-    pub uid_next: Option<u32>,
+    /// Every uid up to this one is synced; `None` before the first sync finished.
+    pub synced_uid: Option<u32>,
     pub selectable: bool,
     pub delimiter: Option<String>,
 }
@@ -516,14 +540,16 @@ impl Store {
 
     /// Forgets all mail, folders and sync states of an account, e.g. before syncing it over another protocol.
     pub fn clear_account_mail(&self, account_id: &str) -> Result<()> {
-        let conn = self.conn();
-        conn.execute(
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
             "DELETE FROM messages_fts WHERE rowid IN (SELECT rowid FROM messages WHERE account_id = ?1)",
             [account_id],
         )?;
-        conn.execute("DELETE FROM messages WHERE account_id = ?1", [account_id])?;
-        conn.execute("DELETE FROM folders WHERE account_id = ?1", [account_id])?;
-        conn.execute("DELETE FROM sync_state WHERE account_id = ?1", [account_id])?;
+        tx.execute("DELETE FROM messages WHERE account_id = ?1", [account_id])?;
+        tx.execute("DELETE FROM folders WHERE account_id = ?1", [account_id])?;
+        tx.execute("DELETE FROM sync_state WHERE account_id = ?1", [account_id])?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -608,13 +634,15 @@ impl Store {
 
     /// Makes one calendar of the account the default; the others stop being it.
     pub fn set_default_calendar(&self, account_id: &str, calendar_id: &str) -> Result<()> {
-        let conn = self.conn();
-        conn.execute("UPDATE calendar_prefs SET is_default = 0 WHERE account_id = ?1", [account_id])?;
-        conn.execute(
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute("UPDATE calendar_prefs SET is_default = 0 WHERE account_id = ?1", [account_id])?;
+        tx.execute(
             "INSERT INTO calendar_prefs (calendar_id, account_id, is_default) VALUES (?1, ?2, 1)
              ON CONFLICT (calendar_id) DO UPDATE SET is_default = 1",
             params![calendar_id, account_id],
         )?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -665,13 +693,15 @@ impl Store {
 
     /// Makes one address book of the account the default; the others stop being it.
     pub fn set_default_address_book(&self, account_id: &str, book_id: &str) -> Result<()> {
-        let conn = self.conn();
-        conn.execute("UPDATE address_book_prefs SET is_default = 0 WHERE account_id = ?1", [account_id])?;
-        conn.execute(
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute("UPDATE address_book_prefs SET is_default = 0 WHERE account_id = ?1", [account_id])?;
+        tx.execute(
             "INSERT INTO address_book_prefs (book_id, account_id, is_default) VALUES (?1, ?2, 1)
              ON CONFLICT (book_id) DO UPDATE SET is_default = 1",
             params![book_id, account_id],
         )?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -724,14 +754,12 @@ impl Store {
     }
 
     pub fn delete_account(&self, id: &str) -> Result<()> {
-        let conn = self.conn();
-        conn.execute(
-            "DELETE FROM messages_fts WHERE rowid IN (SELECT rowid FROM messages WHERE account_id = ?1)",
-            [id],
-        )?;
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute("DELETE FROM messages_fts WHERE rowid IN (SELECT rowid FROM messages WHERE account_id = ?1)", [id])?;
         // The senders learned or taken off from its mail, unless mail of theirs is left elsewhere;
         // other senders' choices stay (C2-3). Before its messages go, so they still say who.
-        conn.execute(
+        tx.execute(
             "DELETE FROM label_senders
              WHERE lower(address) IN (
                 SELECT lower(json_extract(from_json, '$.email')) FROM messages
@@ -741,16 +769,17 @@ impl Store {
                 WHERE account_id <> ?1 AND json_extract(from_json, '$.email') IS NOT NULL)",
             [id],
         )?;
-        conn.execute("DELETE FROM accounts WHERE id = ?1", [id])?;
+        tx.execute("DELETE FROM accounts WHERE id = ?1", [id])?;
         // What the labels of this device noted about its mail goes with it, and so does the choice
         // of its server for the AI of the other mailboxes.
-        conn.execute("DELETE FROM assist_label_log WHERE account_id = ?1", [id])?;
-        conn.execute("DELETE FROM label_examples WHERE message_id NOT IN (SELECT id FROM messages)", [])?;
+        tx.execute("DELETE FROM assist_label_log WHERE account_id = ?1", [id])?;
+        tx.execute("DELETE FROM label_examples WHERE message_id NOT IN (SELECT id FROM messages)", [])?;
         // Its hand corrections (subject and start of the text, sent to the model as examples).
-        conn.execute("DELETE FROM label_shots WHERE message_id NOT IN (SELECT id FROM messages)", [])?;
-        conn.execute("DELETE FROM assist_settings WHERE key = 'serverAssist' AND value = ?1", [id])?;
+        tx.execute("DELETE FROM label_shots WHERE message_id NOT IN (SELECT id FROM messages)", [])?;
+        tx.execute("DELETE FROM assist_settings WHERE key = 'serverAssist' AND value = ?1", [id])?;
         // The consent to send mail to its server's AI (assist::consent) goes too.
-        conn.execute("DELETE FROM assist_settings WHERE key = ?1", [format!("consent/server:{id}")])?;
+        tx.execute("DELETE FROM assist_settings WHERE key = ?1", [format!("consent/server:{id}")])?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -792,8 +821,7 @@ impl Store {
             rows.collect::<rusqlite::Result<Vec<_>>>()?.into_iter().filter(|(_, path)| !paths.contains(path)).collect()
         };
         for (id, _) in stale {
-            self.clear_folder(&id)?;
-            self.conn().execute("DELETE FROM folders WHERE id = ?1", [id])?;
+            self.delete_folder(&id)?;
         }
         Ok(())
     }
@@ -840,7 +868,7 @@ impl Store {
             path: row.get("path")?,
             role: row.get::<_, Option<String>>("role")?.as_deref().and_then(FolderRole::parse),
             uid_validity: row.get("uid_validity")?,
-            uid_next: row.get("uid_next")?,
+            synced_uid: row.get("synced_uid")?,
             selectable: row.get("selectable")?,
             delimiter: row.get("delimiter")?,
         })
@@ -868,22 +896,32 @@ impl Store {
             .optional()?)
     }
 
-    pub fn set_folder_state(&self, id: &str, uid_validity: u32, uid_next: Option<u32>) -> Result<()> {
-        self.conn().execute(
-            "UPDATE folders SET uid_validity = ?1, uid_next = ?2 WHERE id = ?3",
-            params![uid_validity, uid_next, id],
-        )?;
+    pub fn set_uid_validity(&self, id: &str, uid_validity: u32) -> Result<()> {
+        self.conn().execute("UPDATE folders SET uid_validity = ?1 WHERE id = ?2", params![uid_validity, id])?;
+        Ok(())
+    }
+
+    pub fn set_synced_uid(&self, id: &str, uid: u32) -> Result<()> {
+        self.conn().execute("UPDATE folders SET synced_uid = ?1 WHERE id = ?2", params![uid, id])?;
         Ok(())
     }
 
     /// Removes all cached messages of a folder, e.g. after UIDVALIDITY changed.
     pub fn clear_folder(&self, folder_id: &str) -> Result<()> {
-        let conn = self.conn();
-        conn.execute(
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        Self::clear_folder_in(&tx, folder_id)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn clear_folder_in(tx: &rusqlite::Transaction<'_>, folder_id: &str) -> Result<()> {
+        tx.execute(
             "DELETE FROM messages_fts WHERE rowid IN (SELECT rowid FROM messages WHERE folder_id = ?1)",
             [folder_id],
         )?;
-        conn.execute("DELETE FROM messages WHERE folder_id = ?1", [folder_id])?;
+        tx.execute("DELETE FROM messages WHERE folder_id = ?1", [folder_id])?;
+        tx.execute("UPDATE folders SET synced_uid = NULL WHERE id = ?1", [folder_id])?;
         Ok(())
     }
 
@@ -891,17 +929,19 @@ impl Store {
     /// delimiter) move along, like the server moves them.
     pub fn rename_folder(&self, folder_id: &str, new_path: &str, name: &str) -> Result<()> {
         let folder = self.folder(folder_id)?;
-        let conn = self.conn();
-        conn.execute("UPDATE folders SET path = ?1, name = ?2 WHERE id = ?3", params![new_path, name, folder_id])?;
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute("UPDATE folders SET path = ?1, name = ?2 WHERE id = ?3", params![new_path, name, folder_id])?;
         if let Some(delimiter) = folder.delimiter.filter(|d| !d.is_empty()) {
             let old_prefix = format!("{}{delimiter}", folder.path);
             let new_prefix = format!("{new_path}{delimiter}");
-            conn.execute(
+            tx.execute(
                 "UPDATE folders SET path = ?1 || substr(path, length(?2) + 1)
                  WHERE account_id = ?3 AND substr(path, 1, length(?2)) = ?2",
                 params![new_prefix, old_prefix, folder.account_id],
             )?;
         }
+        tx.commit()?;
         Ok(())
     }
 
@@ -912,29 +952,15 @@ impl Store {
 
     /// Forgets a folder and its cached mail.
     pub fn delete_folder(&self, folder_id: &str) -> Result<()> {
-        self.clear_folder(folder_id)?;
-        self.conn().execute("DELETE FROM folders WHERE id = ?1", [folder_id])?;
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        Self::clear_folder_in(&tx, folder_id)?;
+        tx.execute("DELETE FROM folders WHERE id = ?1", [folder_id])?;
+        tx.commit()?;
         Ok(())
     }
 
     // ---------------------------------------------------------------- messages
-
-    pub fn max_uid(&self, folder_id: &str) -> Result<u32> {
-        Ok(self.conn().query_row(
-            "SELECT COALESCE(MAX(uid), 0) FROM messages WHERE folder_id = ?1 AND uid > 0",
-            [folder_id],
-            |row| row.get(0),
-        )?)
-    }
-
-    /// The lowest real uid stored in a folder; nothing below it is kept here.
-    pub fn min_uid(&self, folder_id: &str) -> Result<u32> {
-        Ok(self.conn().query_row(
-            "SELECT COALESCE(MIN(uid), 1) FROM messages WHERE folder_id = ?1 AND uid > 0",
-            [folder_id],
-            |row| row.get(0),
-        )?)
-    }
 
     pub fn stored_flags(&self, folder_id: &str) -> Result<Vec<StoredFlags>> {
         let conn = self.conn();
@@ -1116,14 +1142,19 @@ impl Store {
 
         let rowid = tx.last_insert_rowid();
         Self::index(&tx, rowid, parsed, &from)?;
+        for reference in parsed.references.iter().chain(&parsed.in_reply_to) {
+            tx.prepare_cached(
+                "INSERT OR IGNORE INTO message_refs (account_id, reference, message_id) VALUES (?1, ?2, ?3)",
+            )?
+            .execute(params![account_id, reference, id])?;
+        }
 
         // Replies that arrived before their parent join this thread now.
         if let Some(message_id) = &parsed.message_id {
             let orphans: Vec<String> = {
                 let mut stmt = tx.prepare(
-                    "SELECT DISTINCT thread_id FROM messages
-                     WHERE account_id = ?1 AND thread_id != ?2
-                       AND (in_reply_to = ?3 OR instr(' ' || refs || ' ', ' ' || ?3 || ' ') > 0)",
+                    "SELECT DISTINCT m.thread_id FROM message_refs r JOIN messages m ON m.id = r.message_id
+                     WHERE r.account_id = ?1 AND r.reference = ?3 AND m.thread_id != ?2",
                 )?;
                 let rows = stmt.query_map(params![account_id, thread_id, message_id], |row| row.get(0))?;
                 rows.collect::<rusqlite::Result<_>>()?
@@ -1534,7 +1565,8 @@ impl Store {
     pub fn delete_stale_placeholders(&self, folder_id: &str, before: i64) -> Result<usize> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
-        // Placeholders with a Message-ID wait for their server copy, `insert` adopts them.
+        // Placeholders with a Message-ID wait for their server copy, `insert` adopts them
+        // (`imap::sync_folder` looks for those that never got one).
         let stale = "folder_id = ?1 AND uid < 0 AND remote_id IS NULL AND message_id IS NULL AND -uid < ?2";
         let values = params![folder_id, before.saturating_mul(1000)];
         tx.execute(
@@ -1544,6 +1576,24 @@ impl Store {
         let deleted = tx.execute(&format!("DELETE FROM messages WHERE {stale}"), values)?;
         tx.commit()?;
         Ok(deleted)
+    }
+
+    /// The placeholders with a Message-ID made before `before` (Unix seconds), as (local id, Message-ID).
+    pub fn waiting_placeholders(&self, folder_id: &str, before: i64, limit: u32) -> Result<Vec<(String, String)>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT id, message_id FROM messages
+             WHERE folder_id = ?1 AND uid < 0 AND remote_id IS NULL AND message_id IS NOT NULL AND -uid < ?2
+             ORDER BY uid DESC LIMIT ?3",
+        )?;
+        let rows = stmt
+            .query_map(params![folder_id, before.saturating_mul(1000), limit], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn set_uid(&self, id: &str, uid: u32) -> Result<()> {
+        self.conn().execute("UPDATE messages SET uid = ?1 WHERE id = ?2", params![uid, id])?;
+        Ok(())
     }
 
     pub fn delete_messages(&self, ids: &[String]) -> Result<()> {
@@ -1585,7 +1635,26 @@ impl Store {
                 values.push(Value::Text(group_id.clone()));
                 groups::view_clause(&format!("?{}", values.len()))
             }
+            MailboxView::Contact { addresses } => {
+                format!("COALESCE(f.role, '') NOT IN ('trash', 'junk') AND {}", Self::contact_clause(addresses, values))
+            }
         }
+    }
+
+    /// Mail with one of these addresses, whole, in From, To or Cc. The columns hold JSON: a quote in
+    /// a name is escaped there, so only a real address reads `"email":"…"`.
+    fn contact_clause(addresses: &[String], values: &mut Vec<Value>) -> String {
+        let parts: Vec<String> = addresses
+            .iter()
+            .map(|address| address.trim().to_ascii_lowercase())
+            .filter(|address| !address.is_empty())
+            .take(50)
+            .map(|address| {
+                values.push(Value::Text(format!("\"email\":{}", serde_json::Value::from(address))));
+                format!("instr(lower(m.from_json || m.to_json || m.cc_json), ?{}) > 0", values.len())
+            })
+            .collect();
+        if parts.is_empty() { "0".into() } else { format!("({})", parts.join(" OR ")) }
     }
 
     /// A label on the mail, in one of its mailboxes. Keywords are kept space-separated.
@@ -1761,8 +1830,11 @@ impl Store {
             Some([]) => return nothing(),
             Some(ids) => {
                 clauses.push(format!("m.id IN ({})", Self::placeholders(ids, &mut values)));
-                // Server search results of a label's or group's view stay within it.
-                if matches!(query.view, MailboxView::Label { .. } | MailboxView::Group { .. }) {
+                // Server search results of a label's, group's or contact's view stay within it.
+                if matches!(
+                    query.view,
+                    MailboxView::Label { .. } | MailboxView::Group { .. } | MailboxView::Contact { .. }
+                ) {
                     clauses.push(Self::view_clause(&query.view, &mut values));
                 }
             }
@@ -1856,7 +1928,7 @@ impl Store {
         "m.id, m.thread_id, m.account_id, m.folder_id, m.from_json, m.to_json, m.cc_json,
         m.reply_to_json, m.subject, m.date, m.seen, m.flagged, m.answered, m.draft, m.snippet, m.body_html,
         m.body_text, m.has_remote, m.attachments_json, m.message_id, m.unsubscribe_json, m.bcc_json, m.keywords,
-        m.brand_address, m.system_notice";
+        m.brand_address, m.system_notice, NOT m.has_body";
 
     fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         Ok(Message {
@@ -1887,6 +1959,7 @@ impl Store {
             keywords: assist::keywords_list(&row.get::<_, String>(22)?),
             picture_address: row.get(23)?,
             system_notice: row.get(24)?,
+            body_missing: row.get(25)?,
         })
     }
 
@@ -2216,7 +2289,7 @@ fn summarize(id: &str, messages: &[Message]) -> Option<ThreadSummary> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::mime::parse;
 
@@ -2256,6 +2329,37 @@ mod tests {
     }
 
     #[test]
+    fn synced_uids_and_references_are_taken_over_from_an_older_database() {
+        let conn = Connection::open_in_memory().unwrap();
+        let before = MIGRATIONS.iter().position(|m| m.contains("ADD COLUMN synced_uid")).unwrap();
+        for migration in &MIGRATIONS[..before] {
+            conn.execute_batch(migration).unwrap();
+        }
+        conn.pragma_update(None, "user_version", before as i64).unwrap();
+        conn.execute_batch(
+            "INSERT INTO accounts (id, name, email, display_name, color, auth, username, imap_host, imap_port,
+                imap_security, smtp_host, smtp_port, smtp_security, created_at)
+             VALUES ('acc', 'a', 'mini@example.com', '', 'pink', 'password', '', '', 0, 'tls', '', 0, 'tls', 0);
+             INSERT INTO folders (id, account_id, path, name, uid_validity, uid_next) VALUES
+                ('done', 'acc', 'A', 'A', 1, 10), ('first', 'acc', 'B', 'B', NULL, NULL);
+             INSERT INTO messages (id, account_id, folder_id, uid, thread_id, subject, from_json, to_json, cc_json,
+                reply_to_json, date, seen, flagged, answered, draft, snippet, size, has_body, has_remote,
+                attachments_json, in_reply_to, refs)
+             VALUES ('m', 'acc', 'done', 20, 't', '', '{}', '[]', '[]', '[]', 0, 0, 0, 0, 0, '', 0, 0, 0, '[]',
+                'b@x', 'a@x b@x');",
+        )
+        .unwrap();
+        let store = Store::init(conn).unwrap();
+        // The last finished sync counts, not the newest mail an interrupted one stored.
+        assert_eq!(store.folder("done").unwrap().synced_uid, Some(9));
+        assert_eq!(store.folder("first").unwrap().synced_uid, None);
+        let conn = store.conn();
+        let mut stmt = conn.prepare("SELECT reference FROM message_refs ORDER BY reference").unwrap();
+        let refs: Vec<String> = stmt.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect();
+        assert_eq!(refs, ["a@x", "b@x"]);
+    }
+
+    #[test]
     fn mailboxes_named_after_their_domain_are_called_by_their_address() {
         let conn = Connection::open_in_memory().unwrap();
         // The database as it was before the mailbox names.
@@ -2284,7 +2388,7 @@ mod tests {
         assert!(!store.set_account_name("gone", "x").unwrap());
     }
 
-    fn store_with_account() -> (Store, String, String, String) {
+    pub(crate) fn store_with_account() -> (Store, String, String, String) {
         let store = Store::open_in_memory().unwrap();
         let account = AccountRecord {
             id: "acc".into(),
@@ -2454,6 +2558,47 @@ mod tests {
         store
             .insert_message("acc", folder, uid, MessageFlags::default(), bytes.len() as u64, None, &parse(bytes))
             .unwrap()
+    }
+
+    #[test]
+    fn a_contacts_mail_is_from_or_to_exactly_their_addresses() {
+        let (store, _, inbox, sent) = store_with_account();
+        let trash = folder(&store, "Trash", Some(FolderRole::Trash), ".");
+        let junk = folder(&store, "Junk", Some(FolderRole::Junk), ".");
+        let mail = |folder: &str, uid: u32, subject: &str, from: &str, to: &str| {
+            let text = format!(
+                "Message-ID: <{uid}@x>\r\nSubject: {subject}\r\nFrom: {from}\r\nTo: {to}\r\nDate: Mon, 14 Sep 2026 09:0{uid}:00 +0000\r\n\r\nHi\r\n"
+            );
+            insert(&store, folder, uid, text.as_bytes()).unwrap()
+        };
+        let me = "Mini <mini@example.org>";
+        mail(&inbox, 1, "from her", "Leni <Leni@Example.com>", me);
+        mail(&sent, 2, "to her", me, "Otto <otto@example.net>, leni@example.com");
+        mail(&sent, 3, "copy to her\r\nCc: leni.work@example.com", me, "otto@example.net");
+        // Not hers: an address that ends or starts like it, one in a name or in the text.
+        mail(&inbox, 4, "someone else", "magdaleni@example.com", me);
+        mail(&inbox, 5, "someone else", "leni@example.com.example.net", me);
+        mail(&inbox, 6, "leni@example.com", "\"\\\"email\\\":\\\"leni@example.com\\\"\" <x@example.net>", me);
+        mail(&trash, 7, "gone", "leni@example.com", me);
+        mail(&junk, 8, "junk", "leni@example.com", me);
+
+        let query = |addresses: &[&str]| ThreadQuery {
+            view: MailboxView::Contact { addresses: addresses.iter().map(|a| a.to_string()).collect() },
+            filter: ListFilter::All,
+            search: None,
+            conversations: false,
+            account_ids: None,
+            cursor: None,
+            limit: 50,
+            labels: Vec::new(),
+            include_folder_ids: Vec::new(),
+            show_reports: false,
+        };
+        let subjects = |page: ThreadPage| page.threads.into_iter().map(|t| t.subject).collect::<Vec<_>>();
+        let list = |addresses: &[&str]| subjects(store.list_threads(&query(addresses)).unwrap());
+        assert_eq!(list(&[" LENI@example.com ", "leni.work@example.com"]), ["copy to her", "to her", "from her"]);
+        assert_eq!(list(&["leni.work@example.com"]), ["copy to her"]);
+        assert!(list(&[]).is_empty() && list(&["", " "]).is_empty() && list(&["leni"]).is_empty());
     }
 
     #[test]
@@ -3254,7 +3399,7 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nPsst\r\n";
         // When the archive syncs, the placeholder takes the real uid instead of duplicating.
         let bytes = raw("a@x", "Hi", "leni@x.example", None, "Hallo", "Mon, 14 Sep 2026 09:00:00 +0000");
         assert!(insert(&store, &archive, 3, &bytes).is_none());
-        assert_eq!(store.max_uid(&archive).unwrap(), 3);
+        assert!(store.id_by_uid(&archive, 3).unwrap().is_some());
 
         assert_eq!(store.delete_uids(&archive, &[3]).unwrap(), 1);
         assert!(store.messages_by_ids(&[id]).unwrap().is_empty());

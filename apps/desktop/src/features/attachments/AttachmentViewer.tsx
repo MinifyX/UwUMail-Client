@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, Icon, IconButton, ICONS } from "@uwusuite/design";
 import { useState } from "react";
 import { backend } from "@/backend/backend";
@@ -7,10 +8,11 @@ import { Dialog } from "@/components/ui/Dialog";
 import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { attachmentKind, isAppPackage, isDangerous, isIosInstallable } from "@/lib/attachments";
+import { keepFocus } from "@/lib/focus";
 import { displayName, formatSize } from "@/lib/format";
 import { useAttachment } from "@/lib/queries";
 import { toast } from "@/state/toasts";
-import { sendToUwudocs, useUwudocsConnected } from "../uwudocs/useUwudocs";
+import { sendToUwudocs, useFilingService, useUwudocsFiled } from "../uwudocs/useUwudocs";
 import { AttachmentPreview } from "./previews";
 
 interface AttachmentViewerProps {
@@ -57,13 +59,16 @@ function ViewerBody({
   const needsFile = kind !== "other";
   const { data: file, error, isPending } = useAttachment(needsFile ? attachment.id : null);
   const [busy, setBusy] = useState<"open" | "save" | "uwudocs" | null>(null);
-  const uwudocs = useUwudocsConnected(accountId ?? "");
+  const uwudocs = useFilingService(accountId ?? "");
+  const filed = useUwudocsFiled(uwudocs ? messageId : undefined).data?.attachments.includes(attachment.id) ?? false;
+  const client = useQueryClient();
   const count = attachments.length;
 
   const go = (step: 1 | -1) => onIndexChange((index + step + count) % count);
 
   // Files that can run programs are confirmed in a native dialog by the engine.
   const run = async (action: "open" | "save") => {
+    const giveBack = keepFocus();
     setBusy(action);
     try {
       if (action === "open") await backend().openAttachment(attachment.id);
@@ -74,6 +79,7 @@ function ViewerBody({
       toast(t("attachment.failed", { reason: reason instanceof Error ? reason.message : String(reason) }), "error");
     } finally {
       setBusy(null);
+      giveBack();
     }
   };
 
@@ -109,15 +115,19 @@ function ViewerBody({
         </Button>
         {uwudocs && messageId !== undefined && (
           <Button
-            icon={ICONS.document}
+            icon={filed ? ICONS.done : ICONS.document}
             size="sm"
             busy={busy === "uwudocs"}
             onClick={() => {
+              const giveBack = keepFocus();
               setBusy("uwudocs");
-              void sendToUwudocs(messageId, attachment.id).finally(() => setBusy(null));
+              void sendToUwudocs(client, uwudocs, messageId, attachment.id).finally(() => {
+                setBusy(null);
+                giveBack();
+              });
             }}
           >
-            {t("uwudocs.file")}
+            {t(filed ? "uwudocs.filed" : "uwudocs.file", { service: uwudocs })}
           </Button>
         )}
         <IconButton icon={ICONS.close} label={t("common.close")} onClick={() => onIndexChange(null)} />

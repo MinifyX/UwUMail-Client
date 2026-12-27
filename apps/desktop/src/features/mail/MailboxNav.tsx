@@ -185,7 +185,7 @@ function NavGlyph({ icon, active }: { icon: IconProps["icon"]; active: boolean }
   return <Icon icon={icon} size="md" className={clsx("shrink-0", active ? "text-accent" : "text-muted")} />;
 }
 
-function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
+function FolderItem({ node, account, insideHidden }: { node: FolderNode; account: Account; insideHidden?: boolean }) {
   const { t } = useT();
   const view = useUi((s) => s.view);
   const setView = useUi((s) => s.setView);
@@ -221,29 +221,32 @@ function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
       setCheckedThreadIds([]);
       const restore = () => showThreads(threadIds);
       const name = folderDisplayPath(folder, folders, (f) => folderLabel(f, t));
-      void selection.messagesOf(threadIds).then((messages) => {
-        const here = messages.filter((message) => message.accountId === account.id).map((message) => message.id);
-        if (here.length === 0) {
+      void selection.messagesOf(threadIds).then(
+        (messages) => {
+          const here = messages.filter((message) => message.accountId === account.id).map((message) => message.id);
+          if (here.length === 0) {
+            restore();
+            toast(t("move.mixedAccounts"), "error");
+            return;
+          }
+          return actions.move(here, { id: folder.id, name }, { count: threadIds.length, restore });
+        },
+        (error: unknown) => {
           restore();
-          toast(t("move.mixedAccounts"), "error");
-          return;
-        }
-        return actions.move(here, { id: folder.id, name }, { count: threadIds.length, restore });
-      }, restore);
+          toast(error instanceof Error ? error.message : String(error), "error");
+        },
+      );
     },
     // A collapsed folder opens when the mail rests on it, so its subfolders can take it.
     onSpringOpen: hasChildren && collapsed ? () => toggleFolder(folder.id) : undefined,
   });
   // A hidden folder takes its subfolders with it.
   if (place.hidden && !showHidden) return null;
+  // Steps back in a quieter color: a see-through row would drop its text below a readable contrast.
+  const stepsBack = place.hidden || insideHidden;
 
   return (
-    <li
-      role="treeitem"
-      aria-expanded={hasChildren ? !collapsed : undefined}
-      aria-selected={active}
-      className={clsx(place.hidden && "opacity-60")}
-    >
+    <li role="treeitem" aria-expanded={hasChildren ? !collapsed : undefined} aria-selected={active}>
       <div
         {...drop.props}
         onContextMenu={(event) => {
@@ -252,7 +255,9 @@ function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
         }}
         className={clsx(
           "group relative flex h-9 items-center rounded-xl transition-colors",
-          active ? "bg-accent-tint font-semibold text-accent-ink" : "text-ink/85 hover:bg-accent-tint/50",
+          active
+            ? "bg-accent-tint font-semibold text-accent-ink"
+            : clsx("hover:bg-accent-tint/50", stepsBack ? "text-muted" : "text-ink/85"),
         )}
         style={{ paddingLeft: 6 + depth * INDENT }}
       >
@@ -300,7 +305,7 @@ function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
       {hasChildren && !collapsed && (
         <ul role="group" className="flex flex-col gap-0.5 pt-0.5">
           {children.map((child) => (
-            <FolderItem key={child.folder.id} node={child} account={account} />
+            <FolderItem key={child.folder.id} node={child} account={account} insideHidden={stepsBack} />
           ))}
         </ul>
       )}

@@ -1,0 +1,8 @@
+# Advisories cargo audit lets through, each with why it doesn't reach UwUMail.
+[advisories]
+ignore = [
+    # zbus: a peer on the session bus can break the connection. Fixed only from 6.9.0, which keyring
+    # and the Tauri plugins don't take yet. Only programs of the same user reach that bus, nothing from
+    # the network does, and mail_notifications.rs opens a new connection when one broke.
+    "RUSTSEC-2026-0724",
+]

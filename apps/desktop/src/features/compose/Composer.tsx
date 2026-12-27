@@ -153,6 +153,8 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
   useBackLayer(phone && !minimized, () => setMinimized(true));
 
   const inReplyTo = request.mode === "forward" ? undefined : (request.restore?.inReplyTo ?? request.source?.id);
+  /** This draft's copy on the device (localDraft). */
+  const localId = request.restore?.localId ?? String(request.key);
   // Drafts: changed since the last save, the key of the server copy and where it lives.
   const dirty = useRef(request.restore?.savedToServer === false);
   const draftKey = useRef(request.restore?.draftKey);
@@ -205,6 +207,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
     (savedToServer: boolean) => {
       const { draft: current } = latest.current;
       saveLocalDraft({
+        localId,
         mode: request.mode,
         accountId: latest.current.accountId,
         fromEmail: latest.current.fromEmail || undefined,
@@ -218,7 +221,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
         savedToServer,
       });
     },
-    [request.mode, inReplyTo],
+    [request.mode, inReplyTo, localId],
   );
 
   /** Saves the draft into the Drafts folder, one save after the other. */
@@ -252,7 +255,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
             .catch(() => {});
         draftKey.current = saved.draftKey;
         savedAccount.current = account;
-        if (!dirty.current) markLocalDraftSaved(saved.draftKey, saved.messageId ?? undefined);
+        if (!dirty.current) markLocalDraftSaved(localId, saved.draftKey, saved.messageId ?? undefined);
         setSaveState({ kind: "saved", at: saved.savedAt });
       } catch {
         // Kept on this device; the next change or closing tries again.
@@ -262,7 +265,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
     };
     saving.current = saving.current.then(run);
     return saving.current;
-  }, [inReplyTo]);
+  }, [inReplyTo, localId]);
 
   const changed = () => {
     dirty.current = true;
@@ -322,10 +325,12 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
 
   /** Closes the window; the draft stays in the Drafts folder. */
   const close = () => {
+    // While it is being sent the window stays: a failure has to show up in it.
+    if (finished.current) return;
     const worthKeeping = dirty.current || draftKey.current !== undefined;
     closeCompose();
     if (!worthKeeping) {
-      clearLocalDraft();
+      clearLocalDraft(localId);
       return;
     }
     if (dirty.current) localCopy(false);
@@ -333,7 +338,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
       if (dirty.current) {
         toast(t("toast.draftLocal"), "error");
       } else {
-        clearLocalDraft();
+        clearLocalDraft(localId);
         toast(t("toast.draftSaved"), "success");
       }
     });
@@ -341,9 +346,10 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
 
   /** Throws the draft away, also from the Drafts folder. */
   const discard = () => {
+    if (finished.current) return;
     const hadDraft = draftKey.current !== undefined || dirty.current;
     finished.current = true;
-    clearLocalDraft();
+    clearLocalDraft(localId);
     closeCompose();
     // After a save that may still be on its way, so it can't bring the draft back.
     void saving.current.then(async () => {
@@ -456,6 +462,8 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
 
   /** Sends now (after the undo window), or at `sendAt`: on the UwUMail server or from this device's outbox. */
   const send = async (sendAt?: string, remindedAlready = false) => {
+    // Already on its way (a second Ctrl+Enter): one mail, not two.
+    if (finished.current) return;
     if (loadingFiles) return;
     if (recipientProblem) {
       setError(recipientProblem);
@@ -477,6 +485,8 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
     const html = withoutSignatureMarker(quotableHtml(editor.current?.innerHTML ?? body.current));
     setSending(true);
     finished.current = true;
+    /** Another mail was opened in the composer while this one was being sent. */
+    const replaced = () => useUi.getState().compose?.key !== request.key;
     try {
       await saving.current;
       const message = {
@@ -502,8 +512,8 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
           .deleteDraft(savedAccount.current, draftKey.current)
           .catch(() => {});
       }
-      clearLocalDraft();
-      closeCompose();
+      clearLocalDraft(localId);
+      if (!replaced()) closeCompose();
       // Off it goes: Nyu waves the letter goodbye right away, also while it can still be taken back.
       playNyu("sent");
       if (scheduled) {
@@ -521,11 +531,29 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
       }
     } catch (reason) {
       finished.current = false;
-      setError(t("toast.sendFailed", { reason: reason instanceof Error ? reason.message : String(reason) }));
+      const failed = t("toast.sendFailed", { reason: reason instanceof Error ? reason.message : String(reason) });
+      setError(failed);
+      if (replaced()) {
+        // Its window is gone, so the mail goes back to the drafts.
+        dirty.current = true;
+        localCopy(false);
+        void saveDraft();
+        toast(failed, "error");
+      } else if (useUi.getState().composeMinimized) toast(failed, "error");
     } finally {
       setSending(false);
     }
   };
+
+  // The button that minimised or reopened the draft is gone by then: the focus goes along.
+  const bar = useRef<HTMLButtonElement>(null);
+  const frameRef = useRef<HTMLElement>(null);
+  const wasMinimized = useRef(minimized);
+  useEffect(() => {
+    if (wasMinimized.current === minimized) return;
+    wasMinimized.current = minimized;
+    if (document.activeElement === document.body) (minimized ? bar : frameRef).current?.focus();
+  }, [minimized]);
 
   const title =
     draft.subject ||
@@ -537,7 +565,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
     return (
       <div className="fixed inset-x-3 bottom-[84px] z-30 flex animate-slide-up items-center gap-2 rounded-2xl bg-toast py-1.5 pr-1.5 pl-4 text-toast-ink shadow-float dark:bg-elevated dark:text-ink">
         <Icon icon={ICONS.compose} className="shrink-0 text-toast-accent dark:text-accent" />
-        <button type="button" onClick={() => setMinimized(false)} className="min-w-0 flex-1 py-1 text-left">
+        <button ref={bar} type="button" onClick={() => setMinimized(false)} className="min-w-0 flex-1 py-1 text-left">
           <span className="block truncate text-[13.5px] font-bold">
             {names ? t("mobile.draft.to", { names }) : title}
             {names && draft.subject ? `: ${draft.subject}` : ""}
@@ -560,6 +588,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
   if (minimized) {
     return (
       <button
+        ref={bar}
         type="button"
         onClick={() => setMinimized(false)}
         className="fixed right-6 bottom-0 z-40 flex h-12 w-80 items-center gap-3 rounded-t-2xl bg-toast px-4 text-left text-[13.5px] font-semibold text-toast-ink shadow-float dark:bg-elevated dark:text-ink"
@@ -573,6 +602,8 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
 
   const frame = (
     <section
+      ref={frameRef}
+      tabIndex={-1}
       role={iosSheet ? undefined : "dialog"}
       aria-label={iosSheet ? undefined : title}
       onKeyDown={(event) => {
@@ -587,7 +618,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
         if (event.key === "Escape") setMinimized(true);
       }}
       className={clsx(
-        "flex flex-col overflow-hidden",
+        "flex flex-col overflow-hidden outline-none",
         !iosSheet && "fixed z-40 animate-slide-up bg-surface",
         iosSheet
           ? "h-full"
@@ -1040,7 +1071,7 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
           onChange={async (event) => {
             const files = [...(event.target.files ?? [])];
             event.target.value = "";
-            const added = await Promise.all(
+            const read = await Promise.allSettled(
               files.map(async (file) => ({
                 filename: file.name,
                 mimeType: file.type || "application/octet-stream",
@@ -1048,6 +1079,12 @@ function ComposerWindow({ request }: { request: ComposeRequest }) {
                 source: { kind: "base64" as const, data: await readAsBase64(file) },
               })),
             );
+            const added = read.flatMap((file) => (file.status === "fulfilled" ? [file.value] : []));
+            const failed = files.filter((_, index) => read[index]!.status === "rejected");
+            // Deleted meanwhile, a folder, no permission: the mail must not go out without them unnoticed.
+            if (failed.length > 0)
+              toast(t("compose.attachFailed", { names: failed.map((file) => file.name).join(", ") }), "error");
+            if (added.length === 0) return;
             changed();
             setAttachments((current) => [...current, ...added]);
           }}

@@ -541,7 +541,7 @@ Message-ID: <{uid}@dhl.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r
     }
 
     /// A server that can't be asked (cold start, just back from the background) must not answer
-    /// "none": the app would keep an empty list as if it were true (iPhone: parcels, receipts and
+    /// "none": the app would keep an empty list as if it were true (iPhone: parcels and
     /// contacts empty on the first open, contacts gone after an edit).
     #[tokio::test]
     async fn a_server_that_cant_be_asked_is_an_error_not_an_empty_list() {
@@ -552,7 +552,6 @@ Message-ID: <{uid}@dhl.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r
         assert!(engine.shipments(false).await.is_err(), "not the list kept here");
         assert!(engine.shipment_accounts().await.is_err());
         assert!(engine.create_shipment("acc", "ups", "1Z 998", None, None).await.is_err(), "kept where nobody looks");
-        assert!(engine.receipt_accounts().await.is_err());
         assert!(engine.contact_cards().await.is_err());
     }
 

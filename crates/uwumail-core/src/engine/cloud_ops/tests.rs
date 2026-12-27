@@ -613,7 +613,8 @@ async fn a_refresh_waiting_for_another_uses_the_newest_refresh_token() {
     let s = setup(AuthKind::Microsoft, OWN, move |request: &Request| token_reply(request, &tokens, None)).await;
     let record = s.engine.inner.store.account("m").unwrap();
     // Another refresh holds the lock and rotates the refresh token meanwhile.
-    let busy = s.engine.inner.tokens.lock().await;
+    let lock = s.engine.inner.account_lock(AccountWork::Token, "m");
+    let busy = lock.lock().await;
     let secrets = s.secrets.clone();
     let other = async move {
         tokio::task::yield_now().await;
@@ -821,4 +822,121 @@ async fn google_contact_photos_go_their_own_way() {
     assert_eq!(photo.json()["photoBytes"], photo_uri().split_once(',').unwrap().1);
     assert_eq!(s.server.count("DELETE", "/people/people/c2:deleteContactPhoto"), 1);
     assert!(!seen.iter().any(|r| r.path() == "/people/people/c1:updateContact"), "the contact itself stays");
+}
+
+/// Moving at Graph is a copy and a delete: the copy takes everything along, a series with changed
+/// days stays where it is, and a failed delete leaves one entry.
+#[tokio::test]
+async fn a_microsoft_move_loses_and_doubles_nothing() {
+    let tokens = Arc::new(AtomicUsize::new(0));
+    let s = setup(AuthKind::Microsoft, OWN, move |request: &Request| match (request.method.as_str(), request.path()) {
+        (_, "/token") => token_reply(request, &tokens, None),
+        (_, "/graph/me") => Reply::json(json!({ "mail": OWN, "userPrincipalName": OWN })),
+        ("GET", "/graph/me/calendars") => Reply::json(json!({ "value": [
+            { "id": "CAL-1", "name": "Calendar", "isDefaultCalendar": true, "canEdit": true },
+            { "id": "CAL-2", "name": "Other", "canEdit": true, "isRemovable": true }
+        ] })),
+        ("GET", path) if path.starts_with("/graph/me/calendars/CAL-1/events/") => {
+            let mut event = graph_event("E", "singleInstance", "2026-09-24T16:00:00", "2026-09-24T17:00:00", None);
+            if request.query("$expand").is_some() {
+                event["body"] = json!({ "contentType": "html", "content": "<p>Bring a <b>mat</b></p>" });
+                event["isReminderOn"] = json!(true);
+                event["reminderMinutesBeforeStart"] = json!(45);
+                event["showAs"] = json!("free");
+                event["sensitivity"] = json!("private");
+                event["categories"] = json!(["Sport"]);
+                if path.ends_with("/CHANGED") {
+                    event["exceptionOccurrences"] = json!([{ "id": "X" }]);
+                }
+            }
+            Reply::json(event)
+        }
+        ("POST", "/graph/me/calendars/CAL-2/events") => Reply::json(json!({ "id": "COPY" })),
+        ("DELETE", "/graph/me/calendars/CAL-1/events/STUCK") => {
+            Reply::status(403, json!({ "error": { "code": "ErrorAccessDenied" } }))
+        }
+        ("GET", "/graph/me/contactFolders") => {
+            Reply::json(json!({ "value": [{ "id": "F-1", "displayName": "Customers" }] }))
+        }
+        ("GET", "/graph/me/contacts/K1") => Reply::json(json!({ "id": "K1", "givenName": "Mina" })),
+        ("GET", "/graph/me/contacts/K1/photo/$value") => Reply { status: 200, body: GIF.into() },
+        ("POST", "/graph/me/contactFolders/F-1/contacts") => Reply::json(json!({ "id": "K2" })),
+        _ => Reply::empty(),
+    })
+    .await;
+
+    s.engine.update_event("m:CAL-1/PLAIN", input("m:CAL-2", "Yoga 2"), None).await.unwrap();
+    let copy = s.server.seen().into_iter().find(|r| r.method == "POST" && r.path().ends_with("/events")).unwrap();
+    let copy = copy.json();
+    assert_eq!(copy["subject"], "Yoga 2");
+    assert_eq!(copy["reminderMinutesBeforeStart"], 45);
+    assert_eq!((&copy["showAs"], &copy["sensitivity"]), (&json!("free"), &json!("private")));
+    assert_eq!(copy["categories"], json!(["Sport"]));
+    assert_eq!(copy["start"]["dateTime"], "2026-09-24T18:00:00", "in the event's own zone");
+    assert_eq!(s.server.count("DELETE", "/graph/me/calendars/CAL-1/events/PLAIN"), 1);
+
+    let error = s.engine.update_event("m:CAL-1/CHANGED", input("m:CAL-2", "Yoga"), None).await.unwrap_err();
+    assert_eq!(error.code, ErrorCode::NotSupported);
+    assert_eq!(s.server.count("POST", "/graph/me/calendars/CAL-2/events"), 1, "nothing copied");
+
+    assert!(s.engine.update_event("m:CAL-1/STUCK", input("m:CAL-2", "Yoga"), None).await.is_err());
+    assert_eq!(s.server.count("DELETE", "/graph/me/calendars/CAL-2/events/COPY"), 1, "the copy goes again");
+
+    // A contact's photo is apart from it at Graph and goes along too.
+    let mut patch = Map::new();
+    patch.insert("addressBookIds".into(), json!({ "m:F-1": true }));
+    s.engine.update_contact_card("m:K1", patch).await.unwrap();
+    assert_eq!(s.server.count("PUT", "/graph/me/contacts/K2/photo"), 1);
+    assert_eq!(s.server.count("DELETE", "/graph/me/contacts/K1"), 1);
+}
+
+/// An address book that can't be read isn't an empty one, and what is missing is asked for again.
+#[tokio::test]
+async fn partial_contact_lists_are_not_kept() {
+    let tokens = Arc::new(AtomicUsize::new(0));
+    let down = Arc::new(AtomicUsize::new(1));
+    let broken = Arc::clone(&down);
+    let s = setup(AuthKind::Microsoft, OWN, move |request: &Request| match request.path() {
+        "/token" => token_reply(request, &tokens, None),
+        "/graph/me" => Reply::json(json!({ "mail": OWN, "userPrincipalName": OWN })),
+        "/graph/me/contactFolders" => Reply::json(json!({ "value": [{ "id": "F-1", "displayName": "Customers" }] })),
+        "/graph/me/contacts" if broken.load(Ordering::SeqCst) < 2 => {
+            Reply::json(json!({ "value": [{ "id": "K1", "givenName": "Mina" }] }))
+        }
+        "/graph/me/contactFolders/F-1/contacts" if broken.load(Ordering::SeqCst) == 0 => {
+            Reply::json(json!({ "value": [{ "id": "K2", "givenName": "Otto" }] }))
+        }
+        path => Reply::status(403, json!({ "error": { "code": "ErrorAccessDenied", "message": path } })),
+    })
+    .await;
+    assert_eq!(s.engine.inner.remote_cards("m").await.unwrap().len(), 1);
+    down.store(2, Ordering::SeqCst);
+    assert!(s.engine.inner.remote_cards("m").await.is_err());
+    down.store(0, Ordering::SeqCst);
+    assert_eq!(s.engine.inner.remote_cards("m").await.unwrap().len(), 2);
+}
+
+/// The color and the photo come after the calendar and the contact: when they fail, both are there.
+#[tokio::test]
+async fn a_failed_second_step_is_not_a_failed_creation() {
+    let tokens = Arc::new(AtomicUsize::new(0));
+    let full =
+        "https://mail.google.com/ https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/contacts";
+    let s = setup(AuthKind::Google, "mini@example.com", move |request: &Request| {
+        match (request.method.as_str(), request.path()) {
+            (_, "/token") => token_reply(request, &tokens, Some(full)),
+            ("GET", "/gcal/users/me/calendarList") => Reply::json(json!({ "items": [
+                { "id": "new@example.com", "summary": "Sport", "accessRole": "owner" }
+            ] })),
+            ("POST", "/gcal/calendars") => Reply::json(json!({ "id": "new@example.com" })),
+            ("POST", "/people/people:createContact") => Reply::json(json!({ "resourceName": "people/c1" })),
+            (_, path) => Reply::status(400, json!({ "error": { "message": path } })),
+        }
+    })
+    .await;
+    let new = NewCalendar { account_id: Some("m".into()), name: "Sport".into(), color: Some("#336699".into()) };
+    assert_eq!(s.engine.create_calendar(new).await.unwrap().name, "Sport");
+    let card = json!({ "name": { "full": "Otto" }, "media": { "p1": { "kind": "photo", "uri": photo_uri() } } });
+    assert_eq!(s.engine.create_contact_card("m:contacts", card).await.unwrap(), "m:people/c1");
+    assert_eq!(s.server.count("PATCH", "/people/"), 1, "the photo was tried");
 }

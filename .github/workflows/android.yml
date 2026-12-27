@@ -21,9 +21,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # A PR's newer push cancels the old run; every commit on main finishes, so its release can take it.
-  group: android-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Every commit on main finishes, so its release can take it.
+  group: android-${{ github.event_name }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -62,7 +62,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: pnpm install --frozen-lockfile
       # Nyu's painted poses (private repo); without the secret the app has no Nyu.
-      - uses: MinifyX/UwUSuite-Design/.github/actions/nyu-assets@v2.5.0
+      - uses: MinifyX/UwUSuite-Design/.github/actions/nyu-assets@e1ef5bff8b623ef7d4856db110ec16579e7216d5 # v2.5.0
         with:
           token: ${{ secrets.NYU_TOKEN }}
           path: apps/desktop/public/nyu

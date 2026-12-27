@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use mail_parser::{Address as ParsedAddress, HeaderValue, MessageParser, MimeHeaders};
+use mail_parser::{Address as ParsedAddress, HeaderValue, MimeHeaders};
 
 use crate::model::Address;
 
@@ -138,9 +138,24 @@ fn brand_address(
     findings.iter().all(|finding| finding.rule == "REPLY_TO_OTHER_SITE").then_some(brand)
 }
 
+/// Stands in for the text of a message over the limits of [`crate::mime_limits`].
+const TOO_COMPLEX: &str = "This mail can't be shown: it is built in an unusually complicated way.";
+
 /// Parses a full message or just its header block.
 pub fn parse(raw: &[u8]) -> ParsedMessage {
-    let Some(message) = MessageParser::default().parse(raw) else {
+    if crate::mime_limits::check(raw).is_err() {
+        // Kept with its headers, so it stays in the list and isn't fetched again and again.
+        let end = find(raw, b"\r\n\r\n").or_else(|| find(raw, b"\n\n")).unwrap_or(0);
+        let mut parsed = match crate::mime_limits::check(&raw[..end]) {
+            Ok(()) => parse(&raw[..end]),
+            Err(_) => ParsedMessage::default(),
+        };
+        parsed.text = Some(TOO_COMPLEX.to_string());
+        parsed.snippet = TOO_COMPLEX.to_string();
+        parsed.has_body = true;
+        return parsed;
+    }
+    let Some(message) = mail_parser::MessageParser::default().parse(raw) else {
         return ParsedMessage::default();
     };
 
@@ -277,7 +292,7 @@ pub struct DraftParts {
 
 pub fn draft_parts(raw: &[u8]) -> DraftParts {
     use base64::Engine as _;
-    let Some(message) = MessageParser::default().parse(raw) else {
+    let Some(message) = crate::mime_limits::parse_message(raw) else {
         return DraftParts { bcc: Vec::new(), attachments: Vec::new() };
     };
     let attachments = message
@@ -306,7 +321,7 @@ pub fn draft_parts(raw: &[u8]) -> DraftParts {
 /// The files a forward takes along: what the reader lists, without the pictures the HTML shows.
 pub fn forward_attachments(raw: &[u8]) -> Vec<crate::model::OutgoingAttachment> {
     use base64::Engine as _;
-    let Some(message) = MessageParser::default().parse(raw) else { return Vec::new() };
+    let Some(message) = crate::mime_limits::parse_message(raw) else { return Vec::new() };
     let decoded = crate::tnef::decode(&message);
     crate::tnef::attachment_parts(&message, &decoded)
         .into_iter()
@@ -511,6 +526,16 @@ pub fn now() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mail_nested_too_deep_keeps_its_headers() {
+        let head = "From: Mini <mini@example.com>\r\nSubject: Hi\r\nMessage-ID: <a@example.com>\r\n";
+        let raw = head.to_string() + &"Content-Type: message/rfc822\r\n\r\n".repeat(50_000);
+        let parsed = parse(raw.as_bytes());
+        assert_eq!((parsed.subject.as_str(), parsed.message_id.as_deref()), ("Hi", Some("a@example.com")));
+        assert_eq!(parsed.text.as_deref(), Some(TOO_COMPLEX));
+        assert!(parsed.has_body);
+    }
 
     #[test]
     fn brand_picture_needs_the_brands_dkim() {

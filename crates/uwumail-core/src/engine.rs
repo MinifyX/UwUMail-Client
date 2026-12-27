@@ -31,22 +31,17 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 /// The JMAP type of the shared settings.
 const USER_SETTINGS: &str = "UserSettings";
 /// JMAP types whose changes are nothing for the mail.
-const NOT_MAIL: [&str; 15] = [
+const NOT_MAIL: [&str; 10] = [
     USER_SETTINGS,
     "Calendar",
     "CalendarEvent",
     "ParticipantIdentity",
     "AddressBook",
     "ContactCard",
-    "ContactEntry",
     "SieveScript",
     "NewsSource",
     "NewsCollection",
     "NewsItem",
-    "Receipt",
-    "SpaceNote",
-    "Journal",
-    "SpaceTask",
 ];
 /// JMAP servers without push are asked for changes this often.
 const JMAP_POLL_EVERY: Duration = Duration::from_secs(60);
@@ -54,6 +49,12 @@ const JMAP_POLL_EVERY: Duration = Duration::from_secs(60);
 const SEARCH_FOLDERS: usize = 25;
 /// The longest "undo send" wait the page may ask for.
 const MAX_SEND_DELAY: u64 = 60;
+/// How often the inbox is looked at on servers that can't push new mail over IMAP.
+const IMAP_POLL_EVERY: Duration = Duration::from_secs(60);
+/// How long a sign-in for pictures isn't tried again after the server couldn't be reached.
+const PICTURE_LOGIN_RETRY: Duration = Duration::from_secs(10 * 60);
+/// How often storing the copy of a sent mail is tried again, with growing pauses.
+const SENT_COPY_TRIES: u32 = 10;
 /// JMAP identities are asked for at most this often per account.
 const IDENTITIES_EVERY: Duration = Duration::from_secs(10 * 60);
 /// How long the composer's signatures wait for one UwUMail server's signatures per domain.
@@ -165,9 +166,10 @@ struct Inner {
     jmap: AsyncMutex<HashMap<String, Arc<JmapClient>>>,
     /// IMAP accounts on a UwUMail server, signed in over JMAP only so that server fetches their
     /// pictures. `None` when that didn't work; it isn't tried again while the app runs, so a server
-    /// that refuses never sees more than one attempt. Apart from `jmap`, so nothing else takes these
-    /// accounts for JMAP ones.
-    picture_logins: AsyncMutex<HashMap<String, Option<Arc<JmapClient>>>>,
+    /// that refuses never sees more than one attempt, unless the server just couldn't be reached
+    /// (then until the time next to it). Apart from `jmap`, so nothing else takes these accounts
+    /// for JMAP ones.
+    picture_logins: AsyncMutex<HashMap<String, PictureLogin>>,
     /// Mail from the last this many days is kept complete; older mail as
     /// previews. 0 keeps everything.
     offline_days: AtomicU32,
@@ -189,10 +191,8 @@ struct Inner {
     address_book_lists: Mutex<HashMap<String, (Instant, Vec<contacts::BookEntry>)>>,
     /// Each account's contact cards, with when they were read.
     contact_card_lists: Mutex<HashMap<String, (Instant, Vec<contacts::RemoteCard>)>>,
-    /// One JMAP sync per account at a time: the sync loop and a push message may both start one.
-    sync_locks: Mutex<HashMap<String, Arc<AsyncMutex<()>>>>,
-    /// Push subscriptions are made, answered and renewed one at a time.
-    push_lock: AsyncMutex<()>,
+    /// Work done one at a time per account (see [`Inner::account_lock`]).
+    account_locks: Mutex<AccountLocks>,
     /// When each account's session was last read again to look for a new push key.
     push_key_checked: Mutex<HashMap<String, Instant>>,
     /// Reads the text in pictures on this device (see `ocr`).
@@ -207,8 +207,6 @@ struct Inner {
     assist: assist_ops::AssistState,
     /// Graph and Google tokens and addresses for calendars and contacts of cloud sign-ins.
     cloud: cloud_ops::CloudState,
-    /// UwUDocs logins per mailbox (`uwudocs_ops`); the tokens themselves live in the keychain.
-    uwudocs: Mutex<HashMap<String, uwudocs_core::Client>>,
     /// One search for shared mailboxes at a time (see `shared_ops`).
     shared_lock: AsyncMutex<()>,
     /// Where shared mailboxes are asked for; a local fake in tests.
@@ -228,6 +226,27 @@ struct Inner {
     shipments_lock: Mutex<()>,
     /// Approvals of AI assistants looked at and rung for (see `mcp_ops`).
     approvals: Mutex<mcp_ops::ApprovalState>,
+}
+
+/// A sign-in for pictures (`None`: there is none) and until when that holds.
+type PictureLogin = (Option<Arc<JmapClient>>, Option<Instant>);
+
+type AccountLocks = HashMap<(AccountWork, String), Arc<AsyncMutex<()>>>;
+
+/// Work with a server that runs once at a time per account, so a server that hangs only holds up
+/// its own account.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum AccountWork {
+    /// The sync loop and a push message may both start a JMAP sync.
+    Sync,
+    /// Signing in to JMAP.
+    Connect,
+    /// Signing in to JMAP for pictures only.
+    PictureLogin,
+    /// Redeeming the refresh token, which Microsoft may replace.
+    Token,
+    /// Push subscriptions are made, answered and renewed.
+    Push,
 }
 
 enum Credential {
@@ -260,6 +279,20 @@ macro_rules! with_session {
     }};
 }
 
+/// Like [`with_session!`], for commands that mustn't run twice when only their answer got lost: the
+/// connection is tried first, and a failure after that comes back as it is.
+macro_rules! with_session_once {
+    ($inner:expr, $account:expr, |$session:ident| $body:expr) => {{
+        let mut guard = $inner.live_command_session($account).await?;
+        let $session = guard.as_mut().expect("command session is connected");
+        let result: Result<_> = $body.await;
+        if result.as_ref().is_err_and(|error| error.code == ErrorCode::ConnectionFailed) {
+            *guard = None;
+        }
+        result
+    }};
+}
+
 mod account_ops;
 pub use account_ops::ServerAccountFeatures;
 mod assign_ops;
@@ -276,27 +309,20 @@ mod mcp_ops;
 mod ocr_ops;
 mod photo_ops;
 mod price_ops;
-mod prm_ops;
 mod push_ops;
 mod refresh_ops;
 mod report_ops;
-pub use prm_ops::{ContactMailItem, ContactMails};
-pub use receipt_ops::{ReceiptAccount, ReceiptList};
 pub use refresh_ops::RefreshOutcome;
 mod jmap_shared_ops;
 mod news_ops;
-mod receipt_ops;
 mod send_later_ops;
 mod shared_ops;
 mod shipment_ops;
 mod snooze_ops;
-mod space_ops;
 mod spam_ops;
-mod uwudocs_ops;
 mod vacation_ops;
 mod verification_ops;
 pub use snooze_ops::{SNOOZED_FOLDER, SnoozedMessage, UnsnoozeOutcome};
-pub use uwudocs_ops::UwuDocsLibrary;
 pub use vacation_ops::{AccountVacation, VacationSupport};
 
 impl Engine {
@@ -340,8 +366,7 @@ impl Engine {
                 contacts_sources: AsyncMutex::new(HashMap::new()),
                 address_book_lists: Mutex::new(HashMap::new()),
                 contact_card_lists: Mutex::new(HashMap::new()),
-                sync_locks: Mutex::new(HashMap::new()),
-                push_lock: AsyncMutex::new(()),
+                account_locks: Mutex::new(HashMap::new()),
                 push_key_checked: Mutex::new(HashMap::new()),
                 recognizer: options.recognizer,
                 ocr_permits: Arc::new(tokio::sync::Semaphore::new(crate::ocr::PARALLEL)),
@@ -349,7 +374,6 @@ impl Engine {
                 verification_codes: Mutex::new(verification_ops::CodeCache::default()),
                 assist: assist_ops::AssistState::new(),
                 cloud: cloud_ops::CloudState::default(),
-                uwudocs: Mutex::default(),
                 shared_lock: AsyncMutex::new(()),
                 autodiscover_url: Mutex::new(crate::shared::AUTODISCOVER_URL.to_string()),
                 ews_url: Mutex::new(crate::vacation::EWS_URL.to_string()),
@@ -748,15 +772,7 @@ impl Engine {
     /// Removes one mailbox and nothing else.
     async fn remove_one_account(&self, account_id: &str) -> Result<()> {
         self.stop_push_briefly(account_id).await;
-        let runtime = self.inner.accounts.lock().unwrap().remove(account_id);
-        if let Some(runtime) = runtime {
-            if let Some(task) = runtime.task {
-                task.abort();
-            }
-            if let Some(mut session) = runtime.commands.lock().await.take() {
-                let _ = session.logout().await;
-            }
-        }
+        self.stop_account(account_id).await;
         self.inner.tokens.lock().await.remove(account_id);
         self.inner.jmap.lock().await.remove(account_id);
         self.inner.calendar_sources.lock().await.remove(account_id);
@@ -765,12 +781,29 @@ impl Engine {
         self.inner.forget_cloud(account_id).await;
         self.remove_cached_attachments(account_id)?;
         self.inner.store.delete_account(account_id)?;
-        self.inner.secrets.delete(account_id)?;
-        self.forget_uwudocs_quietly(account_id);
+        let secret_deleted = self.inner.secrets.delete(account_id);
+        // A UwUDocs session that versions up to 0.13.0-beta.22 kept.
+        let _ = self.inner.secrets.delete(&format!("uwudocs:{account_id}"));
         self.inner.emit(EngineEvent::MailChanged { account_id: account_id.to_string() });
         self.inner.emit(EngineEvent::PushChanged { reregister: true });
         self.inner.emit(EngineEvent::AccountsChanged {});
-        Ok(())
+        secret_deleted.map_err(|error| {
+            Error::internal(format!("The mailbox is gone, but its saved sign-in couldn't be deleted: {error}"))
+        })
+    }
+
+    /// Ends the account's sync and its connection for commands. Waits for the sync to be over, so
+    /// it can't store anything once the caller goes on clearing.
+    async fn stop_account(&self, account_id: &str) {
+        let runtime = self.inner.accounts.lock().unwrap().remove(account_id);
+        let Some(runtime) = runtime else { return };
+        if let Some(task) = runtime.task {
+            task.abort();
+            let _ = task.await;
+        }
+        if let Some(mut session) = runtime.commands.lock().await.take() {
+            let _ = tokio::time::timeout(Duration::from_secs(5), session.logout()).await;
+        }
     }
 
     /// Asks the server to stop pushing for an account that goes away or leaves JMAP. The server
@@ -821,15 +854,7 @@ impl Engine {
                 let client = JmapClient::connect(&self.inner.http, url, &account.username, &password).await?;
                 self.inner.jmap.lock().await.insert(account_id.to_string(), Arc::new(client));
             }
-            let runtime = self.inner.accounts.lock().unwrap().remove(account_id);
-            if let Some(runtime) = runtime {
-                if let Some(task) = runtime.task {
-                    task.abort();
-                }
-                if let Some(mut session) = runtime.commands.lock().await.take() {
-                    let _ = session.logout().await;
-                }
-            }
+            self.stop_account(account_id).await;
             self.remove_cached_attachments(account_id)?;
             self.inner.store.clear_account_mail(account_id)?;
             self.inner.store.set_account_protocol(account_id, protocol)?;
@@ -895,7 +920,10 @@ impl Engine {
                 MailboxView::Folder { account_id, folder_id } if *account_id == account.id => Some(folder_id.clone()),
                 MailboxView::Folder { .. } => continue,
                 MailboxView::Label { account_ids, .. } if !account_ids.contains(&account.id) => continue,
-                MailboxView::Unified { .. } | MailboxView::Label { .. } | MailboxView::Group { .. } => None,
+                MailboxView::Unified { .. }
+                | MailboxView::Label { .. }
+                | MailboxView::Group { .. }
+                | MailboxView::Contact { .. } => None,
             };
             let result = if account.protocol == Protocol::Jmap {
                 self.search_jmap(&account.id, text, folder_view.as_deref()).await
@@ -976,6 +1004,7 @@ impl Engine {
             return Ok(detail);
         }
         let wanted: Vec<String> = missing.iter().chain(&stale).cloned().collect();
+        let mut failed = None;
         for location in self.inner.store.locations(&wanted)? {
             let raw = self.inner.raw_message(&location).await;
             let raw = match raw {
@@ -984,13 +1013,22 @@ impl Engine {
                     tracing::debug!("Couldn't read a winmail.dat mail again: {error}");
                     continue;
                 }
-                Err(error) => return Err(error),
+                Err(error) => {
+                    tracing::debug!("Couldn't load one mail of a conversation: {error}");
+                    failed.get_or_insert(error);
+                    continue;
+                }
             };
             // Attachments extracted from an earlier reading may be numbered differently.
             self.inner.attachments.remove_message(&location.id);
             self.inner.store.set_body(&location.id, &mime::parse(&raw))?;
         }
-        self.inner.store.get_thread(thread_id, conversations)
+        let detail = self.inner.store.get_thread(thread_id, conversations)?;
+        // One unreachable mail doesn't hide the others; only with nothing to read is it an error.
+        match failed {
+            Some(error) if detail.messages.iter().all(|m| m.body_missing) => Err(error),
+            _ => Ok(detail),
+        }
     }
 
     pub async fn set_flags(&self, message_ids: &[String], change: FlagChange) -> Result<()> {
@@ -1445,7 +1483,7 @@ impl Engine {
             saved
         } else {
             let folder = self.inner.ensure_folder(&account.id, FolderRole::Drafts).await?;
-            with_session!(self.inner, &account.id, |session| imap::append(
+            with_session_once!(self.inner, &account.id, |session| imap::append(
                 session,
                 &folder.path,
                 &raw,
@@ -1605,7 +1643,9 @@ impl Engine {
         }
     }
 
-    pub async fn send(&self, outgoing: OutgoingMessage) -> Result<()> {
+    /// Sends a mail. Whether its copy for Sent is stored: `false` when that has to be tried again,
+    /// with the draft kept until it worked.
+    pub async fn send(&self, outgoing: OutgoingMessage) -> Result<bool> {
         let account = self.inner.store.account(&outgoing.account_id)?;
         let threading = self.threading_for(outgoing.in_reply_to.as_deref())?;
         let from = self.sender_for(&account, outgoing.from_email.as_deref())?;
@@ -1624,6 +1664,8 @@ impl Engine {
         })?;
 
         let recipients: Vec<Address> = outgoing.to.iter().chain(&outgoing.cc).chain(&outgoing.bcc).cloned().collect();
+        // The mail when its copy for Sent couldn't be stored.
+        let mut unstored = None;
         if account.protocol == Protocol::Jmap {
             // A mailbox its server lets send only to its own domains: nothing goes out to the
             // others, and the outbox keeps the mail as a draft instead of trying again.
@@ -1650,29 +1692,30 @@ impl Engine {
                 || ["gmail.com", "googlemail.com", "office365.com", "outlook.com"]
                     .iter()
                     .any(|h| account.smtp.host.ends_with(h));
-            if !provider_saves_sent
-                && let Some(sent) = self.inner.store.folder_by_role(&account.id, FolderRole::Sent)?
-            {
+            if !provider_saves_sent {
                 let raw = message.formatted();
-                if let Err(error) = with_session!(self.inner, &account.id, |session| imap::append(
-                    session,
-                    &sent.path,
-                    &raw,
-                    Some("(\\Seen)")
-                )) {
-                    tracing::warn!("Couldn't store the sent message: {error}");
+                if let Err(error) = self.inner.store_sent_copy(&account.id, &raw, None).await {
+                    tracing::warn!("Couldn't store the sent message, trying again: {error}");
+                    unstored = Some(raw);
                 }
             }
         }
 
-        if let Some(key) = &outgoing.draft_key
-            && let Err(error) = self.delete_draft(&account.id, key).await
-        {
-            tracing::warn!("Couldn't remove the draft of a sent message: {error}");
+        // The mail is out: nothing from here on may turn that into an error.
+        let copy_stored = unstored.is_none();
+        match unstored {
+            Some(raw) => {
+                let engine = self.clone();
+                let (account_id, draft_key) = (account.id.clone(), outgoing.draft_key.clone());
+                self.inner
+                    .runtime
+                    .spawn(async move { engine.store_sent_copy_later(&account_id, raw, draft_key).await });
+            }
+            None => self.delete_sent_draft(&account.id, outgoing.draft_key.as_deref()).await,
         }
 
         if let Some(original) = &outgoing.in_reply_to {
-            let locations = self.inner.store.locations(std::slice::from_ref(original))?;
+            let locations = self.inner.store.locations(std::slice::from_ref(original)).unwrap_or_default();
             for (account_id, remote_ids) in group_remote(&locations) {
                 if let Ok(client) = self.inner.jmap_client(&account_id).await {
                     let _ = jmap_sync::set_keywords(&client, &remote_ids, &[("$answered", true)]).await;
@@ -1688,9 +1731,39 @@ impl Engine {
             }
         }
 
-        self.inner.store.remember_contacts(&recipients)?;
+        if let Err(error) = self.inner.store.remember_contacts(&recipients) {
+            tracing::warn!("Couldn't remember the recipients of a sent message: {error}");
+        }
         self.inner.wake(&account.id);
-        Ok(())
+        Ok(copy_stored)
+    }
+
+    async fn delete_sent_draft(&self, account_id: &str, draft_key: Option<&str>) {
+        if let Some(key) = draft_key
+            && let Err(error) = self.delete_draft(account_id, key).await
+        {
+            tracing::warn!("Couldn't remove the draft of a sent message: {error}");
+        }
+    }
+
+    /// Tries again to store the copy of a sent mail, then removes its draft.
+    /// shortcut: only while the app runs, keep the copy in the outbox table if drafts of sent mail turn up.
+    async fn store_sent_copy_later(&self, account_id: &str, raw: Vec<u8>, draft_key: Option<String>) {
+        let message_id = mime::parse(&raw).message_id;
+        for failures in 1..=SENT_COPY_TRIES {
+            tokio::time::sleep(retry_delay(failures)).await;
+            if self.inner.store.account(account_id).is_err() {
+                return;
+            }
+            match self.inner.store_sent_copy(account_id, &raw, message_id.as_deref()).await {
+                Ok(()) => {
+                    self.delete_sent_draft(account_id, draft_key.as_deref()).await;
+                    self.inner.wake(account_id);
+                    return;
+                }
+                Err(error) => tracing::warn!("Couldn't store the sent message of {account_id}: {error}"),
+            }
+        }
     }
 
     /// The file of an attachment, downloaded from the server on first use.
@@ -2050,6 +2123,10 @@ impl Inner {
         self.accounts.lock().unwrap().get(account_id).map(|runtime| runtime.status.clone())
     }
 
+    fn account_lock(&self, work: AccountWork, account_id: &str) -> Arc<AsyncMutex<()>> {
+        Arc::clone(self.account_locks.lock().unwrap().entry((work, account_id.to_string())).or_default())
+    }
+
     fn wake(&self, account_id: &str) {
         if let Some(runtime) = self.accounts.lock().unwrap().get(account_id) {
             runtime.wake.notify_one();
@@ -2082,8 +2159,9 @@ impl Inner {
                 // Every token goes to these two servers; an account saved before this check must not
                 // keep sending them elsewhere.
                 autoconfig::check_oauth_servers(provider, &[&account.imap, &account.smtp])?;
-                let mut tokens = self.tokens.lock().await;
-                if let Some((token, expires)) = tokens.get(&holder)
+                let refresh = self.account_lock(AccountWork::Token, &holder);
+                let _refreshing = refresh.lock().await;
+                if let Some((token, expires)) = self.tokens.lock().await.get(&holder)
                     && *expires > Instant::now() + Duration::from_secs(60)
                 {
                     return Ok(Credential::Token(token.clone()));
@@ -2104,15 +2182,16 @@ impl Inner {
                 {
                     self.secrets.set(&holder, &Secret::OAuth { refresh_token: rotated.clone(), microsoft_app })?;
                 }
-                tokens.insert(holder.clone(), (fresh.access_token.clone(), Instant::now() + fresh.expires_in));
+                let until = Instant::now() + fresh.expires_in;
+                self.tokens.lock().await.insert(holder.clone(), (fresh.access_token.clone(), until));
                 if provider == OAuthProvider::Microsoft && holder == account.id {
                     for nested in self.note_sign_in(account, &fresh.access_token) {
-                        tokens.remove(&nested);
+                        self.tokens.lock().await.remove(&nested);
                     }
                 }
                 Ok(Credential::Token(fresh.access_token))
             }
-            Secret::ApiKey { .. } | Secret::UwuDocs { .. } => Err(Error::auth("No saved password for this mailbox.")),
+            Secret::ApiKey { .. } => Err(Error::auth("No saved password for this mailbox.")),
         }
     }
 
@@ -2169,10 +2248,14 @@ impl Inner {
         if !crate::imap::is_uwumail(&account.imap).await {
             return None;
         }
-        let mut logins = self.picture_logins.lock().await;
-        if let Some(known) = logins.get(&account.id) {
-            return known.clone();
+        let login = self.account_lock(AccountWork::PictureLogin, &account.id);
+        let _signing_in = login.lock().await;
+        if let Some((client, until)) = self.picture_logins.lock().await.get(&account.id)
+            && until.is_none_or(|until| Instant::now() < until)
+        {
+            return client.clone();
         }
+        let mut until = None;
         let client = match self.secrets.get(&account.id) {
             Ok(Secret::Password { password }) => {
                 let url = trusted_jmap_url(account)
@@ -2182,13 +2265,16 @@ impl Inner {
                     Ok(client) => Some(Arc::new(client)).filter(|client| client.session.image_url.is_some()),
                     Err(error) => {
                         tracing::info!("No pictures through the UwUMail server of {}: {error}", account.id);
+                        if error.code == ErrorCode::ConnectionFailed {
+                            until = Some(Instant::now() + PICTURE_LOGIN_RETRY);
+                        }
                         None
                     }
                 }
             }
             _ => None,
         };
-        logins.insert(account.id.clone(), client.clone());
+        self.picture_logins.lock().await.insert(account.id.clone(), (client.clone(), until));
         client
     }
 
@@ -2197,8 +2283,9 @@ impl Inner {
         if let Some(share) = self.jmap_share_of(account_id) {
             return self.shared_jmap_client(account_id, share).await;
         }
-        let mut clients = self.jmap.lock().await;
-        if let Some(client) = clients.get(account_id) {
+        let connect = self.account_lock(AccountWork::Connect, account_id);
+        let _connecting = connect.lock().await;
+        if let Some(client) = self.jmap.lock().await.get(account_id) {
             return Ok(Arc::clone(client));
         }
         let account = self.store.account(account_id)?;
@@ -2207,8 +2294,22 @@ impl Inner {
             return Err(Error::not_supported("JMAP needs a password or app token."));
         };
         let client = Arc::new(JmapClient::connect(&self.http, url, &account.username, &password).await?);
-        clients.insert(account_id.to_string(), Arc::clone(&client));
+        self.jmap.lock().await.insert(account_id.to_string(), Arc::clone(&client));
         Ok(client)
+    }
+
+    /// Puts the copy of a sent mail into Sent. With `message_id`, an earlier try may have got
+    /// through without its answer: then only when the folder doesn't have it.
+    async fn store_sent_copy(&self, account_id: &str, raw: &[u8], message_id: Option<&str>) -> Result<()> {
+        let sent = self.ensure_folder(account_id, FolderRole::Sent).await?;
+        if let Some(message_id) = message_id {
+            let there =
+                with_session!(self, account_id, |session| imap::uids_with_message_id(session, &sent.path, message_id))?;
+            if !there.is_empty() {
+                return Ok(());
+            }
+        }
+        with_session_once!(self, account_id, |session| imap::append(session, &sent.path, raw, Some("(\\Seen)")))
     }
 
     /// Moves mail over IMAP or JMAP. Mail already in the target folder stays where it is.
@@ -2256,8 +2357,12 @@ impl Inner {
             self.store.move_local(&local_ids(&to_move), &folder.id)?;
             let mut done: HashSet<String> = HashSet::new();
             for ((account, path), uids) in group_by_folder(&to_move) {
-                let result =
-                    with_session!(self, &account, |session| imap::move_messages(session, &path, &uids, &folder.path));
+                let result = with_session_once!(self, &account, |session| imap::move_messages(
+                    session,
+                    &path,
+                    &uids,
+                    &folder.path
+                ));
                 if let Err(error) = result {
                     // Put back what the server still has where it was, so sync keeps showing it there.
                     let back: Vec<MessageLocation> =
@@ -2294,7 +2399,10 @@ impl Inner {
     async fn move_jmap(&self, account_id: &str, to_move: &[MessageLocation], target: &FolderRecord) -> Result<()> {
         if !to_move.is_empty() {
             let client = self.jmap_client(account_id).await?;
-            jmap_sync::move_emails(&client, &remote_ids(to_move), &target.path).await?;
+            let moved = jmap_sync::move_emails(&client, &remote_ids(to_move), &target.path).await;
+            // Refused in part: what did move shows up with the next sync.
+            self.wake(account_id);
+            moved?;
             self.store.set_folder(&local_ids(to_move), &target.id)?;
         }
         self.wake(account_id);
@@ -2360,6 +2468,33 @@ impl Inner {
         Ok(guard)
     }
 
+    /// The same, after the server answered on it: a connection that died unnoticed is replaced first.
+    async fn live_command_session(&self, account_id: &str) -> Result<OwnedMutexGuard<Option<ImapSession>>> {
+        let mut guard = self.command_session(account_id).await?;
+        let session = guard.as_mut().expect("command session is connected");
+        if let Err(error) = session.noop().await {
+            tracing::debug!("The connection of {account_id} was gone, signing in again: {error}");
+            *guard = None;
+            drop(guard);
+            return self.command_session(account_id).await;
+        }
+        Ok(guard)
+    }
+
+    /// The result of a folder command. When its answer got lost with the connection, or the server
+    /// says no, `done` looks at the folders the server has now: the command may have worked.
+    async fn folder_result(
+        &self,
+        account_id: &str,
+        result: Result<()>,
+        done: impl Fn(&HashSet<String>) -> bool,
+    ) -> Result<()> {
+        let Err(error) = result else { return Ok(()) };
+        let listed = with_session!(self, account_id, |session| imap::list_folders(session));
+        let there = listed.is_ok_and(|folders| done(&folders.into_iter().map(|f| f.path).collect()));
+        if there { Ok(()) } else { Err(error) }
+    }
+
     /// Finds the folder for a role, creating it on the server if needed.
     async fn ensure_folder(&self, account_id: &str, role: FolderRole) -> Result<FolderRecord> {
         if let Some(folder) = self.store.folder_by_role(account_id, role)? {
@@ -2380,8 +2515,10 @@ impl Inner {
             Some(delimiter) => format!("INBOX{delimiter}{name}"),
             None => name.to_string(),
         };
-        with_session!(self, account_id, |session| async { session.create(&path).await.map_err(Error::from) })
-            .or_else(|error| if error.message.to_lowercase().contains("exist") { Ok(()) } else { Err(error) })?;
+        let created =
+            with_session_once!(self, account_id, |session| async { session.create(&path).await.map_err(Error::from) });
+        // Refused because it is there already, or made with the answer lost: both are fine.
+        self.folder_result(account_id, created, |paths| paths.contains(&path)).await?;
         self.created_folders.lock().unwrap().insert((account_id.to_string(), path.clone()), Instant::now());
         let id = self.store.upsert_folder(
             account_id,
@@ -2406,27 +2543,24 @@ impl Inner {
     }
 
     async fn sync_jmap(&self, client: &JmapClient, account_id: &str) -> Result<()> {
-        let lock = Arc::clone(self.sync_locks.lock().unwrap().entry(account_id.to_string()).or_default());
+        let lock = self.account_lock(AccountWork::Sync, account_id);
         let _syncing = lock.lock().await;
-        let identities_due = {
-            let mut checked = self.identities_checked.lock().unwrap();
-            let due = checked.get(account_id).is_none_or(|at| at.elapsed() >= IDENTITIES_EVERY);
-            if due {
-                checked.insert(account_id.to_string(), Instant::now());
-            }
-            due
-        };
+        let checked = self.identities_checked.lock().unwrap().get(account_id).copied();
+        let identities_due = checked.is_none_or(|at| at.elapsed() >= IDENTITIES_EVERY);
         if identities_due {
             match self.jmap_identities(client, account_id).await {
                 Ok(found) => {
                     self.store.replace_server_identities(account_id, &found)?;
+                    self.identities_checked.lock().unwrap().insert(account_id.to_string(), Instant::now());
                 }
                 Err(error) => tracing::warn!("Couldn't load the sending identities: {error}"),
             }
         }
         let keep = self.recently_created(account_id);
         let folders_changed = jmap_sync::sync_mailboxes(client, &self.store, account_id, &keep).await?;
-        let result = jmap_sync::sync_emails(client, &self.store, account_id, self.full_after()).await?;
+        let mut result = jmap_sync::EmailSync::default();
+        let synced =
+            jmap_sync::sync_emails(client, &self.store, account_id, self.full_after(), &keep, &mut result).await;
         // Before new mail is announced, so its notification can show the code.
         let mail_changed = result.changed || !result.new_message_ids.is_empty();
         self.refresh_verification_codes(client, account_id, mail_changed).await;
@@ -2456,6 +2590,8 @@ impl Inner {
         if folders_changed || result.changed {
             self.emit(EngineEvent::MailChanged { account_id: account_id.to_string() });
         }
+        // Only now: what was stored before the error isn't new any more next time.
+        synced?;
         if client.session.shipments && self.shipments_checked.lock().unwrap().insert(account_id.to_string()) {
             self.check_server_shipments(client, account_id).await;
         }
@@ -2480,10 +2616,7 @@ impl Inner {
             }
             self.emit(EngineEvent::CalendarChanged {});
         }
-        if change.state_of("AddressBook").is_some()
-            || change.state_of("ContactCard").is_some()
-            || change.state_of("ContactEntry").is_some()
-        {
+        if change.state_of("AddressBook").is_some() || change.state_of("ContactCard").is_some() {
             self.forget_contacts(account_id);
             self.emit(EngineEvent::ContactsChanged {});
         }
@@ -2492,37 +2625,8 @@ impl Inner {
             self.shipments_checked.lock().unwrap().remove(account_id);
             self.emit(EngineEvent::ShipmentsChanged { notices: Vec::new() });
         }
-        if client.session.receipts.is_some() && change.state_of("Receipt").is_some() {
-            self.emit(EngineEvent::ReceiptsChanged {});
-        }
         if client.session.news && crate::jmap_news::TYPES.iter().any(|kind| change.state_of(kind).is_some()) {
             self.emit(EngineEvent::NewsChanged { notices: Vec::new() });
-        }
-        if client.session.space {
-            // Reminders rang on the server: the account's own (the EventSource only reads those).
-            let reminders: Vec<_> = change
-                .reminders
-                .iter()
-                .map(|reminder| crate::jmap_space::SpaceReminder {
-                    account_id: account_id.to_string(),
-                    ..reminder.clone()
-                })
-                .collect();
-            let review = change
-                .review
-                .clone()
-                .map(|review| crate::jmap_space::SpaceReview { account_id: account_id.to_string(), ..review });
-            let year_review = change
-                .year_review
-                .clone()
-                .map(|review| crate::jmap_space::SpaceYearReview { account_id: account_id.to_string(), ..review });
-            if !reminders.is_empty()
-                || review.is_some()
-                || year_review.is_some()
-                || crate::jmap_space::TYPES.iter().any(|kind| change.state_of(kind).is_some())
-            {
-                self.emit(EngineEvent::SpaceChanged { reminders, review, year_review });
-            }
         }
         if client.session.mcp.is_some() && change.state_of("McpApproval").is_some() {
             // The next sync (this one, as "McpApproval" isn't in NOT_MAIL) looks at them again.
@@ -2565,8 +2669,10 @@ impl Inner {
         Ok(folders)
     }
 
-    async fn sync_one(&self, session: &mut ImapSession, folder: &FolderRecord) -> Result<bool> {
-        let result = imap::sync_folder(session, &self.store, folder, self.full_after()).await?;
+    async fn sync_one(&self, session: &mut ImapSession, folder: &FolderRecord) -> Result<()> {
+        let mut result = imap::FolderSync::default();
+        let synced = imap::sync_folder(session, &self.store, folder, self.full_after(), &mut result).await;
+        // What a failed sync stored is new all the same: the next one knows it already.
         if folder.role == Some(FolderRole::Inbox) && !result.new_message_ids.is_empty() {
             let arrived = self.drop_blocked(self.store.messages_by_ids(&result.new_message_ids)?).await;
             if result.had_messages {
@@ -2583,7 +2689,10 @@ impl Inner {
                 self.emit(EngineEvent::MailReceived { account_id: folder.account_id.clone(), message_ids: unseen });
             }
         }
-        Ok(result.changed)
+        if result.changed {
+            self.emit(EngineEvent::MailChanged { account_id: folder.account_id.clone() });
+        }
+        synced
     }
 
     async fn full_sync(&self, session: &mut ImapSession, account: &AccountRecord) -> Result<()> {
@@ -2591,8 +2700,12 @@ impl Inner {
         let total = folders.len().max(1) as f32;
         for (index, folder) in folders.iter().enumerate() {
             self.set_status(&account.id, AccountStatus::Syncing { progress: Some(index as f32 / total) });
-            if self.sync_one(session, folder).await? {
-                self.emit(EngineEvent::MailChanged { account_id: account.id.clone() });
+            match self.sync_one(session, folder).await {
+                // A folder the server won't open or read keeps the others from nothing.
+                Err(error) if error.code != ErrorCode::ConnectionFailed => {
+                    tracing::warn!("Couldn't sync the folder {} of {}: {error}", folder.path, account.id);
+                }
+                synced => synced?,
             }
         }
         self.set_status(&account.id, AccountStatus::Idle);
@@ -2645,8 +2758,11 @@ async fn run_jmap_account(inner: &Arc<Inner>, account_id: &str, wake: &Notify) -
     inner.sync_jmap(&client, account_id).await?;
     jmap_shared_ops::check_shares(inner, &client, account_id).await;
     let mut push = None;
+    let mut push_since = Instant::now();
+    let mut short_pushes: u32 = 0;
     loop {
         if push.is_none() {
+            push_since = Instant::now();
             push = client.push().await.unwrap_or_else(|error| {
                 tracing::warn!("No push for {account_id}, checking every minute: {error}");
                 None
@@ -2682,8 +2798,11 @@ async fn run_jmap_account(inner: &Arc<Inner>, account_id: &str, wake: &Notify) -
             Err(error) => {
                 tracing::debug!("Push for {account_id} ended: {error}");
                 push = None;
+                // A proxy that keeps cutting push off is asked as rarely as without push.
+                short_pushes = if push_since.elapsed() < JMAP_POLL_EVERY { (short_pushes + 1).min(4) } else { 0 };
+                let pause = Duration::from_secs(5 << short_pushes).min(JMAP_POLL_EVERY);
                 tokio::select! {
-                    _ = tokio::time::sleep(Duration::from_secs(5)) => {}
+                    _ = tokio::time::sleep(pause) => {}
                     _ = wake.notified() => {}
                 }
             }
@@ -2700,6 +2819,7 @@ async fn run_account(inner: &Arc<Inner>, account_id: &str, wake: &Notify) -> Res
     }
     inner.set_status(account_id, AccountStatus::Syncing { progress: None });
     let mut session = inner.login(&account).await?;
+    let can_idle = session.capabilities().await?.has_str("IDLE");
     inner.full_sync(&mut session, &account).await?;
     assign_ops::read_categories_soon(inner, &account);
     let mut last_full = Instant::now();
@@ -2715,10 +2835,26 @@ async fn run_account(inner: &Arc<Inner>, account_id: &str, wake: &Notify) -> Res
             continue;
         };
 
+        let next_full = tokio::time::Instant::from_std(last_full + FULL_SYNC_EVERY);
+        if !can_idle {
+            let woken = tokio::select! {
+                _ = tokio::time::sleep(IMAP_POLL_EVERY) => false,
+                _ = wake.notified() => true,
+            };
+            if woken || last_full.elapsed() >= FULL_SYNC_EVERY {
+                inner.full_sync(&mut session, &account).await?;
+                assign_ops::read_categories_soon(inner, &account);
+                last_full = Instant::now();
+            } else {
+                inner.sync_one(&mut session, &inbox).await?;
+            }
+            continue;
+        }
+
         session.select(&inbox.path).await?;
         let mut idle = session.idle();
         idle.init().await?;
-        let next_full = tokio::time::Instant::from_std(last_full + FULL_SYNC_EVERY);
+        idle.as_mut().allow_silence(Some(IDLE_TIMEOUT + Duration::from_secs(60)));
         let full = {
             let (wait, stop) = idle.wait_with_timeout(IDLE_TIMEOUT);
             tokio::pin!(wait);
@@ -2737,14 +2873,15 @@ async fn run_account(inner: &Arc<Inner>, account_id: &str, wake: &Notify) -> Res
             }
             full
         };
+        idle.as_mut().allow_silence(None);
         session = idle.done().await?;
 
         if full || last_full.elapsed() >= FULL_SYNC_EVERY {
             inner.full_sync(&mut session, &account).await?;
             assign_ops::read_categories_soon(inner, &account);
             last_full = Instant::now();
-        } else if inner.sync_one(&mut session, &inbox).await? {
-            inner.emit(EngineEvent::MailChanged { account_id: account_id.to_string() });
+        } else {
+            inner.sync_one(&mut session, &inbox).await?;
         }
     }
 }

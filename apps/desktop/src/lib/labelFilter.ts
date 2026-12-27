@@ -54,16 +54,6 @@ export function labelGroups(names: readonly string[], directory: readonly LabelE
   });
 }
 
-/** The labels of the directory a mail carries, in the order the person keeps them. */
-export function entriesOn(message: Pick<Message, "accountId" | "keywords">, directory: readonly LabelEntry[]) {
-  return directory.filter((entry) => hasLabel(message, labelRef(entry)));
-}
-
-/** Label names for the search field's suggestions, quoted when they hold a space. */
-export function labelTerm(name: string): string {
-  return /\s/.test(name) ? `label:"${name.replace(/"/g, "")}"` : `label:${name}`;
-}
-
 /** A section of the list grouped by label; `entry` null holds the mail without any label. */
 export interface LabelSection<T> {
   entry: LabelEntry | null;

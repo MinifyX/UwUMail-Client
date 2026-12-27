@@ -185,13 +185,15 @@ found one advisory (RUSTSEC-2026-0285 in rustls), fixed by updating rustls to 0.
 - **I7 — Autoconfig and MX lookups use the system resolver without DNSSEC**, and Thunderbird's ISPDB learns which
   domain is being set up. Settings come from HTTPS sources only; manual setup is always possible.
 - **I8 — Notifications show sender and subject**, also on the lock screen if Windows is set to allow it.
-- **I9 — Unmaintained transitive crates** (`unic-*`, `proc-macro-error`, `glib` on Linux) come in through Tauri's
-  dependencies. None has a known vulnerability; they're tracked by `cargo audit` warnings.
+- **I9 — Unmaintained transitive crates** (`unic-*`, `proc-macro-error`, the GTK 3 crates on Linux) come in through
+  Tauri's dependencies and are tracked by `cargo audit` warnings. The same notice now stands for `chrono` and
+  `chrono-tz`, which the engine uses itself; neither has a known vulnerability. Only `glib` 0.18.5 has an advisory:
+  RUSTSEC-2024-0429, unsound iterators in `VariantStrIter`. The fix is in 0.20, which Tauri's GTK 3 stack can't use.
+  UwUMail's own code never uses it. Accepted until Tauri moves on.
 - **I10 — The page can call every app command.** Script injection into the app page would mean full access to
   mail and sending. This is why mail content never runs in the app page (sandboxed frames, sanitizers, CSP), and
   why file access and warnings were moved into the engine (H2, H3, M1).
-- **I11 — Addons aren't loaded yet.** The addon host is designed around sandboxed frames and permission checks
-  ([addons.md](addons.md)); it needs its own review before it ships.
+- **I11 — Addons.** *Gone.* UwUMail loads no addons; the planned addon host was dropped.
 
 ## Verification
 
@@ -392,6 +394,8 @@ Every device took all synced choices from the server, including "ask before open
 remote images". A server someone else controls could have removed both protections from every device at once.
 Fix: those two choices only ever get stricter from the server; switching one off takes a choice on the device
 itself (`holdBackWeakening` in `state/accountSync.ts`). Settings explains this under the sync account.
+Accepted limit: the lists of trusted link domains and trusted senders still sync both ways, additions included, so
+a server someone else controls can add an entry. Each entry only lifts the question for that one domain or sender.
 
 ### Low
 
@@ -670,3 +674,26 @@ Fix: [install.md](install.md) points `TMPDIR` at a private folder for `--appimag
 1. A GitHub environment for the signing secrets, limited to release tags (IRI2).
 2. A minimal minisign signer for the signing job instead of the Tauri CLI (IRI3).
 3. Code signing and notarization once there is a certificate (I3, IRI7).
+
+# 2026-12-27: Follow-up to the sync, calendar and update code
+
+Scope: the mail engine (IMAP, JMAP, store), calendars and contacts at other providers, stored sign-ins, notifications,
+the updaters and the phishing checks. Done with Claude, like the audits above. Read and tested against local servers and stubs only.
+
+- **MIME structure without limits (high), `mime.rs` and every other caller of `mail-parser`:** a hostile message could
+  end the app while it was read, again at every sync. Fixed: `mime_limits`, the server's limits, runs before every parse
+  in the engine. `uwumail-labels/src/mail.rs` parses on its own but nothing in the app calls it; the server's copy leads.
+- **App password for somebody else's mailbox, `engine/login_ops.rs`:** the login a server answered with was not compared
+  with the account. Fixed: a sign-in for another address is refused when an account signs in again.
+- **Long sign-ins in the keychain, `secrets.rs`:** replacing one in place could leave a mix of old and new parts. Fixed: the
+  new parts are written first, then the marker switches.
+- **Hidden sender and subject on Android, `Notifications.kt`, `notify_prefs.rs`:** some notifications ignored the
+  setting, and a process started by push did not know it. Fixed: every kind checks it, and the settings are kept on disk.
+- **Waiting updates, `uwumail-android/src/updates.rs`, `src-tauri/src/updates.rs`:** a damaged download stayed in the way
+  and a waiting beta survived the change to Stable. Fixed: the digest is compared before installing, a damaged file is
+  fetched again, and Stable drops the beta. Signature checks are unchanged.
+- **Phishing checks, `phishing/`:** link addresses in unusual spelling were not recognised, tags inside a word hid the
+  site a link text names, and with a text and an HTML version only the text was read for cues. Fixed, with the server's
+  current brand list and cues.
+
+Not checked: real Microsoft, Google and Apple accounts and services, and phones.

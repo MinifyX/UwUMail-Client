@@ -51,7 +51,8 @@ jobs:
     name: Build uwumail-bin
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    container: archlinux:base-devel
+    # Pinned by digest like every action; `docker buildx imagetools inspect archlinux:base-devel` shows the current one.
+    container: archlinux:base-devel@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
     outputs:
       version: ${{ steps.pkgbuild.outputs.version }}
       built: ${{ steps.pkgbuild.outputs.built }}
@@ -124,7 +125,7 @@ jobs:
     timeout-minutes: 15
     # The plain Arch image, nothing installed into it but git: repo-add and
     # gpg come with pacman itself.
-    container: archlinux:base
+    container: archlinux:base@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
     permissions:
       contents: write
     steps:
@@ -152,7 +153,7 @@ jobs:
             echo "::notice::No PACMAN_SIGNING_KEY secret, so the pacman repository was not updated."
             exit 0
           fi
-          pacman -Sy --noconfirm --needed git
+          pacman -Syu --noconfirm --needed git
 
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
           mkdir -m 700 "$GNUPGHOME"

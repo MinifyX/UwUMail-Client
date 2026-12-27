@@ -19,11 +19,10 @@ import { useCalendarsAvailable } from "../calendar/useCalendarData";
 import { useReportsAvailable } from "../reports/useReports";
 import { useNewsAvailable } from "../news/useNews";
 import { useSpamAvailable } from "../spam/useSpam";
-import { useReceiptsAvailable } from "../receipts/useReceipts";
 import { useShipmentsAvailable } from "../shipments/useShipments";
 import { useContactsAvailable } from "../contacts/useContactsData";
 import { Composer } from "../compose/Composer";
-import { loadLocalDraft } from "../compose/localDraft";
+import { restoreLocalDrafts } from "../compose/openDraft";
 import { LabelPicker } from "../labels/LabelPicker";
 import { RecognizeParcelDialogs } from "../shipments/RecognizeParcel";
 import { ApprovalsDialog } from "../approvals/ApprovalsDialog";
@@ -46,11 +45,8 @@ import { LazyCalendar, LazyCalendarDialogs } from "./LazyCalendar";
 import { LazyContactDialogs, LazyContacts } from "./LazyContacts";
 import { LazyReports } from "./LazyReports";
 import { LazyNews } from "./LazyNews";
-import { LazySpace } from "./LazySpace";
-import { CaptureDialog } from "../space/CaptureDialog";
-import { useSpaceAvailable } from "../space/useSpace";
 import { LazySpam } from "./LazySpam";
-import { LazyReceipts, LazyShipments } from "./LazyShipments";
+import { LazyShipments } from "./LazyShipments";
 import { useReportDigest } from "../reports/useReportDigest";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useMacMenu } from "./useMacShell";
@@ -189,12 +185,7 @@ export function MailShell() {
   // A draft that never reached the Drafts folder (offline, or UwUMail was closed) comes back.
   // The phone brings back every kept draft as its bar (MobileShell).
   useEffect(() => {
-    if (phone) return;
-    const saved = loadLocalDraft();
-    const ui = useUi.getState();
-    if (!saved || saved.savedToServer !== false || ui.compose) return;
-    ui.openCompose({ mode: saved.mode, restore: saved });
-    ui.setComposeMinimized(true);
+    if (!phone) restoreLocalDrafts(false);
   }, [phone]);
 
   const section = useUi((s) => s.section);
@@ -220,16 +211,6 @@ export function MailShell() {
   useEffect(() => {
     if (shipmentsAvailable === false && section === "shipments") useUi.getState().setSection("mail");
   }, [shipmentsAvailable, section]);
-  const receiptsAvailable = useReceiptsAvailable();
-  // Receipts come and go with the parcels: switched off, no receipt view any more.
-  useEffect(() => {
-    if (receiptsAvailable === false && section === "receipts") useUi.getState().setSection("mail");
-  }, [receiptsAvailable, section]);
-  const spaceAvailable = useSpaceAvailable();
-  // No mailbox has Space (any more): no Space view.
-  useEffect(() => {
-    if (spaceAvailable === false && section === "space") useUi.getState().setSection("mail");
-  }, [spaceAvailable, section]);
   const newsAvailable = useNewsAvailable();
   // The server switched News off: no News view any more.
   useEffect(() => {
@@ -252,7 +233,6 @@ export function MailShell() {
         calendar: calendarAvailable,
         contacts: contactsAvailable,
         shipments: shipmentsAvailable,
-        receipts: receiptsAvailable,
         reports: reportsAvailable,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -268,7 +248,6 @@ export function MailShell() {
       calendarAvailable,
       contactsAvailable,
       shipmentsAvailable,
-      receiptsAvailable,
       reportsAvailable,
     ],
   );
@@ -340,12 +319,8 @@ export function MailShell() {
               <LazyContacts />
             ) : section === "shipments" ? (
               <LazyShipments />
-            ) : section === "receipts" ? (
-              <LazyReceipts />
             ) : section === "news" ? (
               <LazyNews />
-            ) : section === "space" ? (
-              <LazySpace />
             ) : section === "reports" ? (
               <LazyReports />
             ) : section === "spam" ? (
@@ -398,7 +373,6 @@ export function MailShell() {
       <AddAccountDialog />
       <CommandPalette commands={commands} />
       <ShortcutsDialog />
-      <CaptureDialog />
       <MoveDialog />
       <SnoozeDialog />
       <LabelPicker />

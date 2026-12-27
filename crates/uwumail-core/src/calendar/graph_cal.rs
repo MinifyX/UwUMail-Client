@@ -356,7 +356,9 @@ pub fn rule_to_graph(rule: &Value, start: NaiveDate, zone: &str) -> Option<Value
             if days.is_empty() {
                 days.push(weekday);
             }
-            json!({ "type": "weekly", "interval": interval, "daysOfWeek": days, "firstDayOfWeek": "monday" })
+            // Which weeks an every-other-week rule means hangs on it; JSCalendar's default is Monday.
+            let first = text(rule, "firstDayOfWeek").and_then(day_to_graph).unwrap_or("monday");
+            json!({ "type": "weekly", "interval": interval, "daysOfWeek": days, "firstDayOfWeek": first })
         }
         "monthly" => match by_day.iter().find_map(|(_, n)| *n) {
             Some(n) => json!({
@@ -570,6 +572,65 @@ pub fn new_body(event: &Value) -> Value {
     body
 }
 
+/// What a moved event takes along (see [`move_body`]), and what [`cannot_move`] looks at.
+pub const MOVE_SELECT: &str = "id,subject,body,start,end,isAllDay,location,locations,recurrence,isReminderOn,\
+reminderMinutesBeforeStart,showAs,sensitivity,importance,categories,hasAttachments,isOnlineMeeting,\
+exceptionOccurrences,cancelledOccurrences";
+
+/// Why a whole event can't go to another calendar: Graph only copies and deletes, and the copy
+/// would lose something.
+pub fn cannot_move(raw: &Value) -> Option<&'static str> {
+    let on = |key: &str| raw.get(key).and_then(Value::as_bool).unwrap_or(false);
+    let some = |key: &str| raw.get(key).and_then(Value::as_array).is_some_and(|list| !list.is_empty());
+    // Pictures inside the text don't count as attachments at Graph.
+    let pictures = raw.get("body").and_then(|body| text(body, "content")).is_some_and(|html| html.contains("cid:"));
+    if some("exceptionOccurrences") || some("cancelledOccurrences") {
+        Some("A series with changed or deleted days can't move to another calendar at Microsoft. Move it in Outlook.")
+    } else if on("hasAttachments") || pictures {
+        Some("Events with attachments can't move to another calendar at Microsoft. Move it in Outlook.")
+    } else if on("isOnlineMeeting") {
+        Some("Online meetings can't move to another calendar at Microsoft. Move it in Outlook.")
+    } else {
+        None
+    }
+}
+
+/// The copy of an event for another calendar: everything Graph keeps (`raw`, read with
+/// [`MOVE_SELECT`]), with the change on top (as in [`patch_body`]).
+pub fn move_body(raw: &Value, current: &GraphEvent, changed: &Value, patch: &Map<String, Value>) -> Value {
+    const KEPT: [&str; 11] = [
+        "subject",
+        "body",
+        "locations",
+        "location",
+        "recurrence",
+        "isReminderOn",
+        "reminderMinutesBeforeStart",
+        "showAs",
+        "sensitivity",
+        "importance",
+        "categories",
+    ];
+    let mut body: Map<String, Value> = KEPT
+        .into_iter()
+        .filter_map(|key| Some((key.to_string(), raw.get(key).filter(|value| !value.is_null())?.clone())))
+        .collect();
+    let change = patch_body(current, changed, patch);
+    // `location` and `locations` say the same: one of them, the changed one first.
+    if change.contains_key("location") || raw.get("locations").and_then(Value::as_array).is_none_or(Vec::is_empty) {
+        body.remove("locations");
+    } else {
+        body.remove("location");
+    }
+    // Read in UTC: written in the event's own zone again.
+    let Times { start, end, all_day, .. } = times(changed);
+    body.insert("start".into(), start);
+    body.insert("end".into(), end);
+    body.insert("isAllDay".into(), json!(all_day));
+    body.extend(change);
+    Value::Object(body)
+}
+
 /// The Graph change for a JSCalendar patch (`patch` as `jscal::patch_for` made it) of `current`,
 /// now `changed`. Only what changed goes: a body Outlook wrote in HTML stays as it is when only
 /// the title changes.
@@ -615,6 +676,20 @@ pub fn patch_body(current: &GraphEvent, changed: &Value, patch: &Map<String, Val
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every other week from Sunday or from Monday are different weeks for a rule with several days.
+    #[test]
+    fn the_week_start_of_a_rule_survives_a_round_trip() {
+        let start = NaiveDate::from_ymd_opt(2026, 9, 24).unwrap();
+        for first in ["sunday", "monday", "saturday"] {
+            let graph = json!({
+                "pattern": { "type": "weekly", "interval": 2, "daysOfWeek": ["sunday", "thursday"], "firstDayOfWeek": first },
+                "range": { "type": "noEnd", "startDate": "2026-09-24" }
+            });
+            let rule = rule_from_graph(&graph, start, false).unwrap();
+            assert_eq!(rule_to_graph(&rule, start, "UTC").unwrap()["pattern"]["firstDayOfWeek"], first);
+        }
+    }
 
     /// A duration past what chrono holds must not panic (as the server's DATES-H1).
     #[test]

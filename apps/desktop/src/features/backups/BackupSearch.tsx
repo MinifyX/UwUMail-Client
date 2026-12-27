@@ -306,7 +306,7 @@ function RestoreSummary({ outcome }: { outcome: BackupRestoreOutcome }) {
       )}
       {outcome.alreadyThere.length > 0 && <li>{t("backups.alreadyThere", { count: outcome.alreadyThere.length })}</li>}
       {[...reasons].map(([reason, count]) => (
-        <li key={reason} className="text-danger">
+        <li key={reason} className="text-danger-ink">
           {t("backups.notRestored", { count, reason: reasonText(reason) })}
         </li>
       ))}

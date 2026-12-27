@@ -197,10 +197,6 @@
     "sheetTitle": "Link"
   },
   "mobile": {
-    "pull": {
-      "release": "Loslassen, dann guck ich nach ✧",
-      "refreshing": "Nyu sieht nach neuer Post (｡･ω･｡)"
-    },
     "lock": {
       "title": "Nyu hält ein Nickerchen (˘ω˘)",
       "body": "Weck mich mit deinem Fingerabdruck, Gesicht oder deiner PIN."
@@ -371,9 +367,9 @@
   "notify": {
     "quietDesc": "Pssst, Nyu schläft (˘ω˘) In dieser Zeit gibt es keine Mitteilungen, auch über Mitternacht."
   },
-  "prm": {
-    "noneOverdue": "Alle wissen gerade, dass du an sie denkst ♡",
-    "noHistory": "Hier ist noch nichts passiert – Zeit für ein Hallo?",
-    "overdue": "Lange nicht gemeldet"
+  "contacts": {
+    "mails": {
+      "empty": "Noch keine Post von oder an diesen Kontakt. Schreib doch mal (っ˘ω˘ς)"
+    }
   }
 }

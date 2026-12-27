@@ -184,11 +184,6 @@ export function providerUpdateInput(provider: AssistProvider, form: ProviderForm
   return patch;
 }
 
-/** A choice as the value of one `<select>`: `""` for none, else `providerId`. */
-export function choiceProvider(choice: AssistChoice | null | undefined): string {
-  return choice?.providerId ?? "";
-}
-
 /**
  * The choice after picking a provider or a model; a new provider drops the model, which belongs
  * to the one before.

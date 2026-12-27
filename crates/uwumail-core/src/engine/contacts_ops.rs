@@ -10,7 +10,6 @@ use super::calendar_ops::password_hosts;
 use super::*;
 use crate::calendar::{dav, jscal};
 use crate::contacts::{self, BookEntry, RemoteCard, Source, SourceState, carddav, jmap_contacts, vcard};
-use crate::jmap_prm;
 
 /// How long an account's address books and cards are used before they're asked for again.
 const LIST_FRESH: Duration = Duration::from_secs(5 * 60);
@@ -24,28 +23,6 @@ const SUGGESTIONS: usize = 8;
 const MAX_CARD_BYTES: usize = 1024 * 1024;
 /// Properties a change may not touch.
 const IMMUTABLE: &[&str] = &["id", "uid", "@type"];
-
-/// The private people properties of a card change or a new card (`urn:uwumail:jmap:prm`): what
-/// the server sets itself never goes along, the rest only where the server keeps it (`prm`), and
-/// "introduced by" turns from an app id into the server's.
-fn prm_props(card: &mut Map<String, Value>, prm: bool, account_id: &str) -> Result<()> {
-    card.retain(|key, _| {
-        let top = key.split('/').next().unwrap_or_default();
-        !jmap_prm::SERVER_CARD_PROPS.contains(&top) && (prm || !jmap_prm::is_card_prop(key))
-    });
-    let introduced = match card.get_mut("uwuHowMet/introducedBy") {
-        Some(by) => Some(by),
-        None => card.get_mut("uwuHowMet").and_then(|how| how.get_mut("introducedBy")),
-    };
-    if let Some(by) = introduced.filter(|by| !by.is_null()) {
-        let (account, remote) = contacts::split_id(by.as_str().unwrap_or_default())?;
-        if account != account_id {
-            return Err(Error::invalid("\"Introduced by\" has to be a contact of the same mailbox."));
-        }
-        *by = json!(remote);
-    }
-    Ok(())
-}
 
 fn now_utc_text() -> String {
     Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string()
@@ -145,6 +122,24 @@ async fn read_dav_card(client: &dav::DavClient, home: &Url, path: &str) -> Resul
     Ok(DavCard { url, etag: object.etag, card })
 }
 
+/// The cards with these ids as one vCard text. One that is gone or can't be written fails the whole
+/// export: a file with contacts missing would pass for a complete one.
+fn vcards_text<'a>(cards: impl Iterator<Item = &'a Value>, ids: &[String]) -> Result<String> {
+    let wanted: HashSet<&str> = ids.iter().map(String::as_str).collect();
+    let mut found = 0;
+    let mut out = String::new();
+    for card in cards.filter_map(Value::as_object) {
+        if card.get("id").and_then(Value::as_str).is_some_and(|id| wanted.contains(id)) {
+            out.push_str(&vcard::to_vcard(card)?);
+            found += 1;
+        }
+    }
+    if found == 0 || found < wanted.len() {
+        return Err(Error::not_found("A contact to export no longer exists."));
+    }
+    Ok(out)
+}
+
 fn vcard_text(card: &Map<String, Value>) -> Result<String> {
     let text = vcard::to_vcard(card)?;
     if text.len() > MAX_CARD_BYTES {
@@ -181,7 +176,7 @@ impl Inner {
                         SourceState::Unavailable { problem: problem.clone(), since: Instant::now() },
                     );
                 }
-                if problem.code == ErrorCode::NotSupported && account.auth == AuthKind::Password {
+                if dav::none_everywhere(&problem, &dav::CARDDAV_SERVICE) && account.auth == AuthKind::Password {
                     // Also past a restart, so the contacts aren't offered again at every start.
                     let _ = self.store.set_carddav_none_at(account_id, Some(now_millis() / 1000));
                 }
@@ -350,7 +345,11 @@ impl Inner {
             return Ok(cards.clone());
         }
         let cards = match self.contacts_source(account_id).await? {
-            source @ (Source::Graph { .. } | Source::Google) => self.cloud_cards(account_id, &source).await?,
+            source @ (Source::Graph { .. } | Source::Google) => match self.cloud_cards(account_id, &source).await? {
+                (cards, true) => cards,
+                // Shown, but not kept, so the missing book's cards come back next time.
+                (cards, false) => return Ok(cards),
+            },
             Source::Jmap => jmap_contacts::cards(&*self.jmap_client(account_id).await?).await?,
             Source::Dav { client, home } => {
                 let entries = self.address_book_entries(account_id).await?;
@@ -422,15 +421,6 @@ impl Engine {
                 Some(Err(error)) => (None, Some(error.message)),
                 None => (None, None),
             };
-            // A JMAP source means its client is there already: nothing connects for this.
-            let (prm, prm_calendars, prm_channels) = match source {
-                Some(ContactsSource::Jmap) => {
-                    self.inner.jmap.lock().await.get(&account.id).map_or((false, false, false), |client| {
-                        (client.session.prm, client.session.prm_calendars, client.session.prm_channels)
-                    })
-                }
-                _ => (false, false, false),
-            };
             found.push(ContactsAccount {
                 account_id: account.id.clone(),
                 source,
@@ -438,9 +428,6 @@ impl Engine {
                 problem,
                 checked,
                 needs_sign_in,
-                prm,
-                prm_calendars,
-                prm_channels,
             });
         }
         Ok(found)
@@ -614,6 +601,24 @@ impl Engine {
         }))
     }
 
+    /// These contacts as one vCard file in the cache, to save, named after the contact or address book.
+    pub async fn export_contacts(&self, card_ids: &[String], name: &str) -> Result<AttachmentFile> {
+        let entries = self.contact_cards().await?;
+        let bytes = vcards_text(entries.iter().map(|entry| &entry.card), card_ids)?.into_bytes();
+        let name: String = name.chars().take(80).collect();
+        let filename = crate::attachments::safe_filename(&format!("{}.vcf", name.trim()));
+        // Only the newest export stays in the cache.
+        self.inner.attachments.remove_message("contacts-vcard");
+        let path = self.inner.attachments.store_message("contacts-vcard", &filename, &bytes)?;
+        Ok(AttachmentFile {
+            path,
+            filename,
+            mime_type: "text/vcard".into(),
+            size: bytes.len() as u64,
+            dangerous: false,
+        })
+    }
+
     /// One card as the server has it now, to change it.
     pub async fn contact_card(&self, card_id: &str) -> Result<Value> {
         let (account_id, remote) = contacts::split_id(card_id)?;
@@ -644,11 +649,6 @@ impl Engine {
         }
         let account_id = book.info.account_id.clone();
         let mut card = card_object(card)?;
-        let jmap = match source {
-            Source::Jmap => Some(self.inner.jmap_client(&account_id).await?),
-            _ => None,
-        };
-        prm_props(&mut card, jmap.as_ref().is_some_and(|client| client.session.prm), &account_id)?;
         let remote = match source {
             Source::Graph { .. } | Source::Google => {
                 // Their photo is written apart from the contact (photo_ops).
@@ -656,12 +656,15 @@ impl Engine {
                 let photo = super::photo_ops::photo_of_card(&mut card)?;
                 let remote = self.inner.cloud_create_card(&account_id, &source, &book, &card).await?;
                 if let Some(photo) = &photo {
-                    self.inner.cloud_set_photo(&account_id, &source, &remote, Some(photo)).await?;
+                    // The contact is there: a failure here would invite creating it twice.
+                    if let Err(error) = self.inner.cloud_set_photo(&account_id, &source, &remote, Some(photo)).await {
+                        tracing::warn!("A new contact of {account_id} didn't get its photo: {error}");
+                    }
                 }
                 remote
             }
             Source::Jmap => {
-                let client = jmap.ok_or_else(|| Error::internal("The mailbox's server went away."))?;
+                let client = self.inner.jmap_client(&account_id).await?;
                 jmap_contacts::create_card(&client, &book.remote, card).await?
             }
             Source::Dav { client, home } => {
@@ -680,7 +683,7 @@ impl Engine {
                 let url = book_url
                     .join(&vcard::file_name(&uid))
                     .map_err(|_| Error::internal("The contact's address couldn't be built."))?;
-                carddav::put_card(&client, &url, &text, None).await?;
+                carddav::put_card(&client, &url, &text, dav::Write::New).await?;
                 url.path().to_string()
             }
         };
@@ -720,62 +723,59 @@ impl Engine {
             return Err(Error::invalid("Move a contact by giving its new address book."));
         }
         let source = self.inner.contacts_source(account_id).await?;
-        let jmap = match source {
-            Source::Jmap => Some(self.inner.jmap_client(account_id).await?),
-            _ => None,
-        };
-        prm_props(&mut patch, jmap.as_ref().is_some_and(|client| client.session.prm), account_id)?;
-        match source {
-            source @ (Source::Graph { .. } | Source::Google) => {
-                // Their photo is written apart from the contact (photo_ops).
-                patch.remove(crate::contacts::cloud_cards::REMOTE_PHOTO);
-                let photo = super::photo_ops::take_photo_change(&mut patch)?;
-                if !patch.is_empty() || target.is_some() {
-                    self.inner.cloud_update_card(account_id, &source, remote, &patch, target.as_ref()).await?;
-                }
-                if let Some(photo) = &photo {
-                    self.inner.cloud_set_photo(account_id, &source, remote, photo.as_ref()).await?;
-                }
-            }
-            Source::Jmap => {
-                if let Some(target) = &target {
-                    patch.insert("addressBookIds".into(), json!({ target.remote.clone(): true }));
-                }
-                let client = jmap.ok_or_else(|| Error::internal("The mailbox's server went away."))?;
-                jmap_contacts::update_card(&client, remote, patch).await?;
-            }
-            Source::Dav { client, home } => {
-                let read = read_dav_card(&client, &home, remote).await?;
-                let mut card = Value::Object(read.card);
-                jscal::apply_patch(&mut card, &patch)?;
-                let Value::Object(mut card) = card else {
-                    return Err(Error::internal("The contact isn't an object any more."));
-                };
-                card.insert("updated".into(), json!(now_utc_text()));
-                let text = vcard_text(&card)?;
-                let target_url = match &target {
-                    Some(entry) => Some(contacts::dav_url(&home, &entry.remote)?),
-                    None => None,
-                };
-                match target_url.filter(|url| !read.url.path().starts_with(url.path())) {
-                    None => {
-                        carddav::put_card(&client, &read.url, &text, read.etag.as_deref()).await?;
+        let written: Result<()> = async {
+            match source {
+                source @ (Source::Graph { .. } | Source::Google) => {
+                    // Their photo is written apart from the contact (photo_ops).
+                    patch.remove(crate::contacts::cloud_cards::REMOTE_PHOTO);
+                    let photo = super::photo_ops::take_photo_change(&mut patch)?;
+                    let mut remote = remote.to_string();
+                    if !patch.is_empty() || target.is_some() {
+                        remote =
+                            self.inner.cloud_update_card(account_id, &source, &remote, &patch, target.as_ref()).await?;
                     }
-                    Some(target_url) => {
-                        // Moving between address books: write it there, then take it away here.
-                        let name =
-                            read.url.path_segments().and_then(|mut s| s.next_back()).unwrap_or("card.vcf").to_string();
-                        let moved = target_url
-                            .join(&name)
-                            .map_err(|_| Error::internal("The contact's address couldn't be built."))?;
-                        carddav::put_card(&client, &moved, &text, None).await?;
-                        dav::delete(&client, &read.url, read.etag.as_deref()).await?;
+                    if let Some(photo) = &photo {
+                        self.inner.cloud_set_photo(account_id, &source, &remote, photo.as_ref()).await?;
+                    }
+                }
+                Source::Jmap => {
+                    if let Some(target) = &target {
+                        patch.insert("addressBookIds".into(), json!({ target.remote.clone(): true }));
+                    }
+                    let client = self.inner.jmap_client(account_id).await?;
+                    jmap_contacts::update_card(&client, remote, patch).await?;
+                }
+                Source::Dav { client, home } => {
+                    let read = read_dav_card(&client, &home, remote).await?;
+                    let mut card = Value::Object(read.card);
+                    jscal::apply_patch(&mut card, &patch)?;
+                    let Value::Object(mut card) = card else {
+                        return Err(Error::internal("The contact isn't an object any more."));
+                    };
+                    card.insert("updated".into(), json!(now_utc_text()));
+                    let text = vcard_text(&card)?;
+                    let target_url = match &target {
+                        Some(entry) => Some(contacts::dav_url(&home, &entry.remote)?),
+                        None => None,
+                    };
+                    match target_url.filter(|url| !read.url.path().starts_with(url.path())) {
+                        None => {
+                            carddav::put_card(&client, &read.url, &text, dav::Write::Replace(read.etag.as_deref()))
+                                .await?;
+                        }
+                        Some(target_url) => {
+                            let etag = read.etag.as_deref();
+                            dav::move_object(&client, &read.url, etag, &target_url, &text, carddav::CARD_TYPE).await?;
+                        }
                     }
                 }
             }
+            Ok(())
         }
+        .await;
+        // Also after a failure: a move may be done halfway.
         self.inner.contacts_changed(account_id);
-        Ok(())
+        written
     }
 
     pub async fn delete_contact_card(&self, card_id: &str) -> Result<()> {
@@ -862,6 +862,19 @@ mod tests {
         assert_eq!(by("OTTO@"), ["otto@example.net"]);
         assert!(by("  ").is_empty());
         assert_eq!(suggestions_from(&cards, "mina")[0].name.as_deref(), Some("Mina Sommer"));
+    }
+
+    #[test]
+    fn an_export_holds_every_wanted_card_or_fails() {
+        let card = |id: &str, name: &str| json!({ "@type": "Card", "version": "1.0", "id": id, "uid": id, "name": { "full": name } });
+        let cards = [card("a:1", "Mina"), card("a:2", "Otto"), card("a:3", "Leni")];
+        let export = |ids: &[&str]| vcards_text(cards.iter(), &ids.iter().map(|id| id.to_string()).collect::<Vec<_>>());
+        let text = export(&["a:1", "a:3"]).unwrap();
+        assert_eq!(text.matches("BEGIN:VCARD\r\n").count(), 2, "{text}");
+        assert_eq!(text.matches("END:VCARD\r\n").count(), 2, "{text}");
+        assert!(text.contains("FN:Mina") && text.contains("FN:Leni") && !text.contains("Otto"), "{text}");
+        assert!(export(&["a:1", "a:9"]).is_err());
+        assert!(export(&[]).is_err());
     }
 
     #[test]

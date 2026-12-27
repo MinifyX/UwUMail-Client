@@ -1,6 +1,5 @@
 import { isAndroid, isIos } from "@/lib/device";
 import { isTauri } from "./backend";
-import type { NativeCall, NativeSnapshot } from "@/features/contacts/prm2/native";
 import type { Address, OutgoingAttachment, ThreadPage, ThreadQuery } from "./types";
 
 /** Something UwUMail was opened for on Android. */
@@ -16,19 +15,7 @@ export type LaunchAction =
   /** "Look" or a tap on an AI assistant's approval request. */
   | { kind: "approval"; accountId: string; approvalId: string }
   /** A News notification: one item opens it, more open the list of the source or collection. */
-  | { kind: "news"; accountId: string; itemId?: string; sourceId?: string; collectionId?: string }
-  /** A tap on a Space task's reminder: the task. */
-  | { kind: "space"; accountId: string; taskId: string }
-  /** A tap on Space's evening review. */
-  | { kind: "spaceReview"; accountId: string }
-  /** A tap on December's year review offer: the review with that year chosen. */
-  | { kind: "spaceYearReview"; accountId: string; year: number }
-  /** The Space widget or Quick Settings tile: the capture field, with text shared to "In Space" (Android). */
-  | { kind: "spaceCapture"; text?: string }
-  /** "Sprachnotiz" on a "Wie war …?" notification: the capture sheet for the contact. */
-  | { kind: "prmCapture"; contactId: string }
-  /** A chat export shared to UwUMail (Android's "Chat importieren" target). */
-  | { kind: "prmImport"; filename: string; data: string };
+  | { kind: "news"; accountId: string; itemId?: string; sourceId?: string; collectionId?: string };
 
 /** UnifiedPush on Android: new mail for JMAP accounts through a distributor app. */
 export interface PushStatus {
@@ -101,33 +88,6 @@ export const mobile = {
     if (!nativeMobile) return () => {};
     const pending = import("@tauri-apps/api/event").then(({ listen }) => listen("launch:action", listener));
     return () => void pending.then((unlisten) => unlisten());
-  },
-
-  /** PRM 2 on the phone (§7): what the widget, shortcuts and notifications need, and what they collected. */
-  prm: {
-    /** Hands over contacts, channels and the meetings to ask about; null switches all of it off. */
-    sync: (snapshot: NativeSnapshot | null) => call<void>("prm_native_sync", { snapshot }),
-    /** What the phone collected since the last call, handed out once. */
-    take: async () => (await call<unknown[]>("prm_native_take")) ?? [],
-    /** Android: whether the call log may be read; `request` asks the person. Null where there is none. */
-    callLogAllowed: (request: boolean) => call<boolean | null>("prm_call_log_allowed", { request }),
-    /** Android: calls since `since` (ms), newest last. */
-    callLog: async (since: number) => (await call<NativeCall[]>("prm_call_log", { since })) ?? [],
-  },
-
-  /** Space on the phone (phase 4): the share sheet, widget and shortcut, and dictation. */
-  space: {
-    /** What the iPhone's share sheet or shortcut saved; it stays there until `ack`. */
-    take: async () => (await call<{ id: string; text: string }[]>("space_native_take")) ?? [],
-    /** The phone forgets these captures, which the page has kept. */
-    ack: (ids: string[]) => call<void>("space_native_ack", { ids }),
-    /** Today's tasks for the widget; null clears them. */
-    sync: (today: { date: string; tasks: string[] } | null) => call<void>("space_native_sync", { today }),
-    /** Whether the phone's own speech recognition writes `language` (e.g. "de-DE") without a server. */
-    dictationAvailable: async (language: string) => (await call<boolean>("dictation_available", { language })) ?? false,
-    /** Listens until `dictateStop` (Android also stops at a pause); the text, or null when nothing was understood. */
-    dictate: (language: string) => call<string | null>("dictate", { language }),
-    dictateStop: () => call<void>("dictate_stop"),
   },
 
   /** A short tick, e.g. when a swipe crosses its threshold. */

@@ -41,7 +41,6 @@ url.workspace = true
 uuid.workspace = true
 uwumail-labels.workspace = true
 uwumail-tnef.workspace = true
-uwudocs-core.workspace = true
 
 # Desktop systems check certificates themselves. On Android that needs Java
 # classes loaded before the first connection, so IMAP, SMTP and HTTPS check
@@ -59,5 +58,3 @@ rcgen.workspace = true
 # Its TNEF writer, for winmail.dat fixtures.
 uwumail-tnef = { workspace = true, features = ["builder"] }
 tempfile.workspace = true
-# Its transport keys, for a fake UwUDocs.
-uwudocs-crypto = { path = "../uwudocs-crypto" }

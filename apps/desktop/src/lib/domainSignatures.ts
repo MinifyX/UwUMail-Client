@@ -112,14 +112,6 @@ export function fillPlaceholders(template: string, name: string, email: string, 
   });
 }
 
-export function sameSignature(a: SignatureText | null | undefined, b: SignatureText | null | undefined): boolean {
-  return (a?.text ?? "") === (b?.text ?? "") && (a?.html ?? "") === (b?.html ?? "");
-}
-
-export function isEmptySignature(signature: SignatureText | null | undefined): boolean {
-  return !signature || (!signature.text.trim() && !signature.html.trim());
-}
-
 /** Whether the text or the HTML is over what the server keeps (UTF-8 bytes). */
 export function tooLarge(signature: SignatureText, max = DOMAIN_SIGNATURE_MAX_BYTES): boolean {
   const bytes = (text: string) => new TextEncoder().encode(text).length;

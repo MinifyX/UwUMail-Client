@@ -1,7 +1,6 @@
 //! The text in a mail's pictures (see `crate::ocr`): a UwUMail server reads them for its own
 //! accounts, this device's OCR for every other mailbox.
 
-use mail_parser::MessageParser;
 use serde_json::json;
 
 use super::*;
@@ -163,7 +162,7 @@ impl Engine {
         }
         let raw = self.inner.raw_message(location).await?;
         let parsed =
-            MessageParser::default().parse(&raw).ok_or_else(|| Error::internal("The message couldn't be read."))?;
+            crate::mime_limits::parse_message(&raw).ok_or_else(|| Error::internal("The message couldn't be read."))?;
         let decoded = crate::tnef::decode(&parsed);
         for (index, part) in crate::tnef::attachment_parts(&parsed, &decoded).into_iter().enumerate() {
             if missing.contains(&index) && part.data.len() as u64 <= ocr::MAX_BYTES {

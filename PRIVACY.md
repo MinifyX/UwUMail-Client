@@ -1,6 +1,6 @@
 # UwUMail Privacy Policy
 
-*Last updated: 2026-12-23* · [Deutsche Fassung weiter unten](#datenschutzerklärung-für-uwumail)
+*Last updated: 2026-12-27* · [Deutsche Fassung weiter unten](#datenschutzerklärung-für-uwumail)
 
 UwUMail is an open-source mail, calendar and contacts app for Windows, macOS, Linux, Android, iPhone and iPad,
 developed by Lorin (MinifyX) as a hobby project. This policy covers the UwUMail app. It does not cover the mail
@@ -52,6 +52,9 @@ UwUMail connects to:
 - **Unsubscribe**: one-click unsubscribe requests are sent only when you click "Unsubscribe".
 - **Settings sync** (optional): if you choose a UwUMail account as sync account, some settings and your
   signatures are stored on that UwUMail server so they follow you to other devices.
+- **Filing documents** (optional): if you connect a mailbox on a UwUMail server with UwUDocs, Paperless-ngx or
+  Papra, the address and the access you enter go to that UwUMail server. When you click "File", the server hands
+  the mail or attachment you chose to that service. The app itself does not contact the service.
 - **Updates**: the desktop and Android versions downloaded from GitHub check
   `raw.githubusercontent.com/MinifyX/UwUMail-Client` for new versions (shortly after start and every six hours)
   and download signed updates from GitHub. This can be switched off. Apps from the App Store are updated by the
@@ -155,7 +158,7 @@ Questions and privacy requests: **<privacy@minifyx.de>**. Public questions can a
 
 # Datenschutzerklärung für UwUMail
 
-*Stand: 23.12.2026*
+*Stand: 27.12.2026*
 
 UwUMail ist eine quelloffene App für Mail, Kalender und Kontakte für Windows, macOS, Linux, Android, iPhone und
 iPad, entwickelt von Lorin (MinifyX) als Hobbyprojekt. Diese Erklärung gilt für die App UwUMail. Sie gilt nicht für
@@ -215,6 +218,10 @@ UwUMail verbindet sich mit:
 - **Abmelden von Newslettern**: Abmeldungen per Ein-Klick werden nur gesendet, wenn du auf „Abmelden“ klickst.
 - **Einstellungs-Sync** (optional): Wählst du ein UwUMail-Konto als Sync-Konto, werden einige Einstellungen und
   deine Signaturen auf diesem UwUMail-Server gespeichert, damit sie dir auf andere Geräte folgen.
+- **Dokumente ablegen** (optional): Verbindest du ein Postfach auf einem UwUMail-Server mit UwUDocs, Paperless-ngx
+  oder Papra, gehen die Adresse und der Zugang, die du einträgst, an diesen UwUMail-Server. Klickst du auf
+  „Ablegen“, übergibt der Server die gewählte Mail oder den gewählten Anhang an den Dienst. Die App selbst nimmt
+  keinen Kontakt zu ihm auf.
 - **Updates**: Die Versionen für Computer und Android, die von GitHub geladen wurden, fragen
   `raw.githubusercontent.com/MinifyX/UwUMail-Client` nach neuen Versionen (kurz nach dem Start und alle sechs
   Stunden) und laden signierte Updates von GitHub. Das lässt sich abschalten. Apps aus dem App Store werden über

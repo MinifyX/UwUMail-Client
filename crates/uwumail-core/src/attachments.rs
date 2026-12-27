@@ -3,7 +3,6 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use mail_parser::MessageParser;
 use serde::Serialize;
 
 use crate::error::{Error, Result};
@@ -420,7 +419,7 @@ impl AttachmentCache {
     /// Extracts attachment `index` from a raw message into the cache.
     pub fn store_from_raw(&self, message_id: &str, index: usize, raw: &[u8]) -> Result<AttachmentFile> {
         let message =
-            MessageParser::default().parse(raw).ok_or_else(|| Error::internal("The message couldn't be read."))?;
+            crate::mime_limits::parse_message(raw).ok_or_else(|| Error::internal("The message couldn't be read."))?;
         // Numbered like the list: a winmail.dat part stands for what it holds.
         let decoded = crate::tnef::decode(&message);
         let part = crate::tnef::attachment_parts(&message, &decoded)
@@ -433,8 +432,15 @@ impl AttachmentCache {
         std::fs::create_dir_all(&folder).map_err(|e| Error::internal(format!("Couldn't create the cache: {e}")))?;
         let path = folder.join(format!("{index}-{}", safe_filename(&filename)));
         let contents = part.data.as_ref();
-        std::fs::write(&path, contents).map_err(|e| Error::internal(format!("Couldn't save the attachment: {e}")))?;
-        mark_from_internet(&path);
+        // Under its final name only once it is complete: `cached` takes that name as the whole file.
+        let partial = folder.join(format!("partial-{}", uuid::Uuid::new_v4()));
+        std::fs::write(&partial, contents)
+            .inspect(|()| mark_from_internet(&partial))
+            .and_then(|()| std::fs::rename(&partial, &path))
+            .map_err(|e| {
+                let _ = std::fs::remove_file(&partial);
+                Error::internal(format!("Couldn't save the attachment: {e}"))
+            })?;
         self.trim();
         Ok(AttachmentFile {
             dangerous: is_dangerous(&filename),
@@ -459,16 +465,6 @@ impl AttachmentCache {
 
     pub fn remove_message(&self, message_id: &str) {
         let _ = std::fs::remove_dir_all(self.folder(message_id));
-    }
-
-    /// Removes every cached message whose id starts with `prefix`.
-    pub fn remove_prefixed(&self, prefix: &str) {
-        let Ok(folders) = std::fs::read_dir(&self.dir) else { return };
-        for folder in folders.filter_map(|entry| entry.ok()) {
-            if folder.file_name().to_string_lossy().starts_with(prefix) {
-                let _ = std::fs::remove_dir_all(folder.path());
-            }
-        }
     }
 
     /// Deletes the least recently written files once the cache is over its limit.
@@ -629,6 +625,7 @@ Content-Transfer-Encoding: base64\r\n\r\nSGFsbG8gZGEh\r\n--x--\r\n";
         assert_eq!(std::fs::read_to_string(&file.path).unwrap(), "Hallo da!");
         assert_eq!(cache.cached("m1", 0), Some(file.path.clone()));
         assert!(cache.store_from_raw("m1", 5, raw.as_bytes()).is_err());
+        assert_eq!(std::fs::read_dir(file.path.parent().unwrap()).unwrap().count(), 1, "no partial file stays");
         #[cfg(windows)]
         {
             let mut stream = file.path.as_os_str().to_os_string();

@@ -14,7 +14,7 @@ use reqwest::{Method, StatusCode};
 use url::Url;
 
 use super::xml::{self, APPLE, CALDAV, DAV, Element};
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorCode, Result};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_REDIRECTS: usize = 5;
@@ -121,7 +121,8 @@ impl DavClient {
                 .header(reqwest::header::CONTENT_TYPE, "application/xml; charset=utf-8")
                 .body(PRINCIPAL_BODY)
                 .send()
-                .await?;
+                .await
+                .map_err(unsent)?;
             let Some(location) = response
                 .status()
                 .is_redirection()
@@ -172,7 +173,7 @@ impl DavClient {
             if let Some((content_type, bytes)) = body {
                 request = request.header(reqwest::header::CONTENT_TYPE, content_type).body(bytes.to_vec());
             }
-            let mut response = request.send().await?;
+            let mut response = request.send().await.map_err(unsent)?;
             let status = response.status();
             if status.is_redirection()
                 && let Some(location) = response.headers().get(reqwest::header::LOCATION)
@@ -290,6 +291,22 @@ pub struct Service {
     /// PROPFIND asking for the principal and the home set.
     pub principal_body: &'static str,
     pub none_found: &'static str,
+    /// Like `none_found`, when an address couldn't be reached.
+    pub none_yet: &'static str,
+}
+
+/// A host that is there but offers no website; it counts as an answer when looking for a server.
+const REFUSED: &str = "The server refused the connection.";
+
+fn unsent(error: reqwest::Error) -> Error {
+    let mut source = std::error::Error::source(&error);
+    while let Some(cause) = source {
+        if cause.downcast_ref::<std::io::Error>().is_some_and(|io| io.kind() == std::io::ErrorKind::ConnectionRefused) {
+            return Error::connection(REFUSED);
+        }
+        source = cause.source();
+    }
+    error.into()
 }
 
 pub const CALDAV_SERVICE: Service = Service {
@@ -299,6 +316,7 @@ pub const CALDAV_SERVICE: Service = Service {
     home_set: "calendar-home-set",
     principal_body: PRINCIPAL_BODY,
     none_found: "No calendar server was found for this mailbox.",
+    none_yet: "No calendar server was found for this mailbox so far, but not every address could be reached.",
 };
 
 pub const CARDDAV_SERVICE: Service = Service {
@@ -309,6 +327,7 @@ pub const CARDDAV_SERVICE: Service = Service {
     principal_body: r#"<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"><d:prop><d:current-user-principal/><c:addressbook-home-set/></d:prop></d:propfind>"#,
     none_found: "No address book server was found for this mailbox.",
+    none_yet: "No address book server was found for this mailbox so far, but not every address could be reached.",
 };
 
 /// The calendar home set found at an address: directly, or through the current user's principal.
@@ -399,33 +418,43 @@ pub async fn discover_among(client: &DavClient, candidates: &[Url]) -> Result<Ur
 /// The home of `service` at the first of `candidates` that has one. The password only goes
 /// where [`DavClient::locate`] leads.
 pub async fn discover_among_for(client: &DavClient, candidates: &[Url], service: &Service) -> Result<Url> {
-    let mut last_error = None;
+    let (mut answered, mut unreached, mut refused_password) = (false, None, None);
+    let mut failed = |candidate: &Url, error: Error| {
+        tracing::debug!("Nothing at {candidate}: {error}");
+        match error.code {
+            // A wrong password is worth telling.
+            ErrorCode::AuthFailed => refused_password = Some(error),
+            ErrorCode::ConnectionFailed if error.message != REFUSED => {
+                unreached.get_or_insert(error);
+            }
+            _ => answered = true,
+        }
+    };
     for candidate in candidates {
-        let start = match client.locate(candidate).await {
-            Ok(Some(start)) => start,
-            Ok(None) => continue,
-            Err(error) => {
-                tracing::debug!("Nothing at {candidate}: {error}");
-                last_error.get_or_insert(error);
-                continue;
-            }
+        let found = match client.locate(candidate).await {
+            Ok(Some(start)) => home_at_for(client, &start, service).await,
+            Ok(None) => Ok(None),
+            Err(error) => Err(error),
         };
-        match home_at_for(client, &start, service).await {
+        match found {
             Ok(Some(home)) => return Ok(home),
-            Ok(None) => {}
-            Err(error) => {
-                tracing::debug!("Nothing at {candidate}: {error}");
-                // A wrong password is worth telling; a missing server isn't.
-                if error.code == crate::error::ErrorCode::AuthFailed || last_error.is_none() {
-                    last_error = Some(error);
-                }
-            }
+            Ok(None) => failed(candidate, Error::not_supported(service.none_found)),
+            Err(error) => failed(candidate, error),
         }
     }
-    match last_error {
-        Some(error) if error.code == crate::error::ErrorCode::AuthFailed => Err(error),
-        _ => Err(Error::not_supported(service.none_found)),
+    match (refused_password, unreached) {
+        (Some(error), _) => Err(error),
+        (None, None) => Err(Error::not_supported(service.none_found)),
+        // Offline, most likely: worth asking again right away.
+        (None, Some(error)) if !answered => Err(error),
+        (None, Some(_)) => Err(Error::not_supported(service.none_yet)),
     }
+}
+
+/// Whether a search that ended in `problem` got an answer everywhere, so it can be remembered for
+/// long. A server that is down for a moment must not keep the calendar away for weeks.
+pub fn none_everywhere(problem: &Error, service: &Service) -> bool {
+    problem.code == ErrorCode::NotSupported && problem.message != service.none_yet
 }
 
 // ----------------------------------------------------------------- calendars
@@ -652,14 +681,50 @@ pub async fn get_object_as(client: &DavClient, url: &Url, accept: &str) -> Resul
     check_as(response.status, client.what)?;
     let data = String::from_utf8(response.body)
         .map_err(|_| Error::invalid(format!("The {} sent something that isn't text.", client.what)))?;
-    Ok(DavObject { url: response.url, etag: response.etag, data })
+    let mut etag = response.etag.filter(|etag| is_strong(etag));
+    if etag.is_none() {
+        // Compressing proxies weaken or drop the header; the property still has the server's own.
+        etag = client
+            .multistatus("PROPFIND", &response.url, "0", ETAG_BODY)
+            .await
+            .ok()
+            .and_then(|(root, base)| {
+                let answers = responses(&root, &base);
+                let (_, props) = answers.first()?;
+                Some(prop(props, DAV, "getetag")?.trimmed_text().to_string())
+            })
+            .filter(|etag| is_strong(etag));
+    }
+    Ok(DavObject { url: response.url, etag, data })
 }
 
-/// Stores an object: new (`etag` None, fails if something is there) or replacing the version
-/// with that etag. Returns the new etag, if the server says.
-pub async fn put_object(client: &DavClient, url: &Url, data: &str, etag: Option<&str>) -> Result<Option<String>> {
-    put_object_as(client, url, data, "text/calendar; charset=utf-8", etag).await
+const ETAG_BODY: &str = r#"<?xml version="1.0" encoding="utf-8"?>
+<d:propfind xmlns:d="DAV:"><d:prop><d:getetag/></d:prop></d:propfind>"#;
+
+/// `If-Match` never matches a weak etag (RFC 9110, 13.1.1), so only strong ones are any use.
+fn is_strong(etag: &str) -> bool {
+    !etag.is_empty() && !etag.starts_with("W/")
 }
+
+fn if_match(etag: Option<&str>) -> Option<(&'static str, String)> {
+    etag.filter(|etag| is_strong(etag)).map(|etag| ("If-Match", etag.to_string()))
+}
+
+/// How an object is stored.
+#[derive(Debug, Clone, Copy)]
+pub enum Write<'a> {
+    /// Fails if something is there already.
+    New,
+    /// Replaces the version with this etag, or whatever is there if the server gave none.
+    Replace(Option<&'a str>),
+}
+
+/// Stores an object. Returns the new etag, if the server says.
+pub async fn put_object(client: &DavClient, url: &Url, data: &str, write: Write<'_>) -> Result<Option<String>> {
+    put_object_as(client, url, data, CALENDAR_TYPE, write).await
+}
+
+pub const CALENDAR_TYPE: &str = "text/calendar; charset=utf-8";
 
 /// Like [`put_object`], for an object of `content_type` (`text/vcard` for a contact).
 pub async fn put_object_as(
@@ -667,20 +732,52 @@ pub async fn put_object_as(
     url: &Url,
     data: &str,
     content_type: &str,
-    etag: Option<&str>,
+    write: Write<'_>,
 ) -> Result<Option<String>> {
-    let condition = match etag {
-        Some(etag) => ("If-Match", etag.to_string()),
-        None => ("If-None-Match", "*".to_string()),
+    let condition = match write {
+        Write::New => Some(("If-None-Match", "*".to_string())),
+        Write::Replace(etag) => if_match(etag),
     };
-    let response = client.send("PUT", url, &[condition], Some((content_type, data.as_bytes())), MAX_LISTING).await?;
+    let response =
+        client.send("PUT", url, condition.as_slice(), Some((content_type, data.as_bytes())), MAX_LISTING).await?;
     check_as(response.status, client.what)?;
     Ok(response.etag)
 }
 
+/// Moves an object into the collection `to`, with `data` as its new content. Never leaves it in
+/// both places: the server moves it in one step, or the copy goes again when the original stays.
+pub async fn move_object(
+    client: &DavClient,
+    from: &Url,
+    etag: Option<&str>,
+    to: &Url,
+    data: &str,
+    content_type: &str,
+) -> Result<()> {
+    let name = from.path_segments().and_then(|mut segments| segments.next_back()).unwrap_or_default();
+    let moved = to.join(name).map_err(|_| Error::internal("The new address couldn't be built."))?;
+    let mut headers = vec![("Destination", moved.to_string()), ("Overwrite", "F".to_string())];
+    headers.extend(if_match(etag));
+    let response = client.send("MOVE", from, &headers, None, MAX_LISTING).await?;
+    if response.status.is_success() {
+        return put_object_as(client, &moved, data, content_type, Write::Replace(None)).await.map(|_| ());
+    }
+    if matches!(response.status, StatusCode::UNAUTHORIZED | StatusCode::NOT_FOUND | StatusCode::PRECONDITION_FAILED) {
+        return check_as(response.status, client.what);
+    }
+    // Servers without MOVE for these objects: write it there, then take it away here.
+    put_object_as(client, &moved, data, content_type, Write::New).await?;
+    if let Err(problem) = delete(client, from, etag).await {
+        if let Err(error) = delete(client, &moved, None).await {
+            tracing::warn!("A copy stayed after a move that failed: {error}");
+        }
+        return Err(problem);
+    }
+    Ok(())
+}
+
 pub async fn delete(client: &DavClient, url: &Url, etag: Option<&str>) -> Result<()> {
-    let headers: Vec<(&str, String)> = etag.map(|etag| ("If-Match", etag.to_string())).into_iter().collect();
-    let response = client.send("DELETE", url, &headers, None, MAX_LISTING).await?;
+    let response = client.send("DELETE", url, if_match(etag).as_slice(), None, MAX_LISTING).await?;
     match response.status {
         StatusCode::NOT_FOUND | StatusCode::GONE => Ok(()),
         status => check_as(status, client.what),

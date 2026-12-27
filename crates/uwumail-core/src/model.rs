@@ -261,6 +261,10 @@ pub enum MailboxView {
     Group {
         group_id: String,
     },
+    /// The mail from and to a contact's addresses in every folder but trash and junk.
+    Contact {
+        addresses: Vec<String>,
+    },
 }
 
 /// A label as a filter: its keyword, on mail of the mailboxes whose label it is (labels live per
@@ -495,6 +499,9 @@ pub struct Message {
     /// icon stands for the sender. Only ever from the server's word, see [`crate::mime::ParsedMessage`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub system_notice: bool,
+    /// The body isn't on this device and couldn't be loaded just now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub body_missing: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -758,36 +765,6 @@ pub struct CalendarOccurrence {
     /// An event of a birthdays calendar: whose date it is, and how old or how many years.
     #[serde(default)]
     pub birthday: Option<crate::birthdays::OccurrenceBirthday>,
-    /// An event the server writes from a contact (`uwuPrm`); read-only, it opens the contact.
-    #[serde(default)]
-    pub prm: Option<OccurrencePrm>,
-}
-
-/// What a contact's event is for: an activity, a reminder or a stay-in-touch, and whose it is.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OccurrencePrm {
-    pub kind: String,
-    /// The app id of the first contact it names.
-    pub contact_id: Option<String>,
-}
-
-impl OccurrencePrm {
-    /// The server's `uwuPrm`, with the first contact as an app id.
-    pub fn from_jmap(value: Option<&serde_json::Value>, account_id: &str) -> Option<Self> {
-        let value = value?;
-        let kind = value.get("kind")?.as_str()?;
-        if !matches!(kind, "activity" | "reminder" | "stayInTouch") {
-            return None;
-        }
-        let contact_id = value
-            .get("contactIds")
-            .and_then(serde_json::Value::as_array)
-            .and_then(|ids| ids.first())
-            .and_then(serde_json::Value::as_str)
-            .map(|id| crate::contacts::app_id(account_id, id));
-        Some(Self { kind: kind.to_string(), contact_id })
-    }
 }
 
 /// Someone who takes part in an event, with their answer.
@@ -941,15 +918,6 @@ pub struct ContactsAccount {
     /// The sign-in doesn't cover contacts (yet): signing in again shows them.
     #[serde(default)]
     pub needs_sign_in: bool,
-    /// The server keeps notes, plans and relationships on contacts (`urn:uwumail:jmap:prm`).
-    #[serde(default)]
-    pub prm: bool,
-    /// Activities and reminders also become calendar events there.
-    #[serde(default)]
-    pub prm_calendars: bool,
-    /// …and channels, chats and suggestions (`urn:uwumail:jmap:prmchannels`), with the PRM switch.
-    #[serde(default)]
-    pub prm_channels: bool,
 }
 
 /// A blocked sender: on this device, or on the UwUMail server of one account.
@@ -1155,9 +1123,10 @@ pub enum EngineEvent {
     MailReceived { account_id: String, message_ids: Vec<String> },
     #[serde(rename = "account:status", rename_all = "camelCase")]
     AccountStatus { account_id: String, status: AccountStatus },
-    /// A queued message went out.
+    /// A queued message went out. Without `copy_stored`, Sent couldn't take its copy yet: that is
+    /// tried again, and the draft stays until it worked.
     #[serde(rename = "send:done", rename_all = "camelCase")]
-    SendDone { send_id: String, account_id: String },
+    SendDone { send_id: String, account_id: String, copy_stored: bool },
     /// A queued message couldn't be sent; it was kept as a draft where possible. `held` when it
     /// waits in the outbox instead (with the scheduled mail), because Drafts couldn't take it or
     /// it may have gone out already.
@@ -1200,28 +1169,12 @@ pub enum EngineEvent {
         #[serde(skip_serializing_if = "Vec::is_empty")]
         notices: Vec<crate::shipments::ShipmentNotice>,
     },
-    /// Receipts were found, changed or deleted on a UwUMail server (JMAP push), or changed here.
-    #[serde(rename = "receipts:changed")]
-    ReceiptsChanged {},
     /// Sources, collections or items of News changed on the server (JMAP push), or were changed
     /// here; `notices` are new items the server announced (`NewsNotification`), to notify.
     #[serde(rename = "news:changed")]
     NewsChanged {
         #[serde(skip_serializing_if = "Vec::is_empty")]
         notices: Vec<crate::jmap_news::NewsNotice>,
-    },
-    /// Notes, journal entries or tasks of Space changed on the server (JMAP push), or were changed
-    /// here; `reminders` are tasks whose reminder rang (`SpaceReminder`), `review` the evening
-    /// review that came (`SpaceReview`), `year_review` December's offer of a year review
-    /// (`SpaceYearReview`), to notify.
-    #[serde(rename = "space:changed", rename_all = "camelCase")]
-    SpaceChanged {
-        #[serde(skip_serializing_if = "Vec::is_empty")]
-        reminders: Vec<crate::jmap_space::SpaceReminder>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        review: Option<crate::jmap_space::SpaceReview>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        year_review: Option<crate::jmap_space::SpaceYearReview>,
     },
     /// A round of looking for mail of an account went through to the end (`Engine::refresh_all`).
     #[serde(rename = "sync:finished", rename_all = "camelCase")]
@@ -1252,9 +1205,7 @@ impl EngineEvent {
             Self::AssistChanged { .. } => "assist:changed",
             Self::ScheduledChanged {} => "scheduled:changed",
             Self::ShipmentsChanged { .. } => "shipments:changed",
-            Self::ReceiptsChanged {} => "receipts:changed",
             Self::NewsChanged { .. } => "news:changed",
-            Self::SpaceChanged { .. } => "space:changed",
             Self::SyncFinished { .. } => "sync:finished",
             Self::ApprovalsChanged { .. } => "approvals:changed",
         }

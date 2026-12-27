@@ -124,7 +124,8 @@ impl Inner {
         }
         let provider = provider_of(account)?;
         // The mail token's lock: both refresh with the same token, which Microsoft may replace.
-        let _refreshing = self.tokens.lock().await;
+        let refresh = self.account_lock(AccountWork::Token, &holder);
+        let _refreshing = refresh.lock().await;
         // Someone else may have refreshed while this waited.
         if let Some(token) = cached().await {
             return Ok(token);
@@ -441,16 +442,26 @@ impl Inner {
             }
         });
         let mut found = Vec::new();
+        let mut any = false;
+        let mut failed = None;
         for (entry, read) in futures::future::join_all(reads).await {
             match read {
-                Ok(occurrences) => found.extend(occurrences),
+                Ok(occurrences) => {
+                    any = true;
+                    found.extend(occurrences);
+                }
                 Err(error) if error.code == ErrorCode::SignInAgain => return Err(error),
                 Err(error) => {
-                    tracing::warn!("A calendar of {account_id} couldn't be read: {error} ({})", entry.info.name)
+                    tracing::warn!("A calendar of {account_id} couldn't be read: {error} ({})", entry.info.name);
+                    failed.get_or_insert(error);
                 }
             }
         }
-        Ok(found)
+        // None could be read: an error, not an empty calendar.
+        match failed {
+            Some(error) if !any => Err(error),
+            _ => Ok(found),
+        }
     }
 
     async fn graph_occurrences(
@@ -605,7 +616,10 @@ impl Inner {
                     )
                     .await?;
                 if let (Some(color), Some(id)) = (color, created.get("id").and_then(Value::as_str)) {
-                    self.google_calendar_color(&account, id, Some(color)).await?;
+                    // The calendar is there: a failure here would invite creating it twice.
+                    if let Err(error) = self.google_calendar_color(&account, id, Some(color)).await {
+                        tracing::warn!("A new calendar of {account_id} didn't get its color: {error}");
+                    }
                 }
                 created
             }
@@ -769,14 +783,20 @@ impl Inner {
                 let mut changed = current.event.clone();
                 jscal::apply_patch(&mut changed, &patch)?;
                 if moving {
-                    // Graph can't move events between calendars: a copy there, then away here.
-                    let new_path = format!("{base}/calendars/{}/events", segment(&target.remote));
-                    self.cloud_call(
-                        &account,
-                        &Call::new(Api::Graph, Method::POST, new_path).body(graph_cal::new_body(&changed)),
-                    )
-                    .await?;
-                    self.cloud_call(&account, &Call::new(Api::Graph, Method::DELETE, path)).await?;
+                    // Graph can't move events between calendars: a copy there, then away here. The
+                    // copy takes the whole event along, also what the app doesn't show.
+                    let whole = Call::get(Api::Graph, path.clone())
+                        .query("$select", graph_cal::MOVE_SELECT)
+                        .query("$expand", "exceptionOccurrences")
+                        .prefer("outlook.timezone=\"UTC\"");
+                    let raw = self.cloud_call(&account, &whole).await?;
+                    if let Some(problem) = graph_cal::cannot_move(&raw) {
+                        return Err(Error::not_supported(problem));
+                    }
+                    let body = graph_cal::move_body(&raw, &current, &changed, &patch);
+                    let events = format!("{base}/calendars/{}/events", segment(&target.remote));
+                    let copy = self.graph_copy_to(&account, &events, body).await?;
+                    self.graph_finish_move(&account, path, format!("{events}/{}", segment(&copy))).await?;
                 } else if !patch.is_empty() {
                     let body = graph_cal::patch_body(&current, &changed, &patch);
                     self.cloud_call(&account, &Call::new(Api::Graph, Method::PATCH, path).body(Value::Object(body)))
@@ -808,6 +828,34 @@ impl Inner {
             }
         }
         Ok(())
+    }
+
+    /// The first half of a move at Graph: the copy, whose id comes back.
+    async fn graph_copy_to(&self, account: &AccountRecord, collection: &str, body: Value) -> Result<String> {
+        let created = self.cloud_call(account, &Call::new(Api::Graph, Method::POST, collection).body(body)).await?;
+        created
+            .get("id")
+            .and_then(Value::as_str)
+            .map(String::from)
+            .ok_or_else(|| Error::internal("The moved entry didn't show up."))
+    }
+
+    /// The second half: takes the original away. When it stays, the copy goes again, so a failed
+    /// move leaves one entry and not two.
+    async fn graph_finish_move(&self, account: &AccountRecord, original: String, copy: String) -> Result<()> {
+        let delete = |path: String| Call::new(Api::Graph, Method::DELETE, path);
+        let Err(error) = self.cloud_call(account, &delete(original.clone())).await else { return Ok(()) };
+        // The answer may only have been lost on the way: the copy goes only when the original is still there.
+        match self.cloud_call(account, &Call::get(Api::Graph, original).query("$select", "id")).await {
+            Err(gone) if gone.code == ErrorCode::NotFound => Ok(()),
+            Err(_) => Err(error),
+            Ok(_) => {
+                if let Err(left) = self.cloud_call(account, &delete(copy)).await {
+                    tracing::warn!("The copy of a failed move couldn't be removed: {left}");
+                }
+                Err(error)
+            }
+        }
     }
 
     /// Deletes one occurrence (or a single event), or the whole series it belongs to.
@@ -886,9 +934,16 @@ impl Inner {
         Ok(entries)
     }
 
-    pub(super) async fn cloud_cards(&self, account_id: &str, source: &contacts::Source) -> Result<Vec<RemoteCard>> {
+    /// The account's cards, and whether every address book could be read.
+    pub(super) async fn cloud_cards(
+        &self,
+        account_id: &str,
+        source: &contacts::Source,
+    ) -> Result<(Vec<RemoteCard>, bool)> {
         let account = self.store.account(account_id)?;
         let mut found = Vec::new();
+        let mut any = false;
+        let mut failed = None;
         match source {
             contacts::Source::Graph { base } => {
                 for book in self.cloud_books(account_id, source).await? {
@@ -903,9 +958,11 @@ impl Inner {
                         Err(error) if error.code == ErrorCode::SignInAgain => return Err(error),
                         Err(error) => {
                             tracing::warn!("An address book of {account_id} couldn't be read: {error}");
+                            failed.get_or_insert(error);
                             continue;
                         }
                     };
+                    any = true;
                     found.extend(items.iter().filter_map(cloud_cards::graph_card).map(|(id, _, card)| RemoteCard {
                         remote: id,
                         book_remote: book.remote.clone(),
@@ -923,7 +980,10 @@ impl Inner {
                 }));
             }
         }
-        Ok(found)
+        match failed {
+            Some(error) if !any => Err(error),
+            failed => Ok((found, failed.is_none())),
+        }
     }
 
     /// One card as the provider has it now, with its etag (Google).
@@ -1013,6 +1073,7 @@ impl Inner {
     }
 
     /// Writes a changed card back; `target` moves it to another address book (Graph folders).
+    /// Returns the contact's id, a new one after a move.
     pub(super) async fn cloud_update_card(
         &self,
         account_id: &str,
@@ -1020,7 +1081,7 @@ impl Inner {
         remote: &str,
         patch: &Map<String, Value>,
         target: Option<&BookEntry>,
-    ) -> Result<()> {
+    ) -> Result<String> {
         let account = self.store.account(account_id)?;
         let (current, etag, raw) = self.cloud_card_raw(account_id, source, remote).await?;
         let mut card = Value::Object(current.card.clone());
@@ -1042,8 +1103,19 @@ impl Inner {
                             format!("{base}/contactFolders/{}/contacts", segment(&target.remote))
                         };
                         let copy = cloud_cards::graph_copy(&raw, &current.card, &card);
-                        self.cloud_call(&account, &Call::new(Api::Graph, Method::POST, folder).body(copy)).await?;
-                        self.cloud_call(&account, &Call::new(Api::Graph, Method::DELETE, path)).await?;
+                        let new = self.graph_copy_to(&account, &folder, copy).await?;
+                        let new_path = format!("{base}/contacts/{}", segment(&new));
+                        // The photo isn't part of the contact at Graph.
+                        if let Err(error) = self.copy_photo(account_id, source, remote, &new).await {
+                            if let Err(left) =
+                                self.cloud_call(&account, &Call::new(Api::Graph, Method::DELETE, new_path)).await
+                            {
+                                tracing::warn!("The copy of a failed move couldn't be removed: {left}");
+                            }
+                            return Err(error);
+                        }
+                        self.graph_finish_move(&account, path, new_path).await?;
+                        return Ok(new);
                     }
                     None => {
                         let changes = cloud_cards::graph_changes(&raw, &current.card, &card);
@@ -1057,7 +1129,7 @@ impl Inner {
             _ => {
                 let (mut body, fields) = cloud_cards::google_changes(&raw, &current.card, &card);
                 if fields.is_empty() {
-                    return Ok(());
+                    return Ok(remote.to_string());
                 }
                 body.insert("etag".into(), json!(etag.unwrap_or_default()));
                 let call = Call::new(Api::GooglePeople, Method::PATCH, format!("{}:updateContact", current.remote))
@@ -1067,7 +1139,7 @@ impl Inner {
                 self.cloud_call(&account, &call).await?;
             }
         }
-        Ok(())
+        Ok(remote.to_string())
     }
 
     pub(super) async fn cloud_delete_card(

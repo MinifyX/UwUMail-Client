@@ -21,6 +21,12 @@ pub(super) fn account_name(name: &str) -> Result<Option<String>> {
     Ok(Some(name).filter(|n| !n.is_empty()))
 }
 
+/// Whether a login is the one of this mailbox: its login name, its address, or an address of the login.
+fn same_login(login: &str, account: &AccountRecord, sends_as: &[String]) -> bool {
+    [login].into_iter().chain(sends_as.iter().map(String::as_str)).any(|name| name.eq_ignore_ascii_case(&account.email))
+        || login.eq_ignore_ascii_case(&account.username)
+}
+
 impl Engine {
     /// Renames a mailbox; an empty name calls it by its address again.
     pub fn rename_account(&self, account_id: &str, name: &str) -> Result<()> {
@@ -109,9 +115,29 @@ impl Engine {
             .ok_or_else(|| Error::not_supported("This mailbox isn't on a UwUMail server."))?;
         let made = self.uwumail_app_password(&url, &account.email, name).await?;
         let username = made.username.trim().to_string();
+        let connect = || JmapClient::connect(&self.inner.http, &url, &username, &made.password);
+        let mut client = None;
+        // The browser may be signed in as somebody else: their password would fill this mailbox with
+        // their mail. Another login name is fine when it sends as this address.
+        if !same_login(&username, &account, &[]) {
+            let other = connect().await?;
+            let sends_as: Vec<String> =
+                jmap_sync::identities(&other).await?.into_iter().map(|(_, email, _)| email).collect();
+            if !same_login(&username, &account, &sends_as) {
+                return Err(Error::auth(format!(
+                    "That was the sign-in of {username}. Please sign in as {}. \
+                     The new app password \"{}\" of {username} isn't used and can be deleted.",
+                    account.email, made.name
+                )));
+            }
+            client = Some(other);
+        }
         // Only a password that works replaces the old one.
         let client = if account.protocol == Protocol::Jmap {
-            Some(JmapClient::connect(&self.inner.http, &url, &username, &made.password).await?)
+            Some(match client {
+                Some(client) => client,
+                None => connect().await?,
+            })
         } else {
             let mut session =
                 imap::login(&account.imap, Login::Password { username: &username, password: &made.password }).await?;
@@ -119,15 +145,7 @@ impl Engine {
             None
         };
         self.stop_push_briefly(account_id).await;
-        let runtime = self.inner.accounts.lock().unwrap().remove(account_id);
-        if let Some(runtime) = runtime {
-            if let Some(task) = runtime.task {
-                task.abort();
-            }
-            if let Some(mut session) = runtime.commands.lock().await.take() {
-                let _ = session.logout().await;
-            }
-        }
+        self.stop_account(account_id).await;
         self.inner.secrets.set(account_id, &Secret::Password { password: made.password })?;
         if username != account.username {
             self.inner.store.set_account_username(account_id, &username)?;
@@ -167,6 +185,28 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_app_password_of_somebody_else_is_noticed() {
+        let account = AccountRecord {
+            id: "a".into(),
+            name: "Mina".into(),
+            email: "mina@example.com".into(),
+            display_name: "Mina".into(),
+            color: AccountColor::Violet,
+            auth: AuthKind::Password,
+            username: "mina.login".into(),
+            imap: ServerSettings { host: "mail.example.com".into(), port: 993, security: Security::Tls },
+            smtp: ServerSettings { host: "mail.example.com".into(), port: 465, security: Security::Tls },
+            protocol: Protocol::Jmap,
+            jmap_url: None,
+        };
+        assert!(same_login("Mina.Login", &account, &[]));
+        assert!(same_login("mina@example.com", &account, &[]));
+        // Renamed at the server: the new login still sends as the address.
+        assert!(same_login("mina2@example.com", &account, &["Mina@example.com".into()]));
+        assert!(!same_login("otto@example.com", &account, &["otto@example.com".into()]));
+    }
 
     #[test]
     fn mailbox_names_are_trimmed_and_bounded() {

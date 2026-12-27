@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Message } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
-import { inTrash, useAccounts, useFolders, useMessageActions, useThread } from "@/lib/queries";
+import { closeThread, inTrash, useAccounts, useFolders, useMessageActions, useThread } from "@/lib/queries";
 import { isReadOnly } from "@/state/sharedMailboxes";
 import { useUi } from "@/state/ui";
 import { ThreadAssistButton, ThreadSummary } from "../assist/ReaderAssist";
@@ -61,7 +61,9 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
   useEffect(() => {
     if (!messages) return;
     // A read-only shared mailbox keeps its own read state.
-    const unseen = messages.filter((m) => !m.flags.seen && !isReadOnly(accounts, m.accountId)).map((m) => m.id);
+    const unseen = messages
+      .filter((m) => !m.flags.seen && !m.bodyMissing && !isReadOnly(accounts, m.accountId))
+      .map((m) => m.id);
     if (unseen.length > 0) void actions.setFlags(unseen, { seen: true });
     // Only when a different thread finished loading, not on every refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -162,39 +164,39 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
             <IconButton
               icon={ICONS.archive}
               label={t("reader.archive")}
-              onClick={() => void actions.archive(ids).then(() => selectThread(null))}
+              onClick={() => void actions.archive(ids).then((ok) => ok && closeThread(threadId))}
             />
             <IconButton
               icon={ICONS.delete}
               label={trashed ? t("reader.deleteForever") : t("reader.trash")}
               onClick={() =>
-                void actions.trash(all, { threadIds: [threadId] }).then((gone) => gone && selectThread(null))
+                void actions.trash(all, { threadIds: [threadId] }).then((gone) => gone && closeThread(threadId))
               }
             />
             <IconButton
               icon={ICONS.move}
               label={t("reader.move")}
-              onClick={() => requestMove(all, () => selectThread(null))}
+              onClick={() => requestMove(all, () => closeThread(threadId))}
             />
             <IconButton
               icon={ICONS.reminder}
               label={t("snooze.action")}
               className="@max-3xl:hidden"
-              onClick={() => requestSnooze(all, () => selectThread(null))}
+              onClick={() => requestSnooze(all, () => closeThread(threadId))}
             />
             {snoozed && (
               <IconButton
                 icon={ICONS.inbox}
                 label={t("snooze.unsnooze")}
                 className="@max-3xl:hidden"
-                onClick={() => void unsnooze(all, [data.thread.id]).then(() => selectThread(null))}
+                onClick={() => void unsnooze(all, [data.thread.id]).then((ok) => ok && closeThread(threadId))}
               />
             )}
             <IconButton
               icon={inJunk ? ICONS.notSpam : ICONS.spam}
               label={inJunk ? t("reader.notSpam") : t("reader.spam")}
               className="@max-3xl:hidden"
-              onClick={() => void actions.spam(ids, !inJunk).then(() => selectThread(null))}
+              onClick={() => void actions.spam(ids, !inJunk).then((ok) => ok && closeThread(threadId))}
             />
             <IconButton
               icon={ICONS.favorite}
@@ -206,7 +208,9 @@ export function ThreadReader({ variant, className }: ThreadReaderProps) {
               icon={ICONS.unread}
               label={t("reader.markUnread")}
               className="@max-3xl:hidden"
-              onClick={() => void actions.setFlags([latest.id], { seen: false }).then(() => selectThread(null))}
+              onClick={() =>
+                void actions.setFlags([latest.id], { seen: false }).then((ok) => ok && closeThread(threadId))
+              }
             />
           </>
         )}

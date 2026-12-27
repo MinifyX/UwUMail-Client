@@ -23,7 +23,7 @@ import { useSettings } from "@/state/settings";
 import { useToasts } from "@/state/toasts";
 import { ComposeAssistPanel, type ComposeAssistContext, type ComposeAssistStart } from "./ComposeAssist";
 import { MessageLabels } from "./LabelChips";
-import { LABEL_DEFAULTS } from "./labels";
+import { LABEL_DEFAULTS } from "@/test/labels";
 import { useAssistReader } from "./readerState";
 import { AssistForAccount, AssistScopeProvider } from "./useAssist";
 import { LabelSettings } from "./settings/LabelSettings";

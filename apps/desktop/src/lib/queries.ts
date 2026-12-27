@@ -46,10 +46,6 @@ export const queryKeys = {
   addressBooks: ["addressBooks"] as const,
   contacts: ["contacts"] as const,
   contactsAccounts: ["contactsAccounts"] as const,
-  // Under `contacts`, so a change of the contacts reloads them too.
-  contactEntries: ["contacts", "entries"] as const,
-  contactMails: ["contacts", "mails"] as const,
-  prmSettings: ["prmSettings"] as const,
   /** The AI assistant: where its settings live, and per scope (a UwUMail account or "device"). */
   assistScopes: ["assistScopes"] as const,
   assistFeatures: ["assistFeatures"] as const,
@@ -69,15 +65,9 @@ export const queryKeys = {
   shipments: ["shipments"] as const,
   /** Everything News; sources, collections, items and lists below it. */
   news: ["news"] as const,
-  /** Everything Space: the mailboxes, notes, journal and tasks below it. */
-  space: ["space"] as const,
   hiddenShipments: ["shipments", "hidden"] as const,
   /** Per mailbox whether it has parcels; under "shipments", so a change of those refreshes it too. */
   shipmentAccounts: ["shipments", "accounts"] as const,
-  /** Mailboxes with receipts; under "shipments", as they come and go with the parcel switch. */
-  receiptAccounts: ["shipments", "receiptAccounts"] as const,
-  /** Every receipt list and the card above a mail, so one invalidation reloads them all. */
-  receipts: ["receipts"] as const,
   /** Per mailbox whether its DMARC/TLS reports go to the report overview. */
   reportAccounts: ["reports", "accounts"] as const,
   /** The sender groups with their unread counts. */
@@ -88,10 +78,10 @@ export const queryKeys = {
   /** Per mailbox what its UwUMail server says about tracking pixels. */
   trackerPolicy: (accountId: string) => ["trackerPolicy", accountId] as const,
   profilePicture: (accountId: string) => ["profilePicture", accountId] as const,
-  /** The mailbox's link with UwUDocs. */
+  /** The mailbox's link with its document service. */
   uwudocs: (accountId: string) => ["uwudocs", accountId] as const,
-  /** The documents of every mailbox linked with UwUDocs, and what each filed there. */
-  uwudocsLibraries: ["uwudocsLibraries"] as const,
+  /** What of a mail is filed there already. */
+  uwudocsFiled: (messageId: string) => ["uwudocsFiled", messageId] as const,
   /** The people of a mailbox's server, to share calendars with. */
   calendarPeople: (accountId: string) => ["calendarPeople", accountId] as const,
   /** The photo Microsoft or Google keep for a contact. */
@@ -108,17 +98,15 @@ export const queryKeys = {
 
 /** What a mailbox back online asks again: lists asked while it was away came back without it. */
 const ASKED_WITHOUT_IT = [
-  ["spaceAccounts"],
-  queryKeys.shipments, // with the parcel and receipt mailboxes
-  queryKeys.receipts,
+  queryKeys.shipments,
   queryKeys.contacts,
   queryKeys.addressBooks,
   ["contactsAvailable"],
   ["calendarsAvailable"],
 ];
 
-/** Key roots of the lists a phone reloads (when stale) on coming back: the ones above, the space too. */
-const RELOADED_ON_RETURN = new Set(["spaceAccounts", "space", "shipments", "receipts", "contacts", "addressBooks"]);
+/** Key roots of the lists a phone reloads (when stale) on coming back: the ones above. */
+const RELOADED_ON_RETURN = new Set(["shipments", "contacts", "addressBooks"]);
 export const reloadOnReturn = (query: Query) => RELOADED_ON_RETURN.has(String(query.queryKey[0]));
 
 const down = (status: AccountStatus | undefined) => status?.state === "offline" || status?.state === "error";
@@ -463,6 +451,38 @@ export function leaveThread(threadId: string) {
   if (useUi.getState().selectedThreadId === threadId) ui.selectThread(null);
 }
 
+/** Closes a conversation that went away, unless another one was opened meanwhile. */
+export function closeThread(threadId: string | null) {
+  const ui = useUi.getState();
+  if (threadId !== null && ui.selectedThreadId === threadId) ui.selectThread(null);
+}
+
+/** Every message of these conversations, as the list shows them. */
+export async function messagesOfThreads(client: QueryClient, threadIds: string[]): Promise<Message[]> {
+  const { conversations } = useSettings.getState();
+  const details = await Promise.all(
+    threadIds.map((id) =>
+      client.fetchQuery({
+        queryKey: [...queryKeys.thread, id, conversations],
+        queryFn: () => backend().getThread(id, conversations),
+        staleTime: 30_000,
+      }),
+    ),
+  );
+  return details.flatMap((detail) => detail.messages);
+}
+
+/** Acts on messages that still have to load; when they don't, it says so and the lists load again. */
+export async function withMail<T>(client: QueryClient, messages: Promise<Message[]>, act: (messages: Message[]) => T) {
+  try {
+    return await act(await messages);
+  } catch (error) {
+    toast(error instanceof Error ? error.message : String(error), "error");
+    void invalidateMail(client); // brings back a row hidden for nothing
+    return false;
+  }
+}
+
 /** Whether trashing from the list on screen may mean deleting for good, which asks first: in the trash, or in a search. */
 function listMayDeleteForever(client: QueryClient) {
   const { view, search } = useUi.getState();
@@ -539,18 +559,18 @@ export async function trashMail(
   return true;
 }
 
-/** Actions on messages with cache invalidation and friendly feedback. */
-export function useMessageActions() {
-  const { t } = useT();
-  const client = useQueryClient();
+/** Actions on messages with cache invalidation and friendly feedback. Each resolves whether it worked. */
+export function messageActions(client: QueryClient) {
   const invalidate = () => invalidateMail(client);
 
   const run = async (action: () => Promise<void>, success?: string) => {
     try {
       await action();
       if (success) toast(success, "success");
+      return true;
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), "error");
+      return false;
     } finally {
       await invalidate();
     }
@@ -571,9 +591,11 @@ export function useMessageActions() {
     try {
       announceMove(await move(), success, invalidate, restore);
       if (cameo) playNyu(cameo);
+      return true;
     } catch (error) {
       restore?.();
       toast(error instanceof Error ? error.message : String(error), "error");
+      return false;
     } finally {
       await invalidate();
     }
@@ -584,7 +606,8 @@ export function useMessageActions() {
       applyFlags(client, ids, change);
       return run(() => backend().setFlags(ids, change));
     },
-    archive: (ids: string[]) => moveWithUndo(ids, () => backend().archive(ids), t("toast.archived"), "archived"),
+    archive: (ids: string[]) =>
+      moveWithUndo(ids, () => backend().archive(ids), translate("toast.archived"), "archived"),
     /** Into the trash, or out of it for good after asking; see `trashMail`. */
     trash: (messages: Message[] | Promise<Message[]>, options?: Parameters<typeof trashMail>[2]) =>
       trashMail(client, messages, options),
@@ -597,37 +620,29 @@ export function useMessageActions() {
       moveWithUndo(
         ids,
         () => backend().moveMessages(ids, folder.id),
-        t("toast.movedCount", { count: options.count ?? ids.length, folder: folder.name }),
+        translate("toast.movedCount", { count: options.count ?? ids.length, folder: folder.name }),
         undefined,
         options.restore,
       ),
     spam: (ids: string[], spam: boolean) =>
-      moveWithUndo(ids, () => backend().markSpam(ids, spam), t(spam ? "toast.markedSpam" : "toast.markedNotSpam")),
+      moveWithUndo(
+        ids,
+        () => backend().markSpam(ids, spam),
+        translate(spam ? "toast.markedSpam" : "toast.markedNotSpam"),
+      ),
     refresh: () => run(() => backend().syncNow()),
   };
 }
+
+export const useMessageActions = () => messageActions(useQueryClient());
 
 /** Actions on a whole thread straight from the list, without opening it first. */
 export function useThreadActions() {
   const client = useQueryClient();
   const actions = useMessageActions();
 
-  const messagesOf = async (thread: ThreadSummary) => {
-    const { conversations } = useSettings.getState();
-    const detail = await client.fetchQuery({
-      queryKey: [...queryKeys.thread, thread.id, conversations],
-      queryFn: () => backend().getThread(thread.id, conversations),
-    });
-    return detail.messages;
-  };
-  const withMessages = async (thread: ThreadSummary, act: (messages: Message[]) => Promise<unknown>) => {
-    try {
-      await act(await messagesOf(thread));
-    } catch (error) {
-      toast(error instanceof Error ? error.message : String(error), "error");
-      void invalidateMail(client); // brings back a row hidden for nothing
-    }
-  };
+  const withMessages = (thread: ThreadSummary, act: (messages: Message[]) => Promise<unknown>) =>
+    withMail(client, messagesOfThreads(client, [thread.id]), act);
   const ids = (messages: Message[]) => messages.map((message) => message.id);
 
   return {
@@ -647,12 +662,15 @@ export function useThreadActions() {
       });
     },
     trash: (thread: ThreadSummary) =>
-      actions.trash(messagesOf(thread), { leave: () => leaveThread(thread.id), threadIds: [thread.id] }),
+      actions.trash(messagesOfThreads(client, [thread.id]), {
+        leave: () => leaveThread(thread.id),
+        threadIds: [thread.id],
+      }),
     toggleRead: (thread: ThreadSummary) =>
       withMessages(thread, (messages) => {
         if (thread.unreadCount > 0) return actions.setFlags(ids(messages), { seen: true });
         // An open thread would mark itself as read again right away.
-        if (useUi.getState().selectedThreadId === thread.id) useUi.getState().selectThread(null);
+        closeThread(thread.id);
         return actions.setFlags(ids(messages.slice(-1)), { seen: false });
       }),
     toggleFlag: (thread: ThreadSummary) =>
@@ -670,7 +688,11 @@ export function useUpdateSettings() {
   const updateChecks = useSettings((s) => s.updateChecks);
 
   useEffect(() => {
-    void backend().setUpdateChannel(updateChannel);
+    // Read again after every switch: a waiting beta is dropped when changing to Stable.
+    void backend()
+      .setUpdateChannel(updateChannel)
+      .then(() => backend().updateStatus())
+      .then(useUpdates.getState().setReady);
   }, [updateChannel]);
 
   useEffect(() => {
@@ -734,11 +756,6 @@ export function useBackendEvents() {
         approvalHidden: t("approvals.notification.hidden"),
         approvalLook: t("approvals.notification.look"),
         approvalReject: t("approvals.notification.reject"),
-        reminderTitle: t("space.reminder.title"),
-        reviewTitle: t("space.review.title"),
-        reviewBody: t("space.review.notification", { done: "{done}", left: "{left}" }),
-        yearReviewTitle: t("space.yearReview.offer"),
-        yearReviewBody: t("space.yearReview.notification", { year: "{year}" }),
       })
       .catch(() => {});
   }, [notifyShowContent, t, mutedKey, quietHours, codeOnLockScreen, notifyShipments, notifyNews]);
@@ -761,12 +778,6 @@ export function useBackendEvents() {
       }),
     [client],
   );
-
-  useEffect(() => {
-    void backend()
-      .updateStatus()
-      .then((update) => update && useUpdates.getState().setReady(update));
-  }, []);
 
   useEffect(() => {
     // A mailto: link opened UwUMail, now or while it was already running.
@@ -795,7 +806,8 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.senderGroups });
           break;
         case "send:done":
-          toast(t("toast.sent"), "success", "sent");
+          if (event.copyStored === false) toast(t("toast.sentWithoutCopy"), "info");
+          else toast(t("toast.sent"), "success", "sent");
           void client.invalidateQueries({ queryKey: queryKeys.threads });
           break;
         case "send:failed":
@@ -820,8 +832,7 @@ export function useBackendEvents() {
           break;
         case "accounts:changed":
           void client.invalidateQueries({ queryKey: queryKeys.accounts });
-          // Space and the spam filter come and go with the mailboxes.
-          void client.invalidateQueries({ queryKey: ["spaceAccounts"] });
+          // The spam filter comes and goes with the mailboxes.
           void client.invalidateQueries({ queryKey: ["spam", "accounts"] });
           void client.invalidateQueries({ queryKey: queryKeys.folders });
           void client.invalidateQueries({ queryKey: queryKeys.identities });
@@ -829,7 +840,6 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: ["trackerPolicy"] });
           void client.invalidateQueries({ queryKey: queryKeys.verificationCodes });
           void client.invalidateQueries({ queryKey: queryKeys.shipmentAccounts });
-          void client.invalidateQueries({ queryKey: queryKeys.receiptAccounts });
           void client.invalidateQueries({ queryKey: [...queryKeys.news, "accounts"] });
           void client.invalidateQueries({ queryKey: ["reports"] });
           void client.invalidateQueries({ queryKey: queryKeys.mcpApprovals });
@@ -855,17 +865,6 @@ export function useBackendEvents() {
           break;
         case "shipments:changed":
           void client.invalidateQueries({ queryKey: queryKeys.shipments });
-          break;
-        case "receipts:changed":
-          void client.invalidateQueries({ queryKey: queryKeys.receipts });
-          // The parcels list their receipts in short.
-          void client.invalidateQueries({ queryKey: queryKeys.shipments });
-          break;
-        case "space:changed":
-          void client.invalidateQueries({ queryKey: queryKeys.space });
-          break;
-        case "space:capture":
-          useUi.getState().setCaptureOpen(true);
           break;
         case "news:changed":
           // Not the pictures: they never change under their address.

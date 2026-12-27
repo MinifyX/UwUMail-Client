@@ -18,7 +18,7 @@ import {
   toSpamCheck,
 } from "./assistConvert";
 import { engineError } from "./tauri";
-import { LABEL_DEFAULTS } from "@/features/assist/labels";
+import { LABEL_DEFAULTS } from "@/test/labels";
 
 describe("the assistant's answers from the engine", () => {
   it("reads the scopes, a server's and this device's", () => {

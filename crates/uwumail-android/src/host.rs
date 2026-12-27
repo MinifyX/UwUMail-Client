@@ -6,7 +6,7 @@
 //! borrows it while it's open.
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -14,8 +14,8 @@ use serde_json::json;
 use tokio::sync::broadcast::error::RecvError;
 use uwumail_core::jmap_push::Endpoint;
 use uwumail_core::model::{EngineEvent, FlagChange, Message};
-use uwumail_core::notify;
 use uwumail_core::{Engine, EngineOptions, Error, Result};
+use uwumail_core::{notify, notify_prefs};
 
 use crate::{bridge, launch, secrets::KeystoreSecrets};
 
@@ -36,19 +36,6 @@ const OAUTH_REDIRECT: &str = uwumail_core::oauth::APP_LINK;
 static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 static ENGINE: OnceLock<Engine> = OnceLock::new();
 static CACHE_DIR: OnceLock<PathBuf> = OnceLock::new();
-/// The notification settings of the window, for the texts of sign-in code notifications. Until
-/// a window passed them (process started by push), the defaults apply: English texts and no
-/// code on the lock screen.
-static NOTIFY_PREFS: Mutex<Option<notify::NotifyPrefs>> = Mutex::new(None);
-
-/// Keeps the window's notification settings for mail that comes while no window is open.
-pub fn set_notify_prefs(prefs: notify::NotifyPrefs) {
-    *NOTIFY_PREFS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(prefs);
-}
-
-fn notify_prefs() -> notify::NotifyPrefs {
-    NOTIFY_PREFS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone().unwrap_or_default()
-}
 
 /// The Tokio runtime shared with Tauri (see `tauri::async_runtime::set`).
 pub fn runtime() -> &'static tokio::runtime::Runtime {
@@ -105,6 +92,8 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
             tracing::warn!("{error}");
         }
     });
+    // Before the first mail can come: a process started by push has no window to ask.
+    notify_prefs::init(&data_dir);
     let _entered = runtime().enter();
     let engine = Engine::new(EngineOptions {
         data_dir,
@@ -133,7 +122,7 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
                 }
                 // Parcel news from the server or found in new mail; Kotlin shows it unless UwUMail is on screen.
                 Ok(EngineEvent::ShipmentsChanged { notices }) => {
-                    let prefs = notify_prefs();
+                    let prefs = notify_prefs::get();
                     for notice in &notices {
                         let Some((title, body)) = notify::shipment_notification(&prefs, notice) else { continue };
                         let args = json!({
@@ -151,7 +140,7 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
                 // New news items: Kotlin shows them unless UwUMail is on screen; a tap opens the
                 // one item, or the list of its source or collection.
                 Ok(EngineEvent::NewsChanged { notices }) => {
-                    let prefs = notify_prefs();
+                    let prefs = notify_prefs::get();
                     for notice in &notices {
                         let Some((title, body)) = notify::news_notification(&prefs, notice) else { continue };
                         let action = notice.action();
@@ -161,6 +150,7 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
                             "sourceId": notice.source_id,
                             "collectionId": notice.collection_id,
                             "title": title,
+                            "hidden": prefs.news_count.replace("{n}", &notice.count.to_string()),
                             "body": body,
                         });
                         if let Err(error) = bridge::call("notifyNews", &args) {
@@ -168,45 +158,10 @@ pub(crate) fn start_engine(data_dir: PathBuf, cache_dir: PathBuf) -> Result<()> 
                         }
                     }
                 }
-                // A Space task's reminder: Kotlin shows it unless UwUMail is on screen (where the
-                // page shows it); a tap opens the task.
-                Ok(EngineEvent::SpaceChanged { reminders, review, year_review }) => {
-                    let prefs = notify_prefs();
-                    for reminder in &reminders {
-                        let (title, body) = notify::reminder_notification(&prefs, reminder);
-                        let args = json!({
-                            "accountId": reminder.account_id,
-                            "taskId": reminder.task_id,
-                            "title": title,
-                            "body": body,
-                        });
-                        if let Err(error) = bridge::call("notifySpaceReminder", &args) {
-                            tracing::warn!("Couldn't show the reminder: {error}");
-                        }
-                    }
-                    // The evening review, on the reminders' channel; a tap opens it (no `taskId`).
-                    if let Some(review) = &review
-                        && let Some((title, body)) = notify::review_notification(&prefs, review)
-                    {
-                        let args = json!({ "accountId": review.account_id, "title": title, "body": body });
-                        if let Err(error) = bridge::call("notifySpaceReminder", &args) {
-                            tracing::warn!("Couldn't show the evening review: {error}");
-                        }
-                    }
-                    // December's year review offer, the same way; a tap opens it with the year chosen.
-                    if let Some(review) = &year_review
-                        && let Some((title, body)) = notify::year_review_notification(&prefs, review)
-                    {
-                        let args = json!({ "accountId": review.account_id, "year": review.year, "title": title, "body": body });
-                        if let Err(error) = bridge::call("notifySpaceReminder", &args) {
-                            tracing::warn!("Couldn't show the year review offer: {error}");
-                        }
-                    }
-                }
                 // An AI assistant waits for a yes: Kotlin shows it with "Look" and "Reject" unless
                 // UwUMail is on screen (where the banner shows it).
                 Ok(EngineEvent::ApprovalsChanged { notices, .. }) => {
-                    let prefs = notify_prefs();
+                    let prefs = notify_prefs::get();
                     for notice in &notices {
                         let Some((title, body)) = notify::approval_notification(&prefs, notice) else { continue };
                         let args = json!({
@@ -278,7 +233,7 @@ fn notify(engine: &Engine, account_id: &str, message_ids: &[String]) -> Result<(
         return Ok(());
     }
     let account = engine.list_accounts()?.into_iter().find(|account| account.id == account_id);
-    let prefs = notify_prefs();
+    let prefs = notify_prefs::get();
     let notified: Vec<NotifiedMessage> = messages
         .iter()
         .map(|message| NotifiedMessage {

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { nativeMobile } from "@/backend/mobile";
 import type { Message, NewsItem } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
+import { LoadFailed } from "@/components/ui/LoadFailed";
 import { useT } from "@/i18n";
 import { formatFullDate } from "@/lib/format";
 import { openExternal } from "@/lib/platform";
@@ -165,11 +166,15 @@ function ItemBody({ accountId, item, html, from }: { accountId: string; item: Ne
 /** A newsletter is its mail: shown as the mail reader shows it, once it is synced here. */
 function Newsletter({ accountId, emailId }: { accountId: string; emailId: string }) {
   const { t } = useT();
-  const { data: target, isPending } = useNewsEmail(accountId, emailId);
-  const { data: thread } = useThread(target?.threadId ?? null);
+  const email = useNewsEmail(accountId, emailId);
+  const target = email.data;
+  const mail = useThread(target?.threadId ?? null);
+  const thread = mail.data;
   const { data: accounts = [] } = useAccounts();
   const message = thread?.messages.find((m) => m.id === target?.messageId) ?? thread?.messages.at(-1);
-  if (isPending || (target && !thread)) return <Spinner />;
+  const failed = email.isLoadingError ? email : mail.isLoadingError ? mail : null;
+  if (failed) return <LoadFailed message={t("reader.error.title")} onRetry={() => void failed.refetch()} />;
+  if (email.isPending || (target && !thread)) return <Spinner />;
   if (!message) return <p className="text-[15px] text-muted">{t("news.newsletterMissing")}</p>;
   // `detail` gives it the reader's one "…" (print, save, block, KI …); MessageView brings its assistant.
   return <MessageView message={message} accounts={accounts} collapsed={false} onExpand={() => {}} detail={thread} />;

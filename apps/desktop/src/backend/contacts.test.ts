@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ContactInput } from "./types";
+import type { ContactInput, ContactProfile } from "./types";
 import { cardFromInput, patchFromInput, toContactRecord, type JmapCard } from "./contacts";
-import { ENTRY_KINDS, entryCreate, entryPatch, toContactEntry } from "./prm";
-import type { ContactEntry, ContactEntryInput, ContactProfile } from "./types";
 
 const card = (patch: Partial<JmapCard> = {}): JmapCard => ({
   id: "k1",
@@ -358,15 +356,9 @@ describe("contact photos", () => {
   });
 });
 
-describe("PRM", () => {
-  const prmCard = (patch: Partial<JmapCard> = {}) =>
+describe("profile", () => {
+  const profileCard = (patch: Partial<JmapCard> = {}) =>
     card({
-      uwuFavorite: true,
-      uwuArchived: true,
-      uwuTags: ["Family", 7, "Running"],
-      uwuStayInTouchDays: 14,
-      uwuLastContact: { date: "2026-11-01", source: "mail" },
-      uwuStayInTouchDue: "2026-11-15",
       nicknames: { n1: { name: "Min" } },
       speakToAs: { pronouns: { p1: { pronouns: "she/her" } } },
       onlineServices: { s1: { service: "Mastodon", user: "@mina", uri: "https://social.example/@mina" } },
@@ -375,8 +367,8 @@ describe("PRM", () => {
       ...patch,
     });
 
-  it("maps the uwu* properties to profile and prm", () => {
-    const record = toContactRecord(prmCard(), "a");
+  it("maps the profile", () => {
+    const record = toContactRecord(profileCard(), "a");
     expect(record.profile).toEqual({
       nicknames: ["Min"],
       pronouns: "she/her",
@@ -384,47 +376,23 @@ describe("PRM", () => {
       websites: ["https://mina.example"],
       department: "Design",
     });
-    expect(record.prm).toMatchObject({
-      favorite: true,
-      archived: true,
-      tags: ["Family", "Running"],
-      stayInTouchDays: 14,
-      lastContact: { date: "2026-11-01", source: "mail" },
-      stayInTouchDue: "2026-11-15",
-    });
-  });
-
-  it("has no prm without uwuFavorite, and drops an unknown last-contact source", () => {
-    const plain = toContactRecord(card({ uwuTags: ["x"] }), "a");
-    expect(plain.prm).toBeUndefined();
-    expect(plain.profile).toBeUndefined();
-    const odd = toContactRecord(prmCard({ uwuLastContact: { date: "2026-11-01", source: "sms" } }), "a");
-    expect(odd.prm?.lastContact).toBeNull();
   });
 
   const profile = (patch: Partial<ContactProfile> = {}): ContactProfile => ({
-    ...(toContactRecord(prmCard(), "a").profile as ContactProfile),
+    ...(toContactRecord(profileCard(), "a").profile as ContactProfile),
     ...patch,
   });
 
-  it("sends no patch when profile and prm are unchanged", () => {
-    const clean = prmCard({ uwuTags: ["Family", "Running"] });
+  it("sends no patch when the profile is unchanged", () => {
+    const clean = profileCard();
     const record = toContactRecord(clean, "a");
-    const same = input({ profile: record.profile, prm: { tags: ["Family", "Running"], howMet: null, food: null } });
+    const same = input({ profile: record.profile });
     expect(patchFromInput(clean, same)).toEqual({});
-  });
-
-  it("patches only the changed private fields, with cleaned tags", () => {
-    const patch = patchFromInput(
-      prmCard(),
-      input({ prm: { tags: [" Family ", "Family", "", "Work"], howMet: null, food: " no nuts " } }),
-    );
-    expect(patch).toEqual({ uwuTags: ["Family", "Work"], uwuFood: "no nuts" });
   });
 
   it("patches the changed profile fields only", () => {
     const patch = patchFromInput(
-      prmCard(),
+      profileCard(),
       input({ profile: profile({ nicknames: ["Min", "M"], pronouns: null, department: "Studio" }) }),
     );
     expect(patch).toEqual({
@@ -434,7 +402,7 @@ describe("PRM", () => {
     });
   });
 
-  it("creates a card with profile and prm", () => {
+  it("creates a card with a profile", () => {
     const created = cardFromInput(
       input({
         profile: profile({
@@ -443,78 +411,13 @@ describe("PRM", () => {
           socialProfiles: [],
           websites: ["https://mina.example"],
         }),
-        prm: { tags: ["Family"], howMet: null, food: null },
       }),
     );
     expect(created).toMatchObject({
-      uwuTags: ["Family"],
       nicknames: { n1: { name: "Min" } },
       speakToAs: { pronouns: { p1: { pronouns: "she/her" } } },
       links: { l1: { uri: "https://mina.example" } },
       organizations: { o1: { name: "Nyu & Co", units: [{ name: "Design" }] } },
     });
-    expect(created).not.toHaveProperty("uwuFood");
-  });
-});
-
-describe("PRM entries", () => {
-  const base = { id: "e1", contactIds: ["k1"], createdAt: "t", updatedAt: "t" };
-
-  it("rejects junk, unknown kinds and a debt without an amount", () => {
-    expect(toContactEntry({})).toBeNull();
-    expect(toContactEntry({ id: "e1", kind: "hologram" })).toBeNull();
-    expect(toContactEntry({ kind: "note" })).toBeNull();
-    expect(toContactEntry({ ...base, kind: "debt", amount: "5" })).toBeNull();
-    expect(ENTRY_KINDS).toContain("debt");
-  });
-
-  it("reads an entry and falls back for odd values", () => {
-    expect(toContactEntry({ ...base, kind: "note", title: "", pinned: true })).toMatchObject({
-      kind: "note",
-      title: null,
-      pinned: true,
-    });
-    expect(toContactEntry({ ...base, kind: "pet", name: "Mochi", species: "dragon" })).toMatchObject({
-      species: "other",
-    });
-    expect(toContactEntry({ ...base, kind: "reminder", repeat: { frequency: "day", interval: 1 } })).toMatchObject({
-      repeat: null,
-    });
-  });
-
-  it("creates without the server's fields and trims text", () => {
-    const create = entryCreate({
-      ...base,
-      kind: "task",
-      title: "  Book  ",
-      text: " ",
-      date: null,
-      done: true,
-      doneAt: "x",
-    } as ContactEntryInput);
-    expect(create).toEqual({ kind: "task", contactIds: ["k1"], title: "Book", text: null, date: null, done: true });
-  });
-
-  it("patches only what changed and keeps the fixed parts of a paired relationship", () => {
-    const note = toContactEntry({ ...base, kind: "note", title: "A", text: "t", pinned: false }) as ContactEntry;
-    const noteInput = { ...note, title: "A", text: "t", pinned: true } as ContactEntryInput;
-    expect(entryPatch(note, noteInput)).toEqual({ pinned: true });
-    expect(entryPatch(note, { ...noteInput, pinned: false } as ContactEntryInput)).toEqual({});
-
-    const rel = toContactEntry({
-      ...base,
-      kind: "relationship",
-      relation: "parent",
-      relatedContactId: "k2",
-      pairId: "e2",
-    }) as ContactEntry;
-    const next = {
-      ...rel,
-      relation: "child",
-      relatedContactId: "k3",
-      name: "X",
-      contactIds: ["k9"],
-    } as ContactEntryInput;
-    expect(entryPatch(rel, next)).toEqual({ relation: "child" });
   });
 });

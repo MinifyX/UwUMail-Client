@@ -1,12 +1,10 @@
-import { applyFlags, hideThreads } from "@/lib/optimistic";
+import { hideThreads } from "@/lib/optimistic";
 import { type IconProps, ICONS } from "@uwusuite/design";
-import { backend } from "@/backend/backend";
-import { playNyu } from "@/components/nyu/cameo";
 import { i18n } from "@/i18n";
-import { leaveThread, queryKeys, trashMail } from "@/lib/queries";
+import { closeThread, leaveThread, messageActions, queryKeys, trashMail } from "@/lib/queries";
 import { WORKSPACES } from "@/lib/workspaces";
 import { layoutChoice, useSettings } from "@/state/settings";
-import { announceMove, runLastUndo } from "@/state/undo";
+import { runLastUndo } from "@/state/undo";
 import { useUi } from "@/state/ui";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ThreadDetail } from "@/backend/types";
@@ -34,14 +32,6 @@ function currentThread(client: QueryClient): ThreadDetail | undefined {
   return client.getQueryData<ThreadDetail>([...queryKeys.thread, selectedThreadId, conversations]);
 }
 
-async function afterChange(client: QueryClient) {
-  await Promise.all([
-    client.invalidateQueries({ queryKey: queryKeys.threads }),
-    client.invalidateQueries({ queryKey: queryKeys.thread }),
-    client.invalidateQueries({ queryKey: queryKeys.folders }),
-  ]);
-}
-
 /** App commands shared by the shortcuts and the command palette. */
 export function buildCommands(
   client: QueryClient,
@@ -50,12 +40,12 @@ export function buildCommands(
     calendar = false,
     contacts = false,
     shipments = false,
-    receipts = false,
     reports = false,
-  }: { calendar?: boolean; contacts?: boolean; shipments?: boolean; receipts?: boolean; reports?: boolean } = {},
+  }: { calendar?: boolean; contacts?: boolean; shipments?: boolean; reports?: boolean } = {},
 ): Command[] {
   const ui = useUi.getState();
   const settings = useSettings.getState();
+  const actions = messageActions(client);
 
   const withThread = (fn: (thread: ThreadDetail) => void | Promise<void>) => () => {
     const thread = currentThread(client);
@@ -112,9 +102,7 @@ export function buildCommands(
       run: withThread(async (thread) => {
         leaveThread(thread.thread.id);
         hideThreads(client, [thread.thread.id]);
-        announceMove(await backend().archive(ids(thread)), t("toast.archived"), () => afterChange(client));
-        playNyu("archived");
-        await afterChange(client);
+        await actions.archive(ids(thread));
       }),
     },
     {
@@ -137,7 +125,7 @@ export function buildCommands(
       icon: ICONS.move,
       keys: ["v"],
       needsThread: true,
-      run: withThread((thread) => requestMove(thread.messages, () => ui.selectThread(null))),
+      run: withThread((thread) => requestMove(thread.messages, () => closeThread(thread.thread.id))),
     },
     {
       id: "snooze",
@@ -145,7 +133,7 @@ export function buildCommands(
       icon: ICONS.reminder,
       keys: ["b"],
       needsThread: true,
-      run: withThread((thread) => requestSnooze(thread.messages, () => ui.selectThread(null))),
+      run: withThread((thread) => requestSnooze(thread.messages, () => closeThread(thread.thread.id))),
     },
     {
       id: "label",
@@ -169,8 +157,7 @@ export function buildCommands(
       run: withThread(async (thread) => {
         leaveThread(thread.thread.id);
         hideThreads(client, [thread.thread.id]);
-        announceMove(await backend().markSpam(ids(thread), true), t("toast.markedSpam"), () => afterChange(client));
-        await afterChange(client);
+        await actions.spam(ids(thread), true);
       }),
     },
     {
@@ -213,9 +200,7 @@ export function buildCommands(
       keys: ["s"],
       needsThread: true,
       run: withThread(async (thread) => {
-        applyFlags(client, ids(thread), { flagged: !thread.thread.flagged });
-        await backend().setFlags(ids(thread), { flagged: !thread.thread.flagged });
-        await afterChange(client);
+        await actions.setFlags(ids(thread), { flagged: !thread.thread.flagged });
       }),
     },
     {
@@ -225,9 +210,7 @@ export function buildCommands(
       keys: ["u"],
       needsThread: true,
       run: withThread(async (thread) => {
-        await backend().setFlags([latest(thread).id], { seen: false });
-        ui.selectThread(null);
-        await afterChange(client);
+        if (await actions.setFlags([latest(thread).id], { seen: false })) closeThread(thread.thread.id);
       }),
     },
     {
@@ -325,16 +308,6 @@ export function buildCommands(
             title: t("shortcuts.goShipments"),
             icon: ICONS.parcel,
             run: () => ui.setSection("shipments"),
-          },
-        ]
-      : []),
-    ...(receipts
-      ? [
-          {
-            id: "goReceipts",
-            title: t("shortcuts.goReceipts"),
-            icon: ICONS.receipt,
-            run: () => ui.setSection("receipts"),
           },
         ]
       : []),

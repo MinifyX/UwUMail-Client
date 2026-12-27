@@ -5,7 +5,6 @@ import {
   partTerm,
   searchParts,
   searchText,
-  togglePart,
   withPart,
   withoutPart,
   withSearchTerm,
@@ -76,10 +75,10 @@ describe("search parts", () => {
     expect(searchText(parseSearch('label:Rechnung "from:x"'))).toBe('label:Rechnung "from:x"');
   });
 
-  it("toggle, add and remove", () => {
-    const text = togglePart("rechnung", { kind: "unread" });
+  it("add and remove", () => {
+    const text = withPart("rechnung", { kind: "unread" });
     expect(text).toBe("is:unread rechnung");
-    expect(togglePart(text, { kind: "unread" })).toBe("rechnung");
+    expect(withoutPart(text, 0)).toBe("rechnung");
     expect(withPart("after:2026-01-01", { kind: "after", day: "2026-12-01" })).toBe("after:2026-12-01");
     expect(withoutPart("leni is:unread from:shop", 0)).toBe("from:shop leni");
     expect(withoutPart("leni", 5)).toBe("leni");

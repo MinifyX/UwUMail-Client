@@ -12,9 +12,6 @@ use uwumail_core::{Error, Result};
 /// Shared files bigger than this don't fit a mail anyway and stay out of the draft.
 const MAX_SHARED_BYTES: u64 = 25 * 1024 * 1024;
 
-/// A chat export for PRM's import may be this big (plan prm-channels §13).
-const MAX_CHAT_EXPORT_BYTES: u64 = 50 * 1024 * 1024;
-
 /// A file another app shared, copied into UwUMail's cache by Kotlin.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -65,27 +62,6 @@ pub enum LaunchAction {
         #[serde(skip_serializing_if = "Option::is_none")]
         collection_id: Option<String>,
     },
-    /// Show a Space task, after tapping its reminder.
-    #[serde(rename_all = "camelCase")]
-    Space { account_id: String, task_id: String },
-    /// Show Space's evening review, after tapping its notification.
-    #[serde(rename_all = "camelCase")]
-    SpaceReview { account_id: String },
-    /// Show Space's year review with `year` chosen, after tapping December's offer.
-    #[serde(rename_all = "camelCase")]
-    SpaceYearReview { account_id: String, year: i32 },
-    /// The quick capture into Space: its Quick Settings tile or widget, or text shared to "In
-    /// Space", which the field shows to be saved.
-    SpaceCapture {
-        #[serde(skip_serializing_if = "Option::is_none")]
-        text: Option<String>,
-    },
-    /// "Sprachnotiz" on a "Wie war …?" notification: the capture sheet for the contact.
-    #[serde(rename_all = "camelCase")]
-    PrmCapture { contact_id: String },
-    /// A chat export shared to "Chat importieren": the page asks for its channel.
-    #[serde(rename_all = "camelCase")]
-    PrmImport { filename: String, data: String },
 }
 
 #[derive(Deserialize)]
@@ -121,31 +97,6 @@ enum Reported {
         source_id: Option<String>,
         #[serde(default)]
         collection_id: Option<String>,
-    },
-    #[serde(rename_all = "camelCase")]
-    Space {
-        account_id: String,
-        task_id: String,
-    },
-    #[serde(rename_all = "camelCase")]
-    SpaceReview {
-        account_id: String,
-    },
-    #[serde(rename_all = "camelCase")]
-    SpaceYearReview {
-        account_id: String,
-        year: i32,
-    },
-    SpaceCapture {
-        #[serde(default)]
-        text: Option<String>,
-    },
-    #[serde(rename_all = "camelCase")]
-    PrmCapture {
-        contact_id: String,
-    },
-    PrmImport {
-        file: SharedFile,
     },
 }
 
@@ -204,22 +155,6 @@ fn news(
     })
 }
 
-/// A shared chat export, read in whole for the page and removed from the cache.
-fn chat_export(file: SharedFile) -> Result<LaunchAction> {
-    let path = Path::new(&file.path);
-    let read = if file.size > MAX_CHAT_EXPORT_BYTES { None } else { std::fs::read(path).ok() };
-    if let Some(folder) = path.parent() {
-        let _ = std::fs::remove_dir_all(folder);
-    }
-    let bytes = read
-        .filter(|bytes| bytes.len() as u64 <= MAX_CHAT_EXPORT_BYTES)
-        .ok_or_else(|| Error::invalid("The chat export is too big or can't be read."))?;
-    Ok(LaunchAction::PrmImport {
-        filename: file.filename,
-        data: base64::engine::general_purpose::STANDARD.encode(bytes),
-    })
-}
-
 pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
     let action = match serde_json::from_value::<Reported>(payload)? {
         Reported::Mailto { url } => LaunchAction::Compose {
@@ -254,44 +189,6 @@ pub(crate) fn deliver(payload: serde_json::Value) -> Result<()> {
         Reported::News { account_id, item_id, source_id, collection_id } => {
             news(account_id, item_id, source_id, collection_id)?
         }
-        Reported::Space { account_id, task_id } => {
-            // Ids only, as the server and the store make them.
-            if !uwumail_core::jmap_news::is_id(&task_id)
-                || account_id.is_empty()
-                || account_id.len() > 255
-                || account_id.chars().any(char::is_control)
-            {
-                return Err(Error::invalid("That isn't a task."));
-            }
-            LaunchAction::Space { account_id, task_id }
-        }
-        Reported::SpaceReview { account_id } => {
-            if account_id.is_empty() || account_id.len() > 255 || account_id.chars().any(char::is_control) {
-                return Err(Error::invalid("That isn't a mailbox."));
-            }
-            LaunchAction::SpaceReview { account_id }
-        }
-        Reported::SpaceYearReview { account_id, year } => {
-            if account_id.is_empty()
-                || account_id.len() > 255
-                || account_id.chars().any(char::is_control)
-                || !(1970..=9999).contains(&year)
-            {
-                return Err(Error::invalid("That isn't a year review."));
-            }
-            LaunchAction::SpaceYearReview { account_id, year }
-        }
-        Reported::SpaceCapture { text } => LaunchAction::SpaceCapture {
-            // As long as `Space/capture` takes.
-            text: text.map(|text| text.chars().take(100_000).collect()).filter(|text: &String| !text.trim().is_empty()),
-        },
-        Reported::PrmCapture { contact_id } => {
-            if contact_id.is_empty() || contact_id.len() > 255 || contact_id.chars().any(char::is_control) {
-                return Err(Error::invalid("That isn't a contact."));
-            }
-            LaunchAction::PrmCapture { contact_id }
-        }
-        Reported::PrmImport { file } => chat_export(file)?,
     };
     *PENDING.lock().unwrap() = Some(action);
     if let Some(listener) = LISTENER.get() {
@@ -316,26 +213,6 @@ mod tests {
     }
 
     #[test]
-    fn a_tapped_reminder_opens_its_task() {
-        let action = serde_json::to_value(LaunchAction::Space { account_id: "a1".into(), task_id: "st4".into() });
-        assert_eq!(action.unwrap(), json!({ "kind": "space", "accountId": "a1", "taskId": "st4" }));
-        assert!(deliver(json!({ "kind": "space", "accountId": "a1", "taskId": "st/../4" })).is_err());
-        assert!(deliver(json!({ "kind": "space", "accountId": "", "taskId": "st4" })).is_err());
-        let review = serde_json::to_value(LaunchAction::SpaceReview { account_id: "a1".into() });
-        assert_eq!(review.unwrap(), json!({ "kind": "spaceReview", "accountId": "a1" }));
-        assert!(deliver(json!({ "kind": "spaceReview", "accountId": "" })).is_err());
-        let year = serde_json::to_value(LaunchAction::SpaceYearReview { account_id: "a1".into(), year: 2026 });
-        assert_eq!(year.unwrap(), json!({ "kind": "spaceYearReview", "accountId": "a1", "year": 2026 }));
-        assert!(deliver(json!({ "kind": "spaceYearReview", "accountId": "a1", "year": 12 })).is_err());
-        let capture = serde_json::to_value(LaunchAction::SpaceCapture { text: None });
-        assert_eq!(capture.unwrap(), json!({ "kind": "spaceCapture" }));
-        let capture: Reported = serde_json::from_value(json!({ "kind": "spaceCapture" })).unwrap();
-        assert!(matches!(capture, Reported::SpaceCapture { text: None }));
-        let shared: Reported = serde_json::from_value(json!({ "kind": "spaceCapture", "text": "Milch" })).unwrap();
-        assert!(matches!(shared, Reported::SpaceCapture { text: Some(text) } if text == "Milch"));
-    }
-
-    #[test]
     fn a_tapped_news_notification_opens_its_item_or_list() {
         let reported: Reported =
             serde_json::from_value(json!({ "kind": "news", "accountId": "a1", "sourceId": "ns4", "itemId": "../x" }))
@@ -347,24 +224,6 @@ mod tests {
             json!({ "kind": "news", "accountId": "a1", "sourceId": "ns4" })
         );
         assert!(news(String::new(), None, Some("ns1".into()), None).is_err());
-    }
-
-    #[test]
-    fn prm_actions_open_the_capture_or_the_import() {
-        deliver(json!({ "kind": "prmCapture", "contactId": "c7" })).unwrap();
-        let action = serde_json::to_value(take().unwrap()).unwrap();
-        assert_eq!(action, json!({ "kind": "prmCapture", "contactId": "c7" }));
-        assert!(deliver(json!({ "kind": "prmCapture", "contactId": "" })).is_err());
-
-        let folder = std::env::temp_dir().join(format!("uwumail-chat-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).unwrap();
-        let file = folder.join("chat.txt");
-        std::fs::write(&file, "nyu").unwrap();
-        deliver(json!({ "kind": "prmImport", "file": { "path": file, "filename": "chat.txt", "mimeType": "text/plain", "size": 3 } }))
-            .unwrap();
-        let action = serde_json::to_value(take().unwrap()).unwrap();
-        assert_eq!(action, json!({ "kind": "prmImport", "filename": "chat.txt", "data": "bnl1" }));
-        assert!(!folder.exists(), "the shared copy is cleaned up");
     }
 
     #[test]

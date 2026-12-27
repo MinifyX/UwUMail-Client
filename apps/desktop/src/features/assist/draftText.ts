@@ -67,8 +67,3 @@ export function appendToOwnText(html: string, text: string): string {
   if (!htmlToPlainText(own).trim()) return replaceOwnText(html, text);
   return own + textToHtml(text.trim()) + (rest ? `<p><br></p>${rest}` : "");
 }
-
-/** Plain text as HTML to put at the cursor: paragraphs and line breaks kept. */
-export function insertableHtml(text: string): string {
-  return textToHtml(text.trim());
-}

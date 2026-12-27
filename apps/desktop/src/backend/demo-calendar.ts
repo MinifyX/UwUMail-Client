@@ -38,8 +38,6 @@ interface StoredEvent {
   excluded: string[];
   /** Who takes part, the organizer first; none for most demo events. */
   participants?: EventParticipant[];
-  /** Written from a contact (the PRM); read-only. */
-  prm?: CalendarOccurrence["prm"];
 }
 
 const WEEKDAYS: Weekday[] = ["su", "mo", "tu", "we", "th", "fr", "sa"];
@@ -284,16 +282,6 @@ export class DemoCalendar {
       }),
       event({
         calendarId: "acc-private:personal",
-        title: de ? "Fotos vom Ausflug schicken · Leni" : "Send the trip photos · Leni",
-        allDay: true,
-        start: at(5),
-        end: at(6),
-        timeZone: null,
-        recurrence: null,
-        prm: { kind: "reminder", contactId: "contact-leni" },
-      }),
-      event({
-        calendarId: "acc-private:personal",
         title: de ? "Wochenende am See" : "Weekend at the lake",
         allDay: true,
         start: at(9),
@@ -479,8 +467,7 @@ export class DemoCalendar {
           recurrence: structuredClone(event.recurrence),
           recurrenceEditable: true,
           recurrenceId,
-          readOnly: !calendar.mayWrite || !!event.prm,
-          prm: event.prm ?? null,
+          readOnly: !calendar.mayWrite,
           color: null,
           participants: structuredClone(event.participants ?? []),
         });

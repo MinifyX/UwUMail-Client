@@ -86,11 +86,17 @@ object Files {
         val resolver = context.contentResolver
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: throw IllegalStateException("Couldn't create the file in Downloads")
-        resolver.openOutputStream(uri).use { output ->
-            requireNotNull(output) { "Couldn't write to Downloads" }
-            File(path).inputStream().use { it.copyTo(output) }
+        try {
+            resolver.openOutputStream(uri).use { output ->
+                requireNotNull(output) { "Couldn't write to Downloads" }
+                File(path).inputStream().use { it.copyTo(output) }
+            }
+            resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+        } catch (error: Exception) {
+            // A full disk would leave a hidden half file behind.
+            runCatching { resolver.delete(uri, null, null) }
+            throw error
         }
-        resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
         // MediaStore may rename duplicates ("name (1).pdf"), so report the real name.
         val saved = resolver.query(uri, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
@@ -116,11 +122,26 @@ object Files {
         )
     }
 
-    /** A plain file name: no folders, no control characters, never "." or "..". */
-    fun safeName(name: String): String =
-        name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f\\u007f]"), "_")
-            .trim()
-            .take(120)
-            .takeUnless { it.isEmpty() || it.all { char -> char == '.' } }
-            ?: "attachment"
+    /** A plain file name: no folders, no control characters, never "." or "..", at most 200 bytes. */
+    fun safeName(name: String): String {
+        val clean = name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f\\u007f]"), "_").trim()
+        if (clean.all { it == '.' }) return "attachment"
+        // A long name keeps its extension: it decides which app opens the file.
+        val dot = clean.lastIndexOf('.')
+        val ending = if (dot > 0 && clean.length - dot <= 20) clean.substring(dot) else ""
+        return cutToBytes(clean.removeSuffix(ending), 200 - ending.toByteArray().size) + ending
+    }
+
+    /** The start of [text] that fits into [limit] bytes of UTF-8, without splitting a character. */
+    private fun cutToBytes(text: String, limit: Int): String {
+        var bytes = 0
+        var end = 0
+        while (end < text.length) {
+            val char = String(Character.toChars(text.codePointAt(end)))
+            bytes += char.toByteArray().size
+            if (bytes > limit) break
+            end += char.length
+        }
+        return text.substring(0, end)
+    }
 }

@@ -30,7 +30,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
           <p className="text-[14px] text-muted">
             {text("crash.body", "Ein Teil von UwUMail ist beim Anzeigen abgestürzt. Neu laden bringt dich zurück.")}
           </p>
-          <pre className="max-h-32 overflow-auto rounded-xl bg-canvas px-3 py-2 text-[12px] whitespace-pre-wrap text-faint">
+          <pre className="max-h-32 overflow-auto rounded-xl bg-canvas px-3 py-2 text-[12px] whitespace-pre-wrap text-muted">
             {error.message}
           </pre>
           <button

@@ -132,6 +132,14 @@ impl Inner {
         Ok(())
     }
 
+    /// Gives the contact `to` the photo of `from`, when it has one.
+    pub(super) async fn copy_photo(&self, account_id: &str, source: &Source, from: &str, to: &str) -> Result<()> {
+        match self.cloud_photo(account_id, source, from).await? {
+            Some(uri) => self.cloud_set_photo(account_id, source, to, Some(&photo_from_uri(&uri)?)).await,
+            None => Ok(()),
+        }
+    }
+
     /// The photo Graph or Google keeps for a contact, as a `data:` URI; `None` without one.
     async fn cloud_photo(&self, account_id: &str, source: &Source, remote: &str) -> Result<Option<String>> {
         let account = self.store.account(account_id)?;

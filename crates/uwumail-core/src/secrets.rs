@@ -29,14 +29,6 @@ pub enum Secret {
     ApiKey {
         api_key: String,
     },
-    /// A UwUDocs session (entry `uwudocs:<account id>`), only good for the address and transport
-    /// key it was made with.
-    #[serde(rename = "uwudocs")]
-    UwuDocs {
-        token: String,
-        url: String,
-        server_key: String,
-    },
 }
 
 impl Secret {
@@ -61,7 +53,6 @@ impl std::fmt::Debug for Secret {
             Self::Password { .. } => f.write_str("Secret::Password(***)"),
             Self::OAuth { .. } => f.write_str("Secret::OAuth(***)"),
             Self::ApiKey { .. } => f.write_str("Secret::ApiKey(***)"),
-            Self::UwuDocs { .. } => f.write_str("Secret::UwuDocs(***)"),
         }
     }
 }
@@ -141,6 +132,8 @@ fn off_runtime<T>(call: impl FnOnce() -> T) -> T {
 /// Windows keeps at most 2560 bytes per credential, stored as UTF-16, and Microsoft's refresh tokens
 /// are longer than that. Long secrets are therefore split: the entry itself only says how many parts
 /// there are, and the parts live in `<name>#part<n>`. Short ones stay a single entry as before.
+/// A second set of names (`<name>#b-part<n>`, marked `b<count>`) takes turns with it: the parts of
+/// the saved secret are never overwritten, so an interrupted write leaves the old one readable.
 mod chunked {
     use super::RawKeychain;
     use crate::error::Result;
@@ -150,47 +143,56 @@ mod chunked {
     pub(super) const PART_CHARS: usize = 1000;
     const MARKER: &str = "uwumail-parts:";
 
-    fn part_name(name: &str, index: usize) -> String {
-        format!("{name}#part{index}")
+    /// The two sets of part names; the first is the one older versions know.
+    const SETS: [&str; 2] = ["", "b"];
+
+    fn part_name(name: &str, set: &str, index: usize) -> String {
+        if set.is_empty() { format!("{name}#part{index}") } else { format!("{name}#{set}-part{index}") }
     }
 
-    fn parts_of(value: Option<&str>) -> usize {
-        value.and_then(|v| v.strip_prefix(MARKER)).and_then(|n| n.parse().ok()).unwrap_or(0)
+    /// The set and the number of parts an entry points at, `None` for a secret of its own.
+    fn parts_of(value: &str) -> Option<(&'static str, usize)> {
+        let marker = value.strip_prefix(MARKER)?;
+        let (set, count) = marker.strip_prefix(SETS[1]).map_or((SETS[0], marker), |count| (SETS[1], count));
+        count.parse().ok().filter(|count| *count > 0).map(|count| (set, count))
+    }
+
+    /// Deletes the parts from `first` on.
+    fn clear(keychain: &dyn RawKeychain, name: &str, set: &str, first: usize) -> Result<()> {
+        let mut index = first;
+        while keychain.get(&part_name(name, set, index))?.is_some() {
+            keychain.delete(&part_name(name, set, index))?;
+            index += 1;
+        }
+        Ok(())
     }
 
     pub(super) fn set(keychain: &dyn RawKeychain, name: &str, value: &str) -> Result<()> {
-        let old_parts = parts_of(keychain.get(name)?.as_deref());
+        let old = keychain.get(name)?.as_deref().and_then(parts_of).map(|(set, _)| set);
         let chars: Vec<char> = value.chars().collect();
-        let new_parts = if chars.len() <= PART_CHARS && !value.starts_with(MARKER) {
+        if chars.len() <= PART_CHARS && !value.starts_with(MARKER) {
             keychain.set(name, value)?;
-            0
-        } else {
-            let pieces: Vec<String> = chars.chunks(PART_CHARS).map(|c| c.iter().collect()).collect();
-            // Parts first, the entry pointing at them last: a failed write never leaves an entry that
-            // points at missing parts.
-            for (index, piece) in pieces.iter().enumerate() {
-                keychain.set(&part_name(name, index + 1), piece)?;
-            }
-            keychain.set(name, &format!("{MARKER}{}", pieces.len()))?;
-            pieces.len()
-        };
-        for index in new_parts + 1..=old_parts {
-            keychain.delete(&part_name(name, index))?;
+            return SETS.iter().try_for_each(|set| clear(keychain, name, set, 1));
         }
-        Ok(())
+        let set = if old == Some(SETS[0]) { SETS[1] } else { SETS[0] };
+        let pieces: Vec<String> = chars.chunks(PART_CHARS).map(|c| c.iter().collect()).collect();
+        for (index, piece) in pieces.iter().enumerate() {
+            keychain.set(&part_name(name, set, index + 1), piece)?;
+        }
+        // Only now, with all parts there, the entry points at them.
+        keychain.set(name, &format!("{MARKER}{set}{}", pieces.len()))?;
+        clear(keychain, name, set, pieces.len() + 1)?;
+        clear(keychain, name, if set == SETS[0] { SETS[1] } else { SETS[0] }, 1)
     }
 
     pub(super) fn get(keychain: &dyn RawKeychain, name: &str) -> Result<String> {
         let Some(value) = keychain.get(name)? else {
             return Err(crate::Error::auth("No saved password for this mailbox."));
         };
-        let parts = parts_of(Some(&value));
-        if parts == 0 {
-            return Ok(value);
-        }
+        let Some((set, parts)) = parts_of(&value) else { return Ok(value) };
         let mut whole = String::new();
         for index in 1..=parts {
-            match keychain.get(&part_name(name, index))? {
+            match keychain.get(&part_name(name, set, index))? {
                 Some(piece) => whole.push_str(&piece),
                 None => return Err(crate::Error::auth("The saved sign-in of this mailbox is incomplete.")),
             }
@@ -199,12 +201,8 @@ mod chunked {
     }
 
     pub(super) fn delete(keychain: &dyn RawKeychain, name: &str) -> Result<()> {
-        let parts = parts_of(keychain.get(name)?.as_deref());
         keychain.delete(name)?;
-        for index in 1..=parts {
-            keychain.delete(&part_name(name, index))?;
-        }
-        Ok(())
+        SETS.iter().try_for_each(|set| clear(keychain, name, set, 1))
     }
 }
 
@@ -275,12 +273,15 @@ mod tests {
 
     /// Like Windows: refuses entries longer than 2560 bytes of UTF-16.
     #[derive(Default)]
-    struct SmallKeychain(Mutex<HashMap<String, String>>);
+    struct SmallKeychain(Mutex<HashMap<String, String>>, std::sync::atomic::AtomicBool);
 
     impl RawKeychain for SmallKeychain {
         fn set(&self, name: &str, value: &str) -> Result<()> {
             if value.encode_utf16().count() * 2 > 2560 {
                 return Err(crate::Error::auth("longer than platform limit"));
+            }
+            if self.1.load(std::sync::atomic::Ordering::Relaxed) && name.ends_with("part2") {
+                return Err(crate::Error::auth("locked"));
             }
             self.0.lock().unwrap().insert(name.to_string(), value.to_string());
             Ok(())
@@ -327,6 +328,25 @@ mod tests {
         assert_eq!(entries(&keychain), 1);
         // An entry written by an older version reads back unchanged.
         assert!(chunked::get(&keychain, "acc").unwrap().contains("hunter2"));
+    }
+
+    #[test]
+    fn an_interrupted_write_leaves_the_old_secret() {
+        let keychain = SmallKeychain::default();
+        let (first, second, third) = ("a".repeat(2500), "b".repeat(3500), "c".repeat(1500));
+        chunked::set(&keychain, "acc", &first).unwrap();
+        for old in [&first, &second] {
+            keychain.1.store(true, std::sync::atomic::Ordering::Relaxed);
+            assert!(chunked::set(&keychain, "acc", &third).is_err());
+            assert_eq!(&chunked::get(&keychain, "acc").unwrap(), old);
+            keychain.1.store(false, std::sync::atomic::Ordering::Relaxed);
+            chunked::set(&keychain, "acc", &second).unwrap();
+        }
+        chunked::set(&keychain, "acc", &third).unwrap();
+        assert_eq!(chunked::get(&keychain, "acc").unwrap(), third);
+        assert_eq!(entries(&keychain), 3, "nothing of the others stays");
+        chunked::delete(&keychain, "acc").unwrap();
+        assert_eq!(entries(&keychain), 0);
     }
 
     #[test]

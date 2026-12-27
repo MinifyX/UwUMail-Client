@@ -16,7 +16,7 @@ import {
   type TabItem,
 } from "@uwusuite/design";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MailboxView } from "@/backend/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
@@ -28,16 +28,14 @@ import { isAndroid, isIos } from "@/lib/device";
 import { useFolders, useVisibleAccounts } from "@/lib/queries";
 import { useUi, type AppSection } from "@/state/ui";
 import { Composer } from "../compose/Composer";
-import { loadLocalDraft } from "../compose/localDraft";
-import { reopenSavedDraft } from "../compose/openDraft";
+import { restoreLocalDrafts } from "../compose/openDraft";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
 import { useContactsAvailable } from "../contacts/useContactsData";
 import { LazyCalendar } from "../shell/LazyCalendar";
 import { LazyContacts } from "../shell/LazyContacts";
 import { LazyReports } from "../shell/LazyReports";
 import { LazyNews } from "../shell/LazyNews";
-import { LazySpace } from "../shell/LazySpace";
-import { LazyReceipts, LazyShipments } from "../shell/LazyShipments";
+import { LazyShipments } from "../shell/LazyShipments";
 import { SECTIONS, useAvailableSections } from "../shell/AppSwitch";
 import { LazySpam } from "../shell/LazySpam";
 import { MobileList } from "./MobileList";
@@ -79,15 +77,12 @@ function AccountSheet({
   onClose,
   onOpen,
   onSettings,
-  children,
 }: {
   open: boolean;
   onClose: () => void;
   onOpen: (view: MailboxView) => void;
   /** The iPhone has no settings tab: they open from here. */
   onSettings?: () => void;
-  /** The open tab's own rows (Space: which mailbox's Space). */
-  children?: ReactNode;
 }) {
   const { t } = useT();
   const { accounts } = useVisibleAccounts();
@@ -104,7 +99,6 @@ function AccountSheet({
       platform={platform}
     >
       <GroupedList platform={platform}>
-        {children}
         <ListSection>
           {accounts
             .filter((account) => !account.parentId)
@@ -229,13 +223,28 @@ export function MobileShell() {
   // The current tab's segments portal into the slot above the tab bar (TabScreen).
   const [segments, setSegments] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const [accountRows, setAccountRows] = useState<ReactNode>(null);
 
   const tab: Tab = settingsOpen !== null || onSettingsTab ? "settings" : section;
 
   // The reader only shows over the mail: elsewhere (a parcel or contact opened from a mail) the
   // selection stays for the way back, but the tab bar and back gesture belong to that screen.
   const readerOpen = tab === "mail" && selectedThreadId !== null;
+  const reader = useRef<HTMLDivElement>(null);
+  const lastThread = useRef(selectedThreadId);
+  // The list stays below the open mail, so a keyboard or screen reader goes along: into the mail,
+  // over to the next one, and back to its row (or the first, if it left the list).
+  useEffect(() => {
+    const last = lastThread.current;
+    lastThread.current = selectedThreadId;
+    const at = document.activeElement;
+    if (at !== document.body && !at?.closest("[data-thread-id]")) return;
+    if (readerOpen) {
+      reader.current?.focus();
+    } else if (last !== null && at === document.body) {
+      const rows = [...document.querySelectorAll<HTMLElement>("[data-thread-id]")];
+      (rows.find((row) => row.dataset.threadId === last) ?? rows[0])?.querySelector("button")?.focus();
+    }
+  }, [readerOpen, selectedThreadId]);
   useBackLayer(readerOpen, () => selectThread(null));
   useBackLayer(addAccountOpen, () => useUi.getState().setAddAccountOpen(false));
   useBackLayer(accountsOpen, () => setAccountsOpen(false));
@@ -254,28 +263,13 @@ export function MobileShell() {
   }, [draft, setSearch]);
 
   // A draft Android didn't let us finish comes back as the bar above the write button.
-  useEffect(() => {
-    const saved = loadLocalDraft();
-    const ui = useUi.getState();
-    if (!saved || ui.compose) return;
-    if (saved.messageId) {
-      // Only its id was kept: the draft itself comes back from the Drafts folder.
-      void reopenSavedDraft(saved.messageId);
-      return;
-    }
-    ui.openCompose({ mode: saved.mode, restore: saved });
-    ui.setComposeMinimized(true);
-  }, []);
+  useEffect(() => restoreLocalDrafts(true), []);
 
   const tabs: TabItem<Tab>[] = [
     // Calendar and contacts are always there, so the bar doesn't change under the thumb.
-    // Receipts have no tab of their own: they open from the parcels (three to five tabs); the spam
-    // filter is a page of the settings.
+    // The spam filter is a page of the settings.
     ...SECTIONS.filter(
-      ({ id }) =>
-        id !== "receipts" &&
-        id !== "spam" &&
-        (!["shipments", "news", "space", "reports"].includes(id) || available.includes(id)),
+      ({ id }) => id !== "spam" && (!["shipments", "news", "reports"].includes(id) || available.includes(id)),
     ).map(({ id, icon }) => ({
       id: id as Tab,
       icon,
@@ -321,7 +315,7 @@ export function MobileShell() {
 
   const avatar = <AccountButton onClick={() => setAccountsOpen(true)} />;
   const head = useMemo(
-    () => ({ avatar, slot, setSegments, setAccountRows, closeAccounts: () => setAccountsOpen(false) }),
+    () => ({ avatar, slot, setSegments }),
     [slot], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
@@ -365,12 +359,8 @@ export function MobileShell() {
           )
         ) : tab === "shipments" ? (
           <LazyShipments />
-        ) : tab === "receipts" ? (
-          <LazyReceipts />
         ) : tab === "news" ? (
           <LazyNews />
-        ) : tab === "space" ? (
-          <LazySpace />
         ) : tab === "reports" ? (
           <LazyReports />
         ) : tab === "spam" ? (
@@ -407,7 +397,11 @@ export function MobileShell() {
               />
             )}
             {readerOpen && (
-              <div className="absolute inset-0 z-30 animate-[uwu-screen-in_220ms_cubic-bezier(0.2,0.9,0.3,1)]">
+              <div
+                ref={reader}
+                tabIndex={-1}
+                className="absolute inset-0 z-30 animate-[uwu-screen-in_220ms_cubic-bezier(0.2,0.9,0.3,1)] outline-none"
+              >
                 <MobileReader key={selectedThreadId} threadId={selectedThreadId} />
               </div>
             )}
@@ -417,7 +411,7 @@ export function MobileShell() {
         {!readerOpen && (
           <TabBar
             tabs={tabs}
-            value={tab === "receipts" ? "shipments" : tab}
+            value={tab}
             onChange={changeTab}
             platform={platform}
             label={t("nav.apps")}
@@ -441,9 +435,7 @@ export function MobileShell() {
           onClose={() => setAccountsOpen(false)}
           onOpen={openView}
           onSettings={platform === "ios" ? () => setOnSettingsTab(true) : undefined}
-        >
-          {accountRows}
-        </AccountSheet>
+        />
         <ConfirmDiscardDialog
           open={leavingTo !== null}
           onKeepEditing={() => setLeavingTo(null)}

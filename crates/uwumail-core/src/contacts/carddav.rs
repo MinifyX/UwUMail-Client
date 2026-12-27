@@ -181,9 +181,10 @@ pub async fn get_card(client: &DavClient, url: &Url) -> Result<DavObject> {
     dav::get_object_as(client, url, "text/vcard").await
 }
 
-/// Stores a card: new (`etag` None, fails if something is there) or replacing that version.
-pub async fn put_card(client: &DavClient, url: &Url, data: &str, etag: Option<&str>) -> Result<Option<String>> {
-    dav::put_object_as(client, url, data, "text/vcard; charset=utf-8", etag).await
+pub const CARD_TYPE: &str = "text/vcard; charset=utf-8";
+
+pub async fn put_card(client: &DavClient, url: &Url, data: &str, write: dav::Write<'_>) -> Result<Option<String>> {
+    dav::put_object_as(client, url, data, CARD_TYPE, write).await
 }
 
 #[cfg(test)]

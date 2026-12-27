@@ -117,11 +117,6 @@ export function loadMailFont(choice: FontChoice): Promise<string> {
   return pending;
 }
 
-/** For tests: pretend a font's rules are loaded. */
-export function primeMailFont(choice: FontChoice, rules: string) {
-  faces.set(choice, rules);
-}
-
 /** The family list the frame uses for the chosen font. */
 export function mailStack(choice: FontChoice) {
   return choice === "system" ? SYSTEM_STACK : `"${MAIL_FAMILY}", ${SYSTEM_STACK}`;

@@ -2,7 +2,7 @@
 //! headers that matter. Only what a feature needs leaves the device (the same rules as UwUMail
 //! Server's `uwumail-assist/src/mail.rs`).
 
-use mail_parser::{MessageParser, PartType};
+use mail_parser::PartType;
 
 use crate::model::{Address, Message};
 
@@ -41,7 +41,7 @@ pub struct MailText {
 impl MailText {
     /// Reads a message from its raw form, with what the store knows about it.
     pub fn from_raw(message: &Message, raw: &[u8], max_chars: usize) -> Self {
-        Self::from_parsed(message, MessageParser::default().parse(raw).as_ref(), max_chars)
+        Self::from_parsed(message, crate::mime_limits::parse_message(raw).as_ref(), max_chars)
     }
 
     /// The same from a message already parsed, so a caller that needs the parse for more reads
@@ -423,6 +423,7 @@ mod tests {
             keywords: vec![],
             picture_address: None,
             system_notice: false,
+            body_missing: false,
         };
         let mail = MailText::from_raw(&message, &raw, MAX_MAIL_CHARS);
         assert!(mail.text.contains("Bericht über den Umzug"), "{}", mail.text);
@@ -464,6 +465,7 @@ mod tests {
             keywords: vec![],
             picture_address: None,
             system_notice: false,
+            body_missing: false,
         };
         let prompt = MailText::from_stored(&message, MAX_MAIL_CHARS).for_prompt(true);
         assert!(!prompt.contains("</mail>"), "{prompt}");
@@ -498,6 +500,7 @@ mod tests {
             keywords: vec![],
             picture_address: None,
             system_notice: false,
+            body_missing: false,
         };
         let raw_with = |results: &str| {
             format!(

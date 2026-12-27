@@ -33,7 +33,6 @@ android {
             ?: tauriProperties.getProperty("tauri.android.versionCode", "1")).toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
         buildConfigField("boolean", "SELF_UPDATE", (!playBuild).toString())
-        buildConfigField("boolean", "CALL_LOG", (!playBuild).toString())
     }
     if (playBuild) {
         sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")

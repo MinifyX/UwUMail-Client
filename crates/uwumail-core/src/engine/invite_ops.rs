@@ -90,6 +90,8 @@ struct Context {
     me: String,
     source: Option<Source>,
     found: Option<Found>,
+    /// Why the calendar couldn't be searched; then `found` says nothing about it.
+    unsearched: Option<Error>,
 }
 
 fn text<'a>(value: &'a Value, pointer: &str) -> Option<&'a str> {
@@ -302,12 +304,16 @@ impl Inner {
         invite: &Invite,
     ) -> Result<Option<Found>> {
         let entries = self.calendar_entries(account_id).await?;
+        let mut unreached = None;
         for entry in entries.iter().filter(|entry| !entry.info.is_birthdays) {
             let Ok(url) = calendar::dav_url(home, &entry.remote) else { continue };
             let objects = match dav::objects_with_uid(client, &url, &invite.uid).await {
                 Ok(objects) => objects,
                 Err(error) => {
                     tracing::debug!("A calendar couldn't be searched for an invitation: {error}");
+                    if error.code == ErrorCode::ConnectionFailed {
+                        unreached = Some(error);
+                    }
                     continue;
                 }
             };
@@ -323,17 +329,18 @@ impl Inner {
                 }
             }
         }
-        Ok(None)
+        unreached.map_or(Ok(None), Err)
     }
 
-    /// Where the invited event is: the mailbox's calendar first, then this device.
+    /// Where the invited event is: the mailbox's calendar first, then this device. With it, what
+    /// kept the calendar from being searched.
     async fn find_invited(
         &self,
         account: &AccountRecord,
         source: Option<&Source>,
         ctx: &Invite,
         own: &[String],
-    ) -> Option<Found> {
+    ) -> (Option<Found>, Option<Error>) {
         let found = match source {
             Some(Source::Jmap) => self.find_jmap(&account.id, ctx, own).await,
             Some(Source::Graph { base }) => self.find_graph(account, base, ctx).await,
@@ -341,13 +348,16 @@ impl Inner {
             Some(Source::Dav { client, home }) => self.find_dav(&account.id, client, home, ctx).await,
             None => Ok(None),
         };
-        match found {
-            Ok(Some(found)) => return Some(found),
-            Ok(None) => {}
-            Err(error) => tracing::warn!("The calendar couldn't be searched for an invitation: {error}"),
-        }
-        let stored = self.store.local_invite(&account.id, &ctx.uid).ok().flatten()?;
-        Some(Found::Device { copy: Component::parse(&stored)? })
+        let unsearched = match found {
+            Ok(Some(found)) => return (Some(found), None),
+            Ok(None) => None,
+            Err(error) => {
+                tracing::warn!("The calendar couldn't be searched for an invitation: {error}");
+                Some(error)
+            }
+        };
+        let stored = self.store.local_invite(&account.id, &ctx.uid).ok().flatten();
+        (stored.and_then(|stored| Some(Found::Device { copy: Component::parse(&stored)? })), unsearched)
     }
 
     /// The calendar the mailbox keeps invitations in when it has to store one itself: its
@@ -387,10 +397,15 @@ impl Engine {
             },
         };
         let sender_confirmed = self.inner.store.label_headers(&message.id).map(|h| h.from_trusted).unwrap_or(false);
+        let mut unsearched = None;
         let source = match self.inner.calendar_source(&account.id).await {
             Ok(source) => Some(source),
             Err(error) => {
                 tracing::debug!("No calendar for an invitation of {}: {error}", account.id);
+                // A signed-in mailbox has one for sure; a password mailbox may simply have none.
+                let has_one = account.auth != AuthKind::Password
+                    || (account.protocol == Protocol::Jmap && self.inner.jmap_client(&account.id).await.is_err());
+                unsearched = (has_one && !definite_none(&error)).then_some(error);
                 None
             }
         };
@@ -401,9 +416,11 @@ impl Engine {
                 _ => None,
             }
         } else {
-            self.inner.find_invited(&account, source.as_ref(), &invite, &own).await
+            let (found, problem) = self.inner.find_invited(&account, source.as_ref(), &invite, &own).await;
+            unsearched = unsearched.or(problem);
+            found
         };
-        Ok(Some(Context { account, invite, own, from, sender_confirmed, me, source, found }))
+        Ok(Some(Context { account, invite, own, from, sender_confirmed, me, source, found, unsearched }))
     }
 
     /// What the reader shows of a mail's invitation, cancellation or answer, with the event as
@@ -428,6 +445,9 @@ impl Engine {
             .invitation_context(message_id)
             .await?
             .ok_or_else(|| Error::not_found("This mail holds no invitation for you."))?;
+        if let Some(problem) = ctx.unsearched {
+            return Err(problem);
+        }
         let shown = summary(&ctx);
         if !shown.can_answer {
             return Err(Error::invalid(if !shown.verified {
@@ -499,7 +519,7 @@ impl Engine {
             }
             Some(Found::Dav { client, url, etag, copy }) => {
                 let updated = invite::attendee_copy(&ctx.invite, Some(copy), &ctx.own, &ctx.me, Some(status));
-                dav::put_object(client, url, &updated.to_ics(), etag.as_deref()).await?;
+                dav::put_object(client, url, &updated.to_ics(), dav::Write::Replace(etag.as_deref())).await?;
             }
             Some(Found::Device { copy }) => {
                 let updated = invite::attendee_copy(&ctx.invite, Some(copy), &ctx.own, &ctx.me, Some(status));
@@ -518,7 +538,7 @@ impl Engine {
                         let url = calendar
                             .join(&format!("{}.ics", uuid::Uuid::new_v4()))
                             .map_err(|_| Error::internal("The event's address couldn't be built."))?;
-                        match dav::put_object(&client, &url, &copy, None).await {
+                        match dav::put_object(&client, &url, &copy, dav::Write::New).await {
                             Ok(_) => true,
                             Err(error) => {
                                 tracing::warn!("The invitation couldn't go into the CalDAV calendar: {error}");
@@ -593,6 +613,9 @@ impl Engine {
             .invitation_context(message_id)
             .await?
             .ok_or_else(|| Error::not_found("This mail holds no invitation for you."))?;
+        if let Some(problem) = ctx.unsearched {
+            return Err(problem);
+        }
         if !summary(&ctx).can_remove {
             return Err(Error::invalid("Only an event its organizer cancelled can be removed from here."));
         }
@@ -618,7 +641,7 @@ impl Engine {
             }
             Some(Found::Dav { client, url, etag, copy }) => match invite::without_cancelled(copy, &ctx.invite) {
                 Some(left) => {
-                    dav::put_object(client, url, &left.to_ics(), etag.as_deref()).await?;
+                    dav::put_object(client, url, &left.to_ics(), dav::Write::Replace(etag.as_deref())).await?;
                 }
                 None => dav::delete(client, url, etag.as_deref()).await?,
             },

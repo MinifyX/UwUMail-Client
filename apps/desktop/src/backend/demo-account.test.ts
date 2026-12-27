@@ -38,40 +38,41 @@ describe("DemoBackend: what the UwUMail server keeps for the person", () => {
     expect((await demo.setProfilePicture("acc-private", null)).url).toBeNull();
   });
 
-  it("links with UwUDocs only by a pairing code, and unlinks", async () => {
+  it("links with one document service at a time, and unlinks", async () => {
     const demo = new DemoBackend();
-    // The demo starts linked, so the Dokumente view has something to show.
-    expect((await demo.setUwudocs("acc-private", { disconnect: true })).connected).toBe(false);
     await expect(demo.setUwudocs("acc-private", { code: "nonsense" })).rejects.toMatchObject({ code: "invalid_input" });
-    const linked = await demo.setUwudocs("acc-private", { code: " uwudocs1:e30 ", autoReceipts: true });
-    expect(linked).toMatchObject({ connected: true, autoReceipts: true });
-    expect((await demo.setUwudocs("acc-private", { disconnect: true })).connected).toBe(false);
+    expect(await demo.setUwudocs("acc-private", { code: " uwudocs1:e30 " })).toMatchObject({ kind: "uwudocs" });
+    const paperless = { kind: "paperless", url: "https://paperless.example.com" } as const;
+    await expect(demo.setUwudocs("acc-private", paperless)).rejects.toMatchObject({ code: "invalid_input" });
+    expect(await demo.setUwudocs("acc-private", { ...paperless, token: "t" })).toMatchObject({
+      connected: true,
+      kind: "paperless",
+      url: "https://paperless.example.com",
+      organizationId: null,
+    });
+    // A stored token never goes to another address.
+    await expect(demo.setUwudocs("acc-private", { url: "https://other.example" })).rejects.toMatchObject({
+      code: "invalid_input",
+    });
+    const papra = { kind: "papra", url: "https://papra.example.com", token: "t" } as const;
+    await expect(demo.setUwudocs("acc-private", papra)).rejects.toMatchObject({ code: "invalid_input" });
+    expect(await demo.setUwudocs("acc-private", { ...papra, organizationId: "org_1" })).toMatchObject({
+      kind: "papra",
+      organizationId: "org_1",
+    });
+    expect(await demo.setUwudocs("acc-private", { disconnect: true })).toMatchObject({ connected: false, kind: null });
     await expect(demo.uwudocsStatus("acc-studio")).rejects.toMatchObject({ code: "not_supported" });
   });
 
-  it("keeps UwUDocs documents behind a login and refuses filing twice unless again", async () => {
+  it("refuses filing twice unless again, and knows what is filed", async () => {
     const demo = new DemoBackend();
-    const [loggedOut] = await demo.uwudocsLibraries();
-    expect(loggedOut).toMatchObject({ state: "loggedOut", documents: [] });
-    expect(loggedOut!.filed.length).toBeGreaterThan(0);
-    await expect(demo.uwudocsLogin("acc-private", "mini", "")).rejects.toMatchObject({ code: "auth_failed" });
-    await demo.uwudocsLogin("acc-private", "mini", "geheim");
-    const [library] = await demo.uwudocsLibraries();
-    expect(library!.state).toBe("ok");
-    const first = library!.documents[0]!;
-    expect(first.source?.blobId).toBe("demo-Rechnung_RE-2026-0412.pdf");
-    await demo.setUwudocsArea("acc-private", first.id, ["home"]);
-    await demo.deleteUwudocsDocument("acc-private", library!.documents[1]!.id);
-    const [after] = await demo.uwudocsLibraries();
-    expect(after!.documents[0]).toMatchObject({ areas: ["home"], areaByHand: true });
-    expect(after!.documents).toHaveLength(library!.documents.length - 1);
-
     const mail = (demo as unknown as { messages: Message[] }).messages.find((m) => m.accountId === "acc-private")!;
+    expect(await demo.uwudocsFiled(mail.id)).toEqual({ mail: false, attachments: [] });
     await demo.sendToUwudocs(mail.id);
     await expect(demo.sendToUwudocs(mail.id)).rejects.toMatchObject({ code: "already_filed" });
-    await demo.sendToUwudocs(mail.id, undefined, { again: true });
-    await demo.uwudocsLogout("acc-private");
-    expect((await demo.uwudocsLibraries())[0]!.state).toBe("loggedOut");
+    await demo.sendToUwudocs(mail.id, undefined, true);
+    await demo.sendToUwudocs(mail.id, "att-1");
+    expect(await demo.uwudocsFiled(mail.id)).toEqual({ mail: true, attachments: ["att-1"] });
   });
 
   it("shares a calendar with people of the server, and leaves one shared with it", async () => {
