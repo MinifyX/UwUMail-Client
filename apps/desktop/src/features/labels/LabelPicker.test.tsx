@@ -7,7 +7,7 @@ import { i18n } from "@/i18n";
 import type { LabelEntry } from "@/lib/labelFilter";
 import { useToasts } from "@/state/toasts";
 import { useUi } from "@/state/ui";
-import { LABEL_DEFAULTS } from "../assist/labels";
+import { LABEL_DEFAULTS } from "@/test/labels";
 import { filterLabelEntries } from "./labelActions";
 import { LabelPicker } from "./LabelPicker";
 

@@ -100,17 +100,6 @@ export function takesExtraFolders(view: MailboxView): boolean {
   return view.kind === "unified" && (view.role === "inbox" || view.role === "unread");
 }
 
-/** Unread mail of the unified inbox: the inboxes and extra folders of the mailboxes it shows. */
-export function unifiedUnread(
-  folders: readonly Folder[],
-  accountIds: readonly string[],
-  extraFolderIds: readonly string[],
-): number {
-  return folders
-    .filter((f) => accountIds.includes(f.accountId) && (f.role === "inbox" || extraFolderIds.includes(f.id)))
-    .reduce((sum, f) => sum + f.unread, 0);
-}
-
 /**
  * Mailboxes in the chosen order: those named in `order` first, as named; the others after them in
  * their usual order. Several mailboxes with the same address keep their order among themselves.

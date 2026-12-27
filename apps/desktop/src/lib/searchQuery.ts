@@ -228,8 +228,6 @@ export function partTerm(part: SearchPart): string {
 
 const OPERATOR_FRONT = /^(from|to|subject|has|is|before|after):/i;
 
-const samePart = (a: SearchPart, b: SearchPart) => partTerm(a) === partTerm(b);
-
 /** The search as text again, the way the field shows it. */
 export function searchText(query: SearchQuery): string {
   return searchParts(query).map(partTerm).join(" ");
@@ -250,10 +248,4 @@ export function withoutPart(search: string, index: number): string {
 /** The search with `part` added (a second date replaces the first), written out again. */
 export function withPart(search: string, part: SearchPart): string {
   return searchText(parseSearch(withSearchTerm(search, partTerm(part))));
-}
-
-/** The search with `part` taken out when it is there, else added. */
-export function togglePart(search: string, part: SearchPart): string {
-  const index = searchParts(parseSearch(search)).findIndex((p) => samePart(p, part));
-  return index >= 0 ? withoutPart(search, index) : withPart(search, part);
 }

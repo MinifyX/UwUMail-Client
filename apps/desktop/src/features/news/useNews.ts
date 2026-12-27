@@ -59,7 +59,6 @@ const keys = {
   item: (accountId: string, id: string) => [...queryKeys.news, accountId, "items", "one", id] as const,
   retention: (accountId: string) => [...queryKeys.news, accountId, "retention"] as const,
 };
-export const newsKeys = keys;
 
 /** Where News is: the mailbox, the list's view and the open item. */
 export const useNewsUi = create<{

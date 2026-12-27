@@ -13,7 +13,6 @@ import { AssistError, backend, BackendError } from "@/backend/backend";
 import {
   type AssistAnswer,
   type AssistFeature,
-  type AssistLabel,
   type AssistOptions,
   type AssistScope,
   type AssistStreamHandlers,
@@ -122,12 +121,6 @@ export function useAssistLabels() {
     enabled: Boolean(options),
     staleTime: 5 * 60_000,
   });
-}
-
-/** Labels by the keyword they put on mail. */
-export function useLabelsByKeyword(): Map<string, AssistLabel> {
-  const { data: labels = [] } = useAssistLabels();
-  return new Map(labels.map((label) => [label.keyword, label]));
 }
 
 /** Why the model put labels on a mail, for mail that carries any. */

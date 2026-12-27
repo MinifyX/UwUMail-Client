@@ -31,8 +31,3 @@ export function PickerSheet({
     </Sheet>
   );
 }
-
-/** The top-left button that opens the picker: its name as text, as iOS' Calendar and Contacts do. */
-export function PickerButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return <NavButton label={label} text platform={platform} onClick={onClick} />;
-}

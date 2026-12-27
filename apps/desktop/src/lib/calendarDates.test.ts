@@ -6,10 +6,8 @@ import {
   convertWall,
   diffDays,
   diffMinutes,
-  formatDuration,
   minutesOfDay,
   monthWeeks,
-  parseDuration,
   startOfWeek,
   weekStartFor,
   weekday,
@@ -81,26 +79,6 @@ describe("time zones", () => {
   it("converts wall times between zones", () => {
     expect(convertWall("2026-09-23T09:00:00", "America/New_York", "Europe/Berlin")).toBe("2026-09-23T15:00:00");
     expect(convertWall("2026-09-23T09:00:00", "Europe/Berlin", "Europe/Berlin")).toBe("2026-09-23T09:00:00");
-  });
-});
-
-describe("durations", () => {
-  it("reads JSCalendar durations", () => {
-    expect(parseDuration("PT1H30M")).toEqual({ days: 0, seconds: 5400 });
-    expect(parseDuration("P1D")).toEqual({ days: 1, seconds: 0 });
-    expect(parseDuration("P1W")).toEqual({ days: 7, seconds: 0 });
-    expect(parseDuration("P1DT2H")).toEqual({ days: 1, seconds: 7200 });
-    expect(parseDuration("PT0S")).toEqual({ days: 0, seconds: 0 });
-    expect(parseDuration("1H")).toBeNull();
-    expect(parseDuration("P")).toBeNull();
-    expect(parseDuration("PT")).toBeNull();
-  });
-
-  it("writes them back", () => {
-    expect(formatDuration({ days: 0, seconds: 5400 })).toBe("PT1H30M");
-    expect(formatDuration({ days: 2, seconds: 0 })).toBe("P2D");
-    expect(formatDuration({ days: 0, seconds: 90000 })).toBe("PT25H");
-    expect(formatDuration({ days: 0, seconds: 0 })).toBe("PT0S");
   });
 });
 

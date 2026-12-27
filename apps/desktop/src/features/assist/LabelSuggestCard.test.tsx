@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { AssistLabel, AssistLabelSuggestion, AssistOptions, Message } from "@/backend/types";
 import { i18n } from "@/i18n";
 import type { LabelEntry } from "@/lib/labelFilter";
-import { LABEL_DEFAULTS } from "./labels";
+import { LABEL_DEFAULTS } from "@/test/labels";
 import { LabelSuggestCard, initialChoice, labelChanges } from "./LabelSuggestCard";
 import { useAssistReader } from "./readerState";
 

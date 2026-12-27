@@ -13,8 +13,6 @@ import type {
   SignatureText,
 } from "@/lib/domainSignatures";
 
-export const SIGNATURES = "urn:uwumail:jmap:signatures";
-
 const SOURCES: readonly SignatureSource[] = ["identity", "domain", "allDomains", "company", "none"];
 
 function str(value: unknown): string {

@@ -14,11 +14,10 @@ import {
   missingBases,
   overlapLines,
   setByAssistant,
-  threadKeywords,
   usableProposals,
-  LABEL_DEFAULTS,
   labelReason,
 } from "./labels";
+import { LABEL_DEFAULTS } from "@/test/labels";
 import { translate } from "@/i18n";
 import { AssistError } from "@/backend/backend";
 import { assistErrorText } from "./useAssist";
@@ -73,10 +72,6 @@ describe("labels on mail", () => {
     expect(labelsOn(["reisen", "$seen", "other", "Rechnungen"], LABELS).map((l) => l.id)).toEqual(["g1", "g3"]);
     expect(labelsOn(undefined, LABELS)).toEqual([]);
     expect(labelsOff(["reisen"], LABELS).map((l) => l.id)).toEqual(["g1", "g2"]);
-  });
-
-  it("of a conversation are those of all its mails", () => {
-    expect(threadKeywords([{ keywords: ["b", "a"] }, {}, { keywords: ["a", "c"] }])).toEqual(["a", "b", "c"]);
   });
 
   it("say why the assistant set them: the newest entry that isn't undone", () => {

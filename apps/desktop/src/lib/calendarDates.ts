@@ -192,31 +192,6 @@ export function convertWall(wall: WallTime, from: string, to: string): WallTime 
   return from === to ? wall : zonedWall(zonedToUtc(wall, from), to);
 }
 
-/** A JSCalendar / ISO 8601 duration: whole days (nominal) and seconds (exact). */
-export interface Duration {
-  days: number;
-  seconds: number;
-}
-
-export function parseDuration(text: string | null | undefined): Duration | null {
-  const match = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(text ?? "");
-  if (!match || text === "P" || text?.endsWith("T")) return null;
-  const [, weeks = "0", days = "0", hours = "0", minutes = "0", seconds = "0"] = match;
-  return {
-    days: Number(weeks) * 7 + Number(days),
-    seconds: Number(hours) * 3600 + Number(minutes) * 60 + Math.round(Number(seconds)),
-  };
-}
-
-export function formatDuration({ days, seconds }: Duration): string {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const rest = seconds % 60;
-  const time = `${hours ? `${hours}H` : ""}${minutes ? `${minutes}M` : ""}${rest ? `${rest}S` : ""}`;
-  if (!days && !time) return "PT0S";
-  return `P${days ? `${days}D` : ""}${time ? `T${time}` : ""}`;
-}
-
 /**
  * The first day of the week for a language: Monday for German, otherwise what the locale says
  * (Sunday for US English), Monday when the browser can't tell.

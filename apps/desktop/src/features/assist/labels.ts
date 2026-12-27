@@ -15,20 +15,6 @@ import type {
   LabelRules,
 } from "@/backend/types";
 
-/** What a label has unless it says otherwise, as the server makes one. */
-export const LABEL_DEFAULTS = {
-  base: null,
-  auto: true,
-  rules: null,
-  detector: null,
-  learnSenders: true,
-  classifier: true,
-  totalEmails: null,
-  unreadEmails: null,
-  examples: 0,
-  previousDescription: null,
-} as const satisfies Omit<AssistLabel, "id" | "name" | "description" | "keyword" | "color">;
-
 /** The server's limits for a label. */
 export const LABEL_LIMITS = { name: 40, description: 300 } as const;
 
@@ -72,11 +58,6 @@ export function setByAssistant(
 export function labelsOff(keywords: readonly string[] | undefined, labels: readonly AssistLabel[]): AssistLabel[] {
   const on = new Set(labelsOn(keywords, labels).map((label) => label.id));
   return labels.filter((label) => !on.has(label.id));
-}
-
-/** The labels of a conversation: those of every mail in it. */
-export function threadKeywords(messages: readonly { keywords?: string[] }[]): string[] {
-  return [...new Set(messages.flatMap((message) => message.keywords ?? []))].sort();
 }
 
 export type LabelProblem = "nameMissing" | "nameTooLong" | "nameTaken" | "descriptionTooLong" | "control";
