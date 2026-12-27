@@ -186,7 +186,8 @@ found one advisory (RUSTSEC-2026-0285 in rustls), fixed by updating rustls to 0.
   domain is being set up. Settings come from HTTPS sources only; manual setup is always possible.
 - **I8 — Notifications show sender and subject**, also on the lock screen if Windows is set to allow it.
 - **I9 — Unmaintained transitive crates** (`unic-*`, `proc-macro-error`, the GTK 3 crates on Linux) come in through
-  Tauri's dependencies and are tracked by `cargo audit` warnings. One of them, `glib` 0.18.5, has an advisory:
+  Tauri's dependencies and are tracked by `cargo audit` warnings. The same notice now stands for `chrono` and
+  `chrono-tz`, which the engine uses itself; neither has a known vulnerability. Only `glib` 0.18.5 has an advisory:
   RUSTSEC-2024-0429, unsound iterators in `VariantStrIter`. The fix is in 0.20, which Tauri's GTK 3 stack can't use.
   UwUMail's own code never uses it. Accepted until Tauri moves on.
 - **I10 — The page can call every app command.** Script injection into the app page would mean full access to
