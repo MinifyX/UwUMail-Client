@@ -22,7 +22,7 @@ import { useSpamAvailable } from "../spam/useSpam";
 import { useShipmentsAvailable } from "../shipments/useShipments";
 import { useContactsAvailable } from "../contacts/useContactsData";
 import { Composer } from "../compose/Composer";
-import { loadLocalDraft } from "../compose/localDraft";
+import { restoreLocalDrafts } from "../compose/openDraft";
 import { LabelPicker } from "../labels/LabelPicker";
 import { RecognizeParcelDialogs } from "../shipments/RecognizeParcel";
 import { ApprovalsDialog } from "../approvals/ApprovalsDialog";
@@ -185,12 +185,7 @@ export function MailShell() {
   // A draft that never reached the Drafts folder (offline, or UwUMail was closed) comes back.
   // The phone brings back every kept draft as its bar (MobileShell).
   useEffect(() => {
-    if (phone) return;
-    const saved = loadLocalDraft();
-    const ui = useUi.getState();
-    if (!saved || saved.savedToServer !== false || ui.compose) return;
-    ui.openCompose({ mode: saved.mode, restore: saved });
-    ui.setComposeMinimized(true);
+    if (!phone) restoreLocalDrafts(false);
   }, [phone]);
 
   const section = useUi((s) => s.section);

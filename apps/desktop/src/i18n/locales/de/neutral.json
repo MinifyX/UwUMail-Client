@@ -167,6 +167,7 @@
     "subject": "Betreff",
     "placeholder": "Schreib deine Nachricht",
     "attach": "Dateien anhängen",
+    "attachFailed": "{{names}} konnte nicht angehängt werden.",
     "send": "Senden",
     "sending": "Wird gesendet",
     "discard": "Verwerfen",

@@ -43,6 +43,8 @@ export interface SavedDraft {
   messageId?: string;
   /** An AI assistant wrote the draft that was opened (`$aiDraft`). */
   aiDraft?: AiDraft;
+  /** Its copy on this device (localDraft), when it was brought back from there. */
+  localId?: string;
 }
 
 /** An approval an AI assistant waits for, to show in the approvals dialog. */

@@ -167,6 +167,7 @@
     "subject": "Subject",
     "placeholder": "Write your message",
     "attach": "Attach files",
+    "attachFailed": "Couldn't attach {{names}}.",
     "send": "Send",
     "sending": "Sending",
     "discard": "Discard",

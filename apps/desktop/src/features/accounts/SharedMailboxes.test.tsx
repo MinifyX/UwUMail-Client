@@ -9,7 +9,7 @@ import { MailboxNav } from "../mail/MailboxNav";
 import { SharedMailboxDialogs } from "./SharedMailboxDialogs";
 import { useSettings } from "@/state/settings";
 import { useUi } from "@/state/ui";
-import { loadLocalDraft, saveLocalDraft } from "../compose/localDraft";
+import { loadLocalDrafts, saveLocalDraft } from "../compose/localDraft";
 
 const work: Account = {
   id: "work",
@@ -162,13 +162,15 @@ describe("shared mailboxes", () => {
   it("leaves nothing open on a removed account", async () => {
     useUi.getState().setView({ kind: "folder", accountId: "home", folderId: "home:inbox" });
     useUi.getState().selectThread("t1");
-    saveLocalDraft({ mode: "new", accountId: "home", to: [], cc: [], bcc: [], subject: "", html: "" });
+    const kept = { mode: "new" as const, to: [], cc: [], bcc: [], subject: "Hello", html: "" };
+    saveLocalDraft({ ...kept, localId: "1", accountId: "home" });
+    saveLocalDraft({ ...kept, localId: "2", accountId: "work" });
     setup();
     useSharedMailboxes.getState().open({ kind: "remove", account: home });
     answer(await screen.findByRole("button", { name: "Remove" }));
     await waitFor(() => expect(useUi.getState().view).toEqual({ kind: "unified", role: "inbox" }));
     expect(useUi.getState().selectedThreadId).toBeNull();
-    expect(loadLocalDraft()).toBeNull();
+    expect(loadLocalDrafts().map((draft) => draft.localId)).toEqual(["2"]);
   });
 
   it("leaves no label view or composer on a removed account", async () => {

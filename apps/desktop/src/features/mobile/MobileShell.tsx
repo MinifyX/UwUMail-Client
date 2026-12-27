@@ -28,8 +28,7 @@ import { isAndroid, isIos } from "@/lib/device";
 import { useFolders, useVisibleAccounts } from "@/lib/queries";
 import { useUi, type AppSection } from "@/state/ui";
 import { Composer } from "../compose/Composer";
-import { loadLocalDraft } from "../compose/localDraft";
-import { reopenSavedDraft } from "../compose/openDraft";
+import { restoreLocalDrafts } from "../compose/openDraft";
 import { useCalendarsAvailable } from "../calendar/useCalendarData";
 import { useContactsAvailable } from "../contacts/useContactsData";
 import { LazyCalendar } from "../shell/LazyCalendar";
@@ -248,18 +247,7 @@ export function MobileShell() {
   }, [draft, setSearch]);
 
   // A draft Android didn't let us finish comes back as the bar above the write button.
-  useEffect(() => {
-    const saved = loadLocalDraft();
-    const ui = useUi.getState();
-    if (!saved || ui.compose) return;
-    if (saved.messageId) {
-      // Only its id was kept: the draft itself comes back from the Drafts folder.
-      void reopenSavedDraft(saved.messageId);
-      return;
-    }
-    ui.openCompose({ mode: saved.mode, restore: saved });
-    ui.setComposeMinimized(true);
-  }, []);
+  useEffect(() => restoreLocalDrafts(true), []);
 
   const tabs: TabItem<Tab>[] = [
     // Calendar and contacts are always there, so the bar doesn't change under the thumb.
