@@ -185,7 +185,7 @@ function NavGlyph({ icon, active }: { icon: IconProps["icon"]; active: boolean }
   return <Icon icon={icon} size="md" className={clsx("shrink-0", active ? "text-accent" : "text-muted")} />;
 }
 
-function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
+function FolderItem({ node, account, insideHidden }: { node: FolderNode; account: Account; insideHidden?: boolean }) {
   const { t } = useT();
   const view = useUi((s) => s.view);
   const setView = useUi((s) => s.setView);
@@ -242,14 +242,11 @@ function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
   });
   // A hidden folder takes its subfolders with it.
   if (place.hidden && !showHidden) return null;
+  // Steps back in a quieter color: a see-through row would drop its text below a readable contrast.
+  const stepsBack = place.hidden || insideHidden;
 
   return (
-    <li
-      role="treeitem"
-      aria-expanded={hasChildren ? !collapsed : undefined}
-      aria-selected={active}
-      className={clsx(place.hidden && "opacity-60")}
-    >
+    <li role="treeitem" aria-expanded={hasChildren ? !collapsed : undefined} aria-selected={active}>
       <div
         {...drop.props}
         onContextMenu={(event) => {
@@ -258,7 +255,9 @@ function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
         }}
         className={clsx(
           "group relative flex h-9 items-center rounded-xl transition-colors",
-          active ? "bg-accent-tint font-semibold text-accent-ink" : "text-ink/85 hover:bg-accent-tint/50",
+          active
+            ? "bg-accent-tint font-semibold text-accent-ink"
+            : clsx("hover:bg-accent-tint/50", stepsBack ? "text-muted" : "text-ink/85"),
         )}
         style={{ paddingLeft: 6 + depth * INDENT }}
       >
@@ -306,7 +305,7 @@ function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
       {hasChildren && !collapsed && (
         <ul role="group" className="flex flex-col gap-0.5 pt-0.5">
           {children.map((child) => (
-            <FolderItem key={child.folder.id} node={child} account={account} />
+            <FolderItem key={child.folder.id} node={child} account={account} insideHidden={stepsBack} />
           ))}
         </ul>
       )}

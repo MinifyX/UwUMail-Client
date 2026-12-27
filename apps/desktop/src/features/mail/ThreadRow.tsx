@@ -105,6 +105,10 @@ export function ThreadRow({
   // A read-only shared mailbox's mail only reads.
   const readOnly = thread.accountIds.length > 0 && thread.accountIds.every((id) => isReadOnly(accounts, id));
   const subject = thread.subject || t("reader.noSubject");
+  // Done mail of a shared mailbox steps back, in a quieter color: a see-through row would drop its
+  // text below a readable contrast.
+  const stepsBack = isDone(thread.keywords) && !selected && !checked;
+  const subjectTone = clsx(unread && "font-semibold", stepsBack ? "text-muted" : unread ? "text-ink" : "text-ink/80");
 
   return (
     <div
@@ -128,8 +132,6 @@ export function ThreadRow({
         compact ? "gap-2.5 rounded-xl py-2 pr-3 pl-1.5" : "gap-3 rounded-2xl py-3 pr-3 pl-1.5",
         selected || checked ? "bg-accent-tint" : "hover:bg-accent-tint/45",
         checked && "ring-1 ring-accent/40",
-        // Done mail of a shared mailbox steps back.
-        isDone(thread.keywords) && !selected && !checked && "opacity-60",
       )}
     >
       {/* The whole card opens the thread; the quick actions sit above this button. */}
@@ -154,7 +156,7 @@ export function ThreadRow({
         {unread && <span aria-hidden className="size-2 rounded-full bg-accent" />}
       </span>
 
-      <span className="pointer-events-none relative flex h-fit shrink-0">
+      <span className={clsx("pointer-events-none relative flex h-fit shrink-0", stepsBack && "opacity-60")}>
         <Avatar
           address={lead}
           pictureAddress={thread.pictureAddresses?.[lead.email.toLowerCase()]}
@@ -181,7 +183,8 @@ export function ThreadRow({
             className={clsx(
               "min-w-0 flex-1 truncate",
               compact ? "text-[13.5px]" : "text-[14px]",
-              unread ? "font-bold text-ink" : "font-semibold text-ink/85",
+              unread ? "font-bold" : "font-semibold",
+              stepsBack ? "text-muted" : unread ? "text-ink" : "text-ink/85",
             )}
           >
             {thread.hasDraft && (
@@ -216,7 +219,7 @@ export function ThreadRow({
             <ThreadLabelChips accountId={thread.accountIds[0]} keywords={thread.keywords} />
             <RowMarks keywords={thread.keywords} />
             <span className="min-w-0 truncate">
-              <span className={clsx(unread ? "font-semibold text-ink" : "text-ink/80")}>{subject}</span>
+              <span className={subjectTone}>{subject}</span>
               <span className="text-muted"> · {thread.snippet}</span>
             </span>
           </span>
@@ -226,11 +229,7 @@ export function ThreadRow({
               {code && <SubjectCodeChip code={code} />}
               <ThreadLabelChips accountId={thread.accountIds[0]} keywords={thread.keywords} />
               <RowMarks keywords={thread.keywords} />
-              <span
-                className={clsx("min-w-0 truncate text-[13.5px]", unread ? "font-semibold text-ink" : "text-ink/80")}
-              >
-                {subject}
-              </span>
+              <span className={clsx("min-w-0 truncate text-[13.5px]", subjectTone)}>{subject}</span>
             </span>
             <span
               className={clsx(
