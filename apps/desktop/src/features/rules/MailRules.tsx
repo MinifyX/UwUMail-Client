@@ -173,7 +173,7 @@ function AccountRules({ accountId }: { accountId: string }) {
                 type="button"
                 disabled={locked}
                 onClick={() => setEditing({ rule, index })}
-                className={clsx("min-w-0 flex-1 py-1 text-left", !rule.enabled && "opacity-60")}
+                className={clsx("min-w-0 flex-1 py-1 text-left", !rule.enabled && "text-muted")}
               >
                 <span className="block truncate text-[13.5px] font-semibold">{rule.name}</span>
                 <RuleSummary accountId={accountId} rule={rule} />

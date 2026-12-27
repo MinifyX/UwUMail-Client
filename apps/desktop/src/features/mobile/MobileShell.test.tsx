@@ -8,6 +8,7 @@ import { MobileShell } from "./MobileShell";
 
 // No mailbox offers calendars; everything else answers empty.
 const calendarsAvailable = vi.fn(async () => false);
+const listThreads = vi.fn(async () => ({ threads: [] as object[], nextCursor: null }));
 vi.mock("@/backend/backend", async (original) => ({
   ...(await original<typeof import("@/backend/backend")>()),
   backend: () =>
@@ -15,11 +16,7 @@ vi.mock("@/backend/backend", async (original) => ({
       {},
       {
         get: (_, key) =>
-          key === "calendarsAvailable"
-            ? calendarsAvailable
-            : key === "listThreads"
-              ? async () => ({ threads: [], nextCursor: null })
-              : async () => [],
+          key === "calendarsAvailable" ? calendarsAvailable : key === "listThreads" ? listThreads : async () => [],
       },
     ),
 }));
@@ -29,6 +26,20 @@ vi.mock("@/lib/device", async (original) => ({
   ...(await original<typeof import("@/lib/device")>()),
   useIsPhone: () => true,
 }));
+
+const thread = (id: string) => ({
+  id,
+  accountIds: ["a1"],
+  subject: id,
+  participants: [{ name: "Emma", email: "emma@example.com" }],
+  snippet: "",
+  lastDate: "2026-09-18T12:00:00Z",
+  messageCount: 1,
+  unreadCount: 0,
+  flagged: false,
+  hasAttachments: false,
+  hasDraft: false,
+});
 
 function renderShell() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -57,6 +68,24 @@ describe("MobileShell on the iPhone", () => {
     const bar = await screen.findByRole("navigation", { name: i18n.t("nav.apps") });
     const names = [...bar.querySelectorAll("button")].map((button) => button.textContent);
     expect(names).toEqual(["Mail", "Calendar", "Contacts"]);
+  });
+
+  it("takes the focus into an open mail and back to its row", async () => {
+    listThreads.mockResolvedValue({ threads: [thread("t1"), thread("t2")], nextCursor: null });
+    onTestFinished(() => {
+      listThreads.mockResolvedValue({ threads: [], nextCursor: null });
+    });
+    const { container } = renderShell();
+    const row = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>('[data-thread-id="t2"] button');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    row.focus();
+    act(() => useUi.setState({ selectedThreadId: "t2" }));
+    expect(document.activeElement?.className).toContain("z-30");
+    act(() => useUi.setState({ selectedThreadId: null }));
+    expect(document.activeElement).toBe(row);
   });
 
   it("says what is missing when no mailbox has a calendar", async () => {

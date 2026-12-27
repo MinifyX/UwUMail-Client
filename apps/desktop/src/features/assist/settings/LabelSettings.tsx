@@ -270,12 +270,12 @@ function NotForAiRow({ label }: { label: AssistLabel }) {
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-[13.5px] font-bold break-words">{label.name}</span>
-          <code className="font-mono text-[11px] text-faint" title={t("assist.labels.keyword")}>
+          <code className="font-mono text-[11px] text-muted" title={t("assist.labels.keyword")}>
             {label.keyword}
           </code>
         </p>
         <p className="text-[12.5px] break-words text-muted">{t("labels.notForAI.description")}</p>
-        <p className="text-[11.5px] text-faint">{t("labels.notForAI.fixed")}</p>
+        <p className="text-[11.5px] text-muted">{t("labels.notForAI.fixed")}</p>
       </div>
     </li>
   );
@@ -338,7 +338,7 @@ function LabelRow({
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-[13.5px] font-bold break-words">{label.name}</span>
-            <code className="font-mono text-[11px] text-faint" title={t("assist.labels.keyword")}>
+            <code className="font-mono text-[11px] text-muted" title={t("assist.labels.keyword")}>
               {label.keyword}
             </code>
           </p>

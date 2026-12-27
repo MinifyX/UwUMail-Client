@@ -67,6 +67,17 @@ describe("a mailbox's document service", () => {
     expect(screen.queryByLabelText(/address/i)).toBeNull();
   });
 
+  it("keeps the keyboard's place when the button it pressed goes away", async () => {
+    show();
+    fireEvent.click(await screen.findByText("Paperless-ngx"));
+    type(/^Address/, "https://paperless.example.com");
+    type(/^API token/, "token");
+    screen.getByRole("button", { name: "Connect" }).focus();
+    submit("Connect");
+    await screen.findByText(/Connected to Paperless-ngx/);
+    await waitFor(() => expect(document.activeElement?.id).toBe("uwudocs-a1-title"));
+  });
+
   it("offers only the code where the server knows UwUDocs alone, and changes its address later", async () => {
     kinds = ["uwudocs"];
     show();

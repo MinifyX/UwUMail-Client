@@ -35,7 +35,7 @@ export function LinkSettings() {
           <ul
             className={clsx(
               "flex max-h-56 flex-col overflow-y-auto rounded-2xl border border-hairline p-1",
-              !linkConfirm && "opacity-60",
+              !linkConfirm && "text-muted",
             )}
           >
             {domains.map((domain) => (

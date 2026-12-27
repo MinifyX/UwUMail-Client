@@ -16,7 +16,7 @@ import {
   type TabItem,
 } from "@uwusuite/design";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MailboxView } from "@/backend/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { ConfirmDiscardDialog } from "@/components/ui/ConfirmDiscardDialog";
@@ -229,6 +229,22 @@ export function MobileShell() {
   // The reader only shows over the mail: elsewhere (a parcel or contact opened from a mail) the
   // selection stays for the way back, but the tab bar and back gesture belong to that screen.
   const readerOpen = tab === "mail" && selectedThreadId !== null;
+  const reader = useRef<HTMLDivElement>(null);
+  const lastThread = useRef(selectedThreadId);
+  // The list stays below the open mail, so a keyboard or screen reader goes along: into the mail,
+  // over to the next one, and back to its row (or the first, if it left the list).
+  useEffect(() => {
+    const last = lastThread.current;
+    lastThread.current = selectedThreadId;
+    const at = document.activeElement;
+    if (at !== document.body && !at?.closest("[data-thread-id]")) return;
+    if (readerOpen) {
+      reader.current?.focus();
+    } else if (last !== null && at === document.body) {
+      const rows = [...document.querySelectorAll<HTMLElement>("[data-thread-id]")];
+      (rows.find((row) => row.dataset.threadId === last) ?? rows[0])?.querySelector("button")?.focus();
+    }
+  }, [readerOpen, selectedThreadId]);
   useBackLayer(readerOpen, () => selectThread(null));
   useBackLayer(addAccountOpen, () => useUi.getState().setAddAccountOpen(false));
   useBackLayer(accountsOpen, () => setAccountsOpen(false));
@@ -381,7 +397,11 @@ export function MobileShell() {
               />
             )}
             {readerOpen && (
-              <div className="absolute inset-0 z-30 animate-[uwu-screen-in_220ms_cubic-bezier(0.2,0.9,0.3,1)]">
+              <div
+                ref={reader}
+                tabIndex={-1}
+                className="absolute inset-0 z-30 animate-[uwu-screen-in_220ms_cubic-bezier(0.2,0.9,0.3,1)] outline-none"
+              >
                 <MobileReader key={selectedThreadId} threadId={selectedThreadId} />
               </div>
             )}

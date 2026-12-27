@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { attachmentKind, isAppPackage, isDangerous, isIosInstallable } from "@/lib/attachments";
+import { keepFocus } from "@/lib/focus";
 import { displayName, formatSize } from "@/lib/format";
 import { useAttachment } from "@/lib/queries";
 import { toast } from "@/state/toasts";
@@ -67,6 +68,7 @@ function ViewerBody({
 
   // Files that can run programs are confirmed in a native dialog by the engine.
   const run = async (action: "open" | "save") => {
+    const giveBack = keepFocus();
     setBusy(action);
     try {
       if (action === "open") await backend().openAttachment(attachment.id);
@@ -77,6 +79,7 @@ function ViewerBody({
       toast(t("attachment.failed", { reason: reason instanceof Error ? reason.message : String(reason) }), "error");
     } finally {
       setBusy(null);
+      giveBack();
     }
   };
 
@@ -116,8 +119,12 @@ function ViewerBody({
             size="sm"
             busy={busy === "uwudocs"}
             onClick={() => {
+              const giveBack = keepFocus();
               setBusy("uwudocs");
-              void sendToUwudocs(client, uwudocs, messageId, attachment.id).finally(() => setBusy(null));
+              void sendToUwudocs(client, uwudocs, messageId, attachment.id).finally(() => {
+                setBusy(null);
+                giveBack();
+              });
             }}
           >
             {t(filed ? "uwudocs.filed" : "uwudocs.file", { service: uwudocs })}

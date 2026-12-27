@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ComponentProps, type FormEvent } from "react";
+import { useRef, useState, type ComponentProps, type FormEvent } from "react";
 import { Button, Field, Segmented, TextInput } from "@uwusuite/design";
 import { backend } from "@/backend/backend";
 import type { Account, UwuDocsKind, UwuDocsPatch } from "@/backend/types";
 import { Dialog } from "@/components/ui/Dialog";
 import { i18n, useT } from "@/i18n";
+import { keepFocus } from "@/lib/focus";
 import { formatFullDate } from "@/lib/format";
 import { queryKeys } from "@/lib/queries";
 import { toast } from "@/state/toasts";
@@ -22,12 +23,14 @@ export function AccountUwudocs({ account }: { account: Account }) {
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  const title = useRef<HTMLParagraphElement>(null);
   if (!status) return null;
   const connected = status.connected ? (status.kind ?? "uwudocs") : null;
   const kind = connected ?? chosen ?? kinds[0] ?? "uwudocs";
   const id = `uwudocs-${account.id}`;
 
   const save = async (patch: UwuDocsPatch, done?: string) => {
+    const giveBack = keepFocus(() => title.current);
     setBusy(true);
     try {
       client.setQueryData(queryKeys.uwudocs(account.id), await backend().setUwudocs(account.id, patch));
@@ -39,6 +42,7 @@ export function AccountUwudocs({ account }: { account: Account }) {
       toast(error instanceof Error ? error.message : String(error), "error");
     } finally {
       setBusy(false);
+      giveBack();
     }
   };
   const field = (name: keyof typeof EMPTY) => ({
@@ -58,7 +62,7 @@ export function AccountUwudocs({ account }: { account: Account }) {
 
   return (
     <div className="basis-full border-t border-hairline pt-2.5">
-      <p className="text-[13.5px] font-semibold" id={`${id}-title`}>
+      <p ref={title} className="text-[13.5px] font-semibold" id={`${id}-title`}>
         {t("uwudocs.title")}
       </p>
       {connected ? (
@@ -80,7 +84,7 @@ export function AccountUwudocs({ account }: { account: Account }) {
         <p className="text-[12px] text-muted">{t("uwudocs.intro")}</p>
       )}
       {connected && status.lastError && (
-        <p className="mt-1 text-[12px] text-danger" role="status">
+        <p className="mt-1 text-[12px] text-danger-ink" role="status">
           {t("uwudocs.lastError", { error: status.lastError })}
         </p>
       )}
