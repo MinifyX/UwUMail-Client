@@ -59,12 +59,15 @@ export async function sendToUwudocs(
     toast(translate("uwudocs.filed", { service }), "success");
   } catch (error) {
     if (error instanceof BackendError && error.code === "already_filed") {
+      // Refused even when asked for again: the service itself has it and takes no second copy.
       toast(translate("uwudocs.alreadyFiled", { service }), "info", undefined, {
         duration: 8000,
-        action: {
-          label: translate("uwudocs.fileAgain"),
-          run: () => void sendToUwudocs(client, service, messageId, attachmentId, true),
-        },
+        action: again
+          ? undefined
+          : {
+              label: translate("uwudocs.fileAgain"),
+              run: () => void sendToUwudocs(client, service, messageId, attachmentId, true),
+            },
       });
     } else {
       const reason = error instanceof Error ? error.message : String(error);
