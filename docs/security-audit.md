@@ -185,13 +185,14 @@ found one advisory (RUSTSEC-2026-0285 in rustls), fixed by updating rustls to 0.
 - **I7 — Autoconfig and MX lookups use the system resolver without DNSSEC**, and Thunderbird's ISPDB learns which
   domain is being set up. Settings come from HTTPS sources only; manual setup is always possible.
 - **I8 — Notifications show sender and subject**, also on the lock screen if Windows is set to allow it.
-- **I9 — Unmaintained transitive crates** (`unic-*`, `proc-macro-error`, `glib` on Linux) come in through Tauri's
-  dependencies. None has a known vulnerability; they're tracked by `cargo audit` warnings.
+- **I9 — Unmaintained transitive crates** (`unic-*`, `proc-macro-error`, the GTK 3 crates on Linux) come in through
+  Tauri's dependencies and are tracked by `cargo audit` warnings. One of them, `glib` 0.18.5, has an advisory:
+  RUSTSEC-2024-0429, unsound iterators in `VariantStrIter`. The fix is in 0.20, which Tauri's GTK 3 stack can't use.
+  UwUMail's own code never uses it. Accepted until Tauri moves on.
 - **I10 — The page can call every app command.** Script injection into the app page would mean full access to
   mail and sending. This is why mail content never runs in the app page (sandboxed frames, sanitizers, CSP), and
   why file access and warnings were moved into the engine (H2, H3, M1).
-- **I11 — Addons aren't loaded yet.** The addon host is designed around sandboxed frames and permission checks
-  ([addons.md](addons.md)); it needs its own review before it ships.
+- **I11 — Addons.** *Gone.* UwUMail loads no addons; the planned addon host was dropped.
 
 ## Verification
 
@@ -392,6 +393,8 @@ Every device took all synced choices from the server, including "ask before open
 remote images". A server someone else controls could have removed both protections from every device at once.
 Fix: those two choices only ever get stricter from the server; switching one off takes a choice on the device
 itself (`holdBackWeakening` in `state/accountSync.ts`). Settings explains this under the sync account.
+Accepted limit: the lists of trusted link domains and trusted senders still sync both ways, additions included, so
+a server someone else controls can add an entry. Each entry only lifts the question for that one domain or sender.
 
 ### Low
 

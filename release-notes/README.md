@@ -52,3 +52,10 @@ Versions with a suffix (`-beta.1`) go to the Beta channel only; plain versions g
   search and the editor.
 - "File documents" in the account settings sends mails and attachments to UwUDocs, Paperless-ngx or Papra, one
   service per account. Paperless-ngx and Papra need a UwUMail Server that offers them.
+- A mail is sent once, also after a double click on "Send". Every open draft is kept on the device, not only the
+  last one.
+- When moving, deleting or marking a mail fails, UwUMail says so and shows the list as it really is.
+- An attachment that can't be read is named instead of being left out silently.
+- Android: long attachment names keep their ending, and a failed download leaves no half file behind.
+- A newsletter that didn't load can be tried again.
+- Better keyboard focus, clearer names for screen readers and more contrast for small text.
