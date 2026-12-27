@@ -104,7 +104,7 @@ function DesktopContacts() {
   const selectedId = useContactsUi((s) => s.selectedId);
 
   return (
-    <div className="relative flex min-h-0 flex-1 gap-3 p-3">
+    <div className="relative flex min-h-0 min-w-0 flex-1 gap-3 p-3">
       {room && <ContactsSidebar className="min-h-0 w-[260px] shrink-0 rounded-[22px] border border-hairline" />}
       <ContactList
         header={<ListHeader onMenu={room ? undefined : () => setDrawerOpen(true)} />}
