@@ -88,6 +88,14 @@ fn is_newer(app: &AppHandle, version: &str) -> bool {
     semver::Version::parse(version).is_ok_and(|v| v > current_version(app))
 }
 
+/// Whether `version` is newer than `than`; anything that isn't a version never is.
+fn newer_than(version: &str, than: &str) -> bool {
+    match (semver::Version::parse(version), semver::Version::parse(than)) {
+        (Ok(version), Ok(than)) => version > than,
+        _ => false,
+    }
+}
+
 /// How this UwUMail came onto the computer, which decides how it updates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Install {
@@ -449,12 +457,35 @@ pub fn ready(app: &AppHandle) -> Option<ReadyUpdate> {
 pub async fn check(app: &AppHandle) -> Result<Option<ReadyUpdate>, Error> {
     let state = app.state::<Updates>();
     let _one_at_a_time = state.checking.lock().await;
-    if let Some(update) = ready(app) {
-        return Ok(Some(update));
-    }
     let Some(install) = installed_by() else {
         return Ok(None);
     };
+    let waits = {
+        let mut ready = state.ready.lock().unwrap();
+        // One whose file is gone or damaged doesn't wait any more: it is downloaded again.
+        if ready.is_some() {
+            *ready = read_pending(app, install);
+        }
+        ready.clone()
+    };
+    match download_newer(app, install, waits.as_ref()).await {
+        Ok(None) => Ok(ready(app)),
+        // What already waits stays on offer without network.
+        Err(error) if waits.is_some() => {
+            tracing::info!("{error}");
+            Ok(ready(app))
+        }
+        found => found,
+    }
+}
+
+/// Downloads the channel's version when it is newer than this UwUMail and than what already waits.
+async fn download_newer(
+    app: &AppHandle,
+    install: Install,
+    waits: Option<&ReadyUpdate>,
+) -> Result<Option<ReadyUpdate>, Error> {
+    let state = app.state::<Updates>();
     let channel = *state.channel.lock().unwrap();
     let feed = match channel {
         Channel::Stable => format!("{FEED}/stable.json"),
@@ -469,6 +500,9 @@ pub async fn check(app: &AppHandle) -> Result<Option<ReadyUpdate>, Error> {
         .build()
         .map_err(fail)?;
     let Some(found) = updater.check().await.map_err(fail)? else { return Ok(None) };
+    if waits.is_some_and(|waits| !newer_than(&found.version, &waits.version)) {
+        return Ok(None);
+    }
 
     // The plugin checks the signature against the public key before handing out the bytes.
     let bytes = found.download(|_, _| {}, || {}).await.map_err(fail)?;
@@ -490,6 +524,7 @@ pub async fn check(app: &AppHandle) -> Result<Option<ReadyUpdate>, Error> {
         file,
         signature: found.signature.clone(),
     };
+    // An older download stays until the next start clears the folder: an install may still read it.
     std::fs::write(dir.join(PENDING), serde_json::to_vec(&update)?)
         .map_err(|e| Error::internal(format!("Couldn't save the update: {e}")))?;
 
@@ -504,7 +539,15 @@ pub async fn install_now(app: &AppHandle) -> Result<(), Error> {
     ready(app).ok_or_else(|| Error::not_found("There's no update waiting."))?;
     let install = installed_by().ok_or_else(|| Error::internal("This UwUMail doesn't update itself."))?;
     // Read it back from disk, so the signature is checked on the file that runs.
-    let update = read_pending(app, install).ok_or_else(|| Error::internal("The downloaded update is damaged."))?;
+    let Some(update) = read_pending(app, install) else {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(error) = check(&app).await {
+                tracing::info!("{error}");
+            }
+        });
+        return Err(Error::internal("The downloaded update is damaged. UwUMail downloads it again."));
+    };
     if install == Install::Setup {
         hand_over(&update, true)?;
         app.exit(0);
@@ -550,6 +593,14 @@ pub fn start(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_newer_version_replaces_the_waiting_one() {
+        assert!(newer_than("0.3.0", "0.3.0-beta.2"));
+        assert!(!newer_than("0.3.0-beta.2", "0.3.0-beta.2"));
+        assert!(!newer_than("0.2.0", "0.3.0"));
+        assert!(!newer_than("nonsense", "0.1.0"));
+    }
 
     #[test]
     fn signatures_must_name_the_version_they_were_made_for() {

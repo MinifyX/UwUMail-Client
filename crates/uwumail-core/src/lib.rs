@@ -42,6 +42,7 @@ pub mod mime;
 pub mod mime_limits;
 pub mod model;
 pub mod notify;
+pub mod notify_prefs;
 pub mod oauth;
 pub mod ocr;
 pub mod phishing;

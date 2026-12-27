@@ -688,7 +688,11 @@ export function useUpdateSettings() {
   const updateChecks = useSettings((s) => s.updateChecks);
 
   useEffect(() => {
-    void backend().setUpdateChannel(updateChannel);
+    // Read again after every switch: a waiting beta is dropped when changing to Stable.
+    void backend()
+      .setUpdateChannel(updateChannel)
+      .then(() => backend().updateStatus())
+      .then(useUpdates.getState().setReady);
   }, [updateChannel]);
 
   useEffect(() => {
@@ -774,12 +778,6 @@ export function useBackendEvents() {
       }),
     [client],
   );
-
-  useEffect(() => {
-    void backend()
-      .updateStatus()
-      .then((update) => update && useUpdates.getState().setReady(update));
-  }, []);
 
   useEffect(() => {
     // A mailto: link opened UwUMail, now or while it was already running.

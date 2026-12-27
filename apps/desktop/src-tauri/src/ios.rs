@@ -52,7 +52,7 @@ pub fn plugins(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
 pub fn start_engine(app: &mut App) -> Result<Engine, Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
     // Before anything can ring: how notifications read, as last chosen.
-    crate::notify_prefs::init(&data_dir);
+    uwumail_core::notify_prefs::init(&data_dir);
     let opener = app.handle().clone();
     // Only ever sign-in pages; anything but a web address stays unopened.
     let open_url = Arc::new(move |url: &str| {
@@ -140,7 +140,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
         return;
     }
     if let EngineEvent::ShipmentsChanged { notices } = event {
-        let prefs = crate::notify_prefs::get();
+        let prefs = uwumail_core::notify_prefs::get();
         for notice in notices {
             if let Some((title, body)) = notify::shipment_notification(&prefs, notice) {
                 let _ = app.notification().builder().title(title).body(body).show();
@@ -151,7 +151,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     // New news items: a tap opens the one item, or the list of its source or collection
     // (ios_notifications.rs).
     if let EngineEvent::NewsChanged { notices } = event {
-        let prefs = crate::notify_prefs::get();
+        let prefs = uwumail_core::notify_prefs::get();
         for notice in notices {
             if crate::apple_push::covers(&notice.account_id) {
                 continue; // the push brings it (apple_push.rs)
@@ -169,7 +169,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     // An AI assistant waits for a yes. No "Look" and "Reject" buttons (the notification plugin
     // registers no action types); a tap opens UwUMail, whose banner leads to the approval.
     if let EngineEvent::ApprovalsChanged { notices, .. } = event {
-        let prefs = crate::notify_prefs::get();
+        let prefs = uwumail_core::notify_prefs::get();
         for notice in notices {
             if crate::apple_push::covers(&notice.account_id) {
                 continue; // the push brings it (apple_push.rs)
@@ -187,7 +187,7 @@ pub fn on_engine_event(app: &AppHandle, engine: &Engine, event: &EngineEvent) {
     }
     // Muted accounts and quiet hours (Settings → Notifications) keep the mail silent; the
     // extension follows them too for what comes as a push.
-    let prefs = crate::notify_prefs::get();
+    let prefs = uwumail_core::notify_prefs::get();
     if !prefs.rings_now(account_id) {
         return;
     }
@@ -349,7 +349,9 @@ pub fn take_launch_action() -> Option<serde_json::Value> {
 /// Notifications only go out while UwUMail itself runs, so iOS needs no copy
 /// of the language, the tone or the app lock.
 pub fn set_notification_prefs(prefs: notify::NotifyPrefs) -> Result<(), Error> {
-    crate::notify_prefs::set(prefs);
+    if uwumail_core::notify_prefs::set(prefs) {
+        crate::apple_push::prefs_changed();
+    }
     Ok(())
 }
 

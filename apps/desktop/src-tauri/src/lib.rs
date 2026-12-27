@@ -20,8 +20,6 @@ mod macos_system;
 #[cfg(desktop)]
 mod mail_notifications;
 #[cfg(not(target_os = "android"))]
-mod notify_prefs;
-#[cfg(not(target_os = "android"))]
 mod ocr;
 /// The desktop's own updater; the Mac App Store build has none (build.rs, docs/app-store.md).
 #[cfg(self_update)]
@@ -1293,7 +1291,7 @@ fn set_mobile_prefs(language: String, tone: String, app_lock: bool) -> CommandRe
 fn show_report_digest(app: AppHandle, title: String, body: String) -> bool {
     #[cfg(desktop)]
     {
-        if crate::notify_prefs::get().quiet_now() {
+        if uwumail_core::notify_prefs::get().quiet_now() {
             return false;
         }
         let title = uwumail_core::notify::notification_text(&title, 80);

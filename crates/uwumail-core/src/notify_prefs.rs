@@ -1,6 +1,6 @@
-//! How new-mail notifications read on the desktop and on iOS, as the page last said (Settings →
-//! "Show sender and subject"). Kept in a small file next to the engine's data, so a start with a
-//! hidden window honours it before the page has loaded. Only when nothing was ever stored do they
+//! How notifications read, as the page last said (Settings → "Show sender and subject"). Kept in a
+//! small file next to the engine's data, so a start without a window (hidden on the desktop, by a
+//! push message on Android) honours it before the page has loaded. Only when nothing was ever stored do they
 //! show sender and subject. Muted accounts and quiet hours (synced settings `notify.muted:<addr>`,
 //! `notify.quietHours`) live here too, so mail that comes while no page runs keeps quiet as well.
 
@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Value, json};
-use uwumail_core::notify::{NotifyPrefs, QuietHours};
+
+use crate::notify::{NotifyPrefs, QuietHours};
 
 const FILE: &str = "notification-prefs.json";
 /// The file holds a few switches, short lines, account ids and quiet hours.
@@ -33,10 +34,11 @@ pub fn init(dir: &Path) {
     }
 }
 
-pub fn set(prefs: NotifyPrefs) {
+/// Keeps the page's choice; says whether it differs from before.
+pub fn set(prefs: NotifyPrefs) -> bool {
     let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
     if state.prefs.as_ref() == Some(&prefs) {
-        return;
+        return false;
     }
     if let Some(file) = &state.file
         && let Err(error) = write(file, &prefs)
@@ -44,8 +46,7 @@ pub fn set(prefs: NotifyPrefs) {
         tracing::warn!("Couldn't keep the notification settings: {error}");
     }
     state.prefs = Some(prefs);
-    drop(state);
-    crate::apple_push::prefs_changed();
+    true
 }
 
 pub fn get() -> NotifyPrefs {

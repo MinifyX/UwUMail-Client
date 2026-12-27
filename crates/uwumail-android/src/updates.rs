@@ -39,6 +39,15 @@ pub struct ReadyUpdate {
     pub version: String,
     pub notes: Option<String>,
     pub file: PathBuf,
+    /// The feed's checksum, to see later that Android didn't clear the cache or damage the file.
+    #[serde(skip)]
+    sha256: String,
+}
+
+impl ReadyUpdate {
+    fn intact(&self) -> bool {
+        std::fs::read(&self.file).is_ok_and(|bytes| has_digest(&bytes, &self.sha256))
+    }
 }
 
 /// `android-stable.json` / `android-beta.json` on the `updates` branch.
@@ -75,13 +84,31 @@ fn is_release_download(url: &str, version: &str) -> bool {
         .is_some_and(|name| !name.is_empty() && !name.contains(['/', '?', '#', '\\']) && !name.contains(".."))
 }
 
-fn is_newer(version: &str) -> bool {
-    let current = semver::Version::parse(env!("CARGO_PKG_VERSION")).expect("the package version is semver");
-    semver::Version::parse(version).is_ok_and(|found| found > current)
+fn has_digest(bytes: &[u8], sha256: &str) -> bool {
+    let digest: String = Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect();
+    digest.eq_ignore_ascii_case(sha256.trim())
+}
+
+/// Whether `version` is newer than `than`; anything that isn't a version never is.
+fn is_newer(version: &str, than: &str) -> bool {
+    match (semver::Version::parse(version), semver::Version::parse(than)) {
+        (Ok(version), Ok(than)) => version > than,
+        _ => false,
+    }
+}
+
+fn updates_dir() -> PathBuf {
+    crate::host::cache_dir().join("updates")
 }
 
 pub fn set_channel(channel: Channel) {
     *CHANNEL.lock().unwrap() = channel;
+    // A beta that is already waiting must not install after the switch to stable.
+    let mut ready = READY.lock().unwrap();
+    if channel == Channel::Stable && ready.as_ref().is_some_and(|update| update.version.contains('-')) {
+        *ready = None;
+        let _ = std::fs::remove_dir_all(updates_dir());
+    }
 }
 
 pub fn set_automatic(enabled: bool) {
@@ -102,14 +129,36 @@ pub fn ready() -> Option<ReadyUpdate> {
     READY.lock().unwrap().clone()
 }
 
+/// The waiting update, if its file is still there and whole; otherwise nothing waits any more.
+fn waiting() -> Option<ReadyUpdate> {
+    let mut ready = READY.lock().unwrap();
+    if ready.as_ref().is_some_and(|update| !update.intact()) {
+        *ready = None;
+    }
+    ready.clone()
+}
+
 /// Looks for a newer version and downloads it. Returns the waiting update, if any.
 pub async fn check() -> Result<Option<ReadyUpdate>> {
     let _one_at_a_time = CHECKING.lock().await;
-    if let Some(update) = ready() {
-        return Ok(Some(update));
+    let waits = waiting();
+    let than = waits.as_ref().map_or(env!("CARGO_PKG_VERSION"), |update| &update.version);
+    match download_newer(than).await {
+        Ok(None) => Ok(ready()),
+        // What already waits stays on offer without network.
+        Err(error) if waits.is_some() => {
+            crate::native::log(&format!("update check failed: {error}"));
+            Ok(ready())
+        }
+        found => found,
     }
+}
+
+/// Downloads the channel's version when it is newer than `than`.
+async fn download_newer(than: &str) -> Result<Option<ReadyUpdate>> {
     let state = state()?;
-    let name = match *CHANNEL.lock().unwrap() {
+    let channel = *CHANNEL.lock().unwrap();
+    let name = match channel {
         Channel::Stable => "android-stable.json",
         Channel::Beta => "android-beta.json",
     };
@@ -119,7 +168,7 @@ pub async fn check() -> Result<Option<ReadyUpdate>> {
         return Ok(None);
     }
     let feed: Feed = response.error_for_status()?.json().await?;
-    if !is_newer(&feed.version) {
+    if !is_newer(&feed.version, than) {
         return Ok(None);
     }
 
@@ -138,26 +187,47 @@ pub async fn check() -> Result<Option<ReadyUpdate>> {
         }
         bytes.extend_from_slice(&chunk);
     }
-    let digest: String = Sha256::digest(&bytes).iter().map(|byte| format!("{byte:02x}")).collect();
-    if !digest.eq_ignore_ascii_case(feed.sha256.trim()) {
+    if !has_digest(&bytes, &feed.sha256) {
         return Err(Error::connection("The downloaded update is damaged. UwUMail will try again later."));
     }
-    let dir = crate::host::cache_dir().join("updates");
+    // Held while saving, so a channel switch during the download can't leave this one waiting.
+    let mut ready = READY.lock().unwrap();
+    if *CHANNEL.lock().unwrap() != channel {
+        return Ok(None);
+    }
     // Only the newest download is kept.
+    *ready = None;
+    let dir = updates_dir();
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir)?;
     let file = dir.join(format!("UwUMail-{}.apk", feed.version));
     std::fs::write(&file, &bytes)?;
 
-    let update = ReadyUpdate { version: feed.version, notes: feed.notes.map(|notes| notes.to_string()), file };
-    *READY.lock().unwrap() = Some(update.clone());
+    let update = ReadyUpdate {
+        version: feed.version,
+        notes: feed.notes.map(|notes| notes.to_string()),
+        file,
+        sha256: feed.sha256,
+    };
+    *ready = Some(update.clone());
+    drop(ready);
     (state.on_ready)(&update);
     Ok(Some(update))
 }
 
 /// "Update now": opens Android's installer for the downloaded APK.
 pub fn install_now() -> Result<()> {
-    let update = ready().ok_or_else(|| Error::not_found("There's no update waiting."))?;
+    if ready().is_none() {
+        return Err(Error::not_found("There's no update waiting."));
+    }
+    let Some(update) = waiting() else {
+        crate::host::runtime().spawn(async {
+            if let Err(error) = check().await {
+                crate::native::log(&format!("update check failed: {error}"));
+            }
+        });
+        return Err(Error::internal("The downloaded update is damaged. UwUMail downloads it again."));
+    };
     bridge::call("installApk", &json!({ "path": update.file }))?;
     Ok(())
 }
@@ -214,6 +284,23 @@ pub fn start(on_ready: impl Fn(&ReadyUpdate) + Send + Sync + 'static) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_newer_version_replaces_the_waiting_one_and_a_damaged_file_does_not_wait() {
+        assert!(is_newer("0.3.0", "0.3.0-beta.2"));
+        assert!(!is_newer("0.3.0-beta.2", "0.3.0-beta.2"));
+        assert!(!is_newer("nonsense", "0.1.0"));
+
+        let file = std::env::temp_dir().join(format!("uwumail-apk-{}", std::process::id()));
+        std::fs::write(&file, b"apk").unwrap();
+        let sha256 = Sha256::digest(b"apk").iter().map(|byte| format!("{byte:02X}")).collect();
+        let update = ReadyUpdate { version: "0.3.0".into(), notes: None, file: file.clone(), sha256 };
+        assert!(update.intact());
+        std::fs::write(&file, b"ap").unwrap();
+        assert!(!update.intact());
+        std::fs::remove_file(&file).unwrap();
+        assert!(!update.intact());
+    }
 
     #[test]
     fn only_this_repos_release_of_that_version() {
