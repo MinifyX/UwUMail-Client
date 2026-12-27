@@ -345,7 +345,11 @@ impl Inner {
             return Ok(cards.clone());
         }
         let cards = match self.contacts_source(account_id).await? {
-            source @ (Source::Graph { .. } | Source::Google) => self.cloud_cards(account_id, &source).await?,
+            source @ (Source::Graph { .. } | Source::Google) => match self.cloud_cards(account_id, &source).await? {
+                (cards, true) => cards,
+                // Shown, but not kept, so the missing book's cards come back next time.
+                (cards, false) => return Ok(cards),
+            },
             Source::Jmap => jmap_contacts::cards(&*self.jmap_client(account_id).await?).await?,
             Source::Dav { client, home } => {
                 let entries = self.address_book_entries(account_id).await?;
@@ -652,7 +656,10 @@ impl Engine {
                 let photo = super::photo_ops::photo_of_card(&mut card)?;
                 let remote = self.inner.cloud_create_card(&account_id, &source, &book, &card).await?;
                 if let Some(photo) = &photo {
-                    self.inner.cloud_set_photo(&account_id, &source, &remote, Some(photo)).await?;
+                    // The contact is there: a failure here would invite creating it twice.
+                    if let Err(error) = self.inner.cloud_set_photo(&account_id, &source, &remote, Some(photo)).await {
+                        tracing::warn!("A new contact of {account_id} didn't get its photo: {error}");
+                    }
                 }
                 remote
             }
@@ -722,11 +729,13 @@ impl Engine {
                     // Their photo is written apart from the contact (photo_ops).
                     patch.remove(crate::contacts::cloud_cards::REMOTE_PHOTO);
                     let photo = super::photo_ops::take_photo_change(&mut patch)?;
+                    let mut remote = remote.to_string();
                     if !patch.is_empty() || target.is_some() {
-                        self.inner.cloud_update_card(account_id, &source, remote, &patch, target.as_ref()).await?;
+                        remote =
+                            self.inner.cloud_update_card(account_id, &source, &remote, &patch, target.as_ref()).await?;
                     }
                     if let Some(photo) = &photo {
-                        self.inner.cloud_set_photo(account_id, &source, remote, photo.as_ref()).await?;
+                        self.inner.cloud_set_photo(account_id, &source, &remote, photo.as_ref()).await?;
                     }
                 }
                 Source::Jmap => {
