@@ -156,15 +156,19 @@ mod linux {
             .ok()
             .and_then(|exe| exe.file_stem().map(|name| name.to_string_lossy().into_owned()))
             .unwrap_or_else(|| "uwumail".to_string());
-        let id: u32 = zbus::block_on(connection.call_method(
+        let answer = zbus::block_on(connection.call_method(
             Some("org.freedesktop.Notifications"),
             "/org/freedesktop/Notifications",
             Some("org.freedesktop.Notifications"),
             "Notify",
             &(&app, earlier, &app, title, body, Vec::<&str>::new(), HashMap::<&str, Value<'_>>::new(), -1_i32),
-        ))?
-        .body()
-        .deserialize()?;
+        ));
+        // A refusal came over a working connection; after anything else the next notification
+        // opens a new one, or a broken connection would silence them until a restart.
+        if !matches!(answer, Ok(_) | Err(zbus::Error::MethodError(..))) {
+            *BUS.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        }
+        let id: u32 = answer?.body().deserialize()?;
         SHOWN.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_default().insert(tag, id);
         Ok(())
     }
