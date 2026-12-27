@@ -125,6 +125,11 @@ describe("iCalendar", () => {
     expect(event!.description).toContain("\n");
   });
 
+  it("keeps an escaped backslash before an n", () => {
+    const [event] = parseIcs("BEGIN:VEVENT\r\nSUMMARY:C:\\\\neu\\nB\\;C\r\nEND:VEVENT");
+    expect(event!.summary).toBe("C:\\neu\nB;C");
+  });
+
   it("parses all-day dates", () => {
     expect(parseIcalDate("20261224")).toMatchObject({ allDay: true });
     expect(parseIcalDate("gestern")).toBeNull();

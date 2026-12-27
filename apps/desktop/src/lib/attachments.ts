@@ -204,7 +204,7 @@ function contentLines(text: string): { name: string; params: string; value: stri
 }
 
 const unescape = (value: string) =>
-  value.replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\");
+  value.replace(/\\([\\,;n])/gi, (_, char: string) => (char.toLowerCase() === "n" ? "\n" : char));
 
 /** `20260918T140000Z` or `20260918` to a Date. */
 export function parseIcalDate(value: string): { date: Date; allDay: boolean } | null {
