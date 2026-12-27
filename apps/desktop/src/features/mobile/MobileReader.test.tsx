@@ -7,7 +7,7 @@ import { backend, loadBackend } from "@/backend/backend";
 import { i18n } from "@/i18n";
 import { useToasts } from "@/state/toasts";
 import { useUi } from "@/state/ui";
-import { RecognizeParcelDialogs } from "../shipments/RecognizeParcel";
+import { RecognizeParcelDialogs, useRecognize } from "../shipments/RecognizeParcel";
 import { MobileReader } from "./MobileReader";
 
 vi.mock("../mail/MessageBody", async (original) => ({
@@ -159,6 +159,8 @@ describe("MobileReader", { timeout: 20_000 }, () => {
         expect.objectContaining({ accountId: "acc", number: "00340434161234567890", messageId: "m1" }),
       ),
     );
+    // The form closes only after that; left open, it would close the next test's question.
+    await waitFor(() => expect(useRecognize.getState().adding).toBeNull());
   });
 
   it("can be taken back from the toast", async () => {
