@@ -105,6 +105,6 @@ function MoveChoices({ request, onDone }: { request: MoveRequest; onDone: () => 
   function pick(folder: Folder) {
     onDone();
     const name = folderDisplayPath(folder, folders, label);
-    void actions.move(request.messageIds, { id: folder.id, name }).then(() => request.onMoved?.());
+    void actions.move(request.messageIds, { id: folder.id, name }).then((moved) => moved && request.onMoved?.());
   }
 }

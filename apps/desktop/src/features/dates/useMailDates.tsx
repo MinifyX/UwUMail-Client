@@ -9,6 +9,7 @@ import { DatePopover, EventsBar } from "./EventsBar";
 import type { DateReport } from "./frameDates";
 import { useMailEvents, type MailEventsOptions } from "./useMailEvents";
 import { useSettings } from "@/state/settings";
+import { closeThread } from "@/lib/queries";
 import { useUi } from "@/state/ui";
 import { useSnooze } from "../mail/snooze";
 
@@ -36,14 +37,16 @@ export function useMailDates(message: Message, options: MailEventsOptions): Mail
     : undefined;
   const { snooze } = useSnooze();
   // A deadline's reminder: the whole conversation goes away until then and comes back unread.
-  const remind = (at: Date) =>
+  const remind = (at: Date) => {
+    const open = useUi.getState().selectedThreadId;
     void backend()
       .getThread(message.threadId, useSettings.getState().conversations)
       .then(
         (thread) => thread.messages,
         () => [message],
       )
-      .then((messages) => snooze(messages, at, () => useUi.getState().selectThread(null)));
+      .then((messages) => snooze(messages, at, () => closeThread(open)));
+  };
   const add = (picked: DetectedEvent) => {
     setShown(null);
     openInCalendar(picked, { subject: message.subject, from: message.from, accountId: message.accountId }, t);

@@ -18,7 +18,7 @@ import type { Message } from "@/backend/types";
 import { NyuScene } from "@/components/nyu/scenes";
 import { useT } from "@/i18n";
 import { isAndroid } from "@/lib/device";
-import { inTrash, useAccounts, useFolders, useMessageActions, useThread } from "@/lib/queries";
+import { closeThread, inTrash, useAccounts, useFolders, useMessageActions, useThread } from "@/lib/queries";
 import { isReadOnly } from "@/state/sharedMailboxes";
 import { useUi } from "@/state/ui";
 import { ThreadSummary } from "../assist/ReaderAssist";
@@ -274,14 +274,20 @@ export function MobileReader({ threadId }: { threadId: string }) {
             <BarButton
               icon={ICONS.delete}
               label={trashed ? t("reader.deleteForever") : t("reader.trash")}
-              onClick={() => void actions.trash(all, { threadIds: [threadId] }).then((gone) => gone && back())}
+              onClick={() =>
+                void actions.trash(all, { threadIds: [threadId] }).then((gone) => gone && closeThread(threadId))
+              }
             />
             <BarButton
               icon={ICONS.archive}
               label={t("reader.archive")}
-              onClick={() => void actions.archive(ids).then(back)}
+              onClick={() => void actions.archive(ids).then((ok) => ok && closeThread(threadId))}
             />
-            <BarButton icon={ICONS.move} label={t("reader.move")} onClick={() => requestMove(all, back)} />
+            <BarButton
+              icon={ICONS.move}
+              label={t("reader.move")}
+              onClick={() => requestMove(all, () => closeThread(threadId))}
+            />
           </>
         )}
         <BarButton

@@ -7,7 +7,7 @@ import { nativeMobile } from "@/backend/mobile";
 import type { Message, ThreadDetail } from "@/backend/types";
 import { translate, useT } from "@/i18n";
 import { isDone } from "@/lib/assignment";
-import { inTrash, useAccounts, useCompanyDomain, useFolders, useMessageActions } from "@/lib/queries";
+import { closeThread, inTrash, useAccounts, useCompanyDomain, useFolders, useMessageActions } from "@/lib/queries";
 import { groupOf } from "@/lib/senderGroups";
 import { isReadOnly } from "@/state/sharedMailboxes";
 import { useSettings } from "@/state/settings";
@@ -88,7 +88,7 @@ export function useReaderMenu(
   const latest = all[all.length - 1]!;
   const thread = detail.thread;
   const ids = all.map((m) => m.id);
-  const leave = () => useUi.getState().selectThread(null);
+  const leave = () => closeThread(thread.id);
   const readOnly = isReadOnly(accounts, latest.accountId);
   const inJunk = all.every((m) => folders.find((f) => f.id === m.folderId)?.role === "junk");
   const trashed = inTrash(all, folders);
@@ -149,7 +149,7 @@ export function useReaderMenu(
               "unread",
               t("reader.markUnread"),
               ICONS.unread,
-              () => void actions.setFlags([latest.id], { seen: false }).then(leave),
+              () => void actions.setFlags([latest.id], { seen: false }).then((ok) => ok && leave()),
             ),
             action(
               "flag",
@@ -185,7 +185,12 @@ export function useReaderMenu(
       actions: readOnly
         ? []
         : [
-            action("archive", t("reader.archive"), ICONS.archive, () => void actions.archive(ids).then(leave)),
+            action(
+              "archive",
+              t("reader.archive"),
+              ICONS.archive,
+              () => void actions.archive(ids).then((ok) => ok && leave()),
+            ),
             action("move", t("reader.move"), ICONS.move, () => requestMove(all, leave)),
             action("snooze", t("snooze.action"), ICONS.reminder, () => requestSnooze(all, leave)),
             ...(someSnoozed(all, folders)
@@ -194,7 +199,7 @@ export function useReaderMenu(
                     "unsnooze",
                     t("snooze.unsnooze"),
                     ICONS.inbox,
-                    () => void unsnooze(all, [thread.id]).then(leave),
+                    () => void unsnooze(all, [thread.id]).then((ok) => ok && leave()),
                   ),
                 ]
               : []),
@@ -202,7 +207,7 @@ export function useReaderMenu(
               "spam",
               inJunk ? t("reader.notSpam") : t("reader.spam"),
               inJunk ? ICONS.notSpam : ICONS.spam,
-              () => void actions.spam(ids, !inJunk).then(leave),
+              () => void actions.spam(ids, !inJunk).then((ok) => ok && leave()),
             ),
           ],
     },

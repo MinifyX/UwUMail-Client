@@ -221,15 +221,21 @@ function FolderItem({ node, account }: { node: FolderNode; account: Account }) {
       setCheckedThreadIds([]);
       const restore = () => showThreads(threadIds);
       const name = folderDisplayPath(folder, folders, (f) => folderLabel(f, t));
-      void selection.messagesOf(threadIds).then((messages) => {
-        const here = messages.filter((message) => message.accountId === account.id).map((message) => message.id);
-        if (here.length === 0) {
+      void selection.messagesOf(threadIds).then(
+        (messages) => {
+          const here = messages.filter((message) => message.accountId === account.id).map((message) => message.id);
+          if (here.length === 0) {
+            restore();
+            toast(t("move.mixedAccounts"), "error");
+            return;
+          }
+          return actions.move(here, { id: folder.id, name }, { count: threadIds.length, restore });
+        },
+        (error: unknown) => {
           restore();
-          toast(t("move.mixedAccounts"), "error");
-          return;
-        }
-        return actions.move(here, { id: folder.id, name }, { count: threadIds.length, restore });
-      }, restore);
+          toast(error instanceof Error ? error.message : String(error), "error");
+        },
+      );
     },
     // A collapsed folder opens when the mail rests on it, so its subfolders can take it.
     onSpringOpen: hasChildren && collapsed ? () => toggleFolder(folder.id) : undefined,

@@ -140,7 +140,7 @@ export function useSnooze() {
     }
   };
 
-  /** Brings snoozed mail back now, to where it came from (the inbox when that's unknown). */
+  /** Brings snoozed mail back now, to where it came from (the inbox when that's unknown). Resolves whether it worked. */
   const unsnooze = async (messages: Message[], threadIds: string[] = []) => {
     try {
       const byFolder = new Map<string, Message[]>();
@@ -167,8 +167,10 @@ export function useSnooze() {
       }
       withoutKeys(done, snoozes);
       toast(translate("snooze.back"), "success");
+      return true;
     } catch (error) {
       toast(translate("snooze.failed", { reason: reason(error) }), "error");
+      return false;
     } finally {
       await refresh();
     }

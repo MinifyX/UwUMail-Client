@@ -451,6 +451,38 @@ export function leaveThread(threadId: string) {
   if (useUi.getState().selectedThreadId === threadId) ui.selectThread(null);
 }
 
+/** Closes a conversation that went away, unless another one was opened meanwhile. */
+export function closeThread(threadId: string | null) {
+  const ui = useUi.getState();
+  if (threadId !== null && ui.selectedThreadId === threadId) ui.selectThread(null);
+}
+
+/** Every message of these conversations, as the list shows them. */
+export async function messagesOfThreads(client: QueryClient, threadIds: string[]): Promise<Message[]> {
+  const { conversations } = useSettings.getState();
+  const details = await Promise.all(
+    threadIds.map((id) =>
+      client.fetchQuery({
+        queryKey: [...queryKeys.thread, id, conversations],
+        queryFn: () => backend().getThread(id, conversations),
+        staleTime: 30_000,
+      }),
+    ),
+  );
+  return details.flatMap((detail) => detail.messages);
+}
+
+/** Acts on messages that still have to load; when they don't, it says so and the lists load again. */
+export async function withMail<T>(client: QueryClient, messages: Promise<Message[]>, act: (messages: Message[]) => T) {
+  try {
+    return await act(await messages);
+  } catch (error) {
+    toast(error instanceof Error ? error.message : String(error), "error");
+    void invalidateMail(client); // brings back a row hidden for nothing
+    return false;
+  }
+}
+
 /** Whether trashing from the list on screen may mean deleting for good, which asks first: in the trash, or in a search. */
 function listMayDeleteForever(client: QueryClient) {
   const { view, search } = useUi.getState();
@@ -527,18 +559,18 @@ export async function trashMail(
   return true;
 }
 
-/** Actions on messages with cache invalidation and friendly feedback. */
-export function useMessageActions() {
-  const { t } = useT();
-  const client = useQueryClient();
+/** Actions on messages with cache invalidation and friendly feedback. Each resolves whether it worked. */
+export function messageActions(client: QueryClient) {
   const invalidate = () => invalidateMail(client);
 
   const run = async (action: () => Promise<void>, success?: string) => {
     try {
       await action();
       if (success) toast(success, "success");
+      return true;
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), "error");
+      return false;
     } finally {
       await invalidate();
     }
@@ -559,9 +591,11 @@ export function useMessageActions() {
     try {
       announceMove(await move(), success, invalidate, restore);
       if (cameo) playNyu(cameo);
+      return true;
     } catch (error) {
       restore?.();
       toast(error instanceof Error ? error.message : String(error), "error");
+      return false;
     } finally {
       await invalidate();
     }
@@ -572,7 +606,8 @@ export function useMessageActions() {
       applyFlags(client, ids, change);
       return run(() => backend().setFlags(ids, change));
     },
-    archive: (ids: string[]) => moveWithUndo(ids, () => backend().archive(ids), t("toast.archived"), "archived"),
+    archive: (ids: string[]) =>
+      moveWithUndo(ids, () => backend().archive(ids), translate("toast.archived"), "archived"),
     /** Into the trash, or out of it for good after asking; see `trashMail`. */
     trash: (messages: Message[] | Promise<Message[]>, options?: Parameters<typeof trashMail>[2]) =>
       trashMail(client, messages, options),
@@ -585,37 +620,29 @@ export function useMessageActions() {
       moveWithUndo(
         ids,
         () => backend().moveMessages(ids, folder.id),
-        t("toast.movedCount", { count: options.count ?? ids.length, folder: folder.name }),
+        translate("toast.movedCount", { count: options.count ?? ids.length, folder: folder.name }),
         undefined,
         options.restore,
       ),
     spam: (ids: string[], spam: boolean) =>
-      moveWithUndo(ids, () => backend().markSpam(ids, spam), t(spam ? "toast.markedSpam" : "toast.markedNotSpam")),
+      moveWithUndo(
+        ids,
+        () => backend().markSpam(ids, spam),
+        translate(spam ? "toast.markedSpam" : "toast.markedNotSpam"),
+      ),
     refresh: () => run(() => backend().syncNow()),
   };
 }
+
+export const useMessageActions = () => messageActions(useQueryClient());
 
 /** Actions on a whole thread straight from the list, without opening it first. */
 export function useThreadActions() {
   const client = useQueryClient();
   const actions = useMessageActions();
 
-  const messagesOf = async (thread: ThreadSummary) => {
-    const { conversations } = useSettings.getState();
-    const detail = await client.fetchQuery({
-      queryKey: [...queryKeys.thread, thread.id, conversations],
-      queryFn: () => backend().getThread(thread.id, conversations),
-    });
-    return detail.messages;
-  };
-  const withMessages = async (thread: ThreadSummary, act: (messages: Message[]) => Promise<unknown>) => {
-    try {
-      await act(await messagesOf(thread));
-    } catch (error) {
-      toast(error instanceof Error ? error.message : String(error), "error");
-      void invalidateMail(client); // brings back a row hidden for nothing
-    }
-  };
+  const withMessages = (thread: ThreadSummary, act: (messages: Message[]) => Promise<unknown>) =>
+    withMail(client, messagesOfThreads(client, [thread.id]), act);
   const ids = (messages: Message[]) => messages.map((message) => message.id);
 
   return {
@@ -635,12 +662,15 @@ export function useThreadActions() {
       });
     },
     trash: (thread: ThreadSummary) =>
-      actions.trash(messagesOf(thread), { leave: () => leaveThread(thread.id), threadIds: [thread.id] }),
+      actions.trash(messagesOfThreads(client, [thread.id]), {
+        leave: () => leaveThread(thread.id),
+        threadIds: [thread.id],
+      }),
     toggleRead: (thread: ThreadSummary) =>
       withMessages(thread, (messages) => {
         if (thread.unreadCount > 0) return actions.setFlags(ids(messages), { seen: true });
         // An open thread would mark itself as read again right away.
-        if (useUi.getState().selectedThreadId === thread.id) useUi.getState().selectThread(null);
+        closeThread(thread.id);
         return actions.setFlags(ids(messages.slice(-1)), { seen: false });
       }),
     toggleFlag: (thread: ThreadSummary) =>

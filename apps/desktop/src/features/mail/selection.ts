@@ -2,8 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { backend } from "@/backend/backend";
 import type { Message } from "@/backend/types";
 import { translate } from "@/i18n";
-import { queryKeys, useMessageActions } from "@/lib/queries";
-import { useSettings } from "@/state/settings";
+import { messagesOfThreads, useMessageActions, withMail } from "@/lib/queries";
 import { toast } from "@/state/toasts";
 import { moveBack, rememberUndo } from "@/state/undo";
 import { useUi } from "@/state/ui";
@@ -51,33 +50,27 @@ export async function blockSender(entry: string, accountId: string, messageIds: 
 export function useSelectionActions() {
   const client = useQueryClient();
   const actions = useMessageActions();
-  const conversations = useSettings((s) => s.conversations);
   const snoozing = useSnooze();
 
-  const messagesOf = async (threadIds: string[]) => {
-    const details = await Promise.all(
-      threadIds.map((id) =>
-        client.fetchQuery({
-          queryKey: [...queryKeys.thread, id, conversations],
-          queryFn: () => backend().getThread(id, conversations),
-          staleTime: 30_000,
-        }),
-      ),
-    );
-    return details.flatMap((detail) => detail.messages);
-  };
+  const messagesOf = (threadIds: string[]) => messagesOfThreads(client, threadIds);
+  const withMessages = <T>(threadIds: string[], act: (messages: Message[]) => T) =>
+    withMail(client, messagesOf(threadIds), act);
 
   return {
+    /** Throws when they can't be loaded; the actions below say so themselves. */
     messagesOf,
-    archive: async (threadIds: string[]) => actions.archive(ids(await messagesOf(threadIds))),
+    archive: (threadIds: string[]) => withMessages(threadIds, (messages) => actions.archive(ids(messages))),
     trash: (threadIds: string[]) => actions.trash(messagesOf(threadIds), { threadIds }),
-    spam: async (threadIds: string[], spam: boolean) => actions.spam(ids(await messagesOf(threadIds)), spam),
-    read: async (threadIds: string[], seen: boolean) => actions.setFlags(ids(await messagesOf(threadIds)), { seen }),
-    flag: async (threadIds: string[], flagged: boolean) =>
-      actions.setFlags(ids(await messagesOf(threadIds)), { flagged }),
-    move: async (threadIds: string[], onMoved?: () => void) => requestMove(await messagesOf(threadIds), onMoved),
-    snooze: async (threadIds: string[], onSnoozed?: () => void) =>
-      requestSnooze(await messagesOf(threadIds), onSnoozed),
-    unsnooze: async (threadIds: string[]) => snoozing.unsnooze(await messagesOf(threadIds), threadIds),
+    spam: (threadIds: string[], spam: boolean) =>
+      withMessages(threadIds, (messages) => actions.spam(ids(messages), spam)),
+    read: (threadIds: string[], seen: boolean) =>
+      withMessages(threadIds, (messages) => actions.setFlags(ids(messages), { seen })),
+    flag: (threadIds: string[], flagged: boolean) =>
+      withMessages(threadIds, (messages) => actions.setFlags(ids(messages), { flagged })),
+    move: (threadIds: string[], onMoved?: () => void) =>
+      withMessages(threadIds, (messages) => requestMove(messages, onMoved)),
+    snooze: (threadIds: string[], onSnoozed?: () => void) =>
+      withMessages(threadIds, (messages) => requestSnooze(messages, onSnoozed)),
+    unsnooze: (threadIds: string[]) => withMessages(threadIds, (messages) => snoozing.unsnooze(messages, threadIds)),
   };
 }

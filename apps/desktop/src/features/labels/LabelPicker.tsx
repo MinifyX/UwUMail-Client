@@ -38,6 +38,7 @@ export function LabelPicker() {
 
 function PickerBody({ request }: { request: LabelRequest }) {
   const { t } = useT();
+  const close = useUi((s) => s.closeLabeling);
   const { entries } = useLabelDirectory();
   const { setOnMessages, messagesOf, refresh } = useLabelActions();
   const { data: allScopes = [] } = useAssistScopes();
@@ -56,7 +57,14 @@ function PickerBody({ request }: { request: LabelRequest }) {
   }, []);
   useEffect(() => {
     let live = true;
-    void messagesOf(request.threadIds).then((found) => live && setMessages(found));
+    messagesOf(request.threadIds).then(
+      (found) => live && setMessages(found),
+      (error: unknown) => {
+        if (!live) return;
+        toast(assistErrorText(error), "error");
+        close();
+      },
+    );
     return () => {
       live = false;
     };

@@ -1,45 +1,30 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { backend } from "@/backend/backend";
-import type { ThreadSummary } from "@/backend/types";
-import { queryKeys, useMessageActions } from "@/lib/queries";
-import { useSettings } from "@/state/settings";
+import type { Message, ThreadSummary } from "@/backend/types";
+import { messagesOfThreads, useMessageActions, withMail } from "@/lib/queries";
 import type { SwipeAction } from "@/state/settings";
 import { requestSnooze } from "../mail/snooze";
 
 /** Swipe and selection actions work on whole conversations, so they first look up the messages. */
 export function useThreadActions() {
   const client = useQueryClient();
-  const conversations = useSettings((s) => s.conversations);
   const actions = useMessageActions();
 
-  const messagesOf = async (threads: ThreadSummary[]) => {
-    const details = await Promise.all(
-      threads.map((thread) =>
-        client.fetchQuery({
-          queryKey: [...queryKeys.thread, thread.id, conversations],
-          queryFn: () => backend().getThread(thread.id, conversations),
-          staleTime: 30_000,
-        }),
-      ),
-    );
-    return details.flatMap((detail) => detail.messages);
-  };
-
-  /** `inJunk`: the threads lie in junk, so "spam" takes them back out. */
-  const run = async (action: Exclude<SwipeAction, "none">, threads: ThreadSummary[], inJunk = false) => {
-    // The rows leave at once; their messages load behind it.
-    if (action === "trash")
-      return actions.trash(messagesOf(threads), { threadIds: threads.map((thread) => thread.id) });
-    const messages = await messagesOf(threads);
+  const act = async (
+    action: Exclude<SwipeAction, "none" | "trash">,
+    threads: ThreadSummary[],
+    messages: Message[],
+    inJunk: boolean,
+  ) => {
     const ids = messages.map((message) => message.id);
     switch (action) {
       case "read": {
         const anyUnread = threads.some((thread) => thread.unreadCount > 0);
         if (anyUnread) return actions.setFlags(ids, { seen: true });
         // Marking unread only needs the newest message of each conversation.
-        const latest = threads.map((thread) => messages.filter((m) => m.threadId === thread.id).at(-1)?.id);
+        // Asked per row (from the cache): a row's id isn't its messages' threadId without conversations.
+        const each = await Promise.all(threads.map((thread) => messagesOfThreads(client, [thread.id])));
         return actions.setFlags(
-          latest.filter((id): id is string => id !== undefined),
+          each.flatMap((list) => list.slice(-1).map((message) => message.id)),
           { seen: false },
         );
       }
@@ -54,6 +39,15 @@ export function useThreadActions() {
       case "snooze":
         return requestSnooze(messages);
     }
+  };
+
+  /** `inJunk`: the threads lie in junk, so "spam" takes them back out. */
+  const run = (action: Exclude<SwipeAction, "none">, threads: ThreadSummary[], inJunk = false) => {
+    // The rows leave at once; their messages load behind it.
+    const threadIds = threads.map((thread) => thread.id);
+    const loading = messagesOfThreads(client, threadIds);
+    if (action === "trash") return actions.trash(loading, { threadIds });
+    return withMail(client, loading, (messages) => act(action, threads, messages, inJunk));
   };
 
   return { run };

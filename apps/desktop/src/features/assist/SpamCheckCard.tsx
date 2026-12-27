@@ -6,7 +6,7 @@ import { withAiConsent } from "./consent";
 import type { AssistSpamCheck, AssistSpamFacts, AssistVerdict, Message } from "@/backend/types";
 import { useT } from "@/i18n";
 import { formatLongDate } from "@/lib/format";
-import { useMessageActions } from "@/lib/queries";
+import { closeThread, useMessageActions } from "@/lib/queries";
 import { useUi } from "@/state/ui";
 import { Thinking } from "./ComposeAssist";
 import { authTone, certainty, percent, scoreShare, useAssistReader, type SignalTone } from "./readerState";
@@ -75,8 +75,9 @@ export function SpamCheckCard({ message, inJunk }: SpamCheckCardProps) {
   }, []);
 
   const report = (spam: boolean) => {
-    void actions.spam([message.id], spam).then(() => {
-      if (spam || inJunk) useUi.getState().selectThread(null);
+    const open = useUi.getState().selectedThreadId;
+    void actions.spam([message.id], spam).then((ok) => {
+      if (ok && (spam || inJunk)) closeThread(open);
     });
     hide(message.id);
   };
