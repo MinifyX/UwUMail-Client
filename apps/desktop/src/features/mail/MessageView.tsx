@@ -1,3 +1,4 @@
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Button, haptic, Icon, ICONS, Menu, Tooltip, useLongPress } from "@uwusuite/design";
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
@@ -8,7 +9,7 @@ import { addressRows, fullAddress, notDirectNote, personalAddresses, type Addres
 import { visibleText } from "@/lib/links";
 import { displayName, formatFullDate, formatListDate, formatLongDate } from "@/lib/format";
 import type { ImageProxy } from "@/lib/remoteImages";
-import { useCompanyDomain, useFolders, useTrackerPolicy } from "@/lib/queries";
+import { queryKeys, useCompanyDomain, useFolders, useTrackerPolicy } from "@/lib/queries";
 import { useResolvedTheme } from "@/lib/theme";
 import { domainEntry, isDomainEntry, matchingEntries } from "@/lib/trustedSenders";
 import { teamsMeetingLink } from "@/lib/outlook";
@@ -438,19 +439,23 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail, on
         {!message.flags.draft && <TeamsMeetingBar message={message} />}
 
         <div className={clsx("selectable", phone && message.bodyHtml !== null && "-mx-4")}>
-          <MessageBody
-            edgeToEdge={phone}
-            message={shown.message}
-            allowRemote={allowRemote}
-            appearance={appearance}
-            onAutoDecision={(dark) => setAutoDecision({ key: decisionKey, dark })}
-            inlineImages={inlineImages.urls}
-            darkImages={darkImages}
-            loadRemoteImage={loadMailImage}
-            imageProxy={imageProxy}
-            imageSizes={imageSizes}
-            {...dates.body}
-          />
+          {message.bodyMissing ? (
+            <BodyMissing />
+          ) : (
+            <MessageBody
+              edgeToEdge={phone}
+              message={shown.message}
+              allowRemote={allowRemote}
+              appearance={appearance}
+              onAutoDecision={(dark) => setAutoDecision({ key: decisionKey, dark })}
+              inlineImages={inlineImages.urls}
+              darkImages={darkImages}
+              loadRemoteImage={loadMailImage}
+              imageProxy={imageProxy}
+              imageSizes={imageSizes}
+              {...dates.body}
+            />
+          )}
         </div>
         {dates.popover}
 
@@ -464,6 +469,28 @@ export function MessageView({ message, accounts, collapsed, onExpand, detail, on
         />
       </article>
     </AssistForAccount>
+  );
+}
+
+/** One mail of a conversation that couldn't be loaded, while the others are there. */
+function BodyMissing() {
+  const { t } = useT();
+  const client = useQueryClient();
+  const loading = useIsFetching({ queryKey: queryKeys.thread }) > 0;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-accent-tint/70 px-4 py-2.5 text-[13px] text-accent-ink">
+      <span role="status" className="min-w-[min(100%,14rem)] flex-1">
+        {t("reader.error.title")}. {t("reader.error.body")}
+      </span>
+      <Button
+        size="sm"
+        variant="secondary"
+        busy={loading}
+        onClick={() => void client.invalidateQueries({ queryKey: queryKeys.thread })}
+      >
+        {t("reader.error.retry")}
+      </Button>
+    </div>
   );
 }
 

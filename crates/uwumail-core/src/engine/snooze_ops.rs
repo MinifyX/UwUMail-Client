@@ -138,7 +138,7 @@ impl Engine {
             !ids.is_empty()
         } else {
             let (from, to) = (snoozed.path.as_str(), target.path.as_str());
-            with_session!(self.inner, account_id, |session| async {
+            with_session_once!(self.inner, account_id, |session| async {
                 let uids = imap::uids_with_message_id(session, from, header_id).await?;
                 imap::store_flags(session, from, &uids, "-FLAGS.SILENT (\\Seen)").await?;
                 imap::move_messages(session, from, &uids, to).await?;

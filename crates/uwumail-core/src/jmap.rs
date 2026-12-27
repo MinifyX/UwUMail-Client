@@ -753,14 +753,23 @@ impl Responses {
 
 /// Problems with individual objects in a `/set` answer (`notCreated`, `notUpdated`, `notDestroyed`).
 pub fn set_errors(arguments: &Value) -> Option<MethodError> {
-    ["notCreated", "notUpdated", "notDestroyed"].iter().find_map(|key| {
-        let failures = arguments.get(*key)?.as_object()?;
-        let (_, first) = failures.iter().next()?;
-        Some(MethodError {
-            kind: first.get("type").and_then(Value::as_str).unwrap_or("serverFail").to_string(),
-            description: first.get("description").and_then(Value::as_str).unwrap_or_default().to_string(),
+    each_set_error(arguments).next()
+}
+
+/// Like [`set_errors`], but objects that are gone from the server don't count.
+pub fn set_errors_except_gone(arguments: &Value) -> Option<MethodError> {
+    each_set_error(arguments).find(|error| error.kind != "notFound")
+}
+
+fn each_set_error(arguments: &Value) -> impl Iterator<Item = MethodError> {
+    ["notCreated", "notUpdated", "notDestroyed"]
+        .iter()
+        .filter_map(|key| arguments.get(*key)?.as_object())
+        .flat_map(|failures| failures.values())
+        .map(|error| MethodError {
+            kind: error.get("type").and_then(Value::as_str).unwrap_or("serverFail").to_string(),
+            description: error.get("description").and_then(Value::as_str).unwrap_or_default().to_string(),
         })
-    })
 }
 
 /// A signed-in JMAP connection. Cheap to share; requests run over HTTP/2 or keep-alive.
@@ -1247,7 +1256,7 @@ impl Client {
         if !response.status().is_success() {
             return Err(Error::connection(format!("Push failed with {}.", response.status())));
         }
-        Ok(Some(Push { response, buffer: String::new(), account_id: self.session.account_id.clone() }))
+        Ok(Some(Push { response, buffer: Vec::new(), account_id: self.session.account_id.clone() }))
     }
 }
 
@@ -1428,8 +1437,20 @@ async fn fetch_session(http: &reqwest::Client, url: &Url, auth: &Auth) -> Result
 /// A server-sent event stream announcing state changes.
 pub struct Push {
     response: reqwest::Response,
-    buffer: String,
+    buffer: Vec<u8>,
     account_id: String,
+}
+
+/// Takes the first complete event block out of `buffer`. Works on the bytes as they arrive: a
+/// line end or a character may be split between two chunks.
+fn next_event(buffer: &mut Vec<u8>) -> Option<String> {
+    let end = buffer.iter().enumerate().find_map(|(at, byte)| match (byte, &buffer[at + 1..]) {
+        (b'\n', [b'\n', ..]) => Some(at + 2),
+        (b'\n', [b'\r', b'\n', ..]) => Some(at + 3),
+        _ => None,
+    })?;
+    let event: Vec<u8> = buffer.drain(..end).collect();
+    Some(String::from_utf8_lossy(&event).into_owned())
 }
 
 /// What a push said changed for the account.
@@ -1461,8 +1482,7 @@ impl Push {
     /// Waits until the server reports that something changed, and says what.
     pub async fn changed(&mut self) -> Result<StateChange> {
         loop {
-            while let Some(end) = self.buffer.find("\n\n") {
-                let event: String = self.buffer.drain(..end + 2).collect();
+            while let Some(event) = next_event(&mut self.buffer) {
                 if is_state_change(&event) {
                     return Ok(state_change(&event, &self.account_id));
                 }
@@ -1471,7 +1491,7 @@ impl Push {
                 .await
                 .map_err(|_| Error::connection("The push connection went quiet."))??
                 .ok_or_else(|| Error::connection("The push connection closed."))?;
-            self.buffer.push_str(&String::from_utf8_lossy(&chunk).replace("\r\n", "\n"));
+            self.buffer.extend_from_slice(&chunk);
             if self.buffer.len() > 1024 * 1024 {
                 self.buffer.clear();
             }
@@ -1689,6 +1709,21 @@ pub fn primary_mailbox<'a, F>(
 mod tests {
     use super::*;
     use crate::model::FolderRole;
+
+    #[test]
+    fn a_push_event_may_arrive_in_any_pieces() {
+        for text in ["event: state\r\ndata: ü\r\n\r\n: ping", "event: state\ndata: ü\n\n: ping"] {
+            let mut buffer = Vec::new();
+            let mut events = Vec::new();
+            for byte in text.bytes() {
+                buffer.push(byte);
+                events.extend(next_event(&mut buffer));
+            }
+            assert_eq!(events.len(), 1, "{text:?}");
+            assert_eq!(events[0].lines().collect::<Vec<_>>(), ["event: state", "data: ü", ""]);
+            assert_eq!(buffer, b": ping");
+        }
+    }
 
     #[test]
     fn asks_for_pictures_per_address_with_the_lookups_options() {

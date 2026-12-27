@@ -19,7 +19,7 @@
 
 use std::net::IpAddr;
 
-use mail_parser::{Message, MessageParser, PartType};
+use mail_parser::{Message, PartType};
 
 #[allow(dead_code)]
 mod html;
@@ -457,7 +457,9 @@ pub fn check(input: &Input<'_>) -> Vec<Finding> {
 /// Runs the checks on a stored message. `contact_domains` are the reader's partners' domains.
 /// `from_authenticated` as in [`Input`].
 pub fn check_message(raw: &[u8], contact_domains: &[String], from_authenticated: bool) -> Vec<Finding> {
-    let Some(message) = MessageParser::default().parse(&raw[..raw.len().min(MAX_MESSAGE)]) else { return Vec::new() };
+    let Some(message) = crate::mime_limits::parse_message(&raw[..raw.len().min(MAX_MESSAGE)]) else {
+        return Vec::new();
+    };
     let read = read_message(&message);
     let input = Input { contact_domains, from_authenticated, ..read.input() };
     check(&input)

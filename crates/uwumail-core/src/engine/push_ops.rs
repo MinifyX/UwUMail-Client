@@ -56,7 +56,8 @@ impl Engine {
     pub async fn push_subscribe(&self, account_id: &str, install_id: &str, endpoint: Endpoint) -> Result<()> {
         endpoint.check()?;
         let inner = &self.inner;
-        let _guard = inner.push_lock.lock().await;
+        let lock = inner.account_lock(AccountWork::Push, account_id);
+        let _guard = lock.lock().await;
         if inner.store.account(account_id)?.protocol != Protocol::Jmap {
             return Err(Error::not_supported("Only JMAP mailboxes get new mail through a push service."));
         }
@@ -95,7 +96,8 @@ impl Engine {
     /// Stops the account's push subscription on the server and forgets it.
     pub async fn push_unsubscribe(&self, account_id: &str) -> Result<()> {
         let inner = &self.inner;
-        let _guard = inner.push_lock.lock().await;
+        let lock = inner.account_lock(AccountWork::Push, account_id);
+        let _guard = lock.lock().await;
         let Some(record) = inner.push_record(account_id) else { return Ok(()) };
         inner.forget_push(account_id);
         inner.emit(EngineEvent::PushChanged { reregister: false });
@@ -120,7 +122,8 @@ impl Engine {
         for account_id in accounts {
             let work = async {
                 let client = self.inner.jmap_client(&account_id).await?;
-                let _guard = self.inner.push_lock.lock().await;
+                let lock = self.inner.account_lock(AccountWork::Push, &account_id);
+                let _guard = lock.lock().await;
                 let Some(record) = self.inner.push_record(&account_id) else { return Ok(()) };
                 self.inner.maintain_push(&client, &account_id, record).await
             };
@@ -146,7 +149,8 @@ impl Engine {
             Message::Verification { subscription_id, code } => {
                 // Waits for a subscription that is still being made (RFC 8620: the verification
                 // may arrive before the server answered the creation).
-                let _guard = inner.push_lock.lock().await;
+                let lock = inner.account_lock(AccountWork::Push, account_id);
+                let _guard = lock.lock().await;
                 // Only the subscription UwUMail keeps for this account is answered (RFC 8620 asks
                 // clients to leave others alone).
                 let Some(mut record) = inner.push_record(account_id).filter(|record| record.id == subscription_id)
@@ -166,7 +170,8 @@ impl Engine {
             }
             Message::StateChange(changed) => {
                 // Only a verified subscription gets state changes, even if its verification was missed here.
-                if let Ok(_guard) = inner.push_lock.try_lock()
+                let lock = inner.account_lock(AccountWork::Push, account_id);
+                if let Ok(_guard) = lock.try_lock()
                     && let Some(mut record) = inner.push_record(account_id).filter(|record| !record.verified)
                 {
                     record.verified = true;
@@ -292,7 +297,7 @@ impl Inner {
     }
 
     /// Keeps a subscription going: made again when its verification never came or the server lost
-    /// it, renewed when that's due. The caller holds `push_lock`.
+    /// it, renewed when that's due. The caller holds the account's `Push` lock.
     async fn maintain_push(&self, client: &JmapClient, account_id: &str, mut record: Subscription) -> Result<()> {
         if self.check_push_key(client, account_id, &record).await {
             return Ok(());
@@ -368,7 +373,8 @@ impl Inner {
     /// After a sync: looks after the account's push subscription, if it has one. Skipped while a
     /// subscription is being made or answered.
     pub(super) async fn check_push(&self, client: &JmapClient, account_id: &str) {
-        let Ok(_guard) = self.push_lock.try_lock() else { return };
+        let lock = self.account_lock(AccountWork::Push, account_id);
+        let Ok(_guard) = lock.try_lock() else { return };
         let Some(record) = self.push_record(account_id) else { return };
         if let Err(error) = self.maintain_push(client, account_id, record).await {
             tracing::info!("Couldn't renew the push subscription of {account_id}: {error}");

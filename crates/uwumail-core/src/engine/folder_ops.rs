@@ -56,7 +56,12 @@ impl Engine {
                 delimiter.as_deref(),
                 namespace.as_deref(),
             )?;
-            with_session!(self.inner, &account_id, |session| imap::create_folder(session, &path))?;
+            match with_session_once!(self.inner, &account_id, |session| imap::create_folder(session, &path)) {
+                Err(lost) if lost.code == ErrorCode::ConnectionFailed => {
+                    self.inner.folder_result(&account_id, Err(lost), |paths| paths.contains(&path)).await?;
+                }
+                created => created?,
+            }
             self.inner.remember_created(&account_id, &path);
             store.upsert_folder(
                 &account_id,
@@ -100,11 +105,13 @@ impl Engine {
             refuse_duplicate(&siblings, &name, Some(folder_id))?;
             let path = folders::renamed_path(&folder.path, &name, delimiter.as_deref());
             if path != folder.path {
-                with_session!(self.inner, &folder.account_id, |session| imap::rename_folder(
+                let renamed = with_session_once!(self.inner, &folder.account_id, |session| imap::rename_folder(
                     session,
                     &folder.path,
                     &path
-                ))?;
+                ));
+                let done = |paths: &HashSet<String>| paths.contains(&path) && !paths.contains(&folder.path);
+                self.inner.folder_result(&folder.account_id, renamed, done).await?;
                 self.inner.remember_created(&folder.account_id, &path);
             }
             store.rename_folder(folder_id, &path, &name)?;
@@ -138,11 +145,23 @@ impl Engine {
             {
                 return Err(has_children());
             }
-            if folder.selectable {
-                let trash = self.inner.ensure_folder(&account_id, FolderRole::Trash).await?;
-                with_session!(self.inner, &account_id, |session| imap::move_all(session, &folder.path, &trash.path))?;
-            }
-            with_session!(self.inner, &account_id, |session| imap::delete_folder(session, &folder.path))?;
+            let trash = match folder.selectable {
+                true => Some(self.inner.ensure_folder(&account_id, FolderRole::Trash).await?.path),
+                false => None,
+            };
+            let deleted = with_session_once!(self.inner, &account_id, |session| async {
+                if let Some(trash) = &trash {
+                    imap::move_all(session, &folder.path, trash).await?;
+                    // Mail that came in meanwhile would be lost with the folder.
+                    if imap::move_all(session, &folder.path, trash).await? > 0
+                        && imap::count(session, &folder.path).await? > 0
+                    {
+                        return Err(Error::invalid("New mail keeps arriving in this folder. Try again later."));
+                    }
+                }
+                imap::delete_folder(session, &folder.path).await
+            });
+            self.inner.folder_result(&account_id, deleted, |paths| !paths.contains(&folder.path)).await?;
         }
         store.delete_folder(folder_id)?;
         self.inner.emit(EngineEvent::MailChanged { account_id: account_id.clone() });

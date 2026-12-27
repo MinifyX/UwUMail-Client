@@ -220,6 +220,7 @@
   },
   "toast": {
     "sent": "Message sent",
+    "sentWithoutCopy": "Message sent. Its copy couldn't be put into Sent yet, this is tried again shortly.",
     "sendFailed": "Couldn't send the message. {{reason}}",
     "archived": "Archived",
     "trashed": "Moved to trash",

@@ -29,7 +29,7 @@ async fn session() -> Option<ImapSession> {
         .connect(ServerName::try_from(host.to_string()).unwrap(), tcp)
         .await
         .expect("TLS with the server's certificate");
-    let mut client = async_imap::Client::new(MailStream::Tls(Box::new(tls)));
+    let mut client = async_imap::Client::new(MailStream::over_tls(tls));
     client.read_response().await.expect("a greeting").expect("a greeting");
     Some(client.login(&login, &password).await.map_err(|(error, _)| error).expect("sign in"))
 }

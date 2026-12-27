@@ -289,6 +289,8 @@ export interface Message {
   pictureAddress?: string;
   /** The account's UwUMail server wrote it itself (a security notice, an alert): shown with the UwUMail icon. */
   systemNotice?: boolean;
+  /** The body isn't on this device and couldn't be loaded just now. */
+  bodyMissing?: boolean;
 }
 
 export interface ThreadDetail {
@@ -907,7 +909,8 @@ export type BackendEvent =
   | { type: "account:status"; accountId: string; status: AccountStatus }
   /** Mailboxes were added, removed or nested (shared mailboxes found or sorted under their account). */
   | { type: "accounts:changed" }
-  | { type: "send:done"; sendId: string; accountId: string }
+  /** Without `copyStored`, Sent couldn't take the copy yet: it's tried again, the draft stays until then. */
+  | { type: "send:done"; sendId: string; accountId: string; copyStored?: boolean }
   | {
       type: "send:failed";
       sendId: string;

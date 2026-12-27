@@ -39,6 +39,7 @@ pub mod links;
 pub mod mail_images;
 pub mod mailto;
 pub mod mime;
+pub mod mime_limits;
 pub mod model;
 pub mod notify;
 pub mod oauth;

@@ -499,6 +499,9 @@ pub struct Message {
     /// icon stands for the sender. Only ever from the server's word, see [`crate::mime::ParsedMessage`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub system_notice: bool,
+    /// The body isn't on this device and couldn't be loaded just now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub body_missing: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1120,9 +1123,10 @@ pub enum EngineEvent {
     MailReceived { account_id: String, message_ids: Vec<String> },
     #[serde(rename = "account:status", rename_all = "camelCase")]
     AccountStatus { account_id: String, status: AccountStatus },
-    /// A queued message went out.
+    /// A queued message went out. Without `copy_stored`, Sent couldn't take its copy yet: that is
+    /// tried again, and the draft stays until it worked.
     #[serde(rename = "send:done", rename_all = "camelCase")]
-    SendDone { send_id: String, account_id: String },
+    SendDone { send_id: String, account_id: String, copy_stored: bool },
     /// A queued message couldn't be sent; it was kept as a draft where possible. `held` when it
     /// waits in the outbox instead (with the scheduled mail), because Drafts couldn't take it or
     /// it may have gone out already.

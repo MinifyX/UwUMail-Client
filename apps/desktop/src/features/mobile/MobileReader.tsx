@@ -121,7 +121,9 @@ export function MobileReader({ threadId }: { threadId: string }) {
 
   useEffect(() => {
     if (!messages) return;
-    const unseen = messages.filter((m) => !m.flags.seen && !isReadOnly(accounts, m.accountId)).map((m) => m.id);
+    const unseen = messages
+      .filter((m) => !m.flags.seen && !m.bodyMissing && !isReadOnly(accounts, m.accountId))
+      .map((m) => m.id);
     if (unseen.length > 0) void actions.setFlags(unseen, { seen: true });
     // Only when a different thread finished loading, not on every refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps

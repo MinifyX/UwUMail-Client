@@ -220,6 +220,7 @@
   },
   "toast": {
     "sent": "Mail gesendet",
+    "sentWithoutCopy": "Mail gesendet. Die Kopie für „Gesendet“ konnte noch nicht abgelegt werden, das wird gleich noch einmal versucht.",
     "sendFailed": "Die Mail konnte nicht gesendet werden. {{reason}}",
     "archived": "Archiviert",
     "trashed": "In den Papierkorb verschoben",

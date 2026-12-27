@@ -49,7 +49,7 @@ const SEARCH_LIMIT: usize = 200;
 pub struct EmailSync {
     pub new_message_ids: Vec<String>,
     pub changed: bool,
-    /// False on the very first sync, so an initial import doesn't ring.
+    /// False until the first sync went through, so an initial import doesn't ring.
     pub had_messages: bool,
 }
 
@@ -238,17 +238,21 @@ async fn existing(client: &Client, remote_ids: Vec<String>) -> Result<(Vec<Value
 }
 
 /// Brings the account's emails in the store up to date. Emails received
-/// before `full_after` (Unix seconds) are stored as previews, like large ones.
+/// before `full_after` (Unix seconds) are stored as previews, like large ones. `keep` as for
+/// [`sync_mailboxes`]. What was stored is in `result` even when the sync fails half way.
 pub async fn sync_emails(
     client: &Client,
     store: &Store,
     account_id: &str,
     full_after: Option<i64>,
-) -> Result<EmailSync> {
+    keep: &HashSet<String>,
+    result: &mut EmailSync,
+) -> Result<()> {
     let known = store.remote_messages(account_id)?;
-    let mut result = EmailSync { had_messages: !known.is_empty(), ..EmailSync::default() };
+    let since = store.sync_state(account_id, EMAIL_STATE)?;
+    result.had_messages = since.is_some();
 
-    let (emails, destroyed, state) = match store.sync_state(account_id, EMAIL_STATE)? {
+    let (emails, destroyed, state) = match since {
         None => {
             let (emails, state) = initial_listing(client, store, account_id).await?;
             (emails, Vec::new(), state)
@@ -264,8 +268,16 @@ pub async fn sync_emails(
         },
     };
 
-    let folders: HashMap<String, FolderRecord> =
-        store.folder_records(account_id)?.into_iter().map(|f| (f.path.clone(), f)).collect();
+    let load_folders = || -> Result<HashMap<String, FolderRecord>> {
+        Ok(store.folder_records(account_id)?.into_iter().map(|f| (f.path.clone(), f)).collect())
+    };
+    let mut folders = load_folders()?;
+    // A mailbox made since the mailboxes were read: without it its mail would be passed over for good.
+    let unknown = |id: &String| !folders.contains_key(id);
+    if emails.iter().filter_map(|email| email.get("mailboxIds")?.as_object()).flat_map(Map::keys).any(unknown) {
+        result.changed |= sync_mailboxes(client, store, account_id, keep).await?;
+        folders = load_folders()?;
+    }
 
     // The latest version of each email wins; destroyed ones are dropped.
     let destroyed: HashSet<String> = destroyed.into_iter().collect();
@@ -339,13 +351,13 @@ pub async fn sync_emails(
         }
     }
 
-    for (_, local) in store_previews(client, store, account_id, large).await? {
-        result.new_message_ids.push(local);
-        result.changed = true;
-    }
+    let mut previews = Vec::new();
+    let stored = store_previews(client, store, account_id, large, &mut previews).await;
+    result.changed |= !previews.is_empty();
+    result.new_message_ids.extend(previews.into_iter().map(|(_, local)| local));
+    stored?;
 
-    store.set_sync_state(account_id, EMAIL_STATE, Some(&state))?;
-    Ok(result)
+    store.set_sync_state(account_id, EMAIL_STATE, Some(&state))
 }
 
 fn size_of(email: &Value) -> u64 {
@@ -357,14 +369,14 @@ fn received(email: &Value) -> Option<i64> {
 }
 
 /// Stores emails with their headers and the server's preview text; the body
-/// downloads when one is opened. Returns (JMAP id, local id) of those added.
+/// downloads when one is opened. `added` gets (JMAP id, local id) of each, also before an error.
 async fn store_previews(
     client: &Client,
     store: &Store,
     account_id: &str,
     emails: Vec<(Value, String, MessageFlags)>,
-) -> Result<Vec<(String, String)>> {
-    let mut added = Vec::new();
+    added: &mut Vec<(String, String)>,
+) -> Result<()> {
     for chunk in jmap::chunks(&emails, client.session.max_objects_in_get) {
         let ids: Vec<&str> = chunk.iter().filter_map(|(email, _, _)| text(email, "id")).collect();
         let responses = client
@@ -401,7 +413,7 @@ async fn store_previews(
             }
         }
     }
-    Ok(added)
+    Ok(())
 }
 
 /// Asks the server for emails matching `query` (text, operators), in one mailbox or everywhere,
@@ -462,10 +474,13 @@ pub async fn search(
             missing.push((email, folder_id, flags));
         }
     }
-    local.extend(store_previews(client, store, account_id, missing).await?);
+    let mut added = Vec::new();
+    store_previews(client, store, account_id, missing, &mut added).await?;
+    local.extend(added);
     Ok(order.into_iter().filter_map(|id| local.remove(&id)).collect())
 }
 
+/// Emails gone from the server meanwhile are passed over; the next sync removes them here.
 async fn update_emails(client: &Client, remote_ids: &[String], patch: Value) -> Result<()> {
     for chunk in jmap::chunks(remote_ids, 250) {
         let responses = client
@@ -474,7 +489,7 @@ async fn update_emails(client: &Client, remote_ids: &[String], patch: Value) -> 
                 json!({ "accountId": client.account_id(), "update": jmap::patch_all(&chunk, &patch) }),
             )])
             .await?;
-        if let Some(error) = jmap::set_errors(responses.get(0, "Email/set")?) {
+        if let Some(error) = jmap::set_errors_except_gone(responses.get(0, "Email/set")?) {
             return Err(error.into());
         }
     }
@@ -584,7 +599,7 @@ pub async fn destroy_emails(client: &Client, remote_ids: &[String]) -> Result<()
     for chunk in jmap::chunks(remote_ids, 250) {
         let responses =
             client.call(vec![("Email/set", json!({ "accountId": client.account_id(), "destroy": chunk }))]).await?;
-        if let Some(error) = jmap::set_errors(responses.get(0, "Email/set")?).filter(|e| e.kind != "notFound") {
+        if let Some(error) = jmap::set_errors_except_gone(responses.get(0, "Email/set")?) {
             return Err(error.into());
         }
     }
@@ -762,7 +777,7 @@ async fn drain_mailbox(client: &Client, mailbox_id: &str, trash_id: Option<&str>
         let responses = client
             .call(vec![("Email/set", json!({ "accountId": account, "update": update, "destroy": destroy }))])
             .await?;
-        if let Some(error) = jmap::set_errors(responses.get(0, "Email/set")?).filter(|e| e.kind != "notFound") {
+        if let Some(error) = jmap::set_errors_except_gone(responses.get(0, "Email/set")?) {
             return Err(error.into());
         }
     }

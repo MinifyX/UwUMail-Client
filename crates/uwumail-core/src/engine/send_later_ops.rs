@@ -99,14 +99,14 @@ impl Engine {
         };
         let result = self.send(message.clone()).await;
         match result {
-            Ok(()) => {
+            Ok(copy_stored) => {
                 if let Err(error) = self.inner.store.finish_outbox(&id) {
                     tracing::warn!("Couldn't clear a sent mail from the outbox: {error}");
                 }
                 if later {
                     self.inner.emit(EngineEvent::ScheduledChanged {});
                 }
-                self.inner.emit(EngineEvent::SendDone { send_id: id, account_id });
+                self.inner.emit(EngineEvent::SendDone { send_id: id, account_id, copy_stored });
             }
             Err(error) => {
                 // Not reachable right now (e.g. just woken up): later mail tries again for a

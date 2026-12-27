@@ -16,6 +16,7 @@ mod jmap_account;
 mod jmap_hostile;
 mod jmap_push;
 mod jmap_scheduled;
+mod jmap_sync;
 mod mcp_approvals;
 mod news;
 mod pictures_live;

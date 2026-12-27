@@ -2583,7 +2583,7 @@ fn allow_concern(assessment: &mut spam::Assessment) {
 
 /// A raw message parsed, at most its first [`MAX_PARSED_RAW`] bytes.
 fn parse_capped(raw: &[u8]) -> Option<mail_parser::Message<'_>> {
-    mail_parser::MessageParser::default().parse(&raw[..raw.len().min(MAX_PARSED_RAW)])
+    crate::mime_limits::parse_message(&raw[..raw.len().min(MAX_PARSED_RAW)])
 }
 
 #[cfg(test)]

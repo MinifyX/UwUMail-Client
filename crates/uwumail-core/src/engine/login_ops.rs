@@ -119,15 +119,7 @@ impl Engine {
             None
         };
         self.stop_push_briefly(account_id).await;
-        let runtime = self.inner.accounts.lock().unwrap().remove(account_id);
-        if let Some(runtime) = runtime {
-            if let Some(task) = runtime.task {
-                task.abort();
-            }
-            if let Some(mut session) = runtime.commands.lock().await.take() {
-                let _ = session.logout().await;
-            }
-        }
+        self.stop_account(account_id).await;
         self.inner.secrets.set(account_id, &Secret::Password { password: made.password })?;
         if username != account.username {
             self.inner.store.set_account_username(account_id, &username)?;

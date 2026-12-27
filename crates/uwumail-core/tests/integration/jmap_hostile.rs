@@ -632,7 +632,7 @@ fn draft_answer(request: &Request, created: &str) -> Response {
     Response::json(&json!({ "methodResponses": responses, "sessionState": "s1" }))
 }
 
-fn draft_store() -> uwumail_core::store::Store {
+pub fn draft_store() -> uwumail_core::store::Store {
     use uwumail_core::model::{AccountColor, AuthKind, Protocol, Security, ServerSettings};
     let store = uwumail_core::store::Store::open_in_memory().unwrap();
     store

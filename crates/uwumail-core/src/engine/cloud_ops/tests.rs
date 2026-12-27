@@ -613,7 +613,8 @@ async fn a_refresh_waiting_for_another_uses_the_newest_refresh_token() {
     let s = setup(AuthKind::Microsoft, OWN, move |request: &Request| token_reply(request, &tokens, None)).await;
     let record = s.engine.inner.store.account("m").unwrap();
     // Another refresh holds the lock and rotates the refresh token meanwhile.
-    let busy = s.engine.inner.tokens.lock().await;
+    let lock = s.engine.inner.account_lock(AccountWork::Token, "m");
+    let busy = lock.lock().await;
     let secrets = s.secrets.clone();
     let other = async move {
         tokio::task::yield_now().await;

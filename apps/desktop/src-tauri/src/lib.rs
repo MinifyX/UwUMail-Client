@@ -596,7 +596,7 @@ async fn unblock_sender(engine: State<'_, Engine>, sender: BlockedSender) -> Com
 
 #[tauri::command]
 async fn send_message(engine: State<'_, Engine>, message: OutgoingMessage) -> CommandResult<()> {
-    engine.send(message).await
+    engine.send(message).await.map(|_| ())
 }
 
 #[tauri::command]

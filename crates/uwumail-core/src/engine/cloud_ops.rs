@@ -124,7 +124,8 @@ impl Inner {
         }
         let provider = provider_of(account)?;
         // The mail token's lock: both refresh with the same token, which Microsoft may replace.
-        let _refreshing = self.tokens.lock().await;
+        let refresh = self.account_lock(AccountWork::Token, &holder);
+        let _refreshing = refresh.lock().await;
         // Someone else may have refreshed while this waited.
         if let Some(token) = cached().await {
             return Ok(token);

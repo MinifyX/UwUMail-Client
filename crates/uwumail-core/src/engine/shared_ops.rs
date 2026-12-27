@@ -441,12 +441,14 @@ impl Engine {
         .await?;
         let _ = session.logout().await;
         {
-            // Under the mail tokens' lock: a refresh running meanwhile could replace the refresh token.
-            let mut mail_tokens = self.inner.tokens.lock().await;
+            // Under its tokens' lock: a refresh running meanwhile could replace the refresh token.
+            let refresh = self.inner.account_lock(AccountWork::Token, &holder_id);
+            let _refreshing = refresh.lock().await;
             // The new sign-in's app from now on: a company account moves to the business app here.
             // Only now, after it worked: a refused or cancelled sign-in leaves the old one as it was.
             self.inner.secrets.set(&holder_id, &Secret::OAuth { refresh_token, microsoft_app: tokens.app })?;
-            mail_tokens.insert(holder_id.clone(), (tokens.access_token.clone(), Instant::now() + tokens.expires_in));
+            let until = Instant::now() + tokens.expires_in;
+            self.inner.tokens.lock().await.insert(holder_id.clone(), (tokens.access_token.clone(), until));
         }
         if provider == OAuthProvider::Microsoft {
             self.after_microsoft_sign_in(&holder, &tokens.access_token);

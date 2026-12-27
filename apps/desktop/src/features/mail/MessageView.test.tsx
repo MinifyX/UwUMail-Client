@@ -39,12 +39,12 @@ const message: Message = {
   attachments: [],
 };
 
-function show() {
+function show(extra: Partial<Message> = {}) {
   shownBodies.length = 0;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MessageView message={message} accounts={[]} collapsed={false} onExpand={() => {}} />
+      <MessageView message={{ ...message, ...extra }} accounts={[]} collapsed={false} onExpand={() => {}} />
     </QueryClientProvider>,
   );
   const root = document.createElement("div");
@@ -73,4 +73,13 @@ describe("tracking pixels in the reader", () => {
     expect(show()).toEqual(["https://cdn.pixelparts.example/hero.png", "https://pixelparts.example/o.gif"]);
     expect(screen.queryByText(/tracker blocked/)).toBeNull();
   });
+});
+
+it("says when only this mail of a conversation couldn't be loaded", async () => {
+  await loadBackend();
+  await i18n.changeLanguage("en");
+  show({ bodyMissing: true, bodyHtml: null });
+  expect(shownBodies).toEqual([]);
+  expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  cleanup();
 });

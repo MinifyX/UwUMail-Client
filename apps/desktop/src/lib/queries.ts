@@ -808,7 +808,8 @@ export function useBackendEvents() {
           void client.invalidateQueries({ queryKey: queryKeys.senderGroups });
           break;
         case "send:done":
-          toast(t("toast.sent"), "success", "sent");
+          if (event.copyStored === false) toast(t("toast.sentWithoutCopy"), "info");
+          else toast(t("toast.sent"), "success", "sent");
           void client.invalidateQueries({ queryKey: queryKeys.threads });
           break;
         case "send:failed":
