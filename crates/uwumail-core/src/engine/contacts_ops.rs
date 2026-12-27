@@ -176,7 +176,7 @@ impl Inner {
                         SourceState::Unavailable { problem: problem.clone(), since: Instant::now() },
                     );
                 }
-                if problem.code == ErrorCode::NotSupported && account.auth == AuthKind::Password {
+                if dav::none_everywhere(&problem, &dav::CARDDAV_SERVICE) && account.auth == AuthKind::Password {
                     // Also past a restart, so the contacts aren't offered again at every start.
                     let _ = self.store.set_carddav_none_at(account_id, Some(now_millis() / 1000));
                 }
@@ -676,7 +676,7 @@ impl Engine {
                 let url = book_url
                     .join(&vcard::file_name(&uid))
                     .map_err(|_| Error::internal("The contact's address couldn't be built."))?;
-                carddav::put_card(&client, &url, &text, None).await?;
+                carddav::put_card(&client, &url, &text, dav::Write::New).await?;
                 url.path().to_string()
             }
         };
@@ -716,57 +716,57 @@ impl Engine {
             return Err(Error::invalid("Move a contact by giving its new address book."));
         }
         let source = self.inner.contacts_source(account_id).await?;
-        match source {
-            source @ (Source::Graph { .. } | Source::Google) => {
-                // Their photo is written apart from the contact (photo_ops).
-                patch.remove(crate::contacts::cloud_cards::REMOTE_PHOTO);
-                let photo = super::photo_ops::take_photo_change(&mut patch)?;
-                if !patch.is_empty() || target.is_some() {
-                    self.inner.cloud_update_card(account_id, &source, remote, &patch, target.as_ref()).await?;
-                }
-                if let Some(photo) = &photo {
-                    self.inner.cloud_set_photo(account_id, &source, remote, photo.as_ref()).await?;
-                }
-            }
-            Source::Jmap => {
-                if let Some(target) = &target {
-                    patch.insert("addressBookIds".into(), json!({ target.remote.clone(): true }));
-                }
-                let client = self.inner.jmap_client(account_id).await?;
-                jmap_contacts::update_card(&client, remote, patch).await?;
-            }
-            Source::Dav { client, home } => {
-                let read = read_dav_card(&client, &home, remote).await?;
-                let mut card = Value::Object(read.card);
-                jscal::apply_patch(&mut card, &patch)?;
-                let Value::Object(mut card) = card else {
-                    return Err(Error::internal("The contact isn't an object any more."));
-                };
-                card.insert("updated".into(), json!(now_utc_text()));
-                let text = vcard_text(&card)?;
-                let target_url = match &target {
-                    Some(entry) => Some(contacts::dav_url(&home, &entry.remote)?),
-                    None => None,
-                };
-                match target_url.filter(|url| !read.url.path().starts_with(url.path())) {
-                    None => {
-                        carddav::put_card(&client, &read.url, &text, read.etag.as_deref()).await?;
+        let written: Result<()> = async {
+            match source {
+                source @ (Source::Graph { .. } | Source::Google) => {
+                    // Their photo is written apart from the contact (photo_ops).
+                    patch.remove(crate::contacts::cloud_cards::REMOTE_PHOTO);
+                    let photo = super::photo_ops::take_photo_change(&mut patch)?;
+                    if !patch.is_empty() || target.is_some() {
+                        self.inner.cloud_update_card(account_id, &source, remote, &patch, target.as_ref()).await?;
                     }
-                    Some(target_url) => {
-                        // Moving between address books: write it there, then take it away here.
-                        let name =
-                            read.url.path_segments().and_then(|mut s| s.next_back()).unwrap_or("card.vcf").to_string();
-                        let moved = target_url
-                            .join(&name)
-                            .map_err(|_| Error::internal("The contact's address couldn't be built."))?;
-                        carddav::put_card(&client, &moved, &text, None).await?;
-                        dav::delete(&client, &read.url, read.etag.as_deref()).await?;
+                    if let Some(photo) = &photo {
+                        self.inner.cloud_set_photo(account_id, &source, remote, photo.as_ref()).await?;
+                    }
+                }
+                Source::Jmap => {
+                    if let Some(target) = &target {
+                        patch.insert("addressBookIds".into(), json!({ target.remote.clone(): true }));
+                    }
+                    let client = self.inner.jmap_client(account_id).await?;
+                    jmap_contacts::update_card(&client, remote, patch).await?;
+                }
+                Source::Dav { client, home } => {
+                    let read = read_dav_card(&client, &home, remote).await?;
+                    let mut card = Value::Object(read.card);
+                    jscal::apply_patch(&mut card, &patch)?;
+                    let Value::Object(mut card) = card else {
+                        return Err(Error::internal("The contact isn't an object any more."));
+                    };
+                    card.insert("updated".into(), json!(now_utc_text()));
+                    let text = vcard_text(&card)?;
+                    let target_url = match &target {
+                        Some(entry) => Some(contacts::dav_url(&home, &entry.remote)?),
+                        None => None,
+                    };
+                    match target_url.filter(|url| !read.url.path().starts_with(url.path())) {
+                        None => {
+                            carddav::put_card(&client, &read.url, &text, dav::Write::Replace(read.etag.as_deref()))
+                                .await?;
+                        }
+                        Some(target_url) => {
+                            let etag = read.etag.as_deref();
+                            dav::move_object(&client, &read.url, etag, &target_url, &text, carddav::CARD_TYPE).await?;
+                        }
                     }
                 }
             }
+            Ok(())
         }
+        .await;
+        // Also after a failure: a move may be done halfway.
         self.inner.contacts_changed(account_id);
-        Ok(())
+        written
     }
 
     pub async fn delete_contact_card(&self, card_id: &str) -> Result<()> {

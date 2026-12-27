@@ -119,7 +119,7 @@ async fn events_travel_through_the_servers_caldav() {
     // A weekly series with four occurrences.
     let uid = uuid::Uuid::new_v4().to_string();
     let object = calendar.join(&format!("{uid}.ics")).unwrap();
-    dav::put_object(&client, &object, &new_object(&weekly(calendar.path()), &uid), None).await.unwrap();
+    dav::put_object(&client, &object, &new_object(&weekly(calendar.path()), &uid), dav::Write::New).await.unwrap();
     let found = occurrences(&client, &calendar, &object).await;
     assert_eq!(found.len(), 4, "a weekly series with four occurrences");
     // 18:00 in Berlin is 17:00 UTC in January.
@@ -129,7 +129,9 @@ async fn events_travel_through_the_servers_caldav() {
     assert!(editable);
     assert_eq!(rule.unwrap().count, Some(4));
     // Creating it again doesn't overwrite it.
-    assert!(dav::put_object(&client, &object, &new_object(&weekly(calendar.path()), &uid), None).await.is_err());
+    assert!(
+        dav::put_object(&client, &object, &new_object(&weekly(calendar.path()), &uid), dav::Write::New).await.is_err()
+    );
 
     // Changing it: only with the version read.
     let current = dav::get_object(&client, &object).await.unwrap();
@@ -142,8 +144,9 @@ async fn events_travel_through_the_servers_caldav() {
     assert_eq!(patch.len(), 2, "title and duration only: {patch:?}");
     jscal::apply_patch(event, &patch).unwrap();
     let text = ical::from_jscalendar(&group).unwrap();
-    dav::put_object(&client, &object, &text, current.etag.as_deref()).await.unwrap();
-    let stale = dav::put_object(&client, &object, &text, Some("\"not-the-etag\"")).await.unwrap_err();
+    dav::put_object(&client, &object, &text, dav::Write::Replace(current.etag.as_deref())).await.unwrap();
+    let stale =
+        dav::put_object(&client, &object, &text, dav::Write::Replace(Some("\"not-the-etag\""))).await.unwrap_err();
     assert_eq!(stale.code, ErrorCode::InvalidInput, "{}", stale.message);
     let found = occurrences(&client, &calendar, &object).await;
     assert_eq!(found[0].event["title"], json!("UwUMail CalDAV test, longer"));
@@ -156,7 +159,14 @@ async fn events_travel_through_the_servers_caldav() {
     let mut exclude = serde_json::Map::new();
     exclude.insert(format!("recurrenceOverrides/{}", jscal::pointer_segment(&second)), json!({ "excluded": true }));
     jscal::apply_patch(event, &exclude).unwrap();
-    dav::put_object(&client, &object, &ical::from_jscalendar(&group).unwrap(), current.etag.as_deref()).await.unwrap();
+    dav::put_object(
+        &client,
+        &object,
+        &ical::from_jscalendar(&group).unwrap(),
+        dav::Write::Replace(current.etag.as_deref()),
+    )
+    .await
+    .unwrap();
     let stored = dav::get_object(&client, &object).await.unwrap();
     assert!(stored.data.contains("EXDATE"), "{}", stored.data);
     let found = occurrences(&client, &calendar, &object).await;
@@ -191,7 +201,9 @@ async fn another_logins_calendars_stay_closed() {
     let their_calendar = dav::make_calendar(&theirs, &their_home, "Private", None).await.unwrap();
     let uid = uuid::Uuid::new_v4().to_string();
     let their_object = their_calendar.join(&format!("{uid}.ics")).unwrap();
-    dav::put_object(&theirs, &their_object, &new_object(&weekly(their_calendar.path()), &uid), None).await.unwrap();
+    dav::put_object(&theirs, &their_object, &new_object(&weekly(their_calendar.path()), &uid), dav::Write::New)
+        .await
+        .unwrap();
 
     let refused = |result: Result<(), uwumail_core::Error>, what: &str| {
         let error = result.expect_err(what);
@@ -209,7 +221,10 @@ async fn another_logins_calendars_stay_closed() {
     );
     refused(dav::get_object(&mine, &their_object).await.map(|_| ()), "reading their event");
     let overwrite = new_object(&weekly(their_calendar.path()), &uid).replace("UwUMail CalDAV test", "Changed");
-    refused(dav::put_object(&mine, &their_object, &overwrite, None).await.map(|_| ()), "writing into their calendar");
+    refused(
+        dav::put_object(&mine, &their_object, &overwrite, dav::Write::New).await.map(|_| ()),
+        "writing into their calendar",
+    );
     refused(dav::update_calendar(&mine, &their_calendar, Some("Renamed"), None).await, "renaming their calendar");
     // Deleting answers 404 for what the login can't see, which counts as gone: check it's still there.
     let _ = dav::delete(&mine, &their_object, None).await;

@@ -85,8 +85,8 @@ async fn an_address_book_is_found_and_read_whole() {
 async fn cards_are_written_with_preconditions() {
     let mail = https_stub(address_book_server).await;
     let url = mail.url(MAIL_HOST, "/dav/ab/mini/contacts/new.vcf");
-    assert_eq!(carddav::put_card(&client(), &url, CARD, None).await.unwrap().as_deref(), Some("\"2\""));
-    carddav::put_card(&client(), &url, CARD, Some("\"1\"")).await.unwrap();
+    assert_eq!(carddav::put_card(&client(), &url, CARD, dav::Write::New).await.unwrap().as_deref(), Some("\"2\""));
+    carddav::put_card(&client(), &url, CARD, dav::Write::Replace(Some("\"1\""))).await.unwrap();
     let puts: Vec<Request> = mail.seen().into_iter().filter(|r| r.method == "PUT").collect();
     assert_eq!(puts[0].header("if-none-match"), Some("*"));
     assert_eq!(puts[1].header("if-match"), Some("\"1\""));

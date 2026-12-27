@@ -210,3 +210,81 @@ END:VCALENDAR</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:
     assert!(asked.contains("a&lt;b&quot;&gt;&lt;/c:text-match&gt;"), "{asked}");
     assert_eq!(asked.matches("</c:text-match>").count(), 1, "{asked}");
 }
+
+/// "None here" is only remembered for long when every address answered.
+#[tokio::test]
+async fn a_server_that_is_down_is_not_a_missing_one() {
+    let none = https_stub(|_: &Request| Response::new(404, "")).await;
+    let down = https_stub(|_: &Request| Response::new(503, "")).await;
+    let well_known = |stub: &Stub| stub.url(MAIL_HOST, "/.well-known/caldav");
+    let refused = {
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        url::Url::parse(&format!("https://127.0.0.1:{port}/.well-known/caldav")).unwrap()
+    };
+    let service = &dav::CALDAV_SERVICE;
+
+    let error = dav::discover_among(&client(), &[well_known(&none), refused]).await.unwrap_err();
+    assert!(dav::none_everywhere(&error, service), "{error}");
+    let error = dav::discover_among(&client(), &[well_known(&none), well_known(&down)]).await.unwrap_err();
+    assert_eq!(error.code, ErrorCode::NotSupported);
+    assert!(!dav::none_everywhere(&error, service), "{error}");
+    let error = dav::discover_among(&client(), &[well_known(&down)]).await.unwrap_err();
+    assert_eq!(error.code, ErrorCode::ConnectionFailed);
+}
+
+/// Weak etags never match `If-Match`: the strong one comes from the property, and without any the
+/// object is replaced rather than created.
+#[tokio::test]
+async fn objects_without_a_usable_etag_can_be_changed() {
+    let etags = |property: &'static str| {
+        https_stub(move |request: &Request| match request.method.as_str() {
+            "GET" => Response::new(200, "BEGIN:VCALENDAR").header("ETag", "W/\"1\""),
+            "PROPFIND" => Response::multistatus(format!(
+                r#"<d:multistatus xmlns:d="DAV:"><d:response><d:href>/dav/a.ics</d:href><d:propstat><d:prop>
+<d:getetag>{property}</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"#
+            )),
+            _ => Response::new(204, ""),
+        })
+    };
+    for (property, sent) in [("\"1\"", Some("\"1\"")), ("W/\"1\"", None)] {
+        let server = etags(property).await;
+        let url = server.url(MAIL_HOST, "/dav/a.ics");
+        let object = dav::get_object(&client(), &url).await.unwrap();
+        assert_eq!(object.etag.as_deref(), sent);
+        dav::put_object(&client(), &url, "x", dav::Write::Replace(object.etag.as_deref())).await.unwrap();
+        let put = server.seen().pop().unwrap();
+        assert_eq!(put.header("if-match"), sent);
+        assert_eq!(put.header("if-none-match"), None);
+    }
+}
+
+/// A move that fails halfway leaves no second copy.
+#[tokio::test]
+async fn a_move_never_leaves_two_copies() {
+    let moves = |move_status: u16, delete_status: u16| {
+        https_stub(move |request: &Request| match (request.method.as_str(), request.path.as_str()) {
+            ("MOVE", _) => Response::new(move_status, ""),
+            ("DELETE", "/dav/old/a.ics") => Response::new(delete_status, ""),
+            _ => Response::new(201, ""),
+        })
+    };
+    for (move_status, delete_status, ok, expected) in [
+        (201, 500, true, vec!["MOVE /dav/old/a.ics", "PUT /dav/new/a.ics"]),
+        (405, 204, true, vec!["MOVE /dav/old/a.ics", "PUT /dav/new/a.ics", "DELETE /dav/old/a.ics"]),
+        (
+            405,
+            403,
+            false,
+            vec!["MOVE /dav/old/a.ics", "PUT /dav/new/a.ics", "DELETE /dav/old/a.ics", "DELETE /dav/new/a.ics"],
+        ),
+        (412, 204, false, vec!["MOVE /dav/old/a.ics"]),
+    ] {
+        let server = moves(move_status, delete_status).await;
+        let from = server.url(MAIL_HOST, "/dav/old/a.ics");
+        let to = server.url(MAIL_HOST, "/dav/new/");
+        let moved = dav::move_object(&client(), &from, Some("\"1\""), &to, "x", dav::CALENDAR_TYPE).await;
+        assert_eq!(moved.is_ok(), ok, "{move_status} {delete_status}");
+        let seen: Vec<String> = server.seen().iter().map(|r| format!("{} {}", r.method, r.path)).collect();
+        assert_eq!(seen, expected);
+    }
+}
