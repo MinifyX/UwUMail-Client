@@ -65,8 +65,6 @@
         "body": "Ordne in den Einstellungen unter Postfächer eins zu."
       }
     },
-    "count_one": "{{count}} Mail",
-    "count_other": "{{count}} Mails",
     "selected_one": "{{count}} ausgewählt",
     "selected_other": "{{count}} ausgewählt",
     "clearSelection": "Auswahl aufheben",
@@ -684,7 +682,6 @@
   "common": {
     "cancel": "Abbrechen",
     "close": "Schließen",
-    "remove": "Entfernen",
     "retry": "Nochmal versuchen",
     "yesterday": "Gestern",
     "save": "Speichern",
@@ -725,7 +722,6 @@
     "phone": "Telefon",
     "notPdf": "Diese Datei gibt sich als PDF aus, ist aber keins, deshalb wird sie hier nicht angezeigt. Speichere sie oder öffne sie mit einer App, wenn du ihr vertraust.",
     "dangerOpen": "Trotzdem öffnen",
-    "dangerCancel": "Nicht öffnen",
     "packageBlocked": "App-Pakete aus Mails öffnet UwUMail nicht. Speichere die Datei in Downloads, wenn du sie erwartet hast und dem Absender vertraust.",
     "tnef": "Outlook hat diese Mail verpackt, und sie ließ sich nicht auspacken. Bei einem UwUMail-Konto hilft ein Update des Servers.",
     "dangerSave": "Trotzdem speichern",
@@ -776,8 +772,7 @@
     "safeLink": "Microsoft-Safe-Link entfernt",
     "safeLinkBody": "Microsoft hatte diesen Link in eine Prüfadresse verpackt. Du siehst und öffnest stattdessen die echte Adresse.",
     "unsupported": "Diese Art Link öffnet UwUMail nicht.",
-    "sheetTitle": "Link",
-    "safeLinkRemoved": "Microsoft-Safe-Link entfernt"
+    "sheetTitle": "Link"
   },
   "dates": {
     "barLabel": "Termine in dieser Mail",
@@ -841,18 +836,12 @@
       "notSpam": "Kein Spam",
       "snooze": "Zurückstellen"
     },
-    "pull": {
-      "pull": "Zum Aktualisieren ziehen",
-      "release": "Loslassen zum Aktualisieren",
-      "refreshing": "Suche nach neuen Mails"
-    },
     "draft": {
       "to": "An {{names}}",
       "continue": "Weiterschreiben"
     },
     "more": "Mehr",
     "actions": "Aktionen",
-    "replyAllShort": "Allen",
     "lock": {
       "title": "UwUMail ist gesperrt",
       "body": "Entsperre mit Fingerabdruck, Gesicht oder der PIN deines Handys.",
@@ -1385,7 +1374,6 @@
     "locality": "Ort",
     "country": "Land",
     "birthday": "Geburtstag",
-    "birthdayWithoutYear": "{{date}}, ohne Jahr",
     "clearBirthday": "Geburtstag entfernen",
     "addressBook": "Adressbuch",
     "note": "Notiz",
@@ -1554,7 +1542,6 @@
     "stop": "Stopp",
     "retry": "Nochmal versuchen",
     "usedProvider": "Antwort von {{provider}}",
-    "menuGroup": "KI-Assistent",
     "feature": {
       "compose": "Schreiben",
       "summarize": "Zusammenfassungen",
@@ -1740,9 +1727,6 @@
       }
     },
     "labels": {
-      "title": "Labels",
-      "description": "Deine eigenen Wörter für Arten von Mails. Labels erscheinen hier und in anderen Mail-Apps (als Schlagwörter). Das Modell wählt nur aus deinen Labels; es verschiebt, löscht oder beantwortet nie eine Mail.",
-      "descriptionManual": "Deine eigenen Wörter für Arten von Mails, von Hand in der Leseansicht gesetzt. Sie erscheinen auch in anderen Mail-Apps (als Schlagwörter).",
       "auto": "Neue Mails automatisch labeln",
       "autoDesc": "Eingehende Mails bekommen das eine Label, das am besten passt, manchmal ein zweites, und keins, wenn das Modell unsicher ist. Dafür liest das Modell die Namen und Beschreibungen deiner Labels und den Anfang jeder Mail.",
       "autoNoLabels": "Leg zuerst ein paar Labels an; dann bekommen eingehende Mails die passenden.",
@@ -1972,9 +1956,7 @@
       },
       "times": "{{count}} × {{what}}",
       "sometimes": "{{what}} (manchmal)",
-      "tokens": "≈ {{formatted}} Tokens",
-      "calls_one": "{{formatted}} Aufruf",
-      "calls_other": "{{formatted}} Aufrufe"
+      "tokens": "≈ {{formatted}} Tokens"
     },
     "local": {
       "title": "Auf diesem Computer gefunden",
@@ -2224,15 +2206,6 @@
       "words": "Sehr ähnliche Wörter wie „{{name}}“: {{words}}",
       "hint": "Speichern geht trotzdem, aber Mails bekommen dann vielleicht das falsche der beiden."
     },
-    "added_one": "„{{name}}“ vergeben",
-    "added_other": "„{{name}}“ an {{count}} Unterhaltungen vergeben",
-    "removed_one": "„{{name}}“ entfernt",
-    "removed_other": "„{{name}}“ von {{count}} Unterhaltungen entfernt",
-    "pickerTitle": "Labels",
-    "pickerSearch": "Label suchen oder anlegen",
-    "pickerEmpty": "Noch keine Labels. Tippe einen Namen, um eins anzulegen.",
-    "pickerNone": "Kein Label mit diesem Namen.",
-    "createNamed": "„{{name}}“ anlegen",
     "notForAI": {
       "name": "Nicht für KI",
       "description": "KI-Assistenten können Mails mit diesem Label weder lesen noch ändern. Du setzt es von Hand.",
@@ -2266,7 +2239,6 @@
     "removeConfirm": "Das gemeinsame Postfach {{email}} entfernen? Es kommt nicht automatisch wieder dazu; du kannst es jederzeit per Adresse hinzufügen. Die Mails auf dem Server bleiben unberührt.",
     "removeWithShared_one": "Auch sein gemeinsames Postfach entfernen",
     "removeWithShared_other": "Auch seine {{count}} gemeinsamen Postfächer entfernen",
-    "toggle": "Gemeinsame Postfächer von {{email}} ein- oder ausblenden",
     "accountMenu": "Mehr für {{email}}",
     "readOnly": "Nur lesen: Du kannst die Mails lesen, aber nicht ändern."
   },
@@ -2700,8 +2672,6 @@
     "noAutofillHint": "Aus dem Mailtext erkannt, Herkunft nicht bestätigt: kein automatisches Einfügen.",
     "linkNoAutofill": "Anmeldelink: wird nicht automatisch eingefügt.",
     "link": "Anmeldelink",
-    "open": "Öffnen",
-    "openLabel": "Anmeldelink für {{origin}} öffnen",
     "openOn": "Link öffnen – {{host}}",
     "foreignHint": "Ziel-Domain {{host}} weicht vom Absender ab. Öffne den Link nur, wenn du ihn gerade angefordert hast.",
     "foreignTag": "Andere Domain",
@@ -3142,7 +3112,6 @@
         "weekly": "Reports der letzten Woche"
       },
       "passed": "{{rate}} bestanden",
-      "menu": "Zusammenfassung",
       "choice": {
         "off": "Keine Zusammenfassung",
         "daily": "Täglich um 8 Uhr",

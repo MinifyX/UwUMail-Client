@@ -197,10 +197,6 @@
     "sheetTitle": "Link"
   },
   "mobile": {
-    "pull": {
-      "release": "Loslassen, dann guck ich nach ✧",
-      "refreshing": "Nyu sieht nach neuer Post (｡･ω･｡)"
-    },
     "lock": {
       "title": "Nyu hält ein Nickerchen (˘ω˘)",
       "body": "Weck mich mit deinem Fingerabdruck, Gesicht oder deiner PIN."

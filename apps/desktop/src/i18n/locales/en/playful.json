@@ -197,10 +197,6 @@
     "sheetTitle": "Link"
   },
   "mobile": {
-    "pull": {
-      "release": "Let go and I'll check ✧",
-      "refreshing": "Nyu is checking the mailbox (｡･ω･｡)"
-    },
     "lock": {
       "title": "Nyu is taking a nap (˘ω˘)",
       "body": "Wake me with your fingerprint, face or PIN."

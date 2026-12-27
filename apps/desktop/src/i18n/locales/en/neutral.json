@@ -65,8 +65,6 @@
         "body": "Assign one in Settings under Mailboxes."
       }
     },
-    "count_one": "{{count}} message",
-    "count_other": "{{count}} messages",
     "selected_one": "{{count}} selected",
     "selected_other": "{{count}} selected",
     "clearSelection": "Clear selection",
@@ -684,7 +682,6 @@
   "common": {
     "cancel": "Cancel",
     "close": "Close",
-    "remove": "Remove",
     "retry": "Try again",
     "yesterday": "Yesterday",
     "save": "Save",
@@ -725,7 +722,6 @@
     "phone": "Phone",
     "notPdf": "This file says it's a PDF but isn't one, so it isn't shown here. Save it or open it with an app if you trust it.",
     "dangerOpen": "Open anyway",
-    "dangerCancel": "Don't open",
     "packageBlocked": "UwUMail doesn't open app packages from mails. Save the file to Downloads if you expected it and trust the sender.",
     "tnef": "Outlook packed this mail and it couldn't be unpacked. For a UwUMail account, updating the server helps.",
     "dangerSave": "Save anyway",
@@ -776,8 +772,7 @@
     "safeLink": "Microsoft Safe Link removed",
     "safeLinkBody": "Microsoft had wrapped this link in a scanner address. You see and open the real address instead.",
     "unsupported": "UwUMail doesn't open this kind of link.",
-    "sheetTitle": "Link",
-    "safeLinkRemoved": "Microsoft Safe Link removed"
+    "sheetTitle": "Link"
   },
   "dates": {
     "barLabel": "Appointments in this mail",
@@ -841,18 +836,12 @@
       "notSpam": "Not spam",
       "snooze": "Snooze"
     },
-    "pull": {
-      "pull": "Pull to refresh",
-      "release": "Release to refresh",
-      "refreshing": "Looking for new mail"
-    },
     "draft": {
       "to": "To {{names}}",
       "continue": "Continue writing"
     },
     "more": "More",
     "actions": "Actions",
-    "replyAllShort": "All",
     "lock": {
       "title": "UwUMail is locked",
       "body": "Unlock with your fingerprint, face or your phone's PIN.",
@@ -1385,7 +1374,6 @@
     "locality": "City",
     "country": "Country",
     "birthday": "Birthday",
-    "birthdayWithoutYear": "{{date}}, without year",
     "clearBirthday": "Remove birthday",
     "addressBook": "Address book",
     "note": "Note",
@@ -1554,7 +1542,6 @@
     "stop": "Stop",
     "retry": "Try again",
     "usedProvider": "Answered by {{provider}}",
-    "menuGroup": "AI assistant",
     "feature": {
       "compose": "Writing",
       "summarize": "Summaries",
@@ -1740,9 +1727,6 @@
       }
     },
     "labels": {
-      "title": "Labels",
-      "description": "Your own words for kinds of mail. Labels show up on mail here and in other mail apps (as keywords). The model only ever picks among your labels; it never moves, deletes or answers mail.",
-      "descriptionManual": "Your own words for kinds of mail, set by hand from the reader. They show up in other mail apps too (as keywords).",
       "auto": "Label new mail automatically",
       "autoDesc": "Incoming mail gets the one label that fits best, sometimes a second one, and none when the model isn't sure. For that the model reads your labels' names and descriptions and the start of each mail.",
       "autoNoLabels": "Add a few labels first; then incoming mail gets the ones that fit.",
@@ -1972,9 +1956,7 @@
       },
       "times": "{{count}} × {{what}}",
       "sometimes": "{{what}} (sometimes)",
-      "tokens": "≈ {{formatted}} tokens",
-      "calls_one": "{{formatted}} call",
-      "calls_other": "{{formatted}} calls"
+      "tokens": "≈ {{formatted}} tokens"
     },
     "local": {
       "title": "Found on this computer",
@@ -2224,15 +2206,6 @@
       "words": "Very similar words to “{{name}}”: {{words}}",
       "hint": "You can still save it, but mail might then get the wrong one of the two."
     },
-    "added_one": "“{{name}}” added",
-    "added_other": "“{{name}}” added to {{count}} conversations",
-    "removed_one": "“{{name}}” removed",
-    "removed_other": "“{{name}}” removed from {{count}} conversations",
-    "pickerTitle": "Labels",
-    "pickerSearch": "Find or create a label",
-    "pickerEmpty": "No labels yet. Type a name to create one.",
-    "pickerNone": "No label with this name.",
-    "createNamed": "Create “{{name}}”",
     "notForAI": {
       "name": "Not for AI",
       "description": "AI assistants can't read or change mails with this label. You set it by hand.",
@@ -2266,7 +2239,6 @@
     "removeConfirm": "Remove the shared mailbox {{email}}? It isn't added again automatically; you can add it by address any time. Mail on the server isn't touched.",
     "removeWithShared_one": "Also remove its shared mailbox",
     "removeWithShared_other": "Also remove its {{count}} shared mailboxes",
-    "toggle": "Show or hide the shared mailboxes of {{email}}",
     "accountMenu": "More for {{email}}",
     "readOnly": "Read only: you can read its mail, not change it."
   },
@@ -2700,8 +2672,6 @@
     "noAutofillHint": "Found in the mail text, origin not confirmed: not filled in automatically.",
     "linkNoAutofill": "Sign-in link: never filled in automatically.",
     "link": "Sign-in link",
-    "open": "Open",
-    "openLabel": "Open sign-in link for {{origin}}",
     "openOn": "Open link – {{host}}",
     "foreignHint": "The target domain {{host}} differs from the sender. Only open the link if you just asked for it.",
     "foreignTag": "Other domain",
@@ -3142,7 +3112,6 @@
         "weekly": "Last week's reports"
       },
       "passed": "{{rate}} passed",
-      "menu": "Summary",
       "choice": {
         "off": "No summary",
         "daily": "Daily at 8:00",
