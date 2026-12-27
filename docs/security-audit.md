@@ -674,3 +674,26 @@ Fix: [install.md](install.md) points `TMPDIR` at a private folder for `--appimag
 1. A GitHub environment for the signing secrets, limited to release tags (IRI2).
 2. A minimal minisign signer for the signing job instead of the Tauri CLI (IRI3).
 3. Code signing and notarization once there is a certificate (I3, IRI7).
+
+# 2026-12-27: Follow-up to the sync, calendar and update code
+
+Scope: the mail engine (IMAP, JMAP, store), calendars and contacts at other providers, stored sign-ins, notifications,
+the updaters and the phishing checks. Done with Claude, like the audits above. Read and tested against local servers and stubs only.
+
+- **MIME structure without limits (high), `mime.rs` and every other caller of `mail-parser`:** a hostile message could
+  end the app while it was read, again at every sync. Fixed: `mime_limits`, the server's limits, runs before every parse
+  in the engine. `uwumail-labels/src/mail.rs` parses on its own but nothing in the app calls it; the server's copy leads.
+- **App password for somebody else's mailbox, `engine/login_ops.rs`:** the login a server answered with was not compared
+  with the account. Fixed: a sign-in for another address is refused when an account signs in again.
+- **Long sign-ins in the keychain, `secrets.rs`:** replacing one in place could leave a mix of old and new parts. Fixed: the
+  new parts are written first, then the marker switches.
+- **Hidden sender and subject on Android, `Notifications.kt`, `notify_prefs.rs`:** some notifications ignored the
+  setting, and a process started by push did not know it. Fixed: every kind checks it, and the settings are kept on disk.
+- **Waiting updates, `uwumail-android/src/updates.rs`, `src-tauri/src/updates.rs`:** a damaged download stayed in the way
+  and a waiting beta survived the change to Stable. Fixed: the digest is compared before installing, a damaged file is
+  fetched again, and Stable drops the beta. Signature checks are unchanged.
+- **Phishing checks, `phishing/`:** link addresses in unusual spelling were not recognised, tags inside a word hid the
+  site a link text names, and with a text and an HTML version only the text was read for cues. Fixed, with the server's
+  current brand list and cues. The splitting of link texts is still open in the server's `html.rs`.
+
+Not checked: real Microsoft, Google and Apple accounts and services, and phones.

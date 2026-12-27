@@ -60,4 +60,17 @@ Versions with a suffix (`-beta.1`) go to the Beta channel only; plain versions g
 - An attachment that can't be read is named instead of being left out silently.
 - Android: long attachment names keep their ending, and a failed download leaves no half file behind.
 - A newsletter that didn't load can be tried again.
-- Better keyboard focus, clearer names for screen readers and more contrast for small text.
+- Better keyboard focus, clearer names for screen readers and more contrast for small text, also for done mail and
+  hidden folders.
+- Mail no longer goes missing when the connection breaks during the first sync or while a lot of new mail arrives. One
+  folder that can't be read no longer stops the others.
+- If the copy of a sent mail can't be stored in "Sent", UwUMail tries again and keeps the draft until then.
+- One mail that can't be loaded no longer keeps the whole conversation from opening.
+- Marking, moving and deleting works with thousands of mails at once.
+- Calendars and contacts stay when a server is down for a moment, and moving an entry to another calendar or address
+  book leaves no second copy. Moving a Microsoft event keeps reminders, categories and formatting; events with changed
+  single dates, attachments or an online meeting are not moved, UwUMail says so instead.
+- Android: package, news and approval notifications keep to "Show sender and subject", too, and notification settings
+  hold when UwUMail runs in the background only.
+- Switching updates from Beta to Stable drops a beta that was waiting, and a damaged download is fetched again.
+- The warning signs for phishing know more tricks with links and more brands.

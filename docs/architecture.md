@@ -82,6 +82,21 @@ IMAP (and forth), which rebuilds the local cache.
   `tests/stalwart.rs` covers setup, nested mailboxes, sending with attachments,
   push, flags in both directions, reply threading and trash.
 
+### IMAP sync
+
+- **How far a folder is synced** is kept per folder (`folders.synced_uid`) and moves on only once everything up to
+  there is stored. A broken connection therefore fetches the rest next time, and hits of a server search don't move it.
+- **One folder** the server refuses to open is skipped and logged; only a lost connection ends the run.
+- **Commands** have a time limit each, and commands that would do something twice (copy, append, create, rename) are
+  not repeated after a lost connection. A server without IDLE is asked at a fixed interval.
+- **Sent copy:** when storing it fails, the engine tries again later while the app runs, and the draft stays until then.
+
+### MIME limits
+
+Every message is measured by `mime_limits` (nesting, parts, header fields, boundary searches; the same as the server's
+`uwumail-store/src/mime_limits.rs`) before `mail-parser` reads it. A message beyond the limits stays in the list with a
+note instead of its text.
+
 ### Settings sync
 
 A UwUMail server keeps one settings document per login
@@ -150,7 +165,9 @@ every card as JSContact with ids of the app (`account:remote`) and turns it into
 the view's shape in `backend/contacts.ts`, kept like the webmail's. Saving sends
 a JMAP patch of just what the editor changed: the server applies it over JMAP,
 and over CardDAV the engine applies it to the card read just before and writes it
-back with `If-Match`. Recipient suggestions list the address books first, then
+back with `If-Match` (without a condition when the server only has weak ETags).
+"This mailbox has no calendar or address book" is remembered only when every
+address answered; a server that was down is asked again. Recipient suggestions list the address books first, then
 the addresses learned from mail. A contact shows the local mail from and to its
 addresses (`MailboxView::Contact`), and on request what the server still has. The
 vCard export (`export_contacts`) writes one file from the JSContact cards, so what
@@ -591,8 +608,8 @@ failed or the results leave the From unaligned, and at half weight (at most 1.5
 in all) when the mail carries no results; payment and urgency cues stay on
 unless the known sender is also authentic (the server's M-1). Then how often
 the sender wrote before and ended in junk, whether they are in the contacts, plus the
-deterministic phishing checks of `phishing/` (a copy of UwUMail Server's:
-lookalike, homoglyph and punycode domains against a brand list and the domains
+deterministic phishing checks of `phishing/` (a copy of UwUMail Server's,
+change both together: lookalike, homoglyph and punycode domains against a brand list and the domains
 of the contacts on this device, a display name that shows another address or
 domain, link text that names another site than its link, credential requests).
 `spam::assess` weighs them into a score and a band (clean to spam) that allows
@@ -617,7 +634,6 @@ Low findings of the 0.22 reviews, documented and not fixed:
 - `sender_history` counts across all accounts, so history from account A counts for account B (`store/assist.rs`).
 - `Device::effective` falls back to the first usable provider, so a provider set up only for writing also gets spam checks and labels unless another one is chosen per feature (info).
 - A sender taken off a label by hand blocks that label for that From address whether or not the sender is authenticated; it can only suppress labels, never add one.
-- `Store::delete_account` is not one transaction, so a failure partway can leave label data half deleted.
 - `learn_by_hand` treats an unset `nonAiLabels` as on, `auto_label` as off.
 - When the same address exists in two accounts, the composer can pick the other account's server signature (`localSignatures.ts`, `signatures.ts`).
 - Two date-title regexes (`lib/dates/detect.ts`) are quadratic on long runs without spaces: at most about 1 s when opening a crafted mail.
@@ -819,7 +835,7 @@ the app never looks for them itself. Other servers and IMAP have none.
 
 | Platform | What the notification does |
 | --- | --- |
-| Android | Own notification with "Copy code" first, then "Mark as read" and "Archive". Copy goes to `NotificationActionReceiver`, which puts the code on the clipboard marked sensitive (`EXTRA_IS_SENSITIVE`) without opening UwUMail; the public (lock screen) version has the origin only, unless the setting allows the code. It goes away after 15 minutes. The texts come from the window's settings, kept in the engine process (`uwumail_android::set_notify_prefs`); a process started by push before any window opened uses the English defaults and never shows the code on the lock screen. |
+| Android | Own notification with "Copy code" first, then "Mark as read" and "Archive". Copy goes to `NotificationActionReceiver`, which puts the code on the clipboard marked sensitive (`EXTRA_IS_SENSITIVE`) without opening UwUMail; the public (lock screen) version has the origin only, unless the setting allows the code. It goes away after 15 minutes. The texts come from the window's settings, kept in `notification-prefs.json` (`uwumail_core::notify_prefs`), so a process started by push knows them, too. Before the first window ever opened it uses the English defaults and never shows the code on the lock screen. |
 | macOS, Windows, Linux | No buttons: `tauri-plugin-notification` has no actions on the desktop. The notification always shows the lock screen text (origin only by default, the whole code with the setting on); clicking opens UwUMail, where the code bar copies it. |
 | iOS | No buttons either: the notification plugin has no action categories wired up yet. Same text as on the desktop; tapping opens UwUMail. |
 
