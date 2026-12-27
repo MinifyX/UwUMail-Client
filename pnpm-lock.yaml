@@ -35,15 +35,9 @@ importers:
       '@tauri-apps/plugin-biometric':
         specifier: ^2.5.0
         version: 2.5.0
-      '@tauri-apps/plugin-dialog':
-        specifier: ~2.8.4
-        version: 2.8.4
       '@tauri-apps/plugin-haptics':
         specifier: ^2.4.2
         version: 2.4.2
-      '@tauri-apps/plugin-opener':
-        specifier: ^2.7.3
-        version: 2.7.3
       '@uwusuite/design':
         specifier: https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.10.0/uwusuite-design-2.10.0.tgz
         version: https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.10.0/uwusuite-design-2.10.0.tgz(@tauri-apps/api@2.12.5)(lucide-react@1.45.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(tailwindcss@4.3.3)
@@ -712,14 +706,8 @@ packages:
   '@tauri-apps/plugin-biometric@2.5.0':
     resolution: {integrity: sha512-7QbLoU/0osFAOVI1pcwg8SqJH9mnrAN0zZ3x8T9yGC/r3FU5S6OxZDveVN6+vFfirbx43AUxJMTX6XrEUwerQw==}
 
-  '@tauri-apps/plugin-dialog@2.8.4':
-    resolution: {integrity: sha512-+6ZOiXenOaxXwb8qCbBPdT2jX2cFPaVVHGIskrpmJLpmWj+qKRTD6X/z9x7hTdSQn7NedcoXCkWGej4a7dC4lw==}
-
   '@tauri-apps/plugin-haptics@2.4.2':
     resolution: {integrity: sha512-ddoEZuUWxJORcZE6AzeRUEHx4WljV9X4gXU+r08pTfX5YTwGMTIoJcLzMV9WHZIWJVWthktKAolLVaedbZ4dhA==}
-
-  '@tauri-apps/plugin-opener@2.7.3':
-    resolution: {integrity: sha512-Nm+v7vLBCDzYZxrmCJhpMgtPsPsKt5myMs7SMU/aBjPOmAFI1RrHfhMz7t5KlxjMOzRcelyNq1/j0pmC9SmBVA==}
 
   '@testing-library/dom@10.4.1':
     resolution: {integrity: sha512-o4PXJQidqJl82ckFaXUeoAW+XysPLauYI43Abki5hABd853iMhitooc6znOnczgbTYmEP6U6/y1ZyKAIsvMKGg==}
@@ -832,7 +820,7 @@ packages:
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
   '@uwusuite/design@https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.10.0/uwusuite-design-2.10.0.tgz':
-    resolution: {integrity: sha512-Bz7m0NvfQIVfCBalTlx71xqWtJsYlQTMVak06Gd9vvlJLW0hRnzJ5JKx5T4zr4hHVLGTRLUWbkoNFD4NNTDDqA==, tarball: https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.10.0/uwusuite-design-2.10.0.tgz}
+    resolution: {tarball: https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.10.0/uwusuite-design-2.10.0.tgz}
     version: 2.10.0
     engines: {node: '>=22'}
     hasBin: true
@@ -2274,15 +2262,7 @@ snapshots:
     dependencies:
       '@tauri-apps/api': 2.12.5
 
-  '@tauri-apps/plugin-dialog@2.8.4':
-    dependencies:
-      '@tauri-apps/api': 2.12.5
-
   '@tauri-apps/plugin-haptics@2.4.2':
-    dependencies:
-      '@tauri-apps/api': 2.12.5
-
-  '@tauri-apps/plugin-opener@2.7.3':
     dependencies:
       '@tauri-apps/api': 2.12.5
 
