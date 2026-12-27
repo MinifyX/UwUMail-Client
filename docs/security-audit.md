@@ -694,6 +694,6 @@ the updaters and the phishing checks. Done with Claude, like the audits above. R
   fetched again, and Stable drops the beta. Signature checks are unchanged.
 - **Phishing checks, `phishing/`:** link addresses in unusual spelling were not recognised, tags inside a word hid the
   site a link text names, and with a text and an HTML version only the text was read for cues. Fixed, with the server's
-  current brand list and cues. The splitting of link texts is still open in the server's `html.rs`.
+  current brand list and cues.
 
 Not checked: real Microsoft, Google and Apple accounts and services, and phones.
