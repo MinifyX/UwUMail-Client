@@ -110,7 +110,8 @@ object Launch {
      * private data (the mail cache, saved attachments) to a draft.
      */
     private fun sharable(context: Context, uri: Uri): Boolean {
-        val authority = uri.authority.orEmpty()
+        // Android reads `10@app.uwumail…` as the same provider, for user 10.
+        val authority = uri.authority.orEmpty().substringAfterLast('@')
         val ours = authority == context.packageName || authority.startsWith("${context.packageName}.")
         if (uri.scheme != ContentResolver.SCHEME_CONTENT || ours) {
             Log.w("UwUMail", "Ignored a shared file that isn't offered by another app")

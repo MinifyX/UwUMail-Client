@@ -88,6 +88,12 @@ describe("plainToHtml", () => {
     );
   });
 
+  it("survives a mail quoted thousands of levels deep", () => {
+    const html = plainToHtml(`${">".repeat(100_000)} tief`);
+    expect(html.split("<blockquote>").length - 1).toBe(50);
+    expect(html).toContain("tief");
+  });
+
   it("folds long quotes behind a summary", () => {
     const html = plainToHtml("Hi\n> 1\n> 2\n> 3\n> 4 <x>", (lines) => `${lines} lines`);
     expect(html).toBe(
