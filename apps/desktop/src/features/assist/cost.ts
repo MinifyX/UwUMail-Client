@@ -49,7 +49,7 @@ function smallest(currency: string): number {
 export function formatCost(
   cost: Pick<AssistCost, "amount" | "currency">,
   locale: string,
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: { (key: string): string; (key: string, options: Record<string, unknown>): string },
   approximate = false,
 ): string {
   const { amount, currency } = cost;

@@ -182,7 +182,7 @@ async fn greeting(client: &mut Client<MailStream>, host: &str) -> Result<()> {
         Ok(Ok(Some(response))) => {
             let uwumail = matches!(
                 response.parsed(),
-                async_imap::imap_proto::Response::Data { information: Some(text), .. } if text.contains(UWUMAIL_GREETING)
+                async_imap::imap_proto::Response::Data { outcome, .. } if outcome.information.as_deref().is_some_and(|text| text.contains(UWUMAIL_GREETING))
             );
             UWUMAIL_HOSTS.lock().unwrap_or_else(|e| e.into_inner()).insert(host.to_ascii_lowercase(), uwumail);
             Ok(())

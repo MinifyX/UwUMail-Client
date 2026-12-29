@@ -149,7 +149,7 @@ export function describeDay(
   value: string,
   kind: "birth" | "wedding",
   locale: string,
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: { (key: string): string; (key: string, options: Record<string, unknown>): string },
   today: string = todayKey(),
 ): string | null {
   const date = parseDay(value);
@@ -181,7 +181,7 @@ export function describeDay(
 /** Label of one reminder: the presets by name, others as "N days before at HH:MM". */
 export function reminderLabel(
   reminder: BirthdayReminder,
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: { (key: string): string; (key: string, options: Record<string, unknown>): string },
 ) {
   if (reminder.time === "09:00") {
     if (reminder.daysBefore === 0) return t("contacts.reminderDay");

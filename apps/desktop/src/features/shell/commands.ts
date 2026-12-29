@@ -35,7 +35,7 @@ function currentThread(client: QueryClient): ThreadDetail | undefined {
 /** App commands shared by the shortcuts and the command palette. */
 export function buildCommands(
   client: QueryClient,
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: { (key: string): string; (key: string, options: Record<string, unknown>): string },
   {
     calendar = false,
     contacts = false,

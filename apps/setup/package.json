@@ -15,24 +15,24 @@
     "@tauri-apps/api": "~2.12.5",
     "@uwusuite/design": "https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.13.0/uwusuite-design-2.13.0.tgz",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.45.0",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@tailwindcss/vite": "^4.3.3",
+    "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "~2.12.6",
-    "@types/node": "^24.13.4",
-    "@types/react": "^19.3.0",
+    "@types/node": "^24.13.6",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.1",
-    "eslint": "^10.10.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.12.0",
-    "tailwindcss": "^4.3.3",
+    "globals": "^17.15.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.70.0",
-    "vite": "^8.3.0"
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.6"
   }
 }

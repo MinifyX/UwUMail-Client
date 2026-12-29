@@ -149,7 +149,10 @@ function NameForm({ request, onDone }: { request: FolderRequest & { kind: "creat
   );
 }
 
-function problemText(problem: FolderNameProblem, t: (key: string, options?: Record<string, string>) => string) {
+function problemText(
+  problem: FolderNameProblem,
+  t: { (key: string): string; (key: string, options: Record<string, string>): string },
+) {
   return problem.kind === "character"
     ? t("folders.problem.character", { character: problem.character })
     : t(`folders.problem.${problem.kind}`);

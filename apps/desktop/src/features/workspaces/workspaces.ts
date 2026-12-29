@@ -13,7 +13,7 @@ export const WORKSPACE_ICONS: Record<Workspace, IconProps["icon"]> = { private: 
 /** "g p" and "g b", next to "g i" for the inbox. */
 export const WORKSPACE_KEYS: Record<Workspace, string> = { private: "g p", business: "g b" };
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+type Translate = { (key: string): string; (key: string, options: Record<string, unknown>): string };
 
 /** A workspace's own name, or "Private" and "Business" in the app's language. */
 export function workspaceName(workspace: Workspace, names: Record<Workspace, string>, t: Translate) {
