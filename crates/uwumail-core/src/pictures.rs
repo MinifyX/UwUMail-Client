@@ -313,15 +313,25 @@ pub fn bimi_logo(record: &str) -> Option<Url> {
     Url::parse(location).ok().filter(|url| url.scheme() == "https")
 }
 
+/// `<link` tags of a page that are looked at, and how far each is read. Without these, a page of
+/// `<link ` with no `>` would have all the rest of it read again for each tag.
+const MAX_LINK_TAGS: usize = 200;
+const MAX_LINK_BYTES: usize = 8 * 1024;
+
 /// Icon links of a web page, best first, resolved against `base`.
 pub fn icon_links(html: &str, base: &Url) -> Vec<(Url, PictureKind)> {
     let lower = html.to_ascii_lowercase();
     let end = lower.find("</head").unwrap_or(lower.len());
     let mut found: Vec<(i32, Url, PictureKind)> = Vec::new();
     let mut offset = 0;
-    while let Some(start) = lower[offset..end].find("<link") {
+    for _ in 0..MAX_LINK_TAGS {
+        let Some(start) = lower[offset..end].find("<link") else { break };
         let tag_start = offset + start + "<link".len();
-        let attributes = attributes(&html[tag_start..end]);
+        let mut tag_end = (tag_start + MAX_LINK_BYTES).min(end);
+        while !html.is_char_boundary(tag_end) {
+            tag_end -= 1;
+        }
+        let attributes = attributes(&html[tag_start..tag_end]);
         offset = tag_start;
         let get = |name: &str| attributes.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str());
         let (Some(rel), Some(href)) = (get("rel"), get("href")) else { continue };
@@ -1052,6 +1062,14 @@ mod tests {
         assert!(bimi_logo("v=BIMI1; l=; a=;").is_none());
         assert!(bimi_logo("v=BIMI1; l=http://brand.example/logo.svg").is_none());
         assert!(bimi_logo("v=spf1 include:_spf.example ~all").is_none());
+    }
+
+    #[test]
+    fn a_page_of_unclosed_link_tags_costs_no_time() {
+        let base = Url::parse("https://www.shop.example/").unwrap();
+        let started = std::time::Instant::now();
+        assert!(icon_links(&"<link ä ".repeat(MAX_PAGE / 9), &base).is_empty());
+        assert!(started.elapsed() < std::time::Duration::from_secs(10), "{:?}", started.elapsed());
     }
 
     #[test]

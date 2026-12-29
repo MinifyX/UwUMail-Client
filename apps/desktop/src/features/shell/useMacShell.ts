@@ -29,7 +29,7 @@ import type { Command } from "./commands";
 
 const REPOSITORY = "https://github.com/MinifyX/UwUMail-Client";
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+type Translate = { (key: string): string; (key: string, options: Record<string, unknown>): string };
 
 export interface MailMenuState {
   t: Translate;

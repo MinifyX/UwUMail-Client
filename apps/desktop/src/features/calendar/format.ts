@@ -85,7 +85,7 @@ export function formatWhen(occurrence: Pick<CalendarOccurrence, "start" | "end" 
 /** "Every 2 weeks on Tue, Thu, until 31 Dec 2026". */
 export function describeRecurrence(
   recurrence: Recurrence,
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: { (key: string): string; (key: string, options: Record<string, unknown>): string },
 ): string {
   let text = t(`calendar.repeat.every.${recurrence.frequency}`, { count: recurrence.interval });
   if (recurrence.frequency === "weekly" && recurrence.byDay?.length) {

@@ -270,7 +270,10 @@ export function ApprovalDetails({ approval }: { approval: McpApproval }) {
 }
 
 /** What became of an approval after the person decided. */
-function resultText(approval: McpApproval, t: (key: string, options?: Record<string, unknown>) => string) {
+function resultText(
+  approval: McpApproval,
+  t: { (key: string): string; (key: string, options: Record<string, unknown>): string },
+) {
   const status = shownStatus(approval);
   if (status === "approved") return t(`approvals.result.approved.${approval.kind === "send" ? "send" : "other"}`);
   if (status === "failed" && approval.outcome === "scope_removed") return t("approvals.result.scopeRemoved");

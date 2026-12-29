@@ -109,6 +109,8 @@ export function textToHtml(text: string): string {
 /** Quotes with more lines than this fold away in `plainToHtml`. */
 const FOLD_QUOTE_LINES = 3;
 const QUOTED = /^ ?>/;
+/** Quotes nest this deep at most; what is quoted deeper keeps its ">" as text. A mail can claim thousands of levels. */
+const MAX_QUOTE_DEPTH = 50;
 
 /**
  * A plain text mail as HTML: like `textToHtml`, but lines quoted with "> " become (nested)
@@ -116,12 +118,12 @@ const QUOTED = /^ ?>/;
  * Text without quotes comes out exactly as `textToHtml` makes it.
  */
 export function plainToHtml(text: string, fold?: (lines: number) => string): string {
-  const render = (lines: string[], top: boolean): string => {
+  const render = (lines: string[], depth: number): string => {
     let html = "";
     for (let start = 0; start < lines.length;) {
-      const quoted = QUOTED.test(lines[start]!);
+      const quoted = depth < MAX_QUOTE_DEPTH && QUOTED.test(lines[start]!);
       let end = start;
-      while (end < lines.length && QUOTED.test(lines[end]!) === quoted) end += 1;
+      while (end < lines.length && (depth < MAX_QUOTE_DEPTH && QUOTED.test(lines[end]!)) === quoted) end += 1;
       const run = lines.slice(start, end);
       start = end;
       if (!quoted) {
@@ -133,14 +135,14 @@ export function plainToHtml(text: string, fold?: (lines: number) => string): str
       while (inner.length > 0 && !inner[0]!.trim()) inner.shift();
       while (inner.length > 0 && !inner[inner.length - 1]!.trim()) inner.pop();
       if (inner.length === 0) continue;
-      const quote = `<blockquote>${render(inner, false)}</blockquote>`;
+      const quote = `<blockquote>${render(inner, depth + 1)}</blockquote>`;
       html +=
-        top && fold && inner.length > FOLD_QUOTE_LINES
+        depth === 0 && fold && inner.length > FOLD_QUOTE_LINES
           ? `<details><summary>${escapeHtml(fold(inner.length))}</summary>${quote}</details>`
           : quote;
     }
     return html;
   };
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  return lines.some((line) => QUOTED.test(line)) ? render(lines, true) : textToHtml(text);
+  return lines.some((line) => QUOTED.test(line)) ? render(lines, 0) : textToHtml(text);
 }

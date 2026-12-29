@@ -27,11 +27,18 @@ pub fn client_config() -> Result<Arc<ClientConfig>> {
     Ok(CONFIG.get_or_init(|| Arc::new(config)).clone())
 }
 
+/// rustls with aws-lc and the TLS versions it calls safe.
+fn builder() -> Result<rustls::ConfigBuilder<ClientConfig, rustls::WantsVerifier>> {
+    ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+        .with_safe_default_protocol_versions()
+        .map_err(|e| Error::internal(format!("TLS setup failed: {e}")))
+}
+
 #[cfg(not(target_os = "android"))]
 fn build() -> Result<ClientConfig> {
     use rustls_platform_verifier::BuilderVerifierExt;
 
-    Ok(ClientConfig::builder()
+    Ok(builder()?
         .with_platform_verifier()
         .map_err(|e| Error::internal(format!("TLS setup failed: {e}")))?
         .with_no_client_auth())
@@ -40,7 +47,7 @@ fn build() -> Result<ClientConfig> {
 #[cfg(target_os = "android")]
 fn build() -> Result<ClientConfig> {
     let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
-    Ok(ClientConfig::builder().with_root_certificates(roots).with_no_client_auth())
+    Ok(builder()?.with_root_certificates(roots).with_no_client_auth())
 }
 
 /// The proxy for requests that tell a sender something about the reader: a mail's remote pictures,

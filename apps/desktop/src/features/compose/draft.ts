@@ -14,7 +14,7 @@ export interface DraftState {
   html: string;
 }
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+type Translate = { (key: string): string; (key: string, options: Record<string, unknown>): string };
 
 function prefixed(prefix: "Re" | "Fwd", subject: string) {
   // Only the mode's own family counts: a forward of "Re: …" still becomes "Fwd: Re: …".

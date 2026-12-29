@@ -18,7 +18,12 @@ pub fn client_config(roots: &[CertificateDer<'static>]) -> rustls::ClientConfig 
     for cert in roots {
         store.add(cert.clone()).expect("a usable test certificate");
     }
-    let mut config = rustls::ClientConfig::builder().with_root_certificates(store).with_no_client_auth();
+    let mut config =
+        rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(store)
+            .with_no_client_auth();
     config.alpn_protocols = vec![b"http/1.1".to_vec()];
     config
 }
@@ -127,10 +132,13 @@ async fn start(handler: Arc<Handler>, tls: bool) -> Stub {
     let requests = Arc::new(Mutex::new(Vec::new()));
     let acceptor = tls.then(|| {
         let (cert, key) = stub_certificate();
-        let config = rustls::ServerConfig::builder()
-            .with_no_client_auth()
-            .with_single_cert(vec![cert.clone()], PrivateKeyDer::Pkcs8(key.clone_key()))
-            .unwrap();
+        let config =
+            rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(vec![cert.clone()], PrivateKeyDer::Pkcs8(key.clone_key()))
+                .unwrap();
         tokio_rustls::TlsAcceptor::from(Arc::new(config))
     });
     let seen = Arc::clone(&requests);

@@ -153,7 +153,7 @@ export function chipStyle(color: string | null): CSSProperties | undefined {
   };
 }
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+type Translate = { (key: string): string; (key: string, options: Record<string, unknown>): string };
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value : null);
 
